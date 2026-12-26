@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useCompanyWhatsappThreads } from "@/hooks/useCompanyWhatsappThreads";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { ChatComposerTools } from "./ChatComposerTools";
@@ -64,10 +65,11 @@ function colonnaAperta() {
 }
 
 export default function CompanyWhatsappLocaleInbox(
-  { companyId, canSend = false, initialChat = "", initialLine="", canSchedule=false, access, canViewOpportunities=false, canViewContacts=false, canViewOrders=false }: { companyId: string; canSend?: boolean; initialChat?:string; initialLine?:string; canSchedule?:boolean;access?:CrmRights;canViewOpportunities?:boolean; canViewContacts?:boolean; canViewOrders?:boolean },
+  { companyId, canSend = false, initialChat = "", initialLine="", canSchedule=false, access: crmAccess, canViewOpportunities=false, canViewContacts=false, canViewOrders=false }: { companyId: string; canSend?: boolean; initialChat?:string; initialLine?:string; canSchedule?:boolean;access?:CrmRights;canViewOpportunities?:boolean; canViewContacts?:boolean; canViewOrders?:boolean },
 ) {
   const t = useT();
   const { user } = useAuth();
+  const access = useWhatsAppAccess();
   const state = useCompanyWhatsappLocale(companyId);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -99,7 +101,7 @@ export default function CompanyWhatsappLocaleInbox(
   type Page<T> = { next_cursor: Cursor | null } & T;
   const [updating,update]=useState(false);
   const [mine,onlyMine]=useState(false);
-  const { q, threadRows, names, rows } = useCompanyWhatsappThreads(companyId, user?.id, canViewContacts);
+  const { q, threadRows, names, rows } = useCompanyWhatsappThreads(companyId, user?.id, canViewContacts, access.read, access.key);
   const [chat, setChat] = useState(initialChat);
   const [recording,setRecording]=useState(false);
   const [compose,setCompose]=useState<"ai"|"schedule"|null>(null);
@@ -121,15 +123,15 @@ export default function CompanyWhatsappLocaleInbox(
   const sending = useRef(false);
   const chats = [
     ...new Set(
-      q.data?.pages.flatMap((page) => page.threads).map((thread) =>
+      (access.read ? q.data : undefined)?.pages.flatMap((page) => page.threads).map((thread) =>
         `${thread.session_id}|${thread.chat_id}`
       ) ?? [],
     ),
   ];
   const [sessionId, chatId] = chat.split("|");
   const history = useInfiniteQuery({
-    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId,user?.id],
-    enabled: !!chat,
+    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId, user?.id, access.key],
+    enabled: !!chat && access.read,
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) =>
       companyWaInvoke<Page<{ messages: CompanyWaMessage[] }>>(
@@ -144,7 +146,7 @@ export default function CompanyWhatsappLocaleInbox(
   });
   const selected = [
     ...new Map(
-      history.data?.pages.flatMap((page) => page.messages).map(
+      (access.read ? history.data : undefined)?.pages.flatMap((page) => page.messages).map(
         (message) => [message.id, message],
       ) ?? [],
     ).values(),
@@ -228,7 +230,7 @@ export default function CompanyWhatsappLocaleInbox(
     state.data.sessions.some((s) =>
       s.id === sessionId && s.state === "connected"
     );
-  const canReply = canSend && connected &&
+  const canReply = access.read && canSend && access.overlaySend && connected &&
     /^\d+@c\.us$/.test(chatId ?? "");
   const changeChat=async(field:"archived"|"pinned"|"assignee"|"paused",value:string|boolean|null)=>{
     if(updating)return;
@@ -424,7 +426,7 @@ export default function CompanyWhatsappLocaleInbox(
                   <p className="text-xs text-muted-foreground">Vale per i nuovi messaggi di questa chat, per tutta la squadra.</p>
                 </>}
               </div>}
-              {crmId && access && <Suspense fallback={<p>Caricamento…</p>}><ChatCrm key={crmId} companyId={companyId} contactId={crmId} name={contact(chat)} access={access}/></Suspense>}
+              {crmId && crmAccess && <Suspense fallback={<p>Caricamento…</p>}><ChatCrm key={crmId} companyId={companyId} contactId={crmId} name={contact(chat)} access={crmAccess}/></Suspense>}
               <div className="space-y-2">
                 <Input type="search" className="h-9 w-full" placeholder="Cerca nei messaggi caricati" aria-label="Cerca nei messaggi caricati" value={find} onChange={e=>{stopSearch();setFind(e.target.value)}}/>
                 {find.trim() && (history.hasNextPage || scanning) && <Button variant="outline" size="sm" onClick={()=>scanning?stopSearch():void scanHistory()}>{scanning?"Interrompi ricerca":"Cerca in tutto lo storico"}</Button>}

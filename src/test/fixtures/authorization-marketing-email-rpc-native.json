@@ -1,0 +1,132 @@
+{
+  "storage": [
+    {
+      "name": "ca_del",
+      "qual": "((bucket_id = 'campaign-attachments'::text) AND ((storage.foldername(name))[1] = (get_my_company_id())::text))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ca_ins",
+      "qual": null,
+      "check": "((bucket_id = 'campaign-attachments'::text) AND ((storage.foldername(name))[1] = (get_my_company_id())::text))",
+      "roles": [
+        "authenticated"
+      ],
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ca_sel",
+      "qual": "((bucket_id = 'campaign-attachments'::text) AND ((storage.foldername(name))[1] = (get_my_company_id())::text))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    }
+  ],
+  "functions": [
+    {
+      "hash": "4a5817cd46479747e64b65a624c65aae",
+      "name": "get_email_stats_summary",
+      "schema": "public",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_email_stats_summary(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(total bigint, delivered bigint, opened bigint, clicked bigint, bounced bigint, unsubscribed bigint, spam bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_21182($1,$2,$3,$4);RETURN; END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]||ARRAY[$2]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_21182($1,$2,$3,$4); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_21182($1,$2,$3,$4);RETURN; END IF;END $function$\n"
+    },
+    {
+      "hash": "88ecfcc070a9340aefce81435a37e96b",
+      "name": "get_email_stats_by_date",
+      "schema": "public",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_email_stats_by_date(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(date_label text, campaign_type text, total bigint, delivered bigint, opened bigint, clicked bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_21184($1,$2,$3,$4);RETURN; END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]||ARRAY[$2]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_21184($1,$2,$3,$4); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_21184($1,$2,$3,$4);RETURN; END IF;END $function$\n"
+    },
+    {
+      "hash": "2437c37d88c2a0ac76ba308d3aeea0f1",
+      "name": "commercial_raw_rpc_21182",
+      "schema": "private",
+      "definer": true,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_21182(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(total bigint, delivered bigint, opened bigint, clicked bigint, bounced bigint, unsubscribed bigint, spam bigint)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n  SELECT\n    COUNT(*)::bigint AS total,\n    COUNT(*) FILTER (WHERE el.status IN ('delivered','opened','clicked'))::bigint AS delivered,\n    COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL)::bigint AS opened,\n    COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL)::bigint AS clicked,\n    COUNT(*) FILTER (WHERE el.status = 'bounced')::bigint AS bounced,\n    COUNT(*) FILTER (WHERE el.status = 'unsubscribed')::bigint AS unsubscribed,\n    COUNT(*) FILTER (WHERE el.status = 'spam')::bigint AS spam\n  FROM public.email_logs el\n  WHERE el.company_id = p_company_id\n    AND (p_campaign_id IS NULL OR el.campaign_id = p_campaign_id)\n    AND (p_date_from IS NULL OR el.event_timestamp >= p_date_from)\n    AND (p_date_to IS NULL OR el.event_timestamp <= p_date_to);\nEND;\n$function$\n"
+    },
+    {
+      "hash": "2437c37d88c2a0ac76ba308d3aeea0f1",
+      "name": "commercial_rls_rpc_21182",
+      "schema": "private",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_21182(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(total bigint, delivered bigint, opened bigint, clicked bigint, bounced bigint, unsubscribed bigint, spam bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n  SELECT\n    COUNT(*)::bigint AS total,\n    COUNT(*) FILTER (WHERE el.status IN ('delivered','opened','clicked'))::bigint AS delivered,\n    COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL)::bigint AS opened,\n    COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL)::bigint AS clicked,\n    COUNT(*) FILTER (WHERE el.status = 'bounced')::bigint AS bounced,\n    COUNT(*) FILTER (WHERE el.status = 'unsubscribed')::bigint AS unsubscribed,\n    COUNT(*) FILTER (WHERE el.status = 'spam')::bigint AS spam\n  FROM public.email_logs el\n  WHERE el.company_id = p_company_id\n    AND (p_campaign_id IS NULL OR el.campaign_id = p_campaign_id)\n    AND (p_date_from IS NULL OR el.event_timestamp >= p_date_from)\n    AND (p_date_to IS NULL OR el.event_timestamp <= p_date_to);\nEND;\n$function$\n"
+    },
+    {
+      "hash": "a00b3a513a4d419622ac756e5d97243a",
+      "name": "commercial_raw_rpc_21183",
+      "schema": "private",
+      "definer": true,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_21183(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(campaign_id uuid, campaign_name text, campaign_type text, sent_at timestamp with time zone, delivered bigint, opened bigint, clicked bigint)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n\n  SELECT\n    ec.id, ec.name, ec.type, ec.sent_at,\n    COUNT(*) FILTER (WHERE el.status = 'delivered')::bigint,\n    COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL)::bigint,\n    COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL)::bigint\n  FROM public.email_campaigns ec\n  LEFT JOIN public.email_logs el ON el.campaign_id = ec.id\n  WHERE ec.company_id = p_company_id\n    AND (p_campaign_id IS NULL OR ec.id = p_campaign_id)\n    AND (p_date_from IS NULL OR ec.sent_at >= p_date_from)\n    AND (p_date_to IS NULL OR ec.sent_at <= p_date_to)\n  GROUP BY ec.id, ec.name, ec.type, ec.sent_at\n  ORDER BY ec.sent_at DESC NULLS LAST\n  LIMIT 50\n;\nEND;\n$function$\n"
+    },
+    {
+      "hash": "a00b3a513a4d419622ac756e5d97243a",
+      "name": "commercial_rls_rpc_21183",
+      "schema": "private",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_21183(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(campaign_id uuid, campaign_name text, campaign_type text, sent_at timestamp with time zone, delivered bigint, opened bigint, clicked bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n\n  SELECT\n    ec.id, ec.name, ec.type, ec.sent_at,\n    COUNT(*) FILTER (WHERE el.status = 'delivered')::bigint,\n    COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL)::bigint,\n    COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL)::bigint\n  FROM public.email_campaigns ec\n  LEFT JOIN public.email_logs el ON el.campaign_id = ec.id\n  WHERE ec.company_id = p_company_id\n    AND (p_campaign_id IS NULL OR ec.id = p_campaign_id)\n    AND (p_date_from IS NULL OR ec.sent_at >= p_date_from)\n    AND (p_date_to IS NULL OR ec.sent_at <= p_date_to)\n  GROUP BY ec.id, ec.name, ec.type, ec.sent_at\n  ORDER BY ec.sent_at DESC NULLS LAST\n  LIMIT 50\n;\nEND;\n$function$\n"
+    },
+    {
+      "hash": "8afc8eebfd6bafca2bea9d28a5894a01",
+      "name": "get_email_stats_by_campaign",
+      "schema": "public",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_email_stats_by_campaign(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(campaign_id uuid, campaign_name text, campaign_type text, sent_at timestamp with time zone, delivered bigint, opened bigint, clicked bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_21183($1,$2,$3,$4);RETURN; END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]||ARRAY[$2]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_21183($1,$2,$3,$4); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_21183($1,$2,$3,$4);RETURN; END IF;END $function$\n"
+    },
+    {
+      "hash": "30749cd50ed102b052e4f0bda1aeada6",
+      "name": "commercial_raw_rpc_21184",
+      "schema": "private",
+      "definer": true,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_21184(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(date_label text, campaign_type text, total bigint, delivered bigint, opened bigint, clicked bigint)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n\n  SELECT\n    to_char(el.event_timestamp, 'YYYY-MM-DD'),\n    COALESCE(ec.type, 'broadcast'),\n    COUNT(*)::bigint,\n    COUNT(*) FILTER (WHERE el.status = 'delivered')::bigint,\n    COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL)::bigint,\n    COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL)::bigint\n  FROM public.email_logs el\n  LEFT JOIN public.email_campaigns ec ON ec.id = el.campaign_id\n  WHERE el.company_id = p_company_id\n    AND (p_campaign_id IS NULL OR el.campaign_id = p_campaign_id)\n    AND (p_date_from IS NULL OR el.event_timestamp >= p_date_from)\n    AND (p_date_to IS NULL OR el.event_timestamp <= p_date_to)\n  GROUP BY 1, 2 ORDER BY 1\n;\nEND;\n$function$\n"
+    },
+    {
+      "hash": "30749cd50ed102b052e4f0bda1aeada6",
+      "name": "commercial_rls_rpc_21184",
+      "schema": "private",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_date_from timestamp with time zone, p_date_to timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_21184(p_company_id uuid, p_campaign_id uuid DEFAULT NULL::uuid, p_date_from timestamp with time zone DEFAULT NULL::timestamp with time zone, p_date_to timestamp with time zone DEFAULT NULL::timestamp with time zone)\n RETURNS TABLE(date_label text, campaign_type text, total bigint, delivered bigint, opened bigint, clicked bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n\n  SELECT\n    to_char(el.event_timestamp, 'YYYY-MM-DD'),\n    COALESCE(ec.type, 'broadcast'),\n    COUNT(*)::bigint,\n    COUNT(*) FILTER (WHERE el.status = 'delivered')::bigint,\n    COUNT(*) FILTER (WHERE el.opened_at IS NOT NULL)::bigint,\n    COUNT(*) FILTER (WHERE el.clicked_at IS NOT NULL)::bigint\n  FROM public.email_logs el\n  LEFT JOIN public.email_campaigns ec ON ec.id = el.campaign_id\n  WHERE el.company_id = p_company_id\n    AND (p_campaign_id IS NULL OR el.campaign_id = p_campaign_id)\n    AND (p_date_from IS NULL OR el.event_timestamp >= p_date_from)\n    AND (p_date_to IS NULL OR el.event_timestamp <= p_date_to)\n  GROUP BY 1, 2 ORDER BY 1\n;\nEND;\n$function$\n"
+    },
+    {
+      "hash": "30554ff00e8bd4c6ae40ddae82f66b4c",
+      "name": "commercial_raw_rpc_173964",
+      "schema": "private",
+      "definer": true,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_status text, p_search text, p_limit integer, p_offset integer",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_173964(p_company_id uuid, p_campaign_id uuid, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)\n RETURNS TABLE(log_id uuid, email text, full_name text, status text, ab_variant text, event_timestamp timestamp with time zone, delivered_at timestamp with time zone, opened_at timestamp with time zone, clicked_at timestamp with time zone, bounced_at timestamp with time zone, bounce_type text, unsubscribed_at timestamp with time zone, error_message text, total_rows bigint)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  SELECT\n    el.id AS log_id,\n    COALESCE(mc.email, '(contatto eliminato)') AS email,\n    NULLIF(trim(concat_ws(' ', mc.first_name, mc.last_name)), '') AS full_name,\n    el.status,\n    el.ab_variant,\n    el.event_timestamp,\n    el.delivered_at,\n    el.opened_at,\n    el.clicked_at,\n    el.bounced_at,\n    el.bounce_type,\n    el.unsubscribed_at,\n    el.error_message,\n    count(*) OVER() AS total_rows\n  FROM public.email_logs el\n  LEFT JOIN public.marketing_contacts mc ON mc.id = el.contact_id\n  WHERE el.company_id = p_company_id\n    AND el.campaign_id = p_campaign_id\n    AND (\n      public.has_role(auth.uid(), 'super_admin'::public.app_role)\n      OR p_company_id IN (\n        SELECT pr.company_id FROM public.profiles pr WHERE pr.id = auth.uid()\n      )\n    )\n    AND (\n      p_status IS NULL\n      OR (p_status = 'opened'  AND el.status IN ('opened','clicked'))\n      OR (p_status = 'delivered' AND el.status IN ('delivered','opened','clicked'))\n      OR el.status = p_status\n    )\n    AND (\n      p_search IS NULL OR p_search = ''\n      OR mc.email ILIKE '%' || p_search || '%'\n      OR concat_ws(' ', mc.first_name, mc.last_name) ILIKE '%' || p_search || '%'\n    )\n  ORDER BY el.event_timestamp DESC NULLS LAST\n  LIMIT LEAST(GREATEST(p_limit, 1), 500)\n  OFFSET GREATEST(p_offset, 0);\n$function$\n"
+    },
+    {
+      "hash": "30554ff00e8bd4c6ae40ddae82f66b4c",
+      "name": "commercial_rls_rpc_173964",
+      "schema": "private",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_status text, p_search text, p_limit integer, p_offset integer",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_173964(p_company_id uuid, p_campaign_id uuid, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)\n RETURNS TABLE(log_id uuid, email text, full_name text, status text, ab_variant text, event_timestamp timestamp with time zone, delivered_at timestamp with time zone, opened_at timestamp with time zone, clicked_at timestamp with time zone, bounced_at timestamp with time zone, bounce_type text, unsubscribed_at timestamp with time zone, error_message text, total_rows bigint)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\n  SELECT\n    el.id AS log_id,\n    COALESCE(mc.email, '(contatto eliminato)') AS email,\n    NULLIF(trim(concat_ws(' ', mc.first_name, mc.last_name)), '') AS full_name,\n    el.status,\n    el.ab_variant,\n    el.event_timestamp,\n    el.delivered_at,\n    el.opened_at,\n    el.clicked_at,\n    el.bounced_at,\n    el.bounce_type,\n    el.unsubscribed_at,\n    el.error_message,\n    count(*) OVER() AS total_rows\n  FROM public.email_logs el\n  LEFT JOIN public.marketing_contacts mc ON mc.id = el.contact_id\n  WHERE el.company_id = p_company_id\n    AND el.campaign_id = p_campaign_id\n    AND (\n      public.has_role(auth.uid(), 'super_admin'::public.app_role)\n      OR p_company_id IN (\n        SELECT pr.company_id FROM public.profiles pr WHERE pr.id = auth.uid()\n      )\n    )\n    AND (\n      p_status IS NULL\n      OR (p_status = 'opened'  AND el.status IN ('opened','clicked'))\n      OR (p_status = 'delivered' AND el.status IN ('delivered','opened','clicked'))\n      OR el.status = p_status\n    )\n    AND (\n      p_search IS NULL OR p_search = ''\n      OR mc.email ILIKE '%' || p_search || '%'\n      OR concat_ws(' ', mc.first_name, mc.last_name) ILIKE '%' || p_search || '%'\n    )\n  ORDER BY el.event_timestamp DESC NULLS LAST\n  LIMIT LEAST(GREATEST(p_limit, 1), 500)\n  OFFSET GREATEST(p_offset, 0);\n$function$\n"
+    },
+    {
+      "hash": "36cb9ab9defca5252c4219cf3c68bc6f",
+      "name": "get_email_campaign_recipients",
+      "schema": "public",
+      "definer": false,
+      "signature": "p_company_id uuid, p_campaign_id uuid, p_status text, p_search text, p_limit integer, p_offset integer",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_email_campaign_recipients(p_company_id uuid, p_campaign_id uuid, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)\n RETURNS TABLE(log_id uuid, email text, full_name text, status text, ab_variant text, event_timestamp timestamp with time zone, delivered_at timestamp with time zone, opened_at timestamp with time zone, clicked_at timestamp with time zone, bounced_at timestamp with time zone, bounce_type text, unsubscribed_at timestamp with time zone, error_message text, total_rows bigint)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_173964($1,$2,$3,$4,$5,$6);RETURN; END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]||ARRAY[$2]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_173964($1,$2,$3,$4,$5,$6); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_173964($1,$2,$3,$4,$5,$6);RETURN; END IF;END $function$\n"
+    }
+  ]
+}

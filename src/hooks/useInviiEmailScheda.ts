@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * Le email che l'azienda ha spedito a una scheda: contatto o cliente.
  *
@@ -39,9 +40,10 @@ export function useInviiEmailScheda(
   id: string | null | undefined,
   attivo = true,
 ) {
-  return useQuery({
+  const canRead = useNativeEmailAction("email_documenti.3");
+  const query = useQuery({
     queryKey: ["scheda-email-inviate", tipo, id],
-    enabled: attivo && !!id,
+    enabled: canRead && attivo && !!id,
     staleTime: 60_000,
     queryFn: async (): Promise<InvioEmailScheda[]> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,4 +58,5 @@ export function useInviiEmailScheda(
       return (data ?? []) as InvioEmailScheda[];
     },
   });
+  return { ...query, data: canRead ? query.data : undefined };
 }

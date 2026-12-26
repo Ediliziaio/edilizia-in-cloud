@@ -29,6 +29,8 @@ import type { Tables } from "@/integrations/supabase/types";
 import { formatDateShort } from "@/lib/formatters";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
+import { useHrSiteAuthorization } from "@/hooks/useHrSedi";
 import { buildOrgTree, orgLinksToReview } from "@/lib/personale/organizzazione";
 import { contrattoInScadenza, contrattoSenzaFine, saldoSottoZero, senzaOrario } from "@/lib/personale/regolePersonale";
 import { readAllPages } from "@/lib/personale/readAllPages";
@@ -96,16 +98,8 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       .eq("company_id", companyId!).eq("stato", "emesso").order("anno").order("mese").order("id").range(da, a).abortSignal(signal)),
   });
   const stipendi = stipendiQ.data ?? NESSUNO;
-  const sediQ = useQuery({
-    queryKey: ["hr-regia-sedi", companyId],
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("hr_sedi").select("id, attiva").eq("company_id", companyId!);
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  const siteAccess = useHrSiteAuthorization();
+  const sediQ = useHrSiteReferences("hr", {companyId, enabled: siteAccess.view, revision: siteAccess.revision});
   const registroQ = useQuery<Registro[]>({
     queryKey: ["hr-regia-activity", companyId],
     enabled: !!companyId && registroAperto,
@@ -134,7 +128,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       // Una riga per persona, anche se due hanno lo stesso nome: il conto deve tornare.
       ({ chiave, titolo, nomi: elenco.map(nomeDi), quante: elenco.length, icona, tab: "profili", parametri: { filtro: chiave } });
     const docs = (documenti ?? []).filter((d) => d.attivo !== false);
-    const conSedi = (sediQ.data ?? []).some((s) => s.attiva !== false);
+    const conSedi = siteAccess.view && (sediQ.data ?? []).some((s) => s.attiva !== false);
     const ultimo = fermi?.daApprovare.at(-1)?.data_lavoro;
     const pieni = (elenco: Cosa[]) => elenco.filter((x) => x.quante > 0);
     return [pieni([
@@ -163,7 +157,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       ...(conSedi ? [persone("senzaSede", t("Senza sede"), Building2, attivi.filter((p) => !p.sede_id))] : []),
       cosa("organigramma", t("Responsabile da rivedere"), orgLinksToReview(attivi, buildOrgTree(attivi)).map(nomeDi), Network, "organigramma", { filtro: "responsabili" }),
     ])];
-  }, [t, richieste, daChiudereQ.data, meseScorso, usciteQ.uscite, documenti, stipendi, attivi, oggi, preavviso, richiesti, daOrario, sediQ.data, fermi]);
+  }, [t, richieste, daChiudereQ.data, meseScorso, usciteQ.uscite, documenti, stipendi, attivi, oggi, preavviso, richiesti, daOrario, siteAccess.view, sediQ.data, fermi]);
 
   const letture = [profiliQ, richiesteQ, documentiQ, usciteQ, sediQ, attesiQ, daChiudereQ, rapportiniQ, stipendiQ];
   const errore = letture.some((q) => q.isError);

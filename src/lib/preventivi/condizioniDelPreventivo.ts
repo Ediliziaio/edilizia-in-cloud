@@ -19,8 +19,15 @@ export {
  * (la ricaduta è in `usePermissions`, su `canRiscrivereCondizioni`).
  */
 export function puoRiscrivereLeCondizioni(
-  permessi: { isAdmin?: boolean; canRiscrivereCondizioni?: boolean; canEditSettingsPricing?: boolean; isLoading?: boolean } | null | undefined,
+  permessi: {
+    isAdmin?: boolean; canRiscrivereCondizioni?: boolean; canEditSettingsPricing?: boolean; isLoading?: boolean;
+    actionPolicy?: { actions: Record<string, { decision?: string } | undefined> } | null; actionPolicyInvalid?: boolean;
+  } | null | undefined,
 ): boolean {
   if (!permessi || permessi.isLoading) return false;
-  return !!permessi.isAdmin || !!permessi.canRiscrivereCondizioni || !!permessi.canEditSettingsPricing;
+  if (permessi.isAdmin) return true;
+  // Il «nega» dell'azione (CONDIZIONI_ACTIONS.riscrivi, scritta qui per non portare altro nel PDF del bot) vince anche sulla ricaduta di Listino & Prezzi.
+  if (permessi.actionPolicyInvalid) return false;
+  if (permessi.actionPolicy?.actions["can_riscrivere_condizioni.1"]?.decision === "deny") return false;
+  return !!permessi.canRiscrivereCondizioni || !!permessi.canEditSettingsPricing;
 }

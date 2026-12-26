@@ -28,7 +28,7 @@ import {
 import { ArrowUpRight, Euro, TrendingUp, Package, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { margineVoce } from "@/lib/marginalita/margineVoce";
-import { margineAffidabile, vociConsuntivo } from "@/lib/marginalita/fasceMargine";
+import { margineAffidabile, vociConsuntivo, type FasciaMargine } from "@/lib/marginalita/fasceMargine";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface MarginalitaRow {
@@ -58,6 +58,8 @@ interface Props {
   row: MarginalitaRow | null;
   structureImpact?: { source: "automatic" | "fallback" | "none"; structureAmount: number; adjustedMargin: number; adjustedMarginPct: number; months: number | null };
   targetMarginPct?: number;
+  /** Lo stato della pagina: un lavoro aperto non si legge come un margine definitivo. */
+  stato?: { fascia: FasciaMargine; fineLavoriPct: number | null };
 }
 
 interface LinkedAnomaly {
@@ -93,7 +95,7 @@ function extractStructuredField(description: string | null | undefined, label: s
   return value || null;
 }
 
-export default function MargineVociDetail({ open, onClose, row, structureImpact, targetMarginPct }: Props) {
+export default function MargineVociDetail({ open, onClose, row, structureImpact, targetMarginPct, stato }: Props) {
   const t = useT();
   // Fetch order items with costs
   const { data: items = [], isLoading: itemsLoading, error: itemsError, refetch: refetchItems } = useQuery({
@@ -155,8 +157,10 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
   const marginePerc = safeNumber(row.margine_perc);
   const affidabile = margineAffidabile(row);
   const vociCosto = vociConsuntivo(row);
+  // Su un lavoro aperto il numero di oggi può solo scendere: un verde sarebbe una promessa.
+  const neutro = marginePerc >= 10 && (stato?.fascia === "provvisorio" || stato?.fascia === "a_rischio");
   const margineTextColor =
-    marginePerc >= 25 ? "text-green-600" : marginePerc >= 10 ? "text-orange-600" : "text-red-600";
+    neutro ? "text-foreground" : marginePerc >= 25 ? "text-green-600" : marginePerc >= 10 ? "text-orange-600" : "text-red-600";
   const openAnomalies = anomalies.filter((item) => {
     const status = normalizeReviewStatus(item.review_status);
     return status !== "risolta" && status !== "non_imputabile";
@@ -222,6 +226,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                 <>
                   <p className={cn("inline-block mr-2 text-lg font-bold", margineTextColor)}>{formatCurrency(margine)}</p>
                   <Badge className={cn("text-xs border-0",
+                    neutro ? "bg-slate-100 text-slate-700" :
                     marginePerc >= 25 ? "bg-green-100 text-green-800" :
                     marginePerc >= 10 ? "bg-orange-100 text-orange-800" :
                     "bg-red-100 text-red-800"
@@ -250,6 +255,12 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
 
           </div>
 
+          {affidabile && stato && (stato.fascia === "provvisorio" || stato.fineLavoriPct !== null) && <p role="note" className="rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+            <strong>{t("Lavoro aperto: margine provvisorio.")}</strong>{" "}
+            {stato.fineLavoriPct !== null
+              ? t("Stima a fine lavori: {percento}% del contratto, prima della struttura.", { percento: formatNumero(stato.fineLavoriPct) })
+              : t("Mancano i costi ancora da sostenere: aggiorna l'avanzamento o i costi previsti per avere la stima a fine lavori.")}
+          </p>}
           <EconomicAnalysis revenue={preventivoTotale} costs={consuntivo} margin={margine} reliable={affidabile} entries={vociCosto} structure={structureImpact} target={targetMarginPct} />
           <div className="space-y-2 border-y py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">

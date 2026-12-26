@@ -16,8 +16,12 @@ BEGIN
   '{"language":"it","platform":"CI","company_id":"forged","qr_code_id":"forged","scan_status":"error"}');
  IF result IS DISTINCT FROM '{"available":true,"name":"Public CI","destination_url":"/qr-ci-destination"}'::jsonb THEN
   RAISE EXCEPTION 'Public QR response is unavailable or exposes configuration';END IF;
- IF NOT EXISTS(SELECT 1 FROM public.company_qr_codes WHERE public_token='qr-compatibility-ci') THEN
-  RAISE EXCEPTION 'Compatibility bridge blocked the old public reader';END IF;
+ -- During the additive rollout the old reader still works. Later resource
+ -- restrictions may remove raw SELECT; the token API must work in both states.
+ IF has_table_privilege('anon','public.company_qr_codes','SELECT') THEN
+  IF NOT EXISTS(SELECT 1 FROM public.company_qr_codes WHERE public_token='qr-compatibility-ci') THEN
+   RAISE EXCEPTION 'Compatibility bridge blocked the old public reader';END IF;
+ END IF;
  IF public.authorization_resolve_public_qr('qr-compatibility-private-ci') IS DISTINCT FROM '{"available":false}'::jsonb
   OR public.authorization_resolve_public_qr('unknown-ci-token') IS DISTINCT FROM '{"available":false}'::jsonb
   OR public.authorization_resolve_public_qr('') IS DISTINCT FROM '{"available":false}'::jsonb THEN

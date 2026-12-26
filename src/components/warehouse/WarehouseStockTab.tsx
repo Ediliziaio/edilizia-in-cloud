@@ -15,6 +15,8 @@ import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
+import { useArticoliMagazzinoAuthorization } from "@/hooks/useArticoliMagazzinoAuthorization";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
@@ -153,6 +155,11 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
+  const magazzino = useMagazzinoAuthorization();
+  const articoli = useArticoliMagazzinoAuthorization();
+  // Scheda dell’articolo: il catalogo del Magazzino e, sopra, i «nega» degli Articoli.
+  const puoCreareArticoli = magazzino.catalogo && articoli.crea;
+  const puoEliminareArticoli = magazzino.catalogo && articoli.elimina;
   const readOnly = readOnlyProp || permissions.isLoading || !permissions.canEditWarehouse;
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   const assertWritable = () => { if (readOnly) throw new Error(t("Il magazzino è in sola lettura.")); };
@@ -311,6 +318,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   const eliminaArticolo = useMutation({
     mutationFn: async (item: StockItem) => {
       assertWritable();
+      if (!puoEliminareArticoli) throw new Error(t("Non puoi eliminare articoli di magazzino."));
       if (daEliminare?.id !== item.id || !verificaEliminazione?.eliminabile || verificaInCorso) throw new Error(t("Verifica l’articolo prima di eliminarlo."));
       const { error } = await supabase
         .from("warehouse_stock")
@@ -956,7 +964,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
         ) : filtered.length === 0 ? (
           <Card>
             <CardContent className="py-8 text-center text-muted-foreground">
-              {searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all" ? t("Nessun articolo corrisponde ai filtri.") : t("Nessun articolo in questo magazzino.")}
+              {searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all" ? t("Nessun articolo corrisponde ai filtri.") : !articoli.loading && !articoli.read ? t("La consultazione degli articoli di magazzino non ti è consentita.") : t("Nessun articolo in questo magazzino.")}
               {(searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all") && <Button variant="ghost" className="ml-2" onClick={() => { setSearchQueryWithReset(""); setSectionFilterWithReset("all"); setLottoFilterWithReset("all"); onMetricFilterChange?.("all"); }}>{t("Rimuovi filtri")}</Button>}
             </CardContent>
           </Card>
@@ -1009,8 +1017,8 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                         optionalColumns={optionalColumns}
                         supplierName={getSupplierName(item.supplier_id)}
                         onToggleSelect={() => toggleSelect(item.id)}
-                        onEdit={() => { setEditingItem(item); setDialogOpen(true); }}
-                        onDelete={() => chiediEliminazione(item)}
+                        onEdit={puoCreareArticoli ? () => { setEditingItem(item); setDialogOpen(true); } : undefined}
+                        onDelete={puoEliminareArticoli ? () => chiediEliminazione(item) : undefined}
                         onCarico={() => { if (onRegisterArrival) onRegisterArrival(item); else { setCaricoItem(item); setCaricoOpen(true); } }}
                         onScarico={() => { setUscitaItem(item); setUscitaOpen(true); }}
                         onHistory={() => setHistoryItem(item)}
@@ -1039,8 +1047,8 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                   isSelected={selectedIds.has(item.id)}
                   supplierName={getSupplierName(item.supplier_id)}
                   onToggleSelect={() => toggleSelect(item.id)}
-                  onEdit={() => { setEditingItem(item); setDialogOpen(true); }}
-                  onDelete={() => chiediEliminazione(item)}
+                  onEdit={puoCreareArticoli ? () => { setEditingItem(item); setDialogOpen(true); } : undefined}
+                  onDelete={puoEliminareArticoli ? () => chiediEliminazione(item) : undefined}
                   onCarico={() => { if (onRegisterArrival) onRegisterArrival(item); else { setCaricoItem(item); setCaricoOpen(true); } }}
                   onScarico={() => { setUscitaItem(item); setUscitaOpen(true); }}
                   onHistory={() => setHistoryItem(item)}
@@ -1303,7 +1311,7 @@ interface DraggableStockRowProps {
   supplierName: string;
   warehouseName?: string;
   onToggleSelect: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onCarico: () => void;
   onReserve?: () => void;
   onScarico: () => void;
@@ -1311,7 +1319,7 @@ interface DraggableStockRowProps {
   onTask: () => void;
   onAudit: () => void;
   onSerials: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   readOnly?: boolean;
   canViewCosts?: boolean;
   showWarehouse?: boolean;
@@ -1338,7 +1346,8 @@ function InArrivoNota({ inArrivo }: { inArrivo?: InArrivoArticolo }) {
 /** Le azioni su un articolo: le stesse, con gli stessi nomi, dalla tabella e dal telefono. */
 function MenuArticolo({ item, etichetta, classe, readOnly, onHistory, onSerials, onReserve, onCarico, onScarico, onAudit, onTask, onEdit, onDelete }: {
   item: StockItem; etichetta: string; classe: string; readOnly?: boolean; onReserve?: () => void;
-} & Record<"onHistory" | "onSerials" | "onCarico" | "onScarico" | "onAudit" | "onTask" | "onEdit" | "onDelete", () => void>) {
+  onEdit?: () => void; onDelete?: () => void;
+} & Record<"onHistory" | "onSerials" | "onCarico" | "onScarico" | "onAudit" | "onTask", () => void>) {
   const t = useT();
   return (
       <DropdownMenu>
@@ -1354,9 +1363,9 @@ function MenuArticolo({ item, etichetta, classe, readOnly, onHistory, onSerials,
             <DropdownMenuItem onClick={onScarico} disabled={Number(item.quantity) <= 0}><ArrowDownCircle className="mr-2 h-4 w-4" />{t("Preleva articolo")}</DropdownMenuItem>
             <DropdownMenuItem onClick={onAudit}><ClipboardCheck className="mr-2 h-4 w-4" />{t("Conta / rettifica inventario")}</DropdownMenuItem>
             <DropdownMenuItem onClick={onTask}><CheckSquare className="mr-2 h-4 w-4" />{t("Crea attività")}</DropdownMenuItem>
-            <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />{t("Modifica articolo")}</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />{t("Elimina articolo")}</DropdownMenuItem>
+            {onEdit && <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />{t("Modifica articolo")}</DropdownMenuItem>}
+            {onDelete && <><DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />{t("Elimina articolo")}</DropdownMenuItem></>}
           </>}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -1469,7 +1478,7 @@ interface StockItemMobileCardProps {
   isSelected: boolean;
   supplierName: string;
   onToggleSelect: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onCarico: () => void;
   onReserve?: () => void;
   onScarico: () => void;
@@ -1477,7 +1486,7 @@ interface StockItemMobileCardProps {
   onTask: () => void;
   onAudit: () => void;
   onSerials: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   readOnly?: boolean;
   canViewCosts?: boolean;
 }

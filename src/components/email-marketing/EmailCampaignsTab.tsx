@@ -1,10 +1,11 @@
 import { CampaignInsights } from "./CampaignInsights";
-import { useState, useMemo } from "react";
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
+import { useMemo, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDebounce } from "@/hooks/useDebounce";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEmailCampaignsPaginated } from "@/hooks/useEmailCampaignsPaginated";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,22 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Search, FolderPlus, Folder, MoreHorizontal, Trash2, ChevronRight, ChevronLeft, Send, Copy, Pencil, FolderInput, BarChart3 } from "lucide-react";
+import { Dialog, DialogContent,
+  DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  BarChart3,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Folder,
+  FolderInput, FolderPlus,
+  MoreHorizontal,
+  Pencil,
+  Search,
+  Send, Trash2,
+} from "lucide-react";
 import { CampaignCreateDropdown } from "./CampaignCreateDropdown";
 import { CampaignDetailDialog } from "./CampaignDetailDialog";
 import { CreateFolderDialog } from "./CreateFolderDialog";
@@ -25,9 +40,10 @@ import { useEmailMarketingBase } from "./useEmailMarketingBase";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
 import { format } from "date-fns";
-import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const STATUS_BADGE: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className?: string }> = {
+const STATUS_BADGE: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className?: string;
+  }> = {
   // La bozza è la più quieta (prima era il badge più scuro della pagina); la
   // pianificata in blu, perché è quella che partirà da sola.
   draft: { label: "Bozza", variant: "outline", className: "text-muted-foreground" },
@@ -49,7 +65,8 @@ const FILTRI_STATO = [
 const GIA_PARTITE = new Set(["sent", "sending", "completed"]);
 
 /** «120 inviate · 3 non partite» per chi è partita, «—» per il resto. */
-function esitoInvio(c: { status: string; sent_count?: number | null; failed_count?: number | null; total_recipients?: number | null }, t: (testo: string, valori?: Record<string, string | number>) => string): string {
+function esitoInvio(c: { status: string; sent_count?: number | null; failed_count?: number | null; total_recipients?: number | null;
+  }, t: (testo: string, valori?: Record<string, string | number>) => string): string {
   if (c.status === "sending") {
     const tot = c.total_recipients ?? 0;
     return tot > 0 ? t("in corso · {inviate} di {totale}", { inviate: (c.sent_count ?? 0).toLocaleString(intlCampo()), totale: tot.toLocaleString(intlCampo()) }) : t("in corso");
@@ -58,12 +75,15 @@ function esitoInvio(c: { status: string; sent_count?: number | null; failed_coun
   const inviate = c.sent_count ?? 0;
   const fallite = c.failed_count ?? 0;
   const pezzi = [t("{n} inviate", { n: inviate.toLocaleString(intlCampo()) })];
-  if (fallite > 0) pezzi.push(t("{n} non partite", { n: fallite.toLocaleString(intlCampo()) }));
+  if (fallite > 0) {
+    pezzi.push(t("{n} non partite", { n: fallite.toLocaleString(intlCampo()) }));
+  }
   return pezzi.join(" · ");
 }
 
 export function EmailCampaignsTab() {
   const t = useT();
+  const access = useMarketingEmailAccess();
   // Telefono: le campagne si guardano (stato e risultati); crearle e
   // modificarle (editor e builder a blocchi) si fa da computer o tablet.
   const isMobile = useIsMobile();
@@ -110,8 +130,11 @@ export function EmailCampaignsTab() {
   const totalCount = campaignData?.total ?? 0;
 
   const { data: folders = [] } = useQuery({
-    queryKey: queryKeys.emailFolders.byType(company?.id, "campaign"),
-    enabled: !!company?.id,
+    queryKey: [
+      ...queryKeys.emailFolders.byType(company?.id, "campaign"),
+      access.key,
+    ],
+    enabled: !!company?.id && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_folders")
@@ -127,6 +150,7 @@ export function EmailCampaignsTab() {
 
   const createFolderMut = useMutation({
     mutationFn: async (name: string) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase.from("email_folders").insert({
         company_id: company!.id,
@@ -171,6 +195,7 @@ export function EmailCampaignsTab() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase
         .from("email_campaigns")
@@ -190,7 +215,10 @@ export function EmailCampaignsTab() {
 
   const duplicateMutation = useMutation({
     mutationFn: async (riga: { id: string }) => {
-      if (!company?.id || !user?.id) throw new Error("Sessione non disponibile");
+      if (!access.edit) throw new Error("Accesso negato");
+      if (!company?.id || !user?.id) {
+        throw new Error("Sessione non disponibile");
+      }
       // La riga della lista non ha pubblico, A/B e tracciamento (la lista non
       // li carica): copiandola da lì la copia perdeva a chi mandare. Si rilegge
       // la campagna intera.
@@ -245,6 +273,7 @@ export function EmailCampaignsTab() {
 
   const renameMutation = useMutation({
     mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase
         .from("email_campaigns")
@@ -263,6 +292,7 @@ export function EmailCampaignsTab() {
 
   const moveMutation = useMutation({
     mutationFn: async ({ id, folder_id }: { id: string; folder_id: string | null }) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase
         .from("email_campaigns")
@@ -283,7 +313,9 @@ export function EmailCampaignsTab() {
 
   const totalPages = Math.ceil(totalCount / perPage);
   const showing = totalCount > 0
-    ? `${page * perPage + 1} - ${Math.min((page + 1) * perPage, totalCount)} di ${totalCount}`
+    ? `${page * perPage + 1} - ${
+      Math.min((page + 1) * perPage, totalCount)
+    } di ${totalCount}`
     : "";
 
   const navigateToFolder = (folderId: string, folderName: string) => {
@@ -303,6 +335,9 @@ export function EmailCampaignsTab() {
   const dentroCartella = folderPath.length > 1;
   const azzeraFiltri = () => { setSearchInput(""); setStatusFilter("all"); setPage(0); };
 
+  if (access.loading) return <p>{t("Caricamento...")}</p>;
+  if (!access.list) return <p>{t("Accesso negato")}</p>;
+
   return (
     <div className="space-y-4">
       {/* Una riga sola: ricerca, stato, azioni. Pagina e scheda dicono già
@@ -312,7 +347,7 @@ export function EmailCampaignsTab() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder={t("Cerca in tutte le cartelle…")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(0); }} />
         </div>
-        {company?.id && <CampaignInsights companyId={company.id} onResult={row=>setDetailTarget({id:row.id,name:row.name})} />}
+        {company?.id && access.results && <CampaignInsights companyId={company.id} onResult={row=>setDetailTarget({id:row.id,name:row.name})} />}
         {/* Tra 768 e 1280 le sei pillole non stavano in riga con ricerca e
             bottoni (i bottoni finivano su una riga tutta loro): lì lo stato si
             sceglie da un menu. Sul telefono e da 1280 restano le pillole. */}
@@ -333,7 +368,9 @@ export function EmailCampaignsTab() {
               type="button"
               onClick={() => { setStatusFilter(v); setPage(0); }}
               className={`tap-compact rounded-full border px-3 py-1 text-xs transition-colors max-md:shrink-0 max-md:py-1.5 ${
-                statusFilter === v ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]" : "text-muted-foreground hover:bg-muted/50"
+                statusFilter === v
+                  ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]"
+                  : "text-muted-foreground hover:bg-muted/50"
               }`}
             >
               {t(lbl)}
@@ -342,8 +379,11 @@ export function EmailCampaignsTab() {
         </div>
         <div className="ml-auto flex gap-2 max-md:hidden">
           {/* Sotto 1280 solo l'icona: la scritta mandava a capo la riga. */}
-          <Button variant="outline" size="sm" onClick={() => setFolderDialogOpen(true)} title={t("Crea cartella")} aria-label={t("Crea cartella")}>
-            <FolderPlus className="h-4 w-4 xl:mr-1" /> <span className="hidden xl:inline">{t("Crea cartella")}</span>
+          <Button variant="outline" size="sm"
+            disabled={!access.edit}
+            onClick={() => setFolderDialogOpen(true)} title={t("Crea cartella")} aria-label={t("Crea cartella")}>
+            <FolderPlus className="h-4 w-4 xl:mr-1" />{" "}
+            <span className="hidden xl:inline">{t("Crea cartella")}</span>
           </Button>
           <CampaignCreateDropdown />
         </div>
@@ -354,10 +394,16 @@ export function EmailCampaignsTab() {
         <div className="flex items-center gap-1 text-sm">
           {folderPath.map((fp, i) => (
             <div key={i} className="flex items-center gap-1">
-              {i > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+              {i > 0 && (
+                <ChevronRight className="h-3 w-3 text-muted-foreground" />
+              )}
               <button
                 onClick={() => navigateToBreadcrumb(i)}
-                className={`hover:underline ${i === folderPath.length - 1 ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                className={`hover:underline ${
+                  i === folderPath.length - 1
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground"
+                }`}
               >
                 {fp.name}
               </button>
@@ -444,15 +490,21 @@ export function EmailCampaignsTab() {
                     }}
                     className={partita || !isMobile ? "cursor-pointer" : undefined}
                     onClick={() => partita
-                      ? setDetailTarget({ id: c.id, name: c.name })
+                      ? access.results && setDetailTarget({ id: c.id, name: c.name })
                       : isMobile
                         ? undefined
-                        : navigate(`${emailBase}/campagna/${c.id}/${c.json_content ? "builder" : "editor"}`)}
+                        : navigate(
+                            `${emailBase}/campagna/${c.id}/${
+                              c.json_content ? "builder" : "editor"
+                            }`,
+                          )}
                   >
                     <TableCell className="font-medium">
                       <div className="flex flex-col gap-1">
                         <span className="md:line-clamp-1" title={c.name}>{c.name}</span>
-                        {c.subject && <span className="text-xs font-normal text-muted-foreground line-clamp-1">{c.subject}</span>}
+                        {c.subject && (
+                            <span className="text-xs font-normal text-muted-foreground line-clamp-1">{c.subject}</span>
+                          )}
                         {isIncomplete && (
                           <span className="text-xs font-normal text-amber-700 dark:text-amber-400">{t("Da completare prima dell'invio")}</span>
                         )}
@@ -489,25 +541,36 @@ export function EmailCampaignsTab() {
                           <DropdownMenuContent align="end">
                             {["sent", "sending", "completed"].includes(c.status) && (
                               <>
-                                <DropdownMenuItem onClick={() => setDetailTarget({ id: c.id, name: c.name })}>
-                                  <BarChart3 className="h-4 w-4 mr-2" /> {t("Risultati")}
+                                <DropdownMenuItem
+                                  disabled={!access.results}
+                                  onClick={() => setDetailTarget({ id: c.id, name: c.name })}>
+                                  <BarChart3 className="h-4 w-4 mr-2" /> {" "}
+                                  {t("Risultati")}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                               </>
                             )}
-                            <DropdownMenuItem onClick={() => { setRenameTarget({ id: c.id, name: c.name }); setRenameValue(c.name); }}>
-                              <Pencil className="h-4 w-4 mr-2" /> {t("Rinomina")}
+                            <DropdownMenuItem
+                              disabled={!access.edit}
+                              onClick={() => { setRenameTarget({ id: c.id, name: c.name }); setRenameValue(c.name); }}>
+                              <Pencil className="h-4 w-4 mr-2" /> {" "}
+                              {t("Rinomina")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => duplicateMutation.mutate(c)}>
+                            <DropdownMenuItem
+                              disabled={!access.edit}
+                              onClick={() => duplicateMutation.mutate(c)}>
                               <Copy className="h-4 w-4 mr-2" /> {t("Duplica")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { setMoveTarget(c.id); setMoveFolderId(c.folder_id || null); }}>
-                              <FolderInput className="h-4 w-4 mr-2" /> {t("Sposta in cartella")}
+                            <DropdownMenuItem
+                              disabled={!access.edit}
+                              onClick={() => { setMoveTarget(c.id); setMoveFolderId(c.folder_id || null); }}>
+                              <FolderInput className="h-4 w-4 mr-2" />{" "}
+                              {t("Sposta in cartella")}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               className="text-destructive"
-                              disabled={c.status === "sending"}
+                              disabled={!access.edit || c.status === "sending"}
                               onClick={() => setDeleteTarget(c.id)}
                             >
                               <Trash2 className="h-4 w-4 mr-2" /> {t("Elimina")}
@@ -592,7 +655,7 @@ export function EmailCampaignsTab() {
             <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
-              disabled={deleteMutation.isPending}
+              disabled={!access.edit || deleteMutation.isPending}
             >
               {deleteMutation.isPending ? t("Eliminazione...") : t("Elimina")}
             </AlertDialogAction>
@@ -623,7 +686,7 @@ export function EmailCampaignsTab() {
             <Button variant="outline" onClick={() => setRenameTarget(null)}>{t("Annulla")}</Button>
             <Button
               onClick={() => renameTarget && renameMutation.mutate({ id: renameTarget.id, name: renameValue.trim() })}
-              disabled={!renameValue.trim() || renameMutation.isPending}
+              disabled={!access.edit || !renameValue.trim() || renameMutation.isPending}
             >
               {renameMutation.isPending ? t("Salvataggio...") : t("Salva")}
             </Button>
@@ -653,7 +716,7 @@ export function EmailCampaignsTab() {
             <Button variant="outline" onClick={() => setMoveTarget(null)}>{t("Annulla")}</Button>
             <Button
               onClick={() => moveTarget && moveMutation.mutate({ id: moveTarget, folder_id: moveFolderId })}
-              disabled={moveMutation.isPending}
+              disabled={!access.edit || moveMutation.isPending}
             >
               {moveMutation.isPending ? t("Spostamento...") : t("Sposta")}
             </Button>

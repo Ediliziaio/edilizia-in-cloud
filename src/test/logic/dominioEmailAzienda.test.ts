@@ -308,7 +308,7 @@ describe("manage-email-domain e la pagina usano il mittente vero", () => {
 
   it("la verifica collega i canali con canaliDaCollegare, solo dove la scelta è ancora vuota", () => {
     const verifica = funzione.slice(funzione.indexOf("async function actionVerifyDomain("), funzione.indexOf("async function actionRemoveDomain("));
-    expect(verifica).toContain("const collegati = await collegaComeMittente(admin, companyId, row, finale);");
+    expect(verifica).toContain("const collegati = manageSender ? await collegaComeMittente(admin, companyId, row, finale) : [];");
     // Solo le campagne: i messaggi di servizio non escono più dal dominio aziendale.
     expect(verifica).toContain('const canali = canaliDaCollegare(prima, dopo, prefs).filter((c) => c === "marketing");');
     expect(verifica).toContain(".is(colonna, null)");

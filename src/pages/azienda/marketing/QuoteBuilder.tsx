@@ -29,7 +29,9 @@ import { campiContratto, erroriCampiContratto, leggiValoriContratto, valoriConNo
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate, Json } from "@/integrations/supabase/types";
@@ -356,10 +358,11 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // canViewMargins/Costs; azioni sul preventivo (override PDF) → canEditPreventivi.
   // Prima usava il ruolo GLOBALE, che non cambia con lo switch azienda → un admin
   // multi-azienda vedeva i margini anche dove è solo staff marketing.
-  const canViewImpresa = !localEditor && (permissions.canViewMargins || permissions.canViewCosts);
+  const canViewImpresa = !localEditor && (vistaImpresaConsentita(permissions));
   const progressioneFeatures=useFeatureFlags();
   const canEditCostProgression=canViewImpresa&&!permissions.isLoading&&!permissions.loadError&&!progressioneFeatures.isLoading&&permissions.canViewCosts&&permissions.canViewMargins&&progressioneFeatures.isFeatureEnabled("preventivi_analisi_costi");
-  const canEditPreventivi = permissions.canEditPreventivi;
+  // 20300131025900: un preventivo nuovo è «Creare» (.2), uno esistente «Modificare bozza» (.3).
+  const canEditPreventivi = permissions.canEditPreventivi && !azioneNegata(permissions, id ? "can_view_preventivi.3" : "can_view_preventivi.2");
   // #40 Governance — soglie per-azienda (fallback a default su errore/tabella assente).
   const { data: governanceCfg } = useGovernanceThresholds(companyId);
 

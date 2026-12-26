@@ -11,6 +11,8 @@
  * stato.
  */
 import { useState } from "react";
+import {useBillingAuthorization} from "@/hooks/useBillingAuthorization";
+import {useEffectiveCompanyId} from "@/hooks/useEffectiveCompanyId";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -30,27 +32,32 @@ interface Props {
   disabled?: boolean;
 }
 
-type NumeroAssegnato = { numero?: string; numero_progressivo?: number; anno?: number };
+type NumeroAssegnato = { numero?: string; numero_progressivo?: number; anno?: number; version?: number };
 
 export function NumeroDocumentoField({ state, dispatch, disabled }: Props) {
   const t = useT();
+  const billing=useBillingAuthorization();
+  const companyId=useEffectiveCompanyId();
+  const scoped=billing.scoped&&state.tipo!=="ddt";
   const queryClient = useQueryClient();
   const [inModifica, setInModifica] = useState(false);
   const [valore, setValore] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   const numerataSullaBozza = state.stato === "bozza" && TIPI_NUMERO_SULLA_BOZZA.includes(state.tipo);
-  const modificabile = !disabled && numerataSullaBozza && !!state.id && !haSegnapostoBozza(state.numero);
+  const modificabile = !disabled && (!scoped||billing.edit) && numerataSullaBozza && !!state.id && !haSegnapostoBozza(state.numero);
 
   const applica = (r: NumeroAssegnato) => {
     if (r.numero) dispatch({ type: "SET_FIELD", field: "numero", value: r.numero });
     if (r.numero_progressivo != null) dispatch({ type: "SET_FIELD", field: "numero_progressivo", value: r.numero_progressivo });
     if (r.anno != null) dispatch({ type: "SET_FIELD", field: "anno", value: r.anno });
+    if (r.version != null) dispatch({type:"VERSIONE_SALVATA",version:r.version});
     queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
   };
 
   const assegna = async (progressivo: number | null) => {
-    const { data, error } = await supabase.rpc("documento_assegna_numero" as never, {
+    if(scoped&&(!billing.edit||!companyId))throw new Error(t("Non hai il permesso di consultare questa sezione."));
+    const { data, error } = scoped ? await supabase.rpc("authorization_billing_assign_number" as never,{c:companyId,d:state.id,progressive:progressivo} as never) : await supabase.rpc("documento_assegna_numero" as never, {
       p_documento_id: state.id,
       ...(progressivo != null && { p_numero_progressivo: progressivo }),
     } as never);

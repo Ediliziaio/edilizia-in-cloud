@@ -24,6 +24,9 @@ beforeAll(async()=>{
  await db.exec(`ALTER TABLE company_openwa_jobs ADD COLUMN session_id uuid,ADD COLUMN provider text,ADD COLUMN purpose text,ADD COLUMN attempts integer,ADD COLUMN max_attempts integer,ADD COLUMN available_at timestamptz,ADD COLUMN error text,ADD COLUMN created_at timestamptz DEFAULT now(),ADD COLUMN finished_at timestamptz,ADD COLUMN updated_at timestamptz,ADD COLUMN flow_id uuid;`);
  await db.exec(readFileSync('supabase/migrations/20290802130300_commercial_openwa_visible_pagination.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20290802130400_commercial_openwa_remaining_visible_reads.sql','utf8'));
+ // This suite predates granular rules and has no rule rows: emulate only the
+ // inherited overlay; all commercial visibility below stays the real SQL.
+ await db.exec(`CREATE FUNCTION public.authorization_whatsapp_action_check(_company uuid,_actor uuid,_action integer,_read boolean DEFAULT false)RETURNS jsonb LANGUAGE sql SECURITY DEFINER AS $$SELECT jsonb_build_object('allowed',EXISTS(SELECT 1 FROM profiles WHERE id=_actor AND company_id=_company),'granted',false)$$;GRANT EXECUTE ON FUNCTION public.authorization_whatsapp_action_check(uuid,uuid,integer,boolean)TO service_role;`);
  await q('INSERT INTO companies(id)VALUES($1),($2)',[C,FOREIGN]);
  await q('INSERT INTO profiles(id,company_id)VALUES($1,$4),($2,$4),($3,$5)',[ADMIN,USER,FOREIGNUSER,C,FOREIGN]);
  await q("INSERT INTO user_roles(user_id,role)VALUES($1,'company_admin'),($2,'company_staff'),($3,'company_admin')",[ADMIN,USER,FOREIGNUSER]);
@@ -84,7 +87,7 @@ it('binds HTTP pagination to the authenticated actor and continues to the older 
  const first=await call('thread_messages');expect(first.messages.map((r:any)=>r.id)).toEqual([NEWER]);expect(first.next_cursor).toBeTruthy();
  const second=await call('thread_messages',first.next_cursor);expect(second.messages.map((r:any)=>r.id)).toEqual([OLDER]);
  const end=await call('thread_messages',second.next_cursor);expect(end).toEqual({messages:[],next_cursor:null});
- expect((await call('threads')).threads.map((r:any)=>r.id)).toEqual([NEWER]);expect(calls.every(c=>c.args.p_actor===USER)).toBe(true);
+ expect((await call('threads')).threads.map((r:any)=>r.id)).toEqual([NEWER]);expect(calls.every(c=>c.name==='authorization_whatsapp_action_check'?c.args._actor===USER:c.args.p_actor===USER)).toBe(true);
 });
 
 it('keeps context, contact and inbox history visible behind more than 200 private messages',async()=>{

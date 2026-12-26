@@ -85,7 +85,7 @@ describe("modifica commessa con una variante approvata", () => {
 describe("modifica commessa: si salva solo con le varianti lette", () => {
   it("il pulsante resta fermo durante la lettura e in caso di errore, con l'avviso", () => {
     const codice = readFileSync(resolve(process.cwd(), "src/pages/azienda/EditOrder.tsx"), "utf8");
-    expect(codice).toContain("disabled={updateOrderMutation.isPending || variazioniInLettura || variazioniInErrore}");
+    expect(codice).toContain("disabled={!orderAccess.edit || updateOrderMutation.isPending || variazioniInLettura || variazioniInErrore}");
     expect(codice).toContain("if (variazioniInLettura || variazioniInErrore) {");
     expect(codice).toContain("Non riesco a leggere i lavori extra: riprova prima di salvare");
   });

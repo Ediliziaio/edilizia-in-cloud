@@ -80,6 +80,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { useSupplierRfqs } from "@/hooks/useSupplierRfqs";
 import { useAcquistiDaOrdinare } from "@/hooks/useAcquistiDaOrdinare";
@@ -297,6 +298,8 @@ export default function PurchaseOrdersList() {
   const puoAgire =
     !perm.solaLettura &&
     (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin);
+  const acquisti = useUfficioAcquistiAuthorization();
+  const puoCreareOda = puoAgire && acquisti.crea;
   const vedeCosti = (perm.canViewCosts || perm.isAdmin) && !letturaSenzaPrezzi();
   const odaMovement = usePipelineTransition({ kind: "oda", enabled: puoAgire });
   const rfqMovement = usePipelineTransition({ kind: "rfq", enabled: puoAgire });
@@ -1053,7 +1056,7 @@ export default function PurchaseOrdersList() {
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: !vedeCosti },
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: !vedeCosti },
         ]}
-        nuovo={{ etichetta: tTesto("Nuovo OdA"), onClick: () => setNewOpen(true), disabled: !puoAgire }}
+        nuovo={{ etichetta: tTesto("Nuovo OdA"), onClick: () => setNewOpen(true), disabled: !puoCreareOda }}
       />
 
       {/* KPI — cliccabili: ognuno filtra la lista sotto, cosi' il numero
@@ -1485,7 +1488,7 @@ export default function PurchaseOrdersList() {
           </AlertDescription>
         </Alert>
       ) : filtered.length === 0 && !activeFiltersCount ? (
-        <PaginaVuota icona={Package} azione={puoAgire && <Button variant="outline" size="sm" onClick={() => setNewOpen(true)}><Plus className="mr-1.5 h-4 w-4" />{tTesto("Crea il primo ordine")}</Button>}>
+        <PaginaVuota icona={Package} azione={puoCreareOda && <Button variant="outline" size="sm" onClick={() => setNewOpen(true)}><Plus className="mr-1.5 h-4 w-4" />{tTesto("Crea il primo ordine")}</Button>}>
           {tTesto("Qui ordini la merce ai fornitori e controlli cosa è arrivato e cosa manca.")}
         </PaginaVuota>
       ) : filtered.length === 0 ? (

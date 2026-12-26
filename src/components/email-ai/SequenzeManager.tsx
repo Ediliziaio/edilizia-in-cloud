@@ -11,6 +11,7 @@
  * 'conferma'); chi vuole può passare la singola sequenza in 'automatico'.
  */
 import { useMemo, useState } from "react";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import {
   Send, Plus, Trash2, Play, Pause, Ban, ShieldCheck, Clock, CheckCircle2,
   XCircle, MailWarning, Loader2, Pencil, Save, AlertTriangle, UserPlus,
@@ -78,6 +79,8 @@ export function SequenzeManager() {
   const { data: esecuzioni } = useSequenzeEsecuzioni();
   const { data: inAttesa } = useInviiInAttesa();
   const salva = useSalvaSequenza();
+  // Il «nega» di «Gestire sequenze» (20300131024600): niente bozze, modifiche né attivazioni.
+  const personalizzazione = usePersonalizzazioneAuthorization();
   const approva = useApprovaAttivaSequenza();
   const gestisci = useGestisciInvioSequenza();
   const statoEsec = useStatoEsecuzioneSequenza();
@@ -139,11 +142,11 @@ export function SequenzeManager() {
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-800">{t("Le tue sequenze")}</h3>
           {/* Da telefono sale nel «+» della testata. */}
-          <NuovoInTestata dati={{ etichetta: t("Nuova sequenza"), onClick: () => setEditor(nuovaBozza(companyId)) }}>
+          {personalizzazione.sequenze && <NuovoInTestata dati={{ etichetta: t("Nuova sequenza"), onClick: () => setEditor(nuovaBozza(companyId)) }}>
             <Button size="sm" className="h-8 gap-1.5" onClick={() => setEditor(nuovaBozza(companyId))}>
               <Plus className="h-4 w-4" /> {t("Nuova")}
             </Button>
-          </NuovoInTestata>
+          </NuovoInTestata>}
         </div>
 
         {loadingSeq ? (
@@ -175,7 +178,7 @@ export function SequenzeManager() {
                   </p>
                 </div>
                 <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={t("Modifica")}
-                  onClick={() => setEditor({ ...s })}>
+                  disabled={!personalizzazione.sequenze} onClick={() => setEditor({ ...s })}>
                   <Pencil className="h-4 w-4" />
                 </Button>
                 {s.attiva ? (
@@ -185,14 +188,14 @@ export function SequenzeManager() {
                       <UserPlus className="h-3.5 w-3.5" /> {t("Arruola")}
                     </Button>
                     <Button size="sm" variant="outline" className="h-8 gap-1.5"
-                      disabled={approva.isPending}
+                      disabled={approva.isPending || !personalizzazione.sequenze}
                       onClick={() => approva.mutate({ id: s.id, attiva: false })}>
                       <Pause className="h-3.5 w-3.5" /> {t("Sospendi")}
                     </Button>
                   </>
                 ) : (
                   <Button size="sm" className="h-8 gap-1.5"
-                    disabled={approva.isPending || (s.step?.length ?? 0) === 0}
+                    disabled={approva.isPending || !personalizzazione.sequenze || (s.step?.length ?? 0) === 0}
                     onClick={() => approva.mutate({ id: s.id, attiva: true })}>
                     <CheckCircle2 className="h-3.5 w-3.5" /> {t("Approva e attiva")}
                   </Button>

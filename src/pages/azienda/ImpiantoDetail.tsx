@@ -3,6 +3,9 @@ import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useManutenzioneAuthorization } from "@/hooks/useManutenzioneAuthorization";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
@@ -75,6 +78,12 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
   const telefono = useIsMobile();
   const { search } = useLocation();
   const permissions = usePermissions();
+  const azioniManutenzione = useManutenzioneAuthorization();
+  const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
+  // Registrare una visita è «programmare» la manutenzione; un intervento nuovo
+  // è «aprire» il ticket e «programmare» l'intervento.
+  const puoNuovoIntervento = azioniTicket.apri && azioniIntervento.programma;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -486,7 +495,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
   const selettoreOperativo = (sezione: "lavoro" | "materiali" | "costi" | "economia", vista?: string) => <div className="rounded-lg border bg-white p-4 space-y-3">
     <h3 className="font-semibold">{sezione === "materiali" ? t("Materiali e acquisti dell'intervento") : sezione === "costi" ? t("Costi dell'intervento") : sezione === "economia" ? t("Fatture ed economia dell'intervento") : t("Gestisci un intervento")}</h3>
     <p className="text-sm text-muted-foreground">{t("Seleziona l'intervento: lavorazioni, materiali, documenti e costi restano collegati al lavoro scelto.")}</p>
-    {caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.length ? <div className="flex flex-wrap gap-2">{interventiImpianto.map((iv: any) => <Button key={iv.id} variant="outline" onClick={() => apriIntervento(iv.id, sezione, vista)}>{iv.subject}</Button>)}</div> : <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span>{t("Nessun intervento registrato.")}</span><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>{t("Nuovo intervento")}</Button></div>}
+    {caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.length ? <div className="flex flex-wrap gap-2">{interventiImpianto.map((iv: any) => <Button key={iv.id} variant="outline" onClick={() => apriIntervento(iv.id, sezione, vista)}>{iv.subject}</Button>)}</div> : <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span>{t("Nessun intervento registrato.")}</span><Button size="sm" disabled={permissions.solaLettura || !puoNuovoIntervento || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>{t("Nuovo intervento")}</Button></div>}
   </div>;
 
   const aree = [
@@ -586,12 +595,12 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
       )}
 
       {telefono ? null : <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" aria-label={t("Azioni rapide")}>
-        <Button size="sm" className="gap-2" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>
+        <Button size="sm" className="gap-2" disabled={permissions.solaLettura || !puoNuovoIntervento || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>
           <Plus className="h-4 w-4" /> {t("Nuovo intervento")}
         </Button>
         {(impianto.customer as { phone?: string | null } | null)?.phone && <Button size="sm" variant="outline" className="gap-2 text-emerald-700" onClick={() => setContattoCanale("whatsapp")}><MessageCircle className="h-4 w-4" /> {t("WhatsApp")}</Button>}
         {(impianto.customer as { email?: string | null } | null)?.email && <Button size="sm" variant="outline" className="gap-2 text-blue-700" onClick={() => setContattoCanale("email")}><Mail className="h-4 w-4" /> {t("Email")}</Button>}
-        <Button size="sm" variant="outline" className="gap-2" disabled={permissions.solaLettura || errorePiani || piani.length === 0}
+        <Button size="sm" variant="outline" className="gap-2" disabled={permissions.solaLettura || !azioniManutenzione.programma || errorePiani || piani.length === 0}
           onClick={() => segnaVisita(piani[0]?.id ?? null)}>
           <ClipboardCheck className="h-4 w-4" /> {t("Segna la visita fatta")}
         </Button>
@@ -722,7 +731,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                               {piano.ultima_esecuzione && t(" · Ultima: {valore}", { valore: format(new Date(piano.ultima_esecuzione), "dd MMM yyyy", { locale: dateFnsCampo() }) })}
                             </div>
                           </div>
-                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={permissions.solaLettura} onClick={() => segnaVisita(piano.id)}>
+                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={permissions.solaLettura || !azioniManutenzione.programma} onClick={() => segnaVisita(piano.id)}>
                             {t("Esegui")}
                           </Button>
                         </div>
@@ -871,7 +880,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
             </Card>
             </div>
             <div hidden={vistaLavoro !== "visite"}>
-            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : visiteInArrivo.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : visiteInArrivo.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{iv.data_intervento_prevista ? format(new Date(iv.data_intervento_prevista), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() }) : t("Da programmare")}</span></button>)}</CardContent></Card>
+            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || !puoNuovoIntervento || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : visiteInArrivo.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : visiteInArrivo.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{iv.data_intervento_prevista ? format(new Date(iv.data_intervento_prevista), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() }) : t("Da programmare")}</span></button>)}</CardContent></Card>
             <Card>
               <CardContent className="space-y-2 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -1102,7 +1111,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
             {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
         </Suspense>
       )}
-      
+
       {/* Archivia / ripristina impianto */}
       <AlertDialog open={archiviaOpen} onOpenChange={setArchiviaOpen}>
         <AlertDialogContent>

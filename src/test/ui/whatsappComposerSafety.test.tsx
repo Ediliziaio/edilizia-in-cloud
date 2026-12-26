@@ -1,6 +1,8 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { WhatsAppComposer } from "@/components/whatsapp/WhatsAppComposer";
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isLoading:false,canSendCompanyWhatsapp:true})}));
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"native-unit-actor"},effectiveCompany:{id:"company"}})}));
 vi.mock("@/hooks/whatsapp/useWhatsAppNumbers", () => ({ useWhatsAppNumbers: () => ({ data: [{ id: "number", stato: "active", webhook_verified: true }] }) }));
 const compliance = vi.hoisted(() => ({ open: true, templates: [] as Array<{ id: string; template_name: string; template_language: string; variables_count: number }> }));
 vi.mock("@/hooks/whatsapp/useWhatsAppCompliance", () => ({ useWhatsAppWindow: () => ({ data: { open: compliance.open }, isLoading: false }), useApprovedTemplates: () => ({ data: compliance.templates }) }));

@@ -40,6 +40,9 @@ import { WorkflowRightPanel } from "./WorkflowRightPanel";
 import { WorkflowCronologia } from "./tabs/WorkflowCronologia";
 import { WorkflowImpostazioni } from "./tabs/WorkflowImpostazioni";
 import { WorkflowRegistro } from "./tabs/WorkflowRegistro";
+import { usePermissions } from "@/hooks/usePermissions";
+import { automazioniAuthorization } from "@/lib/authorization/commercialiAccess";
+import { AzioneNegataAvviso } from "@/components/authorization/AzioneNegataAvviso";
 
 const schedaDalLink = (tab: string | null): BuilderTab | null =>
   tab === "impostazioni" || tab === "cronologia" || tab === "registro" ? tab : null;
@@ -76,6 +79,7 @@ function Schermata({ children }: { children: React.ReactNode }) {
 
 function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
   const tr = useT();
+  const automazioniConsentite = automazioniAuthorization(usePermissions());
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const prefisso = useMarketingRoutePrefix();
@@ -553,7 +557,7 @@ function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
             </div>
           )}
           {activeTab === "impostazioni" && <WorkflowImpostazioni flowId={salvata} />}
-          {activeTab === "cronologia" && <WorkflowCronologia flowId={salvata} />}
+          {activeTab === "cronologia" && (automazioniConsentite.esecuzioni ? <WorkflowCronologia flowId={salvata} /> : <AzioneNegataAvviso titolo={tr("Cronologia esecuzioni")} />)}
           {activeTab === "registro" && <WorkflowRegistro flowId={salvata} />}
         </div>
 

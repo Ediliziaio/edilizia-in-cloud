@@ -34,6 +34,7 @@ const dizionario: Dizionario = {
   "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
   "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
+  "Carica altre fasi": "Cargar más fases",
   "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",

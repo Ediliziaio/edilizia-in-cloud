@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
@@ -32,14 +34,18 @@ type Fattura = {
   conti_righe?: Record<string, string> | null;
 };
 
-export function useDocumentiCostoCommessa(orderId: string, conRighe: boolean) {
+export function useDocumentiCostoCommessa(orderId: string, richiediRighe: boolean) {
+  const permissions = costiPersonale(usePermissions());
+  const autorizzato = !!permissions.canViewCosts && !permissions.isLoading && !permissions.loadError && !permissions.actionPolicyInvalid;
+  const conRighe = autorizzato && richiediRighe && !!permissions.canViewOrderPayables;
   const { effectiveCompany, user } = useAuth();
   const azienda = effectiveCompany?.id;
   return useQuery({
-    queryKey: ["company-costs", "commessa-dettaglio-voce", orderId, azienda, user?.id, conRighe],
-    enabled: !!orderId && !!azienda,
+    queryKey: ["company-costs", "commessa-dettaglio-voce", orderId, azienda, user?.id, conRighe, autorizzato, permissions.actionPermissionsRevision],
+    enabled: autorizzato && !!orderId && !!azienda,
     staleTime: 60_000,
     queryFn: async () => {
+      if (!autorizzato || !azienda || !orderId) throw new Error("Accesso negato");
       const campi =
         "id, name, amount, category, order_id, allocations, purchase_order_id, order_external_team_id, order_work_phase_id, documento_riferimento, documento_data, ripartizione_categorie, conto_generale_id, supplier_id, suppliers(name, tipo)";
       const [diretti, ripartiti] = await Promise.all([

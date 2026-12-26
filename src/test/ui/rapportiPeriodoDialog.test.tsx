@@ -295,3 +295,22 @@ describe("Bozza con rapportini da approvare (27/11/2026)", () => {
     expect((JSON.parse(screen.getByTestId("documento").textContent!) as DocumentoOperativo).bozza).toBeUndefined();
   });
 });
+
+it("chiude una bozza economica alla revoca e non la recupera dopo il ripristino", async () => {
+  stato.rpc.mockResolvedValue({ data: { persone: [], voci: [] }, error: null });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ui = (consentito: boolean) => (
+    <QueryClientProvider client={client}>
+      <RapportiPeriodoDialog righe={[r]} mese="2026-11" companyId="azienda-1" conDatiEconomici={consentito} />
+    </QueryClientProvider>
+  );
+  const view = render(ui(true));
+  menu();
+  fireEvent.click(screen.getByRole("menuitem", { name: /Riepilogo lavori approvati/ }));
+  await screen.findByRole("dialog", { name: "Documento pronto" });
+  view.rerender(ui(false));
+  expect(screen.queryByTestId("documento")).toBeNull();
+  view.rerender(ui(true));
+  expect(screen.queryByTestId("documento")).toBeNull();
+  client.clear();
+});

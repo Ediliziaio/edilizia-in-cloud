@@ -66,6 +66,7 @@ async function hook(payload: any, signed = true) {
 }
 beforeEach(async () => {
   ctx = await makeDb();
+  await ctx.db.query("INSERT INTO profiles(id,company_id)VALUES($1,$2)",[USER,A]);
   remote = vi.fn<CompanyOpenWaDeps["remote"]>(async (path: string) =>
     path.endsWith("send-text")
       ? ok({ id: "msg-1" })
@@ -90,6 +91,7 @@ afterEach(async () => {
 describe("Company WhatsApp: actual database and HTTP handler", () => {
   it("reads the queue for an authenticated legacy UUID without RFC variant bits", async () => {
     const actor = "93000000-0000-8000-7000-000000000099";
+    await ctx.db.query("INSERT INTO profiles(id,company_id)VALUES($1,$2)",[actor,A]);
     const legacyHandler = createCompanyOpenWaHandler({
       authenticate: async () => ({ admin: ctx.admin, userId: actor }),
       superAdmin: async () => {},
@@ -1106,7 +1108,6 @@ describe("Unresolved identities cannot be guessed as phone numbers", () => {
 
 it("syncs private marks independently from assignment and pauses the operative bridge",async()=>{
   await seed();
-  await ctx.db.query("insert into profiles(id,company_id) values($1,$2)",[USER,A]);
   await ctx.db.query("update company_openwa_sessions set purpose='operativo' where id=$1",[SA]);
   const key={session_id:SA,chat_id:"393339876543@c.us"};
   await ctx.db.query("insert into company_openwa_messages(company_id,session_id,chat_id,direction,status) values($1,$2,$3,'inbound','received')",[A,SA,key.chat_id]);

@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-opportunita — MP-EMAIL-AI-08 · Richiesta preventivo → bozza opportunità
  *
@@ -88,6 +89,11 @@ export async function estraiOpportunita(req: Request): Promise<Response> {
       .select("id, company_id, from_email, from_name, subject, raw_text, raw_html, attachments")
       .eq("id", emailId).maybeSingle();
     if (emErr || !email) return json({ error: "email_not_found" }, 404, cors);
+
+    if (createdBy) {
+      try { await assertEmailAction(supabase, email.company_id, createdBy, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
 
     const registraTentativo = async (esito: "credito" | "errore", errore: string) => {
       const { error } = await supabase.rpc("email_opportunita_segna_tentativo", {

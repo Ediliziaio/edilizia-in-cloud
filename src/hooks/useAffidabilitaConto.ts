@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { normalizzaQuadro } from "@/lib/orders/quadroPagamenti";
@@ -77,7 +78,7 @@ async function leggiCosti(companyId: string, orderId: string): Promise<Lettura<C
 
 interface OrdineLetto { id: string; status: string; subtotal: number | null; supplier_id: string | null; issue_date: string | null }
 
-async function leggiOrdini(orderId: string): Promise<Lettura<OrdineAcquistoAffidabilita & { issue_date: string | null }>> {
+async function leggiOrdini(orderId: string, companyId: string): Promise<Lettura<OrdineAcquistoAffidabilita & { issue_date: string | null }>> {
   const ordini = await righe<OrdineLetto>(db.from("purchase_orders")
     .select("id, status, subtotal, supplier_id, issue_date").eq("order_id", orderId).order("id").limit(LIMITE_RIGHE));
   // Solo per gli ordini arrivati serve sapere se una fattura o un costo li ha già presi.
@@ -85,9 +86,9 @@ async function leggiOrdini(orderId: string): Promise<Lettura<OrdineAcquistoAffid
   const fatturati = new Set<string>();
   for (const ids of blocchi(arrivati)) {
     const [costi, quote, fatture] = await Promise.all([
-      righe<{ purchase_order_id: string }>(db.from("company_costs").select("purchase_order_id").in("purchase_order_id", ids).limit(LIMITE_RIGHE)),
-      righe<{ purchase_order_id: string }>(db.from("fattura_ricevuta_ordini").select("purchase_order_id").in("purchase_order_id", ids).limit(LIMITE_RIGHE)),
-      righe<{ purchase_order_id: string }>(db.from("fatture_ricevute").select("purchase_order_id").in("purchase_order_id", ids).limit(LIMITE_RIGHE)),
+      righe<{ purchase_order_id: string }>(db.from("company_costs").select("purchase_order_id").eq("company_id", companyId).in("purchase_order_id", ids).limit(LIMITE_RIGHE)),
+      righe<{ purchase_order_id: string }>(db.from("fattura_ricevuta_ordini").select("purchase_order_id").eq("company_id", companyId).in("purchase_order_id", ids).limit(LIMITE_RIGHE)),
+      righe<{ purchase_order_id: string }>(db.from("fatture_ricevute").select("purchase_order_id").eq("company_id", companyId).in("purchase_order_id", ids).limit(LIMITE_RIGHE)),
     ]);
     for (const r of [...costi, ...quote, ...fatture]) fatturati.add(r.purchase_order_id);
   }
@@ -119,7 +120,7 @@ async function leggiFattureFornitore(companyId: string, ordini: Array<OrdineAcqu
     const idCosti = gruppo.map((f) => f.company_cost_id).filter((v): v is string => !!v);
     const [k, q] = await Promise.all([
       idCosti.length === 0 ? [] : righe<{ id: string; order_id: string | null; allocations: unknown; purchase_order_id: string | null }>(
-        db.from("company_costs").select("id, order_id, allocations, purchase_order_id").in("id", idCosti)),
+        db.from("company_costs").select("id, order_id, allocations, purchase_order_id").eq("company_id", companyId).in("id", idCosti)),
       righe<{ fattura_id: string }>(db.from("fattura_ricevuta_ordini").select("fattura_id").in("fattura_id", gruppo.map((f) => f.id)).limit(LIMITE_RIGHE)),
     ]);
     for (const r of k) costi.set(r.id, r);
@@ -166,18 +167,18 @@ async function leggiOre(orderId: string): Promise<Lettura<OreAffidabilita>> {
  */
 export function useAffidabilitaConto(orderId: string | undefined) {
   const companyId = useEffectiveCompanyId();
-  const { canViewCosts } = usePermissions();
-  const attivo = !!orderId && !!companyId && !!canViewCosts;
+  const { canViewCosts, isLoading, actionPolicyInvalid, actionPermissionsRevision } = costiPersonale(usePermissions());
+  const attivo = !!orderId && !!companyId && !!canViewCosts && !isLoading && !actionPolicyInvalid;
   const previsto = useCostoPrevistoCommessa(orderId ?? "", attivo);
 
   const letture = useQuery({
-    queryKey: ["affidabilita-conto", companyId, orderId],
+    queryKey: ["affidabilita-conto", companyId, orderId, actionPermissionsRevision],
     enabled: attivo,
     staleTime: 60_000,
     queryFn: async () => {
       const [costi, ordini, ore] = await Promise.all([
         prova("costi", () => leggiCosti(companyId!, orderId!)),
-        prova("ordini d'acquisto", () => leggiOrdini(orderId!)),
+        prova("ordini d'acquisto", () => leggiOrdini(orderId!, companyId!)),
         prova("ore", () => leggiOre(orderId!)),
       ]);
       const fatture = ordini.righe == null
@@ -215,7 +216,7 @@ export function useAffidabilitaConto(orderId: string | undefined) {
     return affidabilitaConto(dati);
   }, [attivo, letture.data, orderId, previsto.lavorazioni, previsto.isError, previsto.perLavorazione, quadro.data, quadro.isError]);
 
-  const l = letture.data;
+  const l = attivo ? letture.data : undefined;
   return {
     esito,
     /** Almeno una lettura ha toccato il tetto: l'elenco può non essere tutto. */

@@ -1,3 +1,4 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { CampaignReview, PersonalizedPreview } from "@/components/email-marketing/CampaignReview";
 import { SavedSegments } from "@/components/email-marketing/SavedSegments";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -7,8 +8,8 @@ import { campaignCost } from "../../../../supabase/functions/_shared/campaignCos
 import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
 import { useState, useRef } from "react";
 import DOMPurify from "dompurify";
-import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -23,23 +24,26 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent,
+  DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   ArrowLeft,
-  Send,
-  Paperclip,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  AlertCircle,
   Eye,
-  Mail,
-  CheckCircle2,
   Loader2,
+  Mail,
+  Monitor,
+  Paperclip,
+  Send,
+  Smartphone,
   Users,
   X,
-  Monitor,
-  Smartphone,
 } from "lucide-react";
 
 import { Slider } from "@/components/ui/slider";
@@ -47,7 +51,7 @@ import { CampaignAbResults } from "@/components/email-marketing/CampaignAbResult
 import { EmailCreditsBanner } from "@/components/email-marketing/EmailCreditsBanner";
 import { useEmailMarketingBase } from "@/components/email-marketing/useEmailMarketingBase";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isValidEmail = (value: string) => EMAIL_RE.test(value.trim());
@@ -71,13 +75,14 @@ const hasUnsubscribeToken = (html?: string | null) => /\{\{\s*unsubscribe_url\s*
 
 
 export default function CampaignSendSettings() {
+  const access = useMarketingEmailAccess();
   const { id } = useParams();
   const { effectiveCompany: company } = useAuth();
   const tr = useT();
   const { data: campaign, isLoading, refetch } = useQuery({
-    queryKey: ["campaign-send-settings", id, company?.id],
+    queryKey: ["campaign-send-settings", id, company?.id, access.key],
     refetchOnWindowFocus: false,
-    enabled: !!id && !!company?.id,
+    enabled: !!id && !!company?.id && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_campaigns")
@@ -90,7 +95,8 @@ export default function CampaignSendSettings() {
     },
   });
 
-  if (isLoading) {
+  if (!access.loading && !access.list) return <p>{tr("Accesso negato")}</p>;
+  if (isLoading || access.loading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -103,6 +109,7 @@ export default function CampaignSendSettings() {
 }
 
 function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
+  const access = useMarketingEmailAccess();
   const version = useRef(campaign.updated_at);
   const raw = campaign.segment_json;
   const seg = (() => {
@@ -173,13 +180,21 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
     };
   };
 
-  const audienceKey = ["recipient-count", company?.id, user?.id, campaign.id, campaign.recipient_filter, buildSegmentJson(), showSample];
+  const audienceKey = ["recipient-count", company?.id, user?.id, campaign.id, campaign.recipient_filter, buildSegmentJson(), access.key, showSample];
   const { data: audience, isError: countError, refetch: retryCount, isFetching: fetching } = useQuery({
     queryKey: audienceKey,
     enabled: !!company?.id && !emptySegment && !editing && !campaign.reinvio_di,
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
+      if (access.positiveMutation) {
+        const { data, error } = await supabase.rpc("authorization_marketing_campaign_recipient_count" as never, {
+          _company: company!.id, _campaign: id, _override: access.positiveEdit,
+          _segment: access.positiveEdit ? buildSegmentJson() : null,
+        } as never);
+        if (error || data == null || !Number.isSafeInteger(Number(data))) throw new Error(tr("Verifica non disponibile"));
+        return { count: Number(data), sample: [], optedOut: "—", missing: "—" };
+      }
       const segment = readAudience(buildSegmentJson());
       const filter = readAudience(campaign.recipient_filter, true);
       const base = (fields: string, head = true) => applyAudience(
@@ -234,6 +249,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   // Upload before scheduling. Reusing the same immutable object makes a retry safe.
   const uploadFiles = async () => {
     if (!company?.id) throw new Error("Azienda non disponibile");
+    if (access.positiveMutation && (filesDirty || attachedFiles.length)) throw new Error(tr("Gli allegati non sono disponibili per questa operazione."));
     checkFiles(attachedFiles);
     const manifest: CampaignFile[] = [];
     for (const file of attachedFiles) {
@@ -257,6 +273,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
   const saveMut = useMutation({
     mutationFn: async () => {
+      if (!(access.edit)) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       const manifest = await uploadFiles();
       const payload: TablesUpdate<"email_campaigns"> = {
@@ -305,14 +322,28 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
   const sendMut = useMutation({
     mutationFn: async () => {
+      if (!(access.send)) throw new Error("Accesso negato");
+      if (attachedFiles.length && access.positiveMutation) throw new Error("Gli allegati non sono disponibili per questa operazione.");
       if (!company?.id) throw new Error("Azienda non disponibile");
-      if (!isValidEmail(senderEmail)) throw new Error("Email del mittente non valida");
+      if (!isValidEmail(senderEmail)) {
+        throw new Error("Email del mittente non valida");
+      }
       if (!subject.trim()) throw new Error("Oggetto obbligatorio");
-      if (!campaign?.html_content) throw new Error("Contenuto email obbligatorio");
-      if (!hasUnsubscribeToken(campaign.html_content)) throw new Error("Inserisci il link di disiscrizione {{unsubscribe_url}} nel footer prima dell'invio");
-      if (!verified || emptySegment || recipientCount <= 0) throw new Error("Nessun destinatario valido per questa campagna");
-      if (sendMode === "scheduled" && !isFutureDatetime(scheduledAt)) throw new Error("La data di programmazione deve essere futura");
-      if (abTestEnabled && !abSubjectB?.trim()) throw new Error("Oggetto variante B obbligatorio per A/B test");
+      if (!campaign?.html_content) {
+        throw new Error("Contenuto email obbligatorio");
+      }
+      if (!hasUnsubscribeToken(campaign.html_content)) {
+        throw new Error("Inserisci il link di disiscrizione {{unsubscribe_url}} nel footer prima dell'invio");
+      }
+      if (!verified || emptySegment || recipientCount <= 0) {
+        throw new Error("Nessun destinatario valido per questa campagna");
+      }
+      if (sendMode === "scheduled" && !isFutureDatetime(scheduledAt)) {
+        throw new Error("La data di programmazione deve essere futura");
+      }
+      if (abTestEnabled && !abSubjectB?.trim()) {
+        throw new Error("Oggetto variante B obbligatorio per A/B test");
+      }
 
       // Save settings first
       const manifest = await uploadFiles();
@@ -336,7 +367,8 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
         ab_winner_criteria: abTestEnabled ? abWinnerCriteria : "open_rate",
         ab_test_duration_hours: abTestEnabled ? abTestDurationHours : 4,
       };
-      const { data: saved, error: saveError } = await supabase
+      if (access.edit) {
+        const { data: saved, error: saveError } = await supabase
         .from("email_campaigns")
         .update(payload)
         .eq("id", id!)
@@ -351,6 +383,18 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
       setFilesDirty(false);
 
       if (sendMode === "scheduled") {
+          return { scheduled: true, sent: 0, failed: 0 };
+        }
+      } else if (sendMode === "scheduled") {
+        const { error } = await supabase.rpc(
+          "authorization_marketing_campaign_schedule" as never,
+          {
+            _company: company.id,
+            _campaign: id,
+            _at: toIsoOrNull(scheduledAt),
+          } as never,
+        );
+        if (error) throw error;
         return { scheduled: true, sent: 0, failed: 0 };
       }
 
@@ -385,13 +429,16 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
   const testEmailMut = useMutation({
     mutationFn: async () => {
+      if (!(access.send)) throw new Error("Accesso negato");
       if (filesDirty) throw new Error("Salva gli allegati prima di inviare la prova.");
       if (!isValidEmail(testEmailAddress)) throw new Error("Inserisci un indirizzo email valido");
       const { data, error } = await supabase.functions.invoke("send-test-email", {
         body: { to: testEmailAddress, campaignId: id },
       });
       // Il motivo vero (es. destinatario fuori dall'azienda) sta nel body.
-      if (error) throw new Error(await edgeErrorMessage(error, "Invio del test non riuscito"));
+      if (error) {
+        throw new Error(await edgeErrorMessage(error, "Invio del test non riuscito"));
+      }
       if (data?.error) throw new Error(data.error);
       return data;
     },
@@ -404,6 +451,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   });
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if(access.positiveMutation){toast.error(tr("Gli allegati non sono disponibili per questa operazione."));return;}
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (!files.length) return;
@@ -446,6 +494,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const missingCount = requiredFields.filter((f) => !f.ok).length;
 
 
+  if (access.loading) return <p>{tr("Caricamento...")}</p>;
+  if (!access.list) return <p>{tr("Accesso negato")}</p>;
+
 
   return (
     <div className="flex flex-col h-screen bg-muted/30">
@@ -463,13 +514,13 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           </button>}
         </div>
         <div className="flex gap-2">
-          {campaign.status !== "scheduled" && <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={locked || saveMut.isPending || sendMut.isPending}>
+          {campaign.status !== "scheduled" && <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={!access.edit || locked || saveMut.isPending || sendMut.isPending}>
             {saveMut.isPending ? tr("Salvataggio...") : tr("Salva")}
           </Button>}
           {/* disabilitato anche su campagne già inviate/in invio: il server
               rifiuta comunque (409), ma la UI non deve invitare al doppio invio */}
           <Button size="sm" onClick={() => { setConfirmSendOpen(true); void verification.refetch(); }}
-            disabled={locked || saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
+            disabled={!access.send || locked || saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
             title={["sending", "sent", "completed"].includes(campaign?.status ?? "") ? tr("Campagna già inviata o in invio — duplicala per rispedirla") : undefined}>
             <Send className="h-4 w-4 mr-1" />
             {sendMut.isPending ? tr("Invio...") : campaign?.status === "sent" || campaign?.status === "completed" ? tr("Già inviata") : campaign?.status === "sending" ? tr("In invio…") : tr("Rivedi e invia")}
@@ -485,6 +536,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             {/* Saldo crediti: bloccato (rosso) o in esaurimento (giallo) PRIMA
                 di compilare — non solo l'errore al momento dell'invio. */}
             <EmailCreditsBanner warnBelowEur={5} />
+            {access.positiveMutation && <p className="text-sm text-muted-foreground">{tr("Gli allegati non sono disponibili per questa operazione.")}</p>}
             {/* Header */}
             <div className="flex items-center justify-between">
               <div>
@@ -492,7 +544,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 <p className="text-sm text-muted-foreground">{campaign?.name}</p>
               </div>
               <div>
-                <input
+                <input disabled={access.positiveMutation}
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,.xlsx"
@@ -500,7 +552,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   className="hidden"
                   onChange={handleFilesSelected}
                 />
-                <Button variant="outline" size="sm" disabled={saveMut.isPending || sendMut.isPending} onClick={() => fileInputRef.current?.click()}>
+                <Button variant="outline" size="sm" disabled={!access.edit || access.positiveMutation || saveMut.isPending || sendMut.isPending} onClick={() => fileInputRef.current?.click()}>
                   <Paperclip className="h-4 w-4 mr-1" /> {tr("Allega file")}
                 </Button>
               </div>
@@ -542,6 +594,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <div className="space-y-2">
                 <Label>{tr("Data e ora di invio")}</Label>
                 <Input
+                  disabled={!access.send}
                   type="datetime-local"
                   id="campaign-scheduledAt" value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
@@ -556,6 +609,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <div className="space-y-2">
                 <Label>{tr("Nome del mittente")}</Label>
                 <Input
+                  disabled={!access.edit}
                   placeholder={tr("es. La tua azienda")}
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
@@ -565,6 +619,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <div className="space-y-2">
                 <Label>{tr("Email del mittente *")}</Label>
                 <Input
+                  disabled={!access.edit}
                   type="email"
                   placeholder="noreply@tuodominio.com"
                   id="campaign-senderEmail" value={senderEmail}
@@ -582,6 +637,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             <div className="space-y-2">
               <Label>{tr("Oggetto *")}</Label>
               <Input
+                disabled={!access.edit}
                 placeholder={tr("L'oggetto della tua email...")}
                 id="campaign-subject" value={subject}
                 onChange={(e) => setSubject(e.target.value)}
@@ -592,6 +648,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             <div className="space-y-2">
               <Label>{tr("Testo di anteprima")}</Label>
               <Textarea
+                disabled={!access.edit}
                 placeholder={tr("Testo che appare dopo l'oggetto nell'inbox...")}
                 value={previewText}
                 onChange={(e) => setPreviewText(e.target.value)}
@@ -611,18 +668,22 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <p className="text-sm font-medium">{tr("A/B Test")}</p>
                   <p className="text-xs text-muted-foreground">{tr("Testa due varianti di oggetto")}</p>
                 </div>
-                <Switch checked={abTestEnabled} onCheckedChange={setAbTestEnabled} />
+                <Switch
+                  disabled={!access.edit}
+                  checked={abTestEnabled} onCheckedChange={setAbTestEnabled} />
               </div>
 
               {abTestEnabled && (
                 <div className="space-y-4 p-3 rounded-md border bg-muted/30">
                   <div className="space-y-2">
                     <Label className="text-xs">{tr("Oggetto variante A")}</Label>
-                    <Input value={subject} disabled className="h-8 text-xs bg-muted/50" />
+                    <Input
+                      value={subject} disabled className="h-8 text-xs bg-muted/50" />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-xs">{tr("Oggetto variante B *")}</Label>
                     <Input
+                      disabled={!access.edit}
                       placeholder={tr("L'oggetto alternativo...")}
                       id="campaign-abSubjectB" value={abSubjectB}
                       onChange={(e) => setAbSubjectB(e.target.value)}
@@ -633,6 +694,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <div className="space-y-2">
                     <Label className="text-xs">{tr("Distribuzione A/B: {abSplitPercent}% / {valore}%", { abSplitPercent: String(abSplitPercent ?? ""), valore: 100 - abSplitPercent })}</Label>
                     <Slider
+                      disabled={!access.edit}
                       value={[abSplitPercent]}
                       onValueChange={(v) => setAbSplitPercent(v[0])}
                       min={10}
@@ -647,7 +709,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <Label className="text-xs">{tr("Criterio vincitore")}</Label>
-                      <Select value={abWinnerCriteria} onValueChange={setAbWinnerCriteria}>
+                      <Select
+                        disabled={!access.edit}
+                        value={abWinnerCriteria} onValueChange={setAbWinnerCriteria}>
                         <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="open_rate">{tr("Tasso apertura")}</SelectItem>
@@ -657,7 +721,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">{tr("Durata test (ore)")}</Label>
-                      <Select value={String(abTestDurationHours)} onValueChange={(v) => setAbTestDurationHours(Number(v))}>
+                      <Select
+                        disabled={!access.edit}
+                        value={String(abTestDurationHours)} onValueChange={(v) => setAbTestDurationHours(Number(v))}>
                         <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="2">{tr("2 ore")}</SelectItem>
@@ -689,6 +755,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="radio"
+                      disabled={!access.edit}
                       id={recipientMode === opt.value ? "campaign-audience" : undefined} name="recipient-mode"
                       value={opt.value}
                       checked={recipientMode === opt.value}
@@ -702,7 +769,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
               {recipientMode === "segment" && (
                 <div className="space-y-3 p-3 rounded-md border bg-muted/30">
-                  {company?.id && user?.id && <SavedSegments companyId={company.id} owner={user.id}
+                  {!access.positiveMutation && access.edit && company?.id && user?.id && <SavedSegments companyId={company.id} owner={user.id}
                     segment={emptySegment ? null : buildSegmentJson()} apply={value => {
                       setTagInput(value.tags?.join(", ") ?? "");
                       setAllTags(value.tag_match === "all");
@@ -713,6 +780,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per tag")}</Label>
                     <Input
+                      disabled={!access.edit}
                       placeholder={tr("Inserisci tag separati da virgola...")}
                       value={tagInput}
                       onChange={(e) => setTagInput(e.target.value)}
@@ -741,7 +809,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   {groups.length < 4 && <Button type="button" variant="outline" size="sm" onClick={() => setGroups([...groups, ""])}>+ {tr("Gruppo")} · AND</Button>}
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per sorgente")}</Label>
-                    <Select value={segmentSource || "all"} onValueChange={(v) => setSegmentSource(v === "all" ? "" : v)}>
+                    <Select
+                      disabled={!access.edit}
+                      value={segmentSource || "all"} onValueChange={(v) => setSegmentSource(v === "all" ? "" : v)}>
                       <SelectTrigger className="h-9 text-xs"><SelectValue placeholder={tr("Qualsiasi sorgente")} /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">{tr("Qualsiasi")}</SelectItem>
@@ -756,7 +826,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per tipo contatto")}</Label>
-                    <Select value={segmentContactType || "all"} onValueChange={(v) => setSegmentContactType(v === "all" ? "" : v)}>
+                    <Select
+                      disabled={!access.edit}
+                      value={segmentContactType || "all"} onValueChange={(v) => setSegmentContactType(v === "all" ? "" : v)}>
                       <SelectTrigger className="h-9 text-xs"><SelectValue placeholder={tr("Qualsiasi tipo")} /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">{tr("Qualsiasi")}</SelectItem>
@@ -787,28 +859,36 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                     <p className="text-sm font-medium">{tr("Traccia clic sui link")}</p>
                     <p className="text-xs text-muted-foreground">{tr("Monitora quali link vengono cliccati")}</p>
                   </div>
-                  <Switch checked={trackClicks} onCheckedChange={setTrackClicks} />
+                  <Switch
+                    disabled={!access.edit}
+                    checked={trackClicks} onCheckedChange={setTrackClicks} />
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{tr("Tracciamento UTM")}</p>
                     <p className="text-xs text-muted-foreground">{tr("Aggiungi parametri UTM ai link")}</p>
                   </div>
-                  <Switch checked={utmTracking} onCheckedChange={setUtmTracking} />
+                  <Switch
+                    disabled={!access.edit}
+                    checked={utmTracking} onCheckedChange={setUtmTracking} />
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{tr("Aggiungi etichette automatiche")}</p>
                     <p className="text-xs text-muted-foreground">{tr("Tagga i contatti che interagiscono")}</p>
                   </div>
-                  <Switch checked={autoTag} onCheckedChange={setAutoTag} />
+                  <Switch
+                    disabled={!access.edit}
+                    checked={autoTag} onCheckedChange={setAutoTag} />
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{tr("Rinvia a chi non ha aperto")}</p>
                     <p className="text-xs text-muted-foreground">{tr("Invia nuovamente dopo 48h a chi non ha aperto")}</p>
                   </div>
-                  <Switch checked={resendToUnopened} onCheckedChange={setResendToUnopened} />
+                  <Switch
+                    disabled={!access.edit}
+                    checked={resendToUnopened} onCheckedChange={setResendToUnopened} />
                 </div>
               </CollapsibleContent>
             </Collapsible>
@@ -866,10 +946,10 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                       <div key={label} className="flex justify-between last:border-t last:pt-1 last:font-semibold"><dt>{label}</dt><dd>{count}</dd></div>)}
                   </dl>}
                   <button type="button" className="mt-2 text-xs font-medium text-primary underline underline-offset-4"
-                    aria-expanded={showSample} onClick={() => setShowSample(value => !value)}>
+                    disabled={access.positiveMutation} aria-expanded={showSample} onClick={() => setShowSample(value => !value)}>
                     {showSample ? tr("Nascondi") : tr("Mostra")} · {tr("Campione prima delle esclusioni")}
                   </button>
-                  {showSample && !campaign.reinvio_di && audience && !counting && !countError && !emptySegment && (
+                  {!access.positiveMutation && showSample && !campaign.reinvio_di && audience && !counting && !countError && !emptySegment && (
                     <div className="mt-2 space-y-2 text-xs">
                       <ul className="divide-y">
                         {audience.sample.map(row => <li key={row.id} className="break-words py-1.5">
@@ -965,11 +1045,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <CardContent className="space-y-2">
                 {requiredFields.map((f) => (
                   <button type="button" disabled={locked || sendMut.isPending || saveMut.isPending} onClick={() => goToField(f.target)} key={f.label} className="flex items-center gap-2 text-xs hover:underline">
-                    {f.ok ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                    ) : (
-                      <AlertCircle className="h-3.5 w-3.5 text-destructive" />
-                    )}
+                    {f.ok ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                      :
+                      <AlertCircle className="h-3.5 w-3.5 text-destructive" />}
                     <span className={f.ok ? "text-muted-foreground" : "text-foreground font-medium"}>{f.label}</span>
                   </button>
                 ))}
@@ -988,7 +1066,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3">
-                <p>{tr("Stai per")} {sendMode === "scheduled" ? tr("programmare") : tr("inviare")} {tr("la campagna con i seguenti parametri:")}</p>
+                <p>{tr("Stai per")} {" "}
+                  {sendMode === "scheduled" ? tr("programmare") : tr("inviare")}
+                  {" "} {tr("la campagna con i seguenti parametri:")}</p>
                 <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm [&>div]:gap-3 [&>div>span:last-child]:text-right">
                   <strong className="block text-foreground">{campaign.name}</strong>
                   {verification.isFetching || counting ? <p role="status">{tr("Verifica destinatari")}…</p>
@@ -1036,7 +1116,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={!verified || locked || !!missingCount || saveMut.isPending || sendMut.isPending || !pricing || pricing.blocked}>
+            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={!access.send || !verified || locked || !!missingCount || saveMut.isPending || sendMut.isPending || !pricing || pricing.blocked}>
               {sendMut.isPending ? tr("Invio...") : sendMode === "scheduled" ? tr("Programma") : tr("Invia adesso")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1083,6 +1163,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           <div className="space-y-3">
             <Label>{tr("Indirizzo email destinatario")}</Label>
             <Input
+              disabled={!access.send}
               type="email"
               placeholder="test@esempio.com"
               value={testEmailAddress}
@@ -1099,11 +1180,12 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             </Button>
             <Button
               onClick={() => testEmailMut.mutate()}
-              disabled={testEmailMut.isPending || !isValidEmail(testEmailAddress)}
+              disabled={!access.send || testEmailMut.isPending || !isValidEmail(testEmailAddress)}
             >
               {testEmailMut.isPending ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-1 animate-spin" /> {tr("Invio...")}
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />{" "}
+                    {tr("Invio...")}
                 </>
               ) : (
                 <>

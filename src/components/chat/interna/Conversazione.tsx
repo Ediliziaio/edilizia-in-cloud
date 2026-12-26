@@ -39,6 +39,8 @@ export interface ConversazioneProps {
   toccata: boolean;
   nonLetti: number;
   ultimaLettura: string | null | undefined;
+  /** «Cercare nella chat» negato: niente ricerca. */
+  puoCercare?: boolean;
   onLetto: (canale: string, finoA: string) => void;
   onNuovoMessaggio: () => void;
   onIndietro: () => void;
@@ -69,7 +71,7 @@ export interface ConversazioneProps {
 
 export function Conversazione(p: ConversazioneProps) {
   const t = useT();
-  const { canale, io, profili, silvio, companyId, inUscita, onLetto, onInvia } = p;
+  const { puoCercare = true, canale, io, profili, silvio, companyId, inUscita, onLetto, onInvia } = p;
   const stretta = useSottoLarghezza(1280);
   const lista = useMessaggiCanale(canale.id, p.nonLetti, p.onNuovoMessaggio);
   const { messages, leggiFinoA } = lista;
@@ -145,7 +147,7 @@ export function Conversazione(p: ConversazioneProps) {
   const testoCercato = useRitardo(cerca?.trim() ?? "", 250);
   const trovati = useQuery({
     queryKey: ["internal-chat-cerca", canale.id, testoCercato],
-    enabled: testoCercato.length >= 2,
+    enabled: puoCercare && testoCercato.length >= 2,
     queryFn: async () => {
       const { data, error } = await supabase.from("internal_chat_messages").select("id, sender_id, content, created_at")
         .eq("channel_id", canale.id).ilike("content", `%${testoCercato.replace(/[\\%_]/g, "\\$&")}%`)
@@ -224,7 +226,7 @@ export function Conversazione(p: ConversazioneProps) {
           {p.commessa && p.percorsoCommessa && (
             <Button asChild variant="outline" size="sm" className="h-9 shrink-0 gap-1.5 max-lg:hidden"><Link to={p.percorsoCommessa}><HardHat className="h-4 w-4" />{t("Apri commessa")}</Link></Button>
           )}
-          <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 md:h-9 md:w-9" aria-pressed={cerca !== null} onClick={() => setCerca((c) => (c === null ? "" : null))} aria-label={t("Cerca nei messaggi")} title={t("Cerca nei messaggi")}><Search className="h-5 w-5" /></Button>
+          {puoCercare && <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 md:h-9 md:w-9" aria-pressed={cerca !== null} onClick={() => setCerca((c) => (c === null ? "" : null))} aria-label={t("Cerca nei messaggi")} title={t("Cerca nei messaggi")}><Search className="h-5 w-5" /></Button>}
           {mostraPannello && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 max-md:hidden" aria-expanded={pannello} onClick={() => cambiaPannello(!pannello)} aria-label={etichettaPannello} title={etichettaPannello}>{pannello && !stretta ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}</Button>}
         </header>
 
@@ -237,7 +239,7 @@ export function Conversazione(p: ConversazioneProps) {
             vuota={<ConversazioneVuota genere={p.genere} titolo={p.titolo} nome={p.persona?.first_name} soli={p.membri.length <= 1} onAggiungi={p.onAggiungi} />}
             coda={silvio?.pensa ? <p role="status" className="mt-3 animate-pulse text-sm text-muted-foreground">{t("Silvio sta pensando...")}</p> : undefined} />
 
-          {cerca !== null && (
+          {puoCercare && cerca !== null && (
             <div className="absolute inset-0 z-20 flex flex-col bg-card">
               <div className="flex shrink-0 items-center gap-1 border-b p-2">
                 <Input autoFocus value={cerca} onChange={(e) => setCerca(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setCerca(null); }} placeholder={t("Cerca nei messaggi...")} aria-label={t("Cerca nei messaggi")} inputMode="search" enterKeyHint="search" />

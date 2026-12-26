@@ -1,3 +1,5 @@
+import { fetchAuthorizationFieldProgress, fetchAuthorizationFieldSiteHeaders, updateAuthorizationFieldState, updateAuthorizationFieldPhotos, type FieldProgressCursor } from "@/lib/authorization/api";
+import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
 import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
@@ -27,7 +29,7 @@ import { useMemo, useState } from "react";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2, Camera, Loader2, RefreshCcw, MapPin,
   ImageIcon, X, ChevronDown, ChevronUp,
@@ -40,10 +42,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { faseInRitardo, periodoFase, testoRitardo } from "@/components/campo/PianoSchedaCantiere";
 import { useCampoWorkDay } from "@/hooks/campo/useCampoWorkDay";
+import { useFieldPhotoAuthorization } from "@/hooks/campo/useFieldPhotoAuthorization";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { puoSpuntareInCantiere, chiSpuntaValido, type ChiSpunta } from "@/lib/orders/chiSpunta";
-import { faseHaSottofasi, messaggioErrore, SOTTOFASI_NELLA_FASE, sottofasiDalleFasi, sottofasiPerFase, type Sottofase } from "@/lib/orders/sottofasi";
+import { faseHaSottofasi, messaggioErrore, sottofasiPerFase, type Sottofase } from "@/lib/orders/sottofasi";
 import { percorsoCantiereTecnico } from "@/lib/campo/schedaCantiere";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -123,40 +126,31 @@ export default function CampoAvanzamento() {
   // subappaltatore (order_campo_assignments) sia l'operaio (order_employees).
   // Query separate invece dell'embed annidato: gli embed PostgREST su tabelle
   // con RLS pesanti fanno esplodere il planning.
-  const fasiQuery = useQuery({
-    queryKey: ["campo-avanzamento-fasi", companyId, user?.id, orderFilter],
-    queryFn: async (): Promise<Fase[]> => {
-      // La chiave della query aveva già l'azienda, la query no.
-      let query = supabase.from("order_work_phases").select("id, order_id, name, position, status, percentuale, notes, foto_urls, completata_il, start_date, end_date").eq("company_id", companyId!);
-      if (orderFilter) query = query.eq("order_id", orderFilter);
-      const { data, error } = await query
-        // Stesso ordine completo della lettura delle sottofasi: oltre il
-        // massimo di righe per lettura le due prendono le stesse fasi.
-        .order("position", { ascending: true })
-        .order("id", { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as unknown as Fase[];
+  const fasiQuery = useInfiniteQuery({
+    queryKey: ["campo-avanzamento-fasi", companyId, user?.id, orderFilter,"pagine"],
+    initialPageParam:null as FieldProgressCursor|null,
+    queryFn: ({signal,pageParam}) => fetchAuthorizationFieldProgress(companyId!,orderFilter,pageParam,signal),
+    getNextPageParam:page=>page.next??undefined,
+    select:({pages}):Fase[]=>{
+      const rows=pages.flatMap(page=>page.rows);
+      if(new Set(rows.map(row=>row.id)).size!==rows.length)throw Error("Elenco fasi non coerente. Riprova il caricamento.");
+      return rows;
     },
     enabled: !!user?.id && !!companyId,
     staleTime: 30_000,
+    retry:false,
   });
 
   const orderIds = useMemo(
     () => Array.from(new Set((fasiQuery.data ?? []).map((f) => f.order_id))),
     [fasiQuery.data],
   );
+  const phaseIds=useMemo(()=>(fasiQuery.data??[]).map(phase=>phase.id),[fasiQuery.data]);
+  const photoAuthorization = useFieldPhotoAuthorization(phaseIds);
 
   const cantieriQuery = useQuery({
     queryKey: ["campo-avanzamento-cantieri", companyId, user?.id, orderIds.join(",")],
-    queryFn: async (): Promise<Cantiere[]> => {
-      if (orderIds.length === 0) return [];
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, order_code, description, indirizzo_lavori")
-        .in("id", orderIds).eq("company_id", companyId!);
-      if (error) throw error;
-      return (data ?? []) as Cantiere[];
-    },
+    queryFn: ({signal}): Promise<Cantiere[]> => fetchAuthorizationFieldSiteHeaders(companyId!,orderIds,signal),
     enabled: orderIds.length > 0,
     staleTime: 60_000,
   });
@@ -165,17 +159,9 @@ export default function CampoAvanzamento() {
   // dell'azienda (la RLS è la stessa delle fasi). Se la lettura fallisce le fasi
   // restano come sempre.
   const sottofasiQuery = useQuery({
-    queryKey: ["campo-sottofasi", companyId, user?.id, orderFilter],
-    queryFn: async (): Promise<Sottofase[]> => {
-      let query = db.from("order_work_phases").select(`id, ${SOTTOFASI_NELLA_FASE}`).eq("company_id", companyId!);
-      if (orderFilter) query = query.eq("order_id", orderFilter);
-      const { data, error } = await query
-        .order("position", { ascending: true })
-        .order("id", { ascending: true });
-      if (error) throw error;
-      return sottofasiDalleFasi(data as Record<string, unknown>[] | null);
-    },
-    enabled: !!user?.id && !!companyId,
+    queryKey: ["campo-sottofasi", companyId, user?.id, orderFilter,phaseIds],
+    queryFn: ({signal}): Promise<Sottofase[]> => leggiSottofasiAvanzamento(companyId!,phaseIds,signal),
+    enabled: !!user?.id && !!companyId && phaseIds.length>0,
     staleTime: 30_000,
     retry: false,
   });
@@ -214,6 +200,7 @@ export default function CampoAvanzamento() {
     retry: false,
   });
   const puoSpuntare = (fase: Fase): boolean => {
+    if(fasiQuery.isError||fasiQuery.isFetching)return false;
     const p = permessiQuery.data;
     if (!p || permessiQuery.isError) return false;
     if (p.regola === "tutti") return true;
@@ -227,8 +214,7 @@ export default function CampoAvanzamento() {
       const sottofase = (sottofasiQuery.data ?? []).find(s => s.id === id);
       const fase = (fasiQuery.data ?? []).find(f => f.id === sottofase?.phase_id);
       if (!fase || !puoSpuntare(fase)) throw Error(t("Non riesco a confermare che questa fase tocchi a te. Aggiorna la pagina e riprova."));
-      const { error } = await db.from("order_work_subphases").update({ fatta }).eq("id", id);
-      if (error) throw error;
+      await updateAuthorizationFieldState('subphase',id,fatta);
     },
     onSuccess: (_data, variabili) => {
       const sottofase = (sottofasiQuery.data ?? []).find(s => s.id === variabili.id);
@@ -249,11 +235,11 @@ export default function CampoAvanzamento() {
       else byOrder.set(fase.order_id, [fase]);
     }
     return Array.from(byOrder.entries()).map(([orderId, fasi]) => ({
-      cantiere: (cantieriQuery.data ?? []).find((c) => c.id === orderId) ?? null,
+      cantiere: (cantieriQuery.isError?[]:cantieriQuery.data ?? []).find((c) => c.id === orderId) ?? null,
       orderId,
       fasi: [...fasi].sort((a, b) => a.position - b.position),
     }));
-  }, [fasiQuery.data, cantieriQuery.data]);
+  }, [fasiQuery.data, cantieriQuery.data,cantieriQuery.isError]);
 
   const toggleFase = useMutation({
     mutationFn: async (fase: Fase) => {
@@ -261,27 +247,19 @@ export default function CampoAvanzamento() {
       const completata = fase.status === "completata";
       // Riaprire non inventa un avanzamento: la percentuale resta, la aggiorna il prossimo rapportino
       // o l'ufficio (come la riapertura dall'ufficio).
-      const { error } = await supabase
-        .from("order_work_phases")
-        .update(
-          completata
-            ? { status: "in_corso", completata_da: null, completata_il: null }
-            : { status: "completata", percentuale: 100, completata_da: user!.id, completata_il: new Date().toISOString() },
-        )
-        .eq("id", fase.id);
-      if (error) throw error;
-      return !completata;
+      return updateAuthorizationFieldState('phase',fase.id,!completata);
     },
     onSuccess: (nowDone, fase) => {
       void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
       toast.success(nowDone ? t("Fase segnata come completata") : t("Fase riaperta"));
     },
     onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : t("Non riesco a salvare la fase")),
+      toast.error(messaggioErrore(err,t("Non riesco a salvare la fase"))),
   });
 
   async function handlePhoto(fase: Fase, files: FileList | null) {
     if (!files?.length) return;
+    if (!photoAuthorization.allowed(fase.id)) { toast.error(t("Non hai il permesso di modificare le foto di questa fase."));return; }
     if (!companyId) {
       toast.error(t("Profilo in caricamento, riprova tra un istante"));
       return;
@@ -311,15 +289,12 @@ export default function CampoAvanzamento() {
     // Solo le foto REALMENTE caricate finiscono in lista: niente anteprime
     // fantasma che fanno credere di aver allegato una foto inesistente.
     if (nuove.length > 0) {
-      const { error } = await supabase
-        .from("order_work_phases")
-        .update({ foto_urls: [...toPhotoList(fase.foto_urls), ...nuove] })
-        .eq("id", fase.id);
-      if (error) {
-        toast.error(t("Foto caricate ma non collegate alla fase"));
-      } else {
+      try {
+        await updateAuthorizationFieldPhotos(fase.id, nuove, []);
         void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
         toast.success(nuove.length === 1 ? t("Foto aggiunta") : t("{n} foto aggiunte", { n: nuove.length }));
+      } catch {
+        toast.error(t("Foto caricate ma non collegate alla fase"));
       }
     }
     if (falliti > 0) toast.error(t("{n} foto non caricate (max {mb}MB)", { n: falliti, mb: MAX_PHOTO_MB }));
@@ -327,13 +302,11 @@ export default function CampoAvanzamento() {
   }
 
   async function removePhoto(fase: Fase, url: string) {
-    const rimaste = toPhotoList(fase.foto_urls).filter((u) => u !== url);
-    const { error } = await supabase
-      .from("order_work_phases")
-      .update({ foto_urls: rimaste })
-      .eq("id", fase.id);
-    if (error) toast.error(t("Non riesco a rimuovere la foto"));
-    else void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
+    if (!photoAuthorization.allowed(fase.id)) { toast.error(t("Non hai il permesso di modificare le foto di questa fase."));return; }
+    try {
+      await updateAuthorizationFieldPhotos(fase.id, [], [url]);
+      void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
+    } catch { toast.error(t("Non riesco a rimuovere la foto")); }
   }
 
   const isLoading = fasiQuery.isLoading;
@@ -371,7 +344,7 @@ export default function CampoAvanzamento() {
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-28 w-full" />
         </div>
-      ) : fasiQuery.isError ? (
+      ) : fasiQuery.isError && !totali ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-border py-10 text-center">
           <p className="text-sm font-medium">{t("Non riesco a caricare le fasi")}</p>
           <p className="text-xs text-muted-foreground">{t("Controlla la connessione e riprova.")}</p>
@@ -430,11 +403,12 @@ export default function CampoAvanzamento() {
                 const chiusa = done && !finiteAperte.has(fase.id);
                 const fineIl = fase.completata_il ? new Date(fase.completata_il).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" }) : null;
                 const pulsanteFoto = (
-                  <label className={cn("relative flex size-11 cursor-pointer items-center justify-center rounded-full border bg-background text-primary active:bg-muted", busy && "pointer-events-none opacity-60")}
+                  <label className={cn("relative flex size-11 cursor-pointer items-center justify-center rounded-full border bg-background text-primary active:bg-muted", (busy || !photoAuthorization.allowed(fase.id)) && "pointer-events-none opacity-60")}
+                    title={photoAuthorization.checking ? t("Caricamento…") : !photoAuthorization.allowed(fase.id) ? t("Non hai il permesso di modificare le foto di questa fase.") : undefined}
                     aria-label={t("Aggiungi foto a {fase}", { fase: fase.name })}>
                     {busy ? <Loader2 className="size-[18px] animate-spin" aria-hidden="true" /> : <Camera className="size-[18px]" aria-hidden="true" />}
                     {foto.length > 0 && <span className="absolute -right-1 -top-1 flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-[18px] text-primary-foreground tabular-nums">{foto.length}</span>}
-                    <input type="file" accept="image/*" multiple className="hidden" disabled={busy}
+                    <input type="file" accept="image/*" multiple className="hidden" disabled={busy || !photoAuthorization.allowed(fase.id)}
                       onChange={(e) => { void handlePhoto(fase, e.target.files); e.target.value = ""; }} />
                   </label>
                 );
@@ -542,7 +516,7 @@ export default function CampoAvanzamento() {
                                 <ImgRiservata src={url} alt={t("Foto avanzamento fase")} loading="lazy" className="h-14 w-14 rounded-md border border-border object-cover" />
                               </a>
                               {/* tap-compact: senza, sotto i 768 px il bottone diventa 44x44 e copre quasi tutta la miniatura */}
-                              <button type="button" onClick={() => removePhoto(fase, url)} aria-label={t("Rimuovi foto")}
+                              <button type="button" disabled={!photoAuthorization.allowed(fase.id)} onClick={() => removePhoto(fase, url)} aria-label={t("Rimuovi foto")}
                                 className="tap-compact absolute -right-2.5 -top-2.5 flex h-8 w-8 items-center justify-center">
                                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background shadow ring-1 ring-border">
                                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -562,6 +536,14 @@ export default function CampoAvanzamento() {
           </section>
         ))
       )}
+      {photoAuthorization.unavailable && <div role="alert" className="rounded-xl border p-3 text-sm"><p>{t("Impossibile verificare l’autorizzazione per le foto. Riprova.")}</p><Button variant="outline" onClick={() => void photoAuthorization.retry()}>{t("Riprova")}</Button></div>}
+      {!isLoading && totali>0 && fasiQuery.isError && <div role="alert" className="rounded-xl border p-3 text-sm">
+        <p>{t("Non riesco a caricare le fasi")}</p>
+        <Button variant="outline" disabled={fasiQuery.isFetching} onClick={()=>void fasiQuery.refetch()}>{t("Riprova")}</Button>
+      </div>}
+      {fasiQuery.hasNextPage && !fasiQuery.isError && <Button className="w-full" variant="outline" disabled={fasiQuery.isFetching} onClick={()=>void fasiQuery.fetchNextPage()}>
+        {fasiQuery.isFetchingNextPage&&<Loader2 aria-hidden="true" className="mr-2 size-4 animate-spin"/>}{t("Carica altre fasi")}
+      </Button>}
     </div>
   );
 }

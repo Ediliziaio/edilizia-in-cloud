@@ -81,6 +81,7 @@ import IntegrationsGrid, {
   type PopupAperto,
 } from "@/components/integrations/IntegrationsGrid";
 import type { Integration, MetaWizardStep } from "@/types/integrations";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useGoogleDrive } from "@/hooks/useGoogleDrive";
 import { PROGRAMMI_GPS, useGpsMezzi } from "@/hooks/useGpsMezzi";
@@ -186,7 +187,7 @@ export default function SettingsIntegrations() {
   const fatturaConEic = (effectiveCompany as { billing_mode?: string | null } | null | undefined)?.billing_mode === "native";
   const catalogo = INTEGRATIONS_CATALOG.filter((i) => visibile[i.id] ?? true);
   // 13/7/2026: vale anche il permesso "Integrazioni & Canali" (Modifica), non solo il ruolo admin
-  const canManageIntegrations = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsIntegrations;
+  const canManageIntegrations = role === "company_admin" || role === "super_admin" || (permissions.canEditSettingsIntegrations && !azioneNegata(permissions, "can_view_settings_integrations.2"));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

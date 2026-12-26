@@ -48,6 +48,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useVertical } from "@/hooks/useVertical";
 import { useFamilies } from "@/hooks/useFamilies";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { useKitAuthorization } from "@/hooks/useKitAuthorization";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   useBundlesList,
@@ -324,7 +325,13 @@ export default function SettingsBundle() {
   // Il permesso «Kit e pacchetti → modifica» esisteva ma nessuno lo leggeva:
   // chi vedeva la pagina poteva creare, cambiare ed eliminare i kit.
   const permissions = usePermissions();
-  const puoModificare = permissions.isAdmin || permissions.canEditSettingsBundle;
+  const nativoModifica = permissions.isAdmin || permissions.canEditSettingsBundle;
+  // Sopra il permesso, i «nega» dei Kit (20300131024200): creare, modificare, archiviare.
+  const kit = useKitAuthorization();
+  const puoCreare = nativoModifica && kit.crea;
+  const puoCambiare = nativoModifica && kit.modifica;
+  const puoArchiviare = nativoModifica && kit.archivia;
+  const puoModificare = puoCreare || puoCambiare || puoArchiviare;
   const senzaPermesso = tr("Serve il permesso di modificare i pacchetti");
   // I 5 pacchetti di esempio sono di infissi (le voci cercano prodotti come «Finestra 1 anta»):
   // il pulsante compare solo per chi ha Serramenti come settore. Prima restava, spento, per tutti gli altri.
@@ -419,6 +426,8 @@ export default function SettingsBundle() {
   const daListino = families.find(f => f.id === prodottoRichiesto && f.company_id === companyId && f.attivo);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState<DraftBundle>(emptyDraft());
+  // Un pacchetto nuovo si salva con «crea», uno esistente con «modifica».
+  const puoSalvareDraft = draft.id ? puoCambiare : puoCreare;
   const [deleteTarget, setDeleteTarget] = useState<Bundle | null>(null);
   const [search, setSearch] = useState("");
   const [filterAttivi, setFilterAttivi] = useState<"all" | "active" | "inactive">("all");
@@ -602,7 +611,7 @@ export default function SettingsBundle() {
   };
 
   const handleSave = async () => {
-    if (!puoModificare) {
+    if (draft.id ? !puoCambiare : !puoCreare) {
       toast.error(senzaPermesso);
       return;
     }
@@ -645,7 +654,7 @@ export default function SettingsBundle() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (!puoModificare) {
+    if (!puoArchiviare) {
       toast.error(senzaPermesso);
       return;
     }
@@ -660,7 +669,7 @@ export default function SettingsBundle() {
   };
 
   const handleToggle = async (b: Bundle) => {
-    if (!puoModificare) {
+    if (!puoArchiviare) {
       toast.error(senzaPermesso);
       return;
     }
@@ -685,9 +694,9 @@ export default function SettingsBundle() {
           {isFvVertical && ` ${tr("I kit fotovoltaici portano la loro potenza e il loro prezzo: si scelgono nel preventivo fotovoltaico.")}`}
         </p>
         {/* Da telefono il «+» e il «⋯» della testata, come in ogni altra pagina. */}
-        <NuovoInTestata sempre dati={{ etichetta: tr("Nuovo pacchetto"), onClick: openNew, disabled: !puoModificare, title: puoModificare ? undefined : senzaPermesso }}
+        <NuovoInTestata sempre dati={{ etichetta: tr("Nuovo pacchetto"), onClick: openNew, disabled: !puoCreare, title: puoCreare ? undefined : senzaPermesso }}
           altre={puoInstallareEsempi && puoModificare ? [{ etichetta: tr("Installa 5 pacchetti di esempio"), icona: Sparkles, onSelect: () => installTemplatesMut.mutate(), disabled: installTemplatesMut.isPending }] : undefined}>
-          <Button size="sm" onClick={openNew} disabled={!puoModificare} title={!puoModificare ? senzaPermesso : undefined}>
+          <Button size="sm" onClick={openNew} disabled={!puoCreare} title={!puoCreare ? senzaPermesso : undefined}>
             <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
             {tr("Nuovo pacchetto")}
           </Button>
@@ -698,14 +707,20 @@ export default function SettingsBundle() {
               size="sm"
               className="shrink-0 max-md:hidden"
               onClick={() => installTemplatesMut.mutate()}
-              disabled={installTemplatesMut.isPending || !puoModificare}
-              title={!puoModificare ? senzaPermesso : undefined}
+              disabled={installTemplatesMut.isPending || !puoCreare}
+              title={!puoCreare ? senzaPermesso : undefined}
             >
               <Sparkles className="h-4 w-4 mr-1.5" aria-hidden="true" />
               {installTemplatesMut.isPending ? tr("Installazione…") : tr("Installa 5 pacchetti di esempio")}
             </Button>
           )}
       </div>
+
+      {!kit.loading && !kit.read && (
+        <Alert>
+          <AlertDescription>{tr("La consultazione dei kit e dei pacchetti non ti è consentita.")}</AlertDescription>
+        </Alert>
+      )}
 
       {!puoModificare && (
         <Alert>
@@ -785,8 +800,8 @@ export default function SettingsBundle() {
                 variant="outline"
                 className="mt-4"
                 onClick={openNew}
-                disabled={!puoModificare}
-                title={!puoModificare ? senzaPermesso : undefined}
+                disabled={!puoCreare}
+                title={!puoCreare ? senzaPermesso : undefined}
               >
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" /> {tr("Crea il primo pacchetto")}
               </Button>
@@ -865,10 +880,10 @@ export default function SettingsBundle() {
                     <TableCell>
                       <Switch
                         checked={b.attivo}
-                        disabled={!puoModificare}
+                        disabled={!puoArchiviare}
                         onCheckedChange={() => handleToggle(b)}
                         aria-label={tr("Attivo: {nome}", { nome: String(b.nome ?? "") })}
-                        title={!puoModificare ? senzaPermesso : undefined}
+                        title={!puoArchiviare ? senzaPermesso : undefined}
                         // Da telefono l'area di tocco supera i 44 px (l'interruttore da solo è alto 24).
                         className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-3 max-md:before:content-['']"
                       />
@@ -879,9 +894,9 @@ export default function SettingsBundle() {
                           size="icon"
                           variant="ghost"
                           onClick={() => openDuplicate(b)}
-                          title={puoModificare ? tr("Duplica") : senzaPermesso}
+                          title={puoCreare ? tr("Duplica") : senzaPermesso}
                           aria-label={tr("Duplica il pacchetto {nome}", { nome: String(b.nome ?? "") })}
-                          disabled={!puoModificare}
+                          disabled={!puoCreare}
                         >
                           <Copy className="h-4 w-4" aria-hidden="true" />
                         </Button>
@@ -889,17 +904,17 @@ export default function SettingsBundle() {
                           size="icon"
                           variant="ghost"
                           onClick={() => openEdit(b)}
-                          title={puoModificare ? tr("Modifica") : tr("Apri (sola lettura)")}
-                          aria-label={puoModificare ? tr("Modifica il pacchetto {nome}", { nome: String(b.nome ?? "") }) : tr("Apri il pacchetto {nome}", { nome: String(b.nome ?? "") })}
+                          title={puoCambiare ? tr("Modifica") : tr("Apri (sola lettura)")}
+                          aria-label={puoCambiare ? tr("Modifica il pacchetto {nome}", { nome: String(b.nome ?? "") }) : tr("Apri il pacchetto {nome}", { nome: String(b.nome ?? "") })}
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          disabled={!puoModificare}
+                          disabled={!puoArchiviare}
                           onClick={() => setDeleteTarget(b)}
-                          title={puoModificare ? tr("Elimina") : senzaPermesso}
+                          title={puoArchiviare ? tr("Elimina") : senzaPermesso}
                           aria-label={tr("Elimina il pacchetto {nome}", { nome: String(b.nome ?? "") })}
                         >
                           <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
@@ -925,13 +940,13 @@ export default function SettingsBundle() {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{!puoModificare ? tr("Pacchetto") : draft.id ? tr("Modifica pacchetto") : tr("Nuovo pacchetto")}</DialogTitle>
+            <DialogTitle>{!puoSalvareDraft ? tr("Pacchetto") : draft.id ? tr("Modifica pacchetto") : tr("Nuovo pacchetto")}</DialogTitle>
             <DialogDescription>
               {tr("Un pacchetto è un gruppo di voci già pronte, da aggiungere a un preventivo con un clic.")}
             </DialogDescription>
           </DialogHeader>
 
-          {!puoModificare && (
+          {!puoSalvareDraft && (
             <Alert>
               <AlertDescription>
                 {tr("Stai consultando questo pacchetto: per cambiarlo serve il permesso di modificare i pacchetti.")}
@@ -940,7 +955,7 @@ export default function SettingsBundle() {
           )}
 
           {/* In sola lettura il fieldset spegne ogni campo e ogni pulsante che contiene. */}
-          <fieldset disabled={!puoModificare} className="m-0 min-w-0 space-y-4 border-0 p-0">
+          <fieldset disabled={!puoSalvareDraft} className="m-0 min-w-0 space-y-4 border-0 p-0">
             {/* Dati del pacchetto */}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-12">
               <div className="col-span-2 md:col-span-6">
@@ -1198,18 +1213,18 @@ export default function SettingsBundle() {
 
           {/* Il pulsante di salvataggio resta in vista anche con molte voci; se è spento dice perché. */}
           <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 space-y-2 sm:-bottom-6 border-t bg-background px-4 pb-4 pt-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
-            {puoModificare && motivoNonSalvabile && (
+            {puoSalvareDraft && motivoNonSalvabile && (
               <p id="pacchetto-motivo" className="text-xs text-muted-foreground">{motivoNonSalvabile}</p>
             )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                {puoModificare ? tr("Annulla") : tr("Torna all'elenco")}
+                {puoSalvareDraft ? tr("Annulla") : tr("Torna all'elenco")}
               </Button>
               <Button
                 onClick={handleSave}
-                disabled={!canSave || upsertMut.isPending || !puoModificare}
-                aria-describedby={puoModificare && motivoNonSalvabile ? "pacchetto-motivo" : undefined}
-                title={!puoModificare ? senzaPermesso : undefined}
+                disabled={!canSave || upsertMut.isPending || !puoSalvareDraft}
+                aria-describedby={puoSalvareDraft && motivoNonSalvabile ? "pacchetto-motivo" : undefined}
+                title={!puoSalvareDraft ? senzaPermesso : undefined}
               >
                 {upsertMut.isPending ? tr("Salvataggio…") : draft.id ? tr("Salva modifiche") : tr("Crea pacchetto")}
               </Button>

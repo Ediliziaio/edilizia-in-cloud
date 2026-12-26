@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/contexts/AuthContext'
+import { useActionPermissions } from '@/contexts/ActionPermissionsContext'
 
 export interface SedeAnalyticsData {
   sede_id:           string
@@ -39,10 +40,12 @@ interface Filters {
 export function useSediAnalytics(filters: Filters = {}) {
   const { effectiveCompany } = useAuth()
   const company_id = effectiveCompany?.id
+  const { decide } = useActionPermissions()
+  const canRead = decide('trasversale.1.1', true).allowed
 
   return useQuery({
-    queryKey:  ['sedi-analytics', company_id, filters],
-    enabled:   !!company_id,
+    queryKey:  ['sedi-analytics', company_id, filters, canRead],
+    enabled:   !!company_id && canRead,
     staleTime: 15 * 60 * 1000,   // 15 min — allineato al refresh mv
     refetchOnWindowFocus: false,
     queryFn:   async () => {
@@ -59,10 +62,12 @@ export function useSediAnalytics(filters: Filters = {}) {
 export function useSediList() {
   const { effectiveCompany } = useAuth()
   const company_id = effectiveCompany?.id
+  const { decide } = useActionPermissions()
+  const canRead = decide('trasversale.1.1', true).allowed
 
   return useQuery({
-    queryKey:  ['sedi-list', company_id],
-    enabled:   !!company_id,
+    queryKey:  ['sedi-list', company_id, canRead],
+    enabled:   !!company_id && canRead,
     staleTime: 5 * 60 * 1000,
     queryFn:   async () => {
       const { data, error } = await supabase

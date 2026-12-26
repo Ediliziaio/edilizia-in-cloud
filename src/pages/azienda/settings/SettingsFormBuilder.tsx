@@ -2,6 +2,7 @@ import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useEffect, useMemo, useState } from "react";
 import { useFormBuilder, type FormField, type FormFieldType, type LeadForm } from "@/hooks/useFormBuilder";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { TrackingSnippetSettings } from "@/components/settings/TrackingSnippetSettings";
@@ -537,7 +538,8 @@ export default function SettingsFormBuilder() {
   // qui non serve nessuna prop dedicata.
   const { forms, isLoading, isError, error, refetch, editingForm, setEditingForm, createForm, updateForm, deleteForm, togglePublish } = useFormBuilder();
   const permissions = usePermissions();
-  const canEdit = permissions.isAdmin || permissions.canEditSettingsCustomization;
+  const personalizzazione = usePersonalizzazioneAuthorization();
+  const canEdit = (permissions.isAdmin || permissions.canEditSettingsCustomization) && personalizzazione.form;
   const [scheda, setScheda] = useState("forms");
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");

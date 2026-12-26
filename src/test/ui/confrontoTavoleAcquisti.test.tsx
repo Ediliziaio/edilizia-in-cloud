@@ -5,6 +5,7 @@ import { ConfrontoTavoleAcquisti } from "@/components/orders/materiali/Confronto
 import type { ContestoAcquisti } from "@/lib/distinta/pianoAcquisti";
 import type { ConteggioTavola } from "@/lib/distinta/confrontaTavole";
 const state = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/hooks/useBomAuthorization",()=>({useBomAuthorization:()=>({prepare:true})}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: state.rpc } }));
 vi.mock("@/hooks/usePianoAcquistiComputo", () => ({ caricaContestoPianoAcquisti: async (): Promise<ContestoAcquisti> => ({ magazzino: [], coperture: [], fasi: [], fornitori: [], esistenti: [
   { id: "articolo", updated_at: "r1", chiave_materiale: "serramento", name: "Serramento A", quantity: 10, quantita_calcolata: 10, unita_misura: "pz", phase_id: "f1", origini: [{ tipo: "computo", voce_id: "v1", codice: null, descrizione: "Serramento A", quantita_voce: 10, unita_voce: "pz", quantita: 10 }], stock_item_id: null },

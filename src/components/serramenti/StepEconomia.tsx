@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -180,7 +181,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
   // concedere il 10% era dare `can_approve_discounts`, cioè togliere ogni tetto. Negli altri otto preventivatori
   // (ScontoGlobaleField) funzionava già così; serramenti era l'unico rimasto indietro.
   const puoScontare = isAdmin || permissions.canEditPreventivi;
-  const canViewImpresa = permissions.canViewMargins || permissions.canViewCosts;
+  const canViewImpresa = vistaImpresaConsentita(permissions);
   const qc = useQueryClient();
 
   // Un preventivo già firmato, accettato o in commessa non si riscrive MAI da solo: il piano di pagamento e di

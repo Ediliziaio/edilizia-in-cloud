@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ importi: false, rpc: vi.fn(), erroreGenerico: vi.fn(), letture: {} as Record<string, { data: unknown; error: unknown }> }));
 const empty: never[] = [];
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" }, user: { id: "user" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ onlyAssigned: false, canViewOrderAmounts: m.importi, canViewCosts: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewOrders: true, canEditOrders: true, onlyAssigned: false, canViewOrderAmounts: m.importi, canViewCosts: false }) }));
 vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false }) }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: [] as never[], isLoading: false }) }));
 vi.mock("@/hooks/billing/useFatturaOrdineLink", () => ({ useFattureByOrdine: () => ({ data: empty, isError: false }) }));

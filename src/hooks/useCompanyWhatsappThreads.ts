@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { companyWaInvoke, type CompanyWaMessage } from "./useCompanyWhatsappLocale";
 
 export function useCompanyWhatsappThreads(
-  companyId: string, userId: string | undefined, canViewContacts: boolean, enabled = true,
+  companyId: string, userId: string | undefined, canViewContacts: boolean, enabled = true, permissionKey?: string,
 ) {
   type Cursor = { before: string; before_id: string };
   type Page<T> = { next_cursor: Cursor | null } & T;
@@ -18,7 +18,7 @@ export function useCompanyWhatsappThreads(
     | "created_at"
   > & {workspace?:{assignee:string|null;paused:boolean;pinned:boolean;archived:string|null}};
   const q = useInfiniteQuery({
-    queryKey: ["company-openwa-threads", companyId,userId],
+    queryKey: ["company-openwa-threads", companyId,userId,permissionKey],
     enabled,
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) =>

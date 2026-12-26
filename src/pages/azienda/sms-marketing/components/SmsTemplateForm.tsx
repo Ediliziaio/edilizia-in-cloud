@@ -47,7 +47,7 @@ const defaultForm: SmsTemplateFormData = {
 
 export function SmsTemplateForm({ initialData, onSuccess, onCancel }: SmsTemplateFormProps) {
   const t = useT();
-  const { create, update, isCreating, isUpdating } = useSmsTemplates();
+  const { create, update, isCreating, isUpdating, canPrepare } = useSmsTemplates();
   const isSaving = isCreating || isUpdating;
   const isEditing = !!initialData;
 
@@ -125,7 +125,7 @@ export function SmsTemplateForm({ initialData, onSuccess, onCancel }: SmsTemplat
 
       <div className="flex gap-2 justify-end pt-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>{t("Annulla")}</Button>
-        <Button type="submit" disabled={isSaving}>
+        <Button type="submit" disabled={!canPrepare || isSaving}>
           {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
           {isEditing ? t("Salva modifiche") : t("Crea template")}
         </Button>

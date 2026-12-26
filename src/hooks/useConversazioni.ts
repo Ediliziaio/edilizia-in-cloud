@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -60,8 +61,9 @@ function callRpc<T>(fn: string, args: Record<string, unknown>): Promise<RpcResul
  * decide useConversazioniTempoReale, una alla volta.
  */
 export function useConversazioniList(companyId: string | null | undefined) {
+  const access=useWhatsAppAccess();
   return useQuery<ConversazioneListItem[]>({
-    queryKey: ["conversazioni-lista", companyId],
+    queryKey: ["conversazioni-lista", companyId, access.key],
     enabled: !!companyId,
     staleTime: 30_000,
     queryFn: async () => {
@@ -80,8 +82,9 @@ export function useConversazioneTimeline(
   entitaTipo: EntitaTipo | null | undefined,
   entitaId: string | null | undefined,
 ) {
+  const access=useWhatsAppAccess();
   return useQuery<ConversazioneMessaggio[]>({
-    queryKey: ["conversazione-timeline", entitaTipo, entitaId],
+    queryKey: ["conversazione-timeline", entitaTipo, entitaId, access.key],
     enabled: !!entitaTipo && !!entitaId,
     staleTime: 15_000,
     refetchOnWindowFocus: true,

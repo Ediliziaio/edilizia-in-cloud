@@ -31,6 +31,7 @@ import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
 import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
+import { costiSchedaPersona } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
@@ -138,6 +139,7 @@ export function OrderEconomicsSummary({
   // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
   const direttiPerVoce = useCostiDirettiPerVoce(orderId, true);
   const permessi = usePermissions();
+  const dettaglioPersonale = costiSchedaPersona(permessi).canViewCosts && (permessi.canViewEmployees || permessi.canViewPersone);
   // Senza «Venduto e importi» contratto e varianti non arrivano: si mostra «—», non 0,00 €.
   const importiRiservati = permessi.canViewOrderAmounts === false;
   const scarto = scartoDiretti(actual.directCosts, direttiPerVoce.data);
@@ -298,7 +300,9 @@ export function OrderEconomicsSummary({
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
   const impegno = permessi.canViewCosts && impegniOda.isSuccess ? impegniOda.data.impegno : null;
   const confronto = quality.canShowMargin ? confrontoSal(salConfermato, actual.costs, impegno) : null;
-  const [documento, setDocumento] = useState<{ html: string; nome: string } | null>(null);
+  // Il PDF già prodotto non deve restare aperto dopo una revoca o un cambio commessa.
+  const ambitoPdf = [aziendaId, user?.id, orderId, dettaglioPersonale, permessi.actionPermissionsRevision, permessi.canViewCosts, quality.canShowMargin, permessi.canViewOrderAmounts].join("|");
+  const [documento, setDocumento] = useState<{ html: string; nome: string; ambito: string } | null>(null);
   const [preparando, setPreparando] = useState(false);
   const previsioneMostrata = useRef<PrevisioneAFinire | null>(null);
   const suPrevisione = useCallback((p: PrevisioneAFinire | null) => { previsioneMostrata.current = p; }, []);
@@ -328,7 +332,7 @@ export function OrderEconomicsSummary({
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
           impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
-      setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
+      setDocumento({ html, ambito: ambitoPdf, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
       toast.error(t("Conto economico non generato: alcuni dati non sono stati letti."), {
@@ -406,7 +410,7 @@ export function OrderEconomicsSummary({
   const controlWorkflow = useOrderControlTasks(orderId, controlChecks);
   const completedControlChecks = controlWorkflow.controls.filter((check) => check.resolved).length;
 
-  const marginColor = confronto && confronto.margine < 0 ? "text-red-700 dark:text-red-400" :
+  const marginColor = !quality.canShowMargin || confronto && confronto.margine < 0 ? "text-red-700 dark:text-red-400" :
     !confronto || quality.status === "partial" ? "text-orange-800 dark:text-orange-300" : "text-primary";
 
   // Cassa: usa il LORDO (IVA inclusa) quando fornito → stesso incassato del piano rate
@@ -469,7 +473,7 @@ export function OrderEconomicsSummary({
             title={t("Conto per voce, fasi, incassi e pagamenti: da stampare o salvare in PDF")}>
             {preparando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t("Scarica conto economico")}
           </Button>} />
-        {documento && (
+        {documento && documento.ambito === ambitoPdf && (
           <PrintPreviewModal htmlContent={documento.html} fileName={documento.nome} title={t("Conto economico della commessa")}
             open onOpenChange={(o) => { if (!o) setDocumento(null); }} />
         )}
@@ -605,7 +609,7 @@ export function OrderEconomicsSummary({
                   squadre={costoSquadre} sal={dettagliVoci.subappalti?.find(r => r.id === "sal-incluso")?.value ?? 0} />;
               } : undefined}
             approfondimenti={previsto.fonti && permessi.canViewCosts ? {
-              manodopera: !permessi.isLoading && (permessi.canViewEmployees || permessi.canViewPersone) && (
+              manodopera: dettaglioPersonale && (
                 previsto.isError ? <p role="alert">Dettaglio operai non disponibile.</p> :
                 previsto.isLoading ? <Skeleton className="h-8" /> :
                 <OperaiConto fonti={previsto.fonti} verifiche={verifiche} mostraCedolini={!!permessi.isAdmin}
@@ -613,7 +617,7 @@ export function OrderEconomicsSummary({
                   personale={direttiPerVoce.data?.manodopera ?? 0} />
               ),
             } : undefined}
-            perFase={previsto.fonti && permessi.canViewCosts && permessi.canViewOrderAmounts && permessi.canViewEmployees &&
+            perFase={previsto.fonti && dettaglioPersonale && permessi.canViewCosts && permessi.canViewOrderAmounts && permessi.canViewEmployees &&
               permessi.canViewWarehouse && permessi.canViewSubappaltatoriAmministrazione && quality.canShowMargin
               ? totale => <FasiConto contratto={actual.revenue} orderId={orderId} fonti={previsto.fonti} totale={totale}/> : undefined}
             righeSubappalti={permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin &&

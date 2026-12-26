@@ -1,3 +1,4 @@
+import {useNativeEmailAction} from "@/hooks/useNativeEmailAction";
 /**
  * OpportunitaEmailPanel — MP-EMAIL-AI-08 · Richiesta preventivo → bozza opportunità
  *
@@ -17,6 +18,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function OpportunitaEmailPanel({ emailId }: { emailId: string }) {
   const t = useT();
+  const canAct=useNativeEmailAction("email_operativa.10");
   const apri = useApriOpportunita();
   const aggiorna = useAggiornaStatoOpportunita();
   const { data: bozze } = useOpportunitaBozzePerEmail(emailId);
@@ -26,7 +28,7 @@ export function OpportunitaEmailPanel({ emailId }: { emailId: string }) {
     <div className="px-3 pb-3 space-y-2">
       {visibili.length === 0 && (
         <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
-                disabled={apri.isPending}
+                disabled={!canAct || apri.isPending}
                 onClick={() => apri.mutate({ email_id: emailId })}>
           {apri.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Briefcase className="h-3.5 w-3.5" />}
           {t("Apri opportunità")}
@@ -60,12 +62,12 @@ export function OpportunitaEmailPanel({ emailId }: { emailId: string }) {
           {b.stato !== "aperta" && (
             <div className="mt-3 flex gap-2">
               <Button size="sm" className="h-8 gap-1 bg-emerald-600 text-xs hover:bg-emerald-700"
-                      disabled={aggiorna.isPending}
+                      disabled={!canAct || aggiorna.isPending}
                       onClick={() => aggiorna.mutate({ id: b.id, stato: "aperta", email_id: emailId })}>
                 <CheckCircle2 className="h-3.5 w-3.5" /> {t("Segna come aperta")}
               </Button>
               <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
-                      disabled={aggiorna.isPending}
+                      disabled={!canAct || aggiorna.isPending}
                       onClick={() => aggiorna.mutate({ id: b.id, stato: "scartata", email_id: emailId })}>
                 <XCircle className="h-3.5 w-3.5" /> {t("Scarta")}
               </Button>

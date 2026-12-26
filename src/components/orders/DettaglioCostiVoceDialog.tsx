@@ -1,7 +1,6 @@
 import { raggruppaCosti, type VistaCosti } from "@/lib/orders/analisiPrevisione";
 import { costiDellaVoce, type CostoDellaVoce, type FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
 import { useDocumentiCostoCommessa } from "@/hooks/useDocumentiCostoCommessa";
-import { usePermissions } from "@/hooks/usePermissions";
 /**
  * Conto economico della commessa → «cosa c'è dentro questo numero» (18/12/2026).
  *
@@ -19,6 +18,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { usePermissions } from "@/hooks/usePermissions";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -51,22 +52,26 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
 }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const permissions = costiPersonale(usePermissions());
+  const attivo = !!orderId && !!companyId && permissions.canViewCosts && !permissions.isLoading && !permissions.actionPolicyInvalid && !permissions.loadError;
   const [fatturaAperta, setFatturaAperta] = useState<string | null>(null);
   const [vista, scegli] = useState<VistaCosti>("documenti");
-  const azienda = effectiveCompany?.id;
   const fasi = useQuery({
-    queryKey: ["commessa-fasi-costi", azienda, orderId],
-    enabled: !!azienda && vista === "fase",
+    queryKey: ["commessa-fasi-costi", companyId, orderId, permissions.actionPermissionsRevision],
+    enabled: attivo && vista === "fase",
     staleTime: 60_000,
     queryFn: async () => {
+      if (!attivo) throw new Error("Accesso negato");
       const elenco = await allPaymentRows<{id: string; name: string}>((da,a) =>
-        db.from("order_work_phases_visibili").select("id,name").eq("order_id",orderId).order("id").range(da,a));
+        db.from("order_work_phases_visibili").select("id,name").eq("company_id", companyId).eq("order_id",orderId).order("id").range(da,a));
       return new Map(elenco.map(f => [f.id, f.name]));
     },
   });
   const vociAzienda = useVociCantiereAzienda();
-  const { data, isLoading, isError, refetch } = useDocumentiCostoCommessa(orderId, !!usePermissions().canViewOrderPayables);
+  const { data, isLoading, isError, refetch } = useDocumentiCostoCommessa(orderId, !!permissions.canViewOrderPayables);
   const righe = useMemo(() => costiDellaVoce(data?.costi ?? [], filtro, orderId, vociAzienda.mappa), [data, filtro, orderId, vociAzienda.mappa]);
+  if (!attivo) return null;
   const sub = filtro.per === "voce" && filtro.voce === "subappalti";
   const totaleCosti = righe.reduce((s, r) => s + Math.round(r.quota * 100), 0) / 100;
   const gruppi = vista === "documenti" ? null : raggruppaCosti(righe, vista, fasi.data ?? new Map(), data?.fatture ?? new Map());

@@ -42,6 +42,8 @@ import {
   FileText,
 } from "lucide-react";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
+import { usePermissions } from "@/hooks/usePermissions";
+import { silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess";
 import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -204,6 +206,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   const location = useLocation();
   const pageContext = useSilvioPageContext();
   const { user } = useAuth();
+  const silvioInterno = silvioInternoAuthorization(usePermissions());
   const [open, setOpen] = useState(false);
   const [sopra, setSopra] = useState(false);
   // Audit UX 2026-09: il FAB (105×56 col testo) copriva la colonna Azioni
@@ -400,6 +403,8 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   };
 
   if (hidden) return null;
+  // «Silvio · Aprire il proprio assistente» negato: niente pulsante.
+  if (mode === "azienda" && !silvioInterno.apri) return null;
 
   // 2026-06-11 (richiesta utente): il click sul FAB desktop apre la
   // "Regia Silvio" a popover con le azioni rapide in TUTTE le modalità

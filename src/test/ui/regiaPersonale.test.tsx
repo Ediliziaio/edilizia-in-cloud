@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
 const q = (data: unknown) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-12-22" }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az" }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, profile: { company_id: "az" }, effectiveCompany: { id: "az" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canEditPersone: true, solaLettura: m.sola }) }));
 vi.mock("@/hooks/usePuoApprovareRapportini", () => ({ usePuoApprovareRapportini: () => ({ canApprove: m.approva, puoDecidereSu: () => m.approva }) }));
 vi.mock("@/components/orders/RapportiniPerSettimana", () => ({ RapportiniPerSettimana: () => <p>Settimane</p> }));
@@ -33,7 +34,9 @@ vi.mock("@/integrations/supabase/client", () => {
   const b: Record<string, unknown> = {};
   for (const k of ["select", "eq", "gte", "lt", "lte", "in", "is", "not", "order", "range", "or", "limit"]) b[k] = () => b;
   b.abortSignal = () => b; b.then = (r: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(r);
-  return { supabase: { from: () => b } };
+  const rpc = (_n: string, a: { _company: string; _purpose: string }) => { const r: Record<string, unknown> = {}; r.abortSignal = () => r;
+    r.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: { company_id: a._company, purpose: a._purpose, rows: [] }, error: null }).then(ok); return r; };
+  return { supabase: { from: () => b, rpc } };
 });
 
 const persona = (id: string, extra = {}) => ({ id, nome: "Persona", cognome: id, attivo: true, tipo_contratto: "indeterminato", data_assunzione: "2020-01-01", data_cessazione: null as string | null, ore_giornaliere: 8, giorni_lavorativi: ["Lun"], sede_id: null as string | null, ...extra });

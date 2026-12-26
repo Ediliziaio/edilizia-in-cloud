@@ -20,7 +20,7 @@
 import { sezioneDaPercorso } from "./gruppiImpostazioni";
 
 /** I moduli di subscription_plans.included_modules. */
-export type ModuloPiano = "orders" | "warehouse" | "calendar" | "customers" | "employees" | "tickets" | "forecast";
+export type ModuloPiano = "orders" | "warehouse" | "mezzi" | "calendar" | "customers" | "employees" | "tickets" | "forecast";
 
 export interface RequisitoPiano {
   /** Basta uno di questi moduli del piano… */
@@ -81,9 +81,9 @@ export const REQUISITI_IMPOSTAZIONI: Record<string, RequisitoPiano> = {
  */
 export const IMPOSTAZIONI_PER_TUTTI_I_PIANI = [
   // Account e azienda
-  "mio-profilo", "profilo", "sedi", "documenti-azienda", "branding", "abbonamento", "crediti", "notifiche",
+  "mio-profilo", "profilo", "sedi", "documenti-azienda", "sezioni", "branding", "abbonamento", "crediti", "notifiche",
   // Persone e sicurezza
-  "persone", "utenti", "venditori", "staff", "team",
+  "persone", "utenti", "venditori", "staff", "team", "permessi-team",
   "sicurezza-privacy", "sicurezza", "privacy", "security-dashboard", "attivita", "esporta-dati",
   // L'archivio dei contratti e delle condizioni: un'impresa ha contratti in ogni piano
   "contratti-e-condizioni",
@@ -92,7 +92,7 @@ export const IMPOSTAZIONI_PER_TUTTI_I_PIANI = [
   // CRM e marketing: li hanno tutti i piani
   "tag", "campi-personalizzati", "sequenze", "motivi-perdita", "form-builder", "calendari", "lead-forms",
   // Integrazioni e canali (le parti legate al piano si filtrano dentro la pagina)
-  "integrazioni", "api", "webhook", "dominio-email", "preferenze-email", "numeri-telefono", "telefonia",
+  "integrazioni", "api", "webhook", "dominio-email", "preferenze-email", "esiti-email", "numeri-telefono", "telefonia",
   "da-approvare",
   // AI
   "ai-memoria", "ai-personas", "ai-automazioni", "ai-test-lab", "silvio-commesse",
@@ -136,6 +136,7 @@ export function impostazioneNelPiano(percorso: string, stato: StatoPiano): boole
 const NOMI_MODULI: Record<ModuloPiano, string> = {
   orders: "Commesse",
   warehouse: "Magazzino",
+  mezzi: "Mezzi",
   calendar: "Calendario",
   customers: "Clienti",
   employees: "Personale",

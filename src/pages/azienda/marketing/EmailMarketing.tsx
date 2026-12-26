@@ -1,11 +1,12 @@
 import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
-import { BarChart3, Send, FileText, Mail } from "lucide-react";
+import { BarChart3, FileText, Send, Mail } from "lucide-react";
 import { EmailStatsTab } from "@/components/email-marketing/EmailStatsTab";
 import { EmailCampaignsTab } from "@/components/email-marketing/EmailCampaignsTab";
 import { EmailTemplatesTab } from "@/components/email-marketing/EmailTemplatesTab";
@@ -20,6 +21,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const EmailMarketing = () => {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const navigate = useNavigate();
   const { effectiveCompany } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -30,9 +32,12 @@ const EmailMarketing = () => {
   const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const domainGate = useMarketingDomainGate();
   const isMobile = useIsMobile();
-  const schedaVisibile = !domainGate.allowed
+  const candidate = !domainGate.allowed
     ? isMobile || activeTab === "statistiche" ? "statistiche" : "modelli"
     : isMobile && activeTab === "modelli" ? "campagne" : activeTab;
+  const schedaVisibile = candidate === "statistiche"
+    ? (access.results ? candidate : "campagne")
+    : (access.list ? candidate : "statistiche");
 
   const handleTabChange = (value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -40,6 +45,9 @@ const EmailMarketing = () => {
     else next.set("tab", value);
     setSearchParams(next);
   };
+
+  if (access.loading) return <p>{t("Caricamento...")}</p>;
+  if (!access.list && !access.results) return <p>{t("Accesso negato")}</p>;
 
   if (isScopriPlan) return <UpgradeScopriWall type="marketing" inline />;
 
@@ -79,10 +87,13 @@ const EmailMarketing = () => {
         {/* Telefono: Campagne e Statistiche; i modelli si preparano dal computer.
             Gli avvisi stanno sotto la barra: così le schede non cambiano mai posto. */}
         <div className="eic-barra-fissa">
-          <WorkspaceTabs label={t("Email Marketing")} selected={schedaVisibile} items={[
-            { id: "campagne", label: t("Campagne"), icon: Send, disabled: !domainGate.allowed },
-            ...(isMobile ? [] : [{ id: "modelli", label: t("Modelli"), icon: FileText }]),
-            { id: "statistiche", label: t("Statistiche"), icon: BarChart3 },
+          <WorkspaceTabs label={t("Email Marketing")}
+            selected={schedaVisibile} items={[
+            { id: "campagne", label: t("Campagne"), icon: Send, disabled: !domainGate.allowed || !access.list },
+            ...(isMobile || !access.list
+            ? [] : [{ id: "modelli", label: t("Modelli"), icon: FileText }]),
+            {
+            disabled: !access.results, id: "statistiche", label: t("Statistiche"), icon: BarChart3 },
           ]} onCambia={handleTabChange} />
         </div>
         {isMobile && <p className="text-xs text-muted-foreground">{t("le campagne si creano da computer o tablet")}</p>}
@@ -109,16 +120,16 @@ const EmailMarketing = () => {
         )}
 
         <TabsContent value="statistiche" className="mt-0">
-          <EmailStatsTab />
+          {access.results && <EmailStatsTab />}
         </TabsContent>
 
         <TabsContent value="campagne" className="mt-0">
-          {domainGate.allowed && <EmailCampaignsTab />}
+          {domainGate.allowed && access.list && <EmailCampaignsTab />}
         </TabsContent>
 
         {/* Senza dominio l'azione in evidenza è collegarlo: «Nuovo modello» resta un bottone chiaro. */}
         <TabsContent value="modelli" className="mt-0">
-          <EmailTemplatesTab inSecondoPiano={!domainGate.allowed} />
+          {access.list && <EmailTemplatesTab inSecondoPiano={!domainGate.allowed} />}
         </TabsContent>
       </Tabs>
     </div>

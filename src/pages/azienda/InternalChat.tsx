@@ -10,6 +10,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertCircle, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AIModelSelector } from "@/components/ai/AIModelSelector";
+import { AzioneNegataAvviso } from "@/components/authorization/AzioneNegataAvviso";
 import { Conversazione } from "@/components/chat/interna/Conversazione";
 import { ElencoConversazioni, type RigaConversazione } from "@/components/chat/interna/ElencoConversazioni";
 import { NuovaConversazione, type ModoNuova } from "@/components/chat/interna/NuovaConversazione";
@@ -27,9 +28,11 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAreaVisibile } from "@/hooks/useAreaVisibile";
+import { usePermissions } from "@/hooks/usePermissions";
 import { sottoLarghezza, useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import { supabase } from "@/integrations/supabase/client";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import { chatTeamAuthorization, silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess";
 import { useAIModelSelector } from "@/lib/ai/use-ai-model-selector";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { chiaveBozza, leggiBozza } from "@/lib/chat/bozzeChat";
@@ -80,12 +83,24 @@ interface InternalChatProps {
   areaCampo?: boolean;
 }
 
-export default function InternalChat({ companyIdOverride, embedded, areaCampo = false }: InternalChatProps = {}) {
+/** «Chat del team · Consultare» negata: la chat non si apre, da nessun ingresso. */
+export default function InternalChat(props: InternalChatProps = {}) {
+  const t = useT();
+  const { consulta } = chatTeamAuthorization(usePermissions());
+  if (!consulta) return <AzioneNegataAvviso titolo={t("Chat del team non disponibile")} />;
+  return <InternalChatContenuto {...props} />;
+}
+
+function InternalChatContenuto({ companyIdOverride, embedded, areaCampo = false }: InternalChatProps = {}) {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const { role, profile: currentUserProfile, isImpersonating } = useAuth();
   const isCompanyAdmin = role === "company_admin" || role === "super_admin";
+  // Permessi per azione (20300131025400): il database rifiuta comunque; qui il messaggio chiaro.
+  const permessiChat = usePermissions();
+  const azioniChat = chatTeamAuthorization(permessiChat);
+  const azioniSilvio = silvioInternoAuthorization(permessiChat);
   const {
     channels, members, profiles, companyId, userId,
     queryClient, unreadCounts, elencoPronto, markChannelRead, refetchUnread, lastMessages, myMemberships, internalProfileIds,
@@ -114,6 +129,11 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
   // Silvio del superadmin: funzione e mittente diversi
   const isSilvioAdminChannel = selectedChannel?.name.toLowerCase() === "silvio-admin";
   const posta = useInvioMessaggi(companyId, userId, profiles);
+  // Negato: il database lo rifiuta e il testo resta fra i messaggi non inviati; qui si dice il perché.
+  const inviaMessaggio: typeof posta.invia = (...dati) => {
+    if (!azioniChat.scrive) toast.error(t("Non ti è consentito scrivere nella chat."));
+    posta.invia(...dati);
+  };
 
   const profileMap = useMemo(() => {
     const m = new Map<string, Profile>(profiles.map((p) => [p.id, p]));
@@ -228,6 +248,10 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
       toast.error(t("Non hai accesso a questa conversazione."));
       return false;
     }
+    if (!azioniSilvio.conversa) {
+      toast.error(t("Non ti è consentito conversare con Silvio."));
+      return false;
+    }
     setSilvioError(null);
     setLastSilvioPrompt(messageText.trim());
     // 1) Inserisci subito il messaggio dell'utente nel canale (UX feedback istantaneo)
@@ -309,7 +333,7 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
     }
     // La domanda è salvata: anche se la risposta manca, non va riscritta.
     return true;
-  }, [selectedChannelId, companyId, userId, channels, queryClient, refetchUnread, isSilvioAdminChannel, aiSelector.showSelector, aiSelector.selectedModel, t]);
+  }, [selectedChannelId, companyId, userId, channels, queryClient, refetchUnread, isSilvioAdminChannel, aiSelector.showSelector, aiSelector.selectedModel, t, azioniSilvio.conversa]);
 
   // Domanda preparata in un'altra pagina: parte da sola appena la chat di Silvio è aperta.
   useEffect(() => {
@@ -412,6 +436,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
 
   const createGroup = async ({ nome, descrizione, scelti }: { nome: string; descrizione: string; scelti: string[] }) => {
     if (!companyId || !userId) return;
+    if (!azioniChat.avvia) { toast.error(t("Non ti è consentito avviare conversazioni nella chat.")); return; }
     const { data: ch, error } = await supabase.from("internal_chat_channels").insert({
       company_id: companyId, name: nome.trim(), description: descrizione.trim() || null, type: "group", created_by: userId,
     }).select().single();
@@ -476,6 +501,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
       setNuova(null);
       return;
     }
+    if (!azioniChat.avvia) { toast.error(t("Non ti è consentito avviare conversazioni nella chat.")); return; }
     const target = profileMap.get(targetUserId);
     const me = profileMap.get(userId);
     const dmName = `${me?.first_name ?? ""} & ${target?.first_name ?? ""}`;
@@ -499,7 +525,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
     queryClient.invalidateQueries({ queryKey: ["internal-chat-sidebar-state"] });
     handleSelectChannel(ch.id);
     setNuova(null);
-  }, [companyId, userId, channels, profileMap, queryClient, handleSelectChannel, internalProfileIds, t]);
+  }, [companyId, userId, channels, profileMap, queryClient, handleSelectChannel, internalProfileIds, t, azioniChat.avvia]);
 
   const apriComunicazioni = () => {
     const existing = channels.find((c) => !c.is_dm && c.name.toLowerCase().includes("comunicazion"));
@@ -756,14 +782,14 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
             canale={selectedChannel} genere={riga.genere} titolo={riga.titolo} persona={riga.persona} membri={channelMembers} profili={profileMap}
             companyId={companyId} io={userId} visibile={!telefono || showMobile} toccata={toccata} nonLetti={riga.nonLetti} ultimaLettura={mia ? mia.last_read_at : undefined}
             onLetto={markChannelRead} onNuovoMessaggio={refetchUnread} onIndietro={() => setShowMobile(false)}
-            inUscita={inUscitaQui} onInvia={posta.invia} onRiprovaInvio={posta.riprova} onEliminaInvio={posta.elimina}
+            inUscita={inUscitaQui} onInvia={inviaMessaggio} puoCercare={azioniChat.cerca} onRiprovaInvio={posta.riprova} onEliminaInvio={posta.elimina}
             commessa={commessa} percorsoCommessa={commessa ? (areaCampo ? `/campo/cantieri/${commessa.id}` : `/azienda/ordini/${commessa.id}`) : null}
             fissata={riga.fissata} onFissa={() => void toggleChannelPin(selectedChannel.id)}
             onAggiungi={gestisce ? () => setNuova({ tipo: "aggiungi", canale: selectedChannel.id, titolo: riga.titolo, gia: channelMembers.map((m) => m.user_id) }) : undefined}
             onScriviA={createDm} areaCampo={areaCampo} puoSegnareTutti={role === "super_admin" && companyId === PLATFORM_ADMIN_COMPANY_ID} azioni={azioni}
             silvio={conSilvio ? {
               onChiedi: sendToSilvio, pensa: aiTyping, mostraCosti: aiSelector.showSelector,
-              scrittura: { onFile: isSilvioChannel ? uploadAndAskSilvio : undefined, caricamento: silvioUploading },
+              scrittura: { onFile: isSilvioChannel && azioniSilvio.conversa ? uploadAndAskSilvio : undefined, caricamento: silvioUploading },
               primaDelCampo: isSilvioChannel ? renderSkills : undefined,
               testata: (
                 <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1.5 text-orange-700" onClick={() => navigate("/azienda/silvio-ai")} aria-label={t("Apri Silvio AI")} title={t("Apri Silvio AI — conversazioni complete, documenti, attività")}>

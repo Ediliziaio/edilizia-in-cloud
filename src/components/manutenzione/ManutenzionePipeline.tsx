@@ -37,13 +37,15 @@ export interface ImpiantoStato {
   priorita: PrioritaManutenzione;
 }
 
-function Card({ im, onOpen, onPianifica, onCompleta, busy, solaLettura }: {
+function Card({ im, onOpen, onPianifica, onCompleta, busy, solaLettura, puoPianificare, puoCompletare }: {
   im: ImpiantoStato;
   onOpen: (id: string) => void;
   onPianifica: (impiantoId: string) => void;
   onCompleta: (impiantoId: string) => void;
   busy: boolean;
   solaLettura: boolean;
+  puoPianificare: boolean;
+  puoCompletare: boolean;
 }) {
   const t = useT();
   const meta = STATO_MANUT_META[im.stato];
@@ -68,11 +70,11 @@ function Card({ im, onOpen, onPianifica, onCompleta, busy, solaLettura }: {
       </button>
       {im.prossimoPianoId && (
         <div className="mt-2 flex gap-1.5">
-          <Button size="sm" variant="outline" className="h-7 flex-1 text-xs" disabled={busy || solaLettura}
+          <Button size="sm" variant="outline" className="h-7 flex-1 text-xs" disabled={busy || solaLettura || !puoPianificare}
                   onClick={() => onPianifica(im.id)}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("Pianifica")}
           </Button>
-          <Button size="sm" className="h-7 flex-1 text-xs" disabled={busy || solaLettura}
+          <Button size="sm" className="h-7 flex-1 text-xs" disabled={busy || solaLettura || !puoCompletare}
                   onClick={() => onCompleta(im.id)}>
             {t("Completa")}
           </Button>
@@ -83,7 +85,7 @@ function Card({ im, onOpen, onPianifica, onCompleta, busy, solaLettura }: {
 }
 
 export function ManutenzionePipeline({
-  impianti, onOpen, onPianifica, onCompleta, busy = false, solaLettura = false,
+  impianti, onOpen, onPianifica, onCompleta, busy = false, solaLettura = false, puoPianificare = true, puoCompletare = true,
 }: {
   impianti: ImpiantoStato[];
   onOpen: (id: string) => void;
@@ -91,6 +93,10 @@ export function ManutenzionePipeline({
   onCompleta: (impiantoId: string) => void;
   busy?: boolean;
   solaLettura?: boolean;
+  /** Azioni «programmare» della manutenzione (e, per pianificare, aprire e
+   * programmare l'intervento che nasce): le decide chi chiama. */
+  puoPianificare?: boolean;
+  puoCompletare?: boolean;
 }) {
   const t = useT();
   const perStato: Record<StatoManutenzione, ImpiantoStato[]> = {
@@ -116,7 +122,7 @@ export function ManutenzionePipeline({
                 <p className="py-8 text-center text-xs text-muted-foreground">{t("Niente qui")}</p>
               ) : (
                 lista.map((im) => (
-                  <Card key={im.id} im={im} onOpen={onOpen} onPianifica={onPianifica} onCompleta={onCompleta} busy={busy} solaLettura={solaLettura} />
+                  <Card key={im.id} im={im} onOpen={onOpen} onPianifica={onPianifica} onCompleta={onCompleta} busy={busy} solaLettura={solaLettura} puoPianificare={puoPianificare} puoCompletare={puoCompletare} />
                 ))
               )}
             </div>

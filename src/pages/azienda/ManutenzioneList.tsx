@@ -14,6 +14,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useManutenzioneAuthorization } from "@/hooks/useManutenzioneAuthorization";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -76,6 +79,13 @@ export default function ManutenzioneList() {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
+  const azioniManutenzione = useManutenzioneAuthorization();
+  const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
+  // «Pianifica» apre un intervento e sposta la scadenza; «Completa» registra
+  // l'esecuzione e sposta la scadenza (20300131022700, 20300131022500).
+  const puoCompletare = azioniManutenzione.programma;
+  const puoPianificare = permissions.canEditTickets && puoCompletare && azioniTicket.apri && azioniIntervento.programma;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -195,7 +205,6 @@ export default function ManutenzioneList() {
 
   const [visita, setVisita] = useState<{piano:PianoAttivo; data:string; tecnico:string} | null>(null);
   const [orizzonte, setOrizzonte] = useState(30);
-  const puoPianificare = permissions.canEditTickets && !permissions.solaLettura;
   const {data: visite=[],isError: erroreVisite} = useQuery({
     queryKey:["visite-pianificate",effectiveCompany?.id,user?.id,permissions.onlyAssignedWork],
     enabled:!!effectiveCompany?.id && permissions.canViewTickets,
@@ -352,12 +361,12 @@ export default function ManutenzioneList() {
     setVisita({piano,tecnico:piano.tecnico_preferito||"",data:piano.prossima_scadenza && piano.prossima_scadenza>oggi ? piano.prossima_scadenza+"T09:00":""});
   };
   const pianificaImpianto = (impiantoId: string) => {
-    if (permissions.solaLettura) return;
+    if (permissions.solaLettura || !puoPianificare) return;
     const piano = pianoPerImpianto.get(impiantoId);
     if (piano) prepara(piano);
   };
   const completaImpianto = (impiantoId: string) => {
-    if (permissions.solaLettura) return;
+    if (permissions.solaLettura || !puoCompletare) return;
     const piano = pianoPerImpianto.get(impiantoId);
     if (!piano || erroreVisite) return;
     if (puoPianificare && visite.some(v=>v.piano_visita_id===piano.id)) return prepara(piano);
@@ -574,6 +583,8 @@ export default function ManutenzioneList() {
                 onCompleta={completaImpianto}
                 busy={busy}
                 solaLettura={!puoPianificare}
+                puoPianificare={puoPianificare}
+                puoCompletare={puoCompletare}
               />
             </div>
           )}

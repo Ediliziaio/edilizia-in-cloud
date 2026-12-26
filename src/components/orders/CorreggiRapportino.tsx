@@ -24,6 +24,8 @@ import { refreshRapportinoQueries } from "@/lib/orders/refreshRapportinoQueries"
 import { ArrivoRapportino } from "@/components/orders/ArrivoRapportino";
 import { campoArrivo, leggiArrivo, mezzoStradale, type ArrivoRapportino as DatiArrivo } from "@/lib/campo/arrivoRapportino";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
 
 type Voce = Record<string, unknown>;
 interface Bozza {
@@ -88,6 +90,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
   const t = useT();
   const qc = useQueryClient();
   const { effectiveCompany, role, user } = useAuth();
+  const authorization=useWorkReportAuthorization();
   const companyId = effectiveCompany?.id;
   const aperto = true;
   const setAperto = (v: boolean) => { if (!v) onClose(); };
@@ -122,6 +125,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
   const salva = useMutation({
     mutationFn: async () => {
       if (!b || !riga.data) return;
+      if(!authorization.correct(typeof riga.data.user_id==="string"?riga.data.user_id:null))throw new Error(t("Non puoi correggere questo rapportino."));
       if (nuovo.nome.trim()) throw new Error(t("Aggiungi il materiale al rapportino oppure svuota il campo prima di salvare."));
       if (b.materiali.some((m) => !String(m.nome ?? m.descrizione ?? "").trim())) throw new Error(t("Scrivi la descrizione dei materiali."));
       riferimentiUnici(b.presenze, "employee_id", "Operai");
@@ -139,6 +143,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
       if (JSON.stringify(b.arrivo) !== JSON.stringify(prima)) {
         campi.arrivo_cantiere = campoArrivo(b.arrivo);
       }
+      if(authorization.explicit("correct")){await workReportOfficeCommand(rapportinoId,"correct",typeof b.updatedAt==="string"?b.updatedAt:null,{payload:campi,reason:b.motivo});return;}
       const { error } = await db.rpc("rapportino_correggi", { p_id: rapportinoId, p_updated_at: b.updatedAt, p_campi: campi, p_motivo: b.motivo });
       if (error) throw new Error(error.message);
     },

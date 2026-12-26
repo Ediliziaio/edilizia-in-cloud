@@ -35,6 +35,7 @@ import { formatDateShort } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
 import { preparaFilePersonale, ACCEPT_DOCUMENTO_PERSONALE } from "@/lib/documenti/filePersonale";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 interface Props { profiloId: string; companyId: string; }
 
@@ -48,7 +49,7 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
   // Quelli già rinnovati in fondo: in cima resta quello che vale o che c'è da rifare.
   const inFila = useMemo(() => [...docs].sort((a, b) => Number(stati.get(a.id)?.stato === "sostituito") - Number(stati.get(b.id)?.stato === "sostituito")), [docs, stati]);
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.5")));
   const isMobile = useIsMobile();
   const upsert = useUpsertHrDocumento(profiloId,{silenzioso:true});
   const del = useDeleteHrDocumento(profiloId);

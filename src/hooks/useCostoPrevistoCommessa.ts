@@ -1,3 +1,4 @@
+import { tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePrevisionaleCantiereLocale } from "@/hooks/usePrevisionaleCantiereLocale";
 import { useSottofasi } from "@/hooks/useSottofasi";
@@ -19,7 +20,7 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
   const { phases, materials, allAssignments, isLoading, isError } = useOrderWorkPhases(abilitato ? orderId : undefined, false, false, false);
   const voci = useVociPrevisteFasi(orderId, abilitato);
   const perm = usePermissions();
-  const leggi = abilitato && perm.canViewCosts && perm.canViewEmployees;
+  const leggi = abilitato && tariffePersonaleVisibili(perm) && perm.canViewEmployees;
   const piano = usePrevisionaleCantiereLocale(orderId, leggi);
   const conPiani = leggi && piano.archivio.piani.length > 0;
   const sotto = useSottofasi(conPiani ? orderId : undefined);

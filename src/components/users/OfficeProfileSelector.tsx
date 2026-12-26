@@ -42,7 +42,7 @@ export function OfficeProfileSelector({ permissions, onChange, disabled = false 
     </div>
     {choice ? <div aria-live="polite" className="rounded-lg border bg-background p-3 text-xs space-y-2">
       <p className="font-medium">{t("Anteprima: {label}", { label: t(OFFICE_PROFILES[choice].label) })}</p>
-      <p>{t("Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. I limiti su magazzini e pipeline e la sola lettura restano invariati. Il limite CRM è mantenuto; il modello commerciale lo attiva.", { n: enabled.length, n2: removed.length })}</p>
+      <p>{t("Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.", { n: enabled.length, n2: removed.length })}</p>
       {changes.length > 0 && <details><summary className="cursor-pointer font-medium">{t("Vedi le autorizzazioni che cambiano")}</summary><ul className="mt-2 max-h-48 overflow-auto space-y-1">{changes.map(change => <li key={change.key}>{change.after ? t("Abilita") : t("Disabilita")}: {t(change.label)}</li>)}</ul></details>}
       <p className="text-muted-foreground">{t("Nessuna modifica è ancora applicata. Dopo “Applica alla bozza”, controlla e salva i permessi.")}</p>
       <button type="button" className="underline underline-offset-2" onClick={() => setChoice("")}>{t("Annulla scelta")}</button>

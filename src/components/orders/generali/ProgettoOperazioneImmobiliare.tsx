@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { LayoutPanelTop } from "lucide-react";
@@ -23,7 +24,8 @@ export function ProgettoOperazioneImmobiliare({ dati, generaleId }: { dati?: Dat
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const companyId = effectiveCompany?.id;
-  const puoPianta = !!permessi.canViewRenderAi && !!permessi.canViewOrders;
+  const { spenta } = useSezioniSpente();
+  const puoPianta = !spenta("planimetrie") && !!permessi.canViewRenderAi && !!permessi.canViewOrders;
   const daArea = fonteStudioDaArea(dati?.area);
   // Senza il collegamento scritto dal simulatore vale la pianta legata alla commessa.
   const dellaCommessa = useQuery({

@@ -5,6 +5,8 @@ import { TestataScheda } from "@/components/orders/TestataScheda";
 import {AttivitaNumero} from "@/components/agenti/AttivitaNumero";
 import {ChatConversazioniTab} from "@/components/agenti/ChatConversazioniTab";
 import { useState, type ReactNode } from "react";
+import { agentiAiAuthorization } from "@/lib/authorization/commercialiAccess";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Link, Navigate, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { centralinoHistoryHref } from "@/lib/centralinoNavigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -159,9 +161,12 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
     || editTemp !== safeNumber(agent.temperatura, 0.7) || STRUMENTI_CHIAMATA.some((s) => !!editTools[s.id] !== !!cfg.edilizia_tools?.[s.id]?.enabled)
     || editTrasferisci !== !!cfg.system_tools?.transfer_number || editNumeroOperatore !== (cfg.trasferimento?.numero ?? "");
 
+  const agentiAi = agentiAiAuthorization(usePermissions());
   const updateAgent = useMutation({
     mutationFn: async () => {
       if (!companyId) throw new Error(tr("Nessuna azienda associata"));
+      // Prima del fornitore esterno: il database rifiuterebbe dopo, ad agente già cambiato.
+      if (!agentiAi.configura) throw new Error(tr("Non ti è consentito creare o configurare agenti AI."));
       const nome = editNome.trim();
       const prompt = editPrompt.trim();
       if (!nome) throw new Error(tr("Inserisci un nome per l'agente AI."));
@@ -256,6 +261,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
   const connectAgent = useMutation({
     mutationFn: async () => {
       if (!companyId || !agentId) throw new Error("Azienda o agente mancanti");
+      if (!agentiAi.configura) throw new Error(tr("Non ti è consentito creare o configurare agenti AI."));
       await requireAgentProxyV2(companyId);
       await callElevenLabsProxy({ action: "create_agent", company_id: companyId, payload: { local_agent_id: agentId } });
     },

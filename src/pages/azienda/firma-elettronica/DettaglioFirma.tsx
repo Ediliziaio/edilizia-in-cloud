@@ -22,6 +22,7 @@ interface Props {
   etichetta: (stato: string) => { label: string; className: string };
   scaricoInCorso: boolean;
   onScarica: () => void;
+  puoScaricare?: boolean;
   onCopiaLink: () => void;
   onApriDocumento: (url: string) => void;
   /** Solo quando il modulo si può rimandare in firma da qui. */
@@ -30,7 +31,7 @@ interface Props {
 }
 
 /** Una richiesta di firma: cosa sta succedendo, cosa si può fare, la storia e i dati. In quest'ordine. */
-export function DettaglioFirma({ companyId, riga, stato, etichetta, scaricoInCorso, onScarica, onCopiaLink, onApriDocumento, onNuovaRichiesta, onChiudi }: Props) {
+export function DettaglioFirma({ companyId, riga, stato, etichetta, scaricoInCorso, onScarica, puoScaricare = true, onCopiaLink, onApriDocumento, onNuovaRichiesta, onChiudi }: Props) {
   const t = useT();
   const { user } = useAuth();
   const fea = riga.source_kind === "fea";
@@ -99,7 +100,7 @@ export function DettaglioFirma({ companyId, riga, stato, etichetta, scaricoInCor
             <span className="block text-xs font-medium text-red-700 dark:text-red-300">{t("Motivo del rifiuto")}</span>{altro.data.rifiuto_motivo}
           </p>}
           <div className="flex flex-wrap gap-2 pt-2">
-            {stato === "signed" && fea && <Button disabled={scaricoInCorso} onClick={onScarica}>
+            {stato === "signed" && fea && <Button disabled={scaricoInCorso || !puoScaricare} onClick={onScarica}>
               {scaricoInCorso ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Download className="mr-2 size-4" />}{t("Scarica PDF firmato")}</Button>}
             {aperta && link && <>
               {riga.signer_email && <Button asChild><a href={`mailto:${encodeURIComponent(riga.signer_email)}?subject=${encodeURIComponent(`Promemoria firma · ${documento}`)}&body=${encodeURIComponent(messaggio)}`}><Mail className="mr-2 size-4" />{t("Sollecita via email")}</a></Button>}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
 import { chiediSulProgetto, interpretaComando } from "@/lib/planimetrie/assistenzaStudio";
 import { useMemoriaSilvio } from "@/lib/planimetrie/useMemoriaSilvio";
 import { selezionePerDomanda, sembraDomanda } from "@/lib/planimetrie/chatUnicaPlanimetria";
@@ -177,7 +178,10 @@ export function ChatDisegnoPlanimetria({
   const tr = useT();
   const companyId = useEffectiveCompanyId();
   const memoria = useMemoriaSilvio(companyId,planimetriaId);
-  const { canViewRenderAi: puoChiedereASilvio } = usePermissions();
+  const { canViewRenderAi } = usePermissions();
+  // «Generare render» negata: Silvio non disegna (la edge function lo rifiuterebbe).
+  const { genera: puoGenerare } = useRenderAiAuthorization();
+  const puoChiedereASilvio = canViewRenderAi && puoGenerare;
   const [testo, setTesto] = useState("");
   const conversazione = useContext(ConversazioneProgettoSilvio);
   const [messaggiDisegno, setMessaggiDisegno] = useState<Messaggio[]>([]);

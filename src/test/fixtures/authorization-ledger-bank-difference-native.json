@@ -1,0 +1,10 @@
+[
+  {
+    "signature": "private.bank_reverse_difference(uuid)",
+    "prosecdef": true,
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres}",
+    "md5": "b622ee368a482dddc06cbf78b43574b6",
+    "definition": "CREATE OR REPLACE FUNCTION private.bank_reverse_difference(p_payment uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE a private.bank_adjustment_payments;\nBEGIN\n SELECT * INTO a FROM private.bank_adjustment_payments WHERE prima_nota_id=p_payment FOR UPDATE;\n IF NOT FOUND THEN RETURN false;END IF;\n PERFORM private.bank_operativa_access(a.company_id,true);\n IF a.reversed_at IS NULL THEN\n  PERFORM public.storna_pagamenti_costo(a.cost_id);\n  UPDATE private.bank_adjustment_payments SET reversed_at=now() WHERE prima_nota_id=p_payment;\n END IF;\n RETURN true;\nEND $function$\n"
+  }
+]

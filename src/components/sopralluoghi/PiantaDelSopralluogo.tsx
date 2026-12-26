@@ -11,6 +11,7 @@
  *
  * Caricato solo quando serve (`lazy` in SurveyWorkspace): si porta dietro il disegno della pianta.
  */
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -57,7 +58,8 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
   const t = useT();
   const qc = useQueryClient();
   const { canEditPreventivi } = usePermissions();
-  const { accessLevel } = useFeatureAccess("render_ai");
+  const accesso = useFeatureAccess("render_ai").accessLevel;
+  const accessLevel = useSezioniSpente().spenta("planimetrie") ? "disabled" : accesso;
   const survey = detail.survey;
   const companyId = survey.company_id;
   const datiArea = area?.area_data, nomeArea = area?.name;

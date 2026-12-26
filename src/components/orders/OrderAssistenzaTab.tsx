@@ -17,6 +17,7 @@ import { RiquadroCommessa } from "./TabellaCommessa";
 import { AvvisoCommessa, VoceAvviso } from "./AvvisoCommessa";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TONO: Record<string, string> = {
@@ -78,6 +79,7 @@ export function OrderAssistenzaAlert({ orderId, onOpen }: { orderId: string; onO
 export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; customerId?: string | null }) {
   const tr = useT();
   const permissions = usePermissions();
+  const azioniTicket = useTicketsAuthorization();
   const { data: tickets = [], isLoading, isError, refetch } = useAssistenzeCommessa(orderId);
 
   const aperti = tickets.filter(t => !TICKET_STATI_CHIUSI.includes(t.status as never));
@@ -103,7 +105,7 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
           {tr("Da incassare")} {daIncassare.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}
         </span>
       )}
-      azioni={permissions.canEditTickets && !permissions.solaLettura && <Button asChild size="sm" variant="outline">
+      azioni={permissions.canEditTickets && !permissions.solaLettura && azioniTicket.apri && <Button asChild size="sm" variant="outline">
         <Link to={`/azienda/assistenza/nuovo?order=${encodeURIComponent(orderId)}&tipo=intervento${customerId ? `&customer_id=${encodeURIComponent(customerId)}` : ""}`}>
           <Plus className="h-4 w-4" />{tr("Nuova assistenza")}
         </Link>

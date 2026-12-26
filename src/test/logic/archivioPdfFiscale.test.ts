@@ -41,6 +41,7 @@ function prepara({ erroreUpload = false, erroreCollegamento = false, rigaCollega
     Deno: { serve: (fn: typeof handler) => { handler = fn; }, env: { get: () => "test" } },
     createClient: () => db, getCorsHeaders: () => ({}), verifyCompanyAccess: async (): Promise<void> => undefined,
     errorResponse: (error: string, status: number) => new Response(JSON.stringify({ error }), { status }),
+    authorizeFiscalExport: async (...a: unknown[]) => a[5] === true,
     puoGestireDocumento: async () => true, puoLeggereDocumento: async () => true,
     logoDiRiserva: (): null => null, getBrandingForCompany: async () => ({ platformName: "Demo" }),
     documentoHtml: () => "<html>Documento sintetico</html>",

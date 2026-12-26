@@ -19,6 +19,7 @@ import { ArrowLeft, ArrowRight, Eye, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { type AnteprimaPreventivo, type VistaAnteprima, formattaEuro, totaliInBarra } from "@/lib/preventivatore/anteprima";
 import type { Mancanza } from "@/lib/preventivatore/mancanze";
@@ -110,7 +111,7 @@ export function GuscioEdile({
 }: Props) {
   const t = useT();
   const permessi = usePermissions();
-  const puoVedereImpresa = permessi.canViewMargins || permessi.canViewCosts;
+  const puoVedereImpresa = vistaImpresaConsentita(permessi);
   const [vista, impostaVista] = useState<VistaAnteprima>("cliente");
   const setVista = (v: VistaAnteprima) => { impostaVista(v); onVista?.(v); };
   const [nascosta, impostaNascosta] = useAnteprimaNascosta();

@@ -22,6 +22,9 @@ const ROTTE_PER_TUTTI = new Set([
   "abbonamento", "impostazioni", "silvio-ai", "chat", "attivita",
   // Si protegge da sola, scheda per scheda (src/lib/manodopera/schede.ts).
   "manodopera",
+  // Permessi delegati: l'elenco lo decide il server (authorization_organization →
+  // manageableUserIds); senza delega non c'è nessuno da gestire e niente da salvare.
+  "permessi-team/:userId?",
   // Si proteggono da sole (verificate il 07/12/2026): Gare solo per l'azienda pilota e per chi ha
   // un ruolo gare dal database (useGarePilot → gare_pilot_role, altrimenti torna alla home);
   // Centralino con withCompanyPermission dentro CentralinoRouter, scheda per scheda.
@@ -42,6 +45,7 @@ const ROTTE_PER_TUTTI = new Set([
  * riconosce. Una riga nuova qui va scritta solo dopo averle provate con un utente vero.
  */
 const TABELLE_VERIFICATE: Record<string, string> = {
+  menu_preferiti: "ognuno legge e scrive solo i propri (user_id = auth.uid()), mai un utente bloccato: provato in menuPreferitiSql.test.ts",
   giornale_eventi: "lettura: staff dell'azienda, mai clienti esterni né utenti bloccati; scrittura: puo_modificare_giornale",
   giornale_invii_dl: "nessun GRANT ad authenticated: la scrivono e leggono solo le funzioni del server",
   voci_materiale_scelte: "nessun GRANT ad authenticated: la usa solo il server",
@@ -108,6 +112,12 @@ const VISTE_CHE_FILTRANO_DENTRO: Record<string, string> = {
   // calendari con booking_slug attivo e mostrano orari occupati senza titoli.
   public_booking_calendars: "solo calendari con prenotazione pubblica attiva; letta da anon di proposito",
   public_calendar_busy_slots: "solo orari occupati dei titolari con prenotazione pubblica, senza titoli; letta da anon di proposito",
+  // 20300131010300 (permessi per azione): come order_items_senza_prezzi, del proprietario di
+  // proposito. Con security_invoker la regola sui prezzi toglierebbe la riga intera invece di
+  // oscurare il prezzo. Le righe le filtra private.authorization_order_item_native_read, copia
+  // delle regole native di order_items; prova nella catena order-money: riga di un'altra
+  // azienda assente, utente senza azienda 0 righe.
+  authorization_order_items: "private.authorization_order_item_native_read(id) + contesto commesse; prezzi e costi oscurati per colonna",
 };
 
 function rotteSenzaPermesso(sorgente: string): string[] {
@@ -134,6 +144,48 @@ function migrazioniNuove(): { nome: string; testo: string; codice: string }[] {
       // `codice` senza commenti, per le viste: «un CREATE OR REPLACE VIEW lo azzera» non è una vista.
       return { nome, testo, codice: senzaCommenti(testo) };
     });
+}
+
+// Le tabelle hanno regole specifiche. Riconoscerle solo se la
+// migrazione definisce esattamente il perimetro di lettura previsto.
+function verificaRegolaEsplicita(nome: string, testo: string): boolean {
+  const policies = new Map<string, string[]>([
+    ["admin_client_owner_audit", []],
+    ["admin_client_owners", [
+      "create policy admin_client_owners_read on public.admin_client_owners for select to authenticated using (public.has_role(auth.uid(),'super_admin'::public.app_role));",
+    ]],
+    ["task_transitions", [
+      "create policy read_task_transitions on public.task_transitions for select to authenticated using( company_id=public.get_effective_company_id() and public.utente_bloccato() is false and public.utente_e_cliente_esterno() is false and exists(select 1 from public.tasks t where t.id=task_id and t.company_id=task_transitions.company_id));",
+    ]],
+  ]);
+  const pair = [
+    ["wa_care_block", "wa_care_inbox"],
+    ["wa_care_events", "wa_care_answers"],
+  ].find(group => group.includes(nome));
+  if (pair) {
+    const source = senzaCommenti(testo).toLowerCase().replace(/\s+/g, " ");
+    const tables = pair.map(t => "public." + t).join(",");
+    expect(source).toContain("alter table public." + nome + " enable row level security;");
+    expect(source).toContain("revoke all on " + tables + " from public,anon,authenticated;");
+    expect((source.match(/create policy [^;]+;/g) ?? []).filter((p: string) => p.includes("public." + nome))).toEqual([]);
+    const grants = (source.match(/grant [^;]+;/g) ?? []).filter((g: string) => g.includes("public." + nome));
+    expect(grants).toEqual(pair[0] === "wa_care_block"
+      ? ["grant select,insert,update,delete on " + tables + " to service_role;"]
+      : []);
+    return true;
+  }
+  const expected = policies.get(nome);
+  if (!expected) return false;
+  const sql = senzaCommenti(testo).replace(/\s+/g, " ").toLowerCase();
+  const table = "public." + nome;
+  expect(sql).toContain("alter table " + table + " enable row level security;");
+  expect(sql.replace(/,\s*/g, ",")).toContain("revoke all on " + table + " from public,anon,authenticated;");
+  const onTable = (statement: string) => statement.includes(" on " + table + " ");
+  expect((sql.match(/create policy [^;]+;/g) ?? []).filter(onTable)).toEqual(expected);
+  expect((sql.match(/grant [^;]+;/g) ?? []).filter(onTable)).toEqual(
+    expected.length ? ["grant select on " + table + " to authenticated;"] : [],
+  );
+  return true;
 }
 
 describe("le novità nascono con un permesso", () => {
@@ -247,7 +299,7 @@ describe("le novità nascono con un permesso", () => {
         // (0 righe) e con il titolare di un'altra azienda (nessuna riga estranea).
         // 23/12/2026: `puo_vedere_documenti_fornitore` (chi ha aperto le fatture ricevute), provato allo stesso modo.
         const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|puo_vedere_documenti_fornitore|\brole_for\(/.test(testo);
-        const verificata = m[1] in TABELLE_VERIFICATE;
+        const verificata = m[1] in TABELLE_VERIFICATE || verificaRegolaEsplicita(m[1], testo);
         expect(dichiarata || controllata || verificata, `${nome}: la tabella ${m[1]} non dice chi può vederla`).toBe(true);
       }
     }

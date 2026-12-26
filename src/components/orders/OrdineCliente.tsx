@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { User, Mail, Phone, MapPin, HardHat, ExternalLink } from "lucide-react";
 import { AzioneRiga, RigaScheda } from "@/components/orders/RigaScheda";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import type {ReactNode} from 'react';
 
 interface Cliente {
   id: string;
@@ -23,6 +24,8 @@ interface OrdineClienteProps {
   /** Indirizzo del CANTIERE (orders.indirizzo_lavori): non è quello del
    *  cliente — prima viveva solo dentro il titolo libero della commessa. */
   indirizzoLavori?: string | null;
+  action?:ReactNode;
+  puoAprireAnagrafica?:boolean;
 }
 
 /** Indirizzo dei lavori + navigazione. Chi parte col furgone cerca questo, non la residenza del cliente. */
@@ -46,15 +49,15 @@ function RigaCantiere({ indirizzo }: { indirizzo?: string | null }) {
 const normalizzaIndirizzo = (v?: string | null) => (v ?? "").toLocaleLowerCase("it-IT").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const stessoIndirizzo = (a?: string | null, b?: string | null) => !!normalizzaIndirizzo(a) && normalizzaIndirizzo(a) === normalizzaIndirizzo(b);
 
-export function OrdineCliente({ customer, clienteCollegato, modificaClienteUrl, snapshot, indirizzoLavori, ruolo = "cliente" }: OrdineClienteProps) {
+export function OrdineCliente({ customer, clienteCollegato, modificaClienteUrl, snapshot, indirizzoLavori, ruolo = "cliente", action, puoAprireAnagrafica=true }: OrdineClienteProps) {
   const t = useT();
   const nomeRuolo = ruolo === "committente" ? t("Committente") : t("Cliente");
   if (!customer) {
     const daCollegare = clienteCollegato === false && ruolo === "cliente";
     return (
       <>
-        <RigaScheda icona={<User />} nome={nomeRuolo} azione={daCollegare && modificaClienteUrl
-          ? <AzioneRiga asChild><Link to={modificaClienteUrl}>{t("Collega cliente")}</Link></AzioneRiga> : undefined}>
+        <RigaScheda icona={<User />} nome={nomeRuolo} azione={action ?? (daCollegare && modificaClienteUrl
+          ? <AzioneRiga asChild><Link to={modificaClienteUrl}>{t("Collega cliente")}</Link></AzioneRiga> : undefined)}>
           <p className="break-words font-semibold text-slate-900">{snapshot?.name?.trim() || (daCollegare ? t("Cliente da collegare") : t("Cliente non disponibile"))}</p>
           {daCollegare && <p className="text-xs text-slate-500">{t("Questa commessa non è collegata a un cliente in anagrafica.")}</p>}
           {emailDaMostrare(snapshot?.email) && <p className="break-all text-slate-500">{emailDaMostrare(snapshot?.email)}</p>}
@@ -70,8 +73,8 @@ export function OrdineCliente({ customer, clienteCollegato, modificaClienteUrl, 
 
   return (
     <>
-      <RigaScheda icona={<User />} nome={nomeRuolo}>
-        <Link to={`/azienda/clienti/${customer.id}`} className="tap-compact block break-words font-semibold text-slate-900 hover:underline">{fullName}</Link>
+      <RigaScheda icona={<User />} nome={nomeRuolo} azione={action}>
+        {puoAprireAnagrafica ? <Link to={`/azienda/clienti/${customer.id}`} className="tap-compact block break-words font-semibold text-slate-900 hover:underline">{fullName}</Link> : <span className="font-semibold">{fullName}</span>}
         {customer.business_name?.trim() && referente && referente !== fullName && <p className="text-slate-500">{t("Referente: {nome}", { nome: referente })}</p>}
         <div className="flex flex-wrap items-center gap-x-4 text-slate-500">
           {customer.phone && (

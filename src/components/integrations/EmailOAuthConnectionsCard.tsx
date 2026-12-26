@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * EmailOAuthConnectionsCard — GAP 7b
  *
@@ -117,6 +118,10 @@ export function EmailOAuthConnectionsCard() {
   }, []);
   const { effectiveCompany, user, userRoles } = useAuth();
   const userId = user?.id ?? null;
+  const canRead = useNativeEmailAction("email_caselle.1");
+  const canConnect = useNativeEmailAction("email_caselle.2");
+  const canUpdate = useNativeEmailAction("email_caselle.3");
+  const canSync = useNativeEmailAction("email_operativa.9");
   // La diagnostica della configurazione (chiavi, webhook, secrets) serve a chi
   // gestisce la piattaforma, non a chi collega la sua casella: il 25/09/2026 un
   // cliente ha letto «Setup OAuth non completo · INBOUND_EMAIL_SECRET» e ha
@@ -146,7 +151,7 @@ export function EmailOAuthConnectionsCard() {
 
   const { data: connections = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["email-oauth-connections", effectiveCompany?.id, userId],
-    enabled: !!effectiveCompany?.id && !!userId,
+    enabled: canRead && !!effectiveCompany?.id && !!userId,
     queryFn: async (): Promise<OAuthConnectionMeta[]> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const q = (supabase as any)
@@ -174,6 +179,7 @@ export function EmailOAuthConnectionsCard() {
 
   const startOAuth = useMutation({
     mutationFn: async (provider: "gmail" | "outlook") => {
+      if (!canRead || !(canConnect || canUpdate)) throw new Error(t("Operazione email non autorizzata."));
       if (!effectiveCompany?.id) {
         throw new Error("Azienda attiva non disponibile");
       }
@@ -212,6 +218,7 @@ export function EmailOAuthConnectionsCard() {
 
   const disconnect = useMutation({
     mutationFn: async (id: string) => {
+      if (!canUpdate) throw new Error(t("Operazione email non autorizzata."));
       if (!effectiveCompany?.id || !userId) {
         throw new Error("Sessione utente non disponibile");
       }
@@ -235,6 +242,7 @@ export function EmailOAuthConnectionsCard() {
 
   const forceSync = useMutation({
     mutationFn: async () => {
+      if (!canSync) throw new Error(t("Operazione email non autorizzata."));
       const { data, error } = await supabase.functions.invoke("email-poll-inbox", {
         body: { source: "manual_force" },
       });
@@ -274,6 +282,8 @@ export function EmailOAuthConnectionsCard() {
     }),
   });
 
+  if (!canRead) return null;
+
   const postaUrl = window.location.pathname.startsWith("/admin/") ? "/admin/email" : "/azienda/email";
 
   return (
@@ -289,7 +299,7 @@ export function EmailOAuthConnectionsCard() {
             </div>
             {connections.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => forceSync.mutate()} disabled={forceSync.isPending} variant="outline" className="gap-2">
+                <Button onClick={() => forceSync.mutate()} disabled={!canSync || forceSync.isPending} variant="outline" className="gap-2">
                   <RefreshCw className={cn("h-4 w-4", forceSync.isPending && "animate-spin")} />
                   {t("Controlla adesso")}
                 </Button>
@@ -366,14 +376,14 @@ export function EmailOAuthConnectionsCard() {
                       </p>
                     </div>
                   </div>
-                  <Button variant="ghost" className="text-muted-foreground" onClick={() => setDaScollegare(c)} disabled={disconnect.isPending}>
+                  <Button variant="ghost" className="text-muted-foreground" onClick={() => setDaScollegare(c)} disabled={!canUpdate || disconnect.isPending}>
                     {t("Scollega")}
                   </Button>
                 </div>
 
                 {ferma && (
                   <AvvisoDaSistemare
-                    azione={<Button variant="outline" disabled={connecting !== null} onClick={ricollega}>{t("Ricollega")}</Button>}
+                    azione={<Button variant="outline" disabled={!canUpdate || connecting !== null} onClick={ricollega}>{t("Ricollega")}</Button>}
                     titolo={ultimo ? t("La posta è ferma al {data}", { data: ultimo }) : t("La posta non è ancora arrivata")}
                   >
                     {t("Premi «Controlla adesso». Se resta ferma, ricollega la casella.")}
@@ -504,7 +514,7 @@ export function EmailOAuthConnectionsCard() {
                     {t("💡 Nel frattempo puoi comunque collegare la tua casella usando")}{" "}
                     <button
                       type="button"
-                      onClick={() => setImapDialogOpen(true)}
+                      disabled={!canConnect} onClick={() => setImapDialogOpen(true)}
                       className="underline font-medium hover:text-amber-900"
                     >
                       {t("Altro provider (IMAP)")}
@@ -568,7 +578,7 @@ export function EmailOAuthConnectionsCard() {
                   }
                   startOAuth.mutate("gmail");
                 }}
-                disabled={!!connecting || !gmailReady}
+                disabled={!canConnect || !!connecting || !gmailReady}
                 variant="outline"
                 className="gap-2"
                 title={gmailTitle}
@@ -588,7 +598,7 @@ export function EmailOAuthConnectionsCard() {
                   }
                   startOAuth.mutate("outlook");
                 }}
-                disabled={!!connecting || !outlookReady}
+                disabled={!canConnect || !!connecting || !outlookReady}
                 variant="outline"
                 className="gap-2"
                 title={outlookTitle}
@@ -601,7 +611,7 @@ export function EmailOAuthConnectionsCard() {
                 Outlook
               </Button>
               <Button
-                onClick={() => setImapDialogOpen(true)}
+                disabled={!canConnect} onClick={() => setImapDialogOpen(true)}
                 variant={!gmailReady && !outlookReady ? "default" : "outline"}
                 className="gap-2"
                 title={t("Per Aruba, Libero, iCloud, Yahoo, Register e le altre caselle — sempre disponibile")}

@@ -7,6 +7,15 @@ from pathlib import Path
 import hashlib, json, os, re, subprocess, tempfile, time, uuid
 from migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics, scadenze_finite_error_diagnostics
 from migration_history_images import pull_image
+from authorization.migration_diagnostics import FILES as ORDER_RPC_FILES, order_rpc_catalog_query, order_rpc_catalog_diagnostics
+from authorization.migration_diagnostics import READ_FILE as ORDER_READ_FILE, order_read_catalog_query, order_read_catalog_diagnostics
+from authorization.migration_diagnostics import ECONOMIC_FILE as ORDER_ECONOMIC_FILE, order_economic_catalog_query, order_economic_catalog_diagnostics
+from migration_history_diagnostics import synthetic_fixture_diagnostics
+from rollback_fixture import run_rollback_fixtures
+from authorization.ledger_migration_diagnostics import FILES as LEDGER_COMMAND_FILES, catalog_query as ledger_command_catalog_query, catalog_diagnostics as ledger_command_catalog_diagnostics
+from authorization.email_migration_diagnostics import FILES as EMAIL_COMMAND_FILES, catalog_query as email_command_catalog_query, catalog_diagnostics as email_command_catalog_diagnostics
+from authorization.billing_migration_diagnostics import FILE as BILLING_NATIVE_FILE, catalog_query as billing_native_catalog_query, catalog_diagnostics as billing_native_catalog_diagnostics, guard_diagnostics as billing_native_guard_diagnostics
+from authorization.payments_migration_diagnostics import FILE as PAYMENTS_NATIVE_FILE, SOURCE_FILE as PAYMENTS_SOURCE_FILE, catalog_query as payments_native_catalog_query, catalog_diagnostics as payments_native_catalog_diagnostics, guard_diagnostics as payments_native_guard_diagnostics
 ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
 STORAGE = 'public.ecr.aws/supabase/storage-api:v1.84.19'
@@ -242,6 +251,7 @@ try:
     sql("alter system set cron.launch_active_jobs='off';select pg_reload_conf();")
     sql("""create or replace function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
     drop schema if exists storage cascade;create schema storage authorization supabase_storage_admin;
+    grant usage on schema storage to anon,authenticated,service_role;
     grant create on schema public to supabase_storage_admin;
     alter default privileges for role supabase_storage_admin in schema storage grant all on tables to postgres,service_role;
     alter default privileges for role supabase_storage_admin in schema storage grant all on sequences to postgres,service_role;
@@ -289,6 +299,13 @@ try:
             sql((ROOT/'scripts/operations-os360/native-platform-ownership.sql').read_text())
         stage = 'application_replay'
         migrations=sorted((ROOT/'supabase/migrations').glob('*.sql'))
+        # Optional second replay. Keep the clean chronological run as the default.
+        upgrade_base=os.getenv('EIC_LOCAL_UPGRADE_FROM')
+        if upgrade_base:
+            from migration_history_order import upgrade_order
+            migrations, base_count=upgrade_order(ROOT,migrations,upgrade_base)
+            print(json.dumps({'upgrade_from':upgrade_base,'base_migrations':base_count,
+                              'added_migrations':len(migrations)-base_count}),flush=True)
         versions=[p.name.split('_')[0] for p in migrations]
         if len(set(versions)) != len(versions): raise RuntimeError('Duplicate migration versions')
         # One psql session avoids thousands of Docker execs. Each file is atomic.
@@ -318,7 +335,37 @@ try:
             metadata = {'ok':False,'file':applied[-1] if applied else 'foundation','completed':max(0,len(applied)-1),'reason':reason}
             # The failed psql session has closed and its migration rolled back.
             # Read only extension namespace metadata; never print SQL/error context.
+            metadata.update(scadenze_finite_error_diagnostics(result.stderr))
             metadata.update(guard_diagnostics(result.stderr))
+            if metadata['file'] == BILLING_NATIVE_FILE:
+                metadata.update(billing_native_guard_diagnostics(result.stderr))
+                try:metadata.update(billing_native_catalog_diagnostics(sql(billing_native_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file'] == PAYMENTS_SOURCE_FILE:
+                metadata.update(payments_native_guard_diagnostics(result.stderr))
+            if metadata['file'] == PAYMENTS_NATIVE_FILE:
+                metadata.update(payments_native_guard_diagnostics(result.stderr))
+                try:metadata.update(payments_native_catalog_diagnostics(sql(payments_native_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file'] in LEDGER_COMMAND_FILES:
+                metadata.update(scadenze_finite_error_diagnostics(result.stderr))
+                try:metadata.update(ledger_command_catalog_diagnostics(sql(ledger_command_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file'] in EMAIL_COMMAND_FILES:
+                metadata.update(scadenze_finite_error_diagnostics(result.stderr))
+                try:metadata.update(email_command_catalog_diagnostics(sql(email_command_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file'] in ORDER_RPC_FILES:
+                try:metadata.update(order_rpc_catalog_diagnostics(sql(order_rpc_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file']==ORDER_READ_FILE:
+                metadata.update(scadenze_finite_error_diagnostics(result.stderr))
+                try:metadata.update(order_read_catalog_diagnostics(sql(order_read_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file']==ORDER_ECONOMIC_FILE:
+                metadata.update(scadenze_finite_error_diagnostics(result.stderr))
+                try:metadata.update(order_economic_catalog_diagnostics(sql(order_economic_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
             metadata.update(pn_insert_failure_metadata(metadata))
             metadata.update(saldi_acl_metadata(metadata))
             metadata.update(scadenze_projection_metadata(metadata))
@@ -370,13 +417,16 @@ try:
         sql((ROOT/'scripts/fixtures/office-area-tasks.sql').read_text())
         # Controllo di gestione: numeri fissi di CE e Stato patrimoniale (TFR, patrimonio, crediti, debiti).
         # Le prove usano solo dati inventati: il messaggio d'errore si può stampare (le migrazioni no).
-        for prova in ('mcp-logistica.sql', 'mcp-cantiere.sql', 'mcp-personale.sql', 'controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-costi-insieme.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'public-qr-compatibility.sql', 'automation-read-context.sql', 'contact-membership-once.sql'):
-            esito=subprocess.run(['docker','exec','-i',name,'psql','-X','-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1','-q'],
-                                 input=(ROOT/'scripts/fixtures'/prova).read_text(),text=True,capture_output=True)
+        def execute_application_fixture(prova, fixture_body):
+            if prova.startswith('action-permissions-'):
+                fixture_body=re.sub(r'(?m)^DO \$([a-z][a-z_0-9]{0,62})\$',lambda match:'\\echo EIC_FIXTURE_STAGE_'+match[1]+'\n'+match[0],fixture_body)
+            esito=subprocess.run(['docker','exec','-i',name,'psql','-X','-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-q'],
+                                 input=fixture_body,text=True,capture_output=True)
             if esito.returncode:
                 errore=next((r.strip() for r in esito.stderr.splitlines() if 'ERROR:' in r), 'errore senza messaggio')
-                print(json.dumps({'ok':False,'prova':prova,'errore':errore[:600]}),flush=True)
-                raise RuntimeError('Prova del controllo di gestione fallita: '+prova)
+                print(json.dumps({'ok':False,'prova':prova,'errore':errore[:600],**synthetic_fixture_diagnostics(esito.stderr,esito.stdout)}),flush=True)
+            return esito.returncode
+        run_rollback_fixtures([(prova,(ROOT/'scripts/fixtures'/prova).read_text()) for prova in ('mcp-logistica.sql', 'mcp-cantiere.sql', 'mcp-personale.sql', 'controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-costi-insieme.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'automation-read-context.sql', 'contact-membership-once.sql', 'action-permissions-controllo-gestione-chain.sql', 'action-permissions-costs-margins-chain.sql', 'action-permissions-registry-contract.sql', 'action-permissions-field-chain.sql', 'action-permissions-quantity-chain.sql', 'action-permissions-hr-sites-chain.sql', 'action-permissions-qr-settings-chain.sql', 'action-permissions-orders-chain.sql', 'action-permissions-order-related-chain.sql', 'action-permissions-order-money-chain.sql', 'action-permissions-ledger-chain.sql', 'action-permissions-ledger-sources-chain.sql', 'action-permissions-ledger-groups-chain.sql', 'action-permissions-ledger-final-chain.sql', 'action-permissions-ledger-policy-chain.sql', 'action-permissions-ledger-grants-chain.sql', 'action-permissions-email-chain.sql', 'action-permissions-email-grants-chain.sql', 'action-permissions-email-document-sources-chain.sql', 'action-permissions-email-receipts-chain.sql', 'action-permissions-email-confirmations-chain.sql', 'action-permissions-email-rules-chain.sql', 'action-permissions-email-cleanup-chain.sql', 'action-permissions-marketing-email-chain.sql', 'action-permissions-billing-chain.sql', 'action-permissions-billing-history-chain.sql', 'action-permissions-payments-chain.sql', 'action-permissions-crm-contacts-chain.sql', 'action-permissions-work-reports-chain.sql', 'action-permissions-sms-chain.sql', 'action-permissions-whatsapp-chain.sql', 'action-permissions-bom-chain.sql', 'action-permissions-nessuna-regola.sql', 'public-qr-compatibility.sql')], execute_application_fixture)
         print(json.dumps({'ok':True,'application_migrations':len(applied),'storage_foundations':len(platform),'deferred_patches':0,'network':'none','cron_execution':False}),flush=True)
 except subprocess.CalledProcessError as exc:
     if os.getenv('EIC_LOCAL_PRIVATE_ERROR'): Path(os.environ['EIC_LOCAL_PRIVATE_ERROR']).write_text(exc.stderr or '')

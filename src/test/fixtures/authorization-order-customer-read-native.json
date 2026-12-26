@@ -1,0 +1,4 @@
+{
+  "signature": "get_company_customers(uuid)",
+  "source": "\n  SELECT DISTINCT\n    p.id,\n    p.first_name,\n    p.last_name,\n    p.email\n  FROM public.profiles p\n  INNER JOIN public.user_roles ur ON ur.user_id = p.id\n  WHERE p.company_id = p_company_id\n    AND public.can_access_company_people(p_company_id) AND NOT public.e_solo_campo() AND NOT public.utente_e_cliente_esterno()\n    AND ur.role = 'customer'::public.app_role\n  ORDER BY p.last_name NULLS LAST, p.first_name NULLS LAST, p.email;\n"
+}

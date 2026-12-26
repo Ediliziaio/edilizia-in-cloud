@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from "@/components/ui/dialog";
@@ -11,7 +12,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 type Props={open:boolean;onOpenChange:(open:boolean)=>void;documento:DocumentoOperativo;context:ComposeContext;modo:"testo"|"pdf";orderId?:string|null;tracking?:{tipo:"oda"|"rdo";id:string};onSent?:()=>void};
 export function DocumentoEmailDialog(props:Props) {
  const {effectiveCompany,user}=useAuth();
- if(!props.open || !effectiveCompany)return null;
+ const canPrepare = useNativeEmailAction("email_documenti.1");
+ if(!props.open || !effectiveCompany || !canPrepare)return null;
  return <DocumentoEmailAperta key={`${effectiveCompany.id}:${props.documento.numero}:${props.documento.fornitoreId}:${props.modo}`} {...props} azienda={effectiveCompany} userId={user?.id}/>;
 }
 function DocumentoEmailAperta({azienda,userId,...props}:Props & {azienda:Parameters<typeof preparaEmailDocumento>[0]["azienda"];userId?:string}) {

@@ -1,9 +1,10 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Trophy, Mail, MousePointerClick, Eye } from "lucide-react";
+import { Eye, Mail, MousePointerClick, Trophy } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -25,9 +26,31 @@ function calcRate(num: number, den: number) {
 
 export function CampaignAbResults({ campaignId }: Props) {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const { data: campaign } = useQuery({
-    queryKey: ["ab-campaign", campaignId],
+    queryKey: ["ab-campaign", campaignId, access.key],
+    enabled: access.results,
     queryFn: async () => {
+      if (access.positiveResults) {
+        const { data, error } = await supabase.rpc(
+          "authorization_marketing_campaign_results" as never,
+          { _company: access.company, _id: campaignId } as never,
+        );
+        if (error) throw error;
+        return ((data ?? []) as Array<
+          {
+            ab_test_enabled: boolean;
+            ab_subject_b: string | null;
+            subject: string | null;
+            ab_split_percent: number;
+            ab_winner_criteria: string;
+            ab_test_duration_hours: number;
+            ab_winner: string | null;
+            completed_at: string | null;
+            status: string;
+          }
+        >)[0] ?? null;
+      }
       const { data, error } = await supabase
         .from("email_campaigns")
         .select("ab_test_enabled, ab_subject_b, subject, ab_split_percent, ab_winner_criteria, ab_test_duration_hours, ab_winner, completed_at, status")
@@ -39,8 +62,8 @@ export function CampaignAbResults({ campaignId }: Props) {
   });
 
   const { data: stats, isLoading } = useQuery({
-    queryKey: ["ab-stats", campaignId],
-    enabled: !!campaign?.ab_test_enabled,
+    queryKey: ["ab-stats", campaignId, access.key],
+    enabled: !!campaign?.ab_test_enabled && access.results,
     refetchInterval: 60000,
     refetchIntervalInBackground: false,
     queryFn: async () => {
@@ -73,7 +96,7 @@ export function CampaignAbResults({ campaignId }: Props) {
     },
   });
 
-  if (!campaign?.ab_test_enabled) return null;
+  if (!access.results || !campaign?.ab_test_enabled) return null;
 
   const winner = (campaign as any)?.ab_winner as string | null;
   const criteriaLabel = (campaign as any)?.ab_winner_criteria === "click_rate" ? "Click rate" : "Open rate";
@@ -131,7 +154,11 @@ function VariantCard({ label, subject, stats, isWinner }: {
 }) {
   const t = useT();
   return (
-    <div className={`rounded-lg border p-3 space-y-3 ${isWinner ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10" : ""}`}>
+    <div className={`rounded-lg border p-3 space-y-3 ${
+        isWinner
+          ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10"
+          : ""
+      }`}>
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold">{t("Variante {label}", { label: String(label ?? "") })}</span>
         {isWinner && <Trophy className="h-3.5 w-3.5 text-emerald-600" />}
@@ -146,7 +173,8 @@ function VariantCard({ label, subject, stats, isWinner }: {
   );
 }
 
-function StatRow({ icon, label, value, rate }: { icon: React.ReactNode; label: string; value: number; rate: string }) {
+function StatRow({ icon, label, value, rate }: { icon: React.ReactNode; label: string; value: number; rate: string;
+  }) {
   return (
     <div className="flex items-center justify-between text-[11px]">
       <div className="flex items-center gap-1.5 text-muted-foreground">

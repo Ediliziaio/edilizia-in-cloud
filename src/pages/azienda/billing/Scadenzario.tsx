@@ -63,6 +63,7 @@ import { CercaConFiltri, DateFiltro, DettaglioFiltri, GruppoFiltri, PannelloFilt
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
@@ -170,6 +171,9 @@ function ScadenzarioContenuto() {
   // Lo studio registra scadenze solo con la delega operativa: con le altre il database rifiuta.
   const studio = permessi.studioDelegato === true && !permessi.studioOperativo;
   const soloLettura = permessi.solaLettura || studio;
+  // 20300131025800: scadenze manuali, .2 crearle, .3 modificarle o annullarle (il database fa lo stesso).
+  const puoCreare = !soloLettura && !azioneNegata(permessi, "can_view_scadenzario.2");
+  const puoModificare = !soloLettura && !azioneNegata(permessi, "can_view_scadenzario.3");
   const { effectiveCompany, role } = useAuth();
   const companyId = effectiveCompany?.id;
   const vistaCompatta = useIsMobile();
@@ -793,7 +797,7 @@ function ScadenzarioContenuto() {
           </div>
         ) : (
           <>
-            {!soloLettura && selezione.selezionate.length > 0 && <BarraSelezioneRighe nome={tr("le scadenze")} selezionate={selezione.selezionate.length} consentite={annullabili.length}
+            {puoModificare && selezione.selezionate.length > 0 && <BarraSelezioneRighe nome={tr("le scadenze")} selezionate={selezione.selezionate.length} consentite={annullabili.length}
               tutte={selezione.tutte} parziale={selezione.parziale}
               entrate={annullabili.filter((s) => s.direction === "entrata").reduce((n, s) => n + Number(s.amount), 0)}
               uscite={annullabili.filter((s) => s.direction === "uscita").reduce((n, s) => n + Number(s.amount), 0)}
@@ -809,19 +813,19 @@ function ScadenzarioContenuto() {
               colonne={colonneScadenze.colonne}
               scadenze={filtered}
               solaLettura={studio}
-              onNota={(s, nota) => updateNotes(s.id, nota)}
+              onNota={puoModificare ? (s, nota) => updateNotes(s.id, nota) : undefined}
               onMarkPaid={apriPagamento}
               pagaSulPosto={pagaSulPosto}
               onCancel={(id) => { const s = scadenze.find((x) => x.id === id); if (s) void annullaSingola(s); }}
-              onModifica={!soloLettura ? setDaModificare : undefined}
+              onModifica={puoModificare ? setDaModificare : undefined}
               selezionate={selezione.ids}
-              onSeleziona={!soloLettura ? selezione.alterna : undefined}
-              onSelezionaPagina={!soloLettura ? selezione.pagina : undefined}
+              onSeleziona={puoModificare ? selezione.alterna : undefined}
+              onSelezionaPagina={puoModificare ? selezione.pagina : undefined}
               tutteSelezionate={selezione.tutte}
               selezioneParziale={selezione.parziale}
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
               onAnnullaIncasso={!permessi.solaLettura && !studio ? setDaAnnullare : undefined}
-              onAdd={studio ? undefined : () => setNewOpen(true)}
+              onAdd={!puoCreare ? undefined : () => setNewOpen(true)}
               onRowClick={(s) => void apriDocumentoScadenza(s)}
             />
             </InviiEmailFatture>
@@ -944,9 +948,9 @@ function ScadenzarioContenuto() {
           onMarkPaid={(x) => { setDettaglio(null); apriPagamento(x); }}
           pagaSulPosto={pagaSulPosto}
           onAnnullaIncasso={(x) => { setDettaglio(null); setDaAnnullare(x); }}
-          onNota={(x, nota) => updateNotes(x.id, nota)}
-          onModifica={!soloLettura ? (s) => { setDettaglio(null); setDaModificare(s); } : undefined}
-          onAnnullaScadenza={!soloLettura ? (s) => void annullaSingola(s) : undefined}
+          onNota={puoModificare ? (x, nota) => updateNotes(x.id, nota) : undefined}
+          onModifica={puoModificare ? (s) => { setDettaglio(null); setDaModificare(s); } : undefined}
+          onAnnullaScadenza={puoModificare ? (s) => void annullaSingola(s) : undefined}
         />
       )}
       {pagaCosto && <ExpensePaymentDialog key={pagaCosto.costId} costId={pagaCosto.costId} importoProposto={pagaCosto.importo}

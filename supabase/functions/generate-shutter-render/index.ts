@@ -11,6 +11,7 @@ import {
 } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth } from "../_shared/auth.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { deductRenderCreditSafe } from "../_shared/renderCreditDeduct.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { captureRealCost } from "../_shared/renderCost.ts";
@@ -304,6 +305,10 @@ Deno.serve(async (req) => {
           supabase,
           user.id,
           session.company_id,
+        ) && await renderAIConsentito(
+          supabase,
+          user.id,
+          session.company_id,
         );
         if (!allowed) {
           return jsonResponse({
@@ -355,6 +360,10 @@ Deno.serve(async (req) => {
     refundableCompanyId = session.company_id;
 
     const allowed = await canAccessCompany(
+      supabase,
+      user.id,
+      session.company_id,
+    ) && await renderAIConsentito(
       supabase,
       user.id,
       session.company_id,

@@ -1,3 +1,12 @@
+import { RenderAiAzione } from "@/components/render/RenderAiAzione";
+import { canEnterConversations, canEnterLocale } from "@/lib/authorization/whatsappNavigation";
+import { canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
+import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
+import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules, canEnterEmailCleanup, canEnterMarketingEmail } from "@/lib/authorization/emailAccess";
+import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
+import { canEnterBilling } from "@/lib/authorization/billingAccess";
+import { canEnterSms } from "@/lib/authorization/smsAccess";
+import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { PiantaDalTelefono } from "@/components/planimetrie/PiantaDalTelefono";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
@@ -17,6 +26,10 @@ import { ModificaPreventivoStorico, NuovoPreventivoUnificato } from "./company/P
 import { CommessaClienteGuard } from "./company/CommessaClienteGuard";
 import { SopralluoghiListRedirect } from "./company/SopralluoghiListRedirect";
 import type { Permissions } from "@/hooks/usePermissions";
+import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
+import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
+import { canEnterQrSettings } from "@/lib/authorization/qrSettingsAccess";
+import { canEnterOrderCreation, canEnterOrderEditing, canEnterOrderConsultation, canEnterOrderList } from "@/lib/authorization/orderAccess";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useAuth, COMPANY_CHOSEN_KEY } from "@/contexts/AuthContext";
 
@@ -171,6 +184,7 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { CompanyLayout } from "@/components/layouts/CompanyLayout";
 import { LinguaCampoProvider } from "@/lib/campo/lingua/LinguaCampo";
 import { SoloTabletDesktop } from "@/components/layouts/SoloTabletDesktop";
+import { SilvioInternoGate } from "@/components/silvio/SilvioInternoGate";
 
 // Company pages
 const SettingsLayout = lazy(() => import("@/components/layouts/SettingsLayout"));
@@ -196,6 +210,7 @@ const SettingsQrCodici = lazy(() => import("@/pages/azienda/settings/SettingsQrC
 // SettingsSecurity, SettingsSecurityDashboard, SettingsActivityLog, SettingsPrivacy → rimpiazzati da SettingsSecurityHub
 const SettingsUserDetail = lazy(() => import("@/pages/azienda/settings/SettingsUserDetail"));
 const SettingsSedi = lazy(() => import("@/pages/azienda/settings/SettingsSedi"));
+const SettingsDelegatedPermissions = lazy(() => import("@/pages/azienda/settings/SettingsDelegatedPermissions"));
 const SettingsDocumentiAzienda = lazy(() => import("@/pages/azienda/settings/SettingsDocumentiAzienda"));
 const SettingsPeople = lazy(() => import("@/pages/azienda/settings/SettingsPeople"));
 const SettingsSecurityHub = lazy(() => import("@/pages/azienda/settings/SettingsSecurityHub"));
@@ -273,6 +288,8 @@ const SettingsApiKeys = lazy(() => import("@/pages/azienda/settings/SettingsApiK
 const SettingsWebhooks = lazy(() => import("@/pages/azienda/settings/SettingsWebhooks"));
 const SettingsEmailDomain = lazy(() => import("@/pages/azienda/settings/SettingsEmailDomain"));
 const SettingsEmailPreferences = lazy(() => import("@/pages/azienda/settings/SettingsEmailPreferences"));
+const EmailDeliveryPage = lazy(() => import("@/pages/azienda/email/EmailDeliveryPage"));
+const SettingsSezioni = lazy(() => import("@/pages/azienda/settings/SettingsSezioni"));
 const SettingsBranding = lazy(() => import("@/pages/azienda/settings/SettingsBranding"));
 // v8.6.57 — Wrapper unificato Fatturazione (tab provider esterni + nativa SDI)
 const SettingsFatturazioneUnified = lazy(() => import("@/pages/azienda/settings/SettingsFatturazioneUnified"));
@@ -412,6 +429,7 @@ const EmailTriagePage = lazy(() => import("@/pages/azienda/EmailTriagePage"));
 const EmailClientPage = lazy(() => import("@/pages/azienda/email/EmailClientPage"));
 // 🆕 MP-EMAIL-AI: impostazioni AI casella (apprendimento + regole instradamento)
 const EmailAiSettingsPage = lazy(() => import("@/pages/azienda/email/EmailAiSettingsPage"));
+const EmailCleanupPage = lazy(() => import("@/pages/azienda/email/EmailCleanupPage"));
 const DocumentiDaConfermarePage = lazy(() => import("@/pages/azienda/email/DocumentiDaConfermarePage"));
 // 🆕 Sprint S1: modulo Sopralluoghi (Beta, gate via feature flag surveys_module)
 const NuovoSopralluogo = lazy(() => import("@/pages/azienda/sopralluoghi/NuovoSopralluogo"));
@@ -500,6 +518,7 @@ const CampaignSendSettings = lazy(() => import("@/pages/azienda/marketing/Campai
 const DragDropEmailBuilder = lazy(() => import("@/pages/azienda/marketing/DragDropEmailBuilder"));
 // MP-CLEANUP: MarketingWhatsApp (legacy) non più referenziata: /azienda/marketing/whatsapp fa redirect al nuovo Hub.
 // MP04 — Hub WhatsApp multi-numero
+const WhatsAppAuthorizedPage = lazy(() => import("@/pages/azienda/whatsapp/WhatsAppAuthorizedPage"));
 const WhatsAppHubPage = lazy(() => import("@/pages/azienda/whatsapp/WhatsAppHubPage"));
 const CompanyWhatsappLocalePage = lazy(() => import("@/pages/azienda/whatsapp/CompanyWhatsappLocalePage"));
 // MP-FINAL — Pagine granulari WhatsApp
@@ -646,7 +665,7 @@ export default function CompanyRoutesContainer() {
         element={
           <ProtectedRoute allowedRoles={[...COMPANY_ROLES]}>
             <ErrorBoundary title="Errore nel render builder">
-              {withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderNew /></FeatureRoute>)}
+              {withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderNew /></RenderAiAzione></FeatureRoute>)}
             </ErrorBoundary>
           </ProtectedRoute>
         }
@@ -713,14 +732,14 @@ export default function CompanyRoutesContainer() {
         <Route path="commesse/:id" element={<LegacyCommessaRedirect />} />
         <Route path="commesse/:id/diario" element={<LegacyCommessaDiaryRedirect />} />
         <Route path="commesse/:id/modifica" element={<LegacyCommessaEditRedirect />} />
-        <Route path="ordini" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel caricamento commesse"><OrdersList /></ErrorBoundary>, vedeOrdiniOAcquisti)} />
+        <Route path="ordini" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel caricamento commesse"><OrdersList /></ErrorBoundary>, canEnterOrderList)} />
         <Route path="cantieri-oggi" element={<Navigate to="/azienda/ordini" replace />} />
-        <Route path="ordini/nuovo" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaWriteGuard fallback="/azienda/ordini"><CommessaClienteGuard fallback="/azienda/ordini"><ErrorBoundary title="Errore nella creazione commessa"><CreateOrder /></ErrorBoundary></CommessaClienteGuard></CommercialistaWriteGuard>)} />
+        <Route path="ordini/nuovo" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaWriteGuard fallback="/azienda/ordini"><CommessaClienteGuard fallback="/azienda/ordini"><ErrorBoundary title="Errore nella creazione commessa"><CreateOrder /></ErrorBoundary></CommessaClienteGuard></CommercialistaWriteGuard>,canEnterOrderCreation)} />
         <Route path="ordini/nuovo-lavoro-appaltatore" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaWriteGuard fallback="/azienda/ordini"><FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nella creazione lavoro appaltatore"><CreateLavoroAppaltatore /></ErrorBoundary></FeatureRoute></CommercialistaWriteGuard>)} />
         <Route path="ordini/simulatore" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nel simulatore"><SimulatoreOperazione /></ErrorBoundary>, (p) => p.isAdmin || p.canViewMargins)} />
-        <Route path="ordini/:id" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio commessa"><OrderDetail /></ErrorBoundary>)} />
-        <Route path="ordini/:id/diario" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel diario commessa"><OrderDiaryPage /></ErrorBoundary>)} />
-        <Route path="ordini/:id/modifica" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaOrderEditGuard><EditOrder /></CommercialistaOrderEditGuard>)} />
+        <Route path="ordini/:id" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio commessa"><OrderDetail /></ErrorBoundary>,canEnterOrderConsultation)} />
+        <Route path="ordini/:id/diario" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel diario commessa"><OrderDiaryPage /></ErrorBoundary>,canEnterOrderConsultation)} />
+        <Route path="ordini/:id/modifica" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaOrderEditGuard><EditOrder /></CommercialistaOrderEditGuard>,canEnterOrderEditing)} />
         <Route path="magazzino" element={withCompanyPermissionOrCommercialista("canViewWarehouse", <ErrorBoundary title="Errore nel caricamento magazzino"><Warehouse /></ErrorBoundary>)} />
         <Route path="magazzino/gestione" element={withCompanyPermissionOrCommercialista("canEditWarehouse", <CommercialistaWriteGuard fallback="/azienda/magazzino"><WarehouseManager /></CommercialistaWriteGuard>)} />
         {/* Manodopera e Mezzi (26/09): Operai, Subappaltatori, Mezzi in schede; le
@@ -744,7 +763,7 @@ export default function CompanyRoutesContainer() {
         <Route path="committenti/numeri" element={withCompanyPermission("canViewOrderAmounts", <FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nei numeri dell'appalto"><NumeriAppalto /></ErrorBoundary></FeatureRoute>)} />
         <Route path="committenti/:id/contratto/:contrattoId" element={withCompanyPermission("canEditCustomers", <FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nel contratto"><ContrattoCommittentePagina /></ErrorBoundary></FeatureRoute>)} />
         <Route path="committenti/:id" element={withCompanyPermission("canViewCustomers", <FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nella scheda committente"><CommittenteDetail /></ErrorBoundary></FeatureRoute>)} />
-        
+
         {/* "Assistenza & Lavori" era una seconda pagina di assistenza che
             nessuna voce di menu raggiungeva: mostrava le stesse lavorazioni di
             /azienda/assistenza, che ora ha elenco e pipeline insieme. Resta il
@@ -769,7 +788,7 @@ export default function CompanyRoutesContainer() {
         <Route path="previsionale" element={withCompanyPermission("canViewForecast", <CashFlowForecast />)} />
         <Route path="costi" element={withCompanyPermission("canViewCosts", <ErrorBoundary title="Errore nel caricamento costi"><CompanyCosts /></ErrorBoundary>)} />
         <Route path="analisi-acquisti" element={withCompanyPermission("canViewCosts", <ErrorBoundary title="Errore nell'analisi acquisti"><AnalisiAcquisti /></ErrorBoundary>)} />
-        
+
         <Route path="attivita" element={<AttivitaRouter />} />
         {/* Le pagine timbrature-personali, ferie-personali, cedolini-personali
             sono ora tab dentro AttivitaStaff — redirect per backward compat */}
@@ -784,7 +803,7 @@ export default function CompanyRoutesContainer() {
             «espandi» della chat di Silvio, che vive nella chat interna. Cosa
             legge Silvio lo decidono i permessi dei suoi strumenti. */}
         <Route path="chat" element={<ChatHub />} />
-        <Route path="silvio-ai" element={<SilvioAIPage />} />
+        <Route path="silvio-ai" element={<SilvioInternoGate><SilvioAIPage /></SilvioInternoGate>} />
         <Route path="silvio-ai/attivita" element={<SilvioActivityPage />} />
         {/* EiC Drive: la stessa regola del menu e della pagina (canAccessMediaLibrary,
             che mette in OR i permessi delle aree che hanno file). Prima la rotta
@@ -800,10 +819,11 @@ export default function CompanyRoutesContainer() {
         {/* 🆕 GAP 7: Email triage AI (lista email classificate AI) */}
         <Route path="email-triage" element={withCompanyPermission("canViewMarketingEmail", <EmailTriagePage />)} />
         {/* 🆕 Sprint E1: Email client integrato (Beta) */}
-        <Route path="email" element={withCompanyPermission("canViewMarketingEmail", <EmailClientPage />)} />
+        <Route path="email" element={withCompanyPermission("canViewMarketingEmail", <CompanyEmailActions><EmailClientPage /></CompanyEmailActions>, canEnterEmail)} />
         {/* 🆕 MP-EMAIL-AI: impostazioni AI casella (apprendimento + regole) */}
-        <Route path="email/ai" element={withCompanyPermission("canViewMarketingEmail", <EmailAiSettingsPage />)} />
-        <Route path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />)} />
+        <Route path="email/ai" element={withCompanyPermission("canViewMarketingEmail", <EmailAiSettingsPage />, canEnterEmailRules)} />
+        <Route path="email/bonifica" element={withCompanyPermission("canViewMarketingEmail", <EmailCleanupPage />, canEnterEmailCleanup)} />
+        <Route path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />, canEnterEmailConfirmations)} />
         {/* 🆕 Sprint S1-S3: Modulo Sopralluoghi (Beta) */}
         <Route path="sopralluoghi" element={withCompanyPermission("canViewSopralluoghi", <SopralluoghiListRedirect />)} />
         <Route path="sopralluoghi/nuovo" element={withCompanyPermission("canViewSopralluoghi", <SolaLetturaWriteGuard fallback="/azienda/sopralluoghi"><NuovoSopralluogo /></SolaLetturaWriteGuard>)} />
@@ -826,7 +846,7 @@ export default function CompanyRoutesContainer() {
         <Route path="ai-memoria" element={<Navigate to="/azienda/impostazioni/ai-memoria" replace />} />
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
-        <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>)} />
+        <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>, canEnterHrSites)} />
         <Route path="personale/persone/:id" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><ErrorBoundary title="Errore nella pagina della persona"><PersonaPage /></ErrorBoundary></FeatureRoute>)} />
         {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
         <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
@@ -857,16 +877,16 @@ export default function CompanyRoutesContainer() {
 
         {/* Hub fatture — gated: documenti (core). Le pagine si leggono in entrambi i modi;
             creare e modificare un documento (nuovo, editor) resta del modo nativo. */}
-        <Route path="documenti" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentiFiscaliList /></FeatureRoute>)} />
+        <Route path="documenti" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentiFiscaliList /></FeatureRoute>, canEnterBilling)} />
         <Route path="documenti/scontrini" element={withCompanyPermission("canViewBilling", <FeatureRoute featureKey="documenti"><ScontriniCassa /></FeatureRoute>)} />
-        <Route path="documenti/nuovo" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaWriteGuard fallback="/azienda/documenti"><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaWriteGuard>)} />
+        <Route path="documenti/nuovo" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaWriteGuard fallback="/azienda/documenti"><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaWriteGuard>, canEnterBilling)} />
         <Route path="documenti/cassetto-sdi" element={<Navigate to="/azienda/documenti?tab=sdi" replace />} />
         {/* Fatture ricevute = passive: valgono per QUALSIASI modalità (anche provider
             esterno tipo FIC) → niente BillingModeGuard requiredMode="native". */}
         <Route path="documenti/fatture-ricevute" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureRicevutePage /></FeatureRoute>)} />
         <Route path="documenti/tipi-fornitori" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><TipiFornitoriPage /></FeatureRoute>)} />
         {/* Lo storico delle emesse importate da un altro programma: vale per qualsiasi modalità. */}
-        <Route path="documenti/emesse-importate" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureEmesseImportate /></FeatureRoute>)} />
+        <Route path="documenti/emesse-importate" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureEmesseImportate /></FeatureRoute>, canEnterBilling)} />
         <Route path="documenti/ddt" element={<Navigate to="/azienda/documenti?tipo=ddt" replace />} />
         <Route path="documenti/incassi" element={<Navigate to="/azienda/documenti?tab=incassi" replace />} />
         <Route path="documenti/registro-iva" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><RegistroIVA /></FeatureRoute>)} />
@@ -877,12 +897,12 @@ export default function CompanyRoutesContainer() {
         <Route path="documenti/note-credito" element={<Navigate to="/azienda/documenti?tipo=nota_credito" replace />} />
         <Route path="documenti/report" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><ReportFatturazione /></FeatureRoute>)} />
         {/* Una fattura emessa con un altro programma: stessa impaginazione del dettaglio, in sola lettura. */}
-        <Route path="documenti/importata/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DettaglioFatturaImportata /></FeatureRoute>)} />
-        <Route path="documenti/:id/dettaglio" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentoDetail /></FeatureRoute>)} />
-        <Route path="documenti/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaDocumentEditorGuard><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaDocumentEditorGuard>)} />
+        <Route path="documenti/importata/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DettaglioFatturaImportata /></FeatureRoute>, canEnterBilling)} />
+        <Route path="documenti/:id/dettaglio" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentoDetail /></FeatureRoute>, canEnterBilling)} />
+        <Route path="documenti/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaDocumentEditorGuard><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaDocumentEditorGuard>, canEnterBilling)} />
 
         {/* Prima nota — gated: tesoreria (stesso dominio finanziario) */}
-        <Route path="prima-nota" element={withCompanyPermission("canViewPrimaNota", <ErrorBoundary title="Errore nel caricamento prima nota"><FeatureRoute featureKey="tesoreria"><PrimaNota /></FeatureRoute></ErrorBoundary>)} />
+        <Route path="prima-nota" element={withCompanyPermission("canViewPrimaNota", <ErrorBoundary title="Errore nel caricamento prima nota"><FeatureRoute featureKey="tesoreria"><PrimaNota /></FeatureRoute></ErrorBoundary>, canEnterLedger)} />
         <Route path="contabilita-generale" element={withCompanyPermission("canViewPrimaNota", <FeatureRoute featureKey="contabilita_fiscale"><SoloDaTabletOComputer titolo="Contabilità generale" dove={<>la trovi nel menu, sezione <strong>Finanza → Contabilità generale</strong>.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><ErrorBoundary title="Errore nella contabilità generale"><ContabilitaGeneralePagina /></ErrorBoundary></SoloDaTabletOComputer></FeatureRoute>)} />
         {/* Stessa guardia della lista (OrCommercialista): prima il commercialista
             vedeva il tab ODA ma prendeva 403 aprendo un dettaglio. */}
@@ -898,13 +918,13 @@ export default function CompanyRoutesContainer() {
         {/* Materiali per fase: l'ufficio acquisti ora sta nella pipeline di Commesse › Acquisti
             (23/10/2026); la vecchia pagina resta come indirizzo per le notifiche già inviate. */}
         <Route path="acquisti-da-fare" element={<AcquistiDaFareRedirect />} />
-        <Route path="scomposizioni" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nelle scomposizioni"><ScomposizioniVoce /></ErrorBoundary>)} />
+        <Route path="scomposizioni" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nelle scomposizioni"><ScomposizioniVoce /></ErrorBoundary>, canEnterBomLibrary)} />
         <Route path="ddt" element={<Navigate to="/azienda/ordini?tab=ddt" replace />} />
         <Route path="ddt/:ddtId" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio della bolla"><DDTRicezioneDetail /></ErrorBoundary>)} />
         {/* Cantieri avanzati — gated: cantieri_avanzati (core, default su tutti i piani) */}
         <Route path="sicurezza-cantiere" element={withCompanyPermission("canViewSicurezzaCantiere", <FeatureRoute featureKey="cantieri_avanzati"><SicurezzaCantiere /></FeatureRoute>)} />
         <Route path="sicurezza-cantiere/pos/:id" element={withCompanyPermission("canViewSicurezzaCantiere", <FeatureRoute featureKey="cantieri_avanzati"><ErrorBoundary title="Errore nel POS"><PosEditor /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="giornale-lavori" element={withCompanyPermission("canViewGiornaleLavori", <FeatureRoute featureKey="cantieri_avanzati"><GiornaleLavori /></FeatureRoute>)} />
+        <Route path="giornale-lavori" element={withCompanyPermission("canViewGiornaleLavori", <FeatureRoute featureKey="cantieri_avanzati"><GiornaleLavori /></FeatureRoute>, canEnterWorkDiary)} />
         <Route path="subappaltatori" element={<Navigate to="/azienda/manodopera?tab=subappaltatori" replace />} />
         <Route path="subappaltatori/:id" element={withCompanyPermission("canViewSubappaltatori", <FeatureRoute featureKey="cantieri_avanzati"><SubappaltatoreDetail /></FeatureRoute>)} />
         <Route path="marginalita" element={<Navigate to="/azienda/ordini?tab=marginalita" replace />} />
@@ -929,79 +949,79 @@ export default function CompanyRoutesContainer() {
         <Route path="agenti-ai/:agentId" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentDetailPage /></FeatureRoute>)} />
 
         {/* Render AI Routes — gated: render_ai */}
-        <Route path="render" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderCategoryHub /></FeatureRoute>)} />
+        <Route path="render" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderCategoryHub /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Infissi */}
-        <Route path="render/infissi" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderHub /></FeatureRoute>)} />
-        <Route path="render/infissi/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderNew /></FeatureRoute>)} />
-        <Route path="render/infissi/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderGallery /></FeatureRoute>)} />
-        <Route path="render/infissi/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/infissi" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/infissi/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/infissi/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/infissi/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Bagno */}
-        <Route path="render/bagno" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoHub /></FeatureRoute>)} />
-        <Route path="render/bagno/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoNew /></FeatureRoute>)} />
-        <Route path="render/bagno/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoGallery /></FeatureRoute>)} />
-        <Route path="render/bagno/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/bagno" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderBagnoHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/bagno/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderBagnoNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/bagno/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderBagnoGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/bagno/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderBagnoGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Pavimento */}
-        <Route path="render/pavimento" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoHub /></FeatureRoute>)} />
-        <Route path="render/pavimento/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoNew /></FeatureRoute>)} />
-        <Route path="render/pavimento/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoGallery /></FeatureRoute>)} />
-        <Route path="render/pavimento/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoGalleryDetail /></FeatureRoute>)} />
-        <Route path="render/facciata" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataHub /></FeatureRoute>)} />
-        <Route path="render/facciata/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataNew /></FeatureRoute>)} />
-        <Route path="render/facciata/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataGallery /></FeatureRoute>)} />
-        <Route path="render/facciata/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/pavimento" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPavimentoHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimento/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPavimentoNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimento/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPavimentoGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimento/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPavimentoGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderFacciataHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderFacciataNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderFacciataGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderFacciataGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Persiane */}
-        <Route path="render/persiane" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeHub /></FeatureRoute>)} />
-        <Route path="render/persiane/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeNew /></FeatureRoute>)} />
-        <Route path="render/persiane/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeGallery /></FeatureRoute>)} />
-        <Route path="render/persiane/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/persiane" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPersianeHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/persiane/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPersianeNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/persiane/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPersianeGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/persiane/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPersianeGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Tetto */}
-        <Route path="render/tetto" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoHub /></FeatureRoute>)} />
-        <Route path="render/tetto/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoNew /></FeatureRoute>)} />
-        <Route path="render/tetto/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoGallery /></FeatureRoute>)} />
-        <Route path="render/tetto/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/tetto" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTettoHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/tetto/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTettoNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/tetto/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTettoGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/tetto/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTettoGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Pergole */}
-        <Route path="render/pergole" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleHub /></FeatureRoute>)} />
-        <Route path="render/pergole/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleNew /></FeatureRoute>)} />
-        <Route path="render/pergole/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleGallery /></FeatureRoute>)} />
-        <Route path="render/pergole/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/pergole" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPergoleHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pergole/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPergoleNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pergole/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPergoleGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pergole/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPergoleGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Piscine */}
-        <Route path="render/piscine" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineHub /></FeatureRoute>)} />
-        <Route path="render/piscine/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineNew /></FeatureRoute>)} />
-        <Route path="render/piscine/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineGallery /></FeatureRoute>)} />
-        <Route path="render/piscine/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/piscine" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPiscineHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/piscine/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPiscineNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/piscine/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPiscineGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/piscine/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPiscineGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Stanza */}
         {import.meta.env.DEV && <Route path="render/verifica-completa" element={withCompanyPermission("canViewRenderAi", <VerificaRenderCompleta />)} />}
-        <Route path="render/stanza" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaHub /></FeatureRoute>)} />
-        <Route path="render/stanza/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaNew /></FeatureRoute>)} />
-        <Route path="render/stanza/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaGallery /></FeatureRoute>)} />
-        <Route path="render/stanza/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/stanza" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderStanzaHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/stanza/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderStanzaNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/stanza/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderStanzaGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/stanza/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderStanzaGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Planimetrie autonome; stessi permessi e collegamenti alle generazioni delle stanze. */}
-        <Route path="planimetrie" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetrieHub /></SoloDaTabletOComputer></FeatureRoute>)} />
-        <Route path="planimetrie/nuova" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPlanimetriaNuova /></FeatureRoute>)} />
-        <Route path="planimetrie/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><PiantaDalTelefono><RenderPlanimetriaScheda /></PiantaDalTelefono></FeatureRoute>)} />
-        <Route path="planimetrie/:id/modifica" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPlanimetriaModifica /></FeatureRoute>)} />
-        <Route path="planimetrie/:id/stanza/:localeId" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaStanza /></SoloDaTabletOComputer></FeatureRoute>)} />
-        <Route path="render/planimetrie/*" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><LegacyPlanimetrieRedirect /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/giardini" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/giardini/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/giardini/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/giardini/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-interne" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="porte-interne" /></FeatureRoute>)} />
-        <Route path="render/porte-interne/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="porte-interne" /></FeatureRoute>)} />
-        <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="porte-interne" /></FeatureRoute>)} />
-        <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></FeatureRoute>)} />
+        <Route path="planimetrie" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetrieHub /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/nuova" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPlanimetriaNuova /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><PiantaDalTelefono><RenderPlanimetriaScheda /></PiantaDalTelefono></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id/modifica" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPlanimetriaModifica /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id/stanza/:localeId" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaStanza /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/planimetrie/*" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><LegacyPlanimetrieRedirect /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
 
         {/* Marketing Routes */}
         <Route path="marketing/contatti" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContacts /></FeatureRoute>)} />
@@ -1011,20 +1031,21 @@ export default function CompanyRoutesContainer() {
         {/* Calendario commerciale con indirizzo proprio (25/11/2026): prima rimandava a /azienda/calendario?tipo=commerciali,
             e il menu accendeva «Calendario» di Cantieri & Lavori. */}
         <Route path="marketing/calendario" element={withCompanyPermission("canViewMarketingAppointments", <CalendarioUnico fisso="commerciali" />)} />
-        
+
         {/* Backward-compatible redirects for old marketing automation/agent routes */}
         <Route path="marketing/automazioni" element={<Navigate to="/azienda/automazioni" replace />} />
         <Route path="marketing/agente-ai/*" element={<Navigate to="/azienda/agenti-ai" replace />} />
         <Route path="agente-interno/*" element={<Navigate to="/azienda/agenti-ai" replace />} />
-        <Route path="marketing/email" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><EmailMarketing /></FeatureRoute>)} />
-        <Route path="marketing/email/campagna/:id/editor" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignEditor /></FeatureRoute>)} />
-        <Route path="marketing/email/campagna/:id/builder" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><DragDropEmailBuilder /></FeatureRoute>)} />
-        <Route path="marketing/email/campagna/:id/impostazioni" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignSendSettings /></FeatureRoute>)} />
+        <Route path="marketing/email" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><EmailMarketing /></FeatureRoute>, canEnterMarketingEmail)} />
+        <Route path="marketing/email/campagna/:id/editor" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignEditor /></FeatureRoute>, canEnterMarketingEmail)} />
+        <Route path="marketing/email/campagna/:id/builder" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><DragDropEmailBuilder /></FeatureRoute>, canEnterMarketingEmail)} />
+        <Route path="marketing/email/campagna/:id/impostazioni" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignSendSettings /></FeatureRoute>, canEnterMarketingEmail)} />
         {/* MP04 — redirect legacy marketing/whatsapp → nuovo Hub */}
         <Route path="marketing/whatsapp" element={<Navigate to="/azienda/whatsapp" replace />} />
         {/* MP04 — Hub WhatsApp multi-numero */}
         <Route path="whatsapp" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WhatsAppHubPage /></FeatureRoute>)} />
-        <Route path="whatsapp-locale" element={withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />)} />
+        <Route path="whatsapp/conversazioni" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WhatsAppAuthorizedPage /></FeatureRoute>, canEnterConversations)} />
+        <Route path="whatsapp-locale" element={withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />, canEnterLocale)} />
         {/* MP-FINAL — Routing granulare */}
         <Route path="whatsapp/numeri/:id" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WANumberDetailPage /></FeatureRoute>)} />
         <Route path="whatsapp/broadcast" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><BroadcastListPage /></FeatureRoute>)} />
@@ -1046,9 +1067,9 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/sms" element={<Navigate to="/azienda/sms" replace />} />
         {/* SMS — hub unificato (campagne + invii singoli + automazioni + storico).
             Le route legacy /sms-marketing redirigono qui con tab opportuna. */}
-        <Route path="sms" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage /></FeatureRoute>)} />
-        <Route path="sms/invio" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="invia" /></FeatureRoute>)} />
-        <Route path="sms/storico" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="storico" /></FeatureRoute>)} />
+        <Route path="sms" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage /></FeatureRoute>, canEnterSms)} />
+        <Route path="sms/invio" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="invia" /></FeatureRoute>, canEnterSms)} />
+        <Route path="sms/storico" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="storico" /></FeatureRoute>, canEnterSms)} />
         <Route path="sms/automazioni" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="automazioni" /></FeatureRoute>)} />
         <Route path="sms-marketing" element={<Navigate to="/azienda/sms?tab=panoramica" replace />} />
         <Route path="sms-marketing/campagne" element={<Navigate to="/azienda/sms?tab=campagne" replace />} />
@@ -1307,10 +1328,11 @@ export default function CompanyRoutesContainer() {
         {/* Sprint B — Varianti Costo Manodopera: vista admin-only gated da can_view_margins */}
         {/* Margini del preventivo: margini oppure costi, come il link nel preventivo. */}
         <Route path="marketing/preventivi/:id/margini" element={withCompanyPermission("canViewCosts", <FeatureRoute featureKey="preventivi_crm"><QuoteMargini /></FeatureRoute>, (p) => p.isAdmin || p.canViewMargins || p.canViewCosts)} />
-        
+
         <Route path="impostazioni" element={<SettingsLayout />}>
           {/* v8.6.70 — Mobile: hub griglia icone; Desktop: redirect a mio-profilo */}
           <Route index element={<SettingsIndexRoute />} />
+          <Route path="permessi-team/:userId?" element={<SettingsDelegatedPermissions />} />
           {/* ── Il mio account (accessibile a tutti) ── */}
           <Route path="mio-profilo" element={<MioProfilo />} />
           {/* ── AI Personas Hub: Chat + Memoria + Sessioni in unica pagina ── */}
@@ -1384,7 +1406,7 @@ export default function CompanyRoutesContainer() {
           <Route path="stati-ordine" element={withCompanyPermission("canViewSettingsOrders", <SettingsOrderStatus />)} />
           <Route path="cartelle-documenti" element={withCompanyPermission("canViewSettingsOrders", <SettingsCartelleDocumenti />)} />
           <Route path="fornitori" element={withCompanyPermission("canViewSettingsSuppliers", <SettingsSuppliers />)} />
-          <Route path="qr-codici" element={withCompanyPermission("canViewSettingsOrders", <SettingsQrCodici />)} />
+          <Route path="qr-codici" element={withCompanyPermission("canViewSettingsOrders", <SettingsQrCodici />, canEnterQrSettings)} />
           <Route path="categorie-costi" element={withCompanyPermission("canViewCosts", <SettingsCostCategories />)} />
           <Route path="automazioni-finanza" element={withCompanyPermission("canViewCosts", <SettingsFinanceAutomation />)} />
           <Route path="tag" element={withCompanyPermission("canViewSettingsCustomization", <SettingsTags />)} />
@@ -1406,7 +1428,7 @@ export default function CompanyRoutesContainer() {
           <Route path="utenti/:userId" element={withCompanyPermission("canViewSettingsPeople", <SettingsUserDetail />)} />
           <Route path="venditori" element={<Navigate to="/azienda/impostazioni/persone?tab=venditori" replace />} />
           <Route path="staff" element={<Navigate to="/azienda/impostazioni/persone?tab=staff" replace />} />
-          <Route path="sedi" element={withCompanyPermission("canViewSettingsPeople", <SettingsSedi />)} />
+          <Route path="sedi" element={withCompanyPermission("canViewSettingsPeople", <SettingsSedi />, canEnterLocationSettings)} />
           <Route path="documenti-azienda" element={withCompanyPermission("canViewSettingsProfile", <SettingsDocumentiAzienda />)} />
           <Route path="team" element={<Navigate to="/azienda/impostazioni/persone?tab=team" replace />} />
           {/* IMP4: Sicurezza & Privacy — privacy, dashboard e registro; password/2FA in Mio Profilo */}
@@ -1432,9 +1454,11 @@ export default function CompanyRoutesContainer() {
           />
           <Route path="api" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsApiKeys />)} />
           <Route path="webhook" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsWebhooks />)} />
-          <Route path="dominio-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailDomain />)} />
-          <Route path="preferenze-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailPreferences />)} />
+          <Route path="dominio-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailDomain />, canEnterEmailDomain)} />
+          <Route path="preferenze-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailPreferences />, canEnterEmailPreferences)} />
+          <Route path="esiti-email" element={withCompanyPermission("canViewMarketingEmail", <EmailDeliveryPage />, canEnterEmailDelivery)} />
           <Route path="privacy" element={<Navigate to="/azienda/impostazioni/sicurezza-privacy?tab=privacy" replace />} />
+          <Route path="sezioni" element={withCompanyPermission("canViewSettingsProfile", <SettingsSezioni />, (permissions) => permissions.isAdmin)} />
           <Route path="branding" element={withCompanyPermission("canViewSettingsCustomization", <SettingsBranding />)} />
           <Route path="modelli-pdf" element={withCompanyPermission("canViewSettingsOrders", <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer."><SettingsModelliPdf /></SoloTabletDesktop>)} />
           <Route path="template-preventivi" element={withCompanyPermission("canViewSettingsPricing", <SettingsQuoteTemplates />)} />

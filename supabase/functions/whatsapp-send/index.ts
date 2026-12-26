@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, assertWhatsAppMetaAttempt, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
 import { checkSendConsent } from "./consent.ts";
 import { assertOperationsSendApproval } from "../_shared/operationsApprovals.ts";
 import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
@@ -237,6 +238,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       serviceKey,
     );
 
+    if (actualActorId) await assertWhatsAppAction(adminClient, companyId, actualActorId, 2);
     const consent = await checkSendConsent(adminClient, companyId, to,
       typeof body.idempotency_key === "string" && body.idempotency_key.startsWith("wa-care:"));
     if (consent !== "allowed") {
@@ -502,6 +504,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       { ...(commercial.scope?{}:{to,content_text:logContent}), type, wa_number_id: body.wa_number_id ?? null, from_phone: fromPhoneForLog });
     if (operation.replay) return new Response(JSON.stringify(operation.replay), { status: 200, headers: jsonHeaders });
     await assertCommercialMessageSend(adminClient,commercialInput);
+    if (actualActorId) await assertWhatsAppMetaAttempt(adminClient, companyId, actualActorId, operation, body.wa_number_id ?? null, phoneNumberId, to);
     const credito = await addebitaMessaggioWhatsApp(
       adminClient,
       companyId,
@@ -522,6 +525,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     }
 
     await assertCommercialMessageSend(adminClient,commercialInput);
+    if (actualActorId) await assertWhatsAppMetaAttempt(adminClient, companyId, actualActorId, operation, body.wa_number_id ?? null, phoneNumberId, to);
     await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
     providerAttempted = true;
     const metaRes = await fetch(
@@ -608,6 +612,12 @@ serveConMetriche("whatsapp-send", async (req) => {
       { status: 200, headers: jsonHeaders },
     );
   } catch (err: unknown) {
+    if (err instanceof WhatsAppPermissionError) {
+      if (operation && operationDb && !operation.replay && !providerAttempted) {
+        try { await finishWhatsAppOperation(operationDb, operation, "rejected", { success: false, code: "authorization_changed_before_post" }); } catch { return new Response(JSON.stringify({ error: "Impossibile verificare i permessi" }), { status: 503, headers: jsonHeaders }); }
+      }
+      return new Response(JSON.stringify({ error: err.message }), { status: err.status, headers: jsonHeaders });
+    }
     if(err instanceof CommercialMessageDenied){if(operation&&operationDb&&!operation.replay&&!providerAttempted)await finishWhatsAppOperation(operationDb,operation,"rejected",{success:false,code:'commercial_revoked'});return new Response(JSON.stringify({error:err.message}),{status:403,headers:jsonHeaders});}
     if (operation && operationDb && !operation.replay) {
       try { await finishWhatsAppOperation(operationDb, operation, "unknown", { success: false, code: "delivery_unknown" }); }

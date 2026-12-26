@@ -25,6 +25,7 @@ import { CalendariStandardTab } from "./CalendariStandardTab";
 import { RisorseCollegate } from "./RisorseCollegate";
 import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const TABS = ["squadre", "google"] as const;
 type Tab = (typeof TABS)[number];
@@ -55,7 +56,7 @@ function CalendariLavoriAzienda() {
     !permissions.isLoading &&
     (role === "company_admin" ||
       role === "super_admin" ||
-      permissions.canEditSettingsOrders);
+      permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.6", false);
   const [params, setParams] = useSearchParams();
   const tab = schedaDaIndirizzo(params.get("tab") ?? "");
   const cambia = (v: string) => setParams((prev) => {

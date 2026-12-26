@@ -65,6 +65,7 @@ import { EccezioneVenduto, useVendutoOltreContratto } from "@/components/orders/
 import { oltreContratto, salvaVoceConVenduto, VendutoNonConfermato, vendutoFaseConVoce, type CambioVenduto } from "@/lib/orders/limiteVenduto";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { matchesWorkFilter, summarizeWork, parseWorkAmount, validWorkDates, wouldDuplicateAssignment, phasePlanningIssues, type PlanningSection, type WorkFilter } from "@/lib/orders/workPlanning";
 import { ElencoAssegnazioni, WorkAssignmentRow as AssignmentRow, type AssignmentPatch } from "./WorkAssignmentRow";
@@ -222,7 +223,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const paginaLavorazioni = view === "lavorazioni" && logisticaIntegrata;
   const showWork = true;
   const showTeam = showWork;
-  const { canEditOrders, canViewCosts, canEditOperai, canViewOrderAmounts, canViewMargins, canEditSettingsOrders, canViewSubappaltatoriAmministrazione, canViewEmployees, canViewMezzi, isAdmin, solaLettura } = usePermissions();
+  const permessiFasi = usePermissions();
+  const { canEditOrders, canViewCosts, canEditOperai, canViewOrderAmounts, canViewMargins, canEditSettingsOrders, canViewSubappaltatoriAmministrazione, canViewMezzi, isAdmin, solaLettura } = permessiFasi;
   const { role, user, effectiveCompany } = useAuth();
   const puoModelli = role === "company_admin" || role === "super_admin" || !!canEditSettingsOrders;
   // Squadre: le mette sulla commessa chi modifica le commesse o gli operai.
@@ -249,7 +251,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const assegnaSquadre = useAssegnaAlleFasi(orderId);
   const squadraSuCommessa = useSquadraSuCommessa();
   const squadreDisponibili = useSquadre(!!organizza && puoSquadre);
-  const previsionale = usePrevisionaleCantiereLocale(orderId, canViewCosts && canViewEmployees);
+  const previsionale = usePrevisionaleCantiereLocale(orderId, canViewCosts && dipendentiCosti(permessiFasi, "tariffe"));
   // Silvio delle fasi apre «Ditte e contratti», «Assegna» o il cronoprogramma (31/10/2026).
   const [ditteAperto, setDitteAperto] = useState(false);
   const [organizzazioneOrdine, setOrganizzazioneOrdine] = useState<string | null>(null);
@@ -307,7 +309,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     allAssignments = [],
     setMaterialPhase,
     splitMaterial,
-  } = useOrderWorkPhases(orderId,true,role === "company_admin" && !!canViewEmployees && !!canEditOrders && !solaLettura);
+  } = useOrderWorkPhases(orderId,true,role === "company_admin" && !!permessiFasi.canViewEmployees && !!canEditOrders && !solaLettura);
   const { perFase: sottofasiDi, segna: segnaSottofase, segnaTutte: segnaSottofasi, avanza: avanzaSottofase, avanzaTante: avanzaSottofasi, aggiungi: aggiungiSottofase, aggiungiTante: aggiungiSottofasi, salvaVoce, salvaScheda, rinomina: rinominaSottofase, pianifica: pianificaSottofase, pianificaTutte: pianificaSottofasi, riordina: riordinaSottofasi, parallelo: paralleloSottofase, risorse: risorseSottofase, dalleVoci: sottofasiDalleVoci, pesa: pesaSottofasi, elimina: eliminaSottofase } = useSottofasi(orderId);
 
   const indiceSottofasi=useMemo(()=>new Map(Array.from(sottofasiDi.values()).flat().map(s=>[s.id,s] as const)),[sottofasiDi]);

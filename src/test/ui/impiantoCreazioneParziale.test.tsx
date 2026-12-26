@@ -7,6 +7,10 @@ const api = vi.hoisted(() => ({ impianti: vi.fn(), readImpianto: vi.fn(), contra
 vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof import("@tanstack/react-query")>(), useQuery: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: [{ id: "cliente-test", first_name: "Cliente", last_name: "test" }] }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
+// Le azioni di manutenzione, ticket e interventi hanno test propri: qui interessa la ripresa.
+vi.mock("@/hooks/useManutenzioneAuthorization", () => ({ useManutenzioneAuthorization: () => ({ read: true, crea: true, modifica: true, programma: true, archivia: true, hasOverride: false, loading: false }) }));
+vi.mock("@/hooks/useTicketsAuthorization", () => ({ useTicketsAuthorization: () => ({ read: true, apri: true, modifica: true, assegna: true, chiudi: true, hasOverride: false, loading: false }) }));
+vi.mock("@/hooks/useInterventiAuthorization", () => ({ useInterventiAuthorization: () => ({ read: true, programma: true, assegna: true, esegui: true, chiudi: true, hasOverride: false, loading: false }) }));
 vi.mock("@/lib/manutenzione/tipiManutenzione", () => ({ useTipiImpianto: () => ({ data: [] as unknown[] }), useTipiIntervento: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/lib/manutenzione/prezzoIntervento", () => ({ usePrezzoIntervento: () => ({ data: null as null, isFetching: false }) }));
 vi.mock("@/components/orders/CreateCustomerDialog", () => ({ CreateCustomerDialog: (): null => null }));

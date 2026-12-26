@@ -1,0 +1,1952 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "id": "company_locations",
+      "actions": [
+        "trasversale.1.1",
+        "trasversale.1.2",
+        "trasversale.1.3",
+        "trasversale.1.4",
+        "trasversale.1.5",
+        "trasversale.1.6"
+      ],
+      "migration": "supabase/migrations/20300131000400_action_permissions_resource_bindings.sql",
+      "surfaces": [
+        "supabase/functions/gestisci-sede/index.ts",
+        "supabase/functions/get-sede-analytics/index.ts",
+        "src/pages/azienda/settings/SettingsSedi.tsx",
+        "src/hooks/useSediAnalytics.ts",
+        "src/lib/authorization/locationAccess.ts",
+        "src/lib/impostazioni/navigazioneImpostazioni.tsx",
+        "src/routes/companyRoutes.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsLocations.test.ts",
+        "src/test/ui/sediPagina.test.tsx",
+        "scripts/authorization/native.mjs"
+      ]
+    },
+    {
+      "id": "hr_locations",
+      "actions": [
+        "trasversale.2.1",
+        "trasversale.2.2",
+        "trasversale.2.3",
+        "trasversale.2.4",
+        "trasversale.2.5",
+        "trasversale.2.6",
+        "trasversale.2.7"
+      ],
+      "migration": "supabase/migrations/20300131003000_action_permissions_hr_sites.sql",
+      "surfaces": [
+        "src/hooks/useHrSedi.ts",
+        "src/hooks/useHrSiteReferences.ts",
+        "src/lib/authorization/api.ts",
+        "src/pages/azienda/personale/tabs/TabSedi.tsx",
+        "src/pages/azienda/personale/PersonalePage.tsx",
+        "src/routes/companyRoutes.tsx",
+        "src/components/hr/HrProfiloSheet.tsx",
+        "src/components/calendar/mappa/MappaOperativa.tsx",
+        "src/hooks/campo/useCampoSedi.ts",
+        "src/hooks/useGPS.ts",
+        "src/hooks/useHrMensile.ts",
+        "src/pages/azienda/personale/TimbraturaKiosk.tsx",
+        "src/pages/azienda/personale/tabs/TabOrganigramma.tsx",
+        "src/pages/azienda/personale/tabs/TabRegiaHr.tsx",
+        "src/components/users/AuthorizationWorkspace.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsHrSites.test.ts",
+        "src/test/logic/actionPermissionsHrSitesClient.test.ts",
+        "src/test/logic/hrSiteReadAuthority.test.tsx",
+        "src/test/logic/hrOperationalGps.test.tsx",
+        "src/test/ui/organizzazioneHr.test.tsx",
+        "scripts/authorization/verify-hr-sites-browser.mjs",
+        "scripts/fixtures/action-permissions-hr-sites-chain.sql"
+      ]
+    },
+    {
+      "id": "company_qr_settings",
+      "actions": [
+        "can_view_settings_orders.7",
+        "trasversale.11.1",
+        "trasversale.11.2",
+        "trasversale.11.3",
+        "trasversale.11.4",
+        "trasversale.11.5"
+      ],
+      "migration": "supabase/migrations/20300131003100_action_permissions_qr_settings.sql",
+      "surfaces": [
+        "src/pages/azienda/settings/SettingsQrCodici.tsx",
+        "src/hooks/useQrSettingsAuthorization.ts",
+        "src/lib/authorization/qrSettings.ts",
+        "src/lib/authorization/qrSettingsAccess.ts",
+        "src/contexts/ActionPermissionsContext.tsx",
+        "src/lib/impostazioni/navigazioneImpostazioni.tsx",
+        "src/routes/companyRoutes.tsx",
+        "src/pages/public/DynamicQrRedirect.tsx",
+        "src/lib/qr/publicQr.ts",
+        "supabase/migrations/20290810075000_public_qr_resolver_compatibility.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsQrSettings.test.ts",
+        "src/test/logic/actionPermissionsQrClient.test.ts",
+        "src/test/ui/settingsQrCodiciSolaLettura.test.tsx",
+        "src/test/logic/publicQrResolutionDatabase.test.ts",
+        "src/test/logic/publicQrClient.test.ts",
+        "scripts/authorization/verify-qr-settings-browser.mjs",
+        "scripts/fixtures/action-permissions-qr-settings-chain.sql",
+        "scripts/fixtures/public-qr-compatibility.sql"
+      ]
+    },
+    {
+      "id": "order_header",
+      "actions": [
+        "can_view_orders.1",
+        "can_view_orders.2",
+        "can_view_orders.3",
+        "can_view_orders.4",
+        "can_view_orders.5",
+        "can_view_orders.6",
+        "can_delete_orders.1"
+      ],
+      "migration": "supabase/migrations/20300131003200_action_permissions_orders.sql",
+      "surfaces": [
+        "supabase/migrations/20300131003300_action_permissions_order_native_entries.sql",
+        "supabase/migrations/20300131003400_action_permissions_order_save.sql",
+        "supabase/migrations/20300131003500_action_permissions_order_status.sql",
+        "supabase/migrations/20300131003600_action_permissions_order_create.sql",
+        "supabase/migrations/20300131003700_action_permissions_order_trash.sql",
+        "supabase/migrations/20300131003800_action_permissions_order_reads.sql",
+        "supabase/migrations/20300131003900_action_permissions_order_creation_receipt.sql",
+        "supabase/migrations/20300131004000_action_permissions_order_references.sql",
+        "supabase/migrations/20300131004100_action_permissions_order_quote_conversion.sql",
+        "supabase/migrations/20300131004200_action_permissions_order_initial_links.sql",
+        "supabase/migrations/20300131004300_action_permissions_order_inherited_fastpath.sql",
+        "supabase/migrations/20300131004400_action_permissions_order_closure.sql",
+        "supabase/migrations/20300131004500_action_permissions_order_quote_source.sql",
+        "supabase/migrations/20300131004600_action_permissions_ledger_policies.sql",
+        "supabase/migrations/20300131004700_action_permissions_ledger_manual_commands.sql",
+        "supabase/migrations/20300131004800_action_permissions_email_context.sql",
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131005100_action_permissions_order_initial_setup.sql",
+        "supabase/migrations/20300131005200_action_permissions_order_quote_schedule.sql",
+        "supabase/migrations/20300131005300_action_permissions_order_consultation_dependency.sql",
+        "supabase/migrations/20300131005400_action_permissions_order_delegation_capacity.sql",
+        "supabase/migrations/20300131005500_action_permissions_order_explicit_consultation_denial.sql",
+        "supabase/migrations/20300131005800_action_permissions_order_generic_read_gate.sql",
+        "supabase/migrations/20300131005900_action_permissions_order_commission_callback.sql",
+        "src/lib/authorization/orderAccess.ts",
+        "src/lib/authorization/orders.ts",
+        "src/hooks/useOrderAuthorization.ts",
+        "src/pages/azienda/CreateOrder.tsx",
+        "src/pages/azienda/EditOrder.tsx",
+        "src/pages/azienda/OrderDetail.tsx",
+        "src/components/orders/OrdersTrashDialog.tsx",
+        "src/routes/companyRoutes.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOrders.test.ts",
+        "src/test/logic/actionPermissionsOrderClient.test.ts",
+        "src/test/logic/actionPermissionsOrderAccess.test.ts",
+        "src/test/logic/actionPermissionsOrderConsultationDependency.test.ts",
+        "src/test/logic/actionPermissionsOrderDelegation.test.ts",
+        "src/test/ui/editOrderHeaderAuthorization.test.tsx",
+        "scripts/authorization/verify-order-header-browser.mjs",
+        "scripts/fixtures/action-permissions-orders-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "order_status_and_variations",
+      "actions": [
+        "can_approve_variations.1",
+        "can_approve_variations.2",
+        "can_view_order_payment_status.1"
+      ],
+      "migration": "supabase/migrations/20300131005600_action_permissions_order_payment_status.sql",
+      "surfaces": [
+        "supabase/migrations/20300131005700_action_permissions_variation_approvals.sql",
+        "supabase/migrations/20300131010000_action_permissions_variation_storage_parent.sql",
+        "supabase/migrations/20300131010100_action_permissions_order_related_delegation_contract.sql",
+        "src/lib/authorization/orderRelatedAccess.ts",
+        "src/components/orders/OrderPaymentStatus.tsx",
+        "src/components/orders/VariationLifecycleDialog.tsx",
+        "supabase/functions/variante-commessa/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOrderRelated.test.ts",
+        "src/test/logic/actionPermissionsOrderRelatedAccess.test.ts",
+        "src/test/ui/orderPaymentStatusAuthorization.test.tsx",
+        "src/test/ui/lavoroExtraAccettatoQui.test.tsx",
+        "scripts/fixtures/action-permissions-order-related-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "order_sale_amounts",
+      "actions": [
+        "can_view_order_amounts.1",
+        "can_view_order_amounts.2",
+        "can_view_order_amounts.3"
+      ],
+      "migration": "supabase/migrations/20300131010200_action_permissions_order_money_projection.sql",
+      "surfaces": [
+        "supabase/migrations/20300131010300_action_permissions_order_money_readers.sql",
+        "src/lib/authorization/orderMoneyAccess.ts",
+        "src/hooks/useOrderMoneyAuthorization.ts",
+        "src/components/orders/OrderAuthorizedMoney.tsx",
+        "src/integrations/supabase/client.ts",
+        "src/pages/azienda/EditOrder.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOrderMoney.test.ts",
+        "src/test/logic/actionPermissionsOrderMoneyAccess.test.ts",
+        "scripts/fixtures/action-permissions-order-money-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "assigned_field_work",
+      "actions": [
+        "trasversale.5.1",
+        "trasversale.5.2",
+        "trasversale.5.3",
+        "trasversale.5.4",
+        "trasversale.5.5",
+        "trasversale.5.6",
+        "trasversale.5.7",
+        "trasversale.5.8"
+      ],
+      "migration": "supabase/migrations/20300131002400_action_permissions_field_atomic_photos.sql",
+      "surfaces": [
+        "supabase/migrations/20300131002500_action_permissions_native_quantity_command.sql",
+        "supabase/migrations/20300131002600_action_permissions_native_quantity_total.sql",
+        "supabase/migrations/20300131002700_action_permissions_field_report_progress.sql",
+        "supabase/migrations/20300131002800_action_permissions_native_quantity_basis.sql",
+        "supabase/migrations/20300131002900_action_permissions_field_progress_permissions.sql",
+        "supabase/migrations/20300131010400_action_permissions_field_administration_and_photos.sql",
+        "supabase/migrations/20300131010500_action_permissions_field_insert_and_whatsapp.sql",
+        "src/pages/campo/CampoAvanzamento.tsx",
+        "src/hooks/campo/useFieldPhotoAuthorization.ts",
+        "src/hooks/campo/useFieldProgressPermissions.ts",
+        "supabase/functions/whatsapp-ai-processor/tools/operaio/segna_fase.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsField.test.ts",
+        "src/test/logic/actionPermissionsFieldSites.test.ts",
+        "src/test/logic/actionPermissionsFieldAdministration.test.ts",
+        "src/test/logic/actionPermissionsFieldChannels.test.ts",
+        "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+        "src/test/logic/actionPermissionsFieldClient.test.ts",
+        "src/test/logic/actionPermissionsFieldPhotosClient.test.ts",
+        "scripts/authorization/verify-field-browser.mjs",
+        "scripts/fixtures/action-permissions-field-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "ledger",
+      "actions": [
+        "can_view_prima_nota.1",
+        "can_view_prima_nota.2",
+        "can_view_prima_nota.3",
+        "can_view_prima_nota.4",
+        "can_view_prima_nota.5"
+      ],
+      "migration": "supabase/migrations/20300131004600_action_permissions_ledger_policies.sql",
+      "surfaces": [
+        "supabase/migrations/20300131004700_action_permissions_ledger_manual_commands.sql",
+        "supabase/migrations/20300131010600_action_permissions_ledger_split_commands.sql",
+        "supabase/migrations/20300131010700_action_permissions_ledger_reversal_commands.sql",
+        "supabase/migrations/20300131010800_action_permissions_ledger_source_reads.sql",
+        "supabase/migrations/20300131010900_action_permissions_ledger_group_source_guard.sql",
+        "supabase/migrations/20300131011000_action_permissions_ledger_storage.sql",
+        "supabase/migrations/20300131011100_action_permissions_ledger_links.sql",
+        "supabase/migrations/20300131011200_action_permissions_ledger_delete_lock.sql",
+        "supabase/migrations/20300131011300_action_permissions_ledger_consultation_dependency.sql",
+        "supabase/migrations/20300131011400_action_permissions_ledger_grant_capacity.sql",
+        "supabase/migrations/20300131011500_action_permissions_ledger_bank_callbacks.sql",
+        "src/pages/azienda/PrimaNota.tsx",
+        "src/hooks/useLedgerAuthorization.ts",
+        "src/lib/authorization/ledgerAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsLedger.test.ts",
+        "src/test/logic/actionPermissionsLedgerCommands.test.ts",
+        "src/test/logic/actionPermissionsLedgerSourceReads.test.ts",
+        "src/test/logic/actionPermissionsLedgerGroups.test.ts",
+        "src/test/logic/actionPermissionsLedgerGroupCallbacks.test.ts",
+        "src/test/logic/actionPermissionsLedgerLinks.test.ts",
+        "src/test/logic/actionPermissionsLedgerStorage.test.ts",
+        "src/test/logic/actionPermissionsLedgerGrants.test.ts",
+        "scripts/fixtures/action-permissions-ledger-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-sources-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-groups-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-final-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-grants-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "personal_mail",
+      "actions": [
+        "email_operativa.1",
+        "email_operativa.2",
+        "email_operativa.3",
+        "email_operativa.4",
+        "email_operativa.5",
+        "email_operativa.6",
+        "email_operativa.7",
+        "email_operativa.8",
+        "email_operativa.9",
+        "email_operativa.10",
+        "email_operativa.11"
+      ],
+      "migration": "supabase/migrations/20300131004800_action_permissions_email_context.sql",
+      "surfaces": [
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131011600_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20300131011700_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20300131011800_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20300131011900_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20300131012000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20300131012100_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20300131012200_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20300131012300_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20300131012400_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20300131012500_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
+        "src/lib/authorization/emailAccess.ts",
+        "src/pages/azienda/email/EmailClientPage.tsx",
+        "src/pages/azienda/email/components/EmailComposeDialog.tsx",
+        "src/pages/azienda/email/components/EmailViewer.tsx",
+        "src/pages/azienda/email/EmailCleanupPage.tsx",
+        "src/components/email-ai/BonificaPanel.tsx",
+        "src/components/email-ai/EmailRulesSettings.tsx",
+        "supabase/functions/_shared/authorizationEmail.ts",
+        "src/routes/companyRoutes.tsx",
+        "supabase/functions/email-send/index.ts",
+        "supabase/functions/email-poll-inbox/index.ts",
+        "supabase/functions/email-sequenze-tick/index.ts",
+        "supabase/functions/email-ai-ddt-carico/index.ts",
+        "supabase/functions/email-ai-scadenza/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEmail.test.ts",
+        "src/test/logic/actionPermissionsEmailPrivacy.test.ts",
+        "src/test/logic/actionPermissionsEmailConfirmations.test.ts",
+        "src/test/logic/actionPermissionsEmailConfirmationReading.test.ts",
+        "src/test/logic/actionPermissionsEmailRules.test.ts",
+        "src/test/logic/actionPermissionsEmailCleanup.test.ts",
+        "src/test/ui/actionPermissionsEmailRules.test.tsx",
+        "src/test/ui/actionPermissionsEmailConfirmations.test.tsx",
+        "src/test/ui/actionPermissionsEmailConfirmationReading.test.tsx",
+        "src/test/ui/actionPermissionsEmailCleanup.test.tsx",
+        "scripts/fixtures/action-permissions-email-chain.sql",
+        "scripts/fixtures/action-permissions-email-confirmations-chain.sql",
+        "scripts/fixtures/action-permissions-email-rules-chain.sql",
+        "scripts/fixtures/action-permissions-email-cleanup-chain.sql",
+        "scripts/fixtures/edge-runtime/email-permission-boundary.test.ts",
+        "scripts/fixtures/edge-runtime/email-positive-boundaries.test.ts",
+        "scripts/fixtures/edge-runtime/email-confirmation-boundary.test.ts",
+        "scripts/fixtures/edge-runtime/email-sequence-boundary.test.ts"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "mail_accounts_and_senders",
+      "actions": [
+        "email_caselle.1",
+        "email_caselle.2",
+        "email_caselle.3",
+        "email_caselle.4",
+        "email_caselle.5",
+        "email_caselle.6"
+      ],
+      "migration": "supabase/migrations/20300131004800_action_permissions_email_context.sql",
+      "surfaces": [
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131011600_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20300131011700_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20300131011800_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20300131011900_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20300131012000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20300131012100_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20300131012200_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20300131012300_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20300131012400_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20300131012500_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
+        "src/hooks/useEmailSettingsAction.ts",
+        "src/lib/authorization/emailAccess.ts",
+        "src/pages/azienda/email/EmailDeliveryPage.tsx",
+        "src/pages/azienda/email/EmailLayout.tsx",
+        "supabase/functions/_shared/authorizationEmail.ts",
+        "supabase/functions/email-oauth-start/index.ts",
+        "supabase/functions/email-oauth-callback/index.ts",
+        "supabase/functions/email-imap-test/index.ts",
+        "supabase/functions/manage-email-domain/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEmail.test.ts",
+        "src/test/logic/actionPermissionsEmailReceipts.test.ts",
+        "src/test/logic/actionPermissionsEmailGrants.test.ts",
+        "src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx",
+        "src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx",
+        "scripts/fixtures/action-permissions-email-receipts-chain.sql",
+        "scripts/fixtures/action-permissions-email-grants-chain.sql",
+        "scripts/fixtures/edge-runtime/email-manual-boundaries.test.ts"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "document_mail_delivery",
+      "actions": [
+        "email_documenti.1",
+        "email_documenti.2",
+        "email_documenti.3"
+      ],
+      "migration": "supabase/migrations/20300131004800_action_permissions_email_context.sql",
+      "surfaces": [
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131011600_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20300131011700_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20300131011800_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20300131011900_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20300131012000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20300131012100_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20300131012200_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20300131012300_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20300131012400_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20300131012500_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
+        "supabase/functions/_shared/authorizationEmail.ts",
+        "src/hooks/useInviiEmailScheda.ts",
+        "src/components/documentiOperativi/DocumentoEmailDialog.tsx",
+        "src/pages/azienda/fatturazione/editor/EditorSendEmailDialog.tsx",
+        "src/components/marketing/preventivi/SendSignatureDialog.tsx",
+        "src/components/fatturazione/StoricoEmailDocumento.tsx",
+        "supabase/functions/send-order-message/index.ts",
+        "supabase/functions/send-documento-email/index.ts",
+        "supabase/functions/send-invoice-email/index.ts",
+        "supabase/functions/send-quote-signature/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEmailDelivery.test.ts",
+        "src/test/logic/actionPermissionsEmailDocumentSources.test.ts",
+        "src/test/ui/actionPermissionsEmailDocumentUi.test.tsx",
+        "scripts/fixtures/action-permissions-email-document-sources-chain.sql",
+        "scripts/fixtures/edge-runtime/email-manual-boundaries.test.ts"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "billing",
+      "actions": [
+        "can_view_billing.1",
+        "can_view_billing.2",
+        "can_view_billing.3",
+        "can_view_billing.4",
+        "can_view_billing.5",
+        "can_view_billing.6",
+        "can_view_billing.7",
+        "can_view_billing.8",
+        "can_view_billing.9"
+      ],
+      "migration": "supabase/migrations/20300131012900_action_permissions_billing_context.sql",
+      "surfaces": [
+        "scripts/authorization/billing-native-cluster.mjs",
+        "scripts/authorization/billing.vitest.config.mjs",
+        "src/components/fatturazione/AllegatiFattura.tsx",
+        "src/components/fatturazione/AzioniInvioImportata.tsx",
+        "src/components/fatturazione/FatturaElettronicaPannello.tsx",
+        "src/components/layouts/CompanyLayout.tsx",
+        "src/hooks/useBillingAuthorization.ts",
+        "src/hooks/useDocumentiFiscali.ts",
+        "src/hooks/useInvioSdi.ts",
+        "src/lib/authorization/billingAccess.ts",
+        "src/lib/authorization/navigationAccess.ts",
+        "src/lib/fatturazione/proforma.ts",
+        "src/pages/azienda/fatturazione/DettaglioFatturaImportata.tsx",
+        "src/pages/azienda/fatturazione/DocumentiFiscaliList.tsx",
+        "src/pages/azienda/fatturazione/DocumentoDetail.tsx",
+        "src/pages/azienda/fatturazione/EditorDocumento.tsx",
+        "src/pages/azienda/fatturazione/editor/EditorPreviewDialog.tsx",
+        "src/pages/azienda/fatturazione/editor/EditorTopBar.tsx",
+        "src/pages/azienda/fatturazione/editor/NumeroDocumentoField.tsx",
+        "src/pages/azienda/fatturazione/editor/useEditorState.ts",
+        "src/routes/companyRoutes.tsx",
+        "supabase/functions/_shared/authorizationBilling.ts",
+        "supabase/functions/_shared/authorizationBillingDecision.ts",
+        "supabase/functions/generate-invoice-pdf/index.ts",
+        "supabase/functions/generate-native-pdf/index.ts",
+        "supabase/functions/invia-sdi/index.ts",
+        "supabase/functions/sdi-stato-tick/index.ts",
+        "supabase/functions/whatsapp-ai-processor/billingCapability.ts",
+        "supabase/functions/whatsapp-ai-processor/index.ts",
+        "supabase/functions/whatsapp-ai-processor/tools/ufficio/apri_fatture_cliente.ts",
+        "supabase/migrations/20300131013000_action_permissions_billing_grants.sql",
+        "supabase/migrations/20300131013100_action_permissions_billing_storage.sql",
+        "supabase/migrations/20300131013200_action_permissions_billing_create.sql",
+        "supabase/migrations/20300131013300_action_permissions_billing_edit.sql",
+        "supabase/migrations/20300131013400_action_permissions_billing_emit.sql",
+        "supabase/migrations/20300131013500_action_permissions_billing_delete_commands.sql",
+        "supabase/migrations/20300131013600_action_permissions_billing_source_constructors.sql",
+        "supabase/migrations/20300131013700_action_permissions_billing_conversion_command.sql",
+        "supabase/migrations/20300131013800_action_permissions_billing_artifact_and_service_reads.sql",
+        "supabase/migrations/20300131013900_action_permissions_billing_artifact_storage.sql",
+        "supabase/migrations/20300131014000_action_permissions_billing_attachment_access.sql",
+        "supabase/migrations/20300131020800_action_permissions_scadenze_policy_contract.sql",
+        "src/hooks/useInvoiceReceiptHistoryRpc.ts",
+        "supabase/migrations/20300131014700_action_permissions_billing_receipt_history.sql",
+        "src/hooks/useIncassiFattura.ts"
+      ],
+      "checks": [
+        "scripts/fixtures/action-permissions-billing-chain.sql",
+        "src/test/fixtures/authorization-billing-attachment-policies.json",
+        "src/test/fixtures/authorization-billing-edit-native.json",
+        "src/test/fixtures/authorization-billing-guards-native.json",
+        "src/test/fixtures/authorization-billing-imported-policies.json",
+        "src/test/fixtures/authorization-billing-line-policies.json",
+        "src/test/fixtures/authorization-billing-native-commands.json",
+        "src/test/fixtures/authorization-billing-native.json",
+        "src/test/fixtures/authorization-billing-numbering-native.json",
+        "src/test/fixtures/authorization-billing-profile-native.json",
+        "src/test/fixtures/authorization-billing-read-policies.json",
+        "src/test/fixtures/authorization-billing-source-commands.json",
+        "src/test/fixtures/authorization-billing-storage-native.json",
+        "src/test/fixtures/authorization-billing-triggers-native.json",
+        "src/test/fixtures/authorizationBilling.ts",
+        "src/test/fixtures/authorizationBillingArtifacts.ts",
+        "src/test/fixtures/authorizationBillingAttachments.ts",
+        "src/test/fixtures/authorizationBillingCanonicalNative.ts",
+        "src/test/fixtures/authorizationBillingCommands.ts",
+        "src/test/fixtures/authorizationBillingDelete.ts",
+        "src/test/fixtures/authorizationBillingEdit.ts",
+        "src/test/fixtures/authorizationBillingEmit.ts",
+        "src/test/fixtures/authorizationBillingSources.ts",
+        "src/test/fixtures/authorizationBillingStorage.ts",
+        "src/test/logic/actionPermissionsBillingAccess.test.ts",
+        "src/test/logic/actionPermissionsBillingArtifacts.test.ts",
+        "src/test/logic/actionPermissionsBillingAttachments.test.ts",
+        "src/test/logic/actionPermissionsBillingCanonical.test.ts",
+        "src/test/logic/actionPermissionsBillingCommands.test.ts",
+        "src/test/logic/actionPermissionsBillingDelete.test.ts",
+        "src/test/logic/actionPermissionsBillingEdgeDecision.test.ts",
+        "src/test/logic/actionPermissionsBillingEdit.test.ts",
+        "src/test/logic/actionPermissionsBillingEmit.test.ts",
+        "src/test/logic/actionPermissionsBillingGrants.test.ts",
+        "src/test/logic/actionPermissionsBillingRead.test.ts",
+        "src/test/logic/actionPermissionsBillingSources.test.ts",
+        "src/test/logic/actionPermissionsBillingStorage.test.ts",
+        "src/test/logic/sdiRecuperoAutorizzazione.test.ts",
+        "src/test/logic/whatsappAssistenteDemo.test.ts",
+        "src/test/logic/whatsappBillingCapability.test.ts",
+        "src/test/logic/whatsappFatturePermissions.test.ts",
+        "src/test/ui/authorizationBillingCreation.test.tsx",
+        "src/test/ui/authorizationBillingEdit.test.tsx",
+        "src/test/ui/authorizationBillingImportedExport.test.tsx",
+        "src/test/ui/authorizationBillingPanel.test.tsx",
+        "src/test/ui/azioniInvioImportataPdf.test.tsx",
+        "src/test/ui/fatturaSalvataggiVersionati.test.tsx",
+        "src/test/ui/salvaBozzaFattura.test.tsx",
+        "src/test/logic/actionPermissionsNavigation.test.ts",
+        "scripts/test-migration-history.py",
+        "src/test/fixtures/authorization-billing-receipt-readers-native.json",
+        "src/test/fixtures/authorization-billing-receipt-policies-native.json",
+        "src/test/fixtures/authorizationBillingReceiptHistory.ts",
+        "src/test/logic/actionPermissionsBillingReceiptHistory.test.ts",
+        "src/test/ui/authorizationBillingReceiptHistory.test.tsx",
+        "scripts/authorization/billing-history-native-cluster.mjs",
+        "scripts/authorization/billing-history.vitest.config.mjs",
+        "scripts/fixtures/action-permissions-billing-history-chain.sql"
+      ]
+    },
+    {
+      "id": "work_reports",
+      "actions": [
+        "can_view_giornale_lavori.1",
+        "can_view_giornale_lavori.2",
+        "can_view_giornale_lavori.3",
+        "can_view_giornale_lavori.4",
+        "can_view_giornale_lavori.5",
+        "can_view_giornale_lavori.6",
+        "can_view_giornale_lavori.7",
+        "can_view_giornale_lavori.8",
+        "can_view_giornale_lavori.9"
+      ],
+      "migration": "supabase/migrations/20300131015200_action_permissions_work_reports.sql",
+      "surfaces": [
+        "src/components/layouts/CompanyLayout.tsx",
+        "src/components/orders/AzioniRapportino.tsx",
+        "src/components/orders/BarraApprovazioneMultipla.tsx",
+        "src/components/orders/CorreggiRapportino.tsx",
+        "src/components/orders/DecisioneRapportino.tsx",
+        "src/components/orders/LaborApprovalDialog.tsx",
+        "src/components/orders/ModificaVoceRapportino.tsx",
+        "src/components/orders/OrdineRapportiniCampo.tsx",
+        "src/components/orders/QuadroEconomicoRapportino.tsx",
+        "src/hooks/useWorkReportAuthorization.ts",
+        "src/lib/authorization/navigationAccess.ts",
+        "src/lib/authorization/workReportAccess.ts",
+        "src/lib/authorization/workReportOffice.ts",
+        "src/lib/authorization/workReportPreflight.ts",
+        "src/lib/campo/approvaMolti.ts",
+        "src/lib/campo/rapportoInCoda.ts",
+        "src/pages/azienda/GiornaleLavori.tsx",
+        "src/pages/azienda/RapportiniCommesse.tsx",
+        "src/pages/campo/CampoRapportino.tsx",
+        "src/routes/companyRoutes.tsx",
+        "supabase/functions/_shared/authorizationWorkReports.ts",
+        "supabase/functions/generate-giornale-pdf/index.ts",
+        "supabase/functions/giornale-invia-dl/index.ts",
+        "supabase/functions/whatsapp-ai-processor/tools/operaio/aggiungi_attivita_rapportino.ts",
+        "supabase/functions/whatsapp-ai-processor/tools/operaio/crea_rapportino.ts",
+        "supabase/migrations/20300131015300_action_permissions_work_reports_surfaces.sql",
+        "supabase/migrations/20300131015400_action_permissions_work_reports_whatsapp.sql",
+        "supabase/migrations/20300131015500_action_permissions_work_reports_office_commands.sql"
+      ],
+      "checks": [
+        "scripts/fixtures/action-permissions-work-reports-chain.sql",
+        "src/test/fixtures/authorizationWorkReportOffice.ts",
+        "src/test/fixtures/authorizationWorkReports.ts",
+        "src/test/helpers/workReportTransport.ts",
+        "src/test/logic/actionPermissionsWorkReportAccess.test.ts",
+        "src/test/logic/actionPermissionsWorkReportPreflight.test.ts",
+        "src/test/logic/actionPermissionsWorkReports.test.ts",
+        "src/test/logic/giornaleEdge.test.ts",
+        "src/test/logic/rapportinoFirmaFineLavori.test.ts",
+        "src/test/logic/rapportoMezziSincronizzazione.test.ts",
+        "src/test/logic/whatsappAssistenteDemo.test.ts",
+        "src/test/logic/whatsappOperativoFlussi.test.ts",
+        "src/test/logic/whatsappRapportinoSafety.test.ts",
+        "src/test/ui/azioniRapportino.test.tsx",
+        "src/test/ui/campoRapportinoCampiFase.test.tsx",
+        "src/test/ui/campoRapportinoFasiCollegate.test.tsx",
+        "src/test/ui/campoRapportinoMaterials.test.tsx",
+        "src/test/ui/campoRapportinoModulo.test.tsx",
+        "src/test/ui/campoRapportinoRegole.test.tsx",
+        "src/test/ui/correggiRapportinoCompleto.test.tsx",
+        "src/test/ui/modificaVoceRapportino.test.tsx",
+        "src/test/logic/actionPermissionsNavigation.test.ts",
+        "scripts/test-migration-history.py"
+      ]
+    },
+    {
+      "id": "marketing_email",
+      "actions": [
+        "can_view_marketing_email.1",
+        "can_view_marketing_email.2",
+        "can_view_marketing_email.3",
+        "can_view_marketing_email.4"
+      ],
+      "migration": "supabase/migrations/20300131012700_action_permissions_marketing_email_context.sql",
+      "surfaces": [
+        "src/components/email-marketing/CampaignAbResults.tsx",
+        "src/components/email-marketing/CampaignCreateDropdown.tsx",
+        "src/components/email-marketing/CampaignDetailDialog.tsx",
+        "src/components/email-marketing/EmailCampaignsTab.tsx",
+        "src/components/email-marketing/EmailStatsTab.tsx",
+        "src/components/email-marketing/EmailTemplatesTab.tsx",
+        "src/components/email-marketing/TemplateDialog.tsx",
+        "src/components/layouts/CompanyLayout.tsx",
+        "src/hooks/useEmailCampaignsPaginated.ts",
+        "src/hooks/useMarketingEmailAccess.ts",
+        "src/lib/authorization/navigationAccess.ts",
+        "src/lib/email-ai/marketingAuthorization.ts",
+        "src/pages/azienda/marketing/CampaignEditor.tsx",
+        "src/pages/azienda/marketing/CampaignSendSettings.tsx",
+        "src/pages/azienda/marketing/DragDropEmailBuilder.tsx",
+        "src/pages/azienda/marketing/EmailMarketing.tsx",
+        "src/routes/companyRoutes.tsx",
+        "supabase/functions/_shared/authorizationMarketingEmail.ts",
+        "supabase/functions/process-email-outbox/index.ts",
+        "supabase/functions/send-email-campaign/index.ts",
+        "supabase/functions/send-test-email/index.ts",
+        "supabase/migrations/20300131012800_action_permissions_marketing_email_commands.sql"
+      ],
+      "checks": [
+        "scripts/fixtures/action-permissions-marketing-email-chain.sql",
+        "scripts/fixtures/edge-runtime/marketing-email-boundaries.test.ts",
+        "src/test/fixtures/authorization-marketing-email-native.json",
+        "src/test/fixtures/authorization-marketing-email-rpc-native.json",
+        "src/test/fixtures/authorizationMarketingEmailDatabase.ts",
+        "src/test/logic/actionPermissionsMarketingEmail.test.ts",
+        "src/test/ui/actionPermissionsMarketingEmail.test.tsx",
+        "src/test/ui/emailCampagneLista.test.tsx",
+        "src/test/logic/actionPermissionsNavigation.test.ts",
+        "scripts/test-migration-history.py"
+      ]
+    },
+    {
+      "id": "sms_marketing",
+      "actions": [
+        "can_view_sms_marketing.1",
+        "can_view_sms_marketing.2",
+        "can_view_sms_marketing.3"
+      ],
+      "migration": "supabase/migrations/20300131015600_action_permissions_sms_context.sql",
+      "surfaces": [
+        "src/components/layouts/CompanyLayout.tsx",
+        "src/components/marketing/ContactSmsLog.tsx",
+        "src/hooks/useSendSms.ts",
+        "src/hooks/useSmsCampagne.ts",
+        "src/hooks/useSmsContatti.ts",
+        "src/hooks/useSmsDashboard.ts",
+        "src/hooks/useSmsLog.ts",
+        "src/hooks/useSmsMarketingAccess.ts",
+        "src/hooks/useSmsMessages.ts",
+        "src/hooks/useSmsTemplates.ts",
+        "src/lib/authorization/navigationAccess.ts",
+        "src/pages/azienda/sms-marketing/components/SmsCampagnaForm.tsx",
+        "src/pages/azienda/sms-marketing/components/SmsCampagneList.tsx",
+        "src/pages/azienda/sms-marketing/components/SmsContattiList.tsx",
+        "src/pages/azienda/sms-marketing/components/SmsContattoForm.tsx",
+        "src/pages/azienda/sms-marketing/components/SmsDashboard.tsx",
+        "src/pages/azienda/sms-marketing/components/SmsTemplateForm.tsx",
+        "src/pages/azienda/sms-marketing/components/SmsTemplateList.tsx",
+        "src/pages/azienda/sms/SmsCompose.tsx",
+        "src/pages/azienda/sms/index.tsx",
+        "src/routes/companyRoutes.tsx",
+        "supabase/functions/_shared/authorizationSms.ts",
+        "supabase/functions/_shared/smsSingolo.ts",
+        "supabase/functions/invia-sms/index.ts",
+        "supabase/functions/send-contact-message/index.ts",
+        "supabase/functions/telnyx-proxy/index.ts",
+        "supabase/functions/telnyx-send-sms/index.ts",
+        "supabase/migrations/20300131015700_action_permissions_sms_send.sql",
+        "supabase/migrations/20300131015800_action_permissions_sms_conversations.sql"
+      ],
+      "checks": [
+        "scripts/fixtures/action-permissions-sms-chain.sql",
+        "scripts/fixtures/edge-runtime/sms-permission-boundaries.test.ts",
+        "src/test/fixtures/authorization-sms-native.json",
+        "src/test/fixtures/authorizationSmsDatabase.ts",
+        "src/test/logic/actionPermissionsSms.test.ts",
+        "src/test/logic/actionPermissionsSmsConversations.test.ts",
+        "src/test/logic/commercialSmsDelivery.test.ts",
+        "src/test/ui/actionPermissionsSms.test.tsx",
+        "src/test/ui/commercialManualComposer.test.tsx",
+        "src/test/logic/actionPermissionsNavigation.test.ts",
+        "scripts/test-migration-history.py"
+      ]
+    },
+    {
+      "id": "technical_materials",
+      "actions": [
+        "can_validate_bom.1",
+        "can_validate_bom.2",
+        "can_validate_bom.3",
+        "can_validate_bom.4",
+        "can_validate_bom.5"
+      ],
+      "migration": "supabase/migrations/20300131020300_action_permissions_bom.sql",
+      "surfaces": [
+        "src/components/orders/OrderMeasureControl.tsx",
+        "src/components/orders/materiali/ConfrontoTavoleAcquisti.tsx",
+        "src/components/orders/materiali/GeneraMaterialiDialog.tsx",
+        "src/components/orders/materiali/MaterialiPerFase.tsx",
+        "src/components/orders/materiali/VariazioniVariante.tsx",
+        "src/hooks/useBomAuthorization.ts",
+        "src/hooks/useMaterialiPerFase.ts",
+        "src/lib/authorization/bomAccess.ts",
+        "src/lib/authorization/bomCommands.ts",
+        "src/lib/distinta/statiFase.ts",
+        "src/pages/azienda/ScomposizioniVoce.tsx",
+        "supabase/migrations/20300131020400_action_permissions_bom_commands.sql",
+        "supabase/migrations/20300131020500_action_permissions_bom_reads.sql",
+        "supabase/migrations/20300131020600_action_permissions_bom_native_fences.sql",
+        "supabase/migrations/20300131020700_action_permissions_bom_decomposition_reader.sql",
+        "src/routes/companyRoutes.tsx",
+        "src/components/layouts/CompanyLayout.tsx"
+      ],
+      "checks": [
+        "scripts/authorization/bom-native-cluster.mjs",
+        "scripts/authorization/bom.vitest.config.mjs",
+        "scripts/fixtures/action-permissions-bom-chain.sql",
+        "src/test/fixtures/authorization-bom-native.json",
+        "src/test/fixtures/authorization-bom-schema.json",
+        "src/test/fixtures/authorizationBom.ts",
+        "src/test/logic/actionPermissionsBom.test.ts",
+        "src/test/logic/actionPermissionsBomAccess.test.ts",
+        "src/test/ui/actionPermissionsBom.test.tsx",
+        "src/test/ui/confrontoTavoleAcquisti.test.tsx"
+      ]
+    },
+    {
+      "id": "whatsapp",
+      "actions": [
+        "can_view_marketing_whatsapp.1",
+        "can_view_marketing_whatsapp.2",
+        "can_view_marketing_whatsapp.3",
+        "can_view_marketing_whatsapp.4"
+      ],
+      "migration": "supabase/migrations/20300131015900_action_permissions_whatsapp_context.sql",
+      "surfaces": [
+        "dev/company-openwa-local/server.ts",
+        "dev/company-openwa-local/whatsappAuthorization.ts",
+        "src/components/whatsapp-locale/CompanyWhatsappLocaleInbox.tsx",
+        "src/components/whatsapp-locale/CompanyWhatsappLocaleQueue.tsx",
+        "src/components/whatsapp/WhatsAppActivityFeed.tsx",
+        "src/components/whatsapp/WhatsAppComposer.tsx",
+        "src/hooks/useAllegatiConversazione.ts",
+        "src/hooks/useCompanyWhatsappLocale.ts",
+        "src/hooks/useConversazioni.ts",
+        "src/hooks/useWhatsAppAccess.ts",
+        "src/hooks/whatsapp/useWhatsAppCompliance.ts",
+        "src/pages/azienda/whatsapp/CompanyWhatsappLocalePage.tsx",
+        "src/pages/azienda/whatsapp/WhatsAppAuthorizedPage.tsx",
+        "src/pages/azienda/whatsapp/WhatsAppHubPage.tsx",
+        "supabase/functions/_shared/authorizationWhatsApp.ts",
+        "supabase/functions/_shared/companyOpenWaAuth.ts",
+        "supabase/functions/_shared/companyOpenWaHandler.ts",
+        "supabase/functions/_shared/companyOpenWaQueue.ts",
+        "supabase/functions/_shared/companyOpenWaQueueMedia.ts",
+        "supabase/functions/_shared/metaMediaUpload.ts",
+        "supabase/functions/company-openwa/index.ts",
+        "supabase/functions/send-contact-message/index.ts",
+        "supabase/functions/sync-meta-templates/index.ts",
+        "supabase/functions/whatsapp-connect/index.ts",
+        "supabase/functions/whatsapp-media-access/index.ts",
+        "supabase/functions/whatsapp-profilo/index.ts",
+        "supabase/functions/whatsapp-send/index.ts",
+        "supabase/functions/whatsapp-templates/index.ts",
+        "supabase/migrations/20300131020000_action_permissions_whatsapp_commands.sql",
+        "supabase/migrations/20300131020100_action_permissions_whatsapp_broadcast_fence.sql",
+        "supabase/migrations/20300131020200_action_permissions_whatsapp_storage.sql",
+        "supabase/config.toml",
+        "src/routes/companyRoutes.tsx",
+        "src/lib/authorization/whatsappNavigation.ts"
+      ],
+      "checks": [
+        "scripts/fixtures/action-permissions-whatsapp-chain.sql",
+        "scripts/fixtures/edge-runtime/whatsapp-permission-boundaries.test.ts",
+        "src/test/fixtures/authorization-whatsapp-commands-native.json",
+        "src/test/fixtures/authorization-whatsapp-native.json",
+        "src/test/fixtures/authorization-whatsapp-storage-native.json",
+        "src/test/fixtures/authorizationWhatsAppDatabase.ts",
+        "src/test/helpers/companyOpenWaDb.ts",
+        "src/test/logic/actionPermissionsWhatsApp.test.ts",
+        "src/test/logic/actionPermissionsWhatsAppLocal.test.ts",
+        "src/test/logic/commercialOpenwaVisiblePagination.test.ts",
+        "src/test/logic/companyOpenWa.integration.node.ts",
+        "src/test/logic/companyOpenWaLocalAutomations.node.ts",
+        "src/test/logic/companyOpenWaOperations.node.ts",
+        "src/test/logic/companyOpenWaOptoutRelease.node.ts",
+        "src/test/ui/actionPermissionsWhatsApp.test.tsx",
+        "src/test/ui/conversazioniWorkspace.test.tsx",
+        "src/test/ui/whatsappActivityFeed.test.tsx",
+        "src/test/ui/whatsappComposerSafety.test.tsx",
+        "src/test/ui/whatsappHubSemplice.test.tsx",
+        "src/test/logic/actionPermissionsWhatsAppNavigation.test.ts"
+      ]
+    },
+    {
+      "id": "management_control",
+      "actions": [
+        "can_view_controllo_gestione.1",
+        "can_view_controllo_gestione.2",
+        "can_view_controllo_gestione.3"
+      ],
+      "migration": "supabase/migrations/20300131030200_action_permissions_controllo_gestione.sql",
+      "surfaces": [
+        "src/lib/authorization/controlloGestioneAccess.ts",
+        "src/hooks/useControlloGestioneAuthorization.ts",
+        "src/pages/azienda/ControlloGestione.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsControlloGestioneAccess.test.ts",
+        "scripts/fixtures/action-permissions-controllo-gestione-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "costs",
+      "actions": [
+        "can_view_costs.1",
+        "can_view_costs.2",
+        "can_view_costs.3"
+      ],
+      "migration": "supabase/migrations/20300131030300_action_permissions_costs_margins.sql",
+      "surfaces": [
+        "supabase/migrations/20300131030400_action_permissions_costs_detail_gate.sql",
+        "supabase/migrations/20300131030500_action_permissions_costs_tables.sql",
+        "src/lib/authorization/costsMarginsAccess.ts",
+        "src/hooks/useCostsMarginsAuthorization.ts",
+        "src/components/orders/ContractCosts.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCostsMarginsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "margins",
+      "actions": [
+        "can_view_margins.1",
+        "can_view_margins.2",
+        "can_view_margins.3"
+      ],
+      "migration": "supabase/migrations/20300131030600_action_permissions_margins_gate.sql",
+      "surfaces": [
+        "supabase/migrations/20300131030300_action_permissions_costs_margins.sql",
+        "src/lib/authorization/costsMarginsAccess.ts",
+        "src/hooks/useCostsMarginsAuthorization.ts",
+        "src/components/orders/ContractCosts.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCostsMarginsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "forecast",
+      "actions": [
+        "can_view_forecast.1",
+        "can_view_forecast.2"
+      ],
+      "migration": "supabase/migrations/20300131030700_action_permissions_forecast_reports_gate.sql",
+      "surfaces": [
+        "src/lib/authorization/forecastReportsAccess.ts",
+        "src/hooks/useForecastReportsAuthorization.ts",
+        "src/components/forecast/ForecastWorkspace.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsForecastReportsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "financial_reports",
+      "actions": [
+        "can_view_financial_reports.1",
+        "can_view_financial_reports.2",
+        "can_view_financial_reports.3"
+      ],
+      "migration": "supabase/migrations/20300131030700_action_permissions_forecast_reports_gate.sql",
+      "surfaces": [
+        "src/lib/authorization/forecastReportsAccess.ts",
+        "src/hooks/useForecastReportsAuthorization.ts",
+        "src/components/forecast/ForecastWorkspace.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsForecastReportsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "cruscotto",
+      "actions": [
+        "can_view_cruscotto.1",
+        "can_view_cruscotto.2",
+        "can_view_cruscotto.3"
+      ],
+      "migration": "supabase/migrations/20300131030800_action_permissions_cruscotto_gate.sql",
+      "surfaces": [
+        "src/lib/authorization/cruscottoAccess.ts",
+        "src/hooks/useCruscottoAuthorization.ts",
+        "src/pages/azienda/CruscottoAziendale.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCruscottoAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "mezzi",
+      "actions": [
+        "can_view_mezzi.1",
+        "can_view_mezzi.2",
+        "can_view_mezzi.3",
+        "can_view_mezzi.4",
+        "can_view_mezzi.5",
+        "can_view_mezzi.6"
+      ],
+      "migration": "supabase/migrations/20300131022000_action_permissions_mezzi.sql",
+      "surfaces": [
+        "src/lib/authorization/mezziAccess.ts",
+        "src/hooks/useMezziAuthorization.ts",
+        "supabase/migrations/20300131022100_action_permissions_mezzi_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsMezzi.test.ts",
+        "src/test/logic/actionPermissionsMezziAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "tickets",
+      "actions": [
+        "can_view_tickets.1",
+        "can_view_tickets.2",
+        "can_view_tickets.3",
+        "can_view_tickets.4",
+        "can_view_tickets.5"
+      ],
+      "migration": "supabase/migrations/20300131022200_action_permissions_tickets.sql",
+      "surfaces": [
+        "src/lib/authorization/ticketsAccess.ts",
+        "src/hooks/useTicketsAuthorization.ts",
+        "supabase/migrations/20300131022300_action_permissions_tickets_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsTickets.test.ts",
+        "src/test/logic/actionPermissionsTicketsAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "interventi",
+      "actions": [
+        "can_view_interventi.1",
+        "can_view_interventi.2",
+        "can_view_interventi.3",
+        "can_view_interventi.4",
+        "can_view_interventi.5"
+      ],
+      "migration": "supabase/migrations/20300131022400_action_permissions_interventi.sql",
+      "surfaces": [
+        "src/lib/authorization/interventiAccess.ts",
+        "src/hooks/useInterventiAuthorization.ts",
+        "supabase/migrations/20300131022500_action_permissions_interventi_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsInterventi.test.ts",
+        "src/test/logic/actionPermissionsInterventiAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "manutenzione",
+      "actions": [
+        "can_view_manutenzione.1",
+        "can_view_manutenzione.2",
+        "can_view_manutenzione.3",
+        "can_view_manutenzione.4",
+        "can_view_manutenzione.5"
+      ],
+      "migration": "supabase/migrations/20300131022600_action_permissions_manutenzione.sql",
+      "surfaces": [
+        "src/lib/authorization/manutenzioneAccess.ts",
+        "src/hooks/useManutenzioneAuthorization.ts",
+        "supabase/migrations/20300131022700_action_permissions_manutenzione_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsManutenzione.test.ts",
+        "src/test/logic/actionPermissionsManutenzioneAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "sicurezza_cantiere",
+      "actions": [
+        "can_view_sicurezza_cantiere.1",
+        "can_view_sicurezza_cantiere.2",
+        "can_view_sicurezza_cantiere.3",
+        "can_view_sicurezza_cantiere.4"
+      ],
+      "migration": "supabase/migrations/20300131022800_action_permissions_sicurezza_cantiere.sql",
+      "surfaces": [
+        "src/lib/authorization/sicurezzaCantiereAccess.ts",
+        "src/hooks/useSicurezzaCantiereAuthorization.ts",
+        "supabase/migrations/20300131022900_action_permissions_sicurezza_cantiere_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsSicurezzaCantiere.test.ts",
+        "src/test/logic/actionPermissionsSicurezzaCantiereAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "subappaltatori_mensili",
+      "actions": [
+        "can_view_subappaltatori_amministrazione.1",
+        "can_view_subappaltatori_amministrazione.2",
+        "can_view_subappaltatori_amministrazione.3",
+        "can_view_subappaltatori_amministrazione.4",
+        "can_view_subappaltatori_amministrazione.5"
+      ],
+      "migration": "supabase/migrations/20300131023000_action_permissions_subappaltatori_mensili.sql",
+      "surfaces": [
+        "src/lib/authorization/subappaltatoriMensiliAccess.ts",
+        "src/hooks/useSubappaltatoriMensiliAuthorization.ts",
+        "supabase/migrations/20300131023100_action_permissions_subappaltatori_mensili_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsSubappaltatoriMensili.test.ts",
+        "src/test/logic/actionPermissionsSubappaltatoriMensiliAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "firma_elettronica",
+      "actions": [
+        "can_view_firma_elettronica.1",
+        "can_view_firma_elettronica.2",
+        "can_view_firma_elettronica.3",
+        "can_view_firma_elettronica.4",
+        "can_view_firma_elettronica.5"
+      ],
+      "migration": "supabase/migrations/20300131023200_action_permissions_firma_elettronica.sql",
+      "surfaces": [
+        "src/lib/authorization/firmaElettronicaAccess.ts",
+        "src/hooks/useFirmaElettronicaAuthorization.ts",
+        "supabase/migrations/20300131023300_action_permissions_firma_elettronica_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsFirmaElettronica.test.ts",
+        "src/test/logic/actionPermissionsFirmaElettronicaAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "subappaltatori",
+      "actions": [
+        "can_view_subappaltatori.1",
+        "can_view_subappaltatori.2",
+        "can_view_subappaltatori.3",
+        "can_view_subappaltatori.4"
+      ],
+      "migration": "supabase/migrations/20300131023400_action_permissions_subappaltatori.sql",
+      "surfaces": [
+        "src/lib/authorization/subappaltatoriAccess.ts",
+        "src/hooks/useSubappaltatoriAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsSubappaltatori.test.ts",
+        "src/test/logic/actionPermissionsSubappaltatoriAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "fornitori",
+      "actions": [
+        "can_manage_suppliers.1",
+        "can_manage_suppliers.2",
+        "can_manage_suppliers.3",
+        "can_manage_suppliers.4"
+      ],
+      "migration": "supabase/migrations/20300131023500_action_permissions_fornitori.sql",
+      "surfaces": [
+        "src/lib/authorization/fornitoriAccess.ts",
+        "src/hooks/useFornitoriAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsFornitori.test.ts",
+        "src/test/logic/actionPermissionsFornitoriAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "articoli_magazzino",
+      "actions": [
+        "can_manage_warehouse_items.1",
+        "can_manage_warehouse_items.2",
+        "can_manage_warehouse_items.3"
+      ],
+      "migration": "supabase/migrations/20300131023600_action_permissions_articoli_magazzino.sql",
+      "surfaces": [
+        "src/lib/authorization/articoliMagazzinoAccess.ts",
+        "src/hooks/useArticoliMagazzinoAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsArticoliMagazzino.test.ts",
+        "src/test/logic/actionPermissionsArticoliMagazzinoAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "ufficio_acquisti",
+      "actions": [
+        "can_manage_purchasing.1",
+        "can_manage_purchasing.2",
+        "can_manage_purchasing.3",
+        "can_manage_purchasing.4",
+        "can_manage_purchasing.5",
+        "can_manage_purchasing.6",
+        "can_manage_purchasing.7",
+        "can_manage_purchasing.8"
+      ],
+      "migration": "supabase/migrations/20300131023700_action_permissions_ufficio_acquisti.sql",
+      "surfaces": [
+        "src/lib/authorization/ufficioAcquistiAccess.ts",
+        "src/hooks/useUfficioAcquistiAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsUfficioAcquisti.test.ts",
+        "src/test/logic/actionPermissionsUfficioAcquistiAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "configurazione_fornitori",
+      "actions": [
+        "can_view_settings_suppliers.1",
+        "can_view_settings_suppliers.2"
+      ],
+      "migration": "supabase/migrations/20300131023800_action_permissions_configurazione_fornitori.sql",
+      "surfaces": [
+        "src/lib/authorization/configurazioneFornitoriAccess.ts",
+        "src/hooks/useConfigurazioneFornitoriAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsConfigurazioneFornitori.test.ts",
+        "src/test/logic/actionPermissionsConfigurazioneFornitoriAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "reputazione",
+      "actions": [
+        "can_view_reputazione.1",
+        "can_view_reputazione.2",
+        "can_view_reputazione.3",
+        "can_view_reputazione.4"
+      ],
+      "migration": "supabase/migrations/20300131023900_action_permissions_reputazione.sql",
+      "surfaces": [
+        "src/lib/authorization/reputazioneAccess.ts",
+        "src/hooks/useReputazioneAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsReputazione.test.ts",
+        "src/test/logic/actionPermissionsReputazioneAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "scontistica",
+      "actions": [
+        "can_approve_discounts.1",
+        "can_approve_discounts.2",
+        "can_view_settings_scontistica.1",
+        "can_view_settings_scontistica.2",
+        "can_view_settings_scontistica.3"
+      ],
+      "migration": "supabase/migrations/20300131024000_action_permissions_scontistica.sql",
+      "surfaces": [
+        "src/lib/authorization/approvaScontiAccess.ts",
+        "src/lib/authorization/scontisticaAccess.ts",
+        "src/hooks/useApprovaScontiAuthorization.ts",
+        "src/hooks/useScontisticaAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsScontistica.test.ts",
+        "src/test/logic/actionPermissionsScontisticaAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "finanziamenti",
+      "actions": [
+        "can_view_settings_finanziamenti.1",
+        "can_view_settings_finanziamenti.2",
+        "can_view_settings_finanziamenti.3"
+      ],
+      "migration": "supabase/migrations/20300131024100_action_permissions_finanziamenti.sql",
+      "surfaces": [
+        "src/lib/authorization/finanziamentiAccess.ts",
+        "src/hooks/useFinanziamentiAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsFinanziamenti.test.ts",
+        "src/test/logic/actionPermissionsFinanziamentiAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "kit",
+      "actions": [
+        "can_view_settings_bundle.1",
+        "can_view_settings_bundle.2",
+        "can_view_settings_bundle.3",
+        "can_view_settings_bundle.4"
+      ],
+      "migration": "supabase/migrations/20300131024200_action_permissions_kit.sql",
+      "surfaces": [
+        "src/lib/authorization/kitAccess.ts",
+        "src/hooks/useKitAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsKit.test.ts",
+        "src/test/logic/actionPermissionsKitAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "condizioni",
+      "actions": [
+        "can_view_condizioni.1",
+        "can_view_condizioni.2",
+        "can_view_condizioni.3",
+        "can_view_condizioni.4",
+        "can_riscrivere_condizioni.1"
+      ],
+      "migration": "supabase/migrations/20300131024300_action_permissions_condizioni.sql",
+      "surfaces": [
+        "src/lib/authorization/condizioniAccess.ts",
+        "src/hooks/useCondizioniAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCondizioni.test.ts",
+        "src/test/logic/actionPermissionsCondizioniAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "esporta_clienti",
+      "actions": [
+        "can_export_clients.1",
+        "can_export_clients.2",
+        "can_export_clients.3",
+        "can_export_clients.4"
+      ],
+      "migration": "supabase/migrations/20300131024400_action_permissions_esporta_clienti.sql",
+      "surfaces": [
+        "src/lib/authorization/esportaClientiAccess.ts",
+        "src/hooks/useEsportaClientiAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEsportaClienti.test.ts",
+        "src/test/logic/actionPermissionsEsportaClientiAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "persone",
+      "actions": [
+        "can_view_settings_people.1",
+        "can_view_settings_people.2",
+        "can_view_settings_people.3"
+      ],
+      "migration": "supabase/migrations/20300131024500_action_permissions_persone.sql",
+      "surfaces": [
+        "src/lib/authorization/personeAccess.ts",
+        "src/hooks/usePersoneAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsPersone.test.ts",
+        "src/test/logic/actionPermissionsPersoneAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "personalizzazione",
+      "actions": [
+        "can_view_settings_customization.1",
+        "can_view_settings_customization.2",
+        "can_view_settings_customization.3",
+        "can_view_settings_customization.4",
+        "can_view_settings_customization.5",
+        "can_view_settings_customization.6"
+      ],
+      "migration": "supabase/migrations/20300131024600_action_permissions_personalizzazione.sql",
+      "surfaces": [
+        "src/lib/authorization/personalizzazioneAccess.ts",
+        "src/hooks/usePersonalizzazioneAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsPersonalizzazione.test.ts",
+        "src/test/logic/actionPermissionsPersonalizzazioneAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "profilo",
+      "actions": [
+        "can_view_settings_profile.1",
+        "can_view_settings_profile.2",
+        "can_view_settings_profile.3",
+        "can_view_settings_profile.4",
+        "can_view_settings_profile.5"
+      ],
+      "migration": "supabase/migrations/20300131024700_action_permissions_profilo.sql",
+      "surfaces": [
+        "src/lib/authorization/profiloAccess.ts",
+        "src/hooks/useProfiloAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsProfilo.test.ts",
+        "src/test/logic/actionPermissionsProfiloAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "sicurezza",
+      "actions": [
+        "can_view_settings_security.1",
+        "can_view_settings_security.2",
+        "can_view_settings_security.3",
+        "can_view_settings_security.4"
+      ],
+      "migration": "supabase/migrations/20300131024800_action_permissions_sicurezza.sql",
+      "surfaces": [
+        "src/lib/authorization/sicurezzaAccess.ts",
+        "src/hooks/useSicurezzaAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsSicurezza.test.ts",
+        "src/test/logic/actionPermissionsSicurezzaAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "listino",
+      "actions": [
+        "can_view_settings_pricing.1",
+        "can_view_settings_pricing.2",
+        "can_view_settings_pricing.3",
+        "can_view_settings_pricing.4",
+        "can_view_settings_pricing.5",
+        "can_view_settings_pricing.6"
+      ],
+      "migration": "supabase/migrations/20300131024900_action_permissions_listino.sql",
+      "surfaces": [
+        "src/lib/authorization/listinoAccess.ts",
+        "src/hooks/useListinoAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsListino.test.ts",
+        "src/test/logic/actionPermissionsListinoAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "render_ai",
+      "actions": [
+        "can_view_render_ai.1",
+        "can_view_render_ai.2",
+        "can_view_render_ai.3"
+      ],
+      "migration": "supabase/migrations/20300131025000_action_permissions_render_ai.sql",
+      "surfaces": [
+        "src/lib/authorization/renderAiAccess.ts",
+        "src/hooks/useRenderAiAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsRenderAi.test.ts",
+        "src/test/logic/actionPermissionsRenderAiAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "portale",
+      "actions": [
+        "can_manage_portal.1",
+        "can_manage_portal.2",
+        "can_manage_portal.3",
+        "can_manage_portal.4",
+        "can_manage_portal.5"
+      ],
+      "migration": "supabase/migrations/20300131025100_action_permissions_portale.sql",
+      "surfaces": [
+        "src/lib/authorization/portaleAccess.ts",
+        "src/hooks/usePortaleAuthorization.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsPortale.test.ts",
+        "src/test/logic/actionPermissionsPortaleAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "magazzino",
+      "actions": [
+        "can_view_warehouse.1",
+        "can_view_warehouse.2",
+        "can_view_warehouse.3",
+        "can_view_warehouse.4",
+        "can_view_warehouse.5",
+        "can_view_warehouse.6"
+      ],
+      "migration": "supabase/migrations/20300131021700_action_permissions_magazzino.sql",
+      "surfaces": [
+        "src/lib/authorization/magazzinoAccess.ts",
+        "src/hooks/useMagazzinoAuthorization.ts",
+        "supabase/migrations/20300131021800_action_permissions_magazzino_commands.sql",
+        "supabase/migrations/20300131021900_action_permissions_magazzino_reads.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsMagazzino.test.ts",
+        "src/test/logic/actionPermissionsMagazzinoAccess.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "consultazioni",
+      "actions": [
+        "can_view_dashboard.1",
+        "can_view_dashboard.2",
+        "can_view_bank_balances.1",
+        "can_view_bank_balances.2",
+        "can_view_users.1",
+        "can_view_users.2",
+        "can_view_formazione.1",
+        "can_view_formazione.2",
+        "can_view_formazione.3",
+        "can_view_callcenter_dashboard.1",
+        "can_view_callcenter_dashboard.2",
+        "can_view_callcenter_dashboard.3",
+        "can_view_marketing_dashboard.1",
+        "can_view_marketing_dashboard.2",
+        "can_view_sales_os.1",
+        "can_view_sales_os.2",
+        "can_view_marketing_reports.1",
+        "can_view_marketing_reports.2",
+        "can_view_marketing_reports.3",
+        "can_view_all_team_calendar.1",
+        "can_view_all_team_calendar.2"
+      ],
+      "migration": "supabase/migrations/20300131025200_action_permissions_consultazioni.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts",
+        "supabase/migrations/20300131025600_action_permissions_consultazioni_economiche.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsConsultazioni.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "operai_dipendenti",
+      "actions": [
+        "can_view_operai.1",
+        "can_view_operai.2",
+        "can_view_operai.3",
+        "can_view_employees.1",
+        "can_view_employees.2",
+        "can_view_employees.3"
+      ],
+      "migration": "supabase/migrations/20300131025300_action_permissions_operai_dipendenti.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOperai.test.ts",
+        "src/test/logic/actionPermissionsConsultazioni.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "commerciali",
+      "actions": [
+        "can_view_calendar.1",
+        "can_view_calendar.2",
+        "can_view_calendar.3",
+        "can_view_calendar.4",
+        "can_view_calendar.5",
+        "can_view_sopralluoghi.1",
+        "can_view_sopralluoghi.2",
+        "can_view_sopralluoghi.3",
+        "can_view_sopralluoghi.4",
+        "can_view_sopralluoghi.5",
+        "can_view_sopralluoghi.6",
+        "can_view_marketing_appointments.1",
+        "can_view_marketing_appointments.2",
+        "can_view_marketing_appointments.3",
+        "can_view_marketing_appointments.4",
+        "can_view_marketing_appointments.5",
+        "can_view_automazioni.1",
+        "can_view_automazioni.2",
+        "can_view_automazioni.3",
+        "can_view_automazioni.4",
+        "can_view_automazioni.5",
+        "can_view_automazioni.6",
+        "can_view_marketing_ai_agent.1",
+        "can_view_marketing_ai_agent.2",
+        "can_view_marketing_ai_agent.3",
+        "can_view_marketing_ai_agent.4",
+        "can_view_team_tasks.1",
+        "can_view_team_tasks.2"
+      ],
+      "migration": "supabase/migrations/20300131025500_action_permissions_commerciali.sql",
+      "surfaces": [
+        "src/lib/authorization/commercialiAccess.ts",
+        "src/hooks/useCommercialiCommessa.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCommerciali.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "vendite",
+      "actions": [
+        "can_view_customers.1",
+        "can_view_customers.2",
+        "can_view_customers.3",
+        "can_view_customers.4",
+        "can_view_marketing_opportunities.1",
+        "can_view_marketing_opportunities.2",
+        "can_view_marketing_opportunities.3",
+        "can_view_marketing_opportunities.4",
+        "can_view_marketing_opportunities.5",
+        "can_view_marketing_opportunities.6",
+        "can_view_marketing_opportunities.7",
+        "can_view_marketing_opportunities.8",
+        "can_view_preventivi.1",
+        "can_view_preventivi.2",
+        "can_view_preventivi.3",
+        "can_view_preventivi.4",
+        "can_view_preventivi.5",
+        "can_view_preventivi.6",
+        "can_view_preventivi.7",
+        "can_view_preventivi.8",
+        "can_view_preventivi.9",
+        "can_view_marketing_activities.1",
+        "can_view_marketing_activities.2",
+        "can_view_marketing_activities.3",
+        "can_view_marketing_activities.4",
+        "can_view_marketing_activities.5"
+      ],
+      "migration": "supabase/migrations/20300131025900_action_permissions_vendite.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsVendite.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "impostazioni_persone",
+      "actions": [
+        "can_view_persone.1",
+        "can_view_persone.2",
+        "can_view_persone.3",
+        "can_view_persone.4",
+        "can_view_persone.5",
+        "can_view_persone.6",
+        "can_view_persone.7",
+        "can_view_settings_orders.1",
+        "can_view_settings_orders.2",
+        "can_view_settings_orders.3",
+        "can_view_settings_orders.4",
+        "can_view_settings_orders.5",
+        "can_view_settings_orders.6",
+        "can_view_settings_integrations.1",
+        "can_view_settings_integrations.2",
+        "can_view_settings_integrations.3",
+        "can_view_settings_integrations.4",
+        "can_view_settings_integrations.5",
+        "can_view_settings_integrations.6"
+      ],
+      "migration": "supabase/migrations/20300131025700_action_permissions_impostazioni_persone.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsImpostazioniPersone.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "scadenzario_tesoreria",
+      "actions": [
+        "can_view_scadenzario.1",
+        "can_view_scadenzario.2",
+        "can_view_scadenzario.3",
+        "can_view_scadenzario.4",
+        "can_view_tesoreria.1",
+        "can_view_tesoreria.2",
+        "can_view_tesoreria.3",
+        "can_view_tesoreria.4",
+        "can_reconcile_bank_transactions.1",
+        "can_reconcile_bank_transactions.2",
+        "can_reconcile_bank_transactions.3"
+      ],
+      "migration": "supabase/migrations/20300131025800_action_permissions_scadenzario_tesoreria.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsScadenzarioTesoreria.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "documenti_provvigioni",
+      "actions": [
+        "trasversale.6.1",
+        "trasversale.6.2",
+        "trasversale.6.3",
+        "trasversale.6.4",
+        "trasversale.6.5",
+        "trasversale.6.6",
+        "trasversale.6.7",
+        "trasversale.9.1",
+        "trasversale.9.2",
+        "trasversale.9.3",
+        "trasversale.10.3"
+      ],
+      "migration": "supabase/migrations/20300131030000_action_permissions_trasversale_documenti_provvigioni.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsTrasversale.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "chat_silvio_corsi",
+      "actions": [
+        "chat_team.1",
+        "chat_team.2",
+        "chat_team.3",
+        "chat_team.4",
+        "chat_team.5",
+        "chat_team.6",
+        "chat_team.7",
+        "silvio_interno.1",
+        "silvio_interno.2",
+        "silvio_interno.3",
+        "creazione_corsi.1",
+        "creazione_corsi.2",
+        "creazione_corsi.3"
+      ],
+      "migration": "supabase/migrations/20300131025400_action_permissions_chat_silvio_corsi.sql",
+      "surfaces": [
+        "src/lib/authorization/chatSilvioAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsChatSilvioCorsi.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "crm_contacts",
+      "actions": [
+        "can_view_marketing_contacts.1",
+        "can_view_marketing_contacts.2",
+        "can_view_marketing_contacts.3",
+        "can_view_marketing_contacts.4",
+        "can_view_marketing_contacts.5",
+        "can_view_marketing_contacts.7"
+      ],
+      "migration": "supabase/migrations/20300131020900_action_permissions_crm_context.sql",
+      "surfaces": [
+        "src/hooks/useCrmContactsAccess.ts",
+        "supabase/migrations/20300131021000_action_permissions_crm_contacts_commands.sql",
+        "supabase/migrations/20300131021100_action_permissions_crm_contacts_atomic_delete.sql",
+        "supabase/migrations/20300131021200_action_permissions_crm_contacts_readers.sql",
+        "supabase/migrations/20300131021300_action_permissions_crm_contacts_import.sql",
+        "supabase/migrations/20300131021400_action_permissions_crm_contacts_registration.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCrmContacts.test.ts",
+        "scripts/fixtures/action-permissions-crm-contacts-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "payments",
+      "actions": [
+        "can_manage_payments.1",
+        "can_manage_payments.2",
+        "can_manage_payments.3",
+        "can_manage_payments.4",
+        "can_manage_payments.5"
+      ],
+      "migration": "supabase/migrations/20300131014100_action_permissions_payments_context.sql",
+      "surfaces": [
+        "src/lib/authorization/paymentsAccess.ts",
+        "src/hooks/usePaymentsAuthorization.ts",
+        "supabase/migrations/20300131014200_action_permissions_payments_sources.sql",
+        "supabase/migrations/20300131014300_action_permissions_payments_grants.sql",
+        "supabase/migrations/20300131014400_action_permissions_payments_native_commands.sql",
+        "supabase/migrations/20300131014500_action_permissions_payments_fiscal_callbacks.sql",
+        "supabase/migrations/20300131014600_action_permissions_payments_finite_commands.sql",
+        "supabase/migrations/20300131014800_action_permissions_payments_origin_callback.sql",
+        "supabase/migrations/20300131014900_action_permissions_payments_source_commands.sql",
+        "supabase/migrations/20300131015000_action_permissions_payments_effect_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsPayments.test.ts",
+        "src/test/logic/actionPermissionsPaymentsCommands.test.ts",
+        "src/test/logic/actionPermissionsPaymentsEffects.test.ts",
+        "scripts/fixtures/action-permissions-payments-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "trasversale_riservate",
+      "actions": [
+        "trasversale.3.1",
+        "trasversale.3.2",
+        "trasversale.3.3",
+        "trasversale.3.4",
+        "trasversale.3.5",
+        "trasversale.3.6",
+        "trasversale.4.1",
+        "trasversale.4.2",
+        "trasversale.4.3",
+        "trasversale.4.4",
+        "trasversale.4.5",
+        "trasversale.4.6",
+        "trasversale.4.7",
+        "trasversale.4.8",
+        "trasversale.7.1",
+        "trasversale.7.2",
+        "trasversale.7.3",
+        "trasversale.7.4",
+        "trasversale.7.5",
+        "trasversale.8.1",
+        "trasversale.8.2",
+        "trasversale.8.3",
+        "trasversale.8.4",
+        "trasversale.8.5",
+        "trasversale.8.6",
+        "trasversale.8.7",
+        "trasversale.10.1",
+        "trasversale.10.2",
+        "trasversale.10.4"
+      ],
+      "migration": "supabase/migrations/20300131030000_action_permissions_trasversale_documenti_provvigioni.sql",
+      "surfaces": [
+        "supabase/migrations/20300131000100_action_permissions_compatibility.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsTrasversale.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    }
+  ]
+}

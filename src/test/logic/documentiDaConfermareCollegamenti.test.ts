@@ -20,9 +20,9 @@ function hook(nome: string): string {
 }
 
 describe("agganci", () => {
-  it("la rotta c'è e chiede il permesso delle email, come l'elenco delle email", () => {
+  it("la rotta conserva il percorso nativo e ammette il comando documenti dedicato", () => {
     const rotte = leggi("src/routes/companyRoutes.tsx");
-    expect(rotte).toContain('path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />)}');
+    expect(rotte).toContain('path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />, canEnterEmailConfirmations)}');
     expect(rotte).toContain('lazy(() => import("@/pages/azienda/email/DocumentiDaConfermarePage"))');
   });
 

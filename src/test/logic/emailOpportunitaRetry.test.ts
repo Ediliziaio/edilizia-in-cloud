@@ -41,7 +41,10 @@ function request(cron = true) {
 }
 beforeEach(() => {
   state.calls = []; state.saveError = null;
-  state.rpc.mockReset().mockResolvedValue({ error: null });
+  state.rpc.mockReset().mockImplementation(async (name: string) => ({
+    data: name === "authorization_email_service_check" ? true : null,
+    error: null,
+  }));
   state.payment.mockReset().mockResolvedValue({ allowed: true });
   state.ai.mockReset().mockResolvedValue({ content: '{"tipo_lavoro":"Bagno"}', model: "test" });
 });
@@ -58,6 +61,13 @@ describe("Estrazione opportunità e tentativi", () => {
     expect((await estraiOpportunita(request(false))).status).toBe(402);
     expect(state.ai).not.toHaveBeenCalled();
     expect(state.rpc).toHaveBeenCalledWith("email_opportunita_segna_tentativo", expect.objectContaining({ p_esito: "credito" }));
+  });
+  it.each([[false, null, 403], [null, { message: "Lookup non disponibile" }, 503]])("ferma pagamento e provider quando la verifica email restituisce %s", async (data, error, status) => {
+    state.rpc.mockImplementation(async (name: string) => name === "authorization_email_service_check" ? {data,error} : {data:null,error:null});
+    expect((await estraiOpportunita(request(false))).status).toBe(status);
+    expect(state.payment).not.toHaveBeenCalled();
+    expect(state.ai).not.toHaveBeenCalled();
+    expect(state.calls.some(c => c.table === "email_opportunita_bozza" && c.op === "insert")).toBe(false);
   });
   it("un guasto provider resta un 502 e riceve un'attesa progressiva", async () => {
     state.ai.mockRejectedValue(new Error("Provider non disponibile"));

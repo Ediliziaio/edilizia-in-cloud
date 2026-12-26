@@ -84,6 +84,7 @@ import { classifyQuery, type QueryClassification } from "../_shared/queryClassif
 import { dominiPerAree, indiceAreeCaricabili, indiceAreeGruppoFisso } from "../_shared/silvioTools.ts";
 import { ruoloPrincipaleSilvio, usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
 import { dichiaraAzioneNonEseguita, esitoStrumenti, politicaErroreStrumento, RICHIAMO_AZIONE_NON_ESEGUITA } from "../_shared/azioneDichiarata.ts";
+import { silvioInternoConsentito } from "../_shared/silvioInternoNegato.ts";
 import {
   CONCLUDI_ADESSO,
   domandaDiSolaLettura,
@@ -483,6 +484,10 @@ serve(async (req: Request) => {
     if (channel.name !== "silvio-ai") return errorResponse("Canale non è Silvio", 400, corsHeaders);
 
     const companyId: string = channel.company_id;
+    // Permessi per azione: «Silvio · Conversare» (o «Aprire») negato → niente modello.
+    if (!(await silvioInternoConsentito(supabaseAdmin, userId, companyId, 2))) {
+      return errorResponse("Non ti è consentito conversare con Silvio.", 403, corsHeaders);
+    }
     // Cache di coda, sola lettura, tetti e gruppo fisso: per tutti dal 03/11/2026, misurati prima su
     // Demo Azienda 2. Kill-switch, senza ripubblicare: SILVIO_RISPARMIO_TOKEN_DISABLED=true.
     const risparmioToken = Deno.env.get("SILVIO_RISPARMIO_TOKEN_DISABLED") !== "true";
@@ -675,6 +680,10 @@ serve(async (req: Request) => {
         p_max_summaries: 5,
       }),
     );
+    // Le sezioni che l'azienda ha spento (Impostazioni → Sezioni attive): Silvio non le propone. Se non si leggono, niente.
+    const sezioniSpentePromise = Promise.resolve(
+      supabaseAdmin.from("azienda_sezioni_spente").select("sezione").eq("company_id", companyId),
+    ).then(({ data }) => (data ?? []).map((r: { sezione: string }) => r.sezione.replace(/_/g, " ")), (): string[] => []);
     const personaMemoryPromise = Promise.resolve(supabaseAdmin.rpc("silvio_recall_persona_memory", {
       p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 20,
     }));
@@ -977,6 +986,10 @@ serve(async (req: Request) => {
       Deno.env.get("SILVIO_GRUPPO_FISSO_DISABLED") !== "true";
     const staticSystemPrompt = builtPrompt.systemPromptStatic + CHART_RULES + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES + TOOL_CONTRACT_LEGEND + SILVIO_REPLY_STYLE + REGOLE_DATI_SILVIO + (gruppoFisso ? indiceAreeGruppoFisso() : "");
     let dynamicSystemPrompt = builtPrompt.systemPromptDynamic;
+    const sezioniSpente = await sezioniSpentePromise;
+    if (sezioniSpente.length > 0) {
+      dynamicSystemPrompt += `\n\n# SEZIONI SPENTE DALL'AZIENDA\n${sezioniSpente.join(", ")}.\nNon proporle e non rimandare a quelle pagine. Se l'utente ne chiede una, digli che è spenta e che un amministratore la riaccende da Impostazioni → Sezioni attive.`;
+    }
     const preamboloVersion = builtPrompt.preamboloVersion;
     const useStructured = builtPrompt.useStructured;
     if (!preamboloVersion) {

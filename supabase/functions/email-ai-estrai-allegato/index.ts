@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-estrai-allegato — MP-EMAIL-AI-06 · PDF allegato → bozza gestionale
  *
@@ -108,6 +109,11 @@ serveConMetricheRapida("email-ai-estrai-allegato", async (req) => {
       .from("email_inbox").select("id, company_id, user_id, attachments").eq("id", emailId).maybeSingle();
     if (!email) return json({ error: "email_non_accessibile" }, 404, cors);
 
+    if (createdBy) {
+      try { await assertEmailAction(supabase, email.company_id, createdBy, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
+
     // Gli allegati inbox vivono come JSONB su email_inbox: { filename, mime, size, storage_path }
     const attachmentsArr: any[] = Array.isArray(email.attachments) ? email.attachments : [];
     const raw = attachmentsArr[attIdx];
@@ -162,8 +168,12 @@ serveConMetricheRapida("email-ai-estrai-allegato", async (req) => {
     if (claimError) return json({ error: "Non riesco a prendere in carico il documento. Riprova più tardi." }, 503, cors);
     if (!presa?.presa) {
       if (presa?.motivo === "gia_pronto") {
-        const { data: draft, error } = await dataClient.from("email_documento_estratto")
+        let { data: draft, error } = await dataClient.from("email_documento_estratto")
           .select("*").eq("id", presa.bozza_id).eq("email_id", att.inbox_id).maybeSingle();
+        if(!isCron&&!draft&&(!error||error.code==="42501")){
+          const bounded=await dataClient.rpc("authorization_email_confirmation_item",{_kind:"document",_id:presa.bozza_id});
+          draft=bounded.data?.email_id===att.inbox_id?bounded.data:null;error=bounded.error;
+        }
         if (error || !draft) return json({ error: "La bozza non è accessibile. Aggiorna la pagina." }, 409, cors);
         return json({ ok: true, draft, riutilizzato: true }, 200, cors);
       }

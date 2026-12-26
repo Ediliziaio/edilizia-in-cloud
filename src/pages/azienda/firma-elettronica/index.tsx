@@ -36,6 +36,7 @@ import {
 
 import { supabase } from '@/integrations/supabase/client';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
+import { useFirmaElettronicaAuthorization } from '@/hooks/useFirmaElettronicaAuthorization';
 import { FirmatariIdentificati } from '@/components/fea/FirmatariIdentificati';
 import { useDocumentoSessioni } from '@/hooks/useDocumentoSessioni';
 import { createTimeoutSignal, withClientTimeout } from '@/lib/query-timeout';
@@ -188,6 +189,9 @@ function ArchivioAzienda() {
   const location = useLocation();
   const companyId = useEffectiveCompanyId();
   const { user } = useAuth();
+  // Azioni della Firma elettronica (20300131023300): contano solo i «nega».
+  const azioniFirma = useFirmaElettronicaAuthorization();
+  const puoRichiedere = azioniFirma.prepara && azioniFirma.invia;
   const permessi = usePermissions();
   const gestisceModelli = !permessi.isLoading && (permessi.isAdmin || permessi.canEditSettingsCustomization);
   const colonneFirme = useColonneFirme(`firma-colonne-v2:${user?.id}:${companyId}`);
@@ -600,7 +604,7 @@ function ArchivioAzienda() {
           {isMarketingContext ? t("Apri preventivi") : t("Apri commesse")}
         </Button>
         {/* Template e Firmatari hanno il loro «nuovo»: qui la richiesta resta a portata, senza due pulsanti arancioni. */}
-        {!richiestaInEvidenza && <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={apriRichiesta}><Send />{t("Richiedi firma")}</Button>}
+        {!richiestaInEvidenza && <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} disabled={!puoRichiedere} onClick={apriRichiesta}><Send />{t("Richiedi firma")}</Button>}
       </>}
       nuovo={richiestaInEvidenza ? { etichetta: t("Richiedi firma"), onClick: apriRichiesta }
         : activeTab === "template" ? { etichetta: t("Nuovo modello"), onClick: () => navigate('/azienda/firma-elettronica/nuovo-template') } : undefined}
@@ -761,7 +765,7 @@ function ArchivioAzienda() {
               }}
               actions={r => {
                 const stato = statoArchivio(r);
-                if (stato === "signed" && r.source_kind === "fea") return <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={pdfFirmatoInCorso === r.id} onClick={() => void scaricaPdfFirmato(r.id)}>
+                if (stato === "signed" && r.source_kind === "fea") return <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={pdfFirmatoInCorso === r.id || !azioniFirma.esito} onClick={() => void scaricaPdfFirmato(r.id)}>
                   {pdfFirmatoInCorso === r.id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}{t("Scarica PDF")}</Button>;
                 const sollecita = corrispondeStato(r, "aperte") && !!r.firma_url;
                 return <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setDettaglioId(r.id)}>
@@ -798,7 +802,7 @@ function ArchivioAzienda() {
             <Card className="overflow-hidden rounded-xl border-slate-200"><Table aria-label={t("Moduli custom")} className="min-w-[850px] text-xs [&_th]:px-3 [&_td]:px-3 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-100">
               <TableHeader className="bg-slate-50"><TableRow><TableHead>{t("Documento")}</TableHead><TableHead>{t("Template")}</TableHead><TableHead>PDF</TableHead><TableHead>{t("Stato firma")}</TableHead><TableHead>{t("Creato il")}</TableHead><TableHead className="text-right">{t("Azioni")}</TableHead></TableRow></TableHeader>
               <TableBody>{sessioni.map(s => {
-                const canRequestSign = s.stato !== "firmato";
+                const canRequestSign = s.stato !== "firmato" && puoRichiedere;
                 const pdfMissing = !(s as unknown as {pdf_url?: string | null}).pdf_url;
                 return <TableRow key={s.id}>
                   <TableCell className="max-w-[320px] truncate font-medium" title={s.nome}>{s.nome}</TableCell>
@@ -876,7 +880,8 @@ function ArchivioAzienda() {
         etichetta={s => STATUS_CFG[s] ?? STATUS_CFG.pending}
         scaricoInCorso={pdfFirmatoInCorso === dettaglio.id} onScarica={() => void scaricaPdfFirmato(dettaglio.id)}
         onCopiaLink={() => void copyLink(dettaglio.firma_url!)} onApriDocumento={navigate}
-        onNuovaRichiesta={moduloDaRimandare ? () => { setDettaglioId(null); setRichiediFirmaOpen({ open: true, documento_id: moduloDaRimandare.id, titolo: moduloDaRimandare.nome, pdfMissing: !moduloDaRimandare.pdf_url }); } : undefined}
+        puoScaricare={azioniFirma.esito}
+        onNuovaRichiesta={moduloDaRimandare && puoRichiedere ? () => { setDettaglioId(null); setRichiediFirmaOpen({ open: true, documento_id: moduloDaRimandare.id, titolo: moduloDaRimandare.nome, pdfMissing: !moduloDaRimandare.pdf_url }); } : undefined}
         onChiudi={() => setDettaglioId(null)} />}
       {richiediFirmaOpen.open && contatto.isLoading && <Dialog open onOpenChange={() => setRichiediFirmaOpen(prev => ({ ...prev, open: false }))}>
         <DialogContent><DialogTitle>{t("Firmatario")}</DialogTitle><DialogDescription>{t("Caricamento…")}</DialogDescription></DialogContent>

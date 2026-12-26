@@ -4,6 +4,7 @@ import { PipelineOggi, usePipelineOggi } from "@/components/reporting/PipelineOg
 import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import {
   useWeightedPipeline,
   useSalesForecast,
@@ -426,7 +427,9 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
   const percorso = usePercorsoArea();
   const navigate = useAreaNavigate();
   // Opportunità con il nome del contatto: CSV solo con «Esporta Clienti».
-  const { canExportClients, canEditMarketingOpportunities } = usePermissions();
+  const { canExportClients: nativoEsporta, canEditMarketingOpportunities } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.opportunita;
   const queryClient = useQueryClient();
   // 15/11/2026: le ferme si rimettono in moto in blocco: prossima azione, entro quando e la
   // data di chiusura prevista. Su Demo 2 66 trattative su 72 erano «da riprendere», quasi
@@ -691,7 +694,9 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
   const navigate = useAreaNavigate();
   const { data: leads, isLoading, isError } = useTopLeads(companyId, limit);
   // Nomi dei lead: CSV solo con «Esporta Clienti».
-  const { canExportClients } = usePermissions();
+  const { canExportClients: nativoEsporta } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.contatti;
 
   const handleExport = async () => {
     if (!leads?.length || !canExportClients) return;

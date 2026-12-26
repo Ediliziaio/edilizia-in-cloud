@@ -53,6 +53,7 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { useIsAdminMarketing } from "@/hooks/useMarketingRoutePrefix";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { OpportunityStatsStrip, type FiltroStrip } from "@/components/opportunities/OpportunityStatsStrip";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
@@ -160,7 +161,8 @@ function MarketingOpportunitiesContent() {
   const scrittura = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
   const canEditOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
   const canCreateOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
-  const canExportClients = permissions.canExportClients && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = permissions.canExportClients && esporta.opportunita && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
   const setSelectedPipelineId = useCallback((v: string | null) => {
     setURLParam("selectedPipelineId", v || "");
   }, [setURLParam]);
@@ -248,16 +250,18 @@ function MarketingOpportunitiesContent() {
   // Fetch saved lists for current pipeline
   const { data: savedLists = [] } = useQuery({
     queryKey: ["marketing-opportunity-lists", companyId, selectedPipelineId],
-    queryFn: async () => {
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
       if (!companyId || !selectedPipelineId) return [];
       const { data, error } = await supabase
         .from("marketing_opportunity_lists")
-        .select("*")
+        .select("id, name, filters")
         .eq("company_id", companyId)
         .eq("pipeline_id", selectedPipelineId)
-        .order("created_at");
+        .order("created_at")
+        .abortSignal(signal);
       if (error) throw error;
-      return (data || []) as any[];
+      return data ?? [];
     },
     enabled: !!companyId && !!selectedPipelineId,
   });
@@ -1078,7 +1082,7 @@ function MarketingOpportunitiesContent() {
           >
             {t("Tutto")}
           </Button>
-          {savedLists.map((list: any) => (
+          {savedLists.map((list) => (
             <div key={list.id} className="group flex shrink-0 items-center">
               <Button
                 variant="ghost"

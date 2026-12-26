@@ -17,6 +17,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSicurezzaAuthorization } from "@/hooks/useSicurezzaAuthorization";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,10 @@ export default function SettingsEsportaDati() {
   const isMobile = useIsMobile();
   // L'archivio contiene contatti e anagrafiche dei clienti: oltre alla voce
   // Sicurezza (che apre la pagina) serve «Esporta Clienti».
-  const { canExportClients, isAdmin } = usePermissions();
+  const { canExportClients: nativoEsporta, isAdmin } = usePermissions();
+  // E il «nega» di «Esportare archivio aziendale» (20300131024800), che ricontrolla il registro.
+  const sicurezza = useSicurezzaAuthorization();
+  const canExportClients = nativoEsporta && sicurezza.archivio;
   const companyId = effectiveCompany?.id;
 
   const [scopo, setScopo] = useState<Scopo>("commercialista");

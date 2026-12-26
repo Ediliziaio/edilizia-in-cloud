@@ -2,6 +2,7 @@ import { renderHook,act,cleanup } from "@testing-library/react";
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach,afterEach,describe,it,expect,vi } from "vitest";
 const state=vi.hoisted(()=>({inserted:[] as any[],filters:[] as any[],duplicate:false,fish:vi.fn(),eleven:vi.fn(),requireEleven:vi.fn()}));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, actionPolicy: null as null }) }));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"company-a"}));
 vi.mock("@/lib/fishAgentProxy",()=>({callFishAgent:(...args:any[])=>state.fish(...args)}));
 vi.mock("@/modules/ai-agents/hooks/useElevenLabsProxy",()=>({callElevenLabsProxy:(...args:any[])=>state.eleven(...args),requireAgentProxyV2:(...args:any[])=>state.requireEleven(...args)}));

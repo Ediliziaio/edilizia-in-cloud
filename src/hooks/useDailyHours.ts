@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
@@ -70,15 +71,17 @@ function entryParameters(input: Omit<DailyHoursSaveInput, "requestId">) {
 }
 
 export function useDailyHours(orderId?: string, periodo?: { da: string; a: string }, options?: { enabled?: boolean }) {
-  const { effectiveCompany, role } = useAuth();
-  const p = usePermissions();
+  const { effectiveCompany, role, user, viewAsUserId, viewAsRole } = useAuth();
+  const p = costiOreIndividuali(usePermissions());
   const qc = useQueryClient();
   const companyId = effectiveCompany?.id;
-  const allowed = !!companyId && !p.isLoading && p.canViewOrders && p.canViewEmployees && p.canViewGiornaleLavori;
+  const allowed = !!companyId && !p.isLoading && !p.actionPolicyInvalid && p.canViewOrders && p.canViewEmployees && p.canViewGiornaleLavori;
+  const showCosts = allowed && p.canViewCosts;
   const canEdit = allowed && p.canEditOrders && ["super_admin", "company_admin", "company_staff"].includes(role ?? "");
   const [month, setMonth] = useState(oggiRoma().slice(0, 7));
+  const scope = [user?.id, role, viewAsUserId, viewAsRole, p.actionPermissionsRevision];
   const query = useQuery({
-    queryKey: ["daily-hours", companyId, orderId, periodo ? `${periodo.da}..${periodo.a}` : month, p.canViewCosts],
+    queryKey: ["daily-hours", companyId, orderId, periodo ? `${periodo.da}..${periodo.a}` : month, showCosts, ...scope],
     enabled: allowed && options?.enabled !== false,
     queryFn: async () => {
       const start = periodo?.da ?? month + "-01";
@@ -103,11 +106,11 @@ export function useDailyHours(orderId?: string, periodo?: { da: string; a: strin
         active: e.is_active, weeklyHours: e.ore_settimana,
       }));
       const orders: DailyHoursOrder[] = (jobs.data ?? []).map(o => ({ id: o.id, name: [o.order_code, o.description].filter(Boolean).join(" · ") }));
-      return { people: employees, activePeople: employees.filter(e => e.active), orders, ...dailyHoursRegister(rows, employees) };
+      return { people: employees, activePeople: employees.filter(e => e.active), orders, ...dailyHoursRegister(rows, employees, showCosts) };
     },
   });
   const teams = useQuery({
-    queryKey: ["hr-registro-squadre", companyId],
+    queryKey: ["hr-registro-squadre", companyId, ...scope],
     enabled: canEdit && options?.enabled !== false,
     queryFn: async () => {
       const response = await rpc<{ company_id?: string; teams: DailyHoursTeam[] }>("hr_registro_squadre");
@@ -121,11 +124,11 @@ export function useDailyHours(orderId?: string, periodo?: { da: string; a: strin
     await Promise.all(["daily-hours", "hr-labor-reconciliation", "hr-giornate"].map(k => qc.invalidateQueries({ queryKey: [k] })));
   }
   return {
-    allowed, canEdit, showCosts: p.canViewCosts, companyId, month, setMonth,
+    allowed, canEdit, showCosts, companyId, month, setMonth,
     loading: query.isPending,
     ...({ fetching: query.isFetching, dataUpdatedAt: query.dataUpdatedAt } as { fetching?: boolean; dataUpdatedAt?: number }),
-    error: query.error?.message ?? null, data: query.data, retry: () => { void query.refetch(); },
-    teams: teams.data, teamsError: teams.error?.message,
+    error: query.error?.message ?? null, data: allowed ? query.data : undefined, retry: () => { if (allowed && options?.enabled !== false) void query.refetch(); },
+    teams: canEdit ? teams.data : undefined, teamsError: teams.error?.message,
     refresh,
     async save(input: DailyHoursSaveInput, deferredRefresh = false) {
       if (!canEdit) throw new Error("Non hai il permesso di registrare ore.");

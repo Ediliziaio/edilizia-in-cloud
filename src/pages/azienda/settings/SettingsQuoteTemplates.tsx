@@ -3,6 +3,7 @@ import React, { useId, useState, useCallback, useEffect, useMemo, useRef, type R
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { useQuoteTemplates } from "@/hooks/useQuoteTemplates";
 import { QuoteTemplatePreview } from "@/components/quotes/QuoteTemplatePreview";
 import { QuotePdfLivePreview } from '@/components/quotes/QuotePdfLivePreview';
@@ -597,7 +598,9 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
   const isAdmin = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing;
   // Chi può solo consultare: i modelli si aprono ma non si cambiano (la regola del database è la stessa,
   // `quote_templates_scrittura`). L'avviso lo dice, e i pulsanti spenti rimandano a lui con aria-describedby.
-  const puoModificare = isAdmin;
+  // «Gestire modelli di preventivo» negata: i modelli si consultano e basta.
+  const modelliListino = useListinoAuthorization();
+  const puoModificare = isAdmin && modelliListino.modelli;
   const mostraAvvisoSolaLettura = !puoModificare && !permissions.isLoading;
   const { templates, isLoading, fetchError, upsertTemplate, deleteTemplate } = useQuoteTemplates();
 

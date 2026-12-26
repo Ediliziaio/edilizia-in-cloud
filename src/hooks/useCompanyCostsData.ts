@@ -1,4 +1,5 @@
 import { usePermissions } from "@/hooks/usePermissions";
+import { consultazioneNegata, proiezioneStipendi } from "@/lib/authorization/consultazioniAccess";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useMemo } from "react";
 import { leggiCostiAzienda } from "@/lib/finance/leggiCostiAzienda";
@@ -55,7 +56,15 @@ function parseCostDate(value?: string | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export function useCompanyCostsData(companyId: string | undefined, filters: CostsFilters, selectedYear?: number, dateFrom?: string, dateTo?: string) {
+export function useCompanyCostsData(requestedCompanyId: string | undefined, filters: CostsFilters, selectedYear?: number, dateFrom?: string, dateTo?: string) {
+  const permessi = usePermissions();
+  const companyId = !permessi.isLoading && !permessi.actionPolicyInvalid && (permessi.isAdmin || permessi.canViewCosts)
+    ? requestedCompanyId : undefined;
+  // Le proiezioni uniscono fonti distinte. Una revoca deve valere anche sui dati già in cache.
+  const personale = !!companyId && proiezioneStipendi(permessi);
+  const margini = !!companyId && !consultazioneNegata(permessi, "can_view_margins.2") &&
+    !consultazioneNegata(permessi, "can_view_margins.3");
+  const riepilogoParziale = !!companyId && (!personale || !margini);
   const { periodFilter, statusFilter, searchQuery, supplierFilter, categoryFilter, originFilter, customDateRange, statusTabFilter = "all", methodFilter = "all" } = filters;
   const yearForStats = selectedYear ?? new Date().getFullYear();
 
@@ -178,12 +187,12 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
         termination_date: profiloHrPrincipale(e.hr_profili)?.data_cessazione ?? null,
       }));
     },
-    enabled: !!companyId && canViewEmployees,
+    enabled: personale && canViewEmployees,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
-  const activeEmployees = useMemo(() => canViewEmployees ? employeesQuery.data ?? [] : [], [canViewEmployees, employeesQuery.data]);
-  const isLoadingEmployees = canViewEmployees && employeesQuery.isLoading;
+  const activeEmployees = useMemo(() => personale ? employeesQuery.data ?? [] : [], [personale, employeesQuery.data]);
+  const isLoadingEmployees = personale && employeesQuery.isLoading;
 
 
   // Query commissions from orders
@@ -199,11 +208,11 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       if (error) throw error;
       return (data || []) as any[];
     },
-    enabled: !!companyId,
+    enabled: margini,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
-  const { data: commissionCosts = [], isLoading: isLoadingCommissions } = commissionsQuery;
+  const commissionCosts = margini ? commissionsQuery.data ?? [] : [];
 
   // Query orders for linking
   // Margine e valore medio VERI dalle commesse degli ultimi 12 mesi (stessi
@@ -230,11 +239,11 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
         commessaMedia: Math.round(ricavi / rows.length),
       };
     },
-    enabled: !!companyId,
+    enabled: margini && personale,
     staleTime: 5 * 60 * 1000,
   });
   // undefined = non ancora letto, o lettura non riuscita; null = letto, e nessuna commessa ha un consuntivo.
-  const margineReale = margineRealeQuery.data;
+  const margineReale = margini && personale ? margineRealeQuery.data : null;
 
   // Rate mensili dei finanziamenti attivi (cg_loans): servono al "secondo
   // pareggio" del manuale (cap. 31) — il break-even che copre anche la banca.
@@ -313,7 +322,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   // Transform raw data into unified cost format using extracted utilities
   const orderItemsAsVariableCosts = useMemo(() => buildOrderItemCosts(orderItemCosts), [orderItemCosts]);
   const externalTeamAsVariableCosts = useMemo(() => buildExternalTeamCosts(externalTeamCosts), [externalTeamCosts]);
-  const { data: parametriCosto } = useParametriCostoPersonale();
+  const { data: parametriCosto } = useParametriCostoPersonale(personale);
   const employeeAsFixedCosts = useMemo(() => buildEmployeeCosts(activeEmployees, 0, parametriCosto), [activeEmployees, parametriCosto]);
   // Stipendi PROIETTATI anche nel futuro (+12 mesi): alimentano le viste di
   // pianificazione (Panoramica, Situazione anno, distribuzione, semaforo cassa).
@@ -827,22 +836,23 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     suppliersQuery.error,
     orderItemsQuery.error,
     externalTeamsQuery.error,
-    canViewEmployees && employeesQuery.error,
-    commissionsQuery.error,
+    personale && employeesQuery.error,
+    margini && commissionsQuery.error,
     ordersQuery.error,
     categoriesQuery.error,
     monthRevenueQuery.error,
   ].filter(Boolean);
 
   const refetchAll = () => {
+    if (!companyId) return;
     void costsQuery.refetch();
     void costsAllQuery.refetch();
     void monthRevenueQuery.refetch();
     void suppliersQuery.refetch();
     void orderItemsQuery.refetch();
     void externalTeamsQuery.refetch();
-    if (canViewEmployees) void employeesQuery.refetch();
-    void commissionsQuery.refetch();
+    if (personale) void employeesQuery.refetch();
+    if (margini) void commissionsQuery.refetch();
     void ordersQuery.refetch();
     void categoriesQuery.refetch();
   };
@@ -872,7 +882,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     availableYears,
     fixedCostsTrend,
     isLoading: isLoadingCosts || isLoadingSuppliers || isLoadingOrders || isLoadingOrderItems ||
-               isLoadingExternalTeams || isLoadingEmployees || isLoadingCommissions,
+               isLoadingExternalTeams || (personale && employeesQuery.isLoading) || (margini && commissionsQuery.isLoading),
     personaleIncluso: canViewEmployees,
     isError: queryErrors.length > 0,
     errorMessage: queryErrors[0] instanceof Error ? queryErrors[0].message : "Impossibile caricare tutti i dati dei costi.",
@@ -881,8 +891,8 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     allCostsUnfiltered,
     senzaScadenzaStats,
     monthlyRevenue,
-    // Le ipotesi valgono solo se la lettura è riuscita: finché non arriva, o se non arriva, il pareggio non si inventa.
-    breakEvenData: margineReale
+    riepilogoParziale,
+    breakEvenData: !personale || !margini ? undefined : margineReale
       ? calculateBreakEven(fixedCosts, monthlyRevenue, margineReale.commessaMedia, margineReale.marginePerc, true)
       : margineReale === null ? calculateBreakEven(fixedCosts, monthlyRevenue) : undefined,
     breakEvenNonLetto: margineReale === undefined && margineRealeQuery.isError,

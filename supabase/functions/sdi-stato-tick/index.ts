@@ -35,6 +35,7 @@ import { esitoDefinitivo, leggiEsitoOpenapi, patchEsitoOpenapi } from "../_share
 import { aggiornaStatoDaNotifica, COLONNE_NOTIFICA_SDI, STATI_NON_AGGIORNABILI_SDI, type NotificaDb } from "../_shared/sdiInvioGuard.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
+import { authorizeFiscalDocumentAction } from "../_shared/authorizationBilling.ts";
 import { recuperaInvii, type RecuperoDb } from "../_shared/recuperoInvioSdi.ts";
 
 const supabase = createClient(
@@ -82,8 +83,11 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
     try {
       if (!doc) throw new Error("documento");
       await verifyCompanyAccess(supabase, user.id, doc.company_id);
-      recuperoAutorizzato = await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda"));
-      if (doc.stato === "in_invio" && !recuperoAutorizzato) throw new Error("permesso");
+      const nativeRecovery = await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda"));
+      const ordinaryRefresh = doc.stato !== "in_invio";
+      const actionAllowed = await authorizeFiscalDocumentAction(token,doc.company_id,id,"recover",ordinaryRefresh || nativeRecovery,req.headers.get("x-azienda-scheda"));
+      if (!actionAllowed) throw new Error("permesso");
+      recuperoAutorizzato = !ordinaryRefresh && actionAllowed;
     } catch {
       return json({ error: "Accesso negato a questa fattura" }, 403);
     }

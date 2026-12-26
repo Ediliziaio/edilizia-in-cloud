@@ -2,9 +2,12 @@ import { IndietroApp } from "@/components/shared/TestataTelefono";
 import { AssistenzaApp } from "@/lib/navigazione/assistenzaApp";
 import { haPaginaPrima, paginaSopra } from "@/lib/ui/indietro";
 import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
+import { actionDestinationUrl, actionDestinationTitle, sidebarDestinationAccess, standaloneWorkDiary, canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
 import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
+import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
+import { ActionPermissionsProvider } from '@/contexts/ActionPermissionsContext';
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
@@ -44,7 +47,7 @@ import { SubscriptionBanner } from "@/components/layouts/SubscriptionBanner";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { useImpersonationClientView, setImpersonationClientView } from "@/hooks/useImpersonationView";
 import { AvvisoAziendaServer } from "@/components/layouts/AvvisoAziendaServer";
-import { 
+import {
   HeadphonesIcon,
   Settings,
   LogOut,
@@ -122,6 +125,8 @@ import { useConversazioniNonLette } from "@/hooks/useConversazioniNonLette";
 
 import { TimbraHeaderButton } from "@/components/layouts/TimbraHeaderButton";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
+import { SezioneSpenta } from "@/components/sezioni/SezioneSpenta";
+import { SezioniSpente, useLeggiSezioniSpente, useSezioniSpente } from "@/hooks/useSezioni";
 import { MobileBottomNav } from "@/components/layouts/MobileBottomNav";
 import { PWAInstallBanner } from "@/components/ui/PWAInstallBanner";
 import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudit";
@@ -666,6 +671,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   // restituisce i permessi REALI dell'utente target (letti da staff_permissions),
   // così la sidebar riflette esattamente quello che vedrebbe quell'utente.
   const permissions = usePermissions();
+  const standaloneBom = !permissions.canViewOrders && canEnterBomLibrary(permissions);
   const { schede: schedeManodopera } = useSchedeManodopera();
   const t = useT();
   // Le regole del piano (super admin, azienda demo, piano completo o limitato)
@@ -796,7 +802,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     }
     return () => { clearBrandTheme(); restoreFavicon(); };
   }, [effectiveBrand]);
-  
+
   const handleLogoutOrExit = useCallback(async () => {
     if (isImpersonating) {
       // Come sopra: si torna al pannello admin senza chiudere la sessione.
@@ -809,8 +815,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
 
   // La partita doppia si vede solo con «Contabilità generale in casa» accesa.
   const showGarePilot = !!useGarePilot().role;
+  const { urlSpento } = useSezioniSpente();
   const filterNavItems = useCallback((items: NavItem[]) => {
-    const visible = items.filter(item => !item.garePilotOnly || showGarePilot);
+    const visible = items.filter(item => (!item.garePilotOnly || showGarePilot) && !urlSpento(item.url));
     // v8.6.83 — Demo Mode policy:
     //   - featureKey con access_level=preview → visibile con badge DEMO
     //   - featureKey con access_level=disabled → nascosta
@@ -838,14 +845,16 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     };
 
     const applyCommercialistaScope = (visibleItems: NavItem[]) => {
-      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url));
-      if (!isCommercialistaMode) return scoped;
-      return scoped.filter((item) => {
+      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)).filter(item => {
+        if (!isCommercialistaMode) return true;
         // Le schede del menu studio («?tab=sdi») e le sottopagine dei percorsi permessi; «Programmazione» no.
         const path = item.url.split("?")[0];
         if (path === "/azienda/ordini" && path !== item.url) return false;
         return COMMERCIALISTA_ALLOWED_URLS.has(path) || path === "/azienda/documenti/fatture-ricevute";
-      });
+      })
+        .map(item => item.url === "/azienda/personale" && !permissions.isAdmin && !permissions.canViewPersone
+          ? { ...item, title: "Sedi HR e GPS" } : { ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) });
+      return scoped;
     };
 
     if (permissions.isLoading || gatingLoading) {
@@ -864,6 +873,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       if (item.url === "/azienda/contenuti-multimediali" && !canAccessMediaLibrary(permissions)) {
         return false;
       }
+      const destinationAllowed = sidebarDestinationAccess(item.url, permissions);
+      if (destinationAllowed === false) return false;
       if (item.demoCompanyOnly && !isDemoBaseline) return false;
       if (item.multiCompanyOnly && !hasMultipleCompanies) return false;
       // Voci con `hideWhenLocked` (es. Assistenza, moduleKey "tickets"): quando
@@ -904,6 +915,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       } else if (
         item.permissionKey &&
         permissions[item.permissionKey as keyof typeof permissions] !== true &&
+        destinationAllowed !== true &&
+        !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
         !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
       ) {
         return false;
@@ -934,7 +947,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       }
       return true;
     }));
-  }, [showGarePilot, permissions, gatingLoading, isModuleEnabled, billingMode, getFeatureAccessLevel, isLimitedPlan, isDemoBaseline, limitsLoading, currentPlan, isCommercialistaMode, hasMultipleCompanies, schedeManodopera, effectiveCompany?.management_mode]);
+  }, [showGarePilot, urlSpento, permissions, gatingLoading, isModuleEnabled, billingMode, getFeatureAccessLevel, isLimitedPlan, isDemoBaseline, limitsLoading, currentPlan, isCommercialistaMode, hasMultipleCompanies, schedeManodopera, effectiveCompany?.management_mode]);
 
   // Preferiti e aperti di recente: solo fra le pagine che questo utente può aprire adesso.
   const menuPronto = !permissions.isLoading && !gatingLoading && !isCommercialistaMode;
@@ -1018,7 +1031,14 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
               (areeStudio ?? macroAreas)
                 .filter(a => a.id !== "area_cruscotto" && a.id !== "area_contenuti")
                 .map(area => {
-                  const visibleItems = filterNavItems(area.items);
+    const baseItems = area.items;
+    const sourceItems: NavItem[] = area.id === "area_cantieri"
+                    ? [...baseItems,
+                      ...(standaloneWorkDiary(permissions) ? [{ title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }] : []),
+                      ...(standaloneBom ? [{ title: "Scomposizioni", url: "/azienda/scomposizioni", icon: FileStack }] : []),
+                    ]
+                    : baseItems;
+                  const visibleItems = filterNavItems(sourceItems);
                   if (visibleItems.length === 0) return null;
                   return (
                     <MacroAreaCollapsible
@@ -1041,7 +1061,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                   );
                 })
             )}
-            
+
             <div className="mt-auto border-t border-sidebar-border">
               <div className="px-1.5 py-3">
                 <div className="menu-profilo rounded-xl border border-sidebar-border bg-sidebar-accent/50 px-[5px] py-2">
@@ -1266,7 +1286,9 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const {
     user,
     effectiveCompany,
+    viewAsUserId,viewAsRole,isImpersonating,role,
   } = useAuth();
+  const sezioni = useLeggiSezioniSpente(effectiveCompany?.id);
   const permissions = usePermissions();
   const t = useT();
   const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
@@ -1397,10 +1419,11 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const apriAssistenza = () => { if (unreadCount) handleOpenChat(); else setChannelDialogOpen(true); };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
-    : <CompanyPageOutlet />;
-  
+    : sezioni.urlSpento(location.pathname) ? <SezioneSpenta /> : <CompanyPageOutlet />;
+
   return (
-    <>
+    <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
+    <SezioniSpente.Provider value={sezioni}>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
         chi tiene il menu fisso lo trova stretto; riaperto a mano resta aperto finché si resta in quella vista. */}
@@ -1631,6 +1654,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         mostraPulsante={deferredRealtimeReady && !isMobile}
       />
     </SidebarProvider>
-    </>
+    </SezioniSpente.Provider>
+    </ActionPermissionsProvider>
   );
 }

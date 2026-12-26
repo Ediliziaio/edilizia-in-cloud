@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { UscitaMerceSheet } from "./UscitaMerceSheet";
 import type { OrderOption } from "./OrderSelectCombobox";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 
 /** Apre il flusso transazionale esistente, senza creare righe o movimenti all'apertura. */
 export default function UscitaCommessaDialog({ orderId, onClose }: { orderId: string; onClose: () => void }) {
@@ -14,7 +15,8 @@ export default function UscitaCommessaDialog({ orderId, onClose }: { orderId: st
   const { effectiveCompany } = useAuth();
   const { canViewWarehouse, canEditWarehouse } = usePermissions();
   const companyId = effectiveCompany?.id;
-  const allowed = !!companyId && canViewWarehouse && canEditWarehouse;
+  const magazzino = useMagazzinoAuthorization();
+  const allowed = !!companyId && canViewWarehouse && canEditWarehouse && magazzino.read && magazzino.scarico;
   const query = useQuery<OrderOption | null>({
     queryKey: ["uscita-commessa-contesto", companyId, orderId],
     enabled: allowed,

@@ -1,0 +1,74 @@
+[
+  {
+    "policyname": "blocco_utente_bloccato",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "policyname": "documenti_fiscali_accountant_delete",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "user_can_write_accountant_company(company_id)",
+    "with_check": null
+  },
+  {
+    "policyname": "documenti_fiscali_accountant_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "user_can_write_accountant_company(company_id)"
+  },
+  {
+    "policyname": "documenti_fiscali_accountant_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "user_can_read_accountant_company(company_id)",
+    "with_check": null
+  },
+  {
+    "policyname": "documenti_fiscali_accountant_update",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "user_can_write_accountant_company(company_id)",
+    "with_check": "user_can_write_accountant_company(company_id)"
+  },
+  {
+    "policyname": "documenti_fiscali_cancellazione",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND puo_gestire_documento_fiscale(company_id, tipo))",
+    "with_check": null
+  },
+  {
+    "policyname": "documenti_fiscali_inserimento",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND puo_gestire_documento_fiscale(company_id, tipo))"
+  },
+  {
+    "policyname": "documenti_fiscali_lettura",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND (( SELECT has_role(auth.uid(), 'super_admin'::app_role) AS has_role) OR (company_id IN ( SELECT unnest(aziende_con_uno_dei_permessi(ARRAY['can_view_billing'::text, 'can_view_tesoreria'::text, 'can_view_scadenzario'::text, 'can_view_prima_nota'::text, 'can_view_cruscotto'::text, 'can_view_controllo_gestione'::text, 'can_view_financial_reports'::text])) AS unnest)) OR ((tipo = 'ddt'::text) AND (company_id IN ( SELECT unnest(aziende_con_uno_dei_permessi(ARRAY['can_view_warehouse'::text, 'can_view_orders'::text])) AS unnest))) OR ((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_order_amounts'::text)) AS unnest)) AND ((EXISTS ( SELECT 1\n   FROM orders_visibili o\n  WHERE (o.id = documenti_fiscali.ordine_id))) OR (EXISTS ( SELECT 1\n   FROM (fattura_ordine fo\n     JOIN orders_visibili o ON ((o.id = fo.ordine_id)))\n  WHERE (fo.fattura_id = documenti_fiscali.id)))))))",
+    "with_check": null
+  },
+  {
+    "policyname": "documenti_fiscali_modifica",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND puo_gestire_documento_fiscale(company_id, tipo))",
+    "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND puo_gestire_documento_fiscale(company_id, tipo))"
+  }
+]

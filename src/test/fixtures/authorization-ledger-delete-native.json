@@ -1,0 +1,10 @@
+[
+  {
+    "signature": "prima_nota_elimina(uuid)",
+    "prosecdef": false,
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "md5": "e597c7ee8a7df98b556554a042f12cc5",
+    "definition": "CREATE OR REPLACE FUNCTION public.prima_nota_elimina(p_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare p public.prima_nota_entries%rowtype; v_motivo text; v_n integer; v_pag integer;\nbegin\n  select * into p from public.prima_nota_entries where id=p_id for update;\n  if not found then raise exception 'Registrazione non trovata o non visibile.' using errcode='P0002'; end if;\n  v_motivo:=public.prima_nota_modificabile(p);\n  if v_motivo is not null then raise exception '%',v_motivo using errcode='P0001'; end if;\n  delete from public.invoice_payments where reference='prima_nota:'||p.id and company_id=p.company_id;\n  get diagnostics v_pag=row_count;\n  delete from public.prima_nota_entries where id=p.id;\n  get diagnostics v_n=row_count;\n  if v_n<>1 then raise exception 'Non hai il permesso di eliminare questa registrazione.' using errcode='42501'; end if;\n  return jsonb_build_object('eliminata',true,'incassi_tolti',v_pag,'invoice_id',p.invoice_id);\nend; $function$\n"
+  }
+]

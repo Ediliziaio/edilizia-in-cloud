@@ -8,6 +8,7 @@ import { calcolaTentativoEstrazione } from '../../../supabase/functions/email-ai
 import { bytesToBase64 } from '../../../supabase/functions/_shared/base64';
 import * as validation from '../../../supabase/functions/_shared/doc-validation';
 import { allegatoDentroAzienda } from '../../../supabase/functions/email-ai-estrai-allegato/percorso';
+import { assertEmailAction, emailAuthorizationResponse } from '../../../supabase/functions/_shared/authorizationEmail';
 
 const raw=readFileSync('supabase/functions/email-ai-estrai-allegato/index.ts','utf8');
 const tree=ts.createSourceFile('endpoint.ts',raw,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
@@ -34,13 +35,19 @@ beforeEach(()=>{
     serveConMetricheRapida:(_name:string,fn:typeof handler)=>{handler=fn;},createClient:()=>db,
     checkPaymentMethod:async()=>({allowed,message:'Carta mancante'}),PAYMENT_METHOD_REQUIRED_MESSAGE:'Carta mancante',
     getCorsHeaders:()=>({}),callOpenRouterAddebitato:provider,CreditoAiInsufficiente,
-    jsonDalModello,calcolaTentativoEstrazione,bytesToBase64,allegatoDentroAzienda,...validation,
+    jsonDalModello,calcolaTentativoEstrazione,bytesToBase64,allegatoDentroAzienda,assertEmailAction,emailAuthorizationResponse,...validation,
     Response,Request,Blob,crypto:webcrypto,console:{error(){},warn(){},log(){}},
   });
 });
 const call=(cron=false)=>handler(new Request('https://fixture.invalid/email-ai-estrai-allegato',{method:'POST',headers:cron?{'x-cron-secret':'fixture-secret'}:{Authorization:'Bearer fixture'},body:JSON.stringify({email_id:'email',attachment_index:0})}));
 it('nega un’email non accessibile prima di claim, download e provider',async()=>{
   visible=false;expect((await call()).status).toBe(404);expect(rpc).not.toHaveBeenCalled();expect(provider).not.toHaveBeenCalled();
+});
+it.each([false,null])('chiude prima di claim e costi quando il nuovo overlay risponde %j',async decision=>{
+  rpc.mockImplementation(async(name:string)=>({data:name==='authorization_email_service_check'?decision:true,error:null}));
+  expect((await call()).status).toBe(decision===false?403:503);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('authorization_email_service_check',{_company:'company',_actor:'user',_action:'email_operativa.10'});
+  expect(download).not.toHaveBeenCalled();expect(provider).not.toHaveBeenCalled();
 });
 it.each(['altra-azienda/pdf','company/../altra/pdf','company/%2e%2e/altra/pdf','company\\altra.pdf'])('rifiuta il percorso %s prima di spendere o scaricare',async p=>{
   path=p;expect((await call()).status).toBe(403);expect(download).not.toHaveBeenCalled();expect(provider).not.toHaveBeenCalled();

@@ -57,6 +57,23 @@ describe("dicitura «lavori extra» nel database", () => {
     expect(await corpi()).toEqual(prima);
   });
 
+  it("l'impronta di chi legge gli importi segue il testo, all'andata e al ritorno", async () => {
+    await pg.exec(`create table private.commessa_importi_lettori_verificati(funzione text primary key, body_md5 text);
+      insert into private.commessa_importi_lettori_verificati select 'private.finta_01', md5(prosrc) from pg_proc where proname='finta_01';
+      insert into private.commessa_importi_lettori_verificati values ('private.finta_03','gia-diversa');`);
+    const stato = async () => (await pg.query<{ funzione: string; body_md5: string; ora: string }>(
+      `select l.funzione, l.body_md5, md5(p.prosrc) ora from private.commessa_importi_lettori_verificati l
+         join pg_proc p on 'private.'||p.proname=l.funzione order by 1`)).rows;
+    const prima = await stato();
+    await lancia(MIGRAZIONE);
+    const dopo = await stato();
+    expect(dopo[0].body_md5).toBe(dopo[0].ora);
+    expect(dopo[0].body_md5).not.toBe(prima[0].body_md5);
+    expect(dopo[1].body_md5).toBe("gia-diversa");
+    await lancia(RITORNO);
+    expect(await stato()).toEqual(prima);
+  });
+
   it("se una frase non c'è più si ferma e non cambia niente", async () => {
     await pg.exec("drop function public.finta_00()");
     const prima = await corpi();

@@ -41,7 +41,8 @@ import { accessoPiattaforma, ETICHETTA_ACCESSO, spiegazioneAccesso } from "@/lib
 import { useUpdateHrProfilo } from "@/hooks/useOrganigramma";
 import { useCreateHrProfilo } from "@/hooks/useCreateHrProfilo";
 import { useHrMansioni } from "@/hooks/useHrMansioni";
-import { useHrSedi } from "@/hooks/useHrSedi";
+import { useHrSiteAuthorization } from "@/hooks/useHrSedi";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
 import type { HrProfilo } from "@/types/hr";
 import { HrDocumentiSection } from "@/components/hr/HrDocumentiSection";
 import { HrAssenzeSection } from "@/components/hr/HrAssenzeSection";
@@ -58,6 +59,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { datiContrattoLavoro } from "@/lib/contratti/contrattiDaModello";
 
 const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
+import { azioneNegata, costiSchedaPersona } from "@/lib/authorization/consultazioniAccess";
 
 interface Props {
   open: boolean;
@@ -80,7 +82,7 @@ interface Props {
 export function HrProfiloSheet(props: Props) {
   const t = useT();
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.7")));
   // Chi apre tiene la persona com'era al clic: qui si usa sempre la versione aggiornata dell'elenco.
   const profilo = useMemo(() => profiloAggiornato(props.profilo, props.allProfili), [props.profilo, props.allProfili]);
   if (canEdit) return <HrProfiloEditor {...props} profilo={profilo} />;
@@ -106,7 +108,9 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const conferma = useConfirm();
   const updateMutation = useUpdateHrProfilo();
   const createMutation = useCreateHrProfilo();
-  const { data: sedi = [] } = useHrSedi();
+  const siteAccess = useHrSiteAuthorization();
+  const siteReferences = useHrSiteReferences("hr", { enabled: open, revision: siteAccess.revision });
+  const sedi = siteReferences.data ?? [];
   const isEditing = !!profilo;
   const [tab, setTab] = useState("anagrafica");
   const [contrattoAperto, setContrattoAperto] = useState(false);
@@ -281,7 +285,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       if (sanitized.responsabile_id === profilo.id) return ferma("ruolo", t("Un profilo non può essere responsabile di sé stesso"));
       if (descendantIds.has(sanitized.responsabile_id)) return ferma("ruolo", t("Non puoi assegnare come responsabile un collaboratore già sotto questo profilo"));
     }
-    if (sanitized.sede_id && !sedi.some((s) => s.id === sanitized.sede_id)) return ferma("ruolo", t("La sede selezionata non è valida per questa azienda"));
+    if (!siteAccess.assign || !siteReferences.isSuccess) delete sanitized.sede_id;
+    if (sanitized.sede_id && sanitized.sede_id !== profilo?.sede_id && !sedi.some((s) => s.id === sanitized.sede_id)) return ferma("ruolo", t("La sede selezionata non è valida per questa azienda"));
 
     try { Object.assign(sanitized, normalizeHrNumbers(sanitized as Record<string, unknown>)); }
     catch (error) { return ferma("contratto", error instanceof Error ? error.message : t("Controlla orario e saldi")); }
@@ -362,7 +367,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   const conModulo = CON_MODULO.includes(tab);
   const extra = tuttiICampi ? "" : "max-sm:hidden";
-  const vedeCosto = !!permessi.canViewPersone && !!permessi.canViewCosts;
+  const vedeCosto = !!permessi.canViewPersone && !!costiSchedaPersona(permessi).canViewCosts;
   const vedePagamenti = !!permessi.isAdmin || !!permessi.canViewBilling;
   const vedeDotazioni = !!permessi.isAdmin || permessi.canViewMezzi === true;
   const scegliRapporto = !isEditing && !rapporto;
@@ -498,7 +503,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
           <TabsContent {...pannello("ruolo")}>
             <div className="space-y-6">
               <form id="scheda-ruolo" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                <SchedaRuolo form={form} profiloId={profilo?.id} allProfili={allProfili} esclusi={descendantIds} sedi={sedi}
+                <SchedaRuolo form={form} profiloId={profilo?.id} allProfili={allProfili} esclusi={descendantIds} sedi={sedi} puoAssegnare={siteAccess.assign && siteReferences.isSuccess}
                   mansioni={catalogo.data ?? []} catalogoInErrore={!!catalogo.isError} ricaricaCatalogo={() => void catalogo.refetch()} extra={extra} />
                 {mostraTutti}
               </form>

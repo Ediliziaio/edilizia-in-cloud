@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
 // MP01 — whatsapp-connect: OAuth Meta + upsert multi-numero.
 //
 // Flusso:
@@ -135,6 +136,12 @@ Deno.serve(async (req) => {
     }
 
     await assertMetaCompanyAdminAccess(supabase, userId, company_id);
+    await assertWhatsAppAction(supabase, company_id, userId, 4);
+    const checkedFetch: typeof fetch = async (input, init) => {
+      await assertMetaCompanyAdminAccess(supabase, userId, company_id);
+      await assertWhatsAppAction(supabase, company_id, userId, 4);
+      return fetch(input, init);
+    };
 
     // Add-on WhatsApp Business: controllato anche qui e non solo prima del
     // popup, perché questa funzione accetta anche i dati inseriti a mano.
@@ -181,7 +188,7 @@ Deno.serve(async (req) => {
         client_secret: APP_SECRET,
         code,
       });
-      const tokenRes = await fetch(`https://graph.facebook.com/v21.0/oauth/access_token?${tokenParams}`);
+      const tokenRes = await checkedFetch(`https://graph.facebook.com/v21.0/oauth/access_token?${tokenParams}`);
       const tokenData = await tokenRes.json();
 
       if (!tokenRes.ok || tokenData.error || !tokenData.access_token) {
@@ -202,7 +209,7 @@ Deno.serve(async (req) => {
         input_token: accessToken,
         access_token: `${appId}|${APP_SECRET}`,
       });
-      const debugRes = await fetch(`https://graph.facebook.com/v21.0/debug_token?${debugParams}`);
+      const debugRes = await checkedFetch(`https://graph.facebook.com/v21.0/debug_token?${debugParams}`);
       const debugData = await debugRes.json();
 
       if (!debugRes.ok || debugData.error) {
@@ -243,7 +250,7 @@ Deno.serve(async (req) => {
         wabaId = wabaConcessi[0] ?? null;
         sceltaWaba = "unico";
       } else {
-        const libero = await wabaSenzaAltreApp(wabaConcessi, accessToken, appId);
+        const libero = await wabaSenzaAltreApp(wabaConcessi, accessToken, appId, checkedFetch);
         wabaId = libero ?? wabaConcessi[0];
         sceltaWaba = libero ? "senza_altre_app" : "primo";
       }
@@ -261,7 +268,7 @@ Deno.serve(async (req) => {
       // ── 3. Phone numbers ──────────────────────────────────────────────────
       const phonesParams = new URLSearchParams({ access_token: accessToken });
       const phonesUrl = `https://graph.facebook.com/v21.0/${wabaId}/phone_numbers?${phonesParams}`;
-      const phonesRes = await fetch(phonesUrl);
+      const phonesRes = await checkedFetch(phonesUrl);
       const phonesData = await phonesRes.json();
 
       if (!phonesRes.ok || phonesData.error) {
@@ -314,7 +321,7 @@ Deno.serve(async (req) => {
       // ── 4. Subscribe app al WABA ─────────────────────────────────────────
       const subscribeParams = new URLSearchParams({ access_token: accessToken });
       const subscribeUrl = `https://graph.facebook.com/v21.0/${wabaId}/subscribed_apps?${subscribeParams}`;
-      const subscribeRes = await fetch(subscribeUrl, {
+      const subscribeRes = await checkedFetch(subscribeUrl, {
         method: "POST",
       });
       const subscribeData = await subscribeRes.json().catch(() => ({}));
@@ -341,7 +348,7 @@ Deno.serve(async (req) => {
       try {
         const subscribeParams = new URLSearchParams({ access_token: accessToken });
         const subscribeUrl = `https://graph.facebook.com/v21.0/${wabaId}/subscribed_apps?${subscribeParams}`;
-        const subscribeRes = await fetch(subscribeUrl, { method: "POST" });
+        const subscribeRes = await checkedFetch(subscribeUrl, { method: "POST" });
         const subscribeData = await subscribeRes.json().catch(() => ({}));
         webhookVerified = subscribeRes.ok && !subscribeData.error;
         if (!webhookVerified) {
@@ -355,6 +362,7 @@ Deno.serve(async (req) => {
           );
         }
       } catch (err) {
+        if (err instanceof WhatsAppPermissionError || getErrorStatus(err) === 403) throw err;
         webhookVerified = false;
         console.warn(
           JSON.stringify({ level: "warn", fn: "whatsapp-connect", msg: "manual subscribe_apps exception", error: (err as Error)?.message }),
@@ -384,7 +392,7 @@ Deno.serve(async (req) => {
     // comunque collegato + iscritto ai webhook. Salviamo il PIN per eventuali
     // re-registrazioni future.
     let cloudApiPin: string | null = null;
-    const reg = await registerCloudApiNumber(phoneNumberId, accessToken);
+    const reg = await registerCloudApiNumber(phoneNumberId, accessToken, checkedFetch);
     if (reg.pin) cloudApiPin = reg.pin;
     console.log(JSON.stringify({
       level: reg.registered ? "info" : "warn",
@@ -530,7 +538,7 @@ Deno.serve(async (req) => {
     );
     return new Response(
       JSON.stringify({ error: getErrorMessage(err) }),
-      { status: getErrorStatus(err), headers: { ...cors, "Content-Type": "application/json" } },
+      { status: (err instanceof WhatsAppPermissionError ? err.status : getErrorStatus(err)), headers: { ...cors, "Content-Type": "application/json" } },
     );
   }
 });
@@ -560,11 +568,11 @@ function erroreMeta(err: unknown): Record<string, unknown> | null {
 // Tra più account WhatsApp concessi, l'unico a cui non è iscritta nessun'altra
 // app (GET /{waba}/subscribed_apps): quello creato per il nostro collegamento,
 // non quello ancora in uso presso un altro fornitore. Null se non è uno solo.
-async function wabaSenzaAltreApp(candidati: string[], accessToken: string, nostraApp: string): Promise<string | null> {
+async function wabaSenzaAltreApp(candidati: string[], accessToken: string, nostraApp: string, fetcher: typeof fetch = fetch): Promise<string | null> {
   const liberi: string[] = [];
   for (const waba of candidati) {
     try {
-      const res = await fetch(
+      const res = await fetcher(
         `https://graph.facebook.com/v21.0/${waba}/subscribed_apps?${new URLSearchParams({ access_token: accessToken })}`,
       );
       const dati = await res.json().catch(() => ({}));
@@ -573,7 +581,8 @@ async function wabaSenzaAltreApp(candidati: string[], accessToken: string, nostr
         Array.isArray(dati?.data) ? dati.data : [];
       const altre = app.filter((a) => String(a.whatsapp_business_api_data?.id ?? a.id ?? "") !== nostraApp);
       if (altre.length === 0) liberi.push(waba);
-    } catch {
+    } catch (error) {
+      if (error instanceof WhatsAppPermissionError || getErrorStatus(error) === 403) throw error;
       // Un account che non si riesce a leggere non si sceglie a caso.
     }
   }
@@ -589,11 +598,12 @@ async function wabaSenzaAltreApp(candidati: string[], accessToken: string, nostr
 async function registerCloudApiNumber(
   phoneNumberId: string,
   accessToken: string,
+  fetcher: typeof fetch = fetch,
 ): Promise<{ registered: boolean; pin: string | null; note: string }> {
   // PIN 2FA a 6 cifre nel range 100000–999999 (nessuno zero iniziale perso).
   const pin = String(Math.floor(100000 + Math.random() * 900000));
   try {
-    const res = await fetch(
+    const res = await fetcher(
       `https://graph.facebook.com/v21.0/${phoneNumberId}/register`,
       {
         method: "POST",
@@ -617,6 +627,7 @@ async function registerCloudApiNumber(
     // 2FA preesistente con PIN diverso o altro errore non auto-risolvibile.
     return { registered: false, pin: null, note: msg || `register_failed_${res.status}` };
   } catch (e) {
+    if (e instanceof WhatsAppPermissionError || getErrorStatus(e) === 403) throw e;
     return { registered: false, pin: null, note: (e as Error)?.message ?? "exception" };
   }
 }

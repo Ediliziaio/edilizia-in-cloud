@@ -47,6 +47,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
+import { useReputazioneAuthorization } from "@/hooks/useReputazioneAuthorization";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { testoTecnico } from "@/lib/userErrorMessage";
@@ -552,6 +553,14 @@ function loadLocalState(key: string, fallback: ReputationLocalState): Reputation
 export default function ReputationManager() {
   const tr = useT();
   const { effectiveCompany, profile, user } = useAuth();
+  // I «nega» della Reputazione (20300131023900): la pagina li rispetta prima di
+  // salvare, perché qui un salvataggio rifiutato resterebbe nello stato locale.
+  const azioni = useReputazioneAuthorization();
+  const nonConsentito = (consentito: boolean) => {
+    if (consentito) return false;
+    toast.error(tr("Questa operazione sulla reputazione non ti è consentita."));
+    return true;
+  };
   const companyId = effectiveCompany?.id ?? "local";
   const isDemoCompany = isDemoCompanyId(companyId);
   const companyName = effectiveCompany?.name ?? "Demo Azienda";
@@ -797,6 +806,7 @@ export default function ReputationManager() {
     if (!hasDatabaseCompany) return;
 
     const ensurePublicLink = async () => {
+      if (!azioni.gestisci) return;
       try {
         const { error } = await reputationTable("reputation_public_links").upsert(
           {
@@ -817,7 +827,7 @@ export default function ReputationManager() {
     };
 
     void ensurePublicLink();
-  }, [companyId, hasDatabaseCompany, publicReviewSlug]);
+  }, [azioni.gestisci, companyId, hasDatabaseCompany, publicReviewSlug]);
 
   useEffect(() => {
     setMessageTemplate((previous) => {
@@ -1000,6 +1010,7 @@ export default function ReputationManager() {
   };
 
   const updateAutomation = (patch: Partial<AutomationState>, detail: string) => {
+    if (nonConsentito(azioni.gestisci)) return;
     setAutomation((prev) => {
       const next = { ...prev, ...patch };
       void saveAutomationToDatabase(next);
@@ -1014,7 +1025,7 @@ export default function ReputationManager() {
   };
 
   const createCampaign = () => {
-    if (isCreating) return;
+    if (isCreating || nonConsentito(azioni.gestisci)) return;
     const trimmedName = requestName.trim();
     if (!trimmedName) {
       toast.error(tr("Inserisci un nome per la richiesta recensioni."));
@@ -1077,6 +1088,7 @@ export default function ReputationManager() {
   };
 
   const startCampaign = (campaignId: string) => {
+    if (nonConsentito(azioni.gestisci)) return;
     const currentCampaign = campaigns.find((campaign) => campaign.id === campaignId);
     const campaignName = currentCampaign?.name ?? "Campagna recensioni";
     const patch = {
@@ -1107,6 +1119,7 @@ export default function ReputationManager() {
   };
 
   const pauseCampaign = (campaignId: string) => {
+    if (nonConsentito(azioni.gestisci)) return;
     const campaignName = campaigns.find((campaign) => campaign.id === campaignId)?.name ?? "Campagna recensioni";
     setCampaigns((prev) =>
       prev.map((campaign) =>
@@ -1129,6 +1142,7 @@ export default function ReputationManager() {
   };
 
   const replyToReview = (review: ReputationReview) => {
+    if (nonConsentito(azioni.pubblica)) return;
     setReviews((prev) =>
       prev.map((item) =>
         item.id === review.id
@@ -1199,6 +1213,7 @@ export default function ReputationManager() {
   };
 
   const simulateAutomationTrigger = () => {
+    if (nonConsentito(azioni.gestisci)) return;
     if (!automation.enabled) {
       toast.error(tr("Attiva prima l'automazione."));
       return;
@@ -1278,6 +1293,10 @@ export default function ReputationManager() {
       color: "text-violet-700",
     },
   ];
+
+  if (!azioni.loading && !azioni.read) {
+    return <Alert><AlertTitle>{tr("Reputazione")}</AlertTitle><AlertDescription>{tr("La consultazione della reputazione non ti è consentita.")}</AlertDescription></Alert>;
+  }
 
   return (
     <PaginaAzienda titolo={tr("Reputazione")} icona={Star}

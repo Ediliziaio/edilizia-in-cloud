@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { Button } from "@/components/ui/button";
@@ -1407,7 +1408,8 @@ export function CustomFieldsConfig() {
   // I campi li cambia chi ha «Personalizzazione» in modifica: è la stessa regola
   // del database (policy «Permesso personalizzazione»).
   const permissions = usePermissions();
-  const puoModificare = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditSettingsCustomization;
+  const personalizzazione = usePersonalizzazioneAuthorization();
+  const puoModificare = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditSettingsCustomization && personalizzazione.campi;
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
 

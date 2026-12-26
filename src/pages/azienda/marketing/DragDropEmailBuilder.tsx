@@ -1,15 +1,25 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { CampaignChanged, CampaignConflict, saveEditorRevision } from "@/components/email-marketing/CampaignConflict";
 import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEmailMarketingBase } from "@/components/email-marketing/useEmailMarketingBase";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent, DragOverlay,
+  type DragStartEvent, PointerSensor, useSensor, useSensors,
+} from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { BuilderBlock, createBlock, type BlockType, type ColumnLayout } from "@/components/email-builder/builderTypes";
+import {
+  type BlockType,
+  BuilderBlock,
+  type ColumnLayout, createBlock,
+} from "@/components/email-builder/builderTypes";
 import { generateEmailHtml } from "@/components/email-builder/builderHtmlGenerator";
 import { BuilderSidebar } from "@/components/email-builder/BuilderSidebar";
 import { BuilderCanvas } from "@/components/email-builder/BuilderCanvas";
@@ -19,7 +29,16 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Eye, Send, Pencil, Check, Monitor, Tablet, Smartphone, Loader2, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft,
+  Check, Eye,
+  Loader2,
+  Monitor, Pencil,
+  Redo2,
+  Save,
+  Send,
+  Smartphone, Tablet,
+  Undo2,
+} from "lucide-react";
 import type { Json } from "@/integrations/supabase/types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,15 +51,16 @@ const PREVIEW_WIDTHS = {
 const MAX_HISTORY = 50;
 
 export default function DragDropEmailBuilder() {
+  const access = useMarketingEmailAccess();
   const { id } = useParams();
   const { effectiveCompany: company } = useAuth();
   const t = useT();
   const navigate = useNavigate();
   const emailBase = useEmailMarketingBase();
   const { data: campaign, isLoading } = useQuery({
-    queryKey: [...queryKeys.campaignEditor.builder(id), company?.id],
+    queryKey: [...queryKeys.campaignEditor.builder(id), company?.id, access.key],
     refetchOnWindowFocus: false,
-    enabled: !!id && !!company?.id,
+    enabled: !!id && !!company?.id && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_campaigns")
@@ -53,7 +73,8 @@ export default function DragDropEmailBuilder() {
     },
   });
 
-  if (isLoading) {
+  if (!access.loading && !access.list) return <p>{t("Accesso negato")}</p>;
+  if (isLoading || access.loading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -70,12 +91,13 @@ export default function DragDropEmailBuilder() {
     );
   }
 
-  return <EditorSession key={[company?.id, id].join(":")} initialName={campaign.name} initialVersion={campaign.updated_at}
+  return <EditorSession key={[company?.id, id, access.edit].join(":")} initialName={campaign.name} initialVersion={campaign.updated_at}
     initialBlocks={Array.isArray(campaign.json_content) ? campaign.json_content as unknown as BuilderBlock[] : []} />;
 }
 
 function EditorSession({initialName, initialVersion, initialBlocks}: {initialName:string; initialVersion:string | null; initialBlocks:BuilderBlock[]}) {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const emailBase = useEmailMarketingBase();
@@ -124,6 +146,7 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
   const saveMut = useMutation({
     scope: { id: ["email-save", company?.id, id].join(":") },
     mutationFn: async (payload: { name?: string; html_content?: string; json_content?: Json }) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       await saveEditorRevision(company.id, id!, version, payload);
     },
@@ -151,6 +174,7 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
 
   const triggerAutoSave = useCallback((newBlocks: BuilderBlock[], newName?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    if (!access.edit) return;
     revision.current++;
     setAutoSaveStatus("unsaved");
     if (conflict !== null) {
@@ -166,7 +190,7 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
         name: newName ?? name,
       });
     }, 2000);
-  }, [name, persist, conflict]);
+  }, [name, persist, conflict, access.edit]);
 
   const handleManualSave = (next?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
@@ -451,11 +475,11 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
 
         <div className="flex items-center gap-2">
           <div className="flex items-center border rounded-md">
-            {([
+            {[
               { mode: "desktop" as const, icon: Monitor },
               { mode: "tablet" as const, icon: Tablet },
               { mode: "mobile" as const, icon: Smartphone },
-            ]).map(({ mode, icon: Icon }) => (
+            ].map(({ mode, icon: Icon }) => (
               <Button
                 key={mode}
                 variant={previewMode === mode ? "scelta" : "ghost"}
@@ -484,10 +508,10 @@ function EditorSession({initialName, initialVersion, initialBlocks}: {initialNam
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={saveMut.isPending}>
+          <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={!access.edit || saveMut.isPending}>
             <Save className="h-4 w-4 mr-1" /> {t("Salva")}
           </Button>
-          <Button size="sm" disabled={saveMut.isPending} onClick={() => handleManualSave(`${emailBase}/campagna/${id}/impostazioni`)}>
+          <Button size="sm" disabled={!access.send || saveMut.isPending} onClick={() => access.edit ? handleManualSave(`${emailBase}/campagna/${id}/impostazioni`) : navigate(`${emailBase}/campagna/${id}/impostazioni`)}>
             <Send className="h-4 w-4 mr-1" /> {t("Invia")}
           </Button>
         </div>

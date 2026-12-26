@@ -37,6 +37,7 @@ import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDateIt } from "@/lib/formatters";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
@@ -194,6 +195,9 @@ function ScopedFeed({
   const tr = useT();
   const telefono = useIsMobile();
   const perms = usePermissions();
+  // 20300131025800: associare (riconciliazione .1, senza cascata) e la voce di cassa (tesoreria .4).
+  const puoAssociare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_reconcile_bank_transactions.1", false);
+  const puoClassificare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_view_tesoreria.4");
   const { user } = useAuth();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -625,7 +629,7 @@ function ScopedFeed({
             revisione={m.links.revision}
             voce={vociPagina.data?.[m.id]}
             testoVecchio={m.category}
-            puoModificare={perms.canReconcileBankTransactions && m.status === "booked"}
+            puoModificare={puoClassificare && m.status === "booked"}
             compatta
           />
         );
@@ -662,7 +666,7 @@ function ScopedFeed({
             {m.links.financial.length > 1 &&
               ` +${m.links.financial.length - 1}`}
           </button>
-        ) : perms.canReconcileBankTransactions ? (
+        ) : puoAssociare ? (
           <button
             className="text-primary hover:underline"
             onClick={() => openMovement(m.id, "documents")}
@@ -698,7 +702,7 @@ function ScopedFeed({
             className="text-primary hover:underline"
             onClick={() => openMovement(m.id, "contexts")}
           >
-            {perms.canReconcileBankTransactions ? tr("Collega") : "—"}
+            {puoAssociare ? tr("Collega") : "—"}
           </button>
         );
       }

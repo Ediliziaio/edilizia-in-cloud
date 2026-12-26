@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { fatturataPerIntero, pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
 import { quotaBonificoParlante } from "@/lib/orders/bonusFiscali";
@@ -68,7 +69,16 @@ import { differenceInDays, parseISO, isBefore, startOfDay, format } from "date-f
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
+import { consultazioneNegata, contoCommessaCompleto } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
+import { OrderAuthorizedMoney } from "@/components/orders/OrderAuthorizedMoney";
+import { orderStatusAction } from "@/lib/authorization/orderAccess";
+import { changeAuthorizedOrderStatus, saveAuthorizedOrder } from "@/lib/authorization/orders";
+import {OrderCustomerChange} from '@/components/orders/OrderCustomerChange';
+import {useCompanyCustomers} from '@/hooks/useCompanyCustomers';
+import {withMinimumOrderCustomer} from '@/lib/orders/minimumCustomerContext';
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -457,7 +467,12 @@ function OrderDetailInner() {
   const navigate = useNavigate();
   const t = useT();
   const { user, effectiveCompany, role } = useAuth();
-  const permissions = usePermissions();
+  const nativePermissions = usePermissions();
+  const moneyAccess = useOrderMoneyAuthorization();
+  const permissions = moneyAccess.scoped ? { ...nativePermissions, canViewOrderAmounts: nativePermissions.canViewOrderAmounts && moneyAccess.full } : nativePermissions;
+  const orderAccess = useOrderAuthorization();
+  const { spenta } = useSezioniSpente();
+
   // Solo la selezione della scheda corrente, anche quando il conto viene rimontato
   // durante la verifica delle fonti. Nessun importo o bozza oltre la vita della pagina.
   const aperturaConto = useMemo(() => ({
@@ -475,6 +490,9 @@ function OrderDetailInner() {
   // nella memoria sotto le chiavi dei componenti (vedi lib/orders/schedaCommessa).
   // Finché non arriva, le letture della pagina aspettano; se non riesce, ognuna
   // legge da sola come prima.
+  // Le schede miste includono il costo della manodopera anche per chi entra da Margini.
+  const costiNegati = consultazioneNegata(permissions, "can_view_costs.2");
+  const riepilogoNegato = costiNegati || consultazioneNegata(permissions, "can_view_costs.3");
   const conEconomia = permissions.canViewMargins;
   const conTicket = permissions.canViewTickets;
   const schedaAbilitata = !!id && !!user && !!companyId && !permissions.isLoading;
@@ -559,7 +577,7 @@ function OrderDetailInner() {
   }>({ open: false, targetStatusId: null, targetStatusName: "" });
 
   // Fetch order details
-  const { data: order, isLoading: orderLoading } = useQuery({
+  const { data: storedOrder, isLoading: orderLoading } = useQuery({
     queryKey: [...queryKeys.orders.detail(id), effectiveCompany?.id, user?.id],
     queryFn: async ({ signal }) => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
@@ -578,6 +596,14 @@ function OrderDetailInner() {
     staleTime: 120_000,
     gcTime: 10 * 60 * 1000,
   });
+
+  // The minimum customer right does not open the CRM profile. Reuse its
+  // minimum picker for the CURRENT link when that embed is unavailable.
+  // Inherited sessions make no additional request. Do not send to an old
+  // quote snapshot after a customer change.
+  const needsMinimumCustomer=orderAccess.scoped && !!storedOrder?.customer_id && !storedOrder?.customer;
+  const minimumCustomers=useCompanyCustomers(effectiveCompany?.id,needsMinimumCustomer);
+  const order=useMemo(()=>withMinimumOrderCustomer(storedOrder,needsMinimumCustomer,minimumCustomers.data),[storedOrder,needsMinimumCustomer,minimumCustomers.data]);
 
   // I crediti delle commesse a misura: sulle altre il conto viene dalle rate, e questa lettura non serviva a niente.
   const importiFinanziari=useQuery({queryKey:['commessa-importi-finanziari',companyId,id],enabled:!!companyId && !!id && permissions.canViewOrderAmounts && order?.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura',
@@ -956,6 +982,11 @@ function OrderDetailInner() {
   // Update status mutation
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatusId: string) => {
+      if (!orderAccess[orderStatusAction(statuses,order??{},newStatusId)]) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (orderAccess.scoped) {
+        await changeAuthorizedOrderStatus({ companyId: effectiveCompany!.id, orderId: id!, statusId: newStatusId, version: order?.version });
+        return;
+      }
       const { error } = await supabase.rpc("change_order_status", {
         p_order_id: id!,
         p_new_status_id: newStatusId,
@@ -978,6 +1009,12 @@ function OrderDetailInner() {
   // Update notes mutation
   const updateNotesMutation = useMutation({
     mutationFn: async (notes: string) => {
+      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (orderAccess.scoped) {
+        await saveAuthorizedOrder({ companyId: effectiveCompany!.id, orderId: id!, version: order?.version,
+          patch: { internal_notes: notes || null } });
+        return;
+      }
       const { error } = await supabase
         .from("orders")
         .update({ internal_notes: notes || null })
@@ -998,10 +1035,10 @@ function OrderDetailInner() {
     mutationFn: (scollega: boolean = false) => {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error(t("Nessuna azienda selezionata."));
-      if (!permissions.isAdmin && !permissions.canDeleteOrders) {
+      if (!orderAccess.trash) {
         throw new Error(t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."));
       }
-      return deleteOrderCascading(id!, companyId, scollega);
+      return deleteOrderCascading(id!, companyId, scollega, orderAccess.scoped);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
@@ -1364,7 +1401,7 @@ function OrderDetailInner() {
     ]);
     // Conto per voce, fasi e pagamenti con gli stessi calcoli di Economia: solo a chi vede i costi.
     // Se non si legge il PDF esce lo stesso, senza quelle sezioni.
-    const dossier = permissions.canViewCosts && !perCliente
+    const dossier = !riepilogoNegato && permissions.canViewCosts && !perCliente
       ? await Promise.all([import("@/lib/orders/dossierEconomico"), import("@/lib/orders/contoEconomicoCommessa"),
         // Gli ordini nella loro voce, come nella scheda Economia: lo stesso conto in ogni documento.
         import("@/hooks/useImpegniAcquisti").then((m) => m.leggiImpegniAcquisti(effectiveCompany!.id, id!))])
@@ -1648,14 +1685,15 @@ function OrderDetailInner() {
     <OrderStatusWorkflow
               key={id}
               orderId={id!}
-              canEdit={permissions.canEditOrders && !!effectiveCompany?.id}
+              canEdit={(orderAccess.edit || orderAccess.archive) && !!effectiveCompany?.id}
+              canChangeStatus={(target)=>orderAccess[orderStatusAction(statuses,order,target)]}
               workProgress={!phaseProgressLoading && !phaseProgressError ? phaseProgress : undefined}
               statuses={statuses}
               pipelineName={nomePipelineCommessa}
               pipelinePhase={fasePipelineCommessa}
               currentStatusId={order.current_status_id}
               statusHistory={statusHistory}
-              onStatusChange={permissions.canEditOrders ? handleStatusChange : undefined}
+              onStatusChange={orderAccess.edit || orderAccess.archive ? handleStatusChange : undefined}
               ultimoAutore={ultimoAutoreStato}
               formatoData={formatDateTime}
               inFascia={!isMobile}
@@ -1725,12 +1763,12 @@ function OrderDetailInner() {
       onOpenNotes={() => setNotesOpen(true)}
       anticipa={{ files: () => inAnticipo("documenti"), notes: finestraNote.prepara, invoice: documentiBloccati ? undefined : finestraFattura.prepara }}
       onOpenFirma={() => setFirmaOpen(true)}
-      onModifica={permissions.canEditOrders && !operationalIntervention ? modificaCommessa : undefined}
+      onModifica={orderAccess.edit && !operationalIntervention ? modificaCommessa : undefined}
       onOpenRegistro={() => navigate(`/azienda/ordini/${id}/diario`)}
       onScaricaPdf={interna ? undefined : handleDownloadPDF}
       scaricaPdfBusy={pdfPreparing || isGeneratingPDF}
-      onDuplica={permissions.canEditOrders && !operationalIntervention && !interna ? () => setDuplicateDialogOpen(true) : undefined}
-      onElimina={permissions.isAdmin || permissions.canDeleteOrders ? () => setDeleteConfirmOpen(true) : undefined}
+      onDuplica={orderAccess.create && !operationalIntervention && !interna ? () => setDuplicateDialogOpen(true) : undefined}
+      onElimina={orderAccess.trash ? () => setDeleteConfirmOpen(true) : undefined}
       onCreateInvoice={permissions.canViewBilling && !interna ? () => {
         if (isNativeBilling && !permissions.solaLettura) setCreaFatturaOpen(true);
         else if (!permissions.solaLettura) setFatturazioneSpenta(true);
@@ -1773,8 +1811,8 @@ function OrderDetailInner() {
   // 18/12/2026: bolle, ordini e documenti citati nel conto si aprono in un pop-up sopra, non portano fuori
   // (dal pop-up del conto un clic su «ODA-…» chiudeva conto, voce e fattura insieme).
   const contoEconomico = <DocumentiInPopup orderId={id!}><OrderEconomicsSummary {...contoProps} /></DocumentiInPopup>;
-  const puoAprireConto = incassiAffidabili && permissions.canViewMargins && permissions.canViewCosts &&
-    permissions.canViewOrderAmounts && contractLink.data?.workflow_kind !== "contratto" &&
+  const contoVisibile = incassiAffidabili && contoCommessaCompleto(permissions) && contractLink.data?.workflow_kind !== "contratto";
+  const puoAprireConto = contoVisibile &&
     visteEconomiche.some(v => v.value === "margini") && !inAppalto && !operationalIntervention && !interna;
   const mostraConto = puoAprireConto && contoAperto === id;
   const nomeCliente = order.customer
@@ -1788,6 +1826,8 @@ function OrderDetailInner() {
     <div id="order-detail-overview" className="commessa-workspace min-h-screen scroll-mt-4">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
+      {moneyAccess.scoped && (!nativePermissions.canViewOrderAmounts || !moneyAccess.full) && companyId &&
+        <OrderAuthorizedMoney orderId={id!} companyId={companyId} access={moneyAccess} />}
       {interna && modificaInterna && permissions.canEditOrders && !permissions.solaLettura && !(permissions.canViewCosts && budgetInterna.isPending) && (
         <CommessaInternaDialog onClose={() => apriModificaInterna(false)}
           commessa={{ id: id!, nome: order.description, budget: budgetInterna.isError ? undefined : budgetInterna.data ?? null, indirizzo: order.work_address || order.indirizzo_lavori || "" }} />
@@ -1807,7 +1847,7 @@ function OrderDetailInner() {
         referente={referente}
         orderType={order.order_type}
         onModifica={modificaCommessa}
-        canEdit={permissions.canEditOrders && !operationalIntervention}
+        canEdit={orderAccess.edit && !operationalIntervention}
         azioniTelefono={isMobile ? azioniRapide : undefined}
         onNuovaAttivita={permissions.canViewOrders ? () => setTaskDialogOpen(true) : undefined}
         // Tutto in alto a destra, accanto a «Modifica» (23/12/2026): prima erano due righe intere sotto la testata.
@@ -1853,7 +1893,7 @@ function OrderDetailInner() {
             tettoImporto={order.tetto_importo ?? null}
             committenteId={order.customer_id ?? null}
             canViewAmounts={permissions.canViewOrderAmounts}
-            canViewMargins={permissions.canViewMargins}
+            canViewMargins={!costiNegati && permissions.canViewMargins}
             caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
             onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
             suUnaRiga={isMobile || activeTab !== "panoramica"}
@@ -1892,7 +1932,7 @@ function OrderDetailInner() {
                   financingCost={order.payment_type === 'financing' ? order.financing_cost ?? 0 : 0}
           varianti={variantiDatate}
           canViewAmounts={permissions.canViewOrderAmounts}
-          canViewMargins={permissions.canViewMargins && contractLink.data?.workflow_kind !== "contratto"}
+          canViewMargins={!riepilogoNegato && permissions.canViewMargins && contractLink.data?.workflow_kind !== "contratto"}
           canViewCosts={permissions.canViewCosts}
           onOpenStatement={puoAprireConto ? () => setContoAperto(id!) : undefined}
           onOpenEconomics={() => navigateTo({ tab: "finanza", section: "section-conto-economico" })}
@@ -2037,7 +2077,13 @@ function OrderDetailInner() {
                   <h2 id="dati-commessa" className="riquadro-commessa-titolo flex items-center"><FileText className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Dati della commessa")}</h2>
                 </div>
                 <div className="divide-y">
+              {needsMinimumCustomer && minimumCustomers.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento clienti…")}</p>}
+              {needsMinimumCustomer && minimumCustomers.isError && <p role="alert" className="text-sm text-destructive">{t("Clienti non caricati.")} <Button variant="link" onClick={()=>void minimumCustomers.refetch()}>{t("Riprova")}</Button></p>}
                   {!interna && <OrdineCliente
+                puoAprireAnagrafica={permissions.canViewCustomers}
+                action={!inAppalto && effectiveCompany?.id ? <OrderCustomerChange companyId={effectiveCompany.id} orderId={order.id}
+                  version={order.version} customerId={order.customer_id} canEdit={orderAccess.customer}
+                  onSaved={()=>{void queryClient.invalidateQueries({queryKey:queryKeys.orders.detail(id)});void queryClient.invalidateQueries({queryKey:queryKeys.orders.all})}}/> : undefined}
                     customer={order.customer}
                     clienteCollegato={!!order.customer_id}
                     modificaClienteUrl={!inAppalto && !operationalIntervention && permissions.canEditOrders && !permissions.solaLettura ? `/azienda/ordini/${id}/modifica` : undefined}
@@ -2233,7 +2279,7 @@ function OrderDetailInner() {
               {avvisoQuoteFatture}
               {!fattureSoloNative && !fattureCommessaQuery.isPending && !pianoRateVerifica.isPending && permissions.canViewCosts && <p className="text-sm text-muted-foreground">{t("«Chi finanzia il cantiere», trattenute e provvigioni tornano visibili quando il controllo qui sopra è a posto.")}</p>}
             </>}
-            {activeEconomiaView === "margini" && !mostraConto && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
+            {activeEconomiaView === "margini" && !mostraConto && contoVisibile && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-2xl border bg-card p-4 text-sm">{t("Conto economico non disponibile. Ricarica la pagina per riprovare.")}</p>}>
                 {contoEconomico}
               </ErrorBoundary>
@@ -2365,7 +2411,7 @@ function OrderDetailInner() {
 
             {/* Margini e costi (01/11/2026): dopo il conto economico, le provvigioni dei venditori (sono un
                 costo). Stavano in fondo agli incassi, dove nessuno le trovava. */}
-            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && (
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && !spenta("provvigioni") && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-2xl border bg-card p-4 text-sm">{t("Provvigioni non disponibili. Ricarica la pagina per riprovare.")}</p>}>
                 <div id="section-provvigioni" className="scroll-mt-24">
                   <OrderCommissions orderId={id!} totalAmount={agreedAmount} collectedAmount={collectedAmount} readOnly={permissions.solaLettura} />
@@ -2375,7 +2421,7 @@ function OrderDetailInner() {
             {/* Errori e perdite: il riquadro parla dell'azienda (ultimi 12 mesi)
                 e si registra al computer. */}
             {/* Le perdite sono importi di costo: solo a chi può vedere costi o margini. */}
-            {activeEconomiaView === "margini" && (permissions.canViewCosts || permissions.canViewMargins) && !isMobile && <div>
+            {activeEconomiaView === "margini" && !costiNegati && (permissions.canViewCosts || permissions.canViewMargins) && !isMobile && <div>
               <OrderErrors orderId={id!} />
             </div>}
             {activeEconomiaView === "margini" && !(permissions.canViewCosts || permissions.canViewMargins) && <p className="rounded-lg border bg-white p-4 text-sm text-slate-600">{t("Il tuo ruolo non permette di consultare costi e margini. Puoi aprire le altre viste consentite.")}</p>}
@@ -2536,7 +2582,11 @@ function OrderDetailInner() {
               orderId={id!}
               companyId={effectiveCompany.id}
               initialAssignedTo={order.assigned_to}
-              canEdit={permissions.canEditOrders}
+              canEdit={orderAccess.assign}
+              saveAssignment={orderAccess.scoped ? async (assignedTo) => {
+                await saveAuthorizedOrder({ companyId: effectiveCompany.id, orderId: id!, version: order.version,
+                  patch: { assigned_to: assignedTo } });
+              } : undefined}
               asCard={false}
             />
           </DialogContent>

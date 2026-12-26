@@ -33,6 +33,8 @@ import { queryKeys } from "@/lib/queryKeys";
 import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { OrdinaMerceDialog } from "@/components/tickets/OrdinaMerceDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_FILES = 5;
@@ -93,6 +95,9 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
 
   const rawTipo = initial?.tipo ?? "supporto";
   const [tipo, setTipo] = useState<string>(["intervento", "emergenza", "supporto"].includes(rawTipo) ? rawTipo : "supporto");
+  // Creare un ticket è «aprire»; se è un intervento serve anche «programmare» (20300131022500).
+  const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
   const [indirizzoIntervento, setIndirizzoIntervento] = useState("");
   const [dataInterventoPrevista, setDataInterventoPrevista] = useState("");
   const [durataOre, setDurataOre] = useState("");
@@ -287,7 +292,8 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
     },
   });
 
-  const canSubmit = customerId && subject.trim();
+  const canSubmit = customerId && subject.trim() && azioniTicket.apri
+    && (!["intervento", "emergenza"].includes(tipo) || azioniIntervento.programma);
   const submitLabel = createMutation.isPending
     ? undefined
     : createdTicketId && pendingFiles.length > 0 ? tr("Riprova mancanti")
@@ -353,8 +359,8 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
             <SelectTrigger id={`${fieldId}-tipo`}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="supporto">{tr("Supporto")}</SelectItem>
-              <SelectItem value="intervento">{tr("Intervento tecnico")}</SelectItem>
-              <SelectItem value="emergenza">{tr("Emergenza")}</SelectItem>
+              <SelectItem value="intervento" disabled={!azioniIntervento.programma}>{tr("Intervento tecnico")}</SelectItem>
+              <SelectItem value="emergenza" disabled={!azioniIntervento.programma}>{tr("Emergenza")}</SelectItem>
             </SelectContent>
           </Select>
         </div>

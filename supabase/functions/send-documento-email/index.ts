@@ -1,3 +1,4 @@
+import { assertEmailDocumentAction, emailAuthorizationResponse, emailAuthorizationResultResponse, EmailActionDenied } from "../_shared/authorizationEmail.ts";
 import { recuperaOriginaleSdi } from "../_shared/recuperaOriginaleSdi.ts";
 import { indisponibile } from "../_shared/originaleSdi.ts";
 // 30/11/2026: l'email del documento porta finalmente il documento. Fino a oggi partiva
@@ -62,6 +63,16 @@ Deno.serve(async (req) => {
     if (!(await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda")))) {
       return json({ error: "Per spedire un documento serve il permesso «Fatturazione»." }, 403);
     }
+
+    const authorizeDocumentSend = async () => {
+      try { await verifyCompanyAccess(supabase, user.id, doc.company_id); }
+      catch { throw new EmailActionDenied(); }
+      if (!(await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda")))) throw new EmailActionDenied();
+      await assertEmailDocumentAction(supabase, doc.company_id, user.id, "fiscal", doc.id, "email_documenti.1", async () => true);
+      await assertEmailDocumentAction(supabase, doc.company_id, user.id, "fiscal", doc.id, "email_documenti.2", async () => true);
+    };
+    try { await authorizeDocumentSend(); }
+    catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
 
     // Fetch company profile
     // Dalla scheda azienda i due colori: li usa temaFattura se la fattura non ha un colore suo.
@@ -155,7 +166,10 @@ Deno.serve(async (req) => {
     });
 
     // Send via unified pipeline (quota-aware + auto-logged).
+    try { await authorizeDocumentSend(); }
+    catch (error) { await registraEsito({ stato: "rifiutato", error: error instanceof Error ? error.message : "Operazione email non autorizzata" }); return emailAuthorizationResponse(error, getCorsHeaders(req)); }
     let result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
       companyId:    doc.company_id,
       stream:       "transactional",
       to:           [to_email],
@@ -169,7 +183,10 @@ Deno.serve(async (req) => {
     });
 
     if (!result.ok && String((result.body as any)?.error ?? "").toLowerCase().includes("no provider configured")) {
+      try { await authorizeDocumentSend(); }
+      catch (error) { await registraEsito({ stato: "rifiutato", error: error instanceof Error ? error.message : "Operazione email non autorizzata" }); return emailAuthorizationResponse(error, getCorsHeaders(req)); }
       result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
         companyId:    doc.company_id,
         stream:       "marketing",
         to:           [to_email],
@@ -183,6 +200,11 @@ Deno.serve(async (req) => {
       });
     }
 
+    const permissionResponse = emailAuthorizationResultResponse(result, getCorsHeaders(req));
+    if (permissionResponse) {
+      await registraEsito({stato:"rifiutato",error:"Operazione email non autorizzata o permessi non verificabili"});
+      return permissionResponse;
+    }
     if (!result.ok) {
       console.error("Email send failed:", result);
       if (!rifiutoEmailCerto(result)) {

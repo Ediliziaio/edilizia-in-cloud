@@ -25,7 +25,7 @@ async function segnaConvertito(proformaId: string, noteEsistenti: string | null)
  * - Creates a new fattura with same data
  * - Marks original as 'annullata' with a reference note
  */
-export async function convertiProformaInFattura(proformaId: string): Promise<DocumentoFiscale> {
+export async function convertiProformaInFattura(proformaId: string,scoped=false): Promise<DocumentoFiscale> {
   // Load original
   const { data: orig, error: fetchErr } = await supabase
     .from("documenti_fiscali" as never)
@@ -165,7 +165,7 @@ export async function convertiProformaInFattura(proformaId: string): Promise<Doc
     // Serie
     serie: doc.serie,
   };
-  const { data: creato, error: createErr } = await supabase.rpc("documento_crea" as never, {
+  const { data: creato, error: createErr } = scoped?await supabase.rpc("authorization_billing_convert" as never,{c:companyId,source:proformaId,data:dati} as never) as {data:{id?:string}|null;error:{message?:string}|null}:await supabase.rpc("documento_crea" as never, {
     p_company_id: companyId,
     p_dati: dati,
   } as never) as { data: { id?: string } | null; error: { message?: string } | null };
@@ -179,7 +179,7 @@ export async function convertiProformaInFattura(proformaId: string): Promise<Doc
     .single();
   if (readErr) throw readErr;
 
-  await segnaConvertito(proformaId, doc.note_interne as string | null);
+  if(!scoped)await segnaConvertito(proformaId, doc.note_interne as string | null);
 
   return newDoc as unknown as DocumentoFiscale;
 }

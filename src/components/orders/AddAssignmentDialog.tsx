@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
+import { consultazioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAssignmentHourlyCost } from "@/hooks/useAssignmentHourlyCost";
 import { useAssignmentCompanies } from "@/hooks/useAssignmentCompanies";
@@ -96,13 +98,15 @@ export function AddAssignmentDialog({
   onAdd,
 }: AddAssignmentDialogProps) {
   const tr = useT();
-  const { canViewCosts, canViewMargins, canEditOrders, canEditOperai, canViewPersone, canViewEmployees, canManagePurchasing, solaLettura } = usePermissions();
+  const permessi = usePermissions();
+  const { canViewCosts: costiGenerali, canViewMargins, canEditOrders, canEditOperai, canViewPersone, canManagePurchasing, solaLettura } = permessi;
+  const canViewEmployees = dipendentiCosti(permessi, "tariffe");
   const puoPersona = !!canEditOrders && !solaLettura;
   // La ditta su una fase la scrive chi ha anche «Costi» (regola del database su
   // order_external_teams): senza, il pulsante si vedeva e il salvataggio veniva rifiutato.
-  const puoDitta = puoPersona && !!canViewCosts;
+  const puoDitta = puoPersona && !!costiGenerali;
   // Note e costo previsto della persona: «Costi e Personale», come nel database.
-  const vedePersonale = (!!canViewCosts || !!canManagePurchasing) && (!!canViewEmployees || !!canViewPersone);
+  const vedePersonale = !consultazioneNegata(permessi, 'can_view_costs.3') && !consultazioneNegata(permessi, 'can_view_costs.2') && (!!costiGenerali || !!canManagePurchasing) && (!!canViewEmployees || !!canViewPersone);
   const puoSquadra = (!!canEditOrders || !!canEditOperai) && !solaLettura;
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -115,6 +119,7 @@ export function AddAssignmentDialog({
   const contextChanged = context.current.companyId !== companyId || context.current.orderId !== orderId;
   const tipoIniziale = soloDitta ? "esterno" : puoPersona ? "interno" : "squadra";
   const [tipo, setTipo] = useState<ExecutorType | "squadra">(tipoIniziale);
+  const canViewCosts = costiGenerali && (tipo === "esterno" || !consultazioneNegata(permessi, "can_view_costs.3"));
   const [executorId, setExecutorId] = useState<string>("");
   const [cercaDitta, setCercaDitta] = useState("");
   const [apriCostoDitta, setApriCostoDitta] = useState(false);

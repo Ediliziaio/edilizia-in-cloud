@@ -42,6 +42,8 @@ const dizionario: Dizionario = {
   "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
   "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
+  "Carica altre fasi": "Cargar más fases",
+  "Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.": "Para probar un escaneo necesitás el permiso para ver el Depósito: la búsqueda muestra artículos y existencias.",
   "Trasferisci proposte nella bozza da completare": "Pasá las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",
@@ -2156,7 +2158,7 @@ const dizionario: Dizionario = {
   "Non hai il permesso di modificare i materiali della commessa.": "No tenés permiso para modificar los materiales del encargo.",
   "I dati compilati sono conservati; ricontrolla il residuo prima di riprovare.": "Los datos introducidos se conservan; volvé a comprobar el resto antes de reintentar.",
   "Carica un computo per preparare noleggi e servizi.": "Subí unas mediciones para preparar alquileres y servicios.",
-  "Le quantità nuove vengono dal computo del lavoro extra. Applicale per aggiornare il fabbisogno; quello già ordinato resta, e se avanza lo vedi come eccedenza.": "Las cantidades nuevas vienen de las mediciones de la variante. Aplicalas para actualizar la necesidad; lo ya pedido se mantiene y, si sobra, lo ves como excedente.",
+  "Le quantità nuove vengono dal computo della variante. Applicale per aggiornare il fabbisogno; quello già ordinato resta, e se avanza lo vedi come eccedenza.": "Las cantidades nuevas vienen de las mediciones de la variante. Aplicalas para actualizar la necesidad; lo ya pedido se mantiene y, si sobra, lo ves como excedente.",
   "La riga è già impegnata: riconcilia prima magazzino, offerta e ordini.": "La fila ya está comprometida: conciliá antes depósito, oferta y pedidos.",
   "La riga ha già un ordine collegato: riconcilialo prima di modificare i dati.": "La fila ya tiene un pedido vinculado: concilialo antes de modificar los datos.",
   "Riporta i materiali della fase in bozza prima di correggerli.": "Devolvé los materiales de la fase a borrador antes de corregirlos.",

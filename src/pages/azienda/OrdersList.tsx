@@ -1,4 +1,6 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
@@ -12,6 +14,7 @@ import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,Alert
 import {currentManagementScope, orderEconomicsRow, summarizeOrderEconomics, orderYear, previousOrderReasons, orderScopeGroupIds, type OrderScopeGroup} from "@/lib/orders/annualScope";
 import {TICKET_STATI_CHIUSI} from "@/types/tickets";
 import {readOrderCustomers, readOrdersPage, readOrdersPreview, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
+import { createAuthorizedOrder } from "@/lib/authorization/orders";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
@@ -31,6 +34,10 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { orderStatusAction } from "@/lib/authorization/orderAccess";
+import { changeAuthorizedOrderStatus } from "@/lib/authorization/orders";
 import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
@@ -171,7 +178,10 @@ const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
 function OrdersListInner() {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
-  const orderPerms = usePermissions();
+  const nativeOrderPerms = usePermissions();
+  const moneyAccess = useOrderMoneyAuthorization();
+  const orderPerms = moneyAccess.scoped ? { ...nativeOrderPerms, canViewOrderAmounts: nativeOrderPerms.canViewOrderAmounts && moneyAccess.full } : nativeOrderPerms;
+  const orderAccess = useOrderAuthorization();
   const { isNative } = useBillingMode();
   const { toast } = useToast();
   const { remainingOrders, currentPlan } = useSubscriptionLimits({ includeUsageCounts: "orders" });
@@ -896,6 +906,13 @@ function OrdersListInner() {
 
   const { mutateAsync: updateOrderStatus } = useMutation({
     mutationFn: async ({ orderId, statusId }: { orderId: string; statusId: string }) => {
+      const current=visibleOrders.find(o=>o.id===orderId);
+      if (!orderAccess[orderStatusAction(statuses,{current_status_id:current?.current_status_id},statusId)]) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (orderAccess.scoped) {
+        if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
+        await changeAuthorizedOrderStatus({ companyId: effectiveCompany.id, orderId, statusId });
+        return;
+      }
       const { error } = await supabase.rpc("change_order_status", {
         p_order_id: orderId,
         p_new_status_id: statusId,
@@ -915,11 +932,11 @@ function OrdersListInner() {
   // Eliminazione commesse: richiede il permesso dedicato "Elimina Ordini"
   // (can_delete_orders) — prima il toggle esisteva nella dialog ma non era
   // applicato da nessuna parte.
-  const canDeleteOrders = orderPerms.isAdmin || orderPerms.canDeleteOrders;
+  const canDeleteOrders = orderAccess.trash;
   const [trashOpen,setTrashOpen]=useState(false);
   // Creare una commessa scrive su orders: la RLS chiede can_edit_orders, che
   // in DB segue la visibilità salvo «Sola lettura». Il bottone legge lo stesso.
-  const canCreateOrders = orderPerms.canEditOrders;
+  const canCreateOrders = orderAccess.create;
   const createOrdersBlockedTitle = orderPerms.solaLettura ? t("Sei in sola lettura") : t("Non hai il permesso di modifica");
 
   const deleteOrderMutation = useMutation({
@@ -927,7 +944,7 @@ function OrdersListInner() {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error(t("Nessuna azienda selezionata."));
       if (!canDeleteOrders) throw new Error(t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."));
-      return deleteOrderCascading(orderId, companyId, scollega);
+      return deleteOrderCascading(orderId, companyId, scollega, orderAccess.scoped);
     },
     onSuccess: () => {
       refreshOrderScope();
@@ -997,7 +1014,7 @@ function OrdersListInner() {
       return;
     }
     const results = await Promise.allSettled(
-      orderIds.map((orderId) => deleteOrderCascading(orderId, companyId, scollega))
+      orderIds.map((orderId) => deleteOrderCascading(orderId, companyId, scollega, orderAccess.scoped))
     );
     const trattenute = scollega ? [] : orderIds.filter((_, i) => {
       const r = results[i];
@@ -1141,7 +1158,7 @@ function OrdersListInner() {
   const visibleOrders = orders;
   // Il costo previsto delle commesse in pagina: «da sostenere» e % sul previsto (Costi variabili),
   // margine previsto (Margine), costi rispetto al lavoro (Avanzamento).
-  const idPrevisto = useMemo(() => [...new Set([...visibleOrders, ...figlieFuoriPagina].map((o) => o.id))].sort(), [visibleOrders, figlieFuoriPagina]);
+  const idPrevisto = [...new Set([...visibleOrders, ...figlieFuoriPagina].map((o) => o.id))].sort();
   const { data: costiPrevisti } = useQuery({
     queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idPrevisto],
     enabled: !!effectiveCompany?.id && idPrevisto.length > 0 && orderPerms.canViewCosts
@@ -1397,6 +1414,7 @@ function OrdersListInner() {
   // Import handler
   const importUserId = user?.id ?? null;
   const handleOrdersImport = useCallback(async (rows: Record<string, string>[]) => {
+    if (!orderAccess.create) throw new Error(t("Non hai il permesso di creare commesse."));
     if (!effectiveCompany?.id) return { success: 0, errors: [t("Azienda non trovata")] };
 
     // Solo i clienti: un'email di un dipendente non può intestare la commessa.
@@ -1437,6 +1455,10 @@ function OrdersListInner() {
         if ("errore" in esito) { errors.push(t("Riga {n}: {errore}", { n: i + 1, errore: esito.errore })); continue; }
 
         // Stessa creazione del modulo Nuova Commessa: stato, storico, rate e autore.
+        const rate=esito.rate.map((r) => ({ position: r.position, label: r.label, type: r.type, amount: r.amount, is_paid: false }));
+        if(orderAccess.scoped) {
+          await createAuthorizedOrder({companyId:effectiveCompany.id,data:esito.ordine,items:[],installments:rate});
+        } else {
         const { error } = await (supabase as unknown as {
           rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
         }).rpc("create_order_atomic", {
@@ -1444,9 +1466,10 @@ function OrdersListInner() {
           p_items: [],
           p_salesperson: null,
           p_user_id: importUserId,
-          p_installments: esito.rate.map((r) => ({ position: r.position, label: r.label, type: r.type, amount: r.amount, is_paid: false })),
+          p_installments: rate,
         });
         if (error) throw error;
+        }
         if (esito.codice) existingCodeSet.add(esito.codice.toLowerCase());
         success++;
       } catch (err) {
@@ -1456,7 +1479,7 @@ function OrdersListInner() {
 
     refreshOrderScope();
     return { success, errors };
-  }, [effectiveCompany, importUserId, refreshOrderScope, t]);
+  }, [effectiveCompany, importUserId, refreshOrderScope, t, orderAccess.create, orderAccess.scoped]);
 
   const hasStatsError = isStatusesError || (isGlobalStatsError && !globalStats);
   const isEconomicStatsLoading = !!effectiveCompany?.id && !hasStatsError && (
@@ -2125,7 +2148,9 @@ function OrdersListInner() {
               orders={allOrdersForPipeline}
               statuses={statuses}
               showAmounts={orderPerms.canViewOrderAmounts}
-              onStatusChange={orderPerms.canEditOrders && !orderPerms.solaLettura ? handleStatusChange : undefined}
+              canEditPipeline={orderAccess.edit}
+              canChangeStatus={(orderId,target)=>orderAccess[orderStatusAction(statuses,{current_status_id:allOrdersForPipeline.find(o=>o.id===orderId)?.current_status_id},target)]}
+              onStatusChange={orderAccess.edit || orderAccess.archive ? handleStatusChange : undefined}
             />
           ) : (
             <div className="space-y-4 max-sm:space-y-0">
@@ -2143,7 +2168,8 @@ function OrdersListInner() {
                 costiPrevisti={costiPrevisti}
                 costsState={scopeMarginsError || errorePerimetro ? "error" : scopeMarginsPending ? "loading" : "ready"}
                 statuses={statuses}
-                onBulkStatusChange={handleBulkStatusChange}
+                onBulkStatusChange={orderAccess.edit || orderAccess.archive ? handleBulkStatusChange : undefined}
+                canChangeStatus={(orderId,target)=>orderAccess[orderStatusAction(statuses,{current_status_id:visibleOrders.find(o=>o.id===orderId)?.current_status_id},target)]}
                 onBulkDelete={canDeleteOrders ? handleBulkDelete : undefined}
                 isBulkUpdating={isBulkUpdating}
                 visibleColumns={new Set([...visibleColumns].filter(isColumnAllowed))}
@@ -2153,7 +2179,7 @@ function OrdersListInner() {
                 supplierMap={supplierMap}
                 mappaGenerali={mappaGenerali}
                 figlieFuoriPagina={figlieFuoriPagina}
-                onRaggruppa={modelliCreabili.length > 0 && orderPerms.canEditOrders ? setDaRaggruppare : undefined}
+                onRaggruppa={modelliCreabili.length > 0 && orderAccess.edit ? setDaRaggruppare : undefined}
               />
               {controlFocus === "all" && totalPages > 1 && (
                 <div className="flex items-center justify-between px-2">
@@ -2244,9 +2270,11 @@ export default function OrdersList() {
   // Le analisi di marginalità hanno una vista a schede anche sul telefono.
   const isMobile = useIsMobile();
   const permissions = usePermissions();
+  const orderAccess = useOrderAuthorization();
+  const { spenta } = useSezioniSpente();
   // Chi ha solo il permesso «Ufficio acquisti» (senza vedere le commesse) entra
   // direttamente negli acquisti: è l'unica scheda che gli serve e che può leggere.
-  const soloAcquisti = !permissions.canViewOrders && permissions.canManagePurchasing;
+  const soloAcquisti = !orderAccess.read && !orderAccess.create && permissions.canManagePurchasing;
   const requestedTab = searchParams.get("tab") || (soloAcquisti ? "acquisto" : "ordini");
   const { isFeatureEnabled } = useFeatureFlags();
   const surveysEnabled = isFeatureEnabled("surveys_module");
@@ -2263,19 +2291,19 @@ export default function OrdersList() {
   const tabs = [
     { id: "ordini", label: tr("Commesse"), icon: ClipboardList, show: !soloAcquisti },
     // Giorno per giorno cosa si è lavorato: l'elenco di tutti i cantieri, con le statistiche del mese.
-    { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders },
+    { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders && orderAccess.read },
     { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
     // Prima degli ordini perche' e' il passo prima: si chiede il prezzo, poi si ordina.
-    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders },
+    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders && orderAccess.read },
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
-    { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
-    { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders },
+    { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: (permissions.canViewOrders && orderAccess.read) || permissions.canManagePurchasing },
+    { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !spenta("provvigioni") && !azioneNegata(permissions, "trasversale.9.2", false) },
   ].filter((t) => t.show);
-  const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
+  const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders && orderAccess.read) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
 
   useEffect(() => {

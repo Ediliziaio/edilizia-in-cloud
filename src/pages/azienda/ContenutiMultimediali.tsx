@@ -5,6 +5,7 @@ import {interpretaDrive, risultatiDriveAI, indicizzaCommesseDrive, type Riferime
 import type {RigaStoricoDrive} from "@/lib/leggiAllegatiDrive";
 import {dataDrive,nomeBreveDrive, riepilogoSpazioDrive, possibiliCopieDrive} from "@/lib/mediaLibrary";
 import { lazy, Suspense, useDeferredValue, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const PdfToolkitDialog = lazy(() =>
   import("@/components/documenti/PdfToolkitDialog").then((m) => ({ default: m.PdfToolkitDialog })),
@@ -299,6 +300,8 @@ type DocumentoOperaioRow = Pick<
 
 interface MediaLibraryLoadOptions {
   userId?: string | null;
+  /** «Consultare documento classificato» (trasversale.6.1) negato: niente documenti collegati. */
+  senzaCollegati?: boolean;
   prima?: RisultatoDrive;
   progresso?:(parti:MediaLibraryItem[],ms:number)=>void;
   signal: AbortSignal;
@@ -714,7 +717,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte("entity_attachments", (da, a) => supabase
+    options.senzaCollegati ? Promise.resolve(EMPTY_QUERY_RESULT) : fonte("entity_attachments", (da, a) => supabase
       .from("entity_attachments")
       .select(
         "id,entity_table,entity_id,file_name,file_size,mime_type,storage_bucket,storage_path,doc_type,doc_subtype,attached_at,attached_by,ai_suggested,user_confirmed,link_confidence,link_reasoning",
@@ -1314,6 +1317,7 @@ function DriveAzienda() {
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
   const permissions = usePermissions();
+  const senzaCollegati = azioneNegata(permissions, "trasversale.6.1", false);
   const companyId = effectiveCompany?.id ?? null;
   const hasAccess = canAccessMediaLibrary(permissions);
   const puoScrivere = hasAccess && !!companyId && !!user && !permissions.solaLettura;
@@ -1321,7 +1325,7 @@ function DriveAzienda() {
   const [activeCustomFolderId, setActiveCustomFolderId] = useState<string | null>(null);
   const [query, scriviQuery] = useState("");
   const [domandaAI, cercaAI]=useState("");
-  const setQuery = useCallback((testo:string)=>{scriviQuery(testo);cercaAI("");},[]);
+  const setQuery = useCallback((testo:string)=>{scriviQuery(testo);cercaAI("");},[scriviQuery,cercaAI]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showSmartImport, setShowSmartImport] = useState(false);
   const [showPdfTools, setShowPdfTools] = useState(false);
@@ -1367,11 +1371,11 @@ function DriveAzienda() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null],
+    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, senzaCollegati],
     enabled: !!companyId && hasAccess && !permissions.isLoading,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, signal }),
+    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, senzaCollegati, signal }),
   });
 
   const [storico, mostraStorico] = useState(false);
@@ -1388,10 +1392,10 @@ function DriveAzienda() {
   }, [chiavePreferiti, revisione]);
   const richiedeStorico = storico || (!vistaClienti && Boolean(query.trim() || activeCustomFolderId || activeTab !== "tutti" ||
     ordine !== "recenti" || formato || origineFiltro || tipoFiltro || dal || al || raccolta !== "tutti"));
-  const versione = JSON.stringify([companyId,user?.id,versioneAnteprima]);
+  const versione = JSON.stringify([companyId,user?.id,senzaCollegati,versioneAnteprima]);
   const [parziali,aggiornaParziali] = useState<{versione:string;items:MediaLibraryItem[];ms:number}|null>(null);
   const archivioCompleto = useQuery({
-    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, "completo", versioneAnteprima],
+    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, senzaCollegati, "completo", versioneAnteprima],
     enabled: !!companyId && hasAccess && !permissions.isLoading && anteprimaArchivio.altre && richiedeStorico,
     staleTime: Infinity,
     gcTime: 60_000,
@@ -1400,7 +1404,7 @@ function DriveAzienda() {
       let primo:number|undefined;
       let ultimo=0;
       try {
-        return await loadMediaItems(companyId!,{userId:user?.id??null,prima:anteprimaArchivio,signal,
+        return await loadMediaItems(companyId!,{senzaCollegati,userId:user?.id??null,prima:anteprimaArchivio,signal,
           progresso:(righe,ms)=>{
             if(signal.aborted)return;
             primo??=ms;
@@ -1418,7 +1422,7 @@ function DriveAzienda() {
   const parziale = anteprimaArchivio.altre && !(richiedeStorico && archivioCompleto.data);
   const recenti = parziale && !richiedeStorico && !vistaClienti;
   const mediaLoadResult = richiedeStorico && anteprimaArchivio.altre ? archivioCompleto.data ?? anteprimaArchivio : anteprimaArchivio;
-  const sincronizzaArchivio = () => qc.invalidateQueries({ queryKey: ["contenuti-multimediali", companyId, user?.id ?? null], exact:true });
+  const sincronizzaArchivio = () => qc.invalidateQueries({ queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, senzaCollegati], exact:true });
   const estensioneArchivio = anteprimaArchivio.altre && archivioCompleto.isFetching;
 
   const messaggioErrore = error?.message.toLowerCase() ?? "";
@@ -1666,7 +1670,7 @@ function DriveAzienda() {
     }
     setAnalizzati(new Set());
     setCaricamento({ file, cartellaId: activeCustomFolder?.mode === "manual" ? activeCustomFolder.id : null });
-  }, [activeCustomFolder, puoScrivere]);
+  }, [activeCustomFolder, puoScrivere, setAnalizzati, setCaricamento]);
 
   // Mobile: pagine da 25 righe (niente elenco con lo scorrimento interno) e
   // cartelle come pillole nel pannello filtri, solo quelle con dei documenti.

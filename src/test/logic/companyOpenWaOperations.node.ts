@@ -60,6 +60,7 @@ async function hook(data: any) {
 }
 beforeEach(async () => {
   ctx = await makeDb();
+  await ctx.db.query("INSERT INTO profiles(id,company_id)VALUES($1,$2)",[USER,A]);
   await ctx.db.query(
     "INSERT INTO company_openwa_access(company_id,enabled) VALUES($1,true)",
     [A],

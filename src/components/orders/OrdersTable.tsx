@@ -82,6 +82,7 @@ interface OrdersTableProps {
   costsState?: "ready" | "loading" | "error";
   statuses?: OrderStatus[];
   onBulkStatusChange?: (orderIds: string[], statusId: string) => void;
+  canChangeStatus?: (orderId:string,statusId:string)=>boolean;
   onBulkDelete?: (orderIds: string[]) => void;
   isBulkUpdating?: boolean;
   visibleColumns?: Set<string>;
@@ -161,6 +162,7 @@ export const OrdersTable = React.memo(function OrdersTable({
   costsState = "ready",
   statuses = [],
   onBulkStatusChange,
+  canChangeStatus,
   onBulkDelete,
   isBulkUpdating = false,
   visibleColumns = new Set(["date"]),
@@ -388,7 +390,7 @@ export const OrdersTable = React.memo(function OrdersTable({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {statuses.map((s) => (
-                  <DropdownMenuItem key={s.id} onClick={() => handleBulkStatusChange(s.id)}>
+                  <DropdownMenuItem key={s.id} disabled={canChangeStatus && Array.from(selectedIds).some(id=>!canChangeStatus(id,s.id))} onClick={() => handleBulkStatusChange(s.id)}>
                     <span
                       className="inline-block h-3 w-3 rounded-full mr-2 shrink-0"
                       style={{ backgroundColor: s.color }}

@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-assistant — AI per email (riassumi thread + suggerisci risposte)
  *
@@ -18,7 +19,7 @@
  *
  * Provider: OpenRouter (default Claude Haiku 4.5 — veloce + economico).
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fetchWithRetry } from "../_shared/fetchWithRetry.ts";
 import { chargeDirectAiCall } from "../_shared/directAiLedger.ts";
 
@@ -637,7 +638,7 @@ function normalizedOperationalItems(value: unknown): Array<Record<string, unknow
         note: stringField(record, "note"),
       };
     })
-    .filter((item): item is Record<string, unknown> => Boolean(item))
+    .filter((item): item is NonNullable<typeof item> => item !== null)
     .slice(0, 25);
 }
 
@@ -646,7 +647,7 @@ function todayIsoDate(): string {
 }
 
 async function createOperationalProposals(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   args: {
     analysis: EmailAnalysisResult;
     thread: Record<string, unknown>;
@@ -849,12 +850,16 @@ serveConMetriche("email-ai-assistant", async (req) => {
     return jsonRes({ ok: false, error: "Unauthorized" }, 401);
   }
 
+  const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY") || SERVICE_ROLE_KEY, {
+    global: { headers: { Authorization: authHeader } }, auth: { persistSession: false },
+  });
+
   let body: { action?: string; thread_id?: string; language?: string; company_id?: string; limit?: number } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
   if (body.action === "triage_inbox") {
     const limit = Math.max(1, Math.min(80, Number(body.limit ?? 30)));
-    let inboxQuery = supabase
+    let inboxQuery = userClient
       .from("email_inbox")
       .select("id, company_id, from_email, from_name, subject, raw_text, attachments, received_at")
       .eq("user_id", userId)
@@ -873,6 +878,8 @@ serveConMetriche("email-ai-assistant", async (req) => {
     let processed = 0;
     const categories: Record<string, number> = {};
     for (const row of (inboxRows ?? []) as InboxTriageRow[]) {
+      try { await assertEmailAction(supabase, row.company_id, userId, "email_operativa.11"); }
+      catch (error) { return emailAuthorizationResponse(error, CORS); }
       const triage = classifyInboxRow(row);
       const { error: updateError } = await supabase
         .from("email_inbox")
@@ -915,7 +922,7 @@ serveConMetriche("email-ai-assistant", async (req) => {
   }
 
   // Carica thread + verifica ownership
-  const { data: thread, error: thErr } = await supabase
+  const { data: thread, error: thErr } = await userClient
     .from("email_threads")
     .select("id, user_id, company_id, subject_normalized")
     .eq("id", body.thread_id)
@@ -925,7 +932,7 @@ serveConMetriche("email-ai-assistant", async (req) => {
     return jsonRes({ ok: false, error: "Thread not found or access denied" }, 404);
   }
 
-  const { data: messages } = await supabase
+  const { data: messages } = await userClient
     .from("email_inbox")
     .select("id, from_email, from_name, to_email, subject, received_at, raw_text")
     .eq("thread_id", body.thread_id)
@@ -935,6 +942,9 @@ serveConMetriche("email-ai-assistant", async (req) => {
   if (!messages || messages.length === 0) {
     return jsonRes({ ok: false, error: "No messages in thread" }, 404);
   }
+
+  try { await assertEmailAction(supabase, thread.company_id, userId, "email_operativa.11"); }
+  catch (error) { return emailAuthorizationResponse(error, CORS); }
 
   const threadText = formatThread(messages as ThreadMessage[]);
   const language = body.language ?? "italiano";

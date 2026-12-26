@@ -24,14 +24,18 @@ const db = () => supabase as unknown as {
 
 export default function SubOrdiniServizio() {
   const t = useT();
-  const { user } = useAuth();
+  const { user, profile, effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id ?? profile?.company_id;
   const qc = useQueryClient();
   const [aperto, setAperto] = useState<string | null>(null);
   const [risposta, setRisposta] = useState("");
   const [foto, setFoto] = useState<File[]>([]);
   const q = useQuery({
-    queryKey: ["sub-ordini-servizio", user?.id],
+    queryKey: ["sub-ordini-servizio", user?.id, companyId],
+    // Casella personale di tutti i committenti. La policy ordini_servizio_lettura
+    // verifica le schede della ditta e l'autore anche senza azienda selezionata.
     enabled: !!user?.id,
+    placeholderData: (): undefined => undefined,
     queryFn: async (): Promise<OrdineServizio[]> => {
       const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;

@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { Tabs } from "@/components/ui/tabs";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 // Una scheda per argomento. Le àncore vecchie (#ore, #giorni…) continuano a portare alla scheda giusta.
 type Scheda = "compila" | "ore" | "moduli" | "voci" | "verbali" | "giornale";
@@ -144,7 +145,7 @@ function RegoleAzienda() {
   const permissions = usePermissions();
   const mobile = useIsMobile();
   const isAdmin = role === "company_admin" || role === "super_admin";
-  const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders);
+  const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.5", false);
   const companyId = effectiveCompany?.id;
   const { data, isLoading, isError, refetch } = useRegoleAzienda(companyId);
   const salva = useSalvaRegoleAzienda(companyId);

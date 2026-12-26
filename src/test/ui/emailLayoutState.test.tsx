@@ -3,8 +3,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { EmailLayout } from "@/pages/azienda/email/EmailLayout";
 import type { EmailConnectionSummary } from "@/pages/azienda/email/EmailLayout";
-const state = vi.hoisted(() => ({rows:[] as EmailConnectionSummary[], failed:false, loading:false, retry:vi.fn(), invalidate:vi.fn()}));
+const state = vi.hoisted(() => ({access:{read:true,messages:true,search:true,draft:true,send:true,reply:true,file:true,archive:true,sync:true,confirmDocument:true,rules:true},rows:[] as EmailConnectionSummary[], failed:false, loading:false, retry:vi.fn(), invalidate:vi.fn()}));
 const client = {invalidateQueries:state.invalidate};
+vi.mock("@/contexts/EmailActionsContext",()=>({useEmailActions:()=>state.access}));
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({user:{id:"me"},effectiveCompany:{id:"platform"}})}));
 vi.mock("@tanstack/react-query", () => ({useQuery: () => ({data:state.rows,isError:state.failed,isLoading:state.loading,refetch:state.retry}), useQueryClient: () => client, useMutation: () => ({mutate:vi.fn(),isPending:false,isError:false})}));
 vi.mock("@/integrations/supabase/client", () => {
@@ -17,7 +18,7 @@ vi.mock("@/pages/azienda/email/components/EmailAiCommandCenter", () => ({EmailAi
 vi.mock("@/pages/azienda/email/components/EmailViewer", () => ({EmailViewer: (): null => null}));
 vi.mock("@/pages/azienda/email/components/EmailComposeDialog", () => ({EmailComposeDialog: (): null => null}));
 vi.mock("@/pages/azienda/email/components/EmailSearchBar", () => ({EmailSearchBar: (): null => null}));
-afterEach(() => {cleanup();state.rows=[];state.failed=false;state.loading=false;});
+afterEach(() => {cleanup();state.rows=[];state.failed=false;state.loading=false;for(const key of Object.keys(state.access) as Array<keyof typeof state.access>)state.access[key]=true;});
 describe("Caselle email e stato della lettura", () => {
   it("non presenta una casella vuota quando la verifica delle connessioni fallisce", () => {
     state.failed=true;render(<MemoryRouter><EmailLayout companyIdOverride="platform" /></MemoryRouter>);
@@ -36,4 +37,18 @@ describe("Caselle email e stato della lettura", () => {
     expect(screen.getByTestId("messages")).toHaveAttribute("data-accounts","mine");
     expect(screen.getAllByText("Problemi di sincronizzazione").length).toBeGreaterThan(0);
   });
+});
+
+it("un rifiuto di consultazione dei messaggi non monta lettori o anteprime già in cache",()=>{
+ state.access.messages=false;
+ render(<MemoryRouter><EmailLayout companyIdOverride="platform" /></MemoryRouter>);
+ expect(screen.queryByTestId("messages")).not.toBeInTheDocument();
+ expect(screen.getByText("Non hai il permesso di consultare questa sezione.")).toBeInTheDocument();
+});
+it("la revoca della sincronizzazione conserva la lista leggibile e disabilita entrambi i comandi",()=>{
+ state.access.sync=false;
+ render(<MemoryRouter><EmailLayout companyIdOverride="platform" /></MemoryRouter>);
+ expect(screen.getByTestId("messages")).toBeInTheDocument();
+ expect(screen.getByRole("button",{name:"Sincronizza ora"})).toBeDisabled();
+ expect(screen.getByTitle("Sincronizza ora le caselle email")).toBeDisabled();
 });

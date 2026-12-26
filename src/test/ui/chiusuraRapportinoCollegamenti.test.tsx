@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const state = vi.hoisted(() => ({ inserts: [] as Record<string, unknown>[], updates: [] as { table: string; values: Record<string, unknown> }[], rpcCalls: [] as Record<string, unknown>[], naviga: vi.fn(), ticketFailures: 0, rpcFailures: 0, uploads: 0 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "azienda" } }) }));
+// Le azioni di ticket, interventi e manutenzione hanno test propri: qui interessano i collegamenti.
+vi.mock("@/hooks/useManutenzioneAuthorization", () => ({ useManutenzioneAuthorization: () => ({ read: true, crea: true, modifica: true, programma: true, archivia: true, hasOverride: false, loading: false }) }));
+vi.mock("@/hooks/useTicketsAuthorization", () => ({ useTicketsAuthorization: () => ({ read: true, apri: true, modifica: true, assegna: true, chiudi: true, hasOverride: false, loading: false }) }));
+vi.mock("@/hooks/useInterventiAuthorization", () => ({ useInterventiAuthorization: () => ({ read: true, programma: true, assegna: true, esegui: true, chiudi: true, hasOverride: false, loading: false }) }));
 vi.mock("@/components/firma/FirmaDigitaleCanvas", () => ({ FirmaDigitaleCanvas: ({ onFirmaCompleta }: { onFirmaCompleta: (s: string) => void }) => <button onClick={() => onFirmaCompleta("data:image/png;base64,YQ==")}>Firma test</button> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => ({

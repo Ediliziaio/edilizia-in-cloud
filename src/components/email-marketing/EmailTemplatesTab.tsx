@@ -1,8 +1,10 @@
+import { marketingTemplateCommand } from "@/lib/email-ai/marketingAuthorization";
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { useState } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useEmailTemplatesPaginated } from "@/hooks/useEmailCampaignsPaginated";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,21 +13,35 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent,
+  DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, FolderPlus, Folder, FileText, MoreHorizontal, Pencil, Trash2, Copy, FolderInput, ChevronRight, ChevronLeft } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  FileText, Folder,
+  FolderInput,
+  FolderPlus, MoreHorizontal, Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { TemplateDialog } from "./TemplateDialog";
 import { CreateFolderDialog } from "./CreateFolderDialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function EmailTemplatesTab({ inSecondoPiano = false }: {
   /** C'è già un'azione più importante nella pagina: «Nuovo modello» diventa un bottone chiaro. */
   inSecondoPiano?: boolean;
 }) {
   const tr = useT();
-  const { effectiveCompany: company, user } = useAuth();
+  const access = useMarketingEmailAccess();
+  const { effectiveCompany: company } = useAuth();
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTemplate, setEditTemplate] = useState<any>(null);
@@ -56,8 +72,8 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
   const totalCount = templateData?.total ?? 0;
 
   const { data: folders = [] } = useQuery({
-    queryKey: ["email-folders", company?.id, "template"],
-    enabled: !!company?.id,
+    queryKey: ["email-folders", company?.id, "template", access.key],
+    enabled: !!company?.id && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_folders")
@@ -73,6 +89,7 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
 
   const createFolderMut = useMutation({
     mutationFn: async (name: string) => {
+      if (!access.edit) throw new Error("Accesso negato");
       const { error } = await supabase.from("email_folders").insert({
         company_id: company!.id,
         name,
@@ -92,8 +109,8 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
-      const { error } = await supabase.from("email_templates").delete().eq("id", id).eq("company_id",company.id).select("id").single();
-      if (error) throw error;
+      if (!access.edit) throw new Error("Accesso negato");
+      await marketingTemplateCommand(company!.id,"delete", id);
     },
     onSuccess: () => {
       toast.success(tr("Template eliminato"));
@@ -106,18 +123,14 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
   const duplicateMutation = useMutation({
     mutationFn: async (template: any) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
-      const { error } = await supabase.from("email_templates").insert({
-        company_id: company!.id,
-        created_by: user!.id,
+      if (!access.edit) throw new Error("Accesso negato");
+      await marketingTemplateCommand(company!.id,"create",null,{
         name: `Copia di ${template.name}`,
         subject: template.subject,
         html_content: template.html_content,
         json_content: template.json_content,
-        type: template.type,
-        folder: template.folder,
-        folder_id: template.folder_id,
+        type: template.type,folder_id: template.folder_id
       });
-      if (error) throw error;
     },
     onSuccess: () => {
       toast.success(tr("Template duplicato"));
@@ -129,8 +142,8 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
   const moveMutation = useMutation({
     mutationFn: async ({ id, folder_id }: { id: string; folder_id: string | null }) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
-      const { error } = await supabase.from("email_templates").update({ folder_id }).eq("id", id).eq("company_id",company.id).select("id").single();
-      if (error) throw error;
+      if (!access.edit) throw new Error("Accesso negato");
+      await marketingTemplateCommand(company!.id,"update",id,{ folder_id });
     },
     onSuccess: () => {
       toast.success(tr("Template spostato"));
@@ -144,7 +157,9 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
 
   const totalPages = Math.ceil(totalCount / perPage);
   const showing = totalCount > 0
-    ? `${page * perPage + 1} - ${Math.min((page + 1) * perPage, totalCount)} di ${totalCount}`
+    ? `${page * perPage + 1} - ${
+      Math.min((page + 1) * perPage, totalCount)
+    } di ${totalCount}`
     : "";
 
   const navigateToFolder = (folderId: string, folderName: string) => {
@@ -164,6 +179,9 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
   const dentroCartella = folderPath.length > 1;
   const nuovoModello = () => { setEditTemplate(null); setDialogOpen(true); };
 
+  if (access.loading) return <p>{tr("Caricamento...")}</p>;
+  if (!access.list) return <p>{tr("Accesso negato")}</p>;
+
   return (
     <div className="space-y-4">
       {/* Una riga sola, come in Campagne: la scheda dice già «Modelli». */}
@@ -173,10 +191,13 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
           <Input className="pl-9" placeholder={tr("Cerca in tutte le cartelle…")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(0); }} />
         </div>
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setFolderDialogOpen(true)}>
-            <FolderPlus className="mr-1 h-4 w-4" /> <span className="hidden sm:inline">{tr("Crea cartella")}</span>
+          <Button variant="outline" size="sm"
+            disabled={!access.edit}
+            onClick={() => setFolderDialogOpen(true)}>
+            <FolderPlus className="mr-1 h-4 w-4" />{" "}
+            <span className="hidden sm:inline">{tr("Crea cartella")}</span>
           </Button>
-          <Button size="sm" variant={inSecondoPiano ? "outline" : "default"} onClick={nuovoModello}>
+          <Button size="sm" variant={inSecondoPiano ? "outline" : "default"} disabled={!access.edit} onClick={nuovoModello}>
             <Plus className="mr-1 h-4 w-4" /> {tr("Nuovo modello")}
           </Button>
         </div>
@@ -187,10 +208,16 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
         <div className="flex items-center gap-1 text-sm">
           {folderPath.map((fp, i) => (
             <div key={i} className="flex items-center gap-1">
-              {i > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+              {i > 0 && (
+                <ChevronRight className="h-3 w-3 text-muted-foreground" />
+              )}
               <button
                 onClick={() => navigateToBreadcrumb(i)}
-                className={`hover:underline ${i === folderPath.length - 1 ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                className={`hover:underline ${
+                  i === folderPath.length - 1
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground"
+                }`}
               >
                 {fp.name}
               </button>
@@ -232,8 +259,11 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
                 <p className="max-w-md text-sm text-muted-foreground">
                   {tr("Un modello è un'email pronta da riusare: la scrivi una volta e la usi per tutte le campagne.")}
                 </p>
-                <Button size="sm" variant="outline" onClick={nuovoModello}>
-                  <Plus className="mr-1 h-4 w-4" /> {tr("Crea il primo modello")}
+                <Button size="sm" variant="outline"
+                      disabled={!access.edit}
+                      onClick={nuovoModello}>
+                  <Plus className="mr-1 h-4 w-4" />{" "}
+                      {tr("Crea il primo modello")}
                 </Button>
               </>
             )}
@@ -270,17 +300,26 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
                         <Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => { setEditTemplate(t); setDialogOpen(true); }}>
+                        <DropdownMenuItem
+                            disabled={!access.edit}
+                            onClick={() => { setEditTemplate(t); setDialogOpen(true); }}>
                           <Pencil className="h-4 w-4 mr-2" /> {tr("Modifica")}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => duplicateMutation.mutate(t)}>
+                        <DropdownMenuItem
+                            disabled={!access.edit}
+                            onClick={() => duplicateMutation.mutate(t)}>
                           <Copy className="h-4 w-4 mr-2" /> {tr("Duplica")}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => { setMoveTarget(t.id); setMoveFolderId(t.folder_id || null); }}>
-                          <FolderInput className="h-4 w-4 mr-2" /> {tr("Sposta in cartella")}
+                        <DropdownMenuItem
+                            disabled={!access.edit}
+                            onClick={() => { setMoveTarget(t.id); setMoveFolderId(t.folder_id || null); }}>
+                          <FolderInput className="h-4 w-4 mr-2" /> {" "}
+                            {tr("Sposta in cartella")}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(t.id)}>
+                        <DropdownMenuItem
+                            disabled={!access.edit}
+                            className="text-destructive" onClick={() => setDeleteTarget(t.id)}>
                           <Trash2 className="h-4 w-4 mr-2" /> {tr("Elimina")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>

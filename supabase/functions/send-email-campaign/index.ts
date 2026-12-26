@@ -1,7 +1,20 @@
+import {
+  assertMarketingCampaign,
+  assertMarketingRecipient,
+} from "../_shared/authorizationMarketingEmail.ts";
+import {
+  EmailActionDenied,
+  emailAuthorizationResponse,
+  EmailAuthorizationUnavailable,
+} from "../_shared/authorizationEmail.ts";
+import { EmailAttemptStopped } from "../_shared/emailProvider.ts";
 import { campaignAttachments } from "../_shared/campaignAttachments.ts";
 import { campaignCost } from "../_shared/campaignCost.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { sendViaProviderWithFailover, loadProviderSettings, sanitizeFromName } from "../_shared/emailProvider.ts";
+import {
+  loadProviderSettings, sanitizeFromName,
+  sendViaProviderWithFailover,
+} from "../_shared/emailProvider.ts";
 import { addEmailCredits, deductEmailCredits } from "../_shared/emailCredits.ts";
 import { getCompanyBillingConfig } from "../_shared/billingConfig.ts";
 import { checkPaymentMethod, PAYMENT_METHOD_REQUIRED_MESSAGE } from "../_shared/requirePaymentMethod.ts";
@@ -16,7 +29,10 @@ import {
 } from "../_shared/emailSuppression.ts";
 
 import { getCorsHeaders } from "../_shared/headers.ts";
-import { loadContactCustomFieldResolver, applyContactCustomFields } from "../_shared/contactCustomFields.ts";
+import {
+  applyContactCustomFields,
+  loadContactCustomFieldResolver,
+} from "../_shared/contactCustomFields.ts";
 import { appendTrackingSig, trackingSigSuffix } from "../_shared/emailTrackingSignature.ts";
 
 import { stillEligible, sentIds, linkEmail, personalizeBody, htmlValue } from "./policy.ts";
@@ -138,10 +154,24 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!callerProfile || callerProfile.company_id !== campaign.company_id) {
-        return new Response(
-          JSON.stringify({ error: "Non autorizzato: accesso negato a questa campagna" }),
-          { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
+        // A new company-scope grant may belong to a real active MCA actor.
+        // Membership alone never substitutes for the persisted campaign source.
+        const authority = await assertMarketingCampaign(
+          adminClient,
+          campaign.company_id,
+          campaign.id,
+          user!.id,
+          async () => {
+            const { data, error } = await supabase.from("email_campaigns")
+              .select("id").eq("id", campaign.id).eq(
+                "company_id",
+                campaign.company_id,
+              ).maybeSingle();
+            if (error) throw error;
+            return data?.id === campaign.id;
+          },
         );
+        if (!authority.sourceRequired) throw new EmailActionDenied();
       }
     }
 
@@ -170,8 +200,40 @@ Deno.serve(async (req) => {
     if (!domainGate.allowed) {
       return new Response(
         JSON.stringify({ error: domainGate.reason, code: "marketing_domain_required" }),
-        { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } },
+        { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json",
+          },
+        },
       );
+    }
+
+    const authorizeCampaign = async () => {
+      await assertMarketingCampaign(
+        adminClient,
+        companyId,
+        campaign.id,
+        user?.id ?? null,
+        isServiceRoleCall ? undefined : async () => {
+          const { data, error } = await supabase.from("email_campaigns").select(
+            "id",
+          ).eq("id", campaign.id).eq("company_id", companyId).maybeSingle();
+          if (error) throw error;
+          return data?.id === campaign.id;
+        },
+      );
+    };
+    await authorizeCampaign();
+    // The real campaign log is also the evidence for an interrupted retry.
+    // Never call a previous uncertain provider attempt a confirmed success.
+    const {data:unverified,error:unverifiedError}=await adminClient.from("email_logs").select("id").eq("campaign_id",campaign.id).eq("company_id",companyId).contains("metadata",{email_authorization_delivery:"uncertain"}).limit(1);
+    if(unverifiedError)throw new EmailAuthorizationUnavailable();
+    if(unverified?.length)return new Response(JSON.stringify({error:"Esito di consegna da verificare prima di ritentare questa campagna.",code:"email_delivery_uncertain"}),{status:409,headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});
+    const attachmentRequest = [body.attachments,body.attachment_paths,body.files].some(value=>Array.isArray(value)?value.length>0:value!=null);
+    if(attachmentRequest){
+      const authority=await assertMarketingCampaign(adminClient,companyId,campaign.id,user?.id??null,isServiceRoleCall?undefined:async()=>{
+        const {data,error}=await supabase.from("email_campaigns").select("id").eq("id",campaign.id).eq("company_id",companyId).maybeSingle();
+        if(error)throw error;return data?.id===campaign.id;
+      });
+      if(authority.sourceRequired)return new Response(JSON.stringify({error:"Gli allegati non sono disponibili per questa operazione."}),{status:400,headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});
     }
 
     // Mark campaign as sending with optimistic locking. This blocks duplicate
@@ -386,6 +448,11 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     let sentCount = alreadySentCount;
     let failedCount = 0;
+    let uncertainCount = 0;
+    let authorizationStop:
+      | EmailActionDenied
+      | EmailAuthorizationUnavailable
+      | null = null;
 
     // A/B Testing: split recipients
     const isAbTest = campaign.ab_test_enabled && campaign.ab_subject_b;
@@ -481,11 +548,15 @@ Deno.serve(async (req) => {
 
         // Inject UTM parameters before click-tracking wraps links (BUG-07)
         if (campaign.utm_tracking) {
-          const utmParams = `utm_source=email&utm_medium=email&utm_campaign=${encodeURIComponent(campaign.name || "")}`;
-          html = html.replace(/href="(https?:\/\/[^"]+)"/g, (_m: string, linkUrl: string) => {
-            const sep = linkUrl.includes("?") ? "&" : "?";
-            return `href="${linkUrl}${sep}${utmParams}"`;
-          });
+          const utmParams = `utm_source=email&utm_medium=email&utm_campaign=${
+            encodeURIComponent(campaign.name || "")
+          }`;
+          html = html.replace(/href="(https?:\/\/[^"]+)"/g,
+            (_m: string, linkUrl: string) => {
+              const sep = linkUrl.includes("?") ? "&" : "?";
+              return `href="${linkUrl}${sep}${utmParams}"`;
+            },
+          );
         }
 
         // Add tracking pixel (SEC: firmato HMAC — vedi emailTrackingSignature.ts)
@@ -493,7 +564,8 @@ Deno.serve(async (req) => {
           `${supabaseUrl}/functions/v1/email-tracking?type=open&cid=${campaignId}&rid=${contact.id}&co=${companyId}`,
           { co: companyId, rid: contact.id, cid: campaignId, type: "open" },
         );
-        html += `<img src="${trackingPixelUrl}" width="1" height="1" style="display:none" alt="" />`;
+        html +=
+          `<img src="${trackingPixelUrl}" width="1" height="1" style="display:none" alt="" />`;
 
         // Add unsubscribe link (SEC: firmato HMAC)
         const unsubUrl = await appendTrackingSig(
@@ -523,7 +595,20 @@ Deno.serve(async (req) => {
           domain: providerDomainForCampaign ?? customDomainForCampaign ?? settings.domain,
           stream: "marketing",
           disableNativeTracking: true,
-        });
+            beforeAttempt: async () => {
+              if (authorizationStop) throw authorizationStop;
+              await authorizeCampaign();
+              await assertMarketingRecipient(
+                adminClient,
+                companyId,
+                campaign.id,
+                contact.id,
+                contact.email,
+                user?.id ?? null,
+              );
+            },
+          },
+        );
         const providerUsed = result.providerUsed ?? settings.provider;
         const providerError = result.ok ? null : JSON.stringify(result.body);
 
@@ -561,6 +646,20 @@ Deno.serve(async (req) => {
 
         return result.ok;
       } catch (err: any) {
+        const reason = err instanceof EmailAttemptStopped ? err.original : err;
+        if (
+          reason instanceof EmailActionDenied ||
+          reason instanceof EmailAuthorizationUnavailable
+        ) {
+          authorizationStop = reason;
+          // A timeout may already have reached the first provider. Do not mark
+          // it as certainly unsent or refund that recipient on a stopped retry.
+          if (err instanceof EmailAttemptStopped && err.uncertain) {
+            const {error}=await adminClient.from("email_logs").insert({campaign_id:campaignId,contact_id:contact.id,company_id:companyId,status:"failed",provider:settings.provider,stream:"marketing",event_timestamp:new Date().toISOString(),error_message:err.message,metadata:{email_authorization_delivery:"uncertain"},...(abVariant?{ab_variant:abVariant}:{})});
+            if(error)authorizationStop=new EmailAuthorizationUnavailable();
+            return null;
+          }
+        }
         await registraEsitoInvio(adminClient, {
           campaign_id: campaignId,
           contact_id: contact.id,
@@ -596,6 +695,7 @@ Deno.serve(async (req) => {
     let interrupted = false;
     for (const [group, variant] of [[recipientsA, isAbTest ? "A" : undefined], [recipientsB,"B"]] as const) {
       for (let i=0; i<group.length; i+=BATCH_SIZE) {
+        if (authorizationStop || interrupted) break;
         const batch = group.slice(i, i+BATCH_SIZE);
         const allowed = await Promise.all([
           adminClient.from("marketing_contacts").select("id,email")
@@ -614,19 +714,23 @@ Deno.serve(async (req) => {
         excluded+=batch.length-allowed.length;
         const results=await Promise.all(allowed.map(c=>sendToContact(c,variant)));
         for(const ok of results) {
-          if(ok) sentCount++;
+          if(ok === null) uncertainCount++;
+          else if(ok) sentCount++;
           else failedCount++;
         }
       }
       if(interrupted) break;
     }
 
-    const failedRefund = pricing.refund(failedCount + excluded);
+    const refundableCount = authorizationStop || interrupted
+      ? Math.max(0, recipients.length - (sentCount - alreadySentCount) - uncertainCount)
+      : failedCount + excluded;
+    const failedRefund = pricing.refund(refundableCount);
     let refundedFailedCost = 0;
     if (failedRefund > 0) {
       await addEmailCredits(companyId, failedRefund, "refund", {
         description: `Rimborso invii falliti campagna: ${campaign.name}`,
-        metadata: { campaign_id: campaignId, failed_recipients: failedCount, stream: "marketing" },
+        metadata: { campaign_id: campaignId, failed_recipients: refundableCount, stream: "marketing" },
         adminClient,
       }).then(() => {
         refundedFailedCost = failedRefund;
@@ -639,7 +743,9 @@ Deno.serve(async (req) => {
     await adminClient
       .from("email_campaigns")
       .update({
-        status: interrupted || !sentCount ? "failed" : "sent",
+        status: authorizationStop
+          ? "failed"
+          : interrupted || !sentCount ? "failed" : "sent",
         sent_count: sentCount,
         failed_count: failedCount,
         credits_used: Math.max(0, emailCost - refundedFailedCost),
@@ -647,6 +753,10 @@ Deno.serve(async (req) => {
         total_recipients: recipients.length + alreadySentCount - excluded,
       })
       .eq("id", campaignId);
+
+    if (authorizationStop) {
+      return emailAuthorizationResponse(authorizationStop, getCorsHeaders(req));
+    }
 
     return new Response(
       JSON.stringify({ success: !interrupted && sentCount > 0, sent: sentCount, failed: failedCount, excluded,
@@ -656,6 +766,10 @@ Deno.serve(async (req) => {
       { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
     );
   } catch (err: any) {
+    if (
+      err instanceof EmailActionDenied ||
+      err instanceof EmailAuthorizationUnavailable
+    ) return emailAuthorizationResponse(err, getCorsHeaders(req));
     return new Response(
       JSON.stringify({ error: err.message || "Errore interno" }),
       { status: 500, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }

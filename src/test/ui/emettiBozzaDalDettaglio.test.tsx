@@ -106,7 +106,7 @@ describe("DocumentoDetail: l'azione «Emetti» sul dettaglio", () => {
 
   it("mostra «Emetti» solo per una bozza SDI nativa, mai per fatturazione esterna, proforma o preventivo", () => {
     expect(sorgenteDettaglio).toContain(
-      'const canEmettere = !fatturazioneEsterna && doc.stato === "bozza" && TIPI_SDI.includes(doc.tipo) && !isProforma && !isPreventivo;',
+      'const canEmettere = !fatturazioneEsterna && (!billing.scoped||billing.emit) && doc.stato === "bozza" && TIPI_SDI.includes(doc.tipo) && !isProforma && !isPreventivo;',
     );
   });
 

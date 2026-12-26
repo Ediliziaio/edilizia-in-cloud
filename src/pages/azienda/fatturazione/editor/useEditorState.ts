@@ -556,7 +556,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
 
 // ─── Hook ────────────────────────────────────────────────────
 
-export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
+export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAllowed = true) {
   const [state, aggiorna] = useReducer(editorReducer, {} as EditorState);
   const { mutateAsync, isPending: isSaving } = useUpdateDocumento();
   const [confermato, setConfermato] = useState<{ contenuto: string; data: Date | null } | null>(null);
@@ -578,6 +578,7 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   }, []);
 
   const dispatch = useCallback((azione: Action) => {
+    if(azione.type==="VERSIONE_SALVATA")versioneRef.current=azione.version;
     if (azione.type === "INIT") {
       annullaAutosave();
       versioneRef.current = azione.payload.version;
@@ -650,7 +651,7 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const numeriDaCorreggere = useMemo(() => numeriIlleggibili(state), [state]);
   const illeggibile = numeriDaCorreggere[0]?.message;
   const isDirty = confermato !== null && (!!illeggibile || contenuto !== confermato.contenuto);
-  const puoSalvare = !!state.id && inCorrezione(state);
+  const puoSalvare = editAllowed && !!state.id && inCorrezione(state);
   useEffect(() => {
     if (!isDirty || !puoSalvare || conflitto || illeggibile) return;
     saveTimerRef.current = setTimeout(() => {

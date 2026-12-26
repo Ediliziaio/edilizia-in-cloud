@@ -38,6 +38,7 @@ import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { useModuliVendita } from "@/lib/moduli-vendita";
 import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { toast } from "sonner";
@@ -51,7 +52,7 @@ import {
 } from "@/components/ui/table";
 import {
   Search, ChevronRight, ChevronLeft, FileText, RectangleVertical, Sun,
-  Inbox, X, Target, TrendingUp, Clock, 
+  Inbox, X, Target, TrendingUp, Clock,
   SlidersHorizontal, Download, Loader2, Hammer, Bath, Home, Wind, Zap, Flame, LayoutGrid, Waves,
   Trash2, MoreHorizontal, ExternalLink, Copy, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -270,7 +271,9 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
   const companyId = useEffectiveCompanyId();
   // Numero, cliente e totale dei preventivi: si esportano solo con «Esporta
   // Clienti» (gli amministratori ce l'hanno sempre). Il database lo ricontrolla.
-  const { canExportClients, onlyAssigned, canEditPreventivi, canEditMarketingOpportunities, solaLettura } = usePermissions();
+  const { canExportClients: nativoEsporta, onlyAssigned, canEditPreventivi, canEditMarketingOpportunities, solaLettura } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.preventivi;
   // La pagina di modifica del fotovoltaico chiede anche il permesso sulle opportunità.
   const puoModificareFv = canEditPreventivi && canEditMarketingOpportunities && !solaLettura;
   const queryClient = useQueryClient();

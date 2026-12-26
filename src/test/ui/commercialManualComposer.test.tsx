@@ -1,9 +1,11 @@
+import {mapDbRowToPermissions} from '@/hooks/usePermissions';
 import {MemoryRouter} from 'react-router-dom';
 import {describe,it,expect,vi,afterEach} from 'vitest';
 import {render,renderHook,act,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 const mock=vi.hoisted(()=>({invoke:vi.fn(),tables:[] as string[],outbox:[] as Record<string,unknown>[]}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'company'},user:{id:'actor'}})}));
+vi.mock('@/hooks/usePermissions',async(original)=>({...await original<typeof import('@/hooks/usePermissions')>(),usePermissions:()=>({...mapDbRowToPermissions({can_view_sms_marketing:false,permessi_dettagliati:true}),isLoading:false,isAdmin:false})}));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn(),warning:vi.fn(),info:vi.fn()}}));
 vi.mock('@/components/templates/MessageTemplatePicker',()=>({MessageTemplatePicker:()=>null as null}));
 vi.mock('@/components/email/EmailTemplatePicker',()=>({EmailTemplatePicker:()=>null as null}));

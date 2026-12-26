@@ -26,6 +26,16 @@ beforeEach(() => {
     { id: "f4", company_id: "company", order_id: "o1", name: "Impianto elettrico", status: "da_fare", position: 4, foto_urls: [] },
   ];
   db.tabelle.order_work_subphases = [{ id: "s1", phase_id: "f4", fatta: false }];
+  // Transport-only legacy receipt. Permission decisions and real writes are
+  // separately exercised by actionPermissionsFieldChannels against PostgreSQL.
+  db.rpcs.authorization_field_whatsapp_phases = () => ({ actor: "u1", company: "company", order: "o1",
+    phases: db.tabelle.order_work_phases.map(f => ({ ...f, can_complete: true, can_photo: true })) });
+  db.rpcs.authorization_field_whatsapp_complete = args => {
+    const phase = db.tabelle.order_work_phases.find(f => f.id === args._phase);
+    if (!phase) return null;
+    Object.assign(phase, { status: "completata", percentuale: 100, completata_da: args._actor });
+    return { id: phase.id, already_complete: false };
+  };
   ctx = { supabase: db, company_id: "company", user_id: "u1", employee_id: "e1", kind: "operaio", mediaCorrente: null } as unknown as ToolCtx;
 });
 

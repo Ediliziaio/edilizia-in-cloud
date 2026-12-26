@@ -9,6 +9,7 @@ import { authStorage } from "./authStorage";
 import { fetchWithTimeout } from "./timedFetch";
 import { creaFetchAuthConRipresa } from "./authFetch";
 import { protectedBankUrl } from "@/lib/finance/protectedBankRequests";
+import { protectedOrderMoneyUrl } from "@/lib/orders/protectedOrderMoneyRequests";
 import { protectedOrderUrl } from "@/lib/orders/protectedOrderRequests";
 import { protectedPhaseUrl } from "@/lib/orders/protectedPhaseRequests";
 import { protectedSalUrl } from "@/lib/orders/protectedSalRequests";
@@ -60,7 +61,8 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
   // SAL: importi solo dalle viste (15/11/2026). Vedi lib/orders/protectedSalRequests.
   // Varianti: importi solo dalla vista (24/12/2026). Vedi lib/orders/protectedVariationRequests.
   const projected = protectedBankUrl(protectedVariationUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale), metodo), metodo), metodo), metodo), metodo);
-  const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(projected, init?.method) : projected;
+  const moneyProjected = protectedOrderMoneyUrl(projected, metodo);
+  const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(moneyProjected, init?.method) : moneyProjected;
   const input = originale instanceof Request ? new Request(compatible, originale) : compatible;
   const res = await fetchConRipresaAuth(input, init);
   const url = urlDi(input);

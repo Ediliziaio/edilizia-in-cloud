@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useActionPermissions } from "@/contexts/ActionPermissionsContext";
 import { viaggiKey } from "@/hooks/useMezziViaggi";
 import { useCompanyBase } from "@/hooks/useCompanyBase";
 import { queryKeys } from "@/lib/queryKeys";
@@ -83,6 +84,7 @@ export default function MappaOperativa({
   modifica, registroMezzi, onRiprova, onScheda, puoProporre, onProposta, vendite = false, lavori = false, consumo, nuovo, inBarra }: Props) {
   const t = useT();
   const { effectiveCompany, company: home, user } = useAuth();
+  const canConsultSites = Boolean(useActionPermissions().decide("trasversale.2.1", true).allowed);
   const company = (effectiveCompany ?? home)?.id;
   const queryClient = useQueryClient();
   const sede = useCompanyBase();
@@ -165,8 +167,8 @@ export default function MappaOperativa({
     refetchInterval: giorno === partiNelFuso(new Date()).giorno ? 60_000 : false, retry: false,
   });
   const sediPartenza = useQuery({
-    queryKey: ["mappa-sedi-partenza", ...identita],
-    enabled: !!company && vista === "percorso" && ambito !== "vendite",
+    queryKey: ["mappa-sedi-partenza", ...identita, canConsultSites],
+    enabled: !!company && canConsultSites && vista === "percorso" && ambito !== "vendite",
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from("hr_sedi").select("id,nome,lat,lng").eq("company_id", company!)
         .eq("attiva", true).not("lat", "is", null).not("lng", "is", null).order("nome").abortSignal(signal);
@@ -312,7 +314,7 @@ export default function MappaOperativa({
   const baseCalendario = puoUsarePartenzaPersonale ? impegni[0]?.voce?.base : null;
   const basePersonale = puoUsarePartenzaPersonale ? sceltaBase?.personale : null;
   const basi = useMemo(() => {
-    const voci: BasePercorso[] = (sediPartenza.data ?? []).flatMap(s => {
+    const voci: BasePercorso[] = (canConsultSites ? sediPartenza.data ?? [] : []).flatMap(s => {
       const punto = coordinate(s.lat, s.lng);
       return punto ? [{ id: s.id, nome: s.nome, punto }] : [];
     });
@@ -321,7 +323,7 @@ export default function MappaOperativa({
     if (baseCalendario) voci.unshift({ id: "calendario", nome: t("Base del commerciale"), punto: baseCalendario });
     if (basePersonale) voci.push({ id: "personale", nome: t("Partenza personale"), punto: basePersonale });
     return voci;
-  }, [sediPartenza.data, sede, baseCalendario, basePersonale, t]);
+  }, [sediPartenza.data, canConsultSites, sede, baseCalendario, basePersonale, t]);
   const base = sceltaBase?.id == null ? basi.find(s => s.id === "calendario" || s.id === "sede") : basi.find(s => s.id === sceltaBase.id);
   const aggiornaBase = (patch: Partial<SceltaBase>) => setPreferenze(p => ({
     ...p, scelteBase: { ...p.scelteBase, [chiaveBase]: { ...p.scelteBase[chiaveBase], ...patch } },

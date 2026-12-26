@@ -1,3 +1,4 @@
+import { assertEmailDocumentAction, emailAuthorizationResponse, emailAuthorizationResultResponse, EmailActionDenied, emailDocumentSourceVisible } from "../_shared/authorizationEmail.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
@@ -41,6 +42,19 @@ Deno.serve(async (req) => {
     } catch {
       return json({ error: "Non autorizzato: accesso negato a questa fattura" }, 403);
     }
+
+    const authorizeDocumentSend = async () => {
+      try { await verifyCompanyAccess(supabase, userId, invoice.company_id); }
+      catch { throw new EmailActionDenied(); }
+      await assertEmailDocumentAction(supabase, invoice.company_id, user.id, "invoice", invoice.id, "email_documenti.1", () => emailDocumentSourceVisible(createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{
+        global:{headers:{Authorization:`Bearer ${token}`,"x-azienda-scheda":invoice.company_id}},auth:{persistSession:false}
+      }),invoice.company_id,"invoice",invoice.id));
+      await assertEmailDocumentAction(supabase, invoice.company_id, user.id, "invoice", invoice.id, "email_documenti.2", () => emailDocumentSourceVisible(createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{
+        global:{headers:{Authorization:`Bearer ${token}`,"x-azienda-scheda":invoice.company_id}},auth:{persistSession:false}
+      }),invoice.company_id,"invoice",invoice.id));
+    };
+    try { await authorizeDocumentSend(); }
+    catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
 
     // Fetch company
     // `companies` non ha address/city/zip: chiederli faceva fallire la lettura (400) e, senza
@@ -100,7 +114,10 @@ Deno.serve(async (req) => {
     // Send via unified pipeline (tracks delivery, enforces per-plan quota,
     // deducts wallet on overage). Falls back automatically from transactional
     // to marketing provider if the transactional stream has no key configured.
+    try { await authorizeDocumentSend(); }
+    catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
     let result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
       companyId:    invoice.company_id,
       stream:       "transactional",
       to:           [to_email],
@@ -114,7 +131,10 @@ Deno.serve(async (req) => {
 
     if (!result.ok && String((result.body as any)?.error ?? "").toLowerCase().includes("no provider configured")) {
       // No transactional provider → retry via marketing stream
+      try { await authorizeDocumentSend(); }
+      catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
       result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
         companyId:    invoice.company_id,
         stream:       "marketing",
         to:           [to_email],
@@ -127,6 +147,8 @@ Deno.serve(async (req) => {
       });
     }
 
+    const permissionResponse = emailAuthorizationResultResponse(result, getCorsHeaders(req));
+    if (permissionResponse) return permissionResponse;
     if (!result.ok) {
       console.error("Email send failed:", result);
       const msg =

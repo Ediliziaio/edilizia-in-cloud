@@ -28,6 +28,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { MobileAppGrid } from "@/components/layouts/MobileAppGrid";
 import { useAuth } from "@/contexts/AuthContext";
 import { creazioni, postoAcceso, sezioniBarra, type IconaBarra, type IconaCrea } from "@/lib/navigazione/barraTelefono";
+import { actionDestinationUrl } from "@/lib/authorization/navigationAccess";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /* ── Tipi ──────────────────────────────────────────────── */
@@ -161,7 +162,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
   const pronto = !permissions.isLoading && !inArrivo;
   const soloContabilita = effectiveCompany?.management_mode === "accounting";
   const homeHref = soloContabilita ? accountingHome(permissions) : "/azienda/attivita";
-  const sezioni = pronto ? sezioniBarra(permissions, apribili, soloContabilita) : [];
+  const sezioni = pronto ? sezioniBarra(permissions, apribili, soloContabilita).map((v) => ({ ...v, url: actionDestinationUrl(v.url, permissions) })) : [];
   const daCreare = pronto ? creazioni(permissions, apribili, soloContabilita) : [];
   const conCrea = !pronto || daCreare.length > 0;
 

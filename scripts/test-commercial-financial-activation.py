@@ -6,6 +6,7 @@ All containers use network none; fixtures are synthetic and rolled back.
 from pathlib import Path
 import ast,hashlib,json,os,re,subprocess,sys
 from migration_history_diagnostics import received_policy_diagnostics
+from rollback_fixture import assert_rollback_fixture
 ROOT=Path(__file__).resolve().parents[1]
 CANONICAL=ROOT/'scripts/test-migration-history.py'
 FIXTURE=ROOT/'scripts/fixtures/commercial-financial-activation.sql'
@@ -99,42 +100,6 @@ def sql(content):
  actual={node.name:ast.dump(node,include_attributes=False)for node in ast.parse(canonical_source).body if isinstance(node,ast.FunctionDef)and node.name in reviewed}
  if actual!=reviewed:raise RuntimeError('Fixture isolation: canonical psql adapter changed')
 
-def assert_rollback_fixture(body):
- """Validate top-level transaction boundaries without interpreting PL/pgSQL."""
- visible=[];i=0
- while i<len(body):
-  if body.startswith('--',i):
-   end=body.find('\n',i+2);i=len(body)if end<0 else end+1;visible.append(' ');continue
-  if body.startswith('/*',i):
-   depth=1;i+=2
-   while i<len(body)and depth:
-    if body.startswith('/*',i):depth+=1;i+=2
-    elif body.startswith('*/',i):depth-=1;i+=2
-    else:i+=1
-   if depth:raise ValueError('Unclosed fixture comment')
-   visible.append(' ');continue
-  if body[i]in("'",'"'):
-   quote=body[i];i+=1;closed=False
-   while i<len(body):
-    if body[i]=='\\'and quote=="'":i+=2;continue
-    if body[i]==quote:
-     if i+1<len(body)and body[i+1]==quote:i+=2;continue
-     i+=1;closed=True;break
-    i+=1
-   if not closed:raise ValueError('Unclosed fixture literal')
-   visible.append(' VALUE ');continue
-  dollar=re.match(r'\$(?:[a-zA-Z_][a-zA-Z_0-9]*)?\$',body[i:])if body[i]=='$'else None
-  if dollar:
-   end=body.find(dollar[0],i+len(dollar[0]))
-   if end<0:raise ValueError('Unclosed fixture block')
-   i=end+len(dollar[0]);visible.append(' BLOCK ');continue
-  if body[i]=='\\':raise ValueError('Fixture psql command is not isolated')
-  visible.append(body[i]);i+=1
- statements=[' '.join(part.upper().split())for part in ''.join(visible).split(';')if part.strip()]
- if len(statements)<2 or statements[0]!='BEGIN'or statements[-1]!='ROLLBACK':raise ValueError('Fixture needs explicit BEGIN/ROLLBACK')
- for statement in statements[1:-1]:
-  if re.match(r'^(?:COMMIT|END|ABORT|BEGIN)\b|^(?:START|PREPARE) TRANSACTION\b',statement):raise ValueError('Fixture transaction escape')
-  if statement.startswith('ROLLBACK')and not re.match(r'^ROLLBACK TO\b',statement):raise ValueError('Fixture early rollback')
 
 def financial_fixture_name(fixture):
  allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql','master-conto-generale-contracts.sql','master-audit-conti-rettifica.sql','master-conti-fornitore-contracts.sql'}

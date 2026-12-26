@@ -15,6 +15,10 @@ export interface PermessiMateriali {
   canValidateBom: boolean;
   /** Ufficio acquisti. */
   canManagePurchasing: boolean;
+  materialActions?: {
+    correct:(stato:StatoMaterialiFase|null)=>boolean;
+    prepare:boolean;validate:boolean;reject:boolean;
+  };
 }
 
 export const ETICHETTA_STATO_FASE: Record<StatoMaterialiFase, string> = {
@@ -36,17 +40,18 @@ export function azioniFase(
 ): AzioneFase[] {
   const s = stato ?? "bozza";
   const out: AzioneFase[] = [];
-  if (s === "bozza" && (p.canEditOrders || p.canValidateBom) && materiali.totale > 0) out.push("invia_validazione");
-  if (s === "da_validare" && p.canValidateBom) {
-    if (materiali.senzaQuantita === 0) out.push("valida");
-    out.push("rimanda");
+  if (s === "bozza" && (p.materialActions?.prepare??(p.canEditOrders || p.canValidateBom)) && materiali.totale > 0) out.push("invia_validazione");
+  if (s === "da_validare") {
+    if ((p.materialActions?.validate??p.canValidateBom) && materiali.senzaQuantita === 0) out.push("valida");
+    if(p.materialActions?.reject??p.canValidateBom)out.push("rimanda");
   }
-  if (s === "validata" && p.canValidateBom && materiali.inAcquisto === 0) out.push("rimanda");
+  if (s === "validata" && (p.materialActions?.reject??p.canValidateBom) && materiali.inAcquisto === 0) out.push("rimanda");
   return out;
 }
 
 /** Chi cambia nome, quantità, unità e specifiche dei materiali della fase. */
 export function puoModificareMateriali(stato: StatoMaterialiFase | null, p: PermessiMateriali): boolean {
+  if(p.materialActions)return p.materialActions.correct(stato);
   if (!stato || stato === "bozza") return p.canEditOrders;
   if (stato === "da_validare") return p.canValidateBom;
   return false;
@@ -65,6 +70,7 @@ export function spiegazioneFase(stato: StatoMaterialiFase | null, p: PermessiMat
     return p.canEditOrders ? "Controlla quantità e specifiche, poi invia al tecnico." : "Materiali in preparazione.";
   }
   if (stato === "da_validare") {
+    if(p.materialActions)return "In verifica dal tecnico: per ora non si ordina.";
     return p.canValidateBom
       ? "Verifica le righe: correggi le quantità, valida o rimanda indietro con una nota."
       : "In verifica dal tecnico: per ora non si ordina.";
@@ -116,16 +122,17 @@ export function azionePrincipaleFase(
   m: { haFase: boolean; daOrdinare: number; senzaQuantita: number; inAcquisto: number },
 ): { principale: AzionePrincipale | null; secondarie: AzioneFase[] } {
   const puoComprare = p.canEditOrders || p.canManagePurchasing;
-  const prepara = p.canEditOrders || p.canValidateBom;
+  const prepara = p.materialActions?.prepare??(p.canEditOrders || p.canValidateBom);
+  const valida=p.materialActions?.validate??p.canValidateBom,rimanda=p.materialActions?.reject??p.canValidateBom;
   if (stato === "da_validare") {
-    if (!p.canValidateBom) return { principale: null, secondarie: [] };
-    return m.senzaQuantita === 0 ? { principale: "valida", secondarie: ["rimanda"] } : { principale: "rimanda", secondarie: [] };
+    if(valida&&m.senzaQuantita===0)return{principale:"valida",secondarie:rimanda?["rimanda"]:[]};
+    return{principale:rimanda?"rimanda":null,secondarie:[]};
   }
   if (stato === "bozza") {
     return { principale: m.daOrdinare > 0 && prepara ? "invia_validazione" : null, secondarie: [] };
   }
   const secondarie: AzioneFase[] = [];
-  if (stato === "validata" && p.canValidateBom && m.inAcquisto === 0) secondarie.push("rimanda");
+  if (stato === "validata" && rimanda && m.inAcquisto === 0) secondarie.push("rimanda");
   // Fase che non usa la validazione: chi prepara può sempre passarla al tecnico.
   if (stato === null && m.haFase && m.daOrdinare > 0 && m.inAcquisto === 0 && prepara) secondarie.push("invia_validazione");
   if (m.daOrdinare > 0 && puoComprare) return { principale: "ordina", secondarie };

@@ -27,6 +27,7 @@ import {
   CalendarPlus, Printer, Link2, Undo2, Unlink, ExternalLink, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRendicontoAppaltoPDF } from "@/hooks/useRendicontoAppaltoPDF";
 import { MandaFirmaDialog, SegnaAccettatoDialog, StatoAccettazione, useRichiesteFirmaRendiconti } from "@/components/orders/AccettazioneRendiconto";
@@ -131,6 +132,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const permessi = usePermissions();
+  const companyId = useAuth().effectiveCompany?.id;
   const blocco = bloccoBozza(permessi);
   const autorizzato = !blocco && puoModificare && vedeImporti;
   const [create, mostraCreate] = useState<string[]>([]);
@@ -220,12 +222,12 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   // Solo i rendiconti mostrati qui: senza, si leggevano le ritenute di tutte le aziende visibili.
   const salMostrati = (sal.data ?? []).map((s) => s.id);
   const nelRegistro = useQuery({
-    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, salMostrati],
-    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin && salMostrati.length > 0,
+    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, companyId, salMostrati],
+    enabled: !!companyId && vedeImporti && !!committenteId && !!permessi.isAdmin && salMostrati.length > 0,
     queryFn: async (): Promise<Set<string>> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).from("ritenute_garanzia")
-        .select("appalto_sal_id").in("appalto_sal_id", salMostrati);
+        .select("appalto_sal_id").eq("company_id", companyId).in("appalto_sal_id", salMostrati);
       if (error) throw error;
       return new Set(((data ?? []) as Array<{ appalto_sal_id: string }>).map((r) => r.appalto_sal_id));
     },

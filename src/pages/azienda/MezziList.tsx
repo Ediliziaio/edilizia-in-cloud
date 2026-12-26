@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMeseSenzaFile } from "@/hooks/usePedaggi";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMezziAuthorization } from "@/hooks/useMezziAuthorization";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import {
   useCopertineMezzi, useCostiParco, useDocumentiRegistrati, useMezzi, useMezziCategorie, useMezziDisponibilita, useMezziScadenze,
@@ -107,6 +108,7 @@ export default function MezziList() {
   const navigate = useNavigate();
   const perms = usePermissions();
   const puoModificare = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
+  const azioniMezzi = useMezziAuthorization();
   const companyId = useEffectiveCompanyId();
   const { effectiveCompany, company } = useAuth();
   const nomeAzienda = (effectiveCompany ?? company)?.name ?? "";
@@ -352,7 +354,7 @@ export default function MezziList() {
   </>;
 
   // Due elenchi, mezzi e attrezzature; un segno su quello chiuso se ha qualcosa da controllare.
-  const sceltaElenco = (
+  const sceltaElenco = azioniMezzi.crea && (
     <VisteElenco comeSchede label={tr("Mezzi o attrezzature")} valore={vista} onCambia={cambiaVista} className="max-sm:[&>button]:h-8 max-sm:[&>button]:px-3"
       viste={(["mezzo", "attrezzatura"] as const).map((c) => ({
         id: c,
@@ -490,7 +492,7 @@ export default function MezziList() {
           </div>
           {/* Il bottone delle categorie resta da tablet in su; il filtro è nelle linguette qui sotto. */}
           <div className="flex gap-2 empty:hidden max-sm:hidden">
-            {vista === "attrezzatura" && puoModificare && (
+            {vista === "attrezzatura" && puoModificare && azioniMezzi.modifica && (
               <Button variant="outline" size="icon" className="h-8 w-8 shrink-0 max-sm:hidden" onClick={() => setGestisciCategorie(true)} aria-label={tr("Gestisci le categorie")} title={tr("Gestisci le categorie")}>
                 <Settings2 className="h-4 w-4" />
               </Button>

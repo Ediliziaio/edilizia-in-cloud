@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,10 +28,12 @@ const labels: Record<string, string> = {
 export function CompanyWhatsappLocaleQueue(
   { companyId, canCancel }: { companyId: string; canCancel: boolean },
 ) {
+  const access = useWhatsAppAccess();
   const [filter,setFilter]=useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const q = useQuery({
-    queryKey: ["company-openwa-queue", companyId],
+    queryKey: ["company-openwa-queue", companyId, access.key],
+    enabled: access.queueRead,
     queryFn: () => companyWaInvoke<{ jobs: Job[] }>("list_queue", companyId),
     refetchInterval: 10000,
     refetchIntervalInBackground: false,
@@ -39,7 +42,7 @@ export function CompanyWhatsappLocaleQueue(
   const jobs=(q.data?.jobs??[]).filter(job=>!filter || job.status===filter);
   const cancel = async (id: string) => {
     if (
-      busy || !canCancel || !window.confirm("Annullare questo invio in coda?")
+      busy || !canCancel || !access.queue || !window.confirm("Annullare questo invio in coda?")
     ) return;
     setBusy(id);
     try {
@@ -82,7 +85,7 @@ export function CompanyWhatsappLocaleQueue(
         ? <p role="status">Caricamento invii…</p>
         : q.isError
         ? <p role="alert">Impossibile leggere gli invii in coda. Riprova.</p>
-        : !q.data?.jobs.length
+        : !access.queueRead || !q.data?.jobs.length
         ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             Nessun invio programmato con WhatsApp QR Code.
@@ -112,7 +115,7 @@ export function CompanyWhatsappLocaleQueue(
                 </tr>
               </thead>
               <tbody>
-                {jobs.map((job) => (
+                {(access.queueRead ? jobs : []).map((job) => (
                   <tr key={job.id} className="border-b">
                     <td className="p-2 font-mono text-xs" title={job.id}>
                       {job.id}
@@ -140,7 +143,7 @@ export function CompanyWhatsappLocaleQueue(
                     </td>
                     <td className="p-2">{job.attempts}/{job.max_attempts}</td>
                     <td className="p-2">
-                      {canCancel && ["queued", "paused"].includes(job.status) &&
+                      {canCancel && access.queue && ["queued", "paused"].includes(job.status) &&
                         (
                           <Button
                             size="sm"

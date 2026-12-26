@@ -4,6 +4,7 @@ import { BarraElenco } from "@/components/orders/BarraElenco";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { ChiusuraDialog } from "@/components/personale/festivita/ChiusuraDialog";
@@ -34,7 +35,7 @@ export function TabFestivita() {
   const richieste = useRichieste();
   const importa = useImportHrFestivita();
   const permessi = usePermissions();
-  const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditPersone) && !isLoading && !isError;
+  const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || (permessi.canEditPersone && !azioneNegata(permessi, "can_view_persone.3"))) && !isLoading && !isError;
   const telefono = useIsMobile(640);
   const [mese, setMese] = useState(() => new Date());
   const [finestra, setFinestra] = useState<Finestra | null>(null);

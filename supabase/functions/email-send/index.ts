@@ -1,4 +1,5 @@
 import {assertCommercialStorageActor} from '../_shared/commercialStorage.ts';
+import { assertEmailDelivery, EmailActionDenied, EmailAuthorizationUnavailable } from '../_shared/authorizationEmail.ts';
 import { CommercialEmailRejected, commercialEmailDeliveryUnknown } from '../_shared/commercialEmailDelivery.ts';
 import {assertCommercialEmailContext,commercialEmailCopyColumns,CommercialEmailDenied} from '../_shared/commercialEmailContext.ts';
 /**
@@ -387,6 +388,8 @@ serveConMetriche("email-send", async (req) => {
   const commercialInput={companyId:outbox.company_id,outboxId:outbox.id,actorId:isInternal?undefined:userId};
   let commercialAdvanced=false;
   try{commercialAdvanced=(await assertCommercialEmailContext(supabase,commercialInput)).advanced;}catch{return jsonResponse({ok:false,error:'Fonte email non autorizzata o revocata'},403);}
+  try { await assertEmailDelivery(supabase,outbox.company_id,outbox.id); }
+  catch(e) { return jsonResponse({ok:false,error:e instanceof Error?e.message:'Verifica email non disponibile'},e instanceof EmailActionDenied?403:503); }
 
   if (outbox.status === "sent") {
     return jsonResponse({ ok: true, already_sent: true });
@@ -481,6 +484,7 @@ serveConMetriche("email-send", async (req) => {
       }
       const c = creds[0];
       await assertCommercialEmailContext(supabase,commercialInput);
+      await assertEmailDelivery(supabase,outbox.company_id,outbox.id);
       providerAttemptStarted=true;
       const sent = await smtpSend(
         {
@@ -581,6 +585,7 @@ serveConMetriche("email-send", async (req) => {
         attachments: smtpAttachments,
       });
       await assertCommercialEmailContext(supabase,commercialInput);
+      await assertEmailDelivery(supabase,outbox.company_id,outbox.id);
       providerAttemptStarted=true;
       oauthSendStarted=true;
       const sent = await sendViaGmail(accessToken, rfc, providerThreadId);
@@ -589,6 +594,7 @@ serveConMetriche("email-send", async (req) => {
       rfcMessageId = await messageIdGmail(accessToken, sent.id);
     } else if (tokens.provider === "outlook") {
       await assertCommercialEmailContext(supabase,commercialInput);
+      await assertEmailDelivery(supabase,outbox.company_id,outbox.id);
       providerAttemptStarted=true;
       oauthSendStarted=true;
       const sent = await sendViaOutlook(accessToken, {
@@ -660,7 +666,7 @@ serveConMetriche("email-send", async (req) => {
         (err: unknown) => console.warn("[email-send] mark_sync fallito:", err),
       );
     }
-    return jsonResponse({ok:false,commercial_delivery_unknown:deliveryUnknown,error:e instanceof CommercialEmailDenied?'Fonte email revocata':errMsg},e instanceof CommercialEmailDenied?403:500);
+    return jsonResponse({ok:false,commercial_delivery_unknown:deliveryUnknown,error:e instanceof CommercialEmailDenied?'Fonte email revocata':errMsg},e instanceof CommercialEmailDenied||e instanceof EmailActionDenied?403:e instanceof EmailAuthorizationUnavailable?503:500);
   }
 });
 

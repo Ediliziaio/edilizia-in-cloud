@@ -10,6 +10,7 @@
 import { requireAuth } from "../_shared/auth.ts";
 import { getCorsHeaders, jsonResponse } from "../_shared/headers.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { deductRenderCreditSafe, refundRenderCreditSafe } from "../_shared/renderCreditDeduct.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { gestisci } from "./gestore.ts";
@@ -29,7 +30,11 @@ Deno.serve(async (req) => {
       adesso: () => Date.now(),
       nuovoId: () => crypto.randomUUID(),
       autentica: async () => (await requireAuth(req, cors)).userId,
-      verificaPermesso: (utente, azienda) => verificaPermessoAzienda(admin, utente, azienda, ["can_view_render_ai"], "il render fotorealistico"),
+      verificaPermesso: async (utente, azienda) => {
+        await verificaPermessoAzienda(admin, utente, azienda, ["can_view_render_ai"], "il render fotorealistico");
+        // «Generare render» negata dal titolare: stesso rifiuto del permesso mancante.
+        if (!(await renderAIConsentito(admin, utente, azienda))) throw new Error("Non autorizzato: il titolare ti ha tolto la generazione dei render");
+      },
       scalaCredito: async ({ azienda, sessione, utente }) => (await deductRenderCreditSafe(admin, {
         companyId: azienda, sessionId: sessione, userId: utente,
         reasonMeta: { edge_fn: NOME, tipo: "render_cycles" }, logTag: NOME,

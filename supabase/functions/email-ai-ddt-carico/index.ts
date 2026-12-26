@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-ddt-carico — MP-EMAIL-AI-07 · DDT estratto → proposta di carico
  *
@@ -44,12 +45,22 @@ Deno.serve(async (req) => {
     if (!docId) return json({ error: "documento_estratto_id required" }, 400, cors);
 
     // ── Carica la bozza estratta (MP-06) — via userClient (RLS staff/company) ─
-    const { data: doc, error: docErr } = await userClient
+    let { data: doc, error: docErr } = await userClient
       .from("email_documento_estratto")
       .select("id, company_id, email_id, tipo, campi, fornitore_match_id")
       .eq("id", docId)
       .maybeSingle();
+    if(!doc && (!docErr || docErr.code==="42501")){
+      const bounded=await userClient.rpc("authorization_email_confirmation_item",{_kind:"document",_id:docId});
+      if(bounded.error)return json({error:"Verifica dei permessi email non disponibile. Riprova."},503,cors);
+      doc=bounded.data;docErr=null;
+    }
     if (docErr || !doc) return json({ error: "documento_non_trovato" }, 404, cors);
+
+    {
+      try { await assertEmailAction(supabase, doc.company_id, u.user.id, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
 
     // ── Logica match ODA + confronto righe + salvataggio bozza (condivisa) ───
     // Vedi _shared/ddtCarico.ts (riusata anche da whatsapp-ai-processor/carica_ddt).

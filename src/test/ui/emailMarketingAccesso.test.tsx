@@ -15,7 +15,7 @@ vi.mock(
 );
 vi.mock(
   "@/contexts/AuthContext",
-  () => ({ useAuth: () => ({ effectiveCompany: { id: "a" } }) }),
+  () => ({ useAuth: () => ({ effectiveCompany: { id: "a" }, user: { id: "u" } }) }),
 );
 vi.mock(
   "@/hooks/useSubscriptionLimits",
@@ -46,6 +46,8 @@ vi.mock(
   () => ({ EmailTemplatesTab: () => <div>Editor modelli</div> }),
 );
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewMarketingEmail: true }) }));
 vi.mock(
   "@/lib/campo/lingua/LinguaCampo",
   () => ({ useT: () => (s: string) => s }),

@@ -5,6 +5,7 @@ import * as progress from "../../../supabase/functions/email-poll-inbox/progress
 import { LIMITI_POLL,fermaIlGiro } from "../../../supabase/functions/email-poll-inbox/limiti";
 import { scegliUidPolling,imapScaricaNuovi } from "../../../supabase/functions/_shared/imapSmtpClient";
 import { emailSyncPending } from "../../../src/lib/email/syncPending";
+import * as authorizationEmail from "../../../supabase/functions/_shared/authorizationEmail";
 
 const initial=()=>progress.pollWindow(undefined,"conn","gmail",1000,0,100_000);
 describe("bounded email pages and durable progress",()=>{
@@ -113,6 +114,7 @@ function poller(failMessage?:string,provider:"gmail"|"outlook"="gmail"){
     if(name==="./progresso.ts")return progress;
     if(name==="./limiti.ts")return {LIMITI_POLL,fermaIlGiro};
     if(name.includes("withMetricsRapida"))return {serveConMetricheRapida:(_n:string,h:typeof handler)=>{handler=h}};
+    if(name.includes("authorizationEmail"))return authorizationEmail;
     if(name.includes("headers"))return {getCorsHeaders:()=>({})};
     if(name.includes("emailRicevutaEvento"))return {emettiEmailRicevuta:async()=>{}};
     return {};

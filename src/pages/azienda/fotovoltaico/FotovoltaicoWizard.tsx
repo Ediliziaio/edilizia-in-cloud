@@ -220,6 +220,7 @@ import {
 import { mancanzeDelPreventivo } from "@/lib/preventivatore/mancanze";
 import { formattaEuro } from "@/lib/preventivatore/anteprima";
 import { PdfVeroFotovoltaico } from "@/components/fotovoltaico/PdfVeroFotovoltaico";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import type { FvTemplate } from "@/components/fotovoltaico/FotovoltaicoTemplateEditor";
@@ -1915,7 +1916,7 @@ function FotovoltaicoWizard() {
   // Il preventivo come lo vede il cliente (o l'impresa, con costi e margine), che si
   // ricalcola a ogni modifica: righe come le salva la Fase 5, prezzo come lo calcola il
   // server (`lib/fotovoltaico/anteprima`). «Impresa» solo a chi può vedere i margini.
-  const puoVedereImpresa = permessi.canViewMargins || permessi.canViewCosts;
+  const puoVedereImpresa = vistaImpresaConsentita(permessi);
   const datiAnteprima = useMemo(
     () => anteprimaFotovoltaico(data, {
       emittente: effectiveCompany?.name ?? null,
@@ -3991,7 +3992,7 @@ export function Step5Configurazione({
     ? disegnoAttuale.falde.map((f) => ({ nome: f.nome, pannelli: disegnoAttuale.pannelli.filter((p) => p.faldaId === f.id).length })).filter((g) => g.pannelli > 0)
     : [{ nome: "", pannelli: data.numero_pannelli_scelti }];
 
-  
+
   const apriPianoPosa = (confermato?:DisegnoCommercialeFv, mappa=false) => {
     if(!confermato) setPinBozza(data.riferimento_tetto ?? null);
     setMappaAperta(mappa);

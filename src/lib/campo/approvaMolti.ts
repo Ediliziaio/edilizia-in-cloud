@@ -9,12 +9,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { loadLaborReview, recheckLaborApproval } from "./loadLaborReview";
 import { validateReportPhaseLinks } from "./validateReportPhaseLinks";
 import { messaggioApprovazione } from "./erroreApprovazione";
+import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
 
 export type EsitoApprovazione =
   | { id: string; esito: "approvato" }
   | { id: string; esito: "saltato"; motivo: string };
 
-type Ctx = { companyId: string; userId: string; mostraCosti: boolean };
+type Ctx = { companyId: string; userId: string; mostraCosti: boolean; granular?:boolean };
 
 /** Approva UN rapportino. Lancia se qualcosa non torna: nessun passaggio si salta. */
 export async function approvaUnRapportino(
@@ -36,6 +37,7 @@ export async function approvaUnRapportino(
   if (reportError) throw reportError;
   if (!rapp) throw new Error(traduci("Rapportino cambiato: aggiorna il controllo prima di approvare."));
   await validateReportPhaseLinks(companyId, orderId, rapp);
+  if(ctx.granular){await workReportOfficeCommand(rapportinoId,"approve",reviewed.updated_at);return;}
   const approvalQuery = supabase
     .from("campo_rapportini")
     .update({

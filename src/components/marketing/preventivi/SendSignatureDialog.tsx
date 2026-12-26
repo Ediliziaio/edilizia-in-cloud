@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
@@ -55,6 +56,8 @@ export function SendSignatureDialog({
   isSending,
 }: SendSignatureDialogProps) {
   const t = useT();
+  const canPrepare = useNativeEmailAction("email_documenti.1");
+  const canSend = useNativeEmailAction("email_documenti.2", canPrepare);
   const defaultDays = validityDays && validityDays > 0 ? validityDays : 30;
   const [email, setEmail] = useState(clientEmail || "");
   const [name, setName] = useState(clientName || "");
@@ -84,6 +87,7 @@ export function SendSignatureDialog({
   }, [open, clientEmail, clientName, clientPhone, defaultDays]);
 
   const handleSend = async () => {
+    if (!canSend) return;
     if (erroreMail || erroreTel) {
       setToccati({ email: true, telefono: true });
       document.getElementById(erroreMail ? "sig-email" : "sig-phone")?.focus();
@@ -207,7 +211,7 @@ export function SendSignatureDialog({
           {sent ? <Button className="min-h-11" onClick={() => onOpenChange(false)}>{t("Chiudi")}</Button> : (
             <>
               <Button variant="outline" className="min-h-11 max-sm:hidden" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-              <Button className="min-h-11" onClick={handleSend} disabled={isSending}>
+              <Button className="min-h-11" onClick={handleSend} disabled={!canSend || isSending}>
                 {isSending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Send className="mr-2 size-4" />}
                 {isSending ? t("Invio in corso…") : t("Invia per la firma")}
               </Button>

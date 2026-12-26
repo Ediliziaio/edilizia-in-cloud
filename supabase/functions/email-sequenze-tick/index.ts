@@ -19,6 +19,7 @@
 // deno-lint-ignore-file no-explicit-any
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {assertEmailSequenceExecution} from "../_shared/authorizationEmail.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
 import {
@@ -159,6 +160,12 @@ serveConMetriche("email-sequenze-tick", async (req) => {
           conn = data?.length === 1 ? data[0] : null;
           connCache.set(cacheKey, conn);
         }
+        // The persisted execution and owned sender decide authority. No actor
+        // or company supplied by an HTTP caller can select this service path.
+        // email-send independently repeats the same source check before each
+        // provider attempt, including a revocation after draft preparation.
+        // Senza casella non c'è niente da autorizzare: sotto la sequenza va in pausa con il suo motivo.
+        if (conn) await assertEmailSequenceExecution(supabase,e.company_id,e.id,conn.id);
         // Un solo worker acquisisce il passo. Un'interruzione lascia la riga in
         // pausa e non crea una nuova email al passaggio successivo del cron.
         const marker = conn ? "Invio in verifica" : "Seleziona una casella attiva nella sequenza";

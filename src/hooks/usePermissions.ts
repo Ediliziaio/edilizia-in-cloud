@@ -1,5 +1,8 @@
+import { sharePermissionWatch, retryPermissionRead } from "@/lib/authorization/sharedPermissionWatch";
+import { setOrderMoneyProjection } from "@/lib/orders/protectedOrderMoneyRequests";
+import { hasOrderMoneyRules } from "@/lib/authorization/orderMoneyAccess";
 import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { focusManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +10,9 @@ import { logger } from "@/utils/logger";
 import { withClientTimeout } from "@/lib/query-timeout";
 import { resolveSelectedAccessRole } from "@/lib/auth/multiCompany";
 import { useCurrentCommercialistaAccessMode } from "@/hooks/accountant/useAccountantPortalData";
+import {parseStoredActionPolicy} from '../../shared/authorization/policy';
+import type {ActionPolicy} from '../../shared/authorization/types';
+import { conConsultazioniNegate } from '@/lib/authorization/consultazioniAccess';
 
 export interface Permissions {
   canViewDashboard: boolean;
@@ -176,6 +182,10 @@ export interface Permissions {
    *  Serve anche dove non c'è una colonna di modifica: appuntamenti, attività,
    *  sopralluoghi (in DB policy RESTRICTIVE con utente_sola_lettura). */
   solaLettura: boolean;
+  /** Nullable additive configuration; absent on every unchanged legacy user. */
+  actionPolicy?: ActionPolicy;
+  actionPolicyInvalid?: boolean;
+  actionPermissionsRevision?: number;
   /** Studio commercialista che guarda un'azienda cliente, con qualunque delega. Le fatture
    *  importate le legge soltanto; costi, scadenze e prima nota li scrive solo con la delega operativa. */
   studioDelegato?: boolean;
@@ -299,9 +309,12 @@ export const STAFF_PERMISSIONS_SELECT_KEYS = [
   "visible_areas",
   "pipeline_visibili",
 ];
-const STAFF_PERMISSIONS_SELECT = STAFF_PERMISSIONS_SELECT_KEYS.join(",");
+// Metadata is deliberately outside presets/default writes: an old editor must
+// never reset the action policy by sending a complete legacy record.
+export const STAFF_AUTHORIZATION_METADATA_KEYS = ['action_permissions','action_permissions_revision'] as const;
+const STAFF_PERMISSIONS_SELECT = [...STAFF_PERMISSIONS_SELECT_KEYS,...STAFF_AUTHORIZATION_METADATA_KEYS].join(",");
 
-const ALL_PERMISSIONS: Permissions = {
+export const ALL_PERMISSIONS: Permissions = {
   canViewDashboard: true, canViewOrders: true, canEditOrders: true, canApproveVariations:true,
   canViewOrderAmounts: true,
   canViewOrderPaymentStatus: true,
@@ -669,12 +682,24 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     visibleAreas:  Array.isArray(r["visible_areas"]) ? (r["visible_areas"] as string[]) : [],
     pipelineVisibili: Array.isArray(r["pipeline_visibili"]) ? (r["pipeline_visibili"] as string[]) : [],
     solaLettura,
+    ...readActionMetadata(r),
   };
 
   // Il trigger in DB spegne già le colonne; qui anche i permessi derivati
   // (es. Scontistica da Listino, corsi da Portale) e le righe lette prima
   // della migrazione, così nessun bottone di scrittura resta acceso.
   return solaLettura ? senzaScritture(mapped) : mapped;
+}
+
+export function readActionMetadata(row:Record<string,unknown>):Pick<Permissions,'actionPolicy'|'actionPolicyInvalid'|'actionPermissionsRevision'> {
+  if(row.action_permissions===null||row.action_permissions===undefined)return {};
+  const revision=Number(row.action_permissions_revision??0);
+  try{
+    if(!Number.isSafeInteger(revision)||revision<0)throw new Error('Invalid revision');
+    return {actionPolicy:parseStoredActionPolicy(row.action_permissions),actionPermissionsRevision:revision};
+  }catch{
+    return {actionPolicyInvalid:true};
+  }
 }
 
 /** Ruoli che leggono staff_permissions ma che il database non lascia scrivere come ufficio. */
@@ -690,8 +715,23 @@ export function senzaScritture(permessi: Permissions): Permissions {
   return copia as unknown as Permissions;
 }
 
+// React Query sostituisce la riga in modo immutabile. Riutilizza la proiezione
+// solo per la medesima riga, mai per ID o tra sessioni con record differenti.
+const staffRows = new WeakMap<Record<string, unknown>, Permissions>();
+function cachedStaffRow(row: Record<string, unknown>) {
+  const cached = staffRows.get(row);
+  if (cached) return cached;
+  const mapped = mapDbRowToPermissions(row);
+  staffRows.set(row, mapped);
+  return mapped;
+}
+
 export function usePermissions(): Permissions {
-  const permessi = usePermessiGrezzi();
+  const grezzi = usePermessiGrezzi();
+  // Cruscotti e consultazioni: il «nega» del titolare spegne il permesso di lettura del dominio.
+  const permessi = useMemo(() => grezzi.actionPolicyInvalid && !grezzi.isAdmin
+    ? { ...NO_PERMISSIONS, actionPolicyInvalid: true, loadError: "Configurazione dei permessi non valida. Riprova." }
+    : conConsultazioniNegate(grezzi), [grezzi]);
   const cache = useQueryClient();
   const previousBalances = useRef<boolean | null>(null);
   useEffect(() => {
@@ -704,15 +744,19 @@ export function usePermissions(): Permissions {
   },[cache,permessi.isLoading,permessi.canViewBankBalances]);
 
   // Fissato durante il disegno: le query delle pagine partono subito dopo, non dopo un effetto.
-  impostaLetturaSenzaPrezzi(
+  const senzaPrezzi = useMemo(() =>
     !permessi.isLoading && !permessi.isAdmin && !permessi.canViewCosts && !permessi.canManagePurchasing
     // Tutti false è chi non ha ancora un'azienda (o la piattaforma): quello non è un utente limitato.
     && Object.entries(permessi).some(([k, v]) => k.startsWith("can") && v === true),
+    [permessi],
   );
+  impostaLetturaSenzaPrezzi(senzaPrezzi);
+  setOrderMoneyProjection(!permessi.isLoading && !permessi.isAdmin && (!!permessi.actionPolicyInvalid || hasOrderMoneyRules(permessi.actionPolicy)));
   return permessi;
 }
 
 function usePermessiGrezzi(): Permissions {
+  const queryClient = useQueryClient();
   const {
     role, user, isImpersonating, isImpersonationReady,
     impersonatedCompanyId, impersonationToken,
@@ -759,9 +803,10 @@ function usePermessiGrezzi(): Permissions {
     isError: permissionsIsError,
     error: permissionsError,
   } = useQuery({
+    retry: retryPermissionRead,
     queryKey: ["staff-permissions", user?.id, effectiveCompanyId],
     queryFn: async ({ signal }) => {
-      const { data, error } = await withClientTimeout(
+      const { data, error, status } = await withClientTimeout(
         supabase
           .from("staff_permissions")
           .select(STAFF_PERMISSIONS_SELECT)
@@ -776,14 +821,13 @@ function usePermessiGrezzi(): Permissions {
 
       if (error) {
         logger.error("Error fetching permissions:", error);
-        throw new Error(error.message || "Errore nella verifica permessi");
+        throw Object.assign(new Error(error.message || "Errore nella verifica permessi"), { code: error.code, status });
       }
       return data;
     },
     enabled: needsStaffPermsFetch && !!user?.id && !!effectiveCompanyId,
     staleTime: 30_000,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    // Il controllo periodico è condiviso da tutti gli osservatori più sotto.
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
     gcTime: 10 * 60 * 1000,
@@ -804,9 +848,10 @@ function usePermessiGrezzi(): Permissions {
     isError: viewAsIsError,
     error: viewAsError,
   } = useQuery({
+    retry: retryPermissionRead,
     queryKey: ["staff-permissions", "view-as", viewAsUserId, effectiveCompanyId],
     queryFn: async ({ signal }) => {
-      const { data, error } = await withClientTimeout(
+      const { data, error, status } = await withClientTimeout(
         supabase
           .from("staff_permissions")
           .select(STAFF_PERMISSIONS_SELECT)
@@ -820,13 +865,38 @@ function usePermessiGrezzi(): Permissions {
       );
       if (error) {
         logger.error("Error fetching view-as permissions:", error);
-        throw new Error(error.message || "Errore nella verifica permessi simulati");
+        throw Object.assign(new Error(error.message || "Errore nella verifica permessi simulati"), { code: error.code, status });
       }
       return data;
     },
     enabled: viewAsNeedsDbFetch && !!effectiveCompanyId,
-    staleTime: 60 * 1000,
+    staleTime: 30_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
+
+  // L'anteprima segue la persona selezionata, anche se chi la apre è amministratore.
+  const watchedId = viewAsNeedsDbFetch ? viewAsUserId : needsStaffPermsFetch ? user?.id : null;
+  // Un cambio di permessi arriva con la rilettura periodica. Nessun ascolto in diretta: staff_permissions
+  // non è pubblicata, il canale non riceverebbe mai niente (tolto il 23/12/2026).
+  useEffect(() => {
+    if (!watchedId || !effectiveCompanyId) return;
+    return sharePermissionWatch(queryClient, watchedId, effectiveCompanyId, () => {
+      const keys = [
+        ["staff-permissions", watchedId, effectiveCompanyId],
+        ["staff-permissions", "view-as", watchedId, effectiveCompanyId],
+      ];
+      // Un solo timer per utente, azienda e cache. Nessuna lettura in background.
+      const timer = setInterval(() => {
+        if (!focusManager.isFocused()) return;
+        for (const queryKey of keys) {
+          void queryClient.refetchQueries({ queryKey, exact: true, type: "active" }, { cancelRefetch: false });
+        }
+      }, 30_000);
+
+      return () => clearInterval(timer);
+    });
+  }, [watchedId, effectiveCompanyId, queryClient]);
 
   // Solo se non c'è niente di già letto (18/12/2026): la rilettura ogni 30 secondi che fallisce per un attimo
   // di rete sostituiva tutta la pagina con «Permessi non verificati», e si portava via i pop-up aperti.
@@ -848,7 +918,7 @@ function usePermessiGrezzi(): Permissions {
       if (viewAsLoading) return { ...NO_PERMISSIONS, isLoading: true };
       if (viewAsLoadError) return { ...NO_PERMISSIONS, loadError: viewAsLoadError };
       if (!viewAsPermsRow) return NO_PERMISSIONS;
-      const vistaCome = mapDbRowToPermissions(viewAsPermsRow);
+      const vistaCome = cachedStaffRow(viewAsPermsRow);
       return SOLO_LETTURA_PER_RUOLO.includes(viewAsRole || "") ? senzaScritture(vistaCome) : vistaCome;
     }
     // Ruolo senza mapping DB (es. employee/subcontractor non ha staff_permissions):
@@ -921,7 +991,7 @@ function usePermessiGrezzi(): Permissions {
     }
 
     if (!permissions) return NO_PERMISSIONS;
-    const mappati = mapDbRowToPermissions(permissions);
+    const mappati = cachedStaffRow(permissions);
     // Dipendenti e subappaltatori (14/11/2026): nel database i permessi d'ufficio passano da
     // has_permission / has_permission_for_company, che li danno solo a staff, amministratori e
     // team di piattaforma. Un «Modifica commesse» rimasto nella loro riga di staff_permissions

@@ -25,7 +25,10 @@ import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiP
 import { TestataConSezioni, TestataScheda } from "@/components/orders/TestataScheda";
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -130,7 +133,9 @@ type Sezione = "rapportini" | "rendiconti" | "giornale";
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const { canViewOrderAmounts, canViewGiornaleLavori, canViewTickets, canViewCosts, canViewManutenzione } = usePermissions();
+  const permissions = usePermissions();
+  const { canViewOrderAmounts, canViewTickets, canViewCosts, canViewManutenzione } = permissions;
+  const canViewGiornaleLavori = canEnterWorkDiary(permissions);
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
   const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
@@ -206,7 +211,10 @@ export default function RapportiniCommesse() {
 
 function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
-  const { canViewCosts, canEditOrders } = usePermissions();
+  const { user, viewAsUserId, viewAsRole } = useAuth();
+  const reportAuthorization = useWorkReportAuthorization();
+  const { canViewCosts, canEditOrders, actionPermissionsRevision } = costiOreIndividuali(usePermissions());
+  const accessoDocumenti = JSON.stringify([companyId, user?.id, viewAsUserId, viewAsRole, actionPermissionsRevision]);
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [statisticheAperte, setStatisticheAperte] = useState(false);
   const [pdfAperto, setPdfAperto] = useState(false);
@@ -251,11 +259,12 @@ function Pagina({ companyId }: { companyId?: string }) {
     }, { replace });
 
   const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
-  const righe = letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righeNative = letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righe = useMemo(()=>reportAuthorization.others ? righeNative : righeNative.filter(r=>r.user_id===user?.id),[righeNative,reportAuthorization.others,user?.id]);
   // Un mese vuoto non è un'azienda che non ne ha mai avuti: solo a lei si spiega a cosa serve la pagina.
   const { data: maiUno = false } = useQuery({
     queryKey: ["rapportini-mai-uno", companyId],
-    enabled: Boolean(companyId) && letturaRapportini.isSuccess && righe.length === 0,
+    enabled: Boolean(companyId) && letturaRapportini.isSuccess && righeNative.length === 0,
     queryFn: async () => {
       const { data, error } = await supabase.from("campo_rapportini").select("id").eq("company_id", companyId!).limit(1);
       if (error) throw error;
@@ -384,7 +393,7 @@ function Pagina({ companyId }: { companyId?: string }) {
             id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
             pdf_url: (r as RapportinoCompleto).pdf_url,
           })) : []} />}
-          {intervallo && !isError && !isLoading && <RapportiPeriodoDialog compatto key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
+          {intervallo && !isError && !isLoading && <RapportiPeriodoDialog compatto key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
         </>}
       />
 
@@ -943,7 +952,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
   const stato = r ? statoDi(r) : null;
   const mezzi = r && Array.isArray(r.mezzi_usati) ? (r.mezzi_usati as Array<{ nome?: string; ore?: number }>).filter((m) => m?.nome) : [];
   const meteo = r?.meteo ? METEO.find((m) => m.value === r.meteo)?.label ?? r.meteo : null;
-  const { puoDecidereSu, canApprove: puoModificare } = useDecisioneRapportino(r?.order_id ?? "");
+  const { puoDecidereSu, nativeCanApprove: puoModificare } = useDecisioneRapportino(r?.order_id ?? "");
   // Da approvare: un popup solo, con i dettagli e la decisione.
   if (r && stato === "inviato" && puoDecidereSu(r.user_id)) {
     return <ApprovaRapportinoPopup key={r.id} orderId={r.order_id} reportId={r.id} originale={r} testata={navigazione} onClose={onChiudi} onDeciso={onDeciso} />;

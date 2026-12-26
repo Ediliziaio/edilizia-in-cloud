@@ -59,7 +59,7 @@ describe("il riquadro", () => {
     expect(onApriFase).toHaveBeenCalledWith("f2");
   });
   it("lo vede solo chi valida, e «Valida tutte» usa la stessa funzione del pulsante della fase", () => {
-    expect(readFileSync("src/components/orders/materiali/MaterialiPerFase.tsx", "utf8")).toContain("{permessi.canValidateBom && (\n          <RevisioneTecnico");
+    expect(readFileSync("src/components/orders/materiali/MaterialiPerFase.tsx", "utf8")).toContain("{authorization.validate && (\n          <RevisioneTecnico");
     expect(readFileSync("src/hooks/useMaterialiPerFase.ts", "utf8")).toMatch(/validaFasi[\s\S]*materiali_fase_cambia_stato", \{ p_phase: f\.phaseId, p_azione: "valida" \}/);
   });
 });

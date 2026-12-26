@@ -3,14 +3,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OreMensiliDownload, type OreMensiliDownloadProps } from "@/components/personale/OreMensiliDownload";
 import type { HrExportPackage } from "@/lib/personale/hrExportDocuments";
 
-const state = vi.hoisted(() => ({ company: "a", user: "u", role: "company_admin", selectedRole: "company_admin", hr: true, sites: true, costs: true,
+const state = vi.hoisted(() => ({ company: "a", user: "u", revision: 1, role: "company_admin", selectedRole: "company_admin", hr: true, sites: true, costs: true,
   save: vi.fn(), xlsx: vi.fn(), pdf: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
   effectiveCompany: { id: state.company, name: "Demo" }, user: { id: state.user }, role: state.role,
   selectedMultiCompanyId: state.company, multiCompanyAccesses: [{ company_id: state.company, access_role: state.selectedRole }],
 }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({
-  isLoading: false, canViewPersone: state.hr, canViewOrders: state.sites, canViewEmployees: state.sites, canViewGiornaleLavori: state.sites, canViewCosts: state.costs,
+  isLoading: false, actionPermissionsRevision: state.revision, canViewPersone: state.hr, canViewOrders: state.sites, canViewEmployees: state.sites, canViewGiornaleLavori: state.sites, canViewCosts: state.costs,
 }) }));
 vi.mock("@/components/orders/generali/vendita/scarica", () => ({ scaricaBlob: state.save }));
 vi.mock("@/lib/personale/hrExportDocuments", () => ({ creaHrXlsx: state.xlsx, creaHrPdf: state.pdf }));
@@ -24,7 +24,7 @@ async function avvia(formato: 'xlsx' | 'pdf' = 'xlsx') {
 }
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>(ok => { resolve = ok; }); return { promise, resolve }; }
 beforeEach(() => {
-  vi.clearAllMocks(); Object.assign(state, { company: "a", user: "u", role: "company_admin", selectedRole: "company_admin", hr: true, sites: true, costs: true });
+  vi.clearAllMocks(); Object.assign(state, { company: "a", user: "u", revision: 1, role: "company_admin", selectedRole: "company_admin", hr: true, sites: true, costs: true });
   state.xlsx.mockResolvedValue(new ArrayBuffer(8)); state.pdf.mockResolvedValue(new Uint8Array(8));
 });
 afterEach(cleanup);
@@ -83,7 +83,7 @@ it.each(["xlsx", "pdf"] as const)("scarica direttamente %s senza modale o lettur
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it.each(["company", "user", "role", "filter", "month", "permissions", "source", "selectedRole"])("annulla il file ancora in preparazione dopo cambio %s", async campo => {
+it.each(["company", "user", "role", "filter", "month", "permissions", "revision", "source", "selectedRole"])("annulla il file ancora in preparazione dopo cambio %s", async campo => {
   const pending = deferred<ArrayBuffer>(); state.xlsx.mockReturnValue(pending.promise);
   const p = props(); const view = render(<OreMensiliDownload {...p} />);
   await avvia();
@@ -95,6 +95,7 @@ it.each(["company", "user", "role", "filter", "month", "permissions", "source", 
   if (campo === "selectedRole") state.selectedRole = "company_staff";
   if (campo === "filter") next.scopeKey = "solo-anna";
   if (campo === "month") next.mese = "2026-10";
+  if (campo === "revision") state.revision++;
   if (campo === "permissions") state.hr = false;
   if (campo === "source") next.source = "cantieri";
   view.rerender(<OreMensiliDownload {...next} />);

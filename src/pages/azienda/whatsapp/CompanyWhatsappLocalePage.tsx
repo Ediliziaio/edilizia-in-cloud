@@ -3,6 +3,7 @@ import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 import { Link, useSearchParams } from "react-router-dom";
 import { Activity, Bot, CalendarClock, ExternalLink, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
@@ -37,15 +38,15 @@ function CompanyWhatsappLocaleWorkspace(
   { companyId, companyName }: { companyId: string; companyName?: string },
 ) {
   const p = usePermissions();
+  const access = useWhatsAppAccess();
   const isMobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const state = useCompanyWhatsappLocale(companyId, !p.isLoading);
   const restricted = state.data?.record_only === true;
-  const inboxAllowed = !restricted && p.canViewCompanyWhatsappInbox;
-  const queueAllowed = !restricted && !p.solaLettura &&
-    p.canManageCompanyWhatsappQueue;
-  const numbersAllowed = p.canViewSettingsIntegrations ||
-    p.canEditSettingsIntegrations;
+  const inboxAllowed = !restricted && access.read;
+  // In sola lettura la coda si vede (annullare resta spento); la gestione dei numeri no.
+  const queueAllowed = !restricted && access.queueRead;
+  const numbersAllowed = access.configRead;
   // Schede come nella pagina WhatsApp Meta (07/12/2026): prima i numeri, poi
   // le conversazioni, la regia e le automazioni del bot sul numero operativo,
   // infine gli invii programmati dei flussi CRM.
@@ -82,7 +83,7 @@ function CompanyWhatsappLocaleWorkspace(
   const available = !!state.data?.enabled;
   const history = !!state.data?.history_allowed;
   const usable = available || history;
-  const canSend = available && !p.solaLettura && p.canSendCompanyWhatsapp;
+  const canSend = available && access.send;
   const label = state.isError
     ? "Da verificare"
     : state.data?.suspended
@@ -133,7 +134,7 @@ function CompanyWhatsappLocaleWorkspace(
       {isMobile && !p.isLoading && !state.isLoading && (state.data || state.isError) && (
         <Badge variant="outline" className={label === "Connesso" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : ""}>{label}</Badge>
       )}
-      {p.isLoading || state.isLoading
+      {access.loading || state.isLoading
         ? (
           <div
             role="status"
@@ -245,7 +246,7 @@ function CompanyWhatsappLocaleWorkspace(
             <CompanyWhatsappLocaleQueue
               key={companyId}
               companyId={companyId}
-              canCancel={queueAllowed}
+              canCancel={access.queue}
             />
           </div>
         )
@@ -255,7 +256,7 @@ function CompanyWhatsappLocaleWorkspace(
           <CompanyWhatsappLocalePanel
             key={companyId}
             companyId={companyId}
-            canManage={!p.solaLettura && p.canEditSettingsIntegrations}
+            canManage={!p.solaLettura && access.configure}
             onChat={inboxAllowed ? line => setParams({tab:"conversazioni",line}) : undefined}
             onApriRegia={inboxAllowed ? () => setParams({ tab: "regia" }, { replace: true }) : undefined}
           /></>

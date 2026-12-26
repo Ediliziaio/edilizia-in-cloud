@@ -17,7 +17,8 @@ vi.mock('@/hooks/useCompanyStaffUsers',()=>({useCompanyStaffUsers:()=>({data:[] 
 vi.mock('@/hooks/useDatiRichiesti',()=>({useDatiRichiesti:()=>({richiesti:['iban','telefono']})}));
 vi.mock('@/components/hr/scheda/FotoPersona',()=>({caricaFotoPersona:state.carica,FotoPersona:({onFile}:{onFile:(f:File)=>void})=><button type="button" onClick={()=>onFile(new File(['x'],'a.jpg'))}>foto</button>}));
 vi.mock('@/hooks/useHrDocumenti',()=>({deleteHrFile:state.togli}));
-vi.mock('@/hooks/useHrSedi',()=>({useHrSedi:()=>({data:[] as never[]})}));
+vi.mock('@/hooks/useHrSedi',()=>({useHrSiteAuthorization:()=>({revision:1,assign:false})}));
+vi.mock('@/hooks/useHrSiteReferences',()=>({useHrSiteReferences:()=>({data:[] as never[],isSuccess:true})}));
 vi.mock('@/hooks/useHrMansioni',()=>({useHrMansioni:()=>({data:[] as never[]})}));
 vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (s:string)=>s}));
 vi.mock('@/components/hr/PresenzeDaOrario',()=>({PresenzeDaOrario:():null=>null}));

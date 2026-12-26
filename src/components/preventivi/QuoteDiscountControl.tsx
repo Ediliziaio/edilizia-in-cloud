@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 
 import { useComputeMaxDiscount } from "@/hooks/useDiscountRules";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useApprovaScontiAuthorization } from "@/hooks/useApprovaScontiAuthorization";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -41,7 +42,9 @@ export function QuoteDiscountControl({
   // (admin d'azienda o staff con can_approve_discounts). Prima arrivava come prop
   // canApproveDiscounts derivata dal ruolo GLOBALE del chiamante → uno staff marketing
   // multi-azienda poteva forzare sconti in un'azienda dove non è autorizzato.
-  const { canApproveDiscounts } = usePermissions();
+  const { canApproveDiscounts: approvaNativo } = usePermissions();
+  const sconti = useApprovaScontiAuthorization();
+  const canApproveDiscounts = approvaNativo && sconti.approva;
   const { data: limits, isLoading } = useComputeMaxDiscount(quoteId);
 
   const maxSconto = limits?.max_sconto_pct ?? 10;
@@ -149,7 +152,7 @@ export function QuoteDiscountControl({
         min={0}
         max={Math.max(20, Math.ceil(effectiveMax))}
         step={0.5}
-        disabled={approvalStatus === "pending"}
+        disabled={approvalStatus === "pending" || !sconti.imposta}
       />
 
       {!canApproveDiscounts && needsApproval && approvalStatus !== "pending" && (

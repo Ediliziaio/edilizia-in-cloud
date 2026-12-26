@@ -1,6 +1,7 @@
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCompanyAccess } from "../_shared/auth.ts";
+import { firmaRifiutata } from "../_shared/authorizationFirma.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -66,6 +67,9 @@ Deno.serve(async (req) => {
     // send-quote-signature. requireCompanyAccess lancia una Response (403) se
     // l'utente non appartiene a order.company_id.
     await requireCompanyAccess(supabaseAdmin, user.id, order.company_id, getCorsHeaders(req));
+    // Azione della Firma elettronica: preparare la richiesta.
+    const firmaNegata = await firmaRifiutata(supabaseAdmin, order.company_id, user.id, [2], getCorsHeaders(req));
+    if (firmaNegata) return firmaNegata;
 
     // Create signature request
     const { data: sigRequest, error: insertError } = await supabaseAdmin

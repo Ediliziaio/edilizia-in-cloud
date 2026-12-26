@@ -1,7 +1,7 @@
 import { CollegamentiImpostazioni } from "@/components/impostazioni/CollegamentiImpostazioni";
 import { Suspense } from "react";
 import "@/styles/impostazioni.css";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { SettingsSearch } from "@/components/layouts/SettingsSearch";
 import { Settings } from "lucide-react";
 import { useSidebarFacoltativa } from "@/components/ui/sidebar";
@@ -22,6 +22,9 @@ import {
 } from "@/lib/impostazioni/gruppiImpostazioni";
 import { titoloDaPercorso } from "@/lib/impostazioni/titoliImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useAuth } from '@/contexts/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import { fetchAuthorizationTeamEntry } from '@/lib/authorization/api';
 
 // Il titolo e la frase di ogni pagina stanno in titoliImpostazioni.ts (con un test che li controlla);
 // le pagine con le schede hanno il titolo del loro gruppo.
@@ -37,6 +40,10 @@ export function SettingsLayout() {
   const naviga = useNavigate();
   const telefono = useIsMobile();
   const permissions = usePermissions();
+  const {effectiveCompany,user}=useAuth();
+  const teamEntry=useQuery({queryKey:['authorization-team-entry',user?.id,effectiveCompany?.id],
+    queryFn:({signal})=>fetchAuthorizationTeamEntry(effectiveCompany!.id,signal),
+    enabled:!!user?.id&&!!effectiveCompany?.id&&!permissions.isLoading&&!permissions.isAdmin,staleTime:30_000,retry:1});
   // Una ricerca sola: col menu di sinistra in vista è la sua, altrimenti (tablet, menu ridotto) sta in testata.
   const barra = useSidebarFacoltativa();
   const ricercaNelMenu = Boolean(barra && !barra.isMobile && barra.state === "expanded");
@@ -96,6 +103,7 @@ export function SettingsLayout() {
     <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
       <TestataConSezioni pagina titolo={t(title)} icona={iconaDellaSezione(sezione)} inFondo={ricercaNelMenu ? undefined : <SettingsSearch />}>
         <p className="sr-only">{t(description)}</p>
+        {teamEntry.data===true&&<Link className="mb-2 inline-block text-sm text-primary underline" to="/azienda/impostazioni/permessi-team">{t('Permessi del mio team')}</Link>}
         {schede.length > 1
           ? <BarraGruppo label={t("Schede di {titolo}", { titolo: t(title) })} voci={schede.map((s) => ({ to: s.to, label: t(s.etichetta), attiva: s === schedaAttiva }))}>{pagina}</BarraGruppo>
           : pagina}

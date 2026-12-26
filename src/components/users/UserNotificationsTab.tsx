@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePersoneAuthorization } from "@/hooks/usePersoneAuthorization";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -110,9 +111,12 @@ function prefKey(eventKey: string, channel: Channel): keyof NotifPrefs {
 export function UserNotificationsTab() {
   const t = useT();
   const { userId } = useParams<{ userId: string }>();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = (effectiveCompany as any)?.id as string | undefined;
   const { toast } = useToast();
+  // Le proprie preferenze sono di ognuno; quelle di un collega chiedono «Gestire notifiche dei colleghi».
+  const persone = usePersoneAuthorization();
+  const puoSalvare = userId === user?.id || persone.notifiche;
 
   const { data: prefsData, isLoading, isError, isFetching, refetch } = useUserNotifPrefs(userId);
   const saveMutation = useSaveUserNotifPrefs(userId, companyId);
@@ -316,7 +320,8 @@ export function UserNotificationsTab() {
 
       {/* Save */}
       <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={saveMutation.isPending}>
+        <Button onClick={handleSave} disabled={saveMutation.isPending || !puoSalvare}
+          title={!puoSalvare ? t("Le notifiche dei colleghi non le puoi cambiare.") : undefined}>
           {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
           {t("Salva Preferenze")}
         </Button>

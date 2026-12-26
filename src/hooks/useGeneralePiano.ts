@@ -162,10 +162,11 @@ function useScadenzeIncassoPiano(companyId: string | undefined, reale: RealePian
 
 /** Legge solo le figlie della generale. Un errore non equivale a superfici assenti. */
 export function useUnitaGenerale(generaleId: string | undefined, figlieIds: string[], enabled = true, conPrezzi = false) {
+  const companyId = useAuth().effectiveCompany?.id;
   const chiave = [...figlieIds].sort().join(",");
   return useQuery({
-    queryKey: [...chiaviPiano.unita(generaleId), chiave, conPrezzi],
-    enabled: !!generaleId && enabled && figlieIds.length > 0,
+    queryKey: [...chiaviPiano.unita(generaleId), chiave, companyId, conPrezzi],
+    enabled: !!companyId && !!generaleId && enabled && figlieIds.length > 0,
     staleTime: 5 * 60_000,
     meta: { silent: true },
     queryFn: async (): Promise<Map<string, DatiUnita> | null> => {
@@ -176,7 +177,7 @@ export function useUnitaGenerale(generaleId: string | undefined, figlieIds: stri
         const { data, error } = await db.from("unita_immobiliari")
           .select("order_id,mq_commerciali,millesimi,stato_vendita,rogito_previsto,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)" +
             (conPrezzi ? ",prezzo_listino,prezzo_trattato,prezzo_rogito" : ""))
-          .in("order_id", blocco);
+          .eq("company_id", companyId).in("order_id", blocco);
         if (error) throw error;
         for (const [id, riga] of leggiUnita(data)) if (blocco.includes(id)) mappa.set(id, riga);
       }

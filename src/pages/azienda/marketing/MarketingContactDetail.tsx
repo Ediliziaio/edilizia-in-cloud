@@ -10,6 +10,8 @@ import { ColonneScheda } from "@/components/clients/ColonneScheda";
 import { SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { euro, oggiRoma } from "@/lib/clienti/schedaCliente";
 import { ContactWaFiles } from "@/components/marketing/ContactWaFiles";
+import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
+import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/authorization/crmAdapter";
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
 import { regole, trova } from "@/lib/custom-fields/anagrafica";
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
@@ -186,9 +188,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const permissions = usePermissions();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
+  const contactAccess = useCrmContactsAccess();
   const puoLeggere = !!user?.id && !permissions.isLoading && !permissions.loadError && (permissions.isAdmin || permissions.canViewMarketingContacts);
-  const canEditContacts = puoLeggere && !permissions.solaLettura && permissions.canEditMarketingContacts;
-  const scope = JSON.stringify([companyId, user?.id, role, viewAsUserId, permissions.isAdmin, permissions.onlyAssigned, puoLeggere, canEditContacts]);
+  const canEditContacts = puoLeggere && !permissions.solaLettura && contactAccess.modify;
+  const scope = JSON.stringify([companyId, user?.id, role, viewAsUserId, permissions.isAdmin, permissions.onlyAssigned, puoLeggere, canEditContacts, contactAccess.key]);
 
   const compatta = useSchedaCompatta();
   // Telefono e tablet: il pannello Note si apriva da solo a ogni scheda e
@@ -298,6 +301,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     queryKey: ["marketing_contact", id, scope],
     queryFn: async () => {
       if (!companyId) throw new Error("Azienda non selezionata");
+      const intent = contactAccess.sourceIntent === "modify" ? "modify" : "read";
+      return await crmCommand(supabase as never, "authorization_crm_record", { _company: companyId, _resource: "contacts", _id: id, _intent: intent }, async () => {
       const { data, error } = await supabase
         .from("marketing_contacts")
         .select("*")
@@ -306,6 +311,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         .single();
       if (error) throw error;
       return data;
+      });
     },
     enabled: puoLeggere && !!id && !!companyId,
     staleTime: 2 * 60 * 1000,
@@ -744,7 +750,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
   const updateField = useMutation({
     mutationFn: async ({ field, value, extra }: { field: string; value: any; extra?: Record<string, any> }) => {
-      if (!canEditContacts) throw new Error("Non hai i permessi per modificare i contatti");
+      if (contactAssignmentField(field) ? !contactAccess.assign : !contactAccess.modify) throw new Error("Non hai i permessi per modificare i contatti");
+      const patch = { [field]: value, ...(extra ?? {}) };
+      const command = contactMutationName(patch);
+      await crmCommand(supabase as never, command, { _company: companyId, ...(command === "authorization_crm_modify" ? { _resource: "contacts" } : {}), _id: id, _patch: patch }, async () => {
       const { data, error } = await supabase
         .from("marketing_contacts")
         .update({ [field]: value, ...(extra ?? {}), updated_at: new Date().toISOString() })
@@ -752,8 +761,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         .eq("company_id", companyId!).select("id").single();
       if (error) throw error;
       if (!data) throw new Error("Il server non ha confermato il salvataggio.");
+        return {};
+      });
       // Activity logging for field updates (except assigned_to which has a DB trigger)
-      if (companyId && field !== "assigned_to") {
+      if (companyId && field !== "assigned_to" && contactAccess.nativeModify) {
         await supabase.from("marketing_contact_activities").insert({
           contact_id: id!,
           company_id: companyId,
@@ -774,7 +785,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   // ── Update custom field value ──
   const updateCustomField = useMutation({
     mutationFn: async ({ fieldId, value }: { fieldId: string; value: string }) => {
-      if (!canEditContacts) throw new Error("Non hai i permessi per modificare i campi del contatto");
+      if (!contactAccess.nativeModify) throw new Error("Non hai i permessi per modificare i campi del contatto");
       const { data, error } = await supabase
         .from("marketing_contact_field_values")
         .upsert({ contact_id: id!, field_id: fieldId, value }, { onConflict: "contact_id,field_id" }).select("field_id").single();
@@ -813,8 +824,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const deleteContact = useMutation({
     mutationFn: async () => {
       if (!companyId) throw new Error("Azienda non selezionata");
-      if (!canEditContacts) throw new Error("Non hai i permessi per eliminare i contatti");
-      const { error } = await supabase.from("marketing_contacts").delete().eq("id", id!).eq("company_id", companyId);
+      if (!contactAccess.delete) throw new Error("Non hai i permessi per eliminare i contatti");
+      const { error } = await (supabase as any).rpc("authorization_crm_contacts_delete", { _company: companyId, _ids: [id] });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -924,7 +935,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const leadScore = (contact.lead_score ?? 0) as number;
   const icpTier = (contact.icp_tier as string | null) || "D";
 
-  const menuContatto = canEditContacts && (
+  // Chi può solo eliminare trova comunque il menu: ogni voce ha il suo permesso.
+  const menuContatto = (canEditContacts || (puoLeggere && !permissions.solaLettura && contactAccess.delete)) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 shrink-0" aria-label={tr("Altre azioni")}>
@@ -932,8 +944,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>
+                {canEditContacts && (<DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>)}
+                {contactAccess.delete && (<DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
   );
@@ -950,7 +962,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Select
                   value={contact.assigned_to || ""}
                   onValueChange={(v) => updateField.mutate({ field: "assigned_to", value: v || null })}
-                  disabled={!canEditContacts}
+                  disabled={!contactAccess.assign}
                 >
                   <SelectTrigger className="tap-compact h-7 text-xs border-dashed"><SelectValue placeholder={tr("Non assegnato")} /></SelectTrigger>
                   <SelectContent>
@@ -968,7 +980,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Select
                   value={contact.follower_id || ""}
                   onValueChange={(v) => updateField.mutate({ field: "follower_id", value: v || null })}
-                  disabled={!canEditContacts}
+                  disabled={!contactAccess.assign}
                 >
                   <SelectTrigger className="tap-compact h-7 text-xs border-dashed"><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
                   <SelectContent>
@@ -986,7 +998,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Select
                   value={(contact as any).call_center_id || ""}
                   onValueChange={(v) => updateField.mutate({ field: "call_center_id", value: v || null })}
-                  disabled={!canEditContacts}
+                  disabled={!contactAccess.assign}
                 >
                   <SelectTrigger className="tap-compact h-7 text-xs border-dashed"><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
                   <SelectContent>

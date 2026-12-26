@@ -24,6 +24,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canManagePayments: true, canViewBilling: true, canViewPrimaNota: true, canViewTesoreria: true, canViewScadenzario: true, canReconcileBankTransactions: true }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { IncassiFattura, IncassiFatturaImportata, PannelloIncassi } from "@/components/fatturazione/IncassiFattura";

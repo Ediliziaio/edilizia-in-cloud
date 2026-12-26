@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { queryKeys } from "@/lib/queryKeys";
 import { Input } from "@/components/ui/input";
@@ -131,7 +132,8 @@ export function TagsConfig() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && (permissions.isAdmin || permissions.canEditSettingsCustomization);
+  const personalizzazione = usePersonalizzazioneAuthorization();
+  const canEdit = !permissions.isLoading && (permissions.isAdmin || permissions.canEditSettingsCustomization) && personalizzazione.tag;
   // I conteggi passano dalle regole di chi guarda: chi non vede tutto leggerebbe «Non usato» su tag dei colleghi.
   const vedeTutto = !!permissions.isAdmin || (!!permissions.canViewMarketingContacts && !!permissions.canViewMarketingOpportunities && !permissions.onlyAssigned);
   const queryClient = useQueryClient();

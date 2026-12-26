@@ -1,0 +1,50 @@
+[
+  {
+    "policyname": "Company users can read own docs",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((bucket_id = 'documenti-fiscali'::text) AND ((storage.foldername(name))[1] = ( SELECT (companies.id)::text AS id\n   FROM companies\n  WHERE (companies.id = get_my_company_id()))))",
+    "with_check": null
+  },
+  {
+    "policyname": "Company users can read own xml",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((bucket_id = 'fatture-xml'::text) AND ((storage.foldername(name))[1] = ( SELECT (companies.id)::text AS id\n   FROM companies\n  WHERE (companies.id = get_my_company_id()))))",
+    "with_check": null
+  },
+  {
+    "policyname": "documenti_fiscali_aggiorna_azienda",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((bucket_id = 'documenti-fiscali'::text) AND (NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND (NOT ( SELECT has_role(auth.uid(), 'customer'::app_role) AS has_role)) AND ((storage.foldername(name))[1] = (( SELECT get_my_company_id() AS get_my_company_id))::text))",
+    "with_check": "((bucket_id = 'documenti-fiscali'::text) AND ((storage.foldername(name))[1] = (( SELECT get_my_company_id() AS get_my_company_id))::text) AND (( SELECT utente_super_admin() AS utente_super_admin) OR (azienda_del_percorso(name) = ANY (( SELECT aziende_area(ARRAY['can_view_billing'::text, 'can_view_costs'::text, 'can_view_prima_nota'::text, 'can_view_tesoreria'::text, 'can_view_scadenzario'::text, 'can_manage_payments'::text, 'can_view_warehouse'::text, 'can_edit_orders'::text]) AS aziende_area)::uuid[]))))"
+  },
+  {
+    "policyname": "documenti_fiscali_carica_azienda",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((bucket_id = 'documenti-fiscali'::text) AND (NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND (NOT ( SELECT has_role(auth.uid(), 'customer'::app_role) AS has_role)) AND ((storage.foldername(name))[1] = (( SELECT get_my_company_id() AS get_my_company_id))::text) AND (( SELECT utente_super_admin() AS utente_super_admin) OR (azienda_del_percorso(name) = ANY (( SELECT aziende_area(ARRAY['can_view_billing'::text, 'can_view_costs'::text, 'can_view_prima_nota'::text, 'can_view_tesoreria'::text, 'can_view_scadenzario'::text, 'can_manage_payments'::text, 'can_view_warehouse'::text, 'can_edit_orders'::text]) AS aziende_area)::uuid[]))))"
+  },
+  {
+    "policyname": "originale_xml_emessa_visibile",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "\nCASE\n    WHEN ((bucket_id = 'fatture-xml'::text) AND (name ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/emesse-importate/'::text)) THEN private.originale_xml_emessa_visibile(name)\n    ELSE true\nEND",
+    "with_check": null
+  },
+  {
+    "policyname": "permessi_file_uffici",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "\nCASE bucket_id\n    WHEN 'fatture-xml'::text THEN (( SELECT utente_super_admin() AS utente_super_admin) OR (azienda_del_percorso(name) = ANY (( SELECT aziende_area(ARRAY['can_view_controllo_gestione'::text, 'can_view_cruscotto'::text, 'can_view_billing'::text, 'can_view_costs'::text, 'can_view_financial_reports'::text, 'can_view_prima_nota'::text, 'can_view_tesoreria'::text, 'can_view_scadenzario'::text, 'can_manage_payments'::text, 'can_view_forecast'::text]) AS aziende_area)::uuid[])))\n    WHEN 'documenti-fiscali'::text THEN (( SELECT utente_super_admin() AS utente_super_admin) OR (azienda_del_percorso(name) = ANY (( SELECT aziende_area(ARRAY['can_view_billing'::text, 'can_view_costs'::text, 'can_view_prima_nota'::text, 'can_view_tesoreria'::text, 'can_view_scadenzario'::text, 'can_manage_payments'::text, 'can_view_warehouse'::text, 'can_edit_orders'::text]) AS aziende_area)::uuid[])))\n    WHEN 'computi'::text THEN (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno))\n    WHEN 'ddt_attachments'::text THEN (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno))\n    WHEN 'order-attachments'::text THEN ((NOT ( SELECT e_solo_campo() AS e_solo_campo)) OR file_ordine_di_mia_commessa(name))\n    ELSE true\nEND",
+    "with_check": null
+  }
+]

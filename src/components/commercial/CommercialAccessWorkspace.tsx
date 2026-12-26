@@ -19,13 +19,13 @@ import {useT} from '@/lib/campo/lingua/LinguaCampo';
 type Resource={resource_type:CommercialResourceType;resource_id:string;name:string};
 const TYPES:Record<CommercialResourceType,string>={pipeline:'Pipeline',calendar:'Calendari',campaign:'Campagne',report:'Report',automation:'Automazioni'};
 const REASONS:Record<string,string>={allowed:'Accesso consentito',admin:'Amministratore autorizzato',tenant_denied:'Azienda non autorizzata',module_denied:'Permesso operativo assente',resource_missing:'Risorsa non disponibile',legacy_pipeline_denied:'Limite pipeline dell’utente',explicit_deny:'Esclusione esplicita',not_included:'Utente o team non incluso',feature_disabled:'Funzionalità non attiva'};
-export function CommercialAccessWorkspace({subjectId}: {subjectId?:string}){
+export function CommercialAccessWorkspace({subjectId,showOperationalReviews=true}: {subjectId?:string;showOperationalReviews?:boolean}){
  const {effectiveCompany}=useAuth();const permissions=usePermissions();const flags=useFeatureFlags();
  if(!effectiveCompany?.id||!permissions.isAdmin)return null;
- if(!flags.isFeatureEnabled('crm_advanced_access'))return <><CommercialEmailReview companyId={effectiveCompany.id}/><CommercialSmsReview companyId={effectiveCompany.id}/></>;
- return <Workspace companyId={effectiveCompany.id} initialSubjectId={subjectId}/>;
+ if(!flags.isFeatureEnabled('crm_advanced_access'))return showOperationalReviews?<><CommercialEmailReview companyId={effectiveCompany.id}/><CommercialSmsReview companyId={effectiveCompany.id}/></>:<p className="rounded-lg border bg-card p-5 text-sm text-muted-foreground">Il controllo dettagliato sulle risorse commerciali non è attivo per questa azienda. Valgono i permessi impostati nelle attività.</p>;
+ return <Workspace companyId={effectiveCompany.id} initialSubjectId={subjectId} showOperationalReviews={showOperationalReviews}/>;
 }
-function Workspace({companyId,initialSubjectId}:{companyId:string;initialSubjectId?:string}){
+function Workspace({companyId,initialSubjectId,showOperationalReviews}:{companyId:string;initialSubjectId?:string;showOperationalReviews:boolean}){
  const t=useT();const [type,setType]=useState<CommercialResourceType>('pipeline');const [selected,setSelected]=useState<Resource|null>(null);const [subject,setSubject]=useState(initialSubjectId??'');const [action,setAction]=useState<CommercialAction>('view');
  const staff=useCompanyStaffUsers(companyId);const inventory=useQuery({queryKey:['commercial-inventory',companyId],retry:false,queryFn:()=>commercialRpc<Resource[]>('commercial_resource_inventory',{p_company_id:companyId})});
  const preview=useCommercialDecision(companyId,selected?.resource_type??type,selected?.resource_id,subject,action);
@@ -46,7 +46,7 @@ function Workspace({companyId,initialSubjectId}:{companyId:string;initialSubject
     </div>
    </details>
   </SezioneImpostazione>
-  <CommercialReplyReview companyId={companyId}/>
-  <CommercialEmailReview companyId={companyId}/><CommercialSmsReview companyId={companyId}/>
+  {showOperationalReviews&&<><CommercialReplyReview companyId={companyId}/>
+  <CommercialEmailReview companyId={companyId}/><CommercialSmsReview companyId={companyId}/></>}
  </div>;
 }

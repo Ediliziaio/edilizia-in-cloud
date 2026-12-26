@@ -6,6 +6,8 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { allineaFattureInCloud } from "@/hooks/usePrimaNota";
 import { quotePerServer, type Quota } from "@/lib/primaNota/quoteMovimento";
 import { haOperazionePendente, OperazioneGiaRegistrata, preparaChiaveOperazione, recuperaOperazionePendente } from "@/lib/fatturazione/richiestaIncasso";
+import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface TestataDivisa {
   direction: "entrata" | "uscita";
@@ -27,14 +29,20 @@ export interface TestataDivisa {
  * Dopo, le fatture importate da Fatture in Cloud si allineano una per una, come fa l'incasso singolo.
  */
 export function useRegistraDivisa(companyId: string | undefined, attore: string, transazione?: string) {
+  const t = useT();
   const queryClient = useQueryClient();
+  const ledger = useLedgerAuthorization();
+  const scopedLedger = !transazione && ledger.scoped;
   const contesto = ["prima-nota-divisa", attore, companyId ?? "", transazione ?? ""];
-  const verificaRichiesta = (p_richiesta: string) => supabase.rpc("recupera_prima_nota_divisa" as never, {
-    p_company: companyId, p_tx: transazione ?? null, p_richiesta,
-  } as never);
+  const verificaRichiesta = (p_richiesta: string) => scopedLedger
+    ? supabase.rpc("authorization_ledger_recover_split" as never, { p_company: companyId, p_richiesta } as never)
+    : supabase.rpc("recupera_prima_nota_divisa" as never, {
+      p_company: companyId, p_tx: transazione ?? null, p_richiesta,
+    } as never);
   const mutazione = useMutation({
     mutationFn: async (operazione: { testata: TestataDivisa; quote: Quota[] } | { recupera: true }) => {
       if (!companyId) throw new Error("Azienda non disponibile.");
+      if (!transazione && !ledger.create) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       if ("recupera" in operazione) {
         return { recupero: await recuperaOperazionePendente(contesto, verificaRichiesta) } as const;
       }
@@ -50,7 +58,7 @@ export function useRegistraDivisa(companyId: string | undefined, attore: string,
       const argomenti = { p_company: companyId, p_testata: testata, p_quote, p_richiesta: pendente.id };
       const { data, error } = transazione
         ? await supabase.rpc("banca_registra_divisa" as never, { ...argomenti, p_tx: transazione } as never)
-        : await supabase.rpc("prima_nota_registra_divisa" as never, argomenti as never);
+        : await supabase.rpc((scopedLedger ? "authorization_ledger_split" : "prima_nota_registra_divisa") as never, argomenti as never);
       if (error) throw error;
       const ricevuta = data as { gruppo_id?: string; gia_registrato?: boolean } | null;
       if (!ricevuta?.gruppo_id) throw new Error("Ricevuta del movimento diviso mancante. Verifica la registrazione precedente.");

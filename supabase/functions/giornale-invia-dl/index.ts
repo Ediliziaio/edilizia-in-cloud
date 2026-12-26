@@ -14,6 +14,7 @@ import { getBrandingForCompany } from "../_shared/getBranding.ts";
 import { leggiAziendaDocumento } from "../_shared/aziendaDocumento.ts";
 import { escHtml, fmtData, fmtDataOra } from "../_shared/documentoGiornale.ts";
 import { GIORNI_VALIDITA_LINK_DL, emailDlValida, improntaTokenDl, nuovoTokenDl, ruoloInvioValido, scadenzaLinkDl } from "../_shared/linkGiornaleDl.ts";
+import { workDiaryReadAllowed } from "../_shared/authorizationWorkReports.ts";
 
 /** Il doppio clic non spedisce due volte. */
 const PAUSA_TRA_INVII_MS = 2 * 60 * 1000;
@@ -55,6 +56,7 @@ Deno.serve(async (req) => {
     const { data: puo, error: errPermesso } = await comeUtente.rpc("puo_modificare_giornale", { p_company_id: pagina.company_id });
     if (errPermesso) return json({ error: "Non riesco a verificare il permesso" }, 500);
     if (puo !== true) return json({ error: "Non hai il permesso di inviare il giornale dei lavori" }, 403);
+    if (!await workDiaryReadAllowed(supabase, pagina.company_id, user.id)) return json({ error: "Non hai il permesso di consultare il giornale dei lavori" }, 403);
 
     if (pagina.stato !== "firmata") return json({ error: "Si possono inviare solo le pagine firmate" }, 409);
     if (body?.conferma !== true) return json({ error: "Serve la conferma dell'indirizzo prima dell'invio" }, 400);

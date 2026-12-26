@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import json
 import sys
+from scripts.rollback_fixture import run_rollback_fixtures, assert_rollback_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / 'scripts/test-commercial-financial-activation.py'
@@ -38,6 +39,28 @@ def prepare_runner():
 
 
 class ActivationRunnerContract(unittest.TestCase):
+    def test_application_fixtures_run_after_independent_failures_but_never_report_partial_success(self):
+        fixtures=[(str(n),'BEGIN;SELECT '+str(n)+';ROLLBACK;')for n in range(3)]
+        calls=[]
+        def execute(name,body):
+            calls.append(name)
+            return int(name in ('0','2'))
+        with self.assertRaisesRegex(RuntimeError,'2 of 3'):
+            run_rollback_fixtures(fixtures,execute)
+        self.assertEqual(calls,['0','1','2'])
+        calls.clear()
+        with self.assertRaisesRegex(ValueError,'isolation not proven'):
+            run_rollback_fixtures([fixtures[0],('bad','BEGIN;COMMIT;ROLLBACK;')],execute)
+        self.assertEqual(calls,[])
+
+    def test_every_canonical_application_fixture_rolls_back_before_the_next_session(self):
+        source=ast.parse((ROOT/'scripts/test-migration-history.py').read_text())
+        call=next(n for n in ast.walk(source)if isinstance(n,ast.Call)and isinstance(n.func,ast.Name)and n.func.id=='run_rollback_fixtures')
+        names=ast.literal_eval(call.args[0].generators[0].iter)
+        self.assertEqual(len(names),len(set(names)))
+        self.assertGreaterEqual(len(names),24)
+        for name in names:
+            with self.subTest(fixture=name):assert_rollback_fixture((ROOT/'scripts/fixtures'/name).read_text())
     def test_exact_canonical_hooks_and_injected_script_compile(self):
         namespace = prepare_runner()
         self.assertIsNotNone(namespace['compiled_runner'])

@@ -10,12 +10,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Riga = Record<string, unknown>;
 type Errore = { code: string; message: string } | null;
 const m = vi.hoisted(() => ({
-  invoke: vi.fn(), chiudi: vi.fn(),
+  invoke: vi.fn(), chiudi: vi.fn(), negaAllegato: false,
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
   allegati: [] as Record<string, unknown>[], scritture: [] as string[],
   /** Il guasto della prossima scrittura; la risposta che si perde dopo aver salvato; un'attesa, per guardare nel frattempo. */
   guasto: null as { code: string; message: string } | null, rispostaPersa: false, attesa: null as Promise<void> | null,
 }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({
+  isAdmin: false, isLoading: false, actionPolicy: { version: 1, actions: m.negaAllegato ? {
+    "trasversale.6.3": { decision: "deny", scope: "company" },
+  } : {} },
+}) }));
 vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("@/lib/files/qualitaDocumento", () => ({ copiaLeggibileDocumento: async (f: File) => f, controllaFotoPrimaInvio: async (): Promise<unknown[]> => [] }));
 vi.mock("@/components/documenti/QualitaDocumento", () => ({ QualitaDocumento: (): null => null }));
@@ -70,7 +75,7 @@ const vivi = () => m.allegati.filter((r) => r.deleted_at === null).map((r) => r.
 
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:documento"); URL.revokeObjectURL = vi.fn();
-  m.allegati = []; m.scritture = []; m.guasto = null; m.rispostaPersa = false; m.attesa = null;
+  m.negaAllegato = false; m.allegati = []; m.scritture = []; m.guasto = null; m.rispostaPersa = false; m.attesa = null;
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -91,6 +96,14 @@ async function importa({ automatico = false, ricerca }: { automatico?: boolean; 
 const pulsanti = async () => { await screen.findByText("OdA PO-2 · Fornitore"); return screen.getAllByRole("button", { name: /^Allega(to)?$/ }); };
 
 describe("Allega scelto a mano", () => {
+  it("non scrive il collegamento se il caricamento documenti è negato", async () => {
+    m.negaAllegato = true;
+    await importa();
+    fireEvent.click((await pulsanti())[1]);
+    await waitFor(() => expect(m.toast.error).toHaveBeenCalledWith("Collegare documenti non ti è consentito."));
+    expect(m.scritture).toEqual([]);
+    expect(m.chiudi).not.toHaveBeenCalled();
+  });
   it("salva il collegamento, lo dice e chiude la finestra", async () => {
     await importa(); fireEvent.click((await pulsanti())[1]);
     await waitFor(() => expect(m.chiudi).toHaveBeenCalledWith(false));

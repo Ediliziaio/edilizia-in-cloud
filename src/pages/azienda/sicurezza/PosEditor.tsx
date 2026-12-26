@@ -48,6 +48,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSicurezzaCantiereAuthorization } from "@/hooks/useSicurezzaCantiereAuthorization";
 import { useFeaturePreviewContextOptional } from "@/components/feature-preview/useFeaturePreview";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePscCommessa } from "@/hooks/usePscCommessa";
@@ -123,7 +124,9 @@ export default function PosEditor() {
   const featurePreview = useFeaturePreviewContextOptional();
   const { data: pos, isLoading, error, refetch } = usePos(id);
   // The plan preview blocks automated and keyboard writes too, not only clicks.
-  const puoScrivere = (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura && !featurePreview?.isPreview;
+  const azioniSicurezza = useSicurezzaCantiereAuthorization();
+  // POS: azione «gestire POS/PSC» (20300131022900).
+  const puoScrivere = (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura && azioniSicurezza.psc && !featurePreview?.isPreview;
   const [compilazioneManuale, setCompilazioneManuale] = useState<string | null>(null);
   const identita = `${companyId}:${id}`;
 

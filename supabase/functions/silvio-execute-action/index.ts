@@ -33,6 +33,7 @@ import { SILVIO_TOOLS, type Channel, type ToolContext } from "../_shared/silvioT
 import { executeToolWithRouting } from "../_shared/silvioToolExecution.ts";
 import { legacyActionPermissionError, verifiedActionActorRoles, verifiedActionPermission } from "../_shared/silvioActionPermission.ts";
 import { ruoloPrincipaleSilvio, usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
+import { silvioInternoConsentito } from "../_shared/silvioInternoNegato.ts";
 
 const SILVIO_SENDER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -191,6 +192,10 @@ serve(async (req: Request) => {
     }
     if (proposal.user_id !== userId) return errorResponse("Proposta non autorizzata", 403, corsHeaders);
     if (!proposal.company_id) return errorResponse("Proposta senza scope azienda", 400, corsHeaders);
+    // Permessi per azione: «Silvio · Richiedere azioni» negato → la proposta non si esegue.
+    if (!(await silvioInternoConsentito(supabaseAdmin, userId, proposal.company_id, 3))) {
+      return errorResponse("Non ti è consentito far eseguire azioni a Silvio.", 403, corsHeaders);
+    }
 
     const canonicalType = canonicalActionType(proposal.action_type);
     const registryTool = SILVIO_TOOLS[canonicalType] ?? SILVIO_TOOLS[proposal.action_type];

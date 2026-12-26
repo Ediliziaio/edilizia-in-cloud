@@ -1,0 +1,2412 @@
+{
+  "columns": [
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "ai_whatsapp_numbers",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "numero",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "nome_account",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "waba_id",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "phone_number_id",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "access_token_encrypted",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "stato",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": "'non_configurato'::text",
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "creato_il",
+      "type": "timestamp with time zone",
+      "table": "ai_whatsapp_numbers",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": "'meta'::text",
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "webhook_verified",
+      "type": "boolean",
+      "table": "ai_whatsapp_numbers",
+      "default": "false",
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "agent_id",
+      "type": "uuid",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "messaggio_benvenuto",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "messaggio_fuori_orario",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "orario_attivo",
+      "type": "jsonb",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "ai_whatsapp_numbers",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "purpose",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": "'bot_operativo'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "display_name",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "daily_budget_eur",
+      "type": "numeric",
+      "table": "ai_whatsapp_numbers",
+      "default": "10.00",
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "current_day_spend_eur",
+      "type": "numeric",
+      "table": "ai_whatsapp_numbers",
+      "default": "0.00",
+      "nullable": "YES"
+    },
+    {
+      "udt": "date",
+      "name": "day_counter_reset_at",
+      "type": "date",
+      "table": "ai_whatsapp_numbers",
+      "default": "CURRENT_DATE",
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "deleted_at",
+      "type": "timestamp with time zone",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "operational_settings",
+      "type": "jsonb",
+      "table": "ai_whatsapp_numbers",
+      "default": "'{}'::jsonb",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "quality_rating",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "messaging_limit_tier",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "cloud_api_pin",
+      "type": "text",
+      "table": "ai_whatsapp_numbers",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "company_openwa_access",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "enabled",
+      "type": "boolean",
+      "table": "company_openwa_access",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "suspended",
+      "type": "boolean",
+      "table": "company_openwa_access",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "preferred_provider",
+      "type": "text",
+      "table": "company_openwa_access",
+      "default": "'meta'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "max_sessions",
+      "type": "integer",
+      "table": "company_openwa_access",
+      "default": "1",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "daily_limit",
+      "type": "integer",
+      "table": "company_openwa_access",
+      "default": "50",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "min_gap_seconds",
+      "type": "integer",
+      "table": "company_openwa_access",
+      "default": "5",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "lease_token",
+      "type": "uuid",
+      "table": "company_openwa_access",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "lease_until",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_access",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_access",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "updated_by",
+      "type": "uuid",
+      "table": "company_openwa_access",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "retention_days",
+      "type": "integer",
+      "table": "company_openwa_access",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "session_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "contact_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "recipient_phone",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "actor_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": "'openwa'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "source_key",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "fingerprint",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "purpose",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "body",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "time",
+      "name": "window_start",
+      "type": "time without time zone",
+      "table": "company_openwa_jobs",
+      "default": "'08:00:00'::time without time zone",
+      "nullable": "NO"
+    },
+    {
+      "udt": "time",
+      "name": "window_end",
+      "type": "time without time zone",
+      "table": "company_openwa_jobs",
+      "default": "'20:00:00'::time without time zone",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "timezone",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": "'Europe/Rome'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "flow_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "enrollment_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "source_queue_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": "'queued'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "attempts",
+      "type": "integer",
+      "table": "company_openwa_jobs",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "max_attempts",
+      "type": "integer",
+      "table": "company_openwa_jobs",
+      "default": "3",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "available_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_jobs",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "claim_token",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "claimed_until",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "error",
+      "type": "text",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_jobs",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_jobs",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "finished_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "media_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "company_openwa_jobs",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_rendered_actor_id",
+      "type": "uuid",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int8",
+      "name": "commercial_rendered_revision",
+      "type": "bigint",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "commercial_render_fence",
+      "type": "jsonb",
+      "table": "company_openwa_jobs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "session_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": "'openwa'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider_msg_id",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "request_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "request_fingerprint",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "contact_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "chat_id",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "direction",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "body",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "media_path",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "media_type",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "error",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_messages",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "purge_claim_until",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "context_type",
+      "type": "text",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "context_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "company_openwa_messages",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_actor_id",
+      "type": "uuid",
+      "table": "company_openwa_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "session_id",
+      "type": "uuid",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "created_by",
+      "type": "uuid",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "path",
+      "type": "text",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "mime_type",
+      "type": "text",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "size",
+      "type": "integer",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "sha256",
+      "type": "text",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_queue_media",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_queue_media",
+      "default": "(now() + '90 days'::interval)",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "deleting_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "purged_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_queue_media",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "company_openwa_sessions",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider",
+      "type": "text",
+      "table": "company_openwa_sessions",
+      "default": "'openwa'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider_session_id",
+      "type": "text",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "state",
+      "type": "text",
+      "table": "company_openwa_sessions",
+      "default": "'creating'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "phone",
+      "type": "text",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "profile_name",
+      "type": "text",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "last_connected_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "last_seen_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "last_provider_event_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "next_check_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_sessions",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "last_error",
+      "type": "text",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "created_by",
+      "type": "uuid",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_sessions",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "revoked_at",
+      "type": "timestamp with time zone",
+      "table": "company_openwa_sessions",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "revocation_pending",
+      "type": "boolean",
+      "table": "company_openwa_sessions",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "identity_verified",
+      "type": "boolean",
+      "table": "company_openwa_sessions",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "wa_meta_templates",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "wa_number_id",
+      "type": "uuid",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "template_name",
+      "type": "text",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "template_language",
+      "type": "text",
+      "table": "wa_meta_templates",
+      "default": "'it'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "category",
+      "type": "text",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "components_json",
+      "type": "jsonb",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "variables_count",
+      "type": "integer",
+      "table": "wa_meta_templates",
+      "default": "0",
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "synced_at",
+      "type": "timestamp with time zone",
+      "table": "wa_meta_templates",
+      "default": "now()",
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "variable_mapping",
+      "type": "jsonb",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "header_format",
+      "type": "text",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "header_media_url",
+      "type": "text",
+      "table": "wa_meta_templates",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "whatsapp_broadcast_recipients",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "broadcast_id",
+      "type": "uuid",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "contact_id",
+      "type": "uuid",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "phone",
+      "type": "text",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "whatsapp_broadcast_recipients",
+      "default": "'pending'::text",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "meta_message_id",
+      "type": "text",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "error_message",
+      "type": "text",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "sent_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "delivered_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "read_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcast_recipients",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "whatsapp_broadcasts",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "segment",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": "'tutti'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "jsonb",
+      "name": "segment_config",
+      "type": "jsonb",
+      "table": "whatsapp_broadcasts",
+      "default": "'{}'::jsonb",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "template_name",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "message_text",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "total_contacts",
+      "type": "integer",
+      "table": "whatsapp_broadcasts",
+      "default": "0",
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "sent_count",
+      "type": "integer",
+      "table": "whatsapp_broadcasts",
+      "default": "0",
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "failed_count",
+      "type": "integer",
+      "table": "whatsapp_broadcasts",
+      "default": "0",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": "'pending'::text",
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcasts",
+      "default": "now()",
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "completed_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "created_by",
+      "type": "uuid",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "wa_number_id",
+      "type": "uuid",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "nome",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "scheduled_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "started_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "cancelled_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "template_variables",
+      "type": "jsonb",
+      "table": "whatsapp_broadcasts",
+      "default": "'{}'::jsonb",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "window_start",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "window_end",
+      "type": "text",
+      "table": "whatsapp_broadcasts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "replied_count",
+      "type": "integer",
+      "table": "whatsapp_broadcasts",
+      "default": "0",
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "cantiere_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "operaio_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "wa_message_id",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "direction",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "from_phone",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "to_phone",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "message_type",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "content_text",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "media_url",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "media_storage_path",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "ai_intent",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "ai_confidence",
+      "type": "numeric",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "ai_extracted_data",
+      "type": "jsonb",
+      "table": "whatsapp_messages",
+      "default": "'{}'::jsonb",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "processing_status",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": "'received'::text",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "processing_error",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "linked_record_type",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "linked_record_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "session_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_messages",
+      "default": "now()",
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "processed_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "processing_attempts",
+      "type": "integer",
+      "table": "whatsapp_messages",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "last_processing_attempt_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "metadata",
+      "type": "jsonb",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "wa_number_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "contact_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "delivery_status",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "delivered_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "read_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "delivery_error",
+      "type": "text",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "whatsapp_messages",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_source_queue_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_reply_to_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_actor_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_manual_opportunity_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_manual_calendar_id",
+      "type": "uuid",
+      "table": "whatsapp_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "whatsapp_operations",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "operation_key",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "kind",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "fingerprint",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "owner",
+      "type": "uuid",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": "'running'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "phase",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": "'reserved'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "jsonb",
+      "name": "context",
+      "type": "jsonb",
+      "table": "whatsapp_operations",
+      "default": "'{}'::jsonb",
+      "nullable": "NO"
+    },
+    {
+      "udt": "jsonb",
+      "name": "result",
+      "type": "jsonb",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "credit_eur",
+      "type": "numeric",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "provider_message_id",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "delivery_status",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "reviewed_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "reviewed_by",
+      "type": "uuid",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "review_note",
+      "type": "text",
+      "table": "whatsapp_operations",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_operations",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "whatsapp_operations",
+      "default": "now()",
+      "nullable": "NO"
+    }
+  ],
+  "policies": [
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ai_whatsapp_numbers",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "permessi_solo_ufficio",
+      "qual": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "check": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ai_whatsapp_numbers",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "wa_numbers_super_admin_read",
+      "qual": "is_super_admin()",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "ai_whatsapp_numbers",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "wa_numeri_cancellazione_amministratori",
+      "qual": "puo_gestire_whatsapp(company_id)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ai_whatsapp_numbers",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "wa_numeri_lettura_azienda",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ai_whatsapp_numbers",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "wa_numeri_modifica_amministratori",
+      "qual": "puo_gestire_whatsapp(company_id)",
+      "check": "puo_gestire_whatsapp(company_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ai_whatsapp_numbers",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_access",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "service_only",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "company_openwa_access",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_jobs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_delete",
+      "qual": "commercial_row_access(company_id, to_jsonb(company_openwa_jobs.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_jobs",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_scope",
+      "qual": "commercial_row_access(company_id, to_jsonb(company_openwa_jobs.*))",
+      "check": "commercial_row_access(company_id, to_jsonb(company_openwa_jobs.*))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_jobs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_openwa_native_source",
+      "qual": "commercial_openwa_context_access(company_id, to_jsonb(company_openwa_jobs.*))",
+      "check": "commercial_openwa_context_access(company_id, to_jsonb(company_openwa_jobs.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_jobs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_unresolved_reply",
+      "qual": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "check": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_jobs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "company_openwa_jobs_service",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "company_openwa_jobs",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_delete",
+      "qual": "commercial_row_access(company_id, to_jsonb(company_openwa_messages.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_messages",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_scope",
+      "qual": "commercial_row_access(company_id, to_jsonb(company_openwa_messages.*))",
+      "check": "commercial_row_access(company_id, to_jsonb(company_openwa_messages.*))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_openwa_native_source",
+      "qual": "commercial_openwa_context_access(company_id, to_jsonb(company_openwa_messages.*))",
+      "check": "commercial_openwa_context_access(company_id, to_jsonb(company_openwa_messages.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_unresolved_reply",
+      "qual": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "check": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "service_only",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "company_openwa_messages",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_queue_media",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "company_openwa_queue_media_service",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "company_openwa_queue_media",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "company_openwa_sessions",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "service_only",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "company_openwa_sessions",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "wa_meta_templates",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "wa_meta_templates_company_read",
+      "qual": "(company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid))))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "wa_meta_templates",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "wa_meta_templates_service_all",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "wa_meta_templates",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "wa_templates_super_admin_read",
+      "qual": "is_super_admin()",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "wa_meta_templates",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Users can view recipients of their broadcasts",
+      "qual": "(broadcast_id IN ( SELECT wb.id\n   FROM whatsapp_broadcasts wb\n  WHERE ((wb.company_id IN ( SELECT p.company_id\n           FROM profiles p\n          WHERE (p.id = ( SELECT auth.uid() AS uid)))) OR (EXISTS ( SELECT 1\n           FROM user_roles ur\n          WHERE ((ur.user_id = ( SELECT auth.uid() AS uid)) AND (ur.role = 'super_admin'::app_role)))))))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_broadcast_recipients",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Company users can insert broadcasts",
+      "qual": null,
+      "check": "((company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid)))) OR (EXISTS ( SELECT 1\n   FROM user_roles ur\n  WHERE ((ur.user_id = ( SELECT auth.uid() AS uid)) AND (ur.role = 'super_admin'::app_role)))))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_broadcasts",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Company users can view their broadcasts",
+      "qual": "((company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid)))) OR (EXISTS ( SELECT 1\n   FROM user_roles ur\n  WHERE ((ur.user_id = ( SELECT auth.uid() AS uid)) AND (ur.role = 'super_admin'::app_role)))))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_broadcasts",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_broadcasts",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_delete",
+      "qual": "commercial_row_access(company_id, to_jsonb(whatsapp_messages.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_scope",
+      "qual": "commercial_row_access(company_id, to_jsonb(whatsapp_messages.*))",
+      "check": "commercial_row_access(company_id, to_jsonb(whatsapp_messages.*))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_message_causal_read",
+      "qual": "private.commercial_message_self_allowed(company_id, to_jsonb(whatsapp_messages.*), 'view'::text)",
+      "check": "private.commercial_message_self_allowed(company_id, to_jsonb(whatsapp_messages.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_unresolved_reply",
+      "qual": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "check": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "permessi_area",
+      "qual": "(( SELECT utente_super_admin() AS utente_super_admin) OR (company_id = ANY (( SELECT aziende_area('{can_view_marketing_whatsapp,can_view_marketing,can_view_marketing_contacts,can_view_marketing_opportunities,can_view_marketing_activities,can_view_customers,can_view_settings_integrations,can_view_tickets,can_view_manutenzione,can_view_subappaltatori}'::text[]) AS aziende_area)::uuid[])))",
+      "check": "(( SELECT utente_super_admin() AS utente_super_admin) OR (company_id = ANY (( SELECT aziende_area('{can_view_marketing_whatsapp,can_view_marketing,can_view_marketing_contacts,can_view_marketing_opportunities,can_view_marketing_activities,can_view_customers,can_view_settings_integrations,can_view_tickets,can_view_manutenzione,can_view_subappaltatori}'::text[]) AS aziende_area)::uuid[])))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "permessi_solo_ufficio",
+      "qual": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "check": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "wa_messages_company",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "whatsapp_messages",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "wa_messages_super_admin_read",
+      "qual": "is_super_admin()",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "whatsapp_messages",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "whatsapp_messages_solo_servizio_delete",
+      "qual": "false",
+      "check": null,
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "whatsapp_messages_solo_servizio_insert",
+      "qual": null,
+      "check": "false",
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "INSERT",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "whatsapp_messages_solo_servizio_update",
+      "qual": "false",
+      "check": null,
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "table": "whatsapp_messages",
+      "command": "UPDATE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_operations",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "whatsapp_operations_admin_read",
+      "qual": "puo_gestire_whatsapp(company_id)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "whatsapp_operations",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    }
+  ],
+  "functions": [
+    {
+      "hash": "9671943296103bef9a343fcac40cdbc6",
+      "name": "commercial_openwa_cancel_job",
+      "definer": false,
+      "signature": "commercial_openwa_cancel_job(uuid,uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.commercial_openwa_cancel_job(p_company uuid, p_actor uuid, p_job uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE source jsonb;changed boolean;\nBEGIN\n PERFORM 1 FROM private.commercial_access_serialization WHERE company_id=p_company FOR SHARE;\n SELECT to_jsonb(j) INTO source FROM public.company_openwa_jobs j WHERE j.id=p_job AND j.company_id=p_company FOR UPDATE;\n IF source IS NULL OR NOT private.commercial_actor_row_allowed(p_actor,p_company,source,'edit') THEN RETURN false;END IF;\n IF source->>'status' NOT IN('queued','paused') THEN RAISE EXCEPTION 'Un invio già preso in carico non può essere richiamato';END IF;\n UPDATE public.company_openwa_jobs j SET status='cancelled',finished_at=clock_timestamp(),updated_at=clock_timestamp(),error='Annullato da utente autorizzato'\n WHERE j.id=p_job AND j.company_id=p_company AND j.status IN('queued','paused')\n AND private.commercial_actor_row_allowed(p_actor,p_company,to_jsonb(j),'edit') RETURNING true INTO changed;\n RETURN coalesce(changed,false);\nEND $function$\n"
+    },
+    {
+      "hash": "401f690c2fe44008dbff8e61a58a564c",
+      "name": "commercial_openwa_visible_jobs",
+      "definer": false,
+      "signature": "commercial_openwa_visible_jobs(uuid,uuid,integer)",
+      "definition": "CREATE OR REPLACE FUNCTION public.commercial_openwa_visible_jobs(p_company uuid, p_actor uuid, p_limit integer)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (\n  SELECT j.id,j.session_id,j.contact_id,j.provider,j.purpose,j.status,j.attempts,j.max_attempts,j.available_at,j.error,j.created_at,j.finished_at,j.flow_id\n  FROM public.company_openwa_jobs j WHERE j.company_id=p_company\n  AND private.commercial_actor_row_allowed(p_actor,p_company,to_jsonb(j),'view')\n  ORDER BY j.created_at DESC,j.id DESC LIMIT greatest(1,least(p_limit,100))\n ) x;\n$function$\n"
+    },
+    {
+      "hash": "3790fed30c1ef2ca409f358d60656bd6",
+      "name": "commercial_openwa_visible_messages",
+      "definer": false,
+      "signature": "commercial_openwa_visible_messages(uuid,uuid,uuid,text,uuid,timestamp with time zone,uuid,integer)",
+      "definition": "CREATE OR REPLACE FUNCTION public.commercial_openwa_visible_messages(p_company uuid, p_actor uuid, p_contact uuid, p_context_type text, p_context_id uuid, p_before timestamp with time zone, p_before_id uuid, p_limit integer)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (\n  SELECT m.id,m.session_id,m.chat_id,m.body,m.direction,m.status,m.contact_id,m.media_path,m.media_type,m.created_at\n  FROM public.company_openwa_messages m\n  WHERE m.company_id=p_company\n   AND (p_contact IS NULL OR m.contact_id=p_contact)\n   AND ((p_context_type IS NULL AND p_context_id IS NULL) OR (m.context_type=p_context_type AND m.context_id=p_context_id))\n   AND private.commercial_actor_row_allowed(p_actor,p_company,to_jsonb(m),'view')\n   AND (p_before IS NULL OR (m.created_at,m.id)<(p_before,p_before_id))\n  ORDER BY m.created_at DESC,m.id DESC LIMIT greatest(1,least(p_limit,200))\n ) x;\n$function$\n"
+    },
+    {
+      "hash": "187272a756b76e897450883b15487369",
+      "name": "company_openwa_attempt_job",
+      "definer": false,
+      "signature": "company_openwa_attempt_job(uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.company_openwa_attempt_job(p_id uuid, p_token uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\nBEGIN\n UPDATE public.company_openwa_jobs SET attempts=attempts+1,claimed_until=now()+interval '3 minutes',updated_at=now()\n WHERE id=p_id AND status='processing' AND claim_token=p_token AND claimed_until>now() AND attempts<max_attempts;\n RETURN FOUND;\nEND $function$\n"
+    },
+    {
+      "hash": "d299ce7058a81c9f3b7090cca8e9e61b",
+      "name": "company_openwa_contacts",
+      "definer": false,
+      "signature": "company_openwa_contacts(uuid,text)",
+      "definition": "CREATE OR REPLACE FUNCTION public.company_openwa_contacts(p_company uuid, p_phone text)\n RETURNS TABLE(id uuid, phone text, optout_whatsapp boolean)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  SELECT c.id,c.phone,c.optout_whatsapp FROM public.marketing_contacts c\n  WHERE c.company_id=p_company AND regexp_replace(c.phone,'[^0-9]','','g')=p_phone;\n$function$\n"
+    },
+    {
+      "hash": "98b5ae2ec68e0e8d47c4fb2928f014d6",
+      "name": "company_openwa_enqueue_job",
+      "definer": false,
+      "signature": "company_openwa_enqueue_job(uuid,uuid,uuid,uuid,text,text,text,text,time without time zone,time without time zone,text,uuid,uuid,uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.company_openwa_enqueue_job(p_company uuid, p_session uuid, p_contact uuid, p_actor uuid, p_source text, p_fingerprint text, p_purpose text, p_body text, p_start time without time zone, p_end time without time zone, p_timezone text, p_flow uuid, p_enrollment uuid, p_queue uuid, p_media uuid DEFAULT NULL::uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\nDECLARE previous public.company_openwa_jobs; inserted public.company_openwa_jobs; c public.marketing_contacts;\nBEGIN\n IF NOT EXISTS(SELECT 1 FROM public.company_openwa_access a JOIN public.companies co ON co.id=a.company_id WHERE a.company_id=p_company AND a.enabled AND NOT a.suspended AND co.status IN ('active','trial','free')) THEN RAISE EXCEPTION 'channel_unavailable'; END IF;\n IF NOT EXISTS(SELECT 1 FROM public.company_openwa_sessions WHERE id=p_session AND company_id=p_company AND revoked_at IS NULL AND NOT revocation_pending) THEN RAISE EXCEPTION 'session_unavailable'; END IF;\n SELECT * INTO c FROM public.marketing_contacts WHERE id=p_contact AND company_id=p_company;\n IF NOT FOUND OR c.optout_whatsapp IS TRUE OR (to_jsonb(c)->>'opt_out')::boolean IS TRUE OR to_jsonb(c)->>'deleted_at' IS NOT NULL THEN RAISE EXCEPTION 'contact_unavailable'; END IF;\n IF p_purpose='marketing' AND (to_jsonb(c)->>'marketing_consent')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'marketing_consent_required'; END IF;\n -- Suppression migration is mandatory before exposing company senders.\n IF public.company_openwa_is_suppressed(p_company,regexp_replace(c.phone,'[^0-9]','','g')) THEN RAISE EXCEPTION 'recipient_suppressed'; END IF;\n SELECT * INTO previous FROM public.company_openwa_jobs WHERE company_id=p_company AND source_key=p_source;\n IF FOUND THEN\n  IF previous.fingerprint IS DISTINCT FROM p_fingerprint THEN RAISE EXCEPTION 'idempotency_conflict'; END IF;\n  RETURN jsonb_build_object('id',previous.id,'status',previous.status,'duplicate',true);\n END IF;\n IF p_media IS NOT NULL THEN PERFORM 1 FROM company_openwa_queue_media WHERE id=p_media FOR UPDATE; END IF;\n IF p_media IS NOT NULL AND NOT EXISTS(SELECT 1 FROM company_openwa_queue_media WHERE id=p_media AND company_id=p_company AND session_id=p_session AND expires_at>now() AND deleting_at IS NULL) THEN RAISE EXCEPTION 'media_unavailable'; END IF;\n INSERT INTO public.company_openwa_jobs(company_id,session_id,contact_id,recipient_phone,actor_id,source_key,fingerprint,purpose,body,media_id,window_start,window_end,timezone,flow_id,enrollment_id,source_queue_id)\n VALUES(p_company,p_session,p_contact,regexp_replace(c.phone,'[^0-9]','','g'),p_actor,p_source,p_fingerprint,p_purpose,p_body,p_media,p_start,p_end,p_timezone,p_flow,p_enrollment,p_queue)\n ON CONFLICT(company_id,source_key) DO NOTHING RETURNING * INTO inserted;\n IF NOT FOUND THEN\n  SELECT * INTO previous FROM public.company_openwa_jobs WHERE company_id=p_company AND source_key=p_source;\n  IF previous.fingerprint IS DISTINCT FROM p_fingerprint THEN RAISE EXCEPTION 'idempotency_conflict'; END IF;\n  RETURN jsonb_build_object('id',previous.id,'status',previous.status,'duplicate',true);\n END IF;\n RETURN jsonb_build_object('id',inserted.id,'status',inserted.status,'duplicate',false);\nEND $function$\n"
+    },
+    {
+      "hash": "5b4ea3f0f23a3362d20e30fe1e484894",
+      "name": "get_whatsapp_metrics",
+      "definer": false,
+      "signature": "get_whatsapp_metrics(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_whatsapp_metrics(p_company_id uuid)\n RETURNS TABLE(active_numbers integer, messages_last_24h integer, errors_last_24h integer, total_spend_today numeric, tool_calls_last_24h integer)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_80228($1);RETURN; END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_80228($1); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_80228($1);RETURN; END IF;END $function$\n"
+    },
+    {
+      "hash": "c19747e095e74599a3936e9ac3ea5646",
+      "name": "populate_broadcast_recipients",
+      "definer": false,
+      "signature": "populate_broadcast_recipients(uuid,jsonb,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION public.populate_broadcast_recipients(p_broadcast_id uuid, p_segment_filter jsonb, p_variable_mapping jsonb)\n RETURNS integer\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_80227($1,$2,$3); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_80227($1,$2,$3); ELSE RETURN public.commercial_guard_rpc_80227($1,$2,$3); END IF;END $function$\n"
+    },
+    {
+      "hash": "58ee31544f9a241db24bf0da7acfb46e",
+      "name": "puo_gestire_whatsapp",
+      "definer": true,
+      "signature": "puo_gestire_whatsapp(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.puo_gestire_whatsapp(p_company_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select coalesce(\n    p_company_id is not null\n    and (select auth.uid()) is not null\n    and not public.utente_bloccato()\n    and (\n      public.has_role((select auth.uid()), 'super_admin'::public.app_role)\n      or (\n        public.has_role((select auth.uid()), 'company_admin'::public.app_role)\n        and exists (\n          select 1 from public.profiles p\n           where p.id = (select auth.uid()) and p.company_id = p_company_id\n        )\n      )\n      or exists (\n        select 1 from public.multi_company_access m\n         where m.user_id = (select auth.uid())\n           and m.company_id = p_company_id\n           and m.status = 'active'\n           and (m.expires_at is null or m.expires_at > now())\n           and m.access_role = 'company_admin'\n      )\n    ),\n    false\n  );\n$function$\n"
+    }
+  ]
+}

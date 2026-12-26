@@ -7,15 +7,19 @@ import type { DocumentoFiscale } from "@/types/fatturazione";
 const mock = vi.hoisted(() => ({
   doc: undefined as DocumentoFiscale | undefined,
   salva: vi.fn(),
+  crea: vi.fn(),
   emetti: vi.fn(),
   rilascia: vi.fn(),
   successo: vi.fn(),
   vuoto: (): null => null,
+  billing:{pending:false,scoped:false,read:true,create:true,edit:true,emit:true,send:true,recover:true,credit:true,remove:true,export:true},
 }));
 
-vi.mock("@/hooks/useDocumentiFiscali", () => ({
+vi.mock("@/hooks/useBillingAuthorization",()=>({useBillingAuthorization:()=>mock.billing}));
+vi.mock("@/hooks/useDocumentiFiscali", async (importOriginal) => ({
+  mapRow:(await importOriginal<typeof import("@/hooks/useDocumentiFiscali")>()).mapRow,
   useDocumentoFiscale: () => ({ data: mock.doc, isLoading: false }),
-  useCreateDocumento: () => ({ mutate: vi.fn() }),
+  useCreateDocumento: () => ({ mutate: vi.fn(),mutateAsync:mock.crea,isPending:false }),
   useDuplicaDocumentoBozza: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useUpdateDocumento: () => ({ mutateAsync: mock.salva, isPending: false }),
   useEmittiDocumento: () => ({ mutate: mock.emetti, isPending: false }),
@@ -59,11 +63,13 @@ function Destinazione() {
   return <output>{posizione.pathname + posizione.search}</output>;
 }
 
-function montaEditor() {
+function montaEditor(route="/azienda/documenti/bozza-1") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>
-    <MemoryRouter initialEntries={["/azienda/documenti/bozza-1"]}>
+    <MemoryRouter initialEntries={[route]}>
       <Routes>
+        <Route path="/azienda/documenti/nuovo" element={<EditorDocumento />} />
+        <Route path="/azienda/documenti/creata" element={<Destinazione />} />
         <Route path="/azienda/documenti/:id" element={<EditorDocumento />} />
         <Route path="/azienda/documenti" element={<Destinazione />} />
       </Routes>
@@ -73,6 +79,8 @@ function montaEditor() {
 
 beforeEach(() => {
   mock.doc = bozza;
+  Object.assign(mock.billing,{pending:false,scoped:false,read:true,create:true,edit:true,emit:true,send:true,recover:true,credit:true,remove:true,export:true});
+  mock.crea.mockReset().mockResolvedValue({id:"creata"});
   mock.salva.mockReset().mockResolvedValue(bozza);
   mock.emetti.mockReset();
   mock.successo.mockReset();
@@ -85,6 +93,20 @@ afterEach(() => {
 });
 
 describe("Salvataggio dall'editor della fattura", () => {
+  it("compila e crea con2 una sola bozza completa quando modificare3 è negato",async()=>{
+    mock.doc=undefined;mock.billing.scoped=true;mock.billing.edit=false;mock.billing.remove=false;
+    montaEditor("/azienda/documenti/nuovo?tipo=fattura");
+    fireEvent.click(await screen.findByRole("button",{name:"Note interne"}));
+    const note=await screen.findByLabelText(/Note interne/);
+    expect(note).toBeEnabled();expect(mock.crea).not.toHaveBeenCalled();
+    fireEvent.change(note,{target:{value:"Contenuto completo della nuova bozza"}});
+    vi.useFakeTimers();await act(async()=>{await vi.advanceTimersByTimeAsync(2100);});vi.useRealTimers();
+    expect(mock.salva).not.toHaveBeenCalled();expect(mock.crea).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Salva bozza"}));
+    await screen.findByText("/azienda/documenti/creata");
+    expect(mock.crea).toHaveBeenCalledOnce();expect(mock.crea).toHaveBeenCalledWith(expect.objectContaining({tipo:"fattura",note_interne:"Contenuto completo della nuova bozza"}));
+    expect(mock.salva).not.toHaveBeenCalled();expect(mock.emetti).not.toHaveBeenCalled();
+  });
   it("salva anche una bozza da completare e al ritorno apre le fatture in bozza", async () => {
     montaEditor();
     const salva = await screen.findByRole("button", { name: "Salva bozza" });

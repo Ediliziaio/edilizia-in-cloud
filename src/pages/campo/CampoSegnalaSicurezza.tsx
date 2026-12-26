@@ -145,6 +145,7 @@ export default function CampoSegnalaSicurezza() {
       const { data, error } = await supabase
         .from("sicurezza_eventi")
         .select("id, tipo, descrizione, stato, accaduto_il, azioni_correttive")
+        .eq("company_id", companyId!)
         .eq("segnalato_da", user!.id)
         .eq("company_id", companyId!)
         .order("accaduto_il", { ascending: false })

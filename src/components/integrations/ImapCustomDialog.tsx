@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * ImapCustomDialog — form per aggiungere connessione IMAP/SMTP custom
  *
@@ -161,6 +162,7 @@ function umanizzaErroreImap(raw: string): { titolo: string; dettaglio: string } 
 export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: ImapCustomDialogProps) {
   const t = useT();
   const qc = useQueryClient();
+  const canConnect = useNativeEmailAction(daRicollegare ? "email_caselle.3" : "email_caselle.2");
   // L'azienda la porta il contesto, non il profilo: nel pannello di piattaforma
   // il super admin ha `profiles.company_id` a NULL e il salvataggio si fermava
   // con «Profilo senza azienda». È la stessa azienda che si passa a
@@ -232,8 +234,10 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
 
   const testMutation = useMutation({
     mutationFn: async () => {
+      if (!canConnect) throw new Error(t("Non hai il permesso di collegare o aggiornare questa casella."));
       const { data, error } = await supabase.functions.invoke("email-imap-test", {
         body: {
+          company_id: effectiveCompany?.id,
           email_address: emailAddress,
           imap_host: imapHost,
           imap_port: imapPort,
@@ -281,6 +285,7 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (!canConnect) throw new Error(t("Non hai il permesso di collegare o aggiornare questa casella."));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("email_imap_upsert_connection", {
         p_email_address: emailAddress,
@@ -467,7 +472,7 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
           <Button
             variant="outline"
             onClick={() => testMutation.mutate()}
-            disabled={!canTest || testMutation.isPending}
+            disabled={!canConnect || !canTest || testMutation.isPending}
             className="gap-2"
           >
             {testMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
@@ -475,7 +480,7 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
           </Button>
           <Button
             onClick={() => saveMutation.mutate()}
-            disabled={!canSave || saveMutation.isPending || testStatus !== "ok"}
+            disabled={!canConnect || !canSave || saveMutation.isPending || testStatus !== "ok"}
             className={cn("gap-2", testStatus === "ok" && "bg-violet-600 hover:bg-violet-700")}
           >
             {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

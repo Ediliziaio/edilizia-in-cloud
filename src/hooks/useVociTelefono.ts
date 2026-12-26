@@ -6,8 +6,11 @@ import { useMemo } from "react";
 import { useBillingMode } from "@/contexts/BillingModeContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
+import { actionDestinationTitle, actionDestinationUrl, sidebarDestinationAccess } from "@/lib/authorization/navigationAccess";
+import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { isCompanyPathAvailable } from "@/lib/companyManagementMode";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
@@ -54,11 +57,13 @@ export function useVociTelefono() {
   const { effectiveCompany } = useAuth();
   const isDemoBaseline = isDemoCompanyId(effectiveCompany?.id);
   const showGarePilot = !!useGarePilot().role;
-  const filtra = useMemo(() => {
+  const { urlSpento } = useSezioniSpente();
+  /** Le voci consentite, con i loro indirizzi originali: `apribili` si confronta con quelli. */
+  const visibili = useMemo(() => {
     return (items: NavItem[]) => {
       if (permissions.isLoading) {
         return items.filter((item) => {
-          if (item.garePilotOnly && !showGarePilot) return false;
+          if ((item.garePilotOnly && !showGarePilot) || urlSpento(item.url)) return false;
           if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
           if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
           if (item.url === "/azienda/contenuti-multimediali") return true;
@@ -69,9 +74,15 @@ export function useVociTelefono() {
           return true;
         });
       }
-      return items.filter((item) => {
-        if (item.garePilotOnly && !showGarePilot) return false;
+      return items.map((item) =>
+        // Chi gestisce solo le sedi HR trova quelle, non l'elenco delle persone.
+        item.url === "/azienda/personale" && !permissions.isAdmin && !permissions.canViewPersone ? { ...item, title: "Sedi HR e GPS" } : item,
+      ).filter((item) => {
+        if ((item.garePilotOnly && !showGarePilot) || urlSpento(item.url)) return false;
         if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
+        // Permesso per azione: `undefined` lascia decidere il permesso di sempre.
+        const perAzione = sidebarDestinationAccess(item.url, permissions);
+        if (perAzione === false) return false;
         if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
         if (item.url === "/azienda/contenuti-multimediali" && !canAccessMediaLibrary(permissions)) return false;
         if (item.demoCompanyOnly && !isDemoBaseline) return false;
@@ -79,6 +90,8 @@ export function useVociTelefono() {
           if (!permissions.canViewCruscotto && !permissions.canViewDashboard && !permissions.canViewMarketingDashboard && !permissions.canViewCallcenterDashboard) return false;
         } else if (
           item.permissionKey &&
+          perAzione !== true &&
+          !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
           permissions[item.permissionKey as keyof typeof permissions] !== true &&
           !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
         ) {
@@ -93,9 +106,16 @@ export function useVociTelefono() {
         return true;
       });
     };
-  }, [showGarePilot, permissions, isModuleEnabled, billingMode, isFeatureEnabled, isDemoBaseline, effectiveCompany?.management_mode]);
+  }, [showGarePilot, urlSpento, permissions, isModuleEnabled, billingMode, isFeatureEnabled, isDemoBaseline, effectiveCompany?.management_mode]);
+
+  /** Come `visibili`, ma ogni voce porta alla parte che si può aprire davvero. */
+  const filtra = useMemo(() => (items: NavItem[]) => {
+    const voci = visibili(items);
+    if (permissions.isLoading) return voci;
+    return voci.map((item) => ({ ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) }));
+  }, [visibili, permissions]);
 
   /** Gli indirizzi delle voci di menu che questa persona vede da telefono. */
-  const apribili = useMemo(() => new Set(filtra(macroAreas.flatMap((a) => a.items)).map((i) => i.url)), [filtra]);
+  const apribili = useMemo(() => new Set(visibili(macroAreas.flatMap((a) => a.items)).map((i) => i.url)), [visibili]);
   return { filtra, apribili, inArrivo: limitsLoading || flagsLoading };
 }

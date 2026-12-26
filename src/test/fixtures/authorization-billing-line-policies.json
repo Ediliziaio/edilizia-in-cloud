@@ -1,0 +1,50 @@
+[
+  {
+    "policyname": "commercial_ancestor_delete",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "commercial_ancestor_access(NULL::uuid, to_jsonb(invoice_lines.*), 'delete'::text)",
+    "with_check": null
+  },
+  {
+    "policyname": "commercial_ancestor_insert",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "commercial_ancestor_access(NULL::uuid, to_jsonb(invoice_lines.*), 'create'::text)"
+  },
+  {
+    "policyname": "commercial_ancestor_select",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "commercial_ancestor_access(NULL::uuid, to_jsonb(invoice_lines.*))",
+    "with_check": null
+  },
+  {
+    "policyname": "commercial_ancestor_update",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "commercial_ancestor_access(NULL::uuid, to_jsonb(invoice_lines.*), 'edit'::text)",
+    "with_check": "commercial_ancestor_access(NULL::uuid, to_jsonb(invoice_lines.*), 'edit'::text)"
+  },
+  {
+    "policyname": "invoice_lines_lettura",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM invoices i\n  WHERE ((i.id = invoice_lines.invoice_id) AND (( SELECT user_can_read_accountant_company(i.company_id) AS user_can_read_accountant_company) OR ((i.company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_billing'::text) AS has_permission)) OR (i.client_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1\n           FROM orders_visibili o\n          WHERE ((o.id = i.order_id) AND (o.customer_id = ( SELECT auth.uid() AS uid)))))))))",
+    "with_check": null
+  },
+  {
+    "policyname": "invoice_lines_scrittura",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(EXISTS ( SELECT 1\n   FROM invoices i\n  WHERE ((i.id = invoice_lines.invoice_id) AND (( SELECT user_can_write_accountant_company(i.company_id) AS user_can_write_accountant_company) OR ((i.company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_manage_payments'::text) AS has_permission))))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM invoices i\n  WHERE ((i.id = invoice_lines.invoice_id) AND (( SELECT user_can_write_accountant_company(i.company_id) AS user_can_write_accountant_company) OR ((i.company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_manage_payments'::text) AS has_permission))))))"
+  }
+]

@@ -45,7 +45,8 @@ describe("0.5 · il controllo del credito è dove passano tutti i percorsi", () 
   });
 
   it("se Meta rifiuta, il credito torna indietro", () => {
-    const ramoErrore = edge.split('if (outcome.kind === "rejected") {')[1].split("}")[0];
+    // Fino al ramo successivo: il blocco contiene oggetti ({code:…}), la prima «}» non lo chiude.
+    const ramoErrore = edge.split('if (outcome.kind === "rejected") {')[1].split('if (outcome.kind === "unknown")')[0];
     expect(ramoErrore).toContain('finishWhatsAppOperation(adminClient, operation, "rejected"');
     const sql = readFileSync(resolve(RADICE, "supabase/migrations/20261007183910_whatsapp_durable_operations.sql"), "utf8");
     expect(sql).toContain("p_status='rejected' and r.kind='send' and r.credit_eur > 0");

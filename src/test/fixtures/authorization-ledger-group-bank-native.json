@@ -1,0 +1,16 @@
+[
+  {
+    "signature": "private.bank_operativa_access(uuid,boolean)",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres}",
+    "md5": "3206659fc161cbc440d734cfa543d38b",
+    "definition": "CREATE OR REPLACE FUNCTION private.bank_operativa_access(p_company uuid, p_write boolean DEFAULT false)\n RETURNS void\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n IF auth.uid() IS NULL OR public.utente_bloccato() OR public.utente_e_cliente_esterno()\n OR (public.has_permission_for_company(auth.uid(),'can_view_tesoreria',p_company) OR public.user_can_read_accountant_company(p_company)) IS NOT TRUE\n OR (p_write AND (public.utente_sola_lettura(p_company) OR public.has_permission_for_company(auth.uid(),'can_reconcile_bank_transactions',p_company) IS NOT TRUE)) THEN\n RAISE EXCEPTION 'Non hai il permesso di gestire questi movimenti' USING ERRCODE='42501'; END IF;\nEND $function$\n"
+  },
+  {
+    "signature": "scollega_riga_ripartita(uuid)",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "md5": "56c1b6daf4a95aec4b938e89834c804f",
+    "definition": "CREATE OR REPLACE FUNCTION public.scollega_riga_ripartita(p_riconciliazione uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_1129318($1); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_1129318($1); ELSE RETURN public.commercial_guard_rpc_1129318($1); END IF;END $function$\n"
+  }
+]

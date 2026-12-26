@@ -1,3 +1,4 @@
+import { usePortaleAuthorization } from "@/hooks/usePortaleAuthorization";
 import { MODELLI_CORSO } from "@/lib/formazione/modelliCorso";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -600,6 +601,13 @@ export interface PortalePageProps {
 }
 
 export default function PortalePage({ portalContext = "azienda" }: PortalePageProps = {}) {
+  // Le azioni del Portale formativo: un «nega» del titolare ferma il gesto e lo dice.
+  const portale = usePortaleAuthorization();
+  const negatoPortale = (consentito: boolean) => {
+    if (consentito) return false;
+    toast.error(t("Il titolare ti ha tolto questa operazione del Portale formativo."), { id: "portale-negato" });
+    return true;
+  };
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
@@ -817,6 +825,7 @@ export default function PortalePage({ portalContext = "azienda" }: PortalePagePr
   // sensati e apre subito «Contenuti» — titolo e impostazioni si modificano
   // in-place lì (vedi editable title + "Impostazioni" nel CourseBuilder).
   const createCourseQuick = () => {
+    if (negatoPortale(portale.crea)) return;
     const newCourse: PortalCourse = {
       id: createId("course"),
       title: "Nuovo corso senza titolo",
@@ -852,6 +861,7 @@ export default function PortalePage({ portalContext = "azienda" }: PortalePagePr
   // (350ms) e ignora i corsi platform → sicuro anche a ogni battuta del titolo.
   const updateCourseMeta = (patch: Partial<PortalCourse>) => {
     if (!selectedCourse || selectedCourse.sourceType === "platform") return;
+    if (negatoPortale(portale.modifica)) return;
     const updated: PortalCourse = { ...selectedCourse, ...patch, updatedAt: "Modificato ora" };
     setCourses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
     persistCourse(updated);
@@ -898,6 +908,7 @@ export default function PortalePage({ portalContext = "azienda" }: PortalePagePr
   // titolo e descrizione si modificano poi in-place nella card (updateModule).
   const addModule = () => {
     if (!selectedCourse || selectedCourse.sourceType === "platform") return;
+    if (negatoPortale(portale.modifica)) return;
     const module: PortalModule = {
       id: createId("module"),
       title: "Nuovo modulo",
@@ -916,6 +927,7 @@ export default function PortalePage({ portalContext = "azienda" }: PortalePagePr
   // Patch inline di un modulo (titolo/descrizione). persistCourse è debounced.
   const updateModule = (moduleId: string, patch: Partial<PortalModule>) => {
     if (!selectedCourse || selectedCourse.sourceType === "platform") return;
+    if (negatoPortale(portale.modifica)) return;
     const nextCourse: PortalCourse = {
       ...selectedCourse,
       modules: selectedCourse.modules.map((m) => (m.id === moduleId ? { ...m, ...patch } : m)),
@@ -1033,6 +1045,8 @@ export default function PortalePage({ portalContext = "azienda" }: PortalePagePr
       toast.info(t("Corso fornito dalla piattaforma: è in sola lettura."));
       return false;
     }
+    // Il salvataggio riscrive anche moduli e materiali: pubblicare chiede pure «modificare».
+    if (negatoPortale(portale.modifica && (status === "pubblicato" || selectedCourse.status === "pubblicato" ? portale.pubblica : true))) return false;
     if (status === "pubblicato") {
       const publishQuality = getCourseQuality(selectedCourse);
       if (publishQuality.score < 80) {
@@ -1049,6 +1063,7 @@ export default function PortalePage({ portalContext = "azienda" }: PortalePagePr
 
   const duplicateCourse = () => {
     if (!selectedCourse) return;
+    if (negatoPortale(portale.crea)) return;
     const moduleIdMap = new Map(selectedCourse.modules.map((module) => [module.id, createId("module")]));
     const copy: PortalCourse = {
       ...selectedCourse,

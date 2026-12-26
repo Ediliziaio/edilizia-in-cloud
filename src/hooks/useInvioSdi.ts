@@ -12,6 +12,7 @@ import { usePaymentGateStore } from "@/store/paymentGateStore";
 import { rileggiDocumentoFiscale } from "@/hooks/useDocumentiFiscali";
 import { faseSdi, motivoSdi } from "@/lib/fatturazione/sdiCassetto";
 import type { DocumentoFiscale } from "@/types/fatturazione";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 
 /**
  * Il motivo vero di una risposta non 2xx: sta nel corpo, non nel messaggio.
@@ -49,8 +50,10 @@ interface EsitoInvio {
  */
 export function useInvioSdi(aggiorna?: (doc: DocumentoFiscale) => void) {
   const queryClient = useQueryClient();
+  const billing = useBillingAuthorization(true);
   return useMutation({
     mutationFn: async (id: string): Promise<EsitoInvio> => {
+      if (billing.scoped && !billing.send) throw new Error("Non hai il permesso di consultare questa sezione.");
       const resp = await supabase.functions.invoke("invia-sdi", { body: { documento_id: id } });
       if (resp.error) {
         const e = await motivoDellaRisposta(resp.error);

@@ -7,7 +7,8 @@ import { hasRapportinoAssignment } from "@/lib/campo/rapportinoAssignment";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc:vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks }));
-beforeEach(() => {vi.clearAllMocks();mocks.rpc.mockResolvedValue({data:[],error:null});});
+beforeEach(() => {vi.clearAllMocks();// Senza la verifica del server si usano le fonti di prima.
+  mocks.rpc.mockImplementation(async (nome: string) => nome === "authorization_field_report_preflight" ? { data: null, error: { code: "PGRST202" } } : { data: [], error: null });});
 
 describe("Materiali rapportino: identità, quantità e unità", () => {
   it("conserva due articoli omonimi senza unirli", () => {
@@ -97,9 +98,10 @@ describe("Preflight rapportino con API simulate e filtri aziendali", () => {
   });
   it("considera solo gli incarichi della persona e azienda richieste",async()=>{
     arrange({});
-    mocks.rpc.mockResolvedValueOnce({data:[{id:"o",company_id:"altra",user_id:"u"},{id:"o",company_id:"c",user_id:"altro"}]});
+    const incarichi=(data:unknown)=>mocks.rpc.mockImplementation(async(nome:string)=>nome==="authorization_field_report_preflight"?{data:null,error:{code:"PGRST202"}}:{data,error:null});
+    incarichi([{id:"o",company_id:"altra",user_id:"u"},{id:"o",company_id:"c",user_id:"altro"}]);
     expect(await hasRapportinoAssignment("o","u","c")).toBe(false);
-    mocks.rpc.mockResolvedValueOnce({data:[{id:"o",company_id:"c",user_id:"u",status:"in_corso"}]});
+    incarichi([{id:"o",company_id:"c",user_id:"u",status:"in_corso"}]);
     expect(await hasRapportinoAssignment("o","u","c")).toBe(true);
     expect(mocks.rpc).toHaveBeenCalledWith("programmazione_miei_cantieri",{});
   });

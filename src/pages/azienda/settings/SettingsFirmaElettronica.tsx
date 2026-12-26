@@ -23,6 +23,7 @@ import { TESTO_RECESSO_DI_LEGGE, eLaFraseSalvataPerSbaglio } from "@/lib/fea/tes
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 // livello_firma è un text col CHECK («semplice», «avanzata»): qui si confronta solo con «avanzata».
 type FeaConfig = Database["public"]["Tables"]["fea_configurazione"]["Row"];
@@ -43,7 +44,8 @@ export default function SettingsFirmaElettronica() {
   const companyId = effectiveCompany?.id;
   // La firma dei preventivi e il testo del recesso li cambia chi ha le
   // integrazioni in modifica: è la regola del database dal 26/09/2026.
-  const puoModificare = usePermissions().canEditSettingsIntegrations;
+  const permessi = usePermissions();
+  const puoModificare = permessi.canEditSettingsIntegrations && !azioneNegata(permessi, "can_view_settings_integrations.6");
 
   const [bozza, setBozza] = useState<Bozza>({});
 

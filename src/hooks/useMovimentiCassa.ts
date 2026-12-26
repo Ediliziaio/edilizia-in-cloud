@@ -1,3 +1,4 @@
+import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -10,7 +11,6 @@ import {
   descriviEsitoIncassi,
   registraIncassi,
   residuoDaIncassare,
-  type ChiamataRpc,
   type EsitoIncassi,
 } from "@/lib/fatturazione/incassi";
 import type { DocumentoFiscale } from "@/types/fatturazione";
@@ -69,6 +69,7 @@ export function useMovimentiCassa(filters: MovimentiFilters = {}) {
 
 export function useCreateMovimento() {
   const companyId = useEffectiveCompanyId();
+  const rpc = usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -100,7 +101,7 @@ export function useCreateMovimento() {
           riferimento: input.riferimento ?? "",
         });
         if (invalid) throw new Error(invalid);
-        const { error } = await supabase.rpc(
+        const { error } = await rpc(
           "registra_bonifico_parlante" as never,
           {
             p_company: companyId,
@@ -128,8 +129,8 @@ export function useCreateMovimento() {
 
       // Single atomic RPC — insert movement + update invoice inside one DB transaction.
       // Eliminates the read-modify-write race condition of the previous two-step approach.
-      const richiesta = await preparaChiaveIncasso(companyId, input.documento_id, { importo: input.importo, metodo: input.metodo, data: input.data_movimento, riferimento: input.riferimento ?? null, note: input.note ?? null }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => supabase.rpc(nome as never, parametri as never) as never, args, fingerprint));
-      const { error } = await supabase.rpc(
+      const richiesta = await preparaChiaveIncasso(companyId, input.documento_id, { importo: input.importo, metodo: input.metodo, data: input.data_movimento, riferimento: input.riferimento ?? null, note: input.note ?? null }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => rpc(nome as never, parametri as never) as never, args, fingerprint));
+      const { error } = await rpc(
         "registra_incasso_singolo_idempotente" as never,
         {
           p_company: companyId,
@@ -170,6 +171,7 @@ export function useCreateMovimento() {
 
 export function useDeleteMovimento() {
   const companyId = useEffectiveCompanyId();
+  const rpc = usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -178,7 +180,7 @@ export function useDeleteMovimento() {
 
       // Atomic RPC: deletes movement + reverses importo_pagato on the invoice
       // inside one DB transaction, preventing partial state.
-      const { error } = await supabase.rpc(
+      const { error } = await rpc(
         "storna_incasso_atomico" as never,
         {
           p_company_id: companyId,
@@ -213,6 +215,7 @@ export function useDeleteMovimento() {
  */
 export function useSegnaPagata() {
   const companyId = useEffectiveCompanyId();
+  const rpc = usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -235,8 +238,8 @@ export function useSegnaPagata() {
           throw new Error("Ripartizione dell'incasso non valida.");
         }
         const fattura = input.fatture[0];
-        const richiesta = await preparaChiaveIncasso(companyId, fattura.id, { importo: input.importo, metodo: input.metodo, data: input.data, riferimento: null, note: "Segnata pagata", quote: input.quote }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => supabase.rpc(nome as never, parametri as never) as never, args, fingerprint));
-        const { error } = await supabase.rpc("registra_incasso_quote_commesse" as never, {
+        const richiesta = await preparaChiaveIncasso(companyId, fattura.id, { importo: input.importo, metodo: input.metodo, data: input.data, riferimento: null, note: "Segnata pagata", quote: input.quote }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => rpc(nome as never, parametri as never) as never, args, fingerprint));
+        const { error } = await rpc("registra_incasso_quote_commesse" as never, {
           p_company: companyId,
           p_doc: fattura.id,
           p_key: richiesta.id,
@@ -253,7 +256,7 @@ export function useSegnaPagata() {
       }
       const parziale = input.fatture.length === 1 ? input.importo : undefined;
       return registraIncassi(
-        supabase as unknown as ChiamataRpc,
+        { rpc },
         companyId,
         input.fatture.map((d) => ({
           id: d.id,

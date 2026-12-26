@@ -204,6 +204,28 @@ def guard_diagnostics(stderr):
     if policy:
         return policy
     for line in stderr.splitlines():
+        marketing = re.fullmatch(
+            r'(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:([A-Z0-9]{5}):\s+)?'
+            r'Campaign (result signature|results source) drift: '
+            r'(get_email_stats_summary|get_email_stats_by_campaign|get_email_stats_by_date|get_email_campaign_recipients)',
+            line,
+        )
+        membership = re.fullmatch(
+            r'(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:([A-Z0-9]{5}):\s+)?'
+            r'Campaign recipients membership source drift', line,
+        )
+        if marketing or membership:
+            match = marketing or membership
+            result = {
+                "reason": "marketing_results_dependency_drift",
+                "guard_stage": "membership" if membership else (
+                    "signature" if marketing[2] == "result signature" else "source"
+                ),
+                "function": "public." + (marketing[3] if marketing else "get_email_campaign_recipients"),
+            }
+            if match[1]:
+                result["sqlstate"] = match[1]
+            return result
         for pattern, reason in ((_INCASSO_CANCEL,"imported_cancel_dependency_drift"),(_INCASSO_LOCK,"imported_lock_dependency_drift")):
             match=pattern.fullmatch(line)
             if match:
@@ -263,3 +285,13 @@ def final_contract_diagnostics(stderr):
                 result["function"] = match[2]
             return result
     return {}
+def synthetic_fixture_diagnostics(stderr, stdout):
+    """Only controlled stage markers and bounded routine names, never SQL/context."""
+    out = scadenze_finite_error_diagnostics(stderr)
+    stages = re.findall(r'(?m)^EIC_FIXTURE_STAGE_([a-z][a-z_0-9]{0,62})$', stdout)
+    if stages:
+        out['fixture_stage'] = stages[-1]
+    routines = re.findall(r'(?m)^(?:CONTEXT:\s*)?(?:PL/pgSQL|SQL) function (?:(?:public|private|auth)\.)?"?([a-z_][a-z_0-9]{0,62})"?(?:\(|\s+(?:statement|line))', stderr)
+    if routines:
+        out['synthetic_routines'] = list(dict.fromkeys(routines))[:16]
+    return out

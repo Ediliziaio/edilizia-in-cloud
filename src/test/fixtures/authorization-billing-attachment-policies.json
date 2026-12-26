@@ -1,0 +1,142 @@
+[
+  {
+    "kind": "policy",
+    "tablename": "objects",
+    "policyname": "fatture_allegati_file_carica",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((bucket_id = 'fatture-allegati'::text) AND (NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND ((storage.foldername(name))[1] IN ( SELECT (unnest(aziende_con_permesso('can_view_billing'::text)))::text AS unnest)))"
+  },
+  {
+    "kind": "policy",
+    "tablename": "objects",
+    "policyname": "fatture_allegati_file_legge",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((bucket_id = 'fatture-allegati'::text) AND (NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND ((storage.foldername(name))[1] IN ( SELECT (unnest(aziende_con_permesso('can_view_billing'::text)))::text AS unnest)))",
+    "with_check": null
+  },
+  {
+    "kind": "policy",
+    "tablename": "objects",
+    "policyname": "fatture_allegati_file_super_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "((bucket_id = 'fatture-allegati'::text) AND ((storage.foldername(name))[1] = (( SELECT get_my_company_id() AS get_my_company_id))::text) AND ( SELECT has_role(auth.uid(), 'super_admin'::app_role) AS has_role))",
+    "with_check": "((bucket_id = 'fatture-allegati'::text) AND ((storage.foldername(name))[1] = (( SELECT get_my_company_id() AS get_my_company_id))::text) AND ( SELECT has_role(auth.uid(), 'super_admin'::app_role) AS has_role))"
+  },
+  {
+    "kind": "policy",
+    "tablename": "objects",
+    "policyname": "fatture_allegati_file_toglie",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((bucket_id = 'fatture-allegati'::text) AND (NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND ((storage.foldername(name))[1] IN ( SELECT (unnest(aziende_con_permesso('can_view_billing'::text)))::text AS unnest)))",
+    "with_check": null
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "blocco_utente_bloccato",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "commercial_ancestor_delete",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(fattura_allegati.*), 'delete'::text)",
+    "with_check": null
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "commercial_ancestor_insert",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "commercial_ancestor_access(company_id, to_jsonb(fattura_allegati.*), 'create'::text)"
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "commercial_ancestor_select",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(fattura_allegati.*))",
+    "with_check": null
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "commercial_ancestor_update",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(fattura_allegati.*), 'edit'::text)",
+    "with_check": "commercial_ancestor_access(company_id, to_jsonb(fattura_allegati.*), 'edit'::text)"
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "fattura_allegati_aggiunge",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND (company_id = ANY (( SELECT aziende_con_permesso('can_view_billing'::text) AS aziende_con_permesso)::uuid[])) AND (NOT utente_sola_lettura(company_id)) AND (created_by = ( SELECT auth.uid() AS uid)))"
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "fattura_allegati_legge",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND (company_id = ANY (( SELECT aziende_con_permesso('can_view_billing'::text) AS aziende_con_permesso)::uuid[])))",
+    "with_check": null
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "fattura_allegati_modifica",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND (company_id = ANY (( SELECT aziende_con_permesso('can_view_billing'::text) AS aziende_con_permesso)::uuid[])) AND (NOT utente_sola_lettura(company_id)))",
+    "with_check": "(company_id = ANY (( SELECT aziende_con_permesso('can_view_billing'::text) AS aziende_con_permesso)::uuid[]))"
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "fattura_allegati_super_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "e_super_admin_dentro(company_id)",
+    "with_check": "e_super_admin_dentro(company_id)"
+  },
+  {
+    "kind": "policy",
+    "tablename": "fattura_allegati",
+    "policyname": "fattura_allegati_toglie",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((NOT ( SELECT utente_bloccato() AS utente_bloccato)) AND (company_id = ANY (( SELECT aziende_con_permesso('can_view_billing'::text) AS aziende_con_permesso)::uuid[])) AND (NOT utente_sola_lettura(company_id)))",
+    "with_check": null
+  }
+]

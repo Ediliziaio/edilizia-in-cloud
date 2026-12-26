@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-scadenza — MP-EMAIL-AI-09 · Documento estratto → scadenza previsionale
  *
@@ -38,11 +39,21 @@ Deno.serve(async (req) => {
     const docId: string = (body.documento_estratto_id || "").toString();
     if (!docId) return json({ error: "documento_estratto_id required" }, 400, cors);
 
-    const { data: doc, error: docErr } = await userClient
+    let { data: doc, error: docErr } = await userClient
       .from("email_documento_estratto")
       .select("id, company_id, email_id, campi, fornitore_match_id, fornitore_match_tipo")
       .eq("id", docId).maybeSingle();
+    if(!doc && (!docErr || docErr.code==="42501")){
+      const bounded=await userClient.rpc("authorization_email_confirmation_item",{_kind:"document",_id:docId});
+      if(bounded.error)return json({error:"Verifica dei permessi email non disponibile. Riprova."},503,cors);
+      doc=bounded.data;docErr=null;
+    }
     if (docErr || !doc) return json({ error: "documento_non_trovato" }, 404, cors);
+
+    {
+      try { await assertEmailAction(supabase, doc.company_id, u.user.id, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
 
     const campi = (doc.campi || {}) as Record<string, any>;
     const scadenzaRaw: string | null = campi.scadenza?.valore ?? null;

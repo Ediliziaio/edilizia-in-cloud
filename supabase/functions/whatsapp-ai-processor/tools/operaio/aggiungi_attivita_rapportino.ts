@@ -11,6 +11,7 @@ import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
 import { leggiModuloWhatsapp, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { saveVerifiedWhatsappReport } from "../../../_shared/authorizationWorkReports.ts";
 import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
@@ -224,19 +225,25 @@ export async function aggiungiAttivitaRapportino(
     : oreInPiu ? `Ore in più dichiarate su WhatsApp (${ora}): ${String(oreInPiu).replace(".", ",")} h, da registrare dall’ufficio` : null;
   const mergedNote = [existing.note, args.note, notaInvio, noteCampiSaltati].filter(Boolean).join("\n") || null;
 
-  let update = ctx.supabase
-    .from("campo_rapportini")
-    .update({
+  const updateFields = {
       descrizione_lavori: mergedDescrizione || existing.descrizione_lavori,
       materiali_usati: mergedMateriali,
       note: mergedNote,
       ...(mergedCampiExtra ? { campi_extra: mergedCampiExtra } : {}),
       updated_at: new Date().toISOString(),
-    })
-    .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("order_id", orderId).eq("stato", existing.stato);
-  update = ctx.user_id ? update.eq("user_id", ctx.user_id) : update.is("user_id", null);
-  update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
-  const { data: updated, error } = await update.select("id").maybeSingle();
+      // Un rapportino inviato resta inviato (aggiunte dopo l'invio, 07/12/2026).
+      stato: dopoInvio ? "inviato" : "bozza",
+    };
+  // L'operaio senza account non ha permessi propri da verificare: resta la scrittura diretta, legata a riga e versione.
+  const senzaAccount = () => {
+    const { stato: _stato, ...campi } = updateFields;
+    const update = ctx.supabase.from("campo_rapportini").update(campi)
+      .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("order_id", orderId).eq("stato", existing.stato).is("user_id", null);
+    return (existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at)).select("id").maybeSingle();
+  };
+  const { data: updated, error } = ctx.user_id
+    ? await saveVerifiedWhatsappReport(ctx.supabase, ctx.company_id, ctx.user_id, orderId, String(existing.id), typeof existing.updated_at === "string" ? existing.updated_at : null, updateFields)
+    : await senzaAccount();
 
   if (error || !updated?.id) return errResult("rapportino_update_unconfirmed", "Aggiornamento non confermato: il rapportino potrebbe essere cambiato. Verifica nell’app prima di riprovare.");
 

@@ -40,6 +40,9 @@ const finti = vi.hoisted(() => {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (tabella: string) => finti.catena(tabella), rpc: finti.rpc },
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, profile: { company_id: "az" }, effectiveCompany: { id: "az" } }) }));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewMarketingWhatsapp: true, canSendCompanyWhatsapp: true }) }));
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});

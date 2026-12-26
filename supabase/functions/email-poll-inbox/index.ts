@@ -12,6 +12,7 @@
  */
 
 import { credenzialiGmail } from "../_shared/gmailOAuthCredentials.ts";
+import { assertEmailAction, EmailActionDenied, EmailAuthorizationUnavailable } from "../_shared/authorizationEmail.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 
@@ -1042,6 +1043,10 @@ serveConMetricheRapida("email-poll-inbox", async (req) => {
         throw new Error("connection_without_user_or_company");
       }
       if (body.connection_id && body.connection_id !== conn.id) continue;
+      if (manualUserId) {
+        if (conn.user_id !== manualUserId) throw new EmailActionDenied();
+        await assertEmailAction(supa,conn.company_id,manualUserId,"email_operativa.9");
+      }
 
       const sinceTs = computeSinceTimestamp(conn);
       let emails: NormalizedEmail[] = [];
@@ -1267,6 +1272,8 @@ serveConMetricheRapida("email-poll-inbox", async (req) => {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       summary.errors.push({ connection_id: dueConn.id, error: msg });
+      // A refused/unavailable permission check is not a broken mailbox.
+      if (e instanceof EmailActionDenied || e instanceof EmailAuthorizationUnavailable) continue;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supa as any).rpc("email_oauth_mark_sync", {
         p_connection_id: dueConn.id,

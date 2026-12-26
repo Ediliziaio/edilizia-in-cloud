@@ -13,6 +13,7 @@ import { Copy, GitBranch, HardHat, Loader2, MessageCircle, MoreHorizontal, Packa
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useSignatureActions } from "@/hooks/useSignatureActions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -62,7 +63,7 @@ export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, p
   const puoVedereCommessa = permessi.isAdmin || permessi.canViewOrders;
   // Mandare il preventivo al cliente (PDF, firma, link) lo cambia: serve poterlo modificare, non solo
   // vederlo; send-quote-signature lo rifiuta comunque (26/09/2026).
-  const puoInviare = permessi.canEditPreventivi;
+  const puoInviare = permessi.canEditPreventivi && !azioneNegata(permessi, "can_view_preventivi.4");
   const queryClient = useQueryClient();
   const [sendDialogOpen, setSendDialogOpen] = useState(apriInvio);
   const [converting, setConverting] = useState(false);

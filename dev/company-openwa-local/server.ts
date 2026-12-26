@@ -1,3 +1,4 @@
+import { localWhatsAppRpc } from "./whatsappAuthorization.ts";
 import {
   handleLocalAutomation,
   initializeLocalAutomations,
@@ -320,6 +321,7 @@ async function authenticate(req: Request) {
       },
     },
   });
+  hybrid.rpc=localWhatsAppRpc({...hybrid,rpc:hybrid.rpc.bind(hybrid)},reader,data.user.id,body.company_id);
   requestContexts.set(hybrid, {
     reader,
     userId: data.user.id,

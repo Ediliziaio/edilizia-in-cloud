@@ -44,7 +44,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     functions: {
       invoke: async (nome: string, opzioni: { body: Record<string, unknown> }) => {
         stato.chiamate.push({ nome, body: opzioni.body });
-        return stato.rispostaFunzione ?? { data: { sede: {}, error: null as unknown }, error: null as unknown };
+        return stato.rispostaFunzione ?? { data: { ok:true,sede: {id:'sede-salvata'}, error: null as unknown }, error: null as unknown };
       },
     },
   },

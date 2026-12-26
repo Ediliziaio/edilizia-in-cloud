@@ -80,6 +80,7 @@ import {
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
 
 const dataIt = (iso?: string | null) =>
   iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—";
@@ -98,6 +99,7 @@ export default function SupplierRfqDetail() {
     addFornitore, updateFornitore, removeFornitore, setQuote, aggiudica,
     segnaChiesta, registraOfferta, allegaOfferta,
   } = useSupplierRfqDetail(rfqId ?? null);
+  const acquisti = useUfficioAcquistiAuthorization();
   // Le misure chieste al fornitore confrontate con quelle di oggi sulla commessa.
   const { data: misureCambiate = [] } = useQuery({
     queryKey: ["rdo-misure-cambiate", rfqId],
@@ -207,17 +209,21 @@ export default function SupplierRfqDetail() {
 
   // le voci si cambiano finché non arriva la prima offerta: chi chiede per
   // telefono spesso segna la richiesta prima di aver scritto tutto l'elenco
-  const modificabile = rfq.status === "bozza" ||
-    (rfq.status === "inviata" && !fornitori.some((f) => f.status === "risposta"));
+  const modificabile = acquisti.richiedi && (rfq.status === "bozza" ||
+    (rfq.status === "inviata" && !fornitori.some((f) => f.status === "risposta")));
   // aggiudicata o annullata: si guarda, non si cambia più niente
   // Chi non vede i prezzi guarda soltanto: salverebbe offerte vuote al posto di quelle vere.
   const senzaPrezzi = letturaSenzaPrezzi();
-  const chiusa = senzaPrezzi || rfq.status === "aggiudicata" || rfq.status === "annullata";
+  const chiusaPerStato = senzaPrezzi || rfq.status === "aggiudicata" || rfq.status === "annullata";
+  // Le scritture sulla richiesta sono «Richiedere offerte»; scegliere il fornitore
+  // è «Scegliere fornitore» e fa nascere l'ordine («Creare ordine»).
+  const chiusa = chiusaPerStato || !acquisti.richiedi;
+  const puoScegliere = !chiusaPerStato && acquisti.scegli && acquisti.crea;
   const haRisposte = fornitori.some((f) => f.status === "risposta");
   const inviate = fornitori.filter((f) => f.inviata_at || f.status === "inviata").length;
   const fornitoreApertoId =
     fornitoreAperto === undefined ? (fornitori.length === 1 ? fornitori[0].id : null) : fornitoreAperto;
-  const confrontoVisibile = !senzaPrezzi && fornitori.length > 0 && items.length > 0;
+  const confrontoVisibile = !senzaPrezzi && acquisti.confronta && fornitori.length > 0 && items.length > 0;
   const conMisure = items.some((i) => i.misure_testo?.trim());
   const offerteInAlto = confrontoVisibile && haRisposte;
   const fornitoriInElenco = offerteInAlto ? ordinaOfferte(fornitori, confronti, consegnaRapida) : fornitori;
@@ -685,7 +691,7 @@ export default function SupplierRfqDetail() {
                     </button>
                     <span className="ml-auto flex shrink-0 items-center gap-1.5">
                     <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>setConversazioneCon(f)}>{tTesto("Conversazioni")}</Button>
-                    {!chiusa && f.status === "risposta" && (
+                    {puoScegliere && f.status === "risposta" && (
                       <Button
                         size="sm"
                         variant="outline"

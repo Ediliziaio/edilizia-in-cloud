@@ -29,7 +29,9 @@ import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -128,9 +130,10 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   const qc = useQueryClient();
   const t = useT();
   const { schema: moduloCantiere } = useModuloRapportino(orderId);
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, viewAsUserId, viewAsRole } = useAuth();
+  const reportAuthorization = useWorkReportAuthorization();
   const companyId = effectiveCompany?.id;
-  const { canEditOrders, canViewCosts, canViewOrderAmounts } = usePermissions();
+  const { canEditOrders, canViewCosts, canViewOrderAmounts, actionPermissionsRevision } = costiOreIndividuali(usePermissions());
   const [creandoRendiconto, setCreandoRendiconto] = useState<string | null>(null);
   // Il rapportino è il diario interno: il foglio per il committente è un documento suo, che nasce in bozza.
   const creaRendiconto = async (rapportinoId: string) => {
@@ -191,7 +194,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   // Gli annullati non contano e non si vedono, salvo chiederli.
   const [mostraAnnullati, setMostraAnnullati] = useState(false);
   const quantiAnnullati = useMemo(() => tuttiRapportini.filter((r) => r.annullato_at).length, [tuttiRapportini]);
-  const rapportini = useMemo(() => (mostraAnnullati ? tuttiRapportini : tuttiRapportini.filter((r) => !r.annullato_at)), [mostraAnnullati, tuttiRapportini]);
+  const rapportini = useMemo(() => tuttiRapportini.filter(r=>(mostraAnnullati || !r.annullato_at)
+    && (reportAuthorization.others || r.user_id===user?.id)), [mostraAnnullati, tuttiRapportini, reportAuthorization.others, user?.id]);
   /* I campi propri dell'azienda (08/12/2026, Lotto 6): dal modulo che vale su questa commessa e
      dai rapportini già scritti, così resta la colonna anche di un campo archiviato o toltovia.
      Le colonne nascono spente: senza scelte l'elenco è quello di prima. */
@@ -220,7 +224,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
         .map((v) => v.rapportino_id));
     },
   });
-  const conViaggi = useMemo(() => (Array.isArray(viaggiLetti) ? new Set(viaggiLetti) : NESSUN_VIAGGIO), [viaggiLetti]);
+  const conViaggi = useMemo(() => (canViewCosts && Array.isArray(viaggiLetti) ? new Set(viaggiLetti) : NESSUN_VIAGGIO), [canViewCosts, viaggiLetti]);
   const filtrati = useMemo(() => (conFiltri ? filtraRapportini<(typeof rapportini)[number]>(rapportini, filtri, statoDi, conViaggi, tipoDelCampo) : rapportini), [conFiltri, rapportini, filtri, conViaggi, tipoDelCampo]);
   const conFiltriAttivi = filtriAttivi(filtri, tipoDelCampo);
   const conteggi = useMemo(() => {
@@ -251,7 +255,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
     staleTime: 60_000,
   });
 
-  const { canApprove, puoDecidereSu, approvaMutation, rifiutaMutation } = useDecisioneRapportino(orderId, {
+  const { canApprove, puoApprovare, puoRifiutare, puoDecidereSu, reasonRequired, approvaMutation, rifiutaMutation } = useDecisioneRapportino(orderId, {
     onApprovato: () => setApprovalId(null),
     onRifiutato: () => { setRifiutaId(null); setMotivoRifiuto(""); },
   });
@@ -350,7 +354,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
       azioni={!azioniInRiga && <>
         {/* Quale modulo vale su questo cantiere: c'è solo se l'azienda ne ha più d'uno (08/12/2026). */}
         {!soloDaApprovare && <ModuloRapportinoCommessa orderId={orderId} companyId={companyId} puoModificare={canEditOrders} />}
-        {!isLoading && !isError && <RapportiPeriodoDialog nascondiSeVuoto compatto classeBottone="h-9" companyId={companyId} orderId={orderId} mese="Rapportini della commessa" righe={rapportini.filter((r) => !r.annullato_at)} conDatiEconomici={canViewCosts} />}
+        {!isLoading && !isError && <RapportiPeriodoDialog key={JSON.stringify([user?.id, viewAsUserId, viewAsRole, actionPermissionsRevision])} nascondiSeVuoto compatto classeBottone="h-9" companyId={companyId} orderId={orderId} mese="Rapportini della commessa" righe={rapportini.filter((r) => !r.annullato_at)} conDatiEconomici={canViewCosts} />}
         {!soloDaApprovare && !isLoading && !isError && <EsportaRapportiniExcel orderId={orderId} rapportini={filtrati} comeElenco={colonneComeElenco} />}
         {!soloDaApprovare && canEditOrders && <NuoviRapportiniUfficio orderId={orderId} />}
       </>}
@@ -456,7 +460,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                     const nFoto = Array.isArray(r.foto_urls) ? r.foto_urls.length : 0;
                     const apri = () => {
                       // Da approvare: il popup con i dettagli e la decisione. Altrimenti quello di lettura.
-                      if (stato === "inviato" && puoDecidereSu(r.user_id)) setApprovalId(r.id);
+                      if (stato === "inviato" && puoApprovare(r.user_id)) setApprovalId(r.id);
+                      else if (stato === "inviato" && puoRifiutare(r.user_id)) { setRifiutaId(r.id);setMotivoRifiuto(""); }
                       else setExpandedId(aperto ? null : r.id);
                     };
                     return (
@@ -543,12 +548,12 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                           })()}
                           {azioniInRiga && puoDecidereSu(r.user_id) && stato === "inviato" && (
                             <span className="ml-1.5 inline-flex items-center gap-1">
-                              <Button size="sm" className="h-6 px-1.5" onClick={() => setApprovalId(r.id)} disabled={approvaMutation.isPending}>
+                              {puoApprovare(r.user_id) && <Button size="sm" className="h-6 px-1.5" onClick={() => setApprovalId(r.id)} disabled={approvaMutation.isPending}>
                                 <Check className="h-3 w-3" /><span className="sr-only">{t("Approva")}</span>
-                              </Button>
-                              <Button size="sm" variant="destructive" className="h-6 px-1.5" onClick={() => { setRifiutaId(r.id); setMotivoRifiuto(""); }}>
+                              </Button>}
+                              {puoRifiutare(r.user_id) && <Button size="sm" variant="destructive" className="h-6 px-1.5" onClick={() => { setRifiutaId(r.id); setMotivoRifiuto(""); }}>
                                 <X className="h-3 w-3" /><span className="sr-only">{t("Rifiuta")}</span>
-                              </Button>
+                              </Button>}
                             </span>
                           )}
                         </td>,
@@ -678,7 +683,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                                   {t("Crea il rendiconto di questo giorno")}
                                 </Button>
                               )}
-                              {puoDecidereSu(r.user_id) && stato === "rifiutato" && !r.annullato_at && !(r as { ufficio_employee_id?: string | null }).ufficio_employee_id && (
+                              {puoApprovare(r.user_id) && stato === "rifiutato" && !r.annullato_at && !(r as { ufficio_employee_id?: string | null }).ufficio_employee_id && (
                                 <Button
                                   size="sm"
                                   onClick={() => setApprovalId(r.id)}
@@ -728,7 +733,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
           setExpandedId(id);
         }}
         onApprove={(fingerprint, acknowledged) => approvaMutation.mutate({rapportinoId: approvalId, fingerprint, acknowledged})}
-        onReject={puoDecidereSu(rapportini.find((r) => r.id === approvalId)?.user_id) ? () => { const id = approvalId; setApprovalId(null); setMotivoRifiuto(""); setRifiutaId(id); } : undefined}
+        onReject={puoRifiutare(rapportini.find((r) => r.id === approvalId)?.user_id) ? () => { const id = approvalId; setApprovalId(null); setMotivoRifiuto(""); setRifiutaId(id); } : undefined}
       />}
 
       {/* Modal foto fullscreen */}
@@ -750,7 +755,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
         </DialogContent>
       </Dialog>
 
-      {rifiutaId && <RifiutaRapportinoDialog motivo={motivoRifiuto} onMotivo={setMotivoRifiuto} busy={rifiutaMutation.isPending}
+      {rifiutaId && <RifiutaRapportinoDialog motivo={motivoRifiuto} onMotivo={setMotivoRifiuto} busy={rifiutaMutation.isPending} required={reasonRequired}
         onClose={() => { setRifiutaId(null); setMotivoRifiuto(""); }} onConferma={handleRifiuta} />}
     </RiquadroCommessa>
   );

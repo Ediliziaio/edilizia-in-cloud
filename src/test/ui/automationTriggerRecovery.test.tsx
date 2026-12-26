@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AutomationNode, AutomationConnection } from "@/types/automationBuilder";
 
 const db = vi.hoisted(() => ({ auth: {} as any, nodes: [] as any[], connections: [] as any[], salvati: [] as any[], create: [] as any[], tolte: [] as string[], rifiuta: false }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, actionPolicy: null as null }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => db.auth }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => {

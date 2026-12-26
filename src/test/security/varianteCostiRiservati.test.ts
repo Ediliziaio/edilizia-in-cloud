@@ -47,6 +47,10 @@ async function prepara(permessi: string[], salvata?: VariationDraft, permessoRot
     if (nome === "has_permission_for_company") {
       return args._permission === permessoRotto ? { data: null, error: { message: "fuori servizio" } } : { data: permessi.includes(String(args._permission)), error: null };
     }
+    // Senza azioni configurate vale il permesso di oggi (provato nel database in actionPermissionsVariationApprovals).
+    if (nome === "authorization_variation_permissions") {
+      return { data: { evidence: permessi.includes(MODIFICA), approve: permessi.includes("can_approve_variations") }, error: null };
+    }
     const righe = db.righe("order_variation_workspaces");
     if (args.p_action === "save") {
       const revision = Number(righe[0]?.revision ?? 0) + 1;

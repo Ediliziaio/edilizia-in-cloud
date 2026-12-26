@@ -27,9 +27,21 @@ import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { QR_SETTINGS_ACTIONS } from "@/lib/authorization/qrSettingsAccess";
+import { useQrSettingsAuthorization } from "@/hooks/useQrSettingsAuthorization";
+import {
+  executeQrCommand,
+  fetchQrConfigurations,
+  type QrConfigurationRow,
+  type QrConfigurationPage,
+} from "@/lib/authorization/qrSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import { useBarcodeLookup, type RawMatchRow, type UiAction } from "@/hooks/warehouse/useBarcodeLookup";
+import {
+  useBarcodeLookup,
+  type RawMatchRow,
+  type UiAction,
+} from "@/hooks/warehouse/useBarcodeLookup";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
@@ -79,15 +91,30 @@ import {
   ShieldCheck,
   Search,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const BarcodeScanner = lazy(() =>
-  import("@/components/warehouse/BarcodeScanner").then((m) => ({ default: m.BarcodeScanner })),
+  import("@/components/warehouse/BarcodeScanner").then((m) => ({
+    default: m.BarcodeScanner,
+  })),
 );
 
 // ────────────────────────────────────────────────────────────
@@ -126,24 +153,8 @@ interface SupplierCoverageRow {
   coveragePct: number;
 }
 
-interface DynamicQrCode {
-  id: string;
-  company_id: string;
-  name: string;
-  description: string | null;
-  qr_type: string;
-  destination_url: string;
-  linked_entity_type: string | null;
-  linked_entity_id: string | null;
-  public_token: string;
-  access_level: "public" | "private";
-  status: "active" | "inactive" | "archived";
-  expires_at: string | null;
-  scan_count: number;
-  last_scanned_at: string | null;
-  created_at: string;
-  created_by: string | null;
-}
+type DynamicQrCode = QrConfigurationRow;
+type QrAccess = ReturnType<typeof useQrSettingsAuthorization>;
 
 interface DynamicQrFormData {
   name: string;
@@ -214,18 +225,28 @@ function scanTypeLabel(scanType: string) {
 /** Un controllo fatto dalla pagina prima di scrivere: il messaggio è già in italiano e si mostra com'è. */
 class ErroreControllo extends Error {}
 
-const MSG_SOLA_LETTURA = "Non puoi modificare i QR: serve «Configurazione Ordini» in modifica.";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MSG_SOLA_LETTURA =
+  "Non puoi modificare i QR: serve «Configurazione Ordini» in modifica.";
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Il motivo di un errore, in italiano: i controlli della pagina come sono, gli errori del database tradotti. */
-function motivoErrore(e: unknown, ripiego: string, t: (testo: string) => string = (testo) => testo) {
-  return e instanceof ErroreControllo ? t(e.message) : userErrorMessage(e, ripiego);
+function motivoErrore(
+  e: unknown,
+  ripiego: string,
+  t: (testo: string) => string = (testo) => testo,
+) {
+  return e instanceof ErroreControllo
+    ? t(e.message)
+    : userErrorMessage(e, ripiego);
 }
 
 function generateQrToken() {
   const bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(36).padStart(2, "0")).join("").slice(0, 32);
+  return Array.from(bytes, (byte) => byte.toString(36).padStart(2, "0"))
+    .join("")
+    .slice(0, 32);
 }
 
 function normalizeDestinationUrl(value: string) {
@@ -242,7 +263,9 @@ function normalizeDestinationUrl(value: string) {
     lower.startsWith("file:") ||
     lower.startsWith("blob:")
   ) {
-    throw new ErroreControllo("Schema URL non consentito (solo https://, mailto:, tel:, /path interno)");
+    throw new ErroreControllo(
+      "Schema URL non consentito (solo https://, mailto:, tel:, /path interno)",
+    );
   }
   if (trimmed.startsWith("/") || /^https?:\/\//i.test(trimmed)) return trimmed;
   // Schemi consentiti senza riscrittura
@@ -268,11 +291,11 @@ function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
   return {
     name: qr.name,
     description: qr.description ?? "",
-    qr_type: qr.qr_type,
-    destination_url: qr.destination_url,
+    qr_type: qr.qr_type ?? "url",
+    destination_url: qr.destination_url ?? "",
     linked_entity_type: qr.linked_entity_type ?? "none",
     linked_entity_id: qr.linked_entity_id ?? "",
-    access_level: qr.access_level,
+    access_level: qr.access_level ?? "public",
     status: qr.status === "archived" ? "inactive" : qr.status,
     expires_at: qr.expires_at ? qr.expires_at.slice(0, 16) : "",
   };
@@ -282,9 +305,9 @@ function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
 // Scheda 1 — QR con link
 // ────────────────────────────────────────────────────────────
 
-function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
+function QrDinamiciTab({ access }: { access: QrAccess }) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -294,29 +317,56 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
   const [anteprima, setAnteprima] = useState<DynamicQrCode | null>(null);
   const [finestra, setFinestra] = useState<{ qr: DynamicQrCode | null } | null>(null);
 
-  const { data: qrs = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["company-dynamic-qr-codes", companyId],
-    queryFn: async (): Promise<DynamicQrCode[]> => {
-      if (!companyId) return [];
+  const {
+    data: page,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: [
+      "company-dynamic-qr-codes",
+      companyId,
+      user?.id,
+      access.revision,
+      access.scoped,
+    ],
+    queryFn: async ({ signal }): Promise<QrConfigurationPage> => {
+      if (!companyId) throw new Error("Azienda non selezionata");
+      if (access.scoped) return fetchQrConfigurations(companyId, signal);
       const { data, error } = await (supabase as any)
         .from("company_qr_codes")
         .select("*")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data ?? [];
+      return {
+        readable: access.read,
+        editable: access.edit,
+        archivable: access.archive,
+        exportable: access.download,
+        rows: data ?? [],
+      };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.canEnter,
     staleTime: 30_000,
   });
+
+  const qrs = access.canEnter ? (page?.rows ?? []) : [];
+  const canRead = access.read && page?.readable !== false;
+  const canEdit = access.edit && page?.editable !== false;
+  const canArchive = access.archive && page?.archivable !== false;
+  const canDownload = access.download && page?.exportable !== false;
+  const canSeeDetails = canRead || canEdit;
 
   const filteredQrs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return qrs.filter((qr) => {
-      const matchesSearch = !q ||
+      const matchesSearch =
+        !q ||
         qr.name.toLowerCase().includes(q) ||
         (qr.description ?? "").toLowerCase().includes(q) ||
-        qr.destination_url.toLowerCase().includes(q) ||
+        (qr.destination_url ?? "").toLowerCase().includes(q) ||
         (qr.linked_entity_id ?? "").toLowerCase().includes(q);
       const matchesStatus = statusFilter === "all" || statoDaMostrare(qr) === statusFilter;
       const matchesType = typeFilter === "all" || qr.qr_type === typeFilter;
@@ -334,8 +384,18 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
   const archiveMutation = useMutation({
     mutationFn: async (qr: DynamicQrCode) => {
       // Difesa oltre al pulsante nascosto: senza il permesso di modifica non si scrive.
-      if (!puoModificare) throw new ErroreControllo(MSG_SOLA_LETTURA);
+      if (!canArchive) throw new ErroreControllo(MSG_SOLA_LETTURA);
       if (!companyId) throw new ErroreControllo(t("Azienda non selezionata."));
+      if (access.scoped) {
+        await executeQrCommand(
+          companyId,
+          "archivia",
+          qr.id,
+          {},
+          qr.version ?? null,
+        );
+        return;
+      }
       const { error } = await (supabase as any)
         .from("company_qr_codes")
         .update({ status: "archived" })
@@ -347,31 +407,40 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
       toast.success(t("QR archiviato"));
       queryClient.invalidateQueries({ queryKey: ["company-dynamic-qr-codes"] });
     },
-    onError: (e) => toast.error(t("QR non archiviato"), {
-      description: motivoErrore(e, t("Non sono riuscito ad archiviare il QR. Riprova."), t),
-    }),
+    onError: (e) =>
+      toast.error(t("QR non archiviato"), {
+        description: motivoErrore(
+          e,
+          t("Non sono riuscito ad archiviare il QR. Riprova."),
+          t,
+        ),
+      }),
   });
 
   const openCreate = () => {
-    if (!puoModificare) return;
+    if (!access.create) return;
     setFinestra({ qr: null });
   };
 
   const openEdit = (qr: DynamicQrCode) => {
-    if (!puoModificare) return;
+    if (!canEdit || (qr.status === "archived" && !canArchive)) return;
     setFinestra({ qr });
   };
 
   const copyLink = async (qr: DynamicQrCode) => {
+    if (!canDownload || !qr.public_token) return;
     try {
       await navigator.clipboard.writeText(getPublicQrUrl(qr.public_token));
       toast.success(t("Link copiato"));
     } catch {
-      toast.error(t("Link non copiato"), { description: t("Il browser non ha permesso di copiarlo. Riprova.") });
+      toast.error(t("Link non copiato"), {
+        description: t("Il browser non ha permesso di copiarlo. Riprova."),
+      });
     }
   };
 
   const downloadPng = async (qr: DynamicQrCode) => {
+    if (!canDownload || !qr.public_token) return;
     try {
       const QRCode = await import("qrcode");
       const dataUrl = await QRCode.toDataURL(getPublicQrUrl(qr.public_token), {
@@ -384,25 +453,39 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
       a.download = `${qr.name.replace(/[^a-z0-9_-]+/gi, "-").toLowerCase()}-qr.png`;
       a.click();
     } catch {
-      toast.error(t("QR non scaricato"), { description: t("Non sono riuscito a creare l'immagine. Riprova.") });
+      toast.error(t("QR non scaricato"), {
+        description: t("Non sono riuscito a creare l'immagine. Riprova."),
+      });
     }
   };
 
   return (
     <div className="space-y-4">
+      {!canRead && (canEdit || canArchive) && (
+        <Alert>
+          <AlertDescription>
+            {t("Le modifiche autorizzate includono la lettura dei soli campi interessati.")}
+          </AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle aria-level={2} className="text-base flex items-center gap-2">
+              <CardTitle
+                aria-level={2}
+                className="text-base flex items-center gap-2"
+              >
                 <ShieldCheck className="h-4 w-4" />
                 {t("QR con link")}
               </CardTitle>
               <CardDescription>
-                {t("Crea QR che aprono un link e contano le scansioni: per clienti, commesse, cantieri, materiali, documenti o richieste di assistenza.")}
+                {t(
+                  "Crea QR che aprono un link e contano le scansioni: per clienti, commesse, cantieri, materiali, documenti o richieste di assistenza.",
+                )}
               </CardDescription>
             </div>
-            {puoModificare && (
+            {access.create && (
               <NuovoInTestata sempre dati={{ etichetta: t("Nuovo QR"), onClick: openCreate }}>
                 <Button onClick={openCreate}>
                   <Plus className="h-4 w-4 mr-2" />
@@ -431,12 +514,14 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
               { id: "expired", nome: t("Scaduti"), quanti: perStato.expired ?? 0 },
               { id: "archived", nome: t("Archiviati"), quanti: perStato.archived ?? 0 },
             ]} />
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <Select value={typeFilter} onValueChange={setTypeFilter} disabled={!canSeeDetails}>
               <SelectTrigger aria-label={t("Filtra per tipo")} className="h-9 w-44 text-[13px] max-sm:w-full"><SelectValue placeholder={t("Tipo")} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Tutti i tipi")}</SelectItem>
                 {Object.entries(qrTypeLabels).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>{t(label)}</SelectItem>
+                  <SelectItem key={value} value={value}>
+                    {t(label)}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -450,22 +535,41 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>{t("Non riesco a leggere i QR")}</AlertTitle>
               <AlertDescription className="space-y-3">
-                <p className="text-xs">{userErrorMessage(error, t("Non sono riuscito a caricare i QR. Riprova."))}</p>
-                <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+                <p className="text-xs">
+                  {userErrorMessage(
+                    error,
+                    t("Non sono riuscito a caricare i QR. Riprova."),
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refetch()}
+                >
                   {t("Riprova")}
                 </Button>
               </AlertDescription>
             </Alert>
-          ) : isLoading ? (
-            <div className="flex items-center justify-center py-8">
+          ) : isLoading || access.loading ? (
+            <div
+              role="status"
+              className="flex items-center justify-center py-8"
+            >
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : filteredQrs.length === 0 ? (
             <div className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
               <QrCode className="h-10 w-10 mx-auto mb-3 opacity-40" />
-              <p className="font-medium text-foreground">{t("Nessun QR trovato")}</p>
-              {puoModificare && (
-                <p className="text-sm mt-1">{t("Crea un QR per tracciare gli accessi a link, documenti o schede operative.")}</p>
+              <p className="font-medium text-foreground">
+                {t("Nessun QR trovato")}
+              </p>
+              {access.create && (
+                <p className="text-sm mt-1">
+                  {t(
+                    "Crea un QR per tracciare gli accessi a link, documenti o schede operative.",
+                  )}
+                </p>
               )}
             </div>
           ) : (
@@ -476,11 +580,11 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
               <TableHeader className="hidden md:table-header-group">
                 <TableRow>
                   <TableHead className="h-9 px-3 text-xs">QR</TableHead>
-                  <TableHead className="h-9 px-3 text-xs">{t("Tipo")}</TableHead>
-                  <TableHead className="h-9 px-3 text-xs md:max-lg:hidden">{t("Accesso")}</TableHead>
+                  {canSeeDetails && <TableHead className="h-9 px-3 text-xs">{t("Tipo")}</TableHead>}
+                  {canSeeDetails && <TableHead className="h-9 px-3 text-xs md:max-lg:hidden">{t("Accesso")}</TableHead>}
                   <TableHead className="h-9 px-3 text-xs">{t("Stato")}</TableHead>
-                  <TableHead className="h-9 px-3 text-xs text-right">{t("Scansioni")}</TableHead>
-                  <TableHead className="h-9 px-3 text-xs md:max-lg:hidden">{t("Ultima scansione")}</TableHead>
+                  {canRead && <TableHead className="h-9 px-3 text-xs text-right">{t("Scansioni")}</TableHead>}
+                  {canRead && <TableHead className="h-9 px-3 text-xs md:max-lg:hidden">{t("Ultima scansione")}</TableHead>}
                   <TableHead className="h-9 px-3 text-xs w-[220px]">{t("Azioni")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -492,30 +596,32 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
                   >
                     <TableCell className="w-full min-w-0 max-md:!p-0 md:w-auto md:px-3 md:!py-1.5">
                       <div className="flex min-w-0 items-center gap-3">
-                        <button type="button" onClick={() => setAnteprima(qr)} aria-label={t("Vedi il QR {name}", { name: qr.name })} title={t("Ingrandisci")}
+                        {canDownload && qr.public_token && <button type="button" onClick={() => setAnteprima(qr)} aria-label={t("Vedi il QR {name}", { name: qr.name })} title={t("Ingrandisci")}
                           className="tap-compact shrink-0 rounded-md border bg-[#fff] p-0.5 hover:border-orange-300">
                           <ImmagineQr indirizzo={getPublicQrUrl(qr.public_token)} className="size-10 md:size-9" />
-                        </button>
+                        </button>}
                         <div className="min-w-0">
                           <div className="font-medium md:max-lg:whitespace-normal">{qr.name}</div>
                           <div className="truncate text-xs text-muted-foreground md:max-lg:hidden md:max-w-[180px]" title={qr.destination_url}>{qr.destination_url}</div>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="max-md:!p-0 text-[13px] max-md:text-xs md:px-3 md:!py-1.5">{t(qrTypeLabels[qr.qr_type] ?? qr.qr_type)}</TableCell>
-                    <TableCell className="max-md:!p-0 text-[13px] text-muted-foreground max-md:text-xs md:px-3 md:!py-1.5 md:max-lg:hidden">
+                    {canSeeDetails && <TableCell className="max-md:!p-0 text-[13px] max-md:text-xs md:px-3 md:!py-1.5">{t(qrTypeLabels[qr.qr_type ?? ""] ?? qr.qr_type ?? "")}</TableCell>}
+                    {canSeeDetails && <TableCell className="max-md:!p-0 text-[13px] text-muted-foreground max-md:text-xs md:px-3 md:!py-1.5 md:max-lg:hidden">
                       {qr.access_level === "public" ? t("Chiunque") : t("Solo con accesso")}
-                    </TableCell>
+                    </TableCell>}
                     <TableCell className="max-md:!p-0 text-[13px] max-md:text-xs md:px-3 md:!py-1.5"><QrStatusBadge qr={qr} /></TableCell>
-                    <TableCell className="max-md:!p-0 text-xs text-muted-foreground md:px-3 md:!py-1.5 md:text-right md:text-[13px] md:font-medium md:text-foreground">
+                    {canRead && <TableCell className="max-md:!p-0 text-xs text-muted-foreground md:px-3 md:!py-1.5 md:text-right md:text-[13px] md:font-medium md:text-foreground">
                       {qr.scan_count ?? 0}
                       <span className="md:hidden"> {(qr.scan_count ?? 0) === 1 ? t("scansione") : t("scansioni")}</span>
-                    </TableCell>
-                    <TableCell className="hidden px-3 !py-1.5 text-[13px] text-muted-foreground lg:table-cell">
+                    </TableCell>}
+                    {canRead && <TableCell className="hidden px-3 !py-1.5 text-[13px] text-muted-foreground lg:table-cell">
                       {qr.last_scanned_at ? format(new Date(qr.last_scanned_at), "dd/MM/yyyy HH:mm") : t("Mai")}
-                    </TableCell>
+                    </TableCell>}
                     <TableCell className="w-full max-md:!p-0 md:w-auto md:px-3 md:!py-1.5">
                       <div className="flex gap-0.5 md:flex-nowrap md:justify-end md:[&_button]:h-8 md:[&_button]:w-8 max-md:[&_button]:h-10">
+                        {canDownload && qr.public_token && (
+                          <>
                         <Button variant="ghost" size="icon" onClick={() => void copyLink(qr)} aria-label={t("Copia link {name}", { name: String(qr.name ?? "") })}>
                           <Copy className="h-4 w-4" />
                         </Button>
@@ -525,11 +631,20 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
                         <Button variant="ghost" size="icon" onClick={() => window.open(getPublicQrUrl(qr.public_token), "_blank", "noopener,noreferrer")} aria-label={t("Apri QR {name}", { name: String(qr.name ?? "") })}>
                           <ExternalLink className="h-4 w-4" />
                         </Button>
-                        {puoModificare && (
+                          </>
+                        )}
+                        {canEdit && (qr.status !== "archived" || canArchive) && (
                           <Button variant="ghost" size="icon" onClick={() => openEdit(qr)} aria-label={t("Modifica {nome}", { nome: String(qr.name ?? "") })} title={t("Modifica")}><Pencil className="h-4 w-4" /></Button>
                         )}
-                        {puoModificare && qr.status !== "archived" && (
-                          <Button variant="ghost" size="icon" onClick={() => archiveMutation.mutate(qr)} aria-label={t("Archivia {name}", { name: String(qr.name ?? "") })}>
+                        {canArchive && qr.status !== "archived" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => archiveMutation.mutate(qr)}
+                            aria-label={t("Archivia {name}", {
+                              name: String(qr.name ?? ""),
+                            })}
+                          >
                             <Archive className="h-4 w-4 text-muted-foreground" />
                           </Button>
                         )}
@@ -550,7 +665,13 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
         <FinestraQr
           qr={finestra.qr}
           companyId={companyId}
-          puoModificare={puoModificare}
+          puoModificare={
+            finestra.qr
+              ? canEdit && (finestra.qr.status !== "archived" || canArchive)
+              : access.create
+          }
+          scoped={access.scoped}
+          showFields={!finestra.qr || canSeeDetails}
           onClose={() => setFinestra(null)}
         />
       )}
@@ -566,11 +687,15 @@ function FinestraQr({
   qr,
   companyId,
   puoModificare,
+  scoped,
+  showFields,
   onClose,
 }: {
   qr: DynamicQrCode | null;
   companyId: string | undefined;
   puoModificare: boolean;
+  scoped: boolean;
+  showFields: boolean;
   onClose: () => void;
 }) {
   const t = useT();
@@ -588,19 +713,29 @@ function FinestraQr({
       const name = formData.name.trim();
       const destinationUrl = normalizeDestinationUrl(formData.destination_url);
       if (!name) throw new ErroreControllo(t("Il nome del QR è obbligatorio."));
-      if (!destinationUrl) throw new ErroreControllo(t("La destinazione è obbligatoria."));
+      if (!destinationUrl)
+        throw new ErroreControllo(t("La destinazione è obbligatoria."));
       // v8.6.43 — Allowlist schemi sicuri (coerente con CHECK constraint DB)
-      const isInternal = destinationUrl.startsWith("/") && !destinationUrl.startsWith("//");
+      const isInternal =
+        destinationUrl.startsWith("/") && !destinationUrl.startsWith("//");
       const isHttp = /^https?:\/\//i.test(destinationUrl);
       const isMailto = /^mailto:/i.test(destinationUrl);
       const isTel = /^tel:/i.test(destinationUrl);
       if (!isInternal && !isHttp && !isMailto && !isTel) {
-        throw new ErroreControllo(t("Schema non consentito. Usa https://, mailto:, tel: o un percorso interno (/...)."));
+        throw new ErroreControllo(
+          t(
+            "Schema non consentito. Usa https://, mailto:, tel: o un percorso interno (/...).",
+          ),
+        );
       }
       // La colonna è un codice interno (uuid): un testo qualsiasi farebbe rifiutare il salvataggio dal database.
       const codiceCollegato = formData.linked_entity_id.trim();
       if (codiceCollegato && !UUID_RE.test(codiceCollegato)) {
-        throw new ErroreControllo(t("Il codice dell'elemento collegato non è valido. Se non ce l'hai, lascia il campo vuoto."));
+        throw new ErroreControllo(
+          t(
+            "Il codice dell'elemento collegato non è valido. Se non ce l'hai, lascia il campo vuoto.",
+          ),
+        );
       }
 
       const payload = {
@@ -608,13 +743,28 @@ function FinestraQr({
         description: formData.description.trim() || null,
         qr_type: formData.qr_type,
         destination_url: destinationUrl,
-        linked_entity_type: formData.linked_entity_type === "none" ? null : formData.linked_entity_type,
+        linked_entity_type:
+          formData.linked_entity_type === "none"
+            ? null
+            : formData.linked_entity_type,
         linked_entity_id: codiceCollegato || null,
         access_level: formData.access_level,
         status: formData.status,
-        expires_at: formData.expires_at ? new Date(formData.expires_at).toISOString() : null,
+        expires_at: formData.expires_at
+          ? new Date(formData.expires_at).toISOString()
+          : null,
       };
 
+      if (scoped) {
+        await executeQrCommand(
+          companyId,
+          qr ? "modifica" : "crea",
+          qr?.id ?? null,
+          payload,
+          qr?.version ?? null,
+        );
+        return;
+      }
       if (qr) {
         const { error } = await (supabase as any)
           .from("company_qr_codes")
@@ -640,9 +790,14 @@ function FinestraQr({
       queryClient.invalidateQueries({ queryKey: ["company-dynamic-qr-codes"] });
       onClose();
     },
-    onError: (e) => toast.error(t("QR non salvato"), {
-      description: motivoErrore(e, t("Non sono riuscito a salvare il QR. Riprova."), t),
-    }),
+    onError: (e) =>
+      toast.error(t("QR non salvato"), {
+        description: motivoErrore(
+          e,
+          t("Non sono riuscito a salvare il QR. Riprova."),
+          t,
+        ),
+      }),
   });
 
   const chiudi = () => {
@@ -651,26 +806,56 @@ function FinestraQr({
   };
 
   return (
-    <Dialog open onOpenChange={(aperta) => { if (!aperta) chiudi(); }}>
+    <Dialog
+      open
+      onOpenChange={(aperta) => {
+        if (!aperta) chiudi();
+      }}
+    >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{qr ? t("Modifica QR") : t("Nuovo QR con link")}</DialogTitle>
+          <DialogTitle>
+            {qr ? t("Modifica QR") : t("Nuovo QR con link")}
+          </DialogTitle>
           <DialogDescription>
-            {t("Scegli dove porta il QR, chi può aprirlo e fino a quando. Il link si crea da solo.")}
+            {t(
+              "Scegli dove porta il QR, chi può aprirlo e fino a quando. Il link si crea da solo.",
+            )}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 md:grid-cols-2">
+        {!showFields && (
+          <Alert role="status">
+            <AlertDescription>{t("Verifica permessi...")}</AlertDescription>
+          </Alert>
+        )}
+        <div hidden={!showFields} className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="qr-nome">{t("Nome del QR *")}</Label>
-            <Input id="qr-nome" value={formData.name} onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))} maxLength={120} />
+            <Input
+              id="qr-nome"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, name: e.target.value }))
+              }
+              maxLength={120}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="qr-tipo">{t("Tipo di QR")}</Label>
-            <Select value={formData.qr_type} onValueChange={(value) => setFormData((p) => ({ ...p, qr_type: value }))}>
-              <SelectTrigger id="qr-tipo"><SelectValue /></SelectTrigger>
+            <Select
+              value={formData.qr_type}
+              onValueChange={(value) =>
+                setFormData((p) => ({ ...p, qr_type: value }))
+              }
+            >
+              <SelectTrigger id="qr-tipo">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {Object.entries(qrTypeLabels).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>{t(label)}</SelectItem>
+                  <SelectItem key={value} value={value}>
+                    {t(label)}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -680,25 +865,45 @@ function FinestraQr({
             <Input
               id="qr-destinazione"
               value={formData.destination_url}
-              onChange={(e) => setFormData((p) => ({ ...p, destination_url: e.target.value }))}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, destination_url: e.target.value }))
+              }
               placeholder="https://... oppure /azienda/ordini/…"
               autoComplete="off"
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="qr-accesso">{t("Accesso")}</Label>
-            <Select value={formData.access_level} onValueChange={(value: "public" | "private") => setFormData((p) => ({ ...p, access_level: value }))}>
-              <SelectTrigger id="qr-accesso"><SelectValue /></SelectTrigger>
+            <Select
+              value={formData.access_level}
+              onValueChange={(value: "public" | "private") =>
+                setFormData((p) => ({ ...p, access_level: value }))
+              }
+            >
+              <SelectTrigger id="qr-accesso">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="public">{t("Chiunque abbia il link")}</SelectItem>
-                <SelectItem value="private">{t("Solo chi ha fatto l'accesso")}</SelectItem>
+                <SelectItem value="public">
+                  {t("Chiunque abbia il link")}
+                </SelectItem>
+                <SelectItem value="private">
+                  {t("Solo chi ha fatto l'accesso")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="qr-stato">{t("Stato")}</Label>
-            <Select value={formData.status} onValueChange={(value: "active" | "inactive") => setFormData((p) => ({ ...p, status: value }))}>
-              <SelectTrigger id="qr-stato"><SelectValue /></SelectTrigger>
+            <Select
+              value={formData.status}
+              onValueChange={(value: "active" | "inactive") =>
+                setFormData((p) => ({ ...p, status: value }))
+              }
+            >
+              <SelectTrigger id="qr-stato">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="active">{t("Attivo")}</SelectItem>
                 <SelectItem value="inactive">{t("Disattivato")}</SelectItem>
@@ -707,27 +912,45 @@ function FinestraQr({
           </div>
           <div className="space-y-2">
             <Label htmlFor="qr-collegato-a">{t("Collegato a")}</Label>
-            <Select value={formData.linked_entity_type} onValueChange={(value) => setFormData((p) => ({ ...p, linked_entity_type: value }))}>
-              <SelectTrigger id="qr-collegato-a"><SelectValue /></SelectTrigger>
+            <Select
+              value={formData.linked_entity_type}
+              onValueChange={(value) =>
+                setFormData((p) => ({ ...p, linked_entity_type: value }))
+              }
+            >
+              <SelectTrigger id="qr-collegato-a">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {entityTypeOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>{t(option.label)}</SelectItem>
+                  <SelectItem key={option.value} value={option.value}>
+                    {t(option.label)}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="qr-codice-collegato">{t("Codice dell'elemento collegato (facoltativo)")}</Label>
+            <Label htmlFor="qr-codice-collegato">
+              {t("Codice dell'elemento collegato (facoltativo)")}
+            </Label>
             <Input
               id="qr-codice-collegato"
               value={formData.linked_entity_id}
-              onChange={(e) => setFormData((p) => ({ ...p, linked_entity_id: e.target.value }))}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, linked_entity_id: e.target.value }))
+              }
               placeholder={t("Lascia vuoto se non serve")}
               aria-describedby="qr-codice-collegato-aiuto"
               autoComplete="off"
             />
-            <p id="qr-codice-collegato-aiuto" className="text-xs text-muted-foreground">
-              {t("Serve solo se un tecnico ti ha dato il codice interno di una commessa o di un cliente.")}
+            <p
+              id="qr-codice-collegato-aiuto"
+              className="text-xs text-muted-foreground"
+            >
+              {t(
+                "Serve solo se un tecnico ti ha dato il codice interno di una commessa o di un cliente.",
+              )}
             </p>
           </div>
           <div className="space-y-2">
@@ -736,24 +959,38 @@ function FinestraQr({
               id="qr-scadenza"
               type="datetime-local"
               value={formData.expires_at}
-              onChange={(e) => setFormData((p) => ({ ...p, expires_at: e.target.value }))}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, expires_at: e.target.value }))
+              }
             />
           </div>
           <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="qr-descrizione">{t("Descrizione (facoltativa)")}</Label>
+            <Label htmlFor="qr-descrizione">
+              {t("Descrizione (facoltativa)")}
+            </Label>
             <Textarea
               id="qr-descrizione"
               value={formData.description}
-              onChange={(e) => setFormData((p) => ({ ...p, description: e.target.value }))}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, description: e.target.value }))
+              }
               rows={3}
               maxLength={500}
             />
           </div>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
-          <Button type="button" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
-            {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          <Button type="button" variant="outline" onClick={chiudi}>
+            {t("Annulla")}
+          </Button>
+          <Button
+            type="button"
+            disabled={saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+          >
+            {saveMutation.isPending && (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            )}
             {qr ? t("Salva") : t("Crea QR")}
           </Button>
         </DialogFooter>
@@ -1192,9 +1429,11 @@ function CoverageBar({ pct }: { pct: number }) {
 // ────────────────────────────────────────────────────────────
 
 // È una ricerca (la funzione del database legge e basta): resta usabile anche da chi può solo consultare.
+// Mostra però articoli e giacenze: dal 07/12/2026 il database la concede solo a chi vede il Magazzino.
 function TestScanTab() {
   const t = useT();
   const lookup = useBarcodeLookup();
+  const puoCercare = usePermissions().canViewWarehouse;
   const [manualCode, setManualCode] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
 
@@ -1226,6 +1465,14 @@ function TestScanTab() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {!puoCercare && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-xs">
+                {t("Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.")}
+              </AlertDescription>
+            </Alert>
+          )}
           <form onSubmit={handleManualSubmit} className="flex flex-col sm:flex-row gap-2">
             <div className="flex-1 space-y-1">
               <Label htmlFor="test-code" className="text-xs">{t("Codice (incolla o digita)")}</Label>
@@ -1239,7 +1486,7 @@ function TestScanTab() {
               />
             </div>
             <div className="flex gap-2 sm:items-end">
-              <Button type="submit" disabled={!manualCode.trim() || lookup.isPending}>
+              <Button type="submit" disabled={!puoCercare || !manualCode.trim() || lookup.isPending}>
                 {lookup.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ScanLine className="h-4 w-4 mr-2" />}
                 {t("Cerca")}
               </Button>
@@ -1247,7 +1494,7 @@ function TestScanTab() {
                 type="button"
                 variant="outline"
                 onClick={() => setScannerOpen(true)}
-                disabled={lookup.isPending}
+                disabled={!puoCercare || lookup.isPending}
               >
                 <Camera className="h-4 w-4 mr-2" />
                 {t("Camera")}
@@ -1391,51 +1638,59 @@ function ActionDescription({ action, rows }: { action: UiAction; rows: RawMatchR
 
 export default function SettingsQrCodici() {
   const t = useT();
-  const { role } = useAuth();
-  const navigate = useNavigate();
   const permissions = usePermissions();
-  // 13/7/2026: la pagina rispetta il permesso Impostazioni dedicato (prima solo ruolo admin,
-  // e il toggle dato dall'admin non apriva nulla). Modifica ⇒ tutte le azioni; Visualizza ⇒ accesso.
-  // `isAdmin` è chi MODIFICA; chi ha solo la vista consulta (prima la pagina restava vuota).
-  const isAdmin = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsOrders;
-  const canView = isAdmin || permissions.canViewSettingsOrders;
+  const navigate = useNavigate();
+  const access = useQrSettingsAuthorization();
   const [tab, setTab] = useState("dinamici");
-
+  const pendingGrant = QR_SETTINGS_ACTIONS.some(
+    (id) => permissions.actionPolicy?.actions[id]?.decision === "allow",
+  );
   useEffect(() => {
-    if (!canView) navigate("/azienda", { replace: true });
-  }, [canView, navigate]);
-
-  if (!canView) return null;
-
-  // Il titolo della pagina lo mette già il layout delle impostazioni: qui non se ne ripete uno.
+    if (!access.loading && !access.canEnter && !pendingGrant)
+      navigate("/azienda", { replace: true });
+  }, [access.loading, access.canEnter, pendingGrant, navigate]);
+  if (!access.canEnter && !access.loading)
+    return (
+      <Alert>
+        <AlertDescription>
+          {t("Non hai il permesso di consultare questa sezione.")}
+        </AlertDescription>
+      </Alert>
+    );
   return (
     <div className="space-y-4">
-      {!isAdmin && <AvvisoSolaLetturaImpostazioni permesso={t("Configurazione Ordini")} />}
+      {!access.create && !access.edit && !access.archive && <AvvisoSolaLetturaImpostazioni permesso={t("Configurazione Ordini")} />}
 
-      <Tabs value={tab} onValueChange={setTab} className="space-y-3">
+      <Tabs value={access.nativeSettings ? tab : "dinamici"} onValueChange={setTab} className="space-y-3">
         <BarraImpostazioni schede={{
           label: t("QR con link"),
           voci: [
             { id: "dinamici", label: t("QR con link") },
+            ...(access.nativeSettings ? [
             { id: "panoramica", label: t("Scansioni") },
             { id: "per-fornitore", label: t("Per fornitore") },
             { id: "test-scan", label: t("Prova una scansione") },
+            ] : []),
           ],
-          scelta: tab,
+          scelta: access.nativeSettings ? tab : "dinamici",
           onCambia: setTab,
         }} />
         <TabsContent value="dinamici" className="mt-4">
-          <QrDinamiciTab puoModificare={isAdmin} />
+          <QrDinamiciTab access={access} />
         </TabsContent>
-        <TabsContent value="panoramica" className="mt-4">
-          <PanoramicaTab />
-        </TabsContent>
-        <TabsContent value="per-fornitore" className="mt-4">
-          <PerFornitoreTab />
-        </TabsContent>
-        <TabsContent value="test-scan" className="mt-4">
-          <TestScanTab />
-        </TabsContent>
+        {access.nativeSettings && (
+          <>
+            <TabsContent value="panoramica" className="mt-4">
+              <PanoramicaTab />
+            </TabsContent>
+            <TabsContent value="per-fornitore" className="mt-4">
+              <PerFornitoreTab />
+            </TabsContent>
+            <TabsContent value="test-scan" className="mt-4">
+              <TestScanTab />
+            </TabsContent>
+          </>
+        )}
       </Tabs>
     </div>
   );

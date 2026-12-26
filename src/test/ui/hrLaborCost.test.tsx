@@ -36,6 +36,19 @@ describe("Costo persona HR: salvataggio mirato e bozza protetta", () => {
   it("carica senza loop e non abilita salvataggi di dati invariati", () => {
     view(); expect(screen.getByLabelText("Lordo al mese (€)")).toHaveValue("2000"); expect(screen.getByRole("button", { name: "Salva il costo" })).toBeDisabled();
   });
+  it("scarta la bozza retributiva dopo la revoca e rilegge il dato al ripristino", () => {
+    const { rerender } = view();
+    const modulo = () => <MemoryRouter><CostoPersonaHr profiloId="h" /></MemoryRouter>;
+    fireEvent.change(screen.getByLabelText("Lordo al mese (€)"), { target: { value: "2600" } });
+    mocks.permissions.canViewCosts = false;
+    rerender(modulo());
+    expect(screen.queryByLabelText("Lordo al mese (€)")).toBeNull();
+    mocks.permissions.canViewCosts = true;
+    rerender(modulo());
+    expect(screen.getByLabelText("Lordo al mese (€)")).toHaveValue("2000");
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
   it("scrivere solo la tariffa non riscrive stipendio, ore o contributi", () => {
     view(); fireEvent.change(screen.getByLabelText("Oppure costo orario (€)"), { target: { value: "25,74" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il costo" }));

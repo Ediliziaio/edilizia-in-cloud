@@ -23,6 +23,7 @@ import {
   expectedOutputSize,
 } from "../_shared/imageDimensions.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { checkPaymentMethod, PAYMENT_METHOD_REQUIRED_MESSAGE } from "../_shared/requirePaymentMethod.ts";
 import { deductRenderCreditSafe } from "../_shared/renderCreditDeduct.ts";
 import {
@@ -405,6 +406,10 @@ Deno.serve(async (req) => {
     refundableCompanyId = session.company_id as string;
 
     const allowed = await canAccessCompany(
+      supabase,
+      user.id,
+      session.company_id as string,
+    ) && await renderAIConsentito(
       supabase,
       user.id,
       session.company_id as string,

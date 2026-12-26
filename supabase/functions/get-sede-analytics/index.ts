@@ -1,4 +1,3 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders } from '../_shared/headers.ts'
 import { requireAuth, requireCompanyAccess } from '../_shared/auth.ts'
 
@@ -22,6 +21,13 @@ Deno.serve(async (req) => {
     const { userId, supabaseAdmin } = await requireAuth(req, getCorsHeaders(req))
     await requireCompanyAccess(supabaseAdmin, userId, company_id, getCorsHeaders(req))
     const supabase = supabaseAdmin
+    const { data: sedeReadAllowed, error: authorizationError } = await supabase.rpc('authorization_sedi_read_overlay', { _company: company_id })
+    if (authorizationError || sedeReadAllowed !== true) {
+      return new Response(JSON.stringify({ error: 'Non autorizzato: consultazione sedi' }), {
+        status: authorizationError ? 503 : 403,
+        headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
+      })
+    }
 
     // KPI per sede dalla vista materializzata. NIENTE embed sedi!inner: una
     // materialized view non ha foreign key, e PostgREST rispondeva PGRST200
@@ -60,7 +66,8 @@ Deno.serve(async (req) => {
         { status: 500, headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' } }
       )
     }
-    const sediById = new Map((sediRows ?? []).map((s: any) => [s.id, s]))
+    type SedeAnalyticsIdentity = {id:string;nome:string;tipo:string;colore:string|null;citta:string|null}
+    const sediById = new Map<string,SedeAnalyticsIdentity>((sediRows ?? []).map((s: SedeAnalyticsIdentity) => [s.id, s]))
 
     const { data: rowsRaw, error } = await query
 

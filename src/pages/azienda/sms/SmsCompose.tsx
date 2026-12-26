@@ -33,7 +33,7 @@ type FormValues = z.infer<typeof schema>;
 
 export function SmsCompose() {
   const t = useT();
-  const { sendSms, isPending } = useSendSms();
+  const { sendSms, isPending, canSend } = useSendSms();
   const [charCount, setCharCount] = useState(0);
 
   const {
@@ -118,7 +118,7 @@ export function SmsCompose() {
 
           <Button
             type="submit"
-            disabled={isPending}
+            disabled={!canSend || isPending}
             className="w-full"
           >
             <Send className="h-4 w-4 mr-2" />

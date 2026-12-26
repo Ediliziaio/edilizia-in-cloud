@@ -9,6 +9,7 @@ import { escapeCsvCell } from "@/lib/csvExport";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,7 +46,9 @@ export function SmsContattiList() {
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
   // Numeri e nomi dei contatti: si esportano solo con «Esporta Clienti».
-  const { canExportClients } = usePermissions();
+  const { canExportClients: nativoEsporta } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.contatti;
   const [esportando, setEsportando] = useState(false);
   const [search, setSearch] = useState("");
   const [optOutFiltro, setOptOutFiltro] = useState<OptOutFiltro>("tutti");
@@ -58,7 +61,7 @@ export function SmsContattiList() {
     soloOptOut: optOutFiltro === "opt_out",
   };
 
-  const { contatti, isLoading, remove, isRemoving } = useSmsContatti(filtri);
+  const { contatti, isLoading, remove, isRemoving, canPrepare } = useSmsContatti(filtri);
 
   const handleExportCsv = async () => {
     const companyId = effectiveCompany?.id;
@@ -131,7 +134,7 @@ export function SmsContattiList() {
         )}
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
-            <Button size="sm" onClick={() => setEditContatto(null)}>
+            <Button size="sm" disabled={!canPrepare} onClick={() => setEditContatto(null)}>
               <Plus className="h-4 w-4 mr-1" />
               {t("Aggiungi")}
             </Button>
@@ -164,7 +167,7 @@ export function SmsContattiList() {
           <CardContent className="flex flex-col items-center justify-center py-12 gap-3 text-center">
             <UserCheck aria-hidden="true" className="eic-icona-vuoto" />
             <p className="text-sm text-muted-foreground">{t("Nessun contatto trovato.")}</p>
-            <Button size="sm" variant="outline" onClick={() => setSheetOpen(true)}>
+            <Button size="sm" variant="outline" disabled={!canPrepare} onClick={() => setSheetOpen(true)}>
               <Plus className="h-4 w-4 mr-1" /> {t("Aggiungi il primo contatto")}
             </Button>
           </CardContent>
@@ -233,6 +236,7 @@ export function SmsContattiList() {
                               variant="ghost"
                               size="sm"
                               className="h-7 w-7 p-0"
+                              disabled={!canPrepare}
                               onClick={() => { setEditContatto(c); setSheetOpen(true); }}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -241,7 +245,7 @@ export function SmsContattiList() {
                         </Sheet>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
+                            <Button disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
                               {isRemoving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                             </Button>
                           </AlertDialogTrigger>

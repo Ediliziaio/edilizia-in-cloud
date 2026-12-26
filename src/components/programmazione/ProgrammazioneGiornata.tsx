@@ -58,6 +58,7 @@ import { DettaglioIntervento } from "@/components/programmazione/DettaglioInterv
 import { NuovoInterventoLibero, type GenereLibero } from "@/components/programmazione/NuovoInterventoLibero";
 import type { EsitoCommessaVeloce } from "@/lib/orders/commessaVeloce";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import VistaGiorno from "@/components/programmazione/VistaGiorno";
 import SalvaComeSquadra from "@/components/programmazione/SalvaComeSquadra";
 import { supabase } from "@/integrations/supabase/client";
@@ -140,6 +141,7 @@ export default function ProgrammazioneGiornata() {
   const auth = useAuth();
   const { user } = auth;
   const permessi = usePermissions();
+  const orderAccess = useOrderAuthorization();
   const dati = useBozzaGiornata(giorno);
   const config = dati.config;
   const origine = config?.origine ?? "automatica";
@@ -662,7 +664,7 @@ export default function ProgrammazioneGiornata() {
     aggiungiCommessa(c, scelte);
     toast.success(esito.giaCreata ? "La commessa era già stata creata" : `Commessa ${c.codice ?? ""} creata e aggiunta alla giornata`.replace("  ", " "), {
       description: "Fasi, importi e rate si mettono dalla commessa.",
-      action: { label: "Apri la commessa", onClick: () => window.open(`/azienda/ordini/${esito.orderId}`, "_blank", "noopener") },
+      ...(orderAccess.read ? {action: { label: "Apri la commessa", onClick: () => window.open(`/azienda/ordini/${esito.orderId}`, "_blank", "noopener") }} : {}),
     });
   };
   const aggiungiLibero = (tipo: TipoIntervento, titolo: string, extra?: Partial<Intervento>) => {
@@ -977,7 +979,7 @@ export default function ProgrammazioneGiornata() {
             </Popover>}
             <PreparaGiornata voci={vociPrepara} />
             {lavagnaVisibile ? <><div ref={setPostoLavori} className="contents" />{mobile && comandiPannelli}</> : <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
-              giorno={giorno} puoCreareCommessa={modificabile} modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessaCreata={aggiungiCommessaCreata} />}
+              giorno={giorno} puoCreareCommessa={modificabile && orderAccess.create} modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessaCreata={aggiungiCommessaCreata} />}
           </>}
           {mobile && conStato && statoInTestata && <>{stato(true)}{vistaDellaGiornata && propostaDaSalvare && cosaEProposta}</>}
         </RigaVista>}
@@ -1148,7 +1150,7 @@ export default function ProgrammazioneGiornata() {
               interventi={visibili}
               caricamento={caricamento || !giornata}
               modificabile={modificabile && !!giornata && !caricamento}
-              aggiungi={<NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} triggerLabel="Aggiungi alla giornata" modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} giorno={giorno} puoCreareCommessa={modificabile} onCommessaCreata={aggiungiCommessaCreata} presenti={giornata?.interventi ?? []} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />}
+              aggiungi={<NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} triggerLabel="Aggiungi alla giornata" modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} giorno={giorno} puoCreareCommessa={modificabile && orderAccess.create} onCommessaCreata={aggiungiCommessaCreata} presenti={giornata?.interventi ?? []} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />}
               onAggiungi={() => setNuovoAperto(true)}
               partenze={<>
                 <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => void copiaIeri()}><Copy className="h-3.5 w-3.5" aria-hidden="true" />{config?"Importa da una data":"Copia il giorno prima"}</Button>

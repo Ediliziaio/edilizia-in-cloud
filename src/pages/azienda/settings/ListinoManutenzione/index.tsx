@@ -24,6 +24,7 @@ import {
 import { csvManutenzione, nomeFileManutenzione } from "./esportaCsv";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { useVertical } from "@/hooks/useVertical";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -59,9 +60,10 @@ export default function ListinoManutenzione({ slotAzioni }: {
   // e il toggle dato dall'admin non apriva nulla). Modifica ⇒ tutte le azioni; Visualizza ⇒ accesso.
   const eAmministratore = role === "company_admin" || role === "super_admin" || permissions.isAdmin;
   const scritturaAbilitata = !permissions.isLoading && !permissions.solaLettura;
-  const puoModificarePrezzi = scritturaAbilitata && (eAmministratore || permissions.canEditSettingsPricing);
+  const azioniListino = useListinoAuthorization();
+  const puoModificarePrezzi = scritturaAbilitata && (eAmministratore || permissions.canEditSettingsPricing) && azioniListino.modifica;
   const puoModificareTipi = scritturaAbilitata && eAmministratore;
-  const canView = eAmministratore || permissions.canEditSettingsPricing || permissions.canViewSettingsPricing;
+  const canView = (eAmministratore || permissions.canEditSettingsPricing || permissions.canViewSettingsPricing) && azioniListino.read;
   // Una tabella sola: chi può cambiare i prezzi lavora sulle righe, l'amministratore anche su impianti e interventi.
   const puoModificare = puoModificarePrezzi || puoModificareTipi;
 

@@ -1,3 +1,5 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
+import { marketingEmailRpcName } from "@/lib/email-ai/marketingAuthorization";
 import { ClickPaths } from "./CampaignInsights";
 /**
  * CampaignDetailDialog — drill-down per-destinatario di una campagna email.
@@ -8,13 +10,15 @@ import { ClickPaths } from "./CampaignInsights";
  */
 import { Link } from "react-router-dom";
 import { useEmailMarketingBase } from "./useEmailMarketingBase";
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Dialog, DialogContent,
+  DialogDescription,
+  DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -27,16 +31,22 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Search, Download, ChevronLeft, ChevronRight, MailCheck, MailOpen,
-  MousePointerClick, MailX, UserMinus, Loader2,
+  ChevronLeft,
+  ChevronRight, Download,
+  Loader2, MailCheck, MailOpen,
+  MailX,
+  MousePointerClick,
+  Search,
+  UserMinus,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 interface RecipientRow {
   log_id: string;
   email: string;
@@ -75,18 +85,21 @@ interface CampaignDetailDialogProps {
 
 export function CampaignDetailDialog({ campaignId, campaignName, onClose }: CampaignDetailDialogProps) {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   // Email e nomi dei destinatari: si esportano solo con «Esporta Clienti».
-  const { canViewMarketingOpportunities, canViewMarketingContacts, canExportClients } = usePermissions();
+  const { canViewMarketingOpportunities, canViewMarketingContacts, canExportClients: nativoEsporta } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.contatti;
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 350);
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
 
-  const open = Boolean(campaignId);
+  const open = Boolean(campaignId) && access.results;
 
   const rpcBase = useMemo(() => ({
     p_company_id: companyId ?? "",
@@ -97,10 +110,14 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
 
   // KPI: summary della sola campagna (riusa l'RPC esistente)
   const { data: kpiRaw } = useQuery({
-    queryKey: ["campaign-detail-kpi", companyId, campaignId],
-    enabled: open && !!companyId,
+    queryKey: ["campaign-detail-kpi", companyId, campaignId, access.key],
+    enabled: open && !!companyId && access.results,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_email_stats_summary", {
+      const { data, error } = await supabase.rpc(
+        marketingEmailRpcName(
+          access.positiveResults,
+          "get_email_stats_summary",
+        ), {
         p_company_id: companyId,
         p_campaign_id: campaignId,
         p_date_from: null,
@@ -113,10 +130,14 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
   });
 
   const { data: pageData, isLoading } = useQuery({
-    queryKey: ["campaign-recipients", rpcBase, page],
-    enabled: open && !!companyId,
+    queryKey: ["campaign-recipients", rpcBase, page, access.key],
+    enabled: open && !!companyId && access.results,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_email_campaign_recipients" as never, {
+      const { data, error } = await supabase.rpc(
+        marketingEmailRpcName(
+          access.positiveResults,
+          "get_email_campaign_recipients",
+        ) as never, {
         ...rpcBase,
         p_limit: PER_PAGE,
         p_offset: page * PER_PAGE,
@@ -151,13 +172,19 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
     d ? format(new Date(d), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() }) : "—";
 
   const handleExportCsv = async () => {
-    if (!companyId || !campaignId || !canExportClients) return;
+    if (!companyId || !campaignId || !canExportClients || !access.results) {
+      return;
+    }
     setExporting(true);
     try {
       const all: RecipientRow[] = [];
       // Pagine da 500 (cap RPC) finché ci sono righe
       for (let offset = 0; offset < 100_000; offset += 500) {
-        const { data, error } = await supabase.rpc("get_email_campaign_recipients" as never, {
+        const { data, error } = await supabase.rpc(
+          marketingEmailRpcName(
+            access.positiveResults,
+            "get_email_campaign_recipients",
+          ) as never, {
           ...rpcBase,
           p_limit: 500,
           p_offset: offset,
@@ -185,7 +212,7 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
         [r.email, r.full_name, STATUS_BADGE[r.status]?.label ?? r.status,
           fmtDate(r.event_timestamp), fmtDate(r.delivered_at), fmtDate(r.opened_at),
           fmtDate(r.clicked_at), fmtDate(r.bounced_at), r.bounce_type,
-          fmtDate(r.unsubscribed_at), r.error_message].map(esc).join(";"),
+          fmtDate(r.unsubscribed_at), r.error_message].map(esc).join(";")
       );
       const blob = new Blob(["﻿" + [header, ...lines].join("\n")], {
         type: "text/csv;charset=utf-8",
@@ -193,7 +220,9 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `campagna-destinatari-${(campaignName ?? campaignId).replace(/[^a-zA-Z0-9-_]/g, "_")}.csv`;
+      a.download = `campagna-destinatari-${
+        (campaignName ?? campaignId).replace(/[^a-zA-Z0-9-_]/g, "_")
+      }.csv`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success(t("Esportati {n} destinatari", { n: all.length.toLocaleString(intlCampo()) }));
@@ -231,7 +260,7 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
         {canViewMarketingOpportunities && companyId && campaignId &&
           <CampaignOutcomes companyId={companyId} campaignId={campaignId} />}
 
-        {companyId && campaignId && <ClickPaths key={campaignId} companyId={companyId} campaignId={campaignId} />}
+        {access.results && companyId && campaignId && <ClickPaths key={campaignId} companyId={companyId} campaignId={campaignId} />}
         {/* Filtri */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">

@@ -25,6 +25,7 @@ import UtenzeTab from "@/components/costi/UtenzeTab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+import {proiezioneStipendi} from "@/lib/authorization/consultazioniAccess";
 import {usePermissions} from "@/hooks/usePermissions";
 import {useAuth} from "@/contexts/AuthContext";
 const RipartoStruttura=lazy(()=>import("@/components/costi/RipartoStruttura"));
@@ -40,8 +41,9 @@ export default function CompanyCosts() {
   const t = useT();
   const p=usePermissions();
   const company=useAuth().effectiveCompany?.id;
+  const puoVederePersonale=p.canViewEmployees && proiezioneStipendi(p);
   const {esito,ricontrolla}=useAziendaDelServer(company??null);
-  const puoRipartire=company&&p.canViewCosts&&p.canViewMargins&&p.canViewEmployees&&p.canViewControlloGestione;
+  const puoRipartire=company&&p.canViewCosts&&p.canViewMargins&&puoVederePersonale&&p.canViewControlloGestione;
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
@@ -58,7 +60,7 @@ export default function CompanyCosts() {
       ? (rawTab as CostsTab)
       : "panoramica";
   // Mobile: un indirizzo verso una scheda che qui non c'è apre la panoramica.
-  const activeTab: CostsTab = (schedaRichiesta==="struttura"&&!puoRipartire)||(schedaRichiesta==="personale"&&!p.canViewEmployees)||isMobile && !TABS_MOBILE.includes(schedaRichiesta) ? "panoramica" : schedaRichiesta;
+  const activeTab: CostsTab = (schedaRichiesta==="struttura"&&!puoRipartire)||(schedaRichiesta==="personale"&&!puoVederePersonale)||isMobile && !TABS_MOBILE.includes(schedaRichiesta) ? "panoramica" : schedaRichiesta;
 
   // Mese condiviso tra Panoramica e Personale: cambi mese in una tab e lo
   // ritrovi nell'altra.
@@ -89,7 +91,7 @@ export default function CompanyCosts() {
     { id: "panoramica", label: t("Panoramica"), icon: PieChart },
     { id: "verifica", label: t("Verifica"), icon: ListChecks },
     ...(puoRipartire ? [{ id: "struttura", label: t("Struttura"), icon: Building2 }] : []),
-    ...(p.canViewEmployees ? [{ id: "personale", label: t("Personale"), icon: HardHat }] : []),
+    ...(puoVederePersonale ? [{ id: "personale", label: t("Personale"), icon: HardHat }] : []),
     { id: "spese-fisse", label: t("Spese fisse"), shortLabel: isMobile ? t("Fisse") : undefined, icon: Landmark },
     { id: "spese-variabili", label: t("Spese variabili"), shortLabel: isMobile ? t("Variabili") : undefined, icon: ReceiptText },
     { id: "pianificazione", label: t("Pianificazione"), icon: Target },
@@ -109,9 +111,9 @@ export default function CompanyCosts() {
           <CostsOverviewTab month={month} onMonthChange={setMonth} />
         </TabsContent>
         {puoRipartire&&company&&<TabsContent value="struttura" className="mt-0 space-y-3"><Suspense fallback={<p role="status">Carico la struttura…</p>}><RipartoStruttura key={company} company={company} puoFatture={p.canViewBilling}/></Suspense></TabsContent>}
-        <TabsContent value="personale" className="mt-0 space-y-3">
+        {puoVederePersonale&&<TabsContent value="personale" className="mt-0 space-y-3">
           <PersonnelCostsTab month={month} onMonthChange={setMonth} />
-        </TabsContent>
+        </TabsContent>}
         <TabsContent value="spese-fisse" className="mt-0 space-y-3">
           <CompanyCostsManager view="spese" typeLock="fixed" />
         </TabsContent>

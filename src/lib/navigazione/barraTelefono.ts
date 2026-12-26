@@ -4,6 +4,7 @@
  * Prima le due sezioni cambiavano passando da Commesse a Marketing: il dito trovava ogni volta un'altra cosa.
  */
 import type { Permissions } from "@/hooks/usePermissions";
+import { canEnterOrderCreation } from "@/lib/authorization/orderAccess";
 
 export type IconaBarra = "commesse" | "programma" | "opportunita" | "calendario" | "clienti" | "magazzino" | "fatture" | "email" | "chat" | "prima_nota" | "tesoreria";
 export interface VoceBarraTelefono { id: IconaBarra; nome: string; url: string }
@@ -50,7 +51,7 @@ export function creazioni(p: Diritti, apribili: ReadonlySet<string>, soloContabi
     commesse && { id: "rapportino", nome: "Rapportino", url: "/azienda/ordini?tab=rapportini&scrivi=1" },
     !!p.canEditWarehouse && apribili.has(VOCI.magazzino.url) && { id: "arrivo", nome: "Arrivo merce", url: "/azienda/magazzino?arrivo=1" },
     { id: "attivita", nome: "Attività o promemoria", url: "/azienda/attivita?nuova=1" },
-    commesse && { id: "commessa", nome: "Commessa", url: "/azienda/ordini/nuovo" },
+    commesse && canEnterOrderCreation(p as Permissions) && { id: "commessa", nome: "Commessa", url: "/azienda/ordini/nuovo" },
     !!p.canEditCustomers && apribili.has(VOCI.clienti.url) && { id: "cliente", nome: "Cliente", url: "/azienda/clienti/nuovo" },
   ];
   return voci.filter((v): v is VoceCrea => !!v);

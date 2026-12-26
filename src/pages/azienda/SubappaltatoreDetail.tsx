@@ -22,6 +22,7 @@ import { DocumentiMensiliSub } from "@/components/subappaltatori/DocumentiMensil
 import { SubcontractorSupplierLink } from "@/components/suppliers/SubcontractorSupplierLink";
 import { FattureDebitiSubappaltatore } from "@/components/suppliers/FattureDebitiSubappaltatore";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSubappaltatoriAuthorization } from "@/hooks/useSubappaltatoriAuthorization";
 import { QuadroDitta } from "@/components/subappaltatori/QuadroDitta";
 import { ScegliContrattoDitta } from "@/components/subappaltatori/ContrattiDittaTabella";
 import { riepilogoContratto } from "@/lib/subappaltatori/riconciliazioneContratto";
@@ -145,6 +146,8 @@ export default function SubappaltatoreDetail() {
   const companyId = effectiveCompany?.id ?? '';
   useSubappaltoRealtime(companyId, id);
   const permessi = usePermissions();
+  // Consultazioni dei Subappaltatori (20300131023400): conta solo il «nega».
+  const azioniSub = useSubappaltatoriAuthorization();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
 
@@ -991,16 +994,17 @@ export default function SubappaltatoreDetail() {
 
         {/* ─── Tab 1: Anagrafica ─────────────────────────────────────────────── */}
         <TabsContent value="anagrafica" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
+          {!azioniSub.scheda ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare la scheda di questo subappaltatore.")}</p> : (<>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("Azioni rapide della ditta")}>
-            {economico && <Button size="sm" onClick={()=>cambia("contabilita",contratto?.id??null,"sal")}><Euro className="mr-1 size-4"/>{t("Gestisci SAL")}</Button>}
+            {economico && azioniSub.sal && <Button size="sm" onClick={()=>cambia("contabilita",contratto?.id??null,"sal")}><Euro className="mr-1 size-4"/>{t("Gestisci SAL")}</Button>}
             {!permessi.solaLettura && <Button size="sm" variant="outline" onClick={()=>setDocDialog(true)}><Upload className="mr-1 size-4"/>{t("Carica documento")}</Button>}
             {permessi.canViewSicurezzaCantiere && <Button size="sm" variant="outline" onClick={()=>setTabAttiva("operai")}><HardHat className="mr-1 size-4"/>{t("Pianifica squadra")}</Button>}
-            {economico && <Button size="sm" variant="outline" onClick={()=>cambia("contabilita",contratto?.id??null,"fatture")}><FileText className="mr-1 size-4"/>{t("Controlla fatture")}</Button>}
+            {economico && azioniSub.sal && <Button size="sm" variant="outline" onClick={()=>cambia("contabilita",contratto?.id??null,"fatture")}><FileText className="mr-1 size-4"/>{t("Controlla fatture")}</Button>}
           </div>
           {/* Sul computer: contratti e cose da sistemare a sinistra, chi è la ditta a destra. */}
           <div className={economico ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px] [&>*]:min-w-0" : "space-y-4"}>
           <div className="space-y-4 empty:hidden">
-          {economico&&<QuadroDitta key={id} subId={id!} durc={notaDurc} documenti={()=>setTabAttiva("documenti")} apri={(cid,dest)=>{setSezione(dest);setContrattoDaAprire(cid);cambia("contratto",cid)}}/>}
+          {economico&&azioniSub.contratto&&azioniSub.sal&&<QuadroDitta key={id} subId={id!} durc={notaDurc} documenti={()=>setTabAttiva("documenti")} apri={(cid,dest)=>{setSezione(dest);setContrattoDaAprire(cid);cambia("contratto",cid)}}/>}
           {permessi.canViewSicurezzaCantiere && id && <ScadenzeFascicoloDitta companyId={companyId} subId={id}
             apri={doc=>{setDocumentoMirato(doc);cambia("documenti")}}/>}
           </div>
@@ -1090,6 +1094,7 @@ export default function SubappaltatoreDetail() {
           <IncarichiCantiere key={`${companyId}:${id}`} companyId={companyId} subId={id!} />
           </div>
           </div>
+        </>)}
         </TabsContent>
         <TabsContent value="operai" className="mt-4">
           <OperaiSubappaltatore key={`${companyId}:${id}`} companyId={companyId} subId={id!} />
@@ -1249,11 +1254,13 @@ export default function SubappaltatoreDetail() {
 
         {/* ─── Lavori e contratti ──────────────────────────────────────────── */}
         <TabsContent value="lavori" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
+              {!azioniSub.contratto ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare i contratti di questo subappaltatore.")}</p> : (<>
               <ContrattiSubappalto sezioneIniziale={sezione} onApriCommessa={(oid)=>{if(schedaCommessa) navigate("/azienda/ordini/"+oid);else setCommessaPopup(oid)}} companyId={companyId} sub={sub} selezionatoId={contratto?.id ?? null} richiestaApertura={contrattoDaAprire} onAperturaGestita={() => {setContrattoDaAprire(null);setSezione("panoramica");if(tabAttiva==="contratto")cambia("lavori")}} invioRichiesto={invioDaAprire}
                 onInvioGestito={() => { setInvioDaAprire(null); setParametri((p) => { const n = new URLSearchParams(p); n.delete('invia'); return n; }, { replace: true }); }}
                 onSeleziona={(cid) => setContrattoSelId(cid)}
                 onApriAnagrafica={openAnagraficaDialog}
                 onApriContabilita={(cid) => { setContrattoDaAprire(null); cambia("contabilita",cid,"sal"); }} />
+              </>)}
         </TabsContent>
 
         {/* ─── Listino della ditta (10/11/2026): i suoi prezzi sulle voci dell'azienda ─── */}
@@ -1288,6 +1295,7 @@ export default function SubappaltatoreDetail() {
             {permessi.canViewSubappaltatoriAmministrazione && <TabsContent value="mensili" className="mt-4">{caricoContratti ? <p className="text-sm text-muted-foreground">{t("Caricamento contratti…")}</p> : erroreContratti ? <p role="alert" className="text-sm text-destructive">{t("Contratti non disponibili.")} <Button variant="link" onClick={()=>void ricaricaContratti()}>{t("Riprova")}</Button></p> : <DocumentiMensiliSub key={`${companyId}:${id}`} companyId={companyId} subId={id!} contratti={contratti}/>}</TabsContent>}
             <TabsContent value="fatture" className="mt-4"><div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><strong>{t("Fatture dell’intera ditta")}</strong>{!sub.piva&&!permessi.solaLettura&&<Button variant="outline" onClick={openAnagraficaDialog}>{t("Completa anagrafica")}</Button>}</div><FattureDebitiSubappaltatore subId={id!} partitaIva={sub.piva ?? null} /></TabsContent>
             <TabsContent value="sal" className="space-y-4 mt-4">
+              {!azioniSub.sal ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare i SAL di questo subappaltatore.")}</p> : (<>
               {contratto && economico && sub.campo_subappaltatore_id && <ProposteSalDitta key={contratto.id} contratto={contratto.id} app={false} scrive={!!permessi.canEditOrders&&!permessi.solaLettura}/>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-base font-semibold">{t("Stati di avanzamento lavori")}</h3>
@@ -1353,7 +1361,8 @@ export default function SubappaltatoreDetail() {
               onVerbale={setSalVerbale} onApprova={(sal) => approvaSALMutation.mutate(sal)} onContesta={setSalDaContestare}
               onPagamento={setPaymentSAL} />
           )}
-        </TabsContent>
+        </>)}
+            </TabsContent>
 
         {/* ─── Tab 4: Ritenute & Pagamenti ──────────────────────────────────── */}
         <TabsContent value="ritenute" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">

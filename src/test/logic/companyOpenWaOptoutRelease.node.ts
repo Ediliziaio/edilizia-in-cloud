@@ -39,6 +39,7 @@ const release = (v: number, patch: any = {}) =>
   });
 beforeEach(async () => {
   ctx = await makeDb();
+  await ctx.db.query("INSERT INTO profiles(id,company_id)VALUES($1,$2)",[USER,A]);
   await ctx.db.exec(
     "ALTER TABLE marketing_contacts ADD COLUMN marketing_consent boolean DEFAULT false",
   );

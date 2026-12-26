@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { commessaChiusa } from "@/lib/campo/cantieriAperti";
+import { fetchAuthorizationFieldSites } from "@/lib/campo/fieldSites";
 
 export interface CampoAssignedOrder {
   id: string;
@@ -18,7 +19,7 @@ export interface CampoAssignedOrder {
   work_start_time?: string | null;
   work_end_time?: string | null;
 }
-export type CampoAssignmentSource = "direct" | "employee" | "contract" | "subcontractor_team" | "incarico";
+export type CampoAssignmentSource = "direct" | "employee" | "contract" | "subcontractor_team" | "incarico" | "operational";
 export interface CampoResolvedAssignment {
   id: string;
   order_id: string;
@@ -55,7 +56,7 @@ async function loadIncarichiContinuativi(userId: string, companyId: string): Pro
 /** Sources are additive. RLS remains the authority for reads/writes: these
  * rows never bypass server checks. Dates remain organizational until the
  * server-side revocation model is implemented and verified. */
-export async function loadCampoAssignments(
+export async function loadLegacyCampoAssignments(
   userId: string, companyId: string,
   options: { orderId?: string; includeClosed?: boolean } = {},
 ): Promise<CampoResolvedAssignment[]> {
@@ -138,4 +139,18 @@ export async function loadCampoAssignments(
   }
   return [...resolved.values()].sort((a, b) =>
     (a.order.order_code ?? "").localeCompare(b.order.order_code ?? "", "it", { numeric: true }) || a.id.localeCompare(b.id));
+}
+
+/** One server read combines the same native sources. Only an absent endpoint
+ * during a staged deployment may use the former reader; an authorization,
+ * network or payload failure never opens a broader fallback. */
+export async function loadCampoAssignments(
+  userId: string, companyId: string,
+  options: { orderId?: string; includeClosed?: boolean } = {},
+): Promise<CampoResolvedAssignment[]> {
+  if (!userId || !companyId) return [];
+  const rows = await fetchAuthorizationFieldSites(userId, companyId, options.orderId);
+  if (rows === null) return loadLegacyCampoAssignments(userId, companyId, options);
+  return rows.filter(row => options.includeClosed || !commessaChiusa(row.order.status))
+    .sort((a, b) => (a.order.order_code ?? "").localeCompare(b.order.order_code ?? "", "it", { numeric: true }) || a.id.localeCompare(b.id));
 }

@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const rights = vi.hoisted(() => ({ read: true, queueRead: true, queue: true, overlaySend: true, key: "qa" }));
+vi.mock("@/hooks/useWhatsAppAccess", () => ({ useWhatsAppAccess: () => rights }));
 const draftFiles = vi.hoisted(() => new Map<string, File[]>());
 vi.mock("@/lib/conversazioni/bozzaEmail", () => ({
   leggiFileBozza: async (key: string) => draftFiles.get(key) ?? [],
@@ -69,6 +71,7 @@ function mount(canSend = true, companyId = "a") {
   );
 }
 beforeEach(() => {
+  rights.read = true;
   identity.id = "qa-user";
   sessionStorage.clear();
   draftFiles.clear();
@@ -82,6 +85,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Company WhatsApp inbox draft and permissions", () => {
+  it("non carica conversazioni dopo una revoca di lettura", () => {
+    rights.read = false;
+    mount();
+    expect(api.invoke).not.toHaveBeenCalled();
+    expect(screen.queryByText(messages[0].body)).toBeNull();
+  });
   it("restores separate text and attachments after changing chat and reopening the inbox", async () => {
     const view = mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
@@ -121,7 +130,8 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
     expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("");
     view.unmount();
-    identity.id = "qa-user";
+    rights.read = true;
+  identity.id = "qa-user";
     mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
     expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("Solo azienda A");

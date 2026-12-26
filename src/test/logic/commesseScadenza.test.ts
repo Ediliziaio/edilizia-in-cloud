@@ -14,6 +14,12 @@ vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(tabella:string)=>
 const riga=(extra:Partial<Scadenza>={})=>({id:'scadenza',order_id:null,cost_id:'costo',orders:null,company_costs:{name:'Spesa',allocations:[{order_id:'A',pct:60},{order_id:'B',pct:40}]},notes:'Nota scadenza [DOC:00000000-0000-4000-a000-000000000001]',...extra}) as Scadenza;
 beforeEach(()=>{stato.chiamate=[];stato.errore=false;});
 describe('Commesse e note dello scadenzario',()=>{
+  it('interrompe la ricerca delle commesse quando si esce dalla pagina',async()=>{
+    const controller = new AbortController();
+    controller.abort();
+    await expect(completaCommesseScadenze('azienda',[riga()],controller.signal)).rejects.toMatchObject({name:'AbortError'});
+    expect(stato.chiamate).toHaveLength(0);
+  });
   it('risolve tutte le commesse di un costo ripartito anche senza order_id sulla scadenza',async()=>{
     const righe=await completaCommesseScadenze('azienda',[riga(),riga({id:'seconda'})]);
     expect(commesseScadenza(righe[0])).toBe('COD-A · COD-B');

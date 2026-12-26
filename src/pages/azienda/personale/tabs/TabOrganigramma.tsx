@@ -5,7 +5,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useOrganigramma, useSyncFromEmployees } from "@/hooks/useOrganigramma";
-import { useHrSedi } from "@/hooks/useHrSedi";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,6 +46,7 @@ import {
 } from "@/lib/personale/organizzazione";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 /** `rivediResponsabili`: dalla Regia si arriva con l'elenco già aperto. */
 export function TabOrganigramma({ rivediResponsabili = false }: { rivediResponsabili?: boolean }) {
@@ -56,12 +57,13 @@ export function TabOrganigramma({ rivediResponsabili = false }: { rivediResponsa
 function OrganigrammaContent({ rivediResponsabili }: { rivediResponsabili: boolean }) {
   const t = useT();
   const { data, isLoading, isError, refetch } = useOrganigramma();
-  const sites = useHrSedi();
   const permissions = usePermissions();
+  const sites = useHrSiteReferences("hr", { revision: permissions.actionPermissionsRevision,
+    enabled: !permissions.isLoading && (permissions.isAdmin || permissions.canViewPersone) });
   const canEdit =
     !permissions.isLoading &&
     !permissions.solaLettura &&
-    (permissions.isAdmin || permissions.canEditPersone);
+    (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.7")));
   const syncMutation = useSyncFromEmployees();
   const [params, setParams] = useSearchParams();
   const siteFilter = params.get("sede_hr") || "__all__";

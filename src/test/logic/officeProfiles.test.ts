@@ -12,3 +12,8 @@ describe('Profili ufficio e portafoglio CRM',()=>{
  it('i preset non sono autorizzazioni implicite',()=>{const p=applyOfficeProfile(DEFAULT_PERMISSIONS,'tecnico');p.can_view_orders=false;expect(buildStaffPermissionsUpdate(p).can_view_orders).toBe(false)});
  it('usa soltanto chiavi salvabili',()=>{for(const p of Object.values(OFFICE_PROFILES))for(const k of Object.keys(p.permissions))expect(k in DEFAULT_PERMISSIONS).toBe(true)});
 });
+
+it("magazziniere limitato al proprio magazzino senza costi o modifiche", () => {
+  const p = applyOfficeProfile({...DEFAULT_PERMISSIONS,can_view_costs:true}, "magazziniere");
+  expect(p).toMatchObject({can_view_warehouse:true, only_my_warehouse:true, can_view_costs:false, can_edit_warehouse:false});
+});

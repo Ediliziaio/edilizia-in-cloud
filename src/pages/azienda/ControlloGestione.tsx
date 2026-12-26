@@ -28,6 +28,7 @@ import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard"
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useControlloGestioneAuthorization } from "@/hooks/useControlloGestioneAuthorization";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TabCERiclassificato = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabCERiclassificato"));
@@ -175,6 +176,7 @@ export default function ControlloGestione() {
 function AnalisiAzienda() {
   const t = useT();
   const permissions = usePermissions();
+  const cg = useControlloGestioneAuthorization();
   const { isFeatureEnabled, isLoading: flagsLoading, featureLoadFailed, retryFeatures } = useFeatureFlags();
   const location = useLocation();
   const navigate = useNavigate();
@@ -245,7 +247,7 @@ function AnalisiAzienda() {
 
   if (permissions.isLoading) return loading;
   if (permissions.loadError) return <ErrorBlock onRetry={() => window.location.reload()} />;
-  if (!permissions.canViewControlloGestione) {
+  if (!permissions.canViewControlloGestione || !cg.any) {
     return <Navigate to="/azienda" replace />;
   }
 
@@ -262,25 +264,28 @@ function AnalisiAzienda() {
 
   const soloDesktop = isMobile && !TAB_MOBILE.includes(activeTab);
   const ingresso = location.pathname.replace(/\/$/, "").endsWith("/controllo-gestione");
-  const tabVisibile: CGTab = soloDesktop || ingresso
+  const tabRichiesta: CGTab = soloDesktop || ingresso
     ? permissions.canViewBankBalances ? "dash" : "commesse"
     : activeTab;
   const vistaCE = new URLSearchParams(location.search).get("ceView");
+  const tabVisibile: CGTab = cg.tab(tabRichiesta) ? tabRichiesta : (SEZIONI_PAGINA.flatMap((x) => x.viste).find((v) => cg.tab(v.tab))?.tab ?? "dash");
   const anniDisponibili = [0, 1, 2, 3].map((d) => new Date().getFullYear() - 2 + d);
   // «Scarica tutto»: le sezioni che le schede mostrano a questo utente (senza il permesso sui
   // saldi bancari restano fuori quelle che li contengono, come nelle schede).
   const sezioniScaricabili = SEZIONI.map((x) => x.chiave).filter(
     (k) => permissions.canViewBankBalances || !SEZIONI_CON_SALDI.includes(k));
+  // Solo le viste consentite: una sezione senza viste non compare.
+  const sezioniVisibili = SEZIONI_PAGINA.map((x) => ({ ...x, viste: x.viste.filter((v) => cg.tab(v.tab)) })).filter((x) => x.viste.length > 0);
   // Un valore di `ceView` che non esiste apre la vista «Anno», come nella scheda.
-  const sezione = SEZIONI_PAGINA.find((x) => x.viste.some((v) => v.tab === tabVisibile)) ?? SEZIONI_PAGINA[0];
+  const sezione = sezioniVisibili.find((x) => x.viste.some((v) => v.tab === tabVisibile)) ?? sezioniVisibili[0] ?? SEZIONI_PAGINA[0];
   const vista = sezione.viste.find((v) => v.tab === tabVisibile && (v.ce ?? null) === (tabVisibile === "ce" ? vistaCE : null))
     ?? sezione.viste.find((v) => v.tab === tabVisibile) ?? sezione.viste[0];
   const apriSezione = (id: string) => {
-    const x = SEZIONI_PAGINA.find((y) => y.id === id);
+    const x = sezioniVisibili.find((y) => y.id === id);
     if (x) vai((isMobile && x.viste.find((v) => TELEFONO[v.tab])) || x.viste[0]);
   };
-  const inBarra = SEZIONI_PAGINA.filter((x) => (isMobile ? x.viste.some((v) => TELEFONO[v.tab]) : !(x.inMenu && sotto1280)));
-  const nelMenu = isMobile ? [] : SEZIONI_PAGINA.filter((x) => !inBarra.includes(x));
+  const inBarra = sezioniVisibili.filter((x) => (isMobile ? x.viste.some((v) => TELEFONO[v.tab]) : !(x.inMenu && sotto1280)));
+  const nelMenu = isMobile ? [] : sezioniVisibili.filter((x) => !inBarra.includes(x));
   const senzaSaldi = <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>;
   const anno = isMobile ? (
     <Select value={String(filters.anno)} onValueChange={(v) => setFilters({ ...filters, anno: Number(v) })}>
@@ -308,7 +313,7 @@ function AnalisiAzienda() {
         {anno}
       </>}
       azioni={<>
-        <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={isMobile ? "" : t("Scarica tutto il {anno}", { anno: String(filters.anno) })} />
+        {cg.tab("pdf") && <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={isMobile ? "" : t("Scarica tutto il {anno}", { anno: String(filters.anno) })} />}
       </>}
       schede={{
         label: t("Controllo di Gestione"), scelta: sezione.id, onCambia: apriSezione,

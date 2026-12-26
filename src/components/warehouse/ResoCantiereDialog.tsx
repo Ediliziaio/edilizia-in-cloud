@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { useReturnCandidates } from "@/hooks/warehouse/useReturnCandidates";
 import { OrderSelectCombobox, type OrderOption } from "./OrderSelectCombobox";
 import RientroMagazzinoDialog from "@/components/orders/materiali/RientroMagazzinoDialog";
@@ -17,7 +18,8 @@ export function ResoCantiereDialog({ onOpenChange, warehouseId }: { onOpenChange
   const t = useT();
   const { effectiveCompany } = useAuth();
   const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse && permissions.canEditOrders;
+  const magazzino = useMagazzinoAuthorization();
+  const canWrite = !permissions.isLoading && magazzino.carico && permissions.canEditOrders;
   const [order, setOrder] = useState<OrderOption | null>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ReturnCandidate | null>(null);

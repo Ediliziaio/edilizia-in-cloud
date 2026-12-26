@@ -31,7 +31,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock(
   "@/contexts/AuthContext",
-  () => ({ useAuth: () => ({ effectiveCompany: api.company }) }),
+  () => ({ useAuth: () => ({ user: { id: "user-a" }, effectiveCompany: api.company }) }),
 );
 vi.mock(
   "@/hooks/usePermissions",

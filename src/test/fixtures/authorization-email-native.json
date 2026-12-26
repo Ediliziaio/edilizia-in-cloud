@@ -1,0 +1,1179 @@
+{
+  "captured": "2026-12-05",
+  "synthetic_dependencies": true,
+  "policies": [
+    {
+      "name": "Company admins can manage their email folders",
+      "qual": "(has_role(( SELECT auth.uid() AS uid), 'company_admin'::app_role) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "email_folders",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Permesso email: elimina",
+      "qual": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_marketing_email'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_folders",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Permesso email: inserisce",
+      "qual": null,
+      "check": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_marketing_email'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_folders",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Permesso email: modifica",
+      "qual": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_marketing_email'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "check": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_marketing_email'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_folders",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Super admins can manage all email folders",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "email_folders",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_folders",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "email_folders_lettura_public",
+      "qual": "((has_permission(( SELECT auth.uid() AS uid), 'can_view_marketing'::text) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid)))) OR has_permission_for_company(( SELECT auth.uid() AS uid), 'can_view_marketing_email'::text, company_id))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "email_folders",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_delete",
+      "qual": "commercial_row_access(company_id, to_jsonb(email_inbox.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_scope",
+      "qual": "commercial_row_access(company_id, to_jsonb(email_inbox.*))",
+      "check": "commercial_row_access(company_id, to_jsonb(email_inbox.*))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_unresolved_reply",
+      "qual": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "check": "((NOT commercial_unresolved) OR commercial_is_admin(company_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "email_inbox_delete",
+      "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_inbox_select",
+      "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR ((user_id IS NULL) AND (company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND is_email_staff_interno()))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_inbox_service",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "email_inbox",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_inbox_service_all",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "email_inbox",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_inbox_super_admin",
+      "qual": "( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_inbox_update",
+      "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+      "check": "(user_id = ( SELECT auth.uid() AS uid))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_inbox",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_labels",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "email_labels_owner",
+      "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+      "check": "(user_id = ( SELECT auth.uid() AS uid))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_labels",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_oauth_connections",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "email_oauth_connections_lettura_authenticated",
+      "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR ((company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid)))) AND (EXISTS ( SELECT 1\n   FROM user_roles ur\n  WHERE ((ur.user_id = ( SELECT auth.uid() AS uid)) AND (ur.role = ANY (ARRAY['company_admin'::app_role, 'super_admin'::app_role])))))))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_oauth_connections",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_oauth_owner_manage_personal",
+      "qual": "((user_id = ( SELECT auth.uid() AS uid)) AND (company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT m.company_id\n   FROM multi_company_access m\n  WHERE ((m.user_id = ( SELECT auth.uid() AS uid)) AND (m.status = 'active'::text) AND ((m.expires_at IS NULL) OR (m.expires_at > now()))))))",
+      "check": "((user_id = ( SELECT auth.uid() AS uid)) AND (company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT m.company_id\n   FROM multi_company_access m\n  WHERE ((m.user_id = ( SELECT auth.uid() AS uid)) AND (m.status = 'active'::text) AND ((m.expires_at IS NULL) OR (m.expires_at > now()))))))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_oauth_connections",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_oauth_platform_team",
+      "qual": "((company_id = '00000000-0000-0000-0000-000000000001'::uuid) AND (user_id = ( SELECT auth.uid() AS uid)))",
+      "check": "((company_id = '00000000-0000-0000-0000-000000000001'::uuid) AND (user_id = ( SELECT auth.uid() AS uid)))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_oauth_connections",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_oauth_service_all",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "email_oauth_connections",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_outbox",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_delete",
+      "qual": "commercial_row_access(company_id, to_jsonb(email_outbox.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_outbox",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_scope",
+      "qual": "commercial_row_access(company_id, to_jsonb(email_outbox.*))",
+      "check": "commercial_row_access(company_id, to_jsonb(email_outbox.*))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_outbox",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "email_outbox_owner",
+      "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+      "check": "(user_id = ( SELECT auth.uid() AS uid))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_outbox",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_outbox_service",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "email_outbox",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_threads",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_email_thread_source",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(email_threads.*), 'view'::text)",
+      "check": "commercial_ancestor_access(company_id, to_jsonb(email_threads.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_threads",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "email_threads_owner",
+      "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+      "check": "(user_id = ( SELECT auth.uid() AS uid))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "email_threads",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "email_threads_service",
+      "qual": "true",
+      "check": "true",
+      "roles": [
+        "service_role"
+      ],
+      "table": "email_threads",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    }
+  ],
+  "entries": [
+    {
+      "signature": "email_folder_counts(uuid[])",
+      "definition": "CREATE OR REPLACE FUNCTION public.email_folder_counts(p_account_ids uuid[] DEFAULT NULL::uuid[])\n RETURNS TABLE(folder_key text, oauth_connection_id uuid, total integer, unread integer)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135383($1);RETURN; END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||coalesce($1,ARRAY[]::uuid[])) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_135383($1); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135383($1);RETURN; END IF;END $function$\n",
+      "prosrc": " BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135383($1);RETURN; END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||coalesce($1,ARRAY[]::uuid[])) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_135383($1); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135383($1);RETURN; END IF;END ",
+      "md5": "4646aa34b94a7be404a64321dd9e2d74",
+      "definer": false,
+      "acl": null
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "md5": "6134c1e1c704464b12a0ab2774a6a47b",
+      "prosrc": " BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_115219($1,$2,$3); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_115219($1,$2,$3); ELSE RETURN public.commercial_guard_rpc_115219($1,$2,$3); END IF;END ",
+      "definer": false,
+      "signature": "email_inbox_toggle_flag(uuid,text,boolean)",
+      "definition": "CREATE OR REPLACE FUNCTION public.email_inbox_toggle_flag(p_email_id uuid, p_flag text, p_value boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_115219($1,$2,$3); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_115219($1,$2,$3); ELSE RETURN public.commercial_guard_rpc_115219($1,$2,$3); END IF;END $function$\n"
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "md5": "8f995380bfd7fcb85ee9956eddf7f9be",
+      "prosrc": " BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135384($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14);RETURN; END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$2]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_135384($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135384($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14);RETURN; END IF;END ",
+      "definer": false,
+      "signature": "email_list_threads(text,uuid,text,text,text,text,text,boolean,boolean,boolean,timestamp with time zone,timestamp with time zone,integer,integer)",
+      "definition": "CREATE OR REPLACE FUNCTION public.email_list_threads(p_folder text DEFAULT 'inbox'::text, p_account_id uuid DEFAULT NULL::uuid, p_category text DEFAULT NULL::text, p_search_text text DEFAULT NULL::text, p_from text DEFAULT NULL::text, p_to text DEFAULT NULL::text, p_subject text DEFAULT NULL::text, p_has_attachment boolean DEFAULT false, p_has_star boolean DEFAULT false, p_is_unread boolean DEFAULT false, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_after timestamp with time zone DEFAULT NULL::timestamp with time zone, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)\n RETURNS TABLE(id uuid, subject_normalized text, last_subject text, last_from_email text, last_from_name text, participants text[], message_count integer, unread_count integer, has_starred boolean, has_attachments boolean, last_received_at timestamp with time zone, preview text, ai_category text, ai_priority text, total_count integer)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135384($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14);RETURN; END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$2]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_135384($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_135384($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14);RETURN; END IF;END $function$\n"
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "md5": "d30111c547a838c72c19aba20a50cbb8",
+      "prosrc": " BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_115217($1); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_115217($1); ELSE RETURN public.commercial_guard_rpc_115217($1); END IF;END ",
+      "definer": false,
+      "signature": "email_mark_thread_read(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.email_mark_thread_read(p_thread_id uuid)\n RETURNS integer\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_115217($1); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_115217($1); ELSE RETURN public.commercial_guard_rpc_115217($1); END IF;END $function$\n"
+    }
+  ],
+  "readers": [
+    {
+      "signature": "email_folder_counts(uuid[])",
+      "proname": "commercial_raw_rpc_135383",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_135383(p_account_ids uuid[] DEFAULT NULL::uuid[])\n RETURNS TABLE(folder_key text, oauth_connection_id uuid, total integer, unread integer)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  WITH base AS (\n    SELECT\n      i.oauth_connection_id,\n      CASE\n        WHEN i.is_trashed = true OR i.mailbox_folder = 'trash' THEN 'trash'\n        WHEN i.status = 'spam' OR i.mailbox_folder = 'spam' THEN 'spam'\n        WHEN i.is_archived = true OR i.mailbox_folder = 'archive' THEN 'archive'\n        WHEN i.mailbox_folder = 'sent' THEN 'sent'\n        ELSE 'inbox'\n      END AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      i.oauth_connection_id,\n      'starred'::text AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND i.is_starred = true\n      AND COALESCE(i.is_trashed, false) = false\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      o.oauth_connection_id,\n      'drafts'::text AS folder_key,\n      true AS is_read\n    FROM public.email_outbox o\n    WHERE o.user_id = auth.uid()\n      AND o.status = 'draft'\n      AND (p_account_ids IS NULL OR o.oauth_connection_id = ANY(p_account_ids))\n  )\n  SELECT\n    b.folder_key,\n    CASE WHEN GROUPING(b.oauth_connection_id) = 1 THEN NULL ELSE b.oauth_connection_id END AS oauth_connection_id,\n    COUNT(*)::integer AS total,\n    COUNT(*) FILTER (WHERE b.is_read = false)::integer AS unread\n  FROM base b\n  GROUP BY GROUPING SETS ((b.folder_key), (b.folder_key, b.oauth_connection_id));\n$function$\n",
+      "prosrc": "\n  WITH base AS (\n    SELECT\n      i.oauth_connection_id,\n      CASE\n        WHEN i.is_trashed = true OR i.mailbox_folder = 'trash' THEN 'trash'\n        WHEN i.status = 'spam' OR i.mailbox_folder = 'spam' THEN 'spam'\n        WHEN i.is_archived = true OR i.mailbox_folder = 'archive' THEN 'archive'\n        WHEN i.mailbox_folder = 'sent' THEN 'sent'\n        ELSE 'inbox'\n      END AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      i.oauth_connection_id,\n      'starred'::text AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND i.is_starred = true\n      AND COALESCE(i.is_trashed, false) = false\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      o.oauth_connection_id,\n      'drafts'::text AS folder_key,\n      true AS is_read\n    FROM public.email_outbox o\n    WHERE o.user_id = auth.uid()\n      AND o.status = 'draft'\n      AND (p_account_ids IS NULL OR o.oauth_connection_id = ANY(p_account_ids))\n  )\n  SELECT\n    b.folder_key,\n    CASE WHEN GROUPING(b.oauth_connection_id) = 1 THEN NULL ELSE b.oauth_connection_id END AS oauth_connection_id,\n    COUNT(*)::integer AS total,\n    COUNT(*) FILTER (WHERE b.is_read = false)::integer AS unread\n  FROM base b\n  GROUP BY GROUPING SETS ((b.folder_key), (b.folder_key, b.oauth_connection_id));\n",
+      "md5": "f7e647252588b8b39052aa243f2ac046",
+      "definer": true,
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "email_folder_counts(uuid[])",
+      "proname": "commercial_rls_rpc_135383",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_135383(p_account_ids uuid[] DEFAULT NULL::uuid[])\n RETURNS TABLE(folder_key text, oauth_connection_id uuid, total integer, unread integer)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\n  WITH base AS (\n    SELECT\n      i.oauth_connection_id,\n      CASE\n        WHEN i.is_trashed = true OR i.mailbox_folder = 'trash' THEN 'trash'\n        WHEN i.status = 'spam' OR i.mailbox_folder = 'spam' THEN 'spam'\n        WHEN i.is_archived = true OR i.mailbox_folder = 'archive' THEN 'archive'\n        WHEN i.mailbox_folder = 'sent' THEN 'sent'\n        ELSE 'inbox'\n      END AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      i.oauth_connection_id,\n      'starred'::text AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND i.is_starred = true\n      AND COALESCE(i.is_trashed, false) = false\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      o.oauth_connection_id,\n      'drafts'::text AS folder_key,\n      true AS is_read\n    FROM public.email_outbox o\n    WHERE o.user_id = auth.uid()\n      AND o.status = 'draft'\n      AND (p_account_ids IS NULL OR o.oauth_connection_id = ANY(p_account_ids))\n  )\n  SELECT\n    b.folder_key,\n    CASE WHEN GROUPING(b.oauth_connection_id) = 1 THEN NULL ELSE b.oauth_connection_id END AS oauth_connection_id,\n    COUNT(*)::integer AS total,\n    COUNT(*) FILTER (WHERE b.is_read = false)::integer AS unread\n  FROM base b\n  GROUP BY GROUPING SETS ((b.folder_key), (b.folder_key, b.oauth_connection_id));\n$function$\n",
+      "prosrc": "\n  WITH base AS (\n    SELECT\n      i.oauth_connection_id,\n      CASE\n        WHEN i.is_trashed = true OR i.mailbox_folder = 'trash' THEN 'trash'\n        WHEN i.status = 'spam' OR i.mailbox_folder = 'spam' THEN 'spam'\n        WHEN i.is_archived = true OR i.mailbox_folder = 'archive' THEN 'archive'\n        WHEN i.mailbox_folder = 'sent' THEN 'sent'\n        ELSE 'inbox'\n      END AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      i.oauth_connection_id,\n      'starred'::text AS folder_key,\n      i.is_read\n    FROM public.email_inbox i\n    WHERE i.user_id = auth.uid()\n      AND i.is_starred = true\n      AND COALESCE(i.is_trashed, false) = false\n      AND (p_account_ids IS NULL OR i.oauth_connection_id = ANY(p_account_ids))\n\n    UNION ALL\n\n    SELECT\n      o.oauth_connection_id,\n      'drafts'::text AS folder_key,\n      true AS is_read\n    FROM public.email_outbox o\n    WHERE o.user_id = auth.uid()\n      AND o.status = 'draft'\n      AND (p_account_ids IS NULL OR o.oauth_connection_id = ANY(p_account_ids))\n  )\n  SELECT\n    b.folder_key,\n    CASE WHEN GROUPING(b.oauth_connection_id) = 1 THEN NULL ELSE b.oauth_connection_id END AS oauth_connection_id,\n    COUNT(*)::integer AS total,\n    COUNT(*) FILTER (WHERE b.is_read = false)::integer AS unread\n  FROM base b\n  GROUP BY GROUPING SETS ((b.folder_key), (b.folder_key, b.oauth_connection_id));\n",
+      "md5": "f7e647252588b8b39052aa243f2ac046",
+      "definer": false,
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "signature": "email_list_threads(text,uuid,text,text,text,text,text,boolean,boolean,boolean,timestamp with time zone,timestamp with time zone,integer,integer)",
+      "proname": "commercial_raw_rpc_135384",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_135384(p_folder text DEFAULT 'inbox'::text, p_account_id uuid DEFAULT NULL::uuid, p_category text DEFAULT NULL::text, p_search_text text DEFAULT NULL::text, p_from text DEFAULT NULL::text, p_to text DEFAULT NULL::text, p_subject text DEFAULT NULL::text, p_has_attachment boolean DEFAULT false, p_has_star boolean DEFAULT false, p_is_unread boolean DEFAULT false, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_after timestamp with time zone DEFAULT NULL::timestamp with time zone, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)\n RETURNS TABLE(id uuid, subject_normalized text, last_subject text, last_from_email text, last_from_name text, participants text[], message_count integer, unread_count integer, has_starred boolean, has_attachments boolean, last_received_at timestamp with time zone, preview text, ai_category text, ai_priority text, total_count integer)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  WITH params AS (\n    SELECT\n      LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100) AS safe_limit,\n      GREATEST(COALESCE(p_offset, 0), 0) AS safe_offset,\n      NULLIF(BTRIM(p_search_text), '') AS search_text,\n      NULLIF(BTRIM(p_from), '') AS from_text,\n      NULLIF(BTRIM(p_to), '') AS to_text,\n      NULLIF(BTRIM(p_subject), '') AS subject_text\n  ),\n  filtered AS (\n    SELECT i.*\n    FROM public.email_inbox i, params p\n    WHERE i.user_id = auth.uid()\n      AND i.thread_id IS NOT NULL\n      AND (p_account_id IS NULL OR i.oauth_connection_id = p_account_id)\n      AND (\n        CASE COALESCE(p_folder, 'inbox')\n          WHEN 'inbox' THEN i.mailbox_folder = 'inbox'\n            AND COALESCE(i.is_archived, false) = false\n            AND COALESCE(i.is_trashed, false) = false\n            AND COALESCE(i.status, 'new') <> 'spam'\n          WHEN 'sent' THEN i.mailbox_folder = 'sent'\n          WHEN 'starred' THEN COALESCE(i.is_starred, false) = true\n            AND COALESCE(i.is_trashed, false) = false\n          WHEN 'spam' THEN i.mailbox_folder = 'spam' OR i.status = 'spam'\n          WHEN 'trash' THEN COALESCE(i.is_trashed, false) = true OR i.mailbox_folder = 'trash'\n          WHEN 'archive' THEN (COALESCE(i.is_archived, false) = true OR i.mailbox_folder = 'archive')\n            AND COALESCE(i.is_trashed, false) = false\n          ELSE true\n        END\n      )\n      AND (\n        p_category IS NULL\n        OR (p_category = 'priority' AND i.ai_priority IN ('alta', 'high'))\n        OR (p_category = 'lead' AND i.ai_category IN ('lead', 'lead_new', 'lead_followup'))\n        OR (p_category = 'quote' AND i.ai_category IN ('quote_request', 'preventivo', 'richiesta_preventivo'))\n        OR (p_category = 'customer' AND i.ai_category IN ('cliente_esistente', 'customer'))\n        OR (p_category = 'supplier' AND i.ai_category IN ('fornitore', 'supplier', 'ddt'))\n        OR (p_category = 'invoice' AND i.ai_category IN ('fattura', 'invoice'))\n        OR (p_category = 'admin' AND i.ai_category IN ('pratica_amministrativa', 'admin', 'documento_amministrativo'))\n        OR (p_category = 'support' AND i.ai_category IN ('support', 'assistenza', 'ticket'))\n        OR (p_category = 'spam' AND i.ai_category = 'spam')\n        OR (p_category = 'other' AND i.ai_category IN ('altro', 'other'))\n      )\n      AND (p.from_text IS NULL OR i.from_email ILIKE '%' || p.from_text || '%' OR i.from_name ILIKE '%' || p.from_text || '%')\n      AND (p.to_text IS NULL OR i.to_email ILIKE '%' || p.to_text || '%' OR array_to_string(COALESCE(i.cc_emails, '{}'::text[]), ' ') ILIKE '%' || p.to_text || '%')\n      AND (p.subject_text IS NULL OR i.subject ILIKE '%' || p.subject_text || '%')\n      AND (\n        p.search_text IS NULL\n        OR i.subject ILIKE '%' || p.search_text || '%'\n        OR i.from_email ILIKE '%' || p.search_text || '%'\n        OR i.from_name ILIKE '%' || p.search_text || '%'\n        OR i.raw_text ILIKE '%' || p.search_text || '%'\n      )\n      AND (p_has_attachment = false OR jsonb_array_length(COALESCE(i.attachments, '[]'::jsonb)) > 0)\n      AND (p_has_star = false OR COALESCE(i.is_starred, false) = true)\n      AND (p_is_unread = false OR COALESCE(i.is_read, true) = false)\n      AND (p_before IS NULL OR i.received_at < p_before)\n      AND (p_after IS NULL OR i.received_at > p_after)\n  ),\n  grouped AS (\n    SELECT\n      f.thread_id AS id,\n      COALESCE((array_agg(f.subject ORDER BY f.received_at DESC))[1], '') AS subject_normalized,\n      (array_agg(f.subject ORDER BY f.received_at DESC))[1] AS last_subject,\n      (array_agg(f.from_email ORDER BY f.received_at DESC))[1] AS last_from_email,\n      (array_agg(f.from_name ORDER BY f.received_at DESC))[1] AS last_from_name,\n      array_remove(array_agg(DISTINCT COALESCE(f.from_name, f.from_email)), NULL)::text[] AS participants,\n      COUNT(*)::integer AS message_count,\n      COUNT(*) FILTER (WHERE COALESCE(f.is_read, true) = false)::integer AS unread_count,\n      BOOL_OR(COALESCE(f.is_starred, false)) AS has_starred,\n      BOOL_OR(jsonb_array_length(COALESCE(f.attachments, '[]'::jsonb)) > 0) AS has_attachments,\n      MAX(f.received_at) AS last_received_at,\n      LEFT((array_agg(f.raw_text ORDER BY f.received_at DESC))[1], 200) AS preview,\n      (array_remove(array_agg(f.ai_category ORDER BY f.received_at DESC), NULL))[1] AS ai_category,\n      CASE\n        WHEN BOOL_OR(f.ai_priority IN ('alta', 'high')) THEN 'alta'\n        WHEN BOOL_OR(f.ai_priority IN ('media', 'medium')) THEN 'media'\n        WHEN BOOL_OR(f.ai_priority IN ('bassa', 'low')) THEN 'bassa'\n        ELSE (array_remove(array_agg(f.ai_priority ORDER BY f.received_at DESC), NULL))[1]\n      END AS ai_priority\n    FROM filtered f\n    GROUP BY f.thread_id\n  ),\n  counted AS (\n    SELECT g.*, COUNT(*) OVER ()::integer AS total_count\n    FROM grouped g\n  ),\n  ranked AS (\n    SELECT\n      c.*,\n      ROW_NUMBER() OVER (ORDER BY c.last_received_at DESC NULLS LAST) AS row_index\n    FROM counted c\n  )\n  SELECT\n    c.id,\n    c.subject_normalized,\n    c.last_subject,\n    c.last_from_email,\n    c.last_from_name,\n    c.participants,\n    c.message_count,\n    c.unread_count,\n    c.has_starred,\n    c.has_attachments,\n    c.last_received_at,\n    c.preview,\n    c.ai_category,\n    c.ai_priority,\n    c.total_count\n  FROM ranked c, params p\n  WHERE c.row_index > p.safe_offset\n    AND c.row_index <= (p.safe_offset + p.safe_limit)\n  ORDER BY c.last_received_at DESC NULLS LAST;\n$function$\n",
+      "prosrc": "\n  WITH params AS (\n    SELECT\n      LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100) AS safe_limit,\n      GREATEST(COALESCE(p_offset, 0), 0) AS safe_offset,\n      NULLIF(BTRIM(p_search_text), '') AS search_text,\n      NULLIF(BTRIM(p_from), '') AS from_text,\n      NULLIF(BTRIM(p_to), '') AS to_text,\n      NULLIF(BTRIM(p_subject), '') AS subject_text\n  ),\n  filtered AS (\n    SELECT i.*\n    FROM public.email_inbox i, params p\n    WHERE i.user_id = auth.uid()\n      AND i.thread_id IS NOT NULL\n      AND (p_account_id IS NULL OR i.oauth_connection_id = p_account_id)\n      AND (\n        CASE COALESCE(p_folder, 'inbox')\n          WHEN 'inbox' THEN i.mailbox_folder = 'inbox'\n            AND COALESCE(i.is_archived, false) = false\n            AND COALESCE(i.is_trashed, false) = false\n            AND COALESCE(i.status, 'new') <> 'spam'\n          WHEN 'sent' THEN i.mailbox_folder = 'sent'\n          WHEN 'starred' THEN COALESCE(i.is_starred, false) = true\n            AND COALESCE(i.is_trashed, false) = false\n          WHEN 'spam' THEN i.mailbox_folder = 'spam' OR i.status = 'spam'\n          WHEN 'trash' THEN COALESCE(i.is_trashed, false) = true OR i.mailbox_folder = 'trash'\n          WHEN 'archive' THEN (COALESCE(i.is_archived, false) = true OR i.mailbox_folder = 'archive')\n            AND COALESCE(i.is_trashed, false) = false\n          ELSE true\n        END\n      )\n      AND (\n        p_category IS NULL\n        OR (p_category = 'priority' AND i.ai_priority IN ('alta', 'high'))\n        OR (p_category = 'lead' AND i.ai_category IN ('lead', 'lead_new', 'lead_followup'))\n        OR (p_category = 'quote' AND i.ai_category IN ('quote_request', 'preventivo', 'richiesta_preventivo'))\n        OR (p_category = 'customer' AND i.ai_category IN ('cliente_esistente', 'customer'))\n        OR (p_category = 'supplier' AND i.ai_category IN ('fornitore', 'supplier', 'ddt'))\n        OR (p_category = 'invoice' AND i.ai_category IN ('fattura', 'invoice'))\n        OR (p_category = 'admin' AND i.ai_category IN ('pratica_amministrativa', 'admin', 'documento_amministrativo'))\n        OR (p_category = 'support' AND i.ai_category IN ('support', 'assistenza', 'ticket'))\n        OR (p_category = 'spam' AND i.ai_category = 'spam')\n        OR (p_category = 'other' AND i.ai_category IN ('altro', 'other'))\n      )\n      AND (p.from_text IS NULL OR i.from_email ILIKE '%' || p.from_text || '%' OR i.from_name ILIKE '%' || p.from_text || '%')\n      AND (p.to_text IS NULL OR i.to_email ILIKE '%' || p.to_text || '%' OR array_to_string(COALESCE(i.cc_emails, '{}'::text[]), ' ') ILIKE '%' || p.to_text || '%')\n      AND (p.subject_text IS NULL OR i.subject ILIKE '%' || p.subject_text || '%')\n      AND (\n        p.search_text IS NULL\n        OR i.subject ILIKE '%' || p.search_text || '%'\n        OR i.from_email ILIKE '%' || p.search_text || '%'\n        OR i.from_name ILIKE '%' || p.search_text || '%'\n        OR i.raw_text ILIKE '%' || p.search_text || '%'\n      )\n      AND (p_has_attachment = false OR jsonb_array_length(COALESCE(i.attachments, '[]'::jsonb)) > 0)\n      AND (p_has_star = false OR COALESCE(i.is_starred, false) = true)\n      AND (p_is_unread = false OR COALESCE(i.is_read, true) = false)\n      AND (p_before IS NULL OR i.received_at < p_before)\n      AND (p_after IS NULL OR i.received_at > p_after)\n  ),\n  grouped AS (\n    SELECT\n      f.thread_id AS id,\n      COALESCE((array_agg(f.subject ORDER BY f.received_at DESC))[1], '') AS subject_normalized,\n      (array_agg(f.subject ORDER BY f.received_at DESC))[1] AS last_subject,\n      (array_agg(f.from_email ORDER BY f.received_at DESC))[1] AS last_from_email,\n      (array_agg(f.from_name ORDER BY f.received_at DESC))[1] AS last_from_name,\n      array_remove(array_agg(DISTINCT COALESCE(f.from_name, f.from_email)), NULL)::text[] AS participants,\n      COUNT(*)::integer AS message_count,\n      COUNT(*) FILTER (WHERE COALESCE(f.is_read, true) = false)::integer AS unread_count,\n      BOOL_OR(COALESCE(f.is_starred, false)) AS has_starred,\n      BOOL_OR(jsonb_array_length(COALESCE(f.attachments, '[]'::jsonb)) > 0) AS has_attachments,\n      MAX(f.received_at) AS last_received_at,\n      LEFT((array_agg(f.raw_text ORDER BY f.received_at DESC))[1], 200) AS preview,\n      (array_remove(array_agg(f.ai_category ORDER BY f.received_at DESC), NULL))[1] AS ai_category,\n      CASE\n        WHEN BOOL_OR(f.ai_priority IN ('alta', 'high')) THEN 'alta'\n        WHEN BOOL_OR(f.ai_priority IN ('media', 'medium')) THEN 'media'\n        WHEN BOOL_OR(f.ai_priority IN ('bassa', 'low')) THEN 'bassa'\n        ELSE (array_remove(array_agg(f.ai_priority ORDER BY f.received_at DESC), NULL))[1]\n      END AS ai_priority\n    FROM filtered f\n    GROUP BY f.thread_id\n  ),\n  counted AS (\n    SELECT g.*, COUNT(*) OVER ()::integer AS total_count\n    FROM grouped g\n  ),\n  ranked AS (\n    SELECT\n      c.*,\n      ROW_NUMBER() OVER (ORDER BY c.last_received_at DESC NULLS LAST) AS row_index\n    FROM counted c\n  )\n  SELECT\n    c.id,\n    c.subject_normalized,\n    c.last_subject,\n    c.last_from_email,\n    c.last_from_name,\n    c.participants,\n    c.message_count,\n    c.unread_count,\n    c.has_starred,\n    c.has_attachments,\n    c.last_received_at,\n    c.preview,\n    c.ai_category,\n    c.ai_priority,\n    c.total_count\n  FROM ranked c, params p\n  WHERE c.row_index > p.safe_offset\n    AND c.row_index <= (p.safe_offset + p.safe_limit)\n  ORDER BY c.last_received_at DESC NULLS LAST;\n",
+      "md5": "1e7c87ac726069594765b83f5b4ed2d6",
+      "definer": true,
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "email_list_threads(text,uuid,text,text,text,text,text,boolean,boolean,boolean,timestamp with time zone,timestamp with time zone,integer,integer)",
+      "proname": "commercial_rls_rpc_135384",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_135384(p_folder text DEFAULT 'inbox'::text, p_account_id uuid DEFAULT NULL::uuid, p_category text DEFAULT NULL::text, p_search_text text DEFAULT NULL::text, p_from text DEFAULT NULL::text, p_to text DEFAULT NULL::text, p_subject text DEFAULT NULL::text, p_has_attachment boolean DEFAULT false, p_has_star boolean DEFAULT false, p_is_unread boolean DEFAULT false, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_after timestamp with time zone DEFAULT NULL::timestamp with time zone, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)\n RETURNS TABLE(id uuid, subject_normalized text, last_subject text, last_from_email text, last_from_name text, participants text[], message_count integer, unread_count integer, has_starred boolean, has_attachments boolean, last_received_at timestamp with time zone, preview text, ai_category text, ai_priority text, total_count integer)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\n  WITH params AS (\n    SELECT\n      LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100) AS safe_limit,\n      GREATEST(COALESCE(p_offset, 0), 0) AS safe_offset,\n      NULLIF(BTRIM(p_search_text), '') AS search_text,\n      NULLIF(BTRIM(p_from), '') AS from_text,\n      NULLIF(BTRIM(p_to), '') AS to_text,\n      NULLIF(BTRIM(p_subject), '') AS subject_text\n  ),\n  filtered AS (\n    SELECT i.*\n    FROM public.email_inbox i, params p\n    WHERE i.user_id = auth.uid()\n      AND i.thread_id IS NOT NULL\n      AND (p_account_id IS NULL OR i.oauth_connection_id = p_account_id)\n      AND (\n        CASE COALESCE(p_folder, 'inbox')\n          WHEN 'inbox' THEN i.mailbox_folder = 'inbox'\n            AND COALESCE(i.is_archived, false) = false\n            AND COALESCE(i.is_trashed, false) = false\n            AND COALESCE(i.status, 'new') <> 'spam'\n          WHEN 'sent' THEN i.mailbox_folder = 'sent'\n          WHEN 'starred' THEN COALESCE(i.is_starred, false) = true\n            AND COALESCE(i.is_trashed, false) = false\n          WHEN 'spam' THEN i.mailbox_folder = 'spam' OR i.status = 'spam'\n          WHEN 'trash' THEN COALESCE(i.is_trashed, false) = true OR i.mailbox_folder = 'trash'\n          WHEN 'archive' THEN (COALESCE(i.is_archived, false) = true OR i.mailbox_folder = 'archive')\n            AND COALESCE(i.is_trashed, false) = false\n          ELSE true\n        END\n      )\n      AND (\n        p_category IS NULL\n        OR (p_category = 'priority' AND i.ai_priority IN ('alta', 'high'))\n        OR (p_category = 'lead' AND i.ai_category IN ('lead', 'lead_new', 'lead_followup'))\n        OR (p_category = 'quote' AND i.ai_category IN ('quote_request', 'preventivo', 'richiesta_preventivo'))\n        OR (p_category = 'customer' AND i.ai_category IN ('cliente_esistente', 'customer'))\n        OR (p_category = 'supplier' AND i.ai_category IN ('fornitore', 'supplier', 'ddt'))\n        OR (p_category = 'invoice' AND i.ai_category IN ('fattura', 'invoice'))\n        OR (p_category = 'admin' AND i.ai_category IN ('pratica_amministrativa', 'admin', 'documento_amministrativo'))\n        OR (p_category = 'support' AND i.ai_category IN ('support', 'assistenza', 'ticket'))\n        OR (p_category = 'spam' AND i.ai_category = 'spam')\n        OR (p_category = 'other' AND i.ai_category IN ('altro', 'other'))\n      )\n      AND (p.from_text IS NULL OR i.from_email ILIKE '%' || p.from_text || '%' OR i.from_name ILIKE '%' || p.from_text || '%')\n      AND (p.to_text IS NULL OR i.to_email ILIKE '%' || p.to_text || '%' OR array_to_string(COALESCE(i.cc_emails, '{}'::text[]), ' ') ILIKE '%' || p.to_text || '%')\n      AND (p.subject_text IS NULL OR i.subject ILIKE '%' || p.subject_text || '%')\n      AND (\n        p.search_text IS NULL\n        OR i.subject ILIKE '%' || p.search_text || '%'\n        OR i.from_email ILIKE '%' || p.search_text || '%'\n        OR i.from_name ILIKE '%' || p.search_text || '%'\n        OR i.raw_text ILIKE '%' || p.search_text || '%'\n      )\n      AND (p_has_attachment = false OR jsonb_array_length(COALESCE(i.attachments, '[]'::jsonb)) > 0)\n      AND (p_has_star = false OR COALESCE(i.is_starred, false) = true)\n      AND (p_is_unread = false OR COALESCE(i.is_read, true) = false)\n      AND (p_before IS NULL OR i.received_at < p_before)\n      AND (p_after IS NULL OR i.received_at > p_after)\n  ),\n  grouped AS (\n    SELECT\n      f.thread_id AS id,\n      COALESCE((array_agg(f.subject ORDER BY f.received_at DESC))[1], '') AS subject_normalized,\n      (array_agg(f.subject ORDER BY f.received_at DESC))[1] AS last_subject,\n      (array_agg(f.from_email ORDER BY f.received_at DESC))[1] AS last_from_email,\n      (array_agg(f.from_name ORDER BY f.received_at DESC))[1] AS last_from_name,\n      array_remove(array_agg(DISTINCT COALESCE(f.from_name, f.from_email)), NULL)::text[] AS participants,\n      COUNT(*)::integer AS message_count,\n      COUNT(*) FILTER (WHERE COALESCE(f.is_read, true) = false)::integer AS unread_count,\n      BOOL_OR(COALESCE(f.is_starred, false)) AS has_starred,\n      BOOL_OR(jsonb_array_length(COALESCE(f.attachments, '[]'::jsonb)) > 0) AS has_attachments,\n      MAX(f.received_at) AS last_received_at,\n      LEFT((array_agg(f.raw_text ORDER BY f.received_at DESC))[1], 200) AS preview,\n      (array_remove(array_agg(f.ai_category ORDER BY f.received_at DESC), NULL))[1] AS ai_category,\n      CASE\n        WHEN BOOL_OR(f.ai_priority IN ('alta', 'high')) THEN 'alta'\n        WHEN BOOL_OR(f.ai_priority IN ('media', 'medium')) THEN 'media'\n        WHEN BOOL_OR(f.ai_priority IN ('bassa', 'low')) THEN 'bassa'\n        ELSE (array_remove(array_agg(f.ai_priority ORDER BY f.received_at DESC), NULL))[1]\n      END AS ai_priority\n    FROM filtered f\n    GROUP BY f.thread_id\n  ),\n  counted AS (\n    SELECT g.*, COUNT(*) OVER ()::integer AS total_count\n    FROM grouped g\n  ),\n  ranked AS (\n    SELECT\n      c.*,\n      ROW_NUMBER() OVER (ORDER BY c.last_received_at DESC NULLS LAST) AS row_index\n    FROM counted c\n  )\n  SELECT\n    c.id,\n    c.subject_normalized,\n    c.last_subject,\n    c.last_from_email,\n    c.last_from_name,\n    c.participants,\n    c.message_count,\n    c.unread_count,\n    c.has_starred,\n    c.has_attachments,\n    c.last_received_at,\n    c.preview,\n    c.ai_category,\n    c.ai_priority,\n    c.total_count\n  FROM ranked c, params p\n  WHERE c.row_index > p.safe_offset\n    AND c.row_index <= (p.safe_offset + p.safe_limit)\n  ORDER BY c.last_received_at DESC NULLS LAST;\n$function$\n",
+      "prosrc": "\n  WITH params AS (\n    SELECT\n      LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100) AS safe_limit,\n      GREATEST(COALESCE(p_offset, 0), 0) AS safe_offset,\n      NULLIF(BTRIM(p_search_text), '') AS search_text,\n      NULLIF(BTRIM(p_from), '') AS from_text,\n      NULLIF(BTRIM(p_to), '') AS to_text,\n      NULLIF(BTRIM(p_subject), '') AS subject_text\n  ),\n  filtered AS (\n    SELECT i.*\n    FROM public.email_inbox i, params p\n    WHERE i.user_id = auth.uid()\n      AND i.thread_id IS NOT NULL\n      AND (p_account_id IS NULL OR i.oauth_connection_id = p_account_id)\n      AND (\n        CASE COALESCE(p_folder, 'inbox')\n          WHEN 'inbox' THEN i.mailbox_folder = 'inbox'\n            AND COALESCE(i.is_archived, false) = false\n            AND COALESCE(i.is_trashed, false) = false\n            AND COALESCE(i.status, 'new') <> 'spam'\n          WHEN 'sent' THEN i.mailbox_folder = 'sent'\n          WHEN 'starred' THEN COALESCE(i.is_starred, false) = true\n            AND COALESCE(i.is_trashed, false) = false\n          WHEN 'spam' THEN i.mailbox_folder = 'spam' OR i.status = 'spam'\n          WHEN 'trash' THEN COALESCE(i.is_trashed, false) = true OR i.mailbox_folder = 'trash'\n          WHEN 'archive' THEN (COALESCE(i.is_archived, false) = true OR i.mailbox_folder = 'archive')\n            AND COALESCE(i.is_trashed, false) = false\n          ELSE true\n        END\n      )\n      AND (\n        p_category IS NULL\n        OR (p_category = 'priority' AND i.ai_priority IN ('alta', 'high'))\n        OR (p_category = 'lead' AND i.ai_category IN ('lead', 'lead_new', 'lead_followup'))\n        OR (p_category = 'quote' AND i.ai_category IN ('quote_request', 'preventivo', 'richiesta_preventivo'))\n        OR (p_category = 'customer' AND i.ai_category IN ('cliente_esistente', 'customer'))\n        OR (p_category = 'supplier' AND i.ai_category IN ('fornitore', 'supplier', 'ddt'))\n        OR (p_category = 'invoice' AND i.ai_category IN ('fattura', 'invoice'))\n        OR (p_category = 'admin' AND i.ai_category IN ('pratica_amministrativa', 'admin', 'documento_amministrativo'))\n        OR (p_category = 'support' AND i.ai_category IN ('support', 'assistenza', 'ticket'))\n        OR (p_category = 'spam' AND i.ai_category = 'spam')\n        OR (p_category = 'other' AND i.ai_category IN ('altro', 'other'))\n      )\n      AND (p.from_text IS NULL OR i.from_email ILIKE '%' || p.from_text || '%' OR i.from_name ILIKE '%' || p.from_text || '%')\n      AND (p.to_text IS NULL OR i.to_email ILIKE '%' || p.to_text || '%' OR array_to_string(COALESCE(i.cc_emails, '{}'::text[]), ' ') ILIKE '%' || p.to_text || '%')\n      AND (p.subject_text IS NULL OR i.subject ILIKE '%' || p.subject_text || '%')\n      AND (\n        p.search_text IS NULL\n        OR i.subject ILIKE '%' || p.search_text || '%'\n        OR i.from_email ILIKE '%' || p.search_text || '%'\n        OR i.from_name ILIKE '%' || p.search_text || '%'\n        OR i.raw_text ILIKE '%' || p.search_text || '%'\n      )\n      AND (p_has_attachment = false OR jsonb_array_length(COALESCE(i.attachments, '[]'::jsonb)) > 0)\n      AND (p_has_star = false OR COALESCE(i.is_starred, false) = true)\n      AND (p_is_unread = false OR COALESCE(i.is_read, true) = false)\n      AND (p_before IS NULL OR i.received_at < p_before)\n      AND (p_after IS NULL OR i.received_at > p_after)\n  ),\n  grouped AS (\n    SELECT\n      f.thread_id AS id,\n      COALESCE((array_agg(f.subject ORDER BY f.received_at DESC))[1], '') AS subject_normalized,\n      (array_agg(f.subject ORDER BY f.received_at DESC))[1] AS last_subject,\n      (array_agg(f.from_email ORDER BY f.received_at DESC))[1] AS last_from_email,\n      (array_agg(f.from_name ORDER BY f.received_at DESC))[1] AS last_from_name,\n      array_remove(array_agg(DISTINCT COALESCE(f.from_name, f.from_email)), NULL)::text[] AS participants,\n      COUNT(*)::integer AS message_count,\n      COUNT(*) FILTER (WHERE COALESCE(f.is_read, true) = false)::integer AS unread_count,\n      BOOL_OR(COALESCE(f.is_starred, false)) AS has_starred,\n      BOOL_OR(jsonb_array_length(COALESCE(f.attachments, '[]'::jsonb)) > 0) AS has_attachments,\n      MAX(f.received_at) AS last_received_at,\n      LEFT((array_agg(f.raw_text ORDER BY f.received_at DESC))[1], 200) AS preview,\n      (array_remove(array_agg(f.ai_category ORDER BY f.received_at DESC), NULL))[1] AS ai_category,\n      CASE\n        WHEN BOOL_OR(f.ai_priority IN ('alta', 'high')) THEN 'alta'\n        WHEN BOOL_OR(f.ai_priority IN ('media', 'medium')) THEN 'media'\n        WHEN BOOL_OR(f.ai_priority IN ('bassa', 'low')) THEN 'bassa'\n        ELSE (array_remove(array_agg(f.ai_priority ORDER BY f.received_at DESC), NULL))[1]\n      END AS ai_priority\n    FROM filtered f\n    GROUP BY f.thread_id\n  ),\n  counted AS (\n    SELECT g.*, COUNT(*) OVER ()::integer AS total_count\n    FROM grouped g\n  ),\n  ranked AS (\n    SELECT\n      c.*,\n      ROW_NUMBER() OVER (ORDER BY c.last_received_at DESC NULLS LAST) AS row_index\n    FROM counted c\n  )\n  SELECT\n    c.id,\n    c.subject_normalized,\n    c.last_subject,\n    c.last_from_email,\n    c.last_from_name,\n    c.participants,\n    c.message_count,\n    c.unread_count,\n    c.has_starred,\n    c.has_attachments,\n    c.last_received_at,\n    c.preview,\n    c.ai_category,\n    c.ai_priority,\n    c.total_count\n  FROM ranked c, params p\n  WHERE c.row_index > p.safe_offset\n    AND c.row_index <= (p.safe_offset + p.safe_limit)\n  ORDER BY c.last_received_at DESC NULLS LAST;\n",
+      "md5": "1e7c87ac726069594765b83f5b4ed2d6",
+      "definer": false,
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "signature": "email_mark_thread_read(uuid)",
+      "proname": "commercial_rls_rpc_115217",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_115217(p_thread_id uuid)\n RETURNS integer\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  v_count INT;\nBEGIN\n  UPDATE public.email_inbox\n  SET is_read = true\n  WHERE thread_id = p_thread_id\n    AND user_id = auth.uid()\n    AND is_read = false;\n  GET DIAGNOSTICS v_count = ROW_COUNT;\n\n  UPDATE public.email_threads\n  SET unread_count = 0\n  WHERE id = p_thread_id AND user_id = auth.uid();\n\n  RETURN v_count;\nEND;\n$function$\n",
+      "prosrc": "\nDECLARE\n  v_count INT;\nBEGIN\n  UPDATE public.email_inbox\n  SET is_read = true\n  WHERE thread_id = p_thread_id\n    AND user_id = auth.uid()\n    AND is_read = false;\n  GET DIAGNOSTICS v_count = ROW_COUNT;\n\n  UPDATE public.email_threads\n  SET unread_count = 0\n  WHERE id = p_thread_id AND user_id = auth.uid();\n\n  RETURN v_count;\nEND;\n",
+      "md5": "4e5f10341872a7893c0ba9480edc8b0d",
+      "definer": false,
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "signature": "email_mark_thread_read(uuid)",
+      "proname": "commercial_raw_rpc_115217",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_115217(p_thread_id uuid)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  v_count INT;\nBEGIN\n  UPDATE public.email_inbox\n  SET is_read = true\n  WHERE thread_id = p_thread_id\n    AND user_id = auth.uid()\n    AND is_read = false;\n  GET DIAGNOSTICS v_count = ROW_COUNT;\n\n  UPDATE public.email_threads\n  SET unread_count = 0\n  WHERE id = p_thread_id AND user_id = auth.uid();\n\n  RETURN v_count;\nEND;\n$function$\n",
+      "prosrc": "\nDECLARE\n  v_count INT;\nBEGIN\n  UPDATE public.email_inbox\n  SET is_read = true\n  WHERE thread_id = p_thread_id\n    AND user_id = auth.uid()\n    AND is_read = false;\n  GET DIAGNOSTICS v_count = ROW_COUNT;\n\n  UPDATE public.email_threads\n  SET unread_count = 0\n  WHERE id = p_thread_id AND user_id = auth.uid();\n\n  RETURN v_count;\nEND;\n",
+      "md5": "4e5f10341872a7893c0ba9480edc8b0d",
+      "definer": true,
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "email_inbox_toggle_flag(uuid,text,boolean)",
+      "proname": "commercial_raw_rpc_115219",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_115219(p_email_id uuid, p_flag text, p_value boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  v_thread_id UUID;\n  v_was_unread BOOLEAN;\nBEGIN\n  IF p_flag NOT IN ('read', 'starred', 'archived', 'trashed') THEN\n    RAISE EXCEPTION 'Flag non valido' USING ERRCODE = '22023';\n  END IF;\n\n  -- Verifica ownership\n  SELECT thread_id, NOT is_read INTO v_thread_id, v_was_unread\n  FROM public.email_inbox\n  WHERE id = p_email_id AND user_id = auth.uid();\n\n  IF v_thread_id IS NULL AND NOT FOUND THEN\n    RETURN false;\n  END IF;\n\n  -- Update flag\n  IF p_flag = 'read' THEN\n    UPDATE public.email_inbox SET is_read = p_value WHERE id = p_email_id;\n    -- Aggiorna unread_count thread\n    IF v_thread_id IS NOT NULL AND v_was_unread <> NOT p_value THEN\n      UPDATE public.email_threads\n      SET unread_count = GREATEST(0, unread_count + (CASE WHEN p_value THEN -1 ELSE 1 END))\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'starred' THEN\n    UPDATE public.email_inbox SET is_starred = p_value WHERE id = p_email_id;\n    IF v_thread_id IS NOT NULL THEN\n      UPDATE public.email_threads\n      SET has_starred = (\n        SELECT bool_or(is_starred) FROM public.email_inbox WHERE thread_id = v_thread_id\n      )\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'archived' THEN\n    UPDATE public.email_inbox SET is_archived = p_value WHERE id = p_email_id;\n  ELSIF p_flag = 'trashed' THEN\n    UPDATE public.email_inbox SET is_trashed = p_value WHERE id = p_email_id;\n  END IF;\n\n  RETURN true;\nEND;\n$function$\n",
+      "prosrc": "\nDECLARE\n  v_thread_id UUID;\n  v_was_unread BOOLEAN;\nBEGIN\n  IF p_flag NOT IN ('read', 'starred', 'archived', 'trashed') THEN\n    RAISE EXCEPTION 'Flag non valido' USING ERRCODE = '22023';\n  END IF;\n\n  -- Verifica ownership\n  SELECT thread_id, NOT is_read INTO v_thread_id, v_was_unread\n  FROM public.email_inbox\n  WHERE id = p_email_id AND user_id = auth.uid();\n\n  IF v_thread_id IS NULL AND NOT FOUND THEN\n    RETURN false;\n  END IF;\n\n  -- Update flag\n  IF p_flag = 'read' THEN\n    UPDATE public.email_inbox SET is_read = p_value WHERE id = p_email_id;\n    -- Aggiorna unread_count thread\n    IF v_thread_id IS NOT NULL AND v_was_unread <> NOT p_value THEN\n      UPDATE public.email_threads\n      SET unread_count = GREATEST(0, unread_count + (CASE WHEN p_value THEN -1 ELSE 1 END))\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'starred' THEN\n    UPDATE public.email_inbox SET is_starred = p_value WHERE id = p_email_id;\n    IF v_thread_id IS NOT NULL THEN\n      UPDATE public.email_threads\n      SET has_starred = (\n        SELECT bool_or(is_starred) FROM public.email_inbox WHERE thread_id = v_thread_id\n      )\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'archived' THEN\n    UPDATE public.email_inbox SET is_archived = p_value WHERE id = p_email_id;\n  ELSIF p_flag = 'trashed' THEN\n    UPDATE public.email_inbox SET is_trashed = p_value WHERE id = p_email_id;\n  END IF;\n\n  RETURN true;\nEND;\n",
+      "md5": "d561d686454a1e535802be278437c562",
+      "definer": true,
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "email_inbox_toggle_flag(uuid,text,boolean)",
+      "proname": "commercial_rls_rpc_115219",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_115219(p_email_id uuid, p_flag text, p_value boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  v_thread_id UUID;\n  v_was_unread BOOLEAN;\nBEGIN\n  IF p_flag NOT IN ('read', 'starred', 'archived', 'trashed') THEN\n    RAISE EXCEPTION 'Flag non valido' USING ERRCODE = '22023';\n  END IF;\n\n  -- Verifica ownership\n  SELECT thread_id, NOT is_read INTO v_thread_id, v_was_unread\n  FROM public.email_inbox\n  WHERE id = p_email_id AND user_id = auth.uid();\n\n  IF v_thread_id IS NULL AND NOT FOUND THEN\n    RETURN false;\n  END IF;\n\n  -- Update flag\n  IF p_flag = 'read' THEN\n    UPDATE public.email_inbox SET is_read = p_value WHERE id = p_email_id;\n    -- Aggiorna unread_count thread\n    IF v_thread_id IS NOT NULL AND v_was_unread <> NOT p_value THEN\n      UPDATE public.email_threads\n      SET unread_count = GREATEST(0, unread_count + (CASE WHEN p_value THEN -1 ELSE 1 END))\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'starred' THEN\n    UPDATE public.email_inbox SET is_starred = p_value WHERE id = p_email_id;\n    IF v_thread_id IS NOT NULL THEN\n      UPDATE public.email_threads\n      SET has_starred = (\n        SELECT bool_or(is_starred) FROM public.email_inbox WHERE thread_id = v_thread_id\n      )\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'archived' THEN\n    UPDATE public.email_inbox SET is_archived = p_value WHERE id = p_email_id;\n  ELSIF p_flag = 'trashed' THEN\n    UPDATE public.email_inbox SET is_trashed = p_value WHERE id = p_email_id;\n  END IF;\n\n  RETURN true;\nEND;\n$function$\n",
+      "prosrc": "\nDECLARE\n  v_thread_id UUID;\n  v_was_unread BOOLEAN;\nBEGIN\n  IF p_flag NOT IN ('read', 'starred', 'archived', 'trashed') THEN\n    RAISE EXCEPTION 'Flag non valido' USING ERRCODE = '22023';\n  END IF;\n\n  -- Verifica ownership\n  SELECT thread_id, NOT is_read INTO v_thread_id, v_was_unread\n  FROM public.email_inbox\n  WHERE id = p_email_id AND user_id = auth.uid();\n\n  IF v_thread_id IS NULL AND NOT FOUND THEN\n    RETURN false;\n  END IF;\n\n  -- Update flag\n  IF p_flag = 'read' THEN\n    UPDATE public.email_inbox SET is_read = p_value WHERE id = p_email_id;\n    -- Aggiorna unread_count thread\n    IF v_thread_id IS NOT NULL AND v_was_unread <> NOT p_value THEN\n      UPDATE public.email_threads\n      SET unread_count = GREATEST(0, unread_count + (CASE WHEN p_value THEN -1 ELSE 1 END))\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'starred' THEN\n    UPDATE public.email_inbox SET is_starred = p_value WHERE id = p_email_id;\n    IF v_thread_id IS NOT NULL THEN\n      UPDATE public.email_threads\n      SET has_starred = (\n        SELECT bool_or(is_starred) FROM public.email_inbox WHERE thread_id = v_thread_id\n      )\n      WHERE id = v_thread_id;\n    END IF;\n  ELSIF p_flag = 'archived' THEN\n    UPDATE public.email_inbox SET is_archived = p_value WHERE id = p_email_id;\n  ELSIF p_flag = 'trashed' THEN\n    UPDATE public.email_inbox SET is_trashed = p_value WHERE id = p_email_id;\n  END IF;\n\n  RETURN true;\nEND;\n",
+      "md5": "d561d686454a1e535802be278437c562",
+      "definer": false,
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    }
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "message_id",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "from_email",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "from_name",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "to_email",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "subject",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "received_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "raw_text",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "raw_html",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "attachments",
+      "type": "jsonb",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_category",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_priority",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_summary",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_extracted",
+      "type": "jsonb",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_suggested_action",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_action_proposal_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_processed_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_error",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "matched_contact_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "matched_order_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "user_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "thread_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "folder_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "in_reply_to",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "references_ids",
+      "type": "ARRAY",
+      "table": "email_inbox"
+    },
+    {
+      "name": "is_read",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "is_starred",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "is_archived",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "is_trashed",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "oauth_connection_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "provider_message_id",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "provider_thread_id",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "mailbox_folder",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "cc_emails",
+      "type": "ARRAY",
+      "table": "email_inbox"
+    },
+    {
+      "name": "bcc_emails",
+      "type": "ARRAY",
+      "table": "email_inbox"
+    },
+    {
+      "name": "categoria",
+      "type": "USER-DEFINED",
+      "table": "email_inbox"
+    },
+    {
+      "name": "entita_tipo",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "entita_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "confidenza",
+      "type": "numeric",
+      "table": "email_inbox"
+    },
+    {
+      "name": "classificato_da",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "da_rivedere",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "headers",
+      "type": "jsonb",
+      "table": "email_inbox"
+    },
+    {
+      "name": "classificato_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "embedding",
+      "type": "USER-DEFINED",
+      "table": "email_inbox"
+    },
+    {
+      "name": "embedding_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "is_personale",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "rischio_livello",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "rischio_segnali",
+      "type": "jsonb",
+      "table": "email_inbox"
+    },
+    {
+      "name": "is_pec",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "pec_tipo",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "pec_messaggio_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "pec_stato",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "conservazione_legale",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "rfq_supplier_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "regola_applicata_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "regola_priorita",
+      "type": "text",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_triage_attempts",
+      "type": "integer",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_triage_claimed_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "ai_triage_retry_at",
+      "type": "timestamp with time zone",
+      "table": "email_inbox"
+    },
+    {
+      "name": "purchase_order_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "email_inbox"
+    },
+    {
+      "name": "commercial_source_queue_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "commercial_source_outbox_id",
+      "type": "uuid",
+      "table": "email_inbox"
+    },
+    {
+      "name": "id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "user_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "oauth_connection_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "thread_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "in_reply_to_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "to_emails",
+      "type": "ARRAY",
+      "table": "email_outbox"
+    },
+    {
+      "name": "cc_emails",
+      "type": "ARRAY",
+      "table": "email_outbox"
+    },
+    {
+      "name": "bcc_emails",
+      "type": "ARRAY",
+      "table": "email_outbox"
+    },
+    {
+      "name": "reply_to",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "subject",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "body_html",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "body_text",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "attachments",
+      "type": "jsonb",
+      "table": "email_outbox"
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "scheduled_for",
+      "type": "timestamp with time zone",
+      "table": "email_outbox"
+    },
+    {
+      "name": "sent_at",
+      "type": "timestamp with time zone",
+      "table": "email_outbox"
+    },
+    {
+      "name": "attempts",
+      "type": "integer",
+      "table": "email_outbox"
+    },
+    {
+      "name": "max_attempts",
+      "type": "integer",
+      "table": "email_outbox"
+    },
+    {
+      "name": "last_error",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "provider_message_id",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "provider_response",
+      "type": "jsonb",
+      "table": "email_outbox"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "email_outbox"
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "email_outbox"
+    },
+    {
+      "name": "from_name",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "origine",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "procurement_context",
+      "type": "jsonb",
+      "table": "email_outbox"
+    },
+    {
+      "name": "rfc_message_id",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_source_queue_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_source_outbox_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_manual_actor_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_email_opportunity_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_email_calendar_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_render_fence",
+      "type": "jsonb",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_rendered_actor_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_rendered_revision",
+      "type": "bigint",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_queue_dedup",
+      "type": "boolean",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_delivery_unknown",
+      "type": "boolean",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_delivery_channel",
+      "type": "text",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_platform_message",
+      "type": "jsonb",
+      "table": "email_outbox"
+    },
+    {
+      "name": "commercial_email_attempt_id",
+      "type": "uuid",
+      "table": "email_outbox"
+    },
+    {
+      "name": "interlocutore_context",
+      "type": "jsonb",
+      "table": "email_outbox"
+    },
+    {
+      "name": "id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "user_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "subject_normalized",
+      "type": "text",
+      "table": "email_threads"
+    },
+    {
+      "name": "participants",
+      "type": "ARRAY",
+      "table": "email_threads"
+    },
+    {
+      "name": "message_count",
+      "type": "integer",
+      "table": "email_threads"
+    },
+    {
+      "name": "unread_count",
+      "type": "integer",
+      "table": "email_threads"
+    },
+    {
+      "name": "has_starred",
+      "type": "boolean",
+      "table": "email_threads"
+    },
+    {
+      "name": "has_attachments",
+      "type": "boolean",
+      "table": "email_threads"
+    },
+    {
+      "name": "first_received_at",
+      "type": "timestamp with time zone",
+      "table": "email_threads"
+    },
+    {
+      "name": "last_received_at",
+      "type": "timestamp with time zone",
+      "table": "email_threads"
+    },
+    {
+      "name": "preview",
+      "type": "text",
+      "table": "email_threads"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "email_threads"
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "email_threads"
+    },
+    {
+      "name": "thread_key",
+      "type": "text",
+      "table": "email_threads"
+    },
+    {
+      "name": "oggetto_canonico",
+      "type": "text",
+      "table": "email_threads"
+    },
+    {
+      "name": "entita_tipo",
+      "type": "text",
+      "table": "email_threads"
+    },
+    {
+      "name": "entita_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "commercial_source_queue_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "commercial_source_outbox_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "email_threads"
+    },
+    {
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "email_threads"
+    }
+  ]
+}

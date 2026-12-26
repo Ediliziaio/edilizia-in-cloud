@@ -26,6 +26,7 @@ import { useDiscountRules } from "@/hooks/useDiscountRules";
 import { ScontoRapido } from "@/components/preventivi/ScontoRapido";
 import { evaluateDiscountRules, classifyDiscount } from "@/lib/serramenti/discountRules";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useApprovaScontiAuthorization } from "@/hooks/useApprovaScontiAuthorization";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -60,7 +61,10 @@ function toPct(raw: string): number {
 export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoLavoro, conScontoRapido = false, ivaPct }: Props) {
   const t = useT();
   const { data: regole = [] } = useDiscountRules();
-  const { canApproveDiscounts } = usePermissions();
+  const { canApproveDiscounts: approvaNativo } = usePermissions();
+  // I «nega» dell'Approvazione sconti: oltre soglia (.1) e nei limiti (.2).
+  const sconti = useApprovaScontiAuthorization();
+  const canApproveDiscounts = approvaNativo && sconti.approva;
 
   const esito = evaluateDiscountRules(regole, {
     importo: imponibileLordo,
@@ -81,6 +85,7 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
   const daApprovare = verdetto === "approve" && !canApproveDiscounts;
 
   const scrivi = (raw: string) => {
+    if (!sconti.imposta) return;
     setTesto(raw);
     const v = toPct(raw);
     if (classifyDiscount(v, esito) === "blocked" && !canApproveDiscounts) {
@@ -120,6 +125,7 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
           inputMode="decimal"
           value={mostrato}
           onChange={(e) => scrivi(e.target.value)}
+          disabled={!sconti.imposta}
           onBlur={() => setTesto(null)}
           aria-invalid={bloccato}
           className={`h-9 pr-7 text-sm tabular-nums ${bloccato ? "border-destructive focus-visible:ring-destructive" : ""}`}
@@ -131,7 +137,7 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
 
       {canApproveDiscounts && <p className="text-xs text-muted-foreground">{t("Puoi superare questa soglia perché hai il permesso di approvare gli sconti.")}</p>}
 
-      {conScontoRapido && (
+      {conScontoRapido && sconti.imposta && (
         <ScontoRapido
           className="pt-1"
           valorePct={valoreBozza}

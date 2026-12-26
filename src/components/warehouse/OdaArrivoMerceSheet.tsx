@@ -44,7 +44,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { abbinaArticoliArrivo, proponiQuantitaEstratte } from "@/lib/orders/proposteArrivoOda";
 import { preparaRichiestaRicezione, completaRichiestaRicezione, leggiRichiestaRicezione } from "@/lib/orders/richiestaRicezioneOda";
-import { usePermissions } from "@/hooks/usePermissions";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { useAuth } from "@/contexts/AuthContext";
 import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
 import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
@@ -101,7 +101,7 @@ export function OdaArrivoMerceSheet({
   mostraDocumento?: boolean;
 }) {
   const t = useT();
-  const permissions = usePermissions();
+  const magazzino = useMagazzinoAuthorization();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   // «subito»: la bolla è l'unica strada, quindi si parte da lì e chiuderla chiude la finestra.
@@ -320,7 +320,7 @@ export function OdaArrivoMerceSheet({
   const registra = useMutation({
     mutationFn: async () => {
       if (richiestaPendente || sessionStorage.getItem(chiaveRichiesta)) throw new Error(t("Verifica prima la ricezione precedente."));
-      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error(t("Non hai il permesso di registrare carichi in magazzino."));
+      if (!user?.id || !magazzino.carico) throw new Error(t("Non hai il permesso di registrare carichi in magazzino."));
       if (!magazzinoId) throw new Error(t("Seleziona il magazzino di destinazione"));
       if (daRicevere.some((r) => {
         const n = arrivati(r.id);
@@ -402,7 +402,7 @@ export function OdaArrivoMerceSheet({
 
   const riprendi = useMutation({
     mutationFn: async () => {
-      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
+      if (!user?.id || !magazzino.carico) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
       const richiesta = leggiRichiestaRicezione(sessionStorage, chiaveRichiesta);
       if (!richiesta) throw new Error("Nessuna richiesta precedente da verificare.");
       const precedente = JSON.parse(richiesta.contenuto) as { companyId: string; odaId: string; warehouseId: string; scans: unknown[]; data: string; note: string | null };
@@ -430,7 +430,7 @@ export function OdaArrivoMerceSheet({
     : daRicevere.length > 0
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
-  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza bolla") : t("Conferma ricezione senza bolla")}</Button>;
+  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !magazzino.carico} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza bolla") : t("Conferma ricezione senza bolla")}</Button>;
   const apriBolla = !onOpenDdt ? null : popup ? () => setModalitaDdt("scelta") : onOpenDdt;
   const azioneBolla = apriBolla
     ? <Button className="w-full min-h-11" onClick={apriBolla}>{t("Registra la bolla")}</Button>
@@ -440,7 +440,7 @@ export function OdaArrivoMerceSheet({
   const azione = inLettura || daRicevere.length === 0 ? null : soloBolla ? azioneBolla : azioneRegistra;
   const corpo = (
     <>
-        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-orange-200 bg-card p-3 text-sm"><p>{t("Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.")}</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>{t("Verifica la ricezione precedente")}</Button></div>}
+        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-orange-200 bg-card p-3 text-sm"><p>{t("Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.")}</p><Button type="button" variant="outline" disabled={riprendi.isPending || !magazzino.carico} onClick={() => riprendi.mutate()}>{t("Verifica la ricezione precedente")}</Button></div>}
         {elencoSuMisura.isError && (
           <p role="alert" className="mt-3 rounded-lg border border-orange-200 bg-card p-3 text-sm">
             {t("Non riesco a leggere quali posizioni sono su misura: quelle si spuntano una per una, non da qui.")}{" "}
@@ -649,7 +649,7 @@ export function OdaArrivoMerceSheet({
 
           </div>
         )}
-        {mostraDocumento && <CollegaRicezioneDdt key={`${companyId}:${odaId}:${user?.id ?? ""}`} odaId={odaId} companyId={companyId} userId={user?.id} abilitato={permissions.canEditWarehouse && !permissions.solaLettura} />}
+        {mostraDocumento && <CollegaRicezioneDdt key={`${companyId}:${odaId}:${user?.id ?? ""}`} odaId={odaId} companyId={companyId} userId={user?.id} abilitato={magazzino.carico} />}
     </>
   );
 

@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ExternalLink, LayoutPanelTop } from "lucide-react";
@@ -29,7 +30,8 @@ export function CollegamentiComputoNativo({ companyId, draftId }: { companyId: s
     },
   });
   const id = quote.data?.id;
-  const vedePiante = permessi.canViewRenderAi && accessiCollegamenti(permessi).preventivo;
+  const { spenta } = useSezioniSpente();
+  const vedePiante = !spenta("planimetrie") && permessi.canViewRenderAi && accessiCollegamenti(permessi).preventivo;
   // La stessa lettura dell'elenco: aprendolo non si ricarica.
   const piante = useQuery({
     queryKey: ["planimetrie", "associate", companyId, "preventivo", id, 0],

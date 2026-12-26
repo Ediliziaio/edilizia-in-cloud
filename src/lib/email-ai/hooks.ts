@@ -1,3 +1,10 @@
+import {useEmailCleanupAccess} from "@/hooks/useEmailCleanupAccess";
+import {emailCleanupOverview,emailCleanupCommand} from "./cleanupAuthorization";
+import {useEmailRulesAccess} from "@/hooks/useEmailRulesAccess";
+import {listEmailSequences,commandEmailSequence,emailLearning} from "./sequenceAuthorization";
+import {useEmailConfirmationAccess} from "@/hooks/useEmailConfirmationAccess";
+import {listEmailConfirmations,setEmailConfirmationStatus,commitEmailConfirmation,discardEmailConfirmations,countEmailConfirmations} from "./confirmationAuthorization";
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * MP-EMAIL-AI-01 — Hooks React per chiamare le edge function della cascata.
  *
@@ -52,8 +59,10 @@ export interface DraftResponse {
 }
 
 export function useGenerateAiDraft() {
+  const canAct = useNativeEmailAction("email_operativa.11");
   return useMutation({
     mutationFn: async (email_id: string): Promise<DraftResponse> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -88,9 +97,11 @@ export interface ReclassifyInput {
 }
 
 export function useReclassifyEmail() {
+  const canAct = useNativeEmailAction("email_operativa.11");
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: ReclassifyInput) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { error } = await (supabase.rpc as any)("reclassify_email_manuale", {
         p_email_id: input.email_id,
         p_categoria: input.categoria,
@@ -133,9 +144,11 @@ export interface RegistraCorrezioneInput {
  * Effetto: la quota gestita da L1 sale nel tempo → costo medio scende.
  */
 export function useRegistraCorrezione() {
+  const canAct = useNativeEmailAction("email_operativa.11");
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: RegistraCorrezioneInput) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data, error } = await (supabase.rpc as any)("registra_correzione_email", {
         p_email_id: input.email_id,
         p_evento: input.evento,
@@ -180,9 +193,12 @@ export interface LearningDashboard {
 }
 
 export function useEmailLearningDashboard(days = 30) {
+  const access=useEmailRulesAccess();
   return useQuery({
-    queryKey: ["email-learning-dashboard", days],
+    queryKey: ["email-learning-dashboard", days, access.key],
+    enabled: access.allowed,
     queryFn: async (): Promise<LearningDashboard> => {
+      if(access.positive)return await emailLearning(access.company,days) as unknown as LearningDashboard;
       const { data, error } = await (supabase.rpc as any)("email_learning_dashboard", { p_days: days });
       if (error) throw error;
       return (data ?? {}) as LearningDashboard;
@@ -242,10 +258,11 @@ export interface EmailRegola {
 }
 
 export function useEmailRegole() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-regole", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-regole", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<EmailRegola[]> => {
       const { data, error } = await (supabase as any)
         .from("email_regole")
@@ -261,10 +278,12 @@ export function useEmailRegole() {
 }
 
 export function useSaveEmailRegola() {
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
   return useMutation({
     mutationFn: async (regola: Partial<EmailRegola>) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const payload = {
         nome: regola.nome,
         origine: regola.origine ?? "manuale",
@@ -299,9 +318,11 @@ export function useSaveEmailRegola() {
 }
 
 export function useDeleteEmailRegola() {
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { error } = await (supabase as any).from("email_regole").delete().eq("id", id);
       if (error) throw error;
     },
@@ -313,9 +334,11 @@ export function useDeleteEmailRegola() {
 }
 
 export function useToggleEmailRegola() {
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, stato }: { id: string; stato: EmailRegola["stato"] }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { error } = await (supabase as any).from("email_regole").update({ stato }).eq("id", id);
       if (error) throw error;
     },
@@ -441,9 +464,11 @@ interface QueryLibera extends PromiseLike<RispostaLibera> {
 const dbLibero = supabase as unknown as { from: (t: string) => QueryLibera };
 
 export function useEstraiAllegato() {
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { email_id: string; attachment_index: number; rileggi?: boolean }): Promise<{ ok?: boolean; draft?: DocumentoEstratto; skipped?: string; reason?: string }> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -475,12 +500,14 @@ export function useEstraiAllegato() {
 }
 
 export function useDocumentiEstrattiPerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-documenti-estratti", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-documenti-estratti", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     // Riconcilia anche letture avviate da un'altra sessione o dal cron rapido.
     refetchInterval: 30_000,
     queryFn: async (): Promise<DocumentoEstratto[]> => {
+      if(access.positive)return listEmailConfirmations<DocumentoEstratto>(access.company,"document",{email:emailId});
       const { data, error } = await sbAny
         .from("email_documento_estratto")
         .select("*")
@@ -493,9 +520,13 @@ export function useDocumentiEstrattiPerEmail(emailId: string | null | undefined)
 }
 
 export function useAggiornaStatoDocumentoEstratto() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "confermato" | "scartato"; email_id?: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("document",input.id,input.stato);return input;}
       const patch: Record<string, unknown> = { stato: input.stato };
       if (input.stato === "confermato") {
         const { data: u } = await supabase.auth.getUser();
@@ -535,11 +566,13 @@ export interface DocumentoDaConfermare extends DocumentoEstratto {
 
 /** Le bozze che aspettano una persona, dalla più recente, con l'email da cui vengono. */
 export function useDocumentiDaConfermare(companyId: string | null | undefined, enabled = true) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-documenti-da-confermare", "elenco", companyId],
-    enabled: enabled && !!companyId,
+    queryKey: ["email-documenti-da-confermare", "elenco", companyId, access.key],
+    enabled: access.allowed && enabled && !!companyId,
     staleTime: 30_000,
     queryFn: async (): Promise<DocumentoDaConfermare[]> => {
+      if(access.positive)return listEmailConfirmations<DocumentoDaConfermare>(access.company,"document",{state:"da_confermare",limit:LIMITE_ELENCO});
       const { data, error } = await dbLibero
         .from("email_documento_estratto")
         .select("*, email:email_inbox(thread_id, subject, from_name, from_email, received_at)")
@@ -555,12 +588,14 @@ export function useDocumentiDaConfermare(companyId: string | null | undefined, e
 
 /** Quante bozze di documenti veri (non «altro») aspettano: il numero in home. Chi non è staff email ne vede 0 (lo decide il database). */
 export function useDocumentiDaConfermareCount(companyId: string | null | undefined, enabled = true) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-documenti-da-confermare", "conteggio", companyId],
-    enabled: enabled && !!companyId,
+    queryKey: ["email-documenti-da-confermare", "conteggio", companyId, access.key],
+    enabled: access.allowed && enabled && !!companyId,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     queryFn: async (): Promise<number> => {
+      if(access.positive)return countEmailConfirmations(access.company);
       const { count, error } = await dbLibero
         .from("email_documento_estratto")
         .select("id", { count: "exact", head: true })
@@ -575,10 +610,14 @@ export function useDocumentiDaConfermareCount(companyId: string | null | undefin
 
 /** Scarta più bozze insieme (per esempio tutti gli «altro»). Tocca solo quelle ancora da confermare. */
 export function useScartaDocumentiEstratti() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids: string[]): Promise<number> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       if (ids.length === 0) return 0;
+      if(access.positive)return discardEmailConfirmations(ids);
       const { error } = await dbLibero
         .from("email_documento_estratto")
         .update({ stato: "scartato" })
@@ -627,9 +666,11 @@ export interface DdtCarico {
 }
 
 export function useCreaCaricoDdt() {
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { documento_estratto_id: string; email_id?: string }): Promise<{ ok?: boolean; carico?: DdtCarico; error?: string; reason?: string }> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -655,10 +696,12 @@ export function useCreaCaricoDdt() {
 }
 
 export function useCarichiDdtPerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-ddt-carichi", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-ddt-carichi", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<DdtCarico[]> => {
+      if(access.positive)return listEmailConfirmations<DdtCarico>(access.company,"load",{email:emailId});
       const { data, error } = await sbAny
         .from("email_ddt_carico")
         .select("*")
@@ -672,10 +715,12 @@ export function useCarichiDdtPerEmail(emailId: string | null | undefined) {
 
 /** I carichi proposti da una bozza: l'elenco unico li mostra sotto la bozza, anche se non ha un'email. */
 export function useCarichiDdtPerDocumento(documentoId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-ddt-carichi", "documento", documentoId],
-    enabled: !!documentoId,
+    queryKey: ["email-ddt-carichi", "documento", documentoId, access.key],
+    enabled: access.allowed && !!documentoId,
     queryFn: async (): Promise<DdtCarico[]> => {
+      if(access.positive)return listEmailConfirmations<DdtCarico>(access.company,"load",{document:documentoId});
       const { data, error } = await dbLibero
         .from("email_ddt_carico")
         .select("*")
@@ -688,14 +733,19 @@ export function useCarichiDdtPerDocumento(documentoId: string | null | undefined
 }
 
 export function useAggiornaStatoCaricoDdt() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "confermato" | "scartato"; email_id?: string; documento_estratto_id?: string | null }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       if (input.stato === "confermato") {
         // L6, 07/12/2026: confermare la bozza crea la bolla con le sue righe, NON la giacenza.
         // La merce entra quando si conferma la consegna dalla bolla, come per ogni altra bolla:
         // una strada sola, così la stessa merce non entra due volte.
-        const { data, error } = await sbAny.rpc("conferma_carico_ddt", { p_carico_id: input.id });
+        const { data, error } = access.positive
+          ? {data:await commitEmailConfirmation("load",input.id),error:null}
+          : await sbAny.rpc("conferma_carico_ddt", { p_carico_id: input.id });
         if (error) throw new Error(error.message);
         const esito = data as {
           ok: boolean; errore?: string; caricati?: unknown[]; da_abbinare?: unknown[];
@@ -705,7 +755,10 @@ export function useAggiornaStatoCaricoDdt() {
         // Il carico è fatto: la bozza del DDT da cui nasce ha esaurito il suo scopo e esce
         // dall'elenco «Documenti da confermare» (altrimenti il numero non scenderebbe mai
         // per i DDT). Non è essenziale: se non riesce, il carico resta confermato.
-        if (input.documento_estratto_id) {
+        if (access.positive && input.documento_estratto_id) {
+          try {await setEmailConfirmationStatus("document",input.documento_estratto_id,"confermato");}
+          catch(error){console.warn("[email-ai] bozza del DDT non segnata come confermata:",error);}
+        } else if (input.documento_estratto_id) {
           const { data: u } = await supabase.auth.getUser();
           const { error: errBozza } = await dbLibero
             .from("email_documento_estratto")
@@ -720,6 +773,7 @@ export function useAggiornaStatoCaricoDdt() {
           righeCreate: esito.righe_create ?? 0, giaArrivata: !!esito.gia_arrivata,
         };
       }
+      if(access.positive){await setEmailConfirmationStatus("load",input.id,input.stato);return{...input,caricati:0,daAbbinare:0,ricezioneId:null,numeroDdt:null,righeCreate:0,giaArrivata:false};}
       const patch: Record<string, unknown> = { stato: input.stato };
       const { error } = await sbAny.from("email_ddt_carico").update(patch).eq("id", input.id);
       if (error) throw error;
@@ -820,9 +874,11 @@ export interface OpportunitaBozza {
 }
 
 export function useApriOpportunita() {
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { email_id: string }): Promise<{ ok?: boolean; bozza?: OpportunitaBozza; cliente_trovato?: boolean; error?: string }> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -844,10 +900,12 @@ export function useApriOpportunita() {
 }
 
 export function useOpportunitaBozzePerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-opportunita-bozze", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-opportunita-bozze", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<OpportunitaBozza[]> => {
+      if(access.positive)return listEmailConfirmations<OpportunitaBozza>(access.company,"opportunity",{email:emailId});
       const { data, error } = await sbAny
         .from("email_opportunita_bozza")
         .select("*")
@@ -860,9 +918,13 @@ export function useOpportunitaBozzePerEmail(emailId: string | null | undefined) 
 }
 
 export function useAggiornaStatoOpportunita() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "aperta" | "scartata"; email_id?: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("opportunity",input.id,input.stato);return input;}
       const patch: Record<string, unknown> = { stato: input.stato };
       if (input.stato === "aperta") {
         const { data: u } = await supabase.auth.getUser();
@@ -898,9 +960,11 @@ export interface ScadenzaBozza {
 }
 
 export function useRilevaScadenza() {
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { documento_estratto_id: string; email_id?: string }): Promise<{ ok?: boolean; bozza?: ScadenzaBozza; skipped?: string; reason?: string; gia_presente?: boolean }> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -922,10 +986,12 @@ export function useRilevaScadenza() {
 }
 
 export function useScadenzeBozzePerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-scadenze-bozze", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-scadenze-bozze", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<ScadenzaBozza[]> => {
+      if(access.positive)return listEmailConfirmations<ScadenzaBozza>(access.company,"deadline",{email:emailId});
       const { data, error } = await sbAny
         .from("email_scadenza_bozza").select("*").eq("email_id", emailId as string).order("created_at", { ascending: false });
       if (error) throw error;
@@ -936,10 +1002,12 @@ export function useScadenzeBozzePerEmail(emailId: string | null | undefined) {
 
 /** Le scadenze rilevate da una bozza: l'elenco unico le mostra sotto la bozza, anche se non ha un'email. */
 export function useScadenzeBozzePerDocumento(documentoId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-scadenze-bozze", "documento", documentoId],
-    enabled: !!documentoId,
+    queryKey: ["email-scadenze-bozze", "documento", documentoId, access.key],
+    enabled: access.allowed && !!documentoId,
     queryFn: async (): Promise<ScadenzaBozza[]> => {
+      if(access.positive)return listEmailConfirmations<ScadenzaBozza>(access.company,"deadline",{document:documentoId});
       const { data, error } = await dbLibero
         .from("email_scadenza_bozza").select("*").eq("documento_estratto_id", documentoId as string).order("created_at", { ascending: false });
       if (error) throw error;
@@ -966,9 +1034,13 @@ export function useScadenzeBozzeDaRegistrare(companyId: string | null | undefine
 }
 
 export function useConfermaScadenza() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; email_id?: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){const result=await commitEmailConfirmation("deadline",input.id);return{id:input.id,scadenza_id:result.scadenza_id as string};}
       const { data, error } = await (supabase.rpc as any)("email_scadenza_conferma", { p_bozza_id: input.id });
       if (error) throw error;
       return { id: input.id, scadenza_id: data as string };
@@ -985,9 +1057,13 @@ export function useConfermaScadenza() {
 }
 
 export function useScartaScadenza() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; email_id?: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("deadline",input.id,"scartata");return input;}
       const { error } = await sbAny.from("email_scadenza_bozza").update({ stato: "scartata" }).eq("id", input.id);
       if (error) throw error;
       return input;
@@ -1053,9 +1129,11 @@ export function useCantieriPraticheOpzioni(companyId: string | null | undefined)
 }
 
 export function useCollegaEmail() {
+  const canAct = useNativeEmailAction("email_operativa.7");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { email_id: string; thread_id?: string | null; oggetto_tipo: "cantiere" | "pratica"; oggetto_id: string; company_id: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: u } = await supabase.auth.getUser();
       const { error } = await sbAny.from("email_collegamenti").insert({
         company_id: input.company_id,
@@ -1078,9 +1156,11 @@ export function useCollegaEmail() {
 }
 
 export function useScollegaEmail() {
+  const canAct = useNativeEmailAction("email_operativa.7");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; email_id: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { error } = await sbAny.from("email_collegamenti").delete().eq("id", input.id);
       if (error) throw error;
       return input;
@@ -1106,9 +1186,11 @@ export interface EventoBozza {
 }
 
 export function useRilevaEvento() {
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { email_id: string }): Promise<{ ok?: boolean; bozza?: EventoBozza; skipped?: string; reason?: string }> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -1130,10 +1212,12 @@ export function useRilevaEvento() {
 }
 
 export function useEventiBozzePerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-eventi-bozze", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-eventi-bozze", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<EventoBozza[]> => {
+      if(access.positive)return listEmailConfirmations<EventoBozza>(access.company,"event",{email:emailId});
       const { data, error } = await sbAny
         .from("email_evento_bozza").select("*").eq("email_id", emailId as string).order("created_at", { ascending: false });
       if (error) throw error;
@@ -1143,9 +1227,13 @@ export function useEventiBozzePerEmail(emailId: string | null | undefined) {
 }
 
 export function useAggiornaStatoEvento() {
+  const access=useEmailConfirmationAccess();
+  const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "aggiunto" | "scartato"; email_id?: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("event",input.id,input.stato);return input;}
       const patch: Record<string, unknown> = { stato: input.stato };
       if (input.stato === "aggiunto") {
         const { data: u } = await supabase.auth.getUser();
@@ -1166,9 +1254,12 @@ export function useAggiornaStatoEvento() {
 export interface BonificaGruppo { categoria: string; n: number; }
 
 export function useBonificaOverview() {
+  const access=useEmailCleanupAccess();
   return useQuery({
-    queryKey: ["email-bonifica-overview"],
+    queryKey: ["email-bonifica-overview",access.key],
+    enabled:access.allowed,
     queryFn: async (): Promise<BonificaGruppo[]> => {
+      if(access.positive)return emailCleanupOverview(access.company);
       const { data, error } = await (supabase.rpc as any)("bonifica_overview");
       if (error) throw error;
       return ((data as any[]) || []).map((r) => ({ categoria: r.categoria, n: Number(r.n) }));
@@ -1178,9 +1269,13 @@ export function useBonificaOverview() {
 }
 
 export function useBonificaArchivia() {
+  const access=useEmailCleanupAccess();
+  const canAct = useNativeEmailAction("email_operativa.8");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { categoria: string }): Promise<{ count: number; azione_id?: string }> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive)return emailCleanupCommand(access.company,"archive",input.categoria);
       const { data, error } = await (supabase.rpc as any)("bonifica_archivia_categoria", { p_categoria: input.categoria });
       if (error) throw error;
       return data as { count: number; azione_id?: string };
@@ -1195,9 +1290,13 @@ export function useBonificaArchivia() {
 }
 
 export function useBonificaAnnulla() {
+  const access=useEmailCleanupAccess();
+  const canAct = useNativeEmailAction("email_operativa.8");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { azione_id: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive)return emailCleanupCommand(access.company,"undo",input.azione_id);
       const { data, error } = await (supabase.rpc as any)("bonifica_annulla", { p_azione_id: input.azione_id });
       if (error) throw error;
       return data as { count: number };
@@ -1272,8 +1371,10 @@ export interface DeliverabilityStato {
 }
 
 export function useVerificaDeliverability() {
+  const canAct = useNativeEmailAction("email_caselle.5");
   return useMutation({
     mutationFn: async (input?: { domain?: string }): Promise<DeliverabilityStato> => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
       if (!token) throw new Error("Non autenticato");
@@ -1348,11 +1449,13 @@ export interface SequenzaInvioAttesa {
 
 /** Elenco sequenze dell'azienda (RLS staff). */
 export function useSequenze() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-sequenze", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-sequenze", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<Sequenza[]> => {
+      if(access.positive)return listEmailSequences<Sequenza>(access.company,"sequence");
       const { data, error } = await sbAny
         // Solo QUESTA azienda (il super admin e chi ha più aziende le vedevano tutte).
         .from("sequenze").select("*").eq("company_id" as never, companyId as never).order("created_at", { ascending: false });
@@ -1364,9 +1467,12 @@ export function useSequenze() {
 
 /** Crea o aggiorna una sequenza (la modifica disattiva: va riapprovata). */
 export function useSalvaSequenza() {
+  const access=useEmailRulesAccess();
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: Partial<Sequenza> & { company_id: string }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       const payload: Record<string, unknown> = {
         company_id: input.company_id,
         nome: input.nome,
@@ -1376,6 +1482,7 @@ export function useSalvaSequenza() {
         limite_invii_giorno: input.limite_invii_giorno,
         oauth_connection_id: input.oauth_connection_id ?? null,
       };
+      if(access.positive)return commandEmailSequence("save",input.id??null,payload);
       if (input.id) {
         // modifica → torna in bozza (non attiva) finché non riapprovata
         const { error } = await sbAny.from("sequenze").update({ ...payload, attiva: false }).eq("id", input.id);
@@ -1396,9 +1503,13 @@ export function useSalvaSequenza() {
 
 /** Approva i testi e attiva/disattiva la sequenza (cap.7). */
 export function useApprovaAttivaSequenza() {
+  const access=useEmailRulesAccess();
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; attiva: boolean }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await commandEmailSequence("approve",input.id,{attiva:input.attiva});return input;}
       const { error } = await (supabase.rpc as any)("sequenza_approva_attiva", { p_sequenza_id: input.id, p_attiva: input.attiva });
       if (error) throw error;
       return input;
@@ -1413,6 +1524,8 @@ export function useApprovaAttivaSequenza() {
 
 /** Arruola un destinatario ("attiva follow-up" da opportunità/preventivo). */
 export function useEnrollSequenza() {
+  const access=useEmailRulesAccess();
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -1420,6 +1533,8 @@ export function useEnrollSequenza() {
       thread_id?: string | null; entita_tipo?: string | null; entita_id?: string | null;
       variabili?: Record<string, unknown>; ancora_at?: string;
     }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive)return commandEmailSequence("enroll",input.sequenza_id,{destinatario:input.destinatario,destinatario_nome:input.destinatario_nome??null,thread_id:input.thread_id??null,entita_tipo:input.entita_tipo??null,entita_id:input.entita_id??null,variabili:input.variabili??{},ancora_at:input.ancora_at??new Date().toISOString()});
       const { data, error } = await (supabase.rpc as any)("sequenza_enroll", {
         p_sequenza_id: input.sequenza_id,
         p_destinatario: input.destinatario,
@@ -1443,11 +1558,13 @@ export function useEnrollSequenza() {
 
 /** Cruscotto: esecuzioni (filtra per stato lato chiamante). */
 export function useSequenzeEsecuzioni() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-sequenze-esecuzioni", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-sequenze-esecuzioni", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<SequenzaEsecuzione[]> => {
+      if(access.positive)return listEmailSequences<SequenzaEsecuzione>(access.company,"run");
       const { data, error } = await sbAny
         .from("sequenze_esecuzioni")
         .select("*, sequenza:sequenze(nome,tipo)")
@@ -1462,11 +1579,13 @@ export function useSequenzeEsecuzioni() {
 
 /** Invii pronti che attendono conferma umana (modalità 'conferma'). */
 export function useInviiInAttesa() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-sequenze-invii-attesa", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-sequenze-invii-attesa", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<SequenzaInvioAttesa[]> => {
+      if(access.positive)return listEmailSequences<SequenzaInvioAttesa>(access.company,"send");
       const { data, error } = await sbAny
         // Solo QUESTA azienda (il super admin e chi ha più aziende le vedevano tutte).
         .from("sequenze_invii").select("*").eq("stato", "in_attesa_conferma").eq("company_id" as never, companyId as never)
@@ -1479,9 +1598,12 @@ export function useInviiInAttesa() {
 
 /** Approva+invia (o salta) un invio in attesa. L'invio reale passa da email-send (JWT utente). */
 export function useGestisciInvioSequenza() {
+  const access=useEmailRulesAccess();
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { invio_id: string; outbox_id: string | null; azione: "inviato" | "saltato" }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
       if (input.azione === "inviato") {
         if (!input.outbox_id) throw new Error("Bozza non disponibile");
         const { data, error } = await sbAny.from("sequenze_invii")
@@ -1495,6 +1617,7 @@ export function useGestisciInvioSequenza() {
         }
         await inviaDaCasella(input.outbox_id);
       }
+      if(access.positive){await commandEmailSequence("send",input.invio_id,{azione:input.azione});return input;}
       const { error } = await (supabase.rpc as any)("sequenza_invio_conferma", { p_invio_id: input.invio_id, p_azione: input.azione });
       if (error) throw error;
       return input;
@@ -1510,9 +1633,13 @@ export function useGestisciInvioSequenza() {
 
 /** Pausa / riprendi / annulla un'esecuzione dal cruscotto. */
 export function useStatoEsecuzioneSequenza() {
+  const access=useEmailRulesAccess();
+  const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "attiva" | "in_pausa" | "annullata" }) => {
+      if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await commandEmailSequence("run",input.id,{stato:input.stato});return input;}
       const { error } = await (supabase.rpc as any)("sequenza_esecuzione_stato", { p_esecuzione_id: input.id, p_stato: input.stato });
       if (error) throw error;
       return input;

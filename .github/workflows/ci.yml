@@ -522,7 +522,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify migration diagnostics never reveal SQL or secrets
-        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner scripts.tests.test_email_migration_diagnostics
       - name: Replay every migration with network and cron disabled
         run: python3 scripts/test-commercial-financial-activation.py
 
@@ -731,6 +731,13 @@ jobs:
       - name: Install deps
         run: bun install --frozen-lockfile
 
+      - name: Verify frozen permission contracts and legacy decisions
+        if: matrix.group == 'core'
+        run: |
+          node scripts/authorization/coverage.mjs
+          node scripts/authorization/permission-diff.mjs
+          bun x vitest run src/test/logic/actionPermissionsCurrentCompatibility.test.ts src/test/logic/permissionWatch.test.ts src/test/logic/finops.test.ts --maxWorkers=1
+
       - name: Verify deployment checkpoint selection
         if: matrix.group == 'core'
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs
@@ -749,6 +756,61 @@ jobs:
       - name: Typecheck webhook and photovoltaic edge functions with frozen dependencies
         if: matrix.group == 'core'
         run: bun run check:edge-runtime
+
+      - name: Typecheck authorized email and field endpoints with frozen dependencies
+        if: matrix.group == 'core'
+        working-directory: scripts/fixtures/edge-runtime
+        run: >-
+          npx --yes deno@2.9.6 check --frozen --lock=deno.lock
+          ../../../supabase/functions/email-ai-assistant/index.ts
+          ../../../supabase/functions/email-ai-ddt-carico/index.ts
+          ../../../supabase/functions/email-ai-deliverability/index.ts
+          ../../../supabase/functions/email-ai-digest/index.ts
+          ../../../supabase/functions/email-ai-estrai-allegato/index.ts
+          ../../../supabase/functions/email-ai-evento/index.ts
+          ../../../supabase/functions/email-ai-l4-draft/index.ts
+          ../../../supabase/functions/email-ai-opportunita/index.ts
+          ../../../supabase/functions/email-ai-scadenza/index.ts
+          ../../../supabase/functions/email-imap-test/index.ts
+          ../../../supabase/functions/email-oauth-callback/index.ts
+          ../../../supabase/functions/email-oauth-start/index.ts
+          ../../../supabase/functions/email-silvio-query/index.ts
+          ../../../supabase/functions/email-sequenze-tick/index.ts
+          ../../../supabase/functions/manage-email-domain/index.ts
+          ../../../supabase/functions/send-documento-email/index.ts
+          ../../../supabase/functions/send-invoice-email/index.ts
+          ../../../supabase/functions/send-order-message/index.ts
+          ../../../supabase/functions/send-quote-signature/index.ts
+          ../../../supabase/functions/variante-commessa/index.ts
+          ../../../supabase/functions/whatsapp-ai-processor/tools/operaio/segna_fase.ts
+          ../../../supabase/functions/send-email-campaign/index.ts
+          ../../../supabase/functions/send-test-email/index.ts
+          ../../../supabase/functions/process-email-outbox/index.ts
+          ../../../supabase/functions/invia-sms/index.ts
+          ../../../supabase/functions/telnyx-send-sms/index.ts
+          ../../../supabase/functions/telnyx-proxy/index.ts
+          ../../../supabase/functions/send-contact-message/index.ts
+          ../../../supabase/functions/company-openwa/index.ts
+          ../../../supabase/functions/company-openwa-dispatch/index.ts
+          ../../../supabase/functions/whatsapp-send/index.ts
+          ../../../supabase/functions/whatsapp-connect/index.ts
+          ../../../supabase/functions/whatsapp-profilo/index.ts
+          ../../../supabase/functions/whatsapp-templates/index.ts
+          ../../../supabase/functions/sync-meta-templates/index.ts
+          ../../../supabase/functions/whatsapp-media-access/index.ts
+          ../../../supabase/functions/generate-giornale-pdf/index.ts
+          ../../../supabase/functions/giornale-invia-dl/index.ts
+          ../../../supabase/functions/invia-sdi/index.ts
+          ../../../supabase/functions/sdi-stato-tick/index.ts
+
+      - name: Verify actual email handlers stop revoked operations before provider calls
+        if: matrix.group == 'core'
+        working-directory: scripts/fixtures/edge-runtime
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts marketing-email-boundaries.test.ts sms-permission-boundaries.test.ts whatsapp-permission-boundaries.test.ts
+
+      - name: Verify email document UI preserves native access and separates read from send
+        if: matrix.group == 'access'
+        run: bunx vitest run --maxWorkers=2 src/test/ui/actionPermissionsEmailDocumentUi.test.tsx
 
       - name: Verify global webhook events, permissions and delivery queue
         if: matrix.group == 'core'
@@ -1640,6 +1702,303 @@ jobs:
           src/test/ui/officeAccessSummary.test.tsx
           src/test/ui/officeProfileSelector.test.tsx
           src/test/ui/employeeIndividualCosts.test.tsx
+
+      - name: Verify action permission compatibility, delegation and official UI
+        if: matrix.group == 'access'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/actionPolicy.test.ts
+          src/test/logic/actionPermissionsDatabase.test.ts
+          src/test/logic/actionPermissionsRuntime.test.ts
+          src/test/logic/actionPermissionsDelegation.test.ts
+          src/test/logic/actionPermissionsLocations.test.ts
+          src/test/logic/actionPermissionsField.test.ts
+          src/test/logic/actionPermissionsFieldAdministration.test.ts
+          src/test/logic/actionPermissionsFieldChannels.test.ts
+          src/test/ui/campoPhotoAuthorization.test.tsx
+          src/test/logic/actionPermissionsFieldReads.test.ts
+          src/test/logic/actionPermissionsFieldReports.test.ts
+          src/test/logic/actionPermissionsFieldRollup.test.ts
+          src/test/logic/actionPermissionsFieldSites.test.ts
+          src/test/logic/actionPermissionsFieldSitesClient.test.ts
+          src/test/logic/actionPermissionsReportPreflightClient.test.ts
+          src/test/logic/actionPermissionsFieldHeadersClient.test.ts
+          src/test/logic/actionPermissionsFieldPhotosClient.test.ts
+          src/test/logic/actionPermissionsFieldProgressPermissionsClient.test.ts
+          src/test/logic/rapportinoProgressPermissions.test.ts
+          src/test/logic/useFieldProgressPermissions.test.tsx
+          src/test/ui/campoRapportinoRegole.test.tsx
+          src/test/ui/sottofasiRapportino.test.tsx
+          src/test/logic/actionPermissionsQuantityBoundaryAudit.test.ts
+          src/test/logic/actionPermissionsNativeQuantity.test.ts
+          src/test/logic/actionPermissionsFieldClient.test.ts
+          src/test/ui/campoAvanzamentoSottofasi.test.tsx
+          src/test/logic/sottofasiLetturaDalleFasi.test.ts
+          src/test/logic/faseCampiProtetti.test.ts
+          src/test/logic/apriDocumento.test.ts
+          src/test/logic/sottofasiCantiere.test.ts
+          src/test/logic/actionPermissionsInheritedTrigger.test.ts
+          src/test/logic/actionPermissionsBaselineEditor.test.ts
+          src/test/logic/actionPermissionsEditor.test.ts
+          src/test/logic/actionPermissionsLegacyCompatibility.test.ts
+          src/test/logic/actionPermissionsCurrentCompatibility.test.ts
+          src/test/logic/actionPermissionsOrderAccess.test.ts
+          src/test/logic/actionPermissionsOrderClient.test.ts
+          src/test/logic/actionPermissionsQuickOrder.test.tsx
+          src/test/logic/minimumOrderCustomer.test.ts
+          src/test/ui/orderCustomerChange.test.tsx
+          src/test/logic/actionPermissionsOrders.test.ts
+          src/test/logic/actionPermissionsOrderSourceOrder.test.ts
+          src/test/logic/actionPermissionsOrderConsultationDependency.test.ts
+          src/test/logic/actionPermissionsOrderDelegation.test.ts
+          src/test/logic/actionPermissionsOrderRelated.test.ts
+          src/test/logic/actionPermissionsOrderRelatedAccess.test.ts
+          src/test/logic/actionPermissionsOrderGenericRead.test.ts
+          src/test/logic/actionPermissionsOrderMoney.test.ts
+          src/test/logic/actionPermissionsOrderMoneyAccess.test.ts
+          src/test/ui/orderAuthorizedMoney.test.tsx
+          src/test/ui/orderPaymentStatusAuthorization.test.tsx
+          src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
+          src/test/logic/actionPermissionsLedger.test.ts
+          src/test/logic/actionPermissionsLedgerAccess.test.ts
+          src/test/logic/actionPermissionsLedgerCommands.test.ts
+          src/test/logic/actionPermissionsLedgerSourceReads.test.ts
+          src/test/logic/actionPermissionsLedgerCanonicalSource.test.ts
+          src/test/logic/actionPermissionsLedgerGroups.test.ts
+          src/test/logic/actionPermissionsLedgerGroupCallbacks.test.ts
+          src/test/logic/actionPermissionsLedgerStorage.test.ts
+          src/test/logic/actionPermissionsLedgerLinks.test.ts
+          src/test/logic/actionPermissionsLedgerDependencies.test.ts
+          src/test/logic/actionPermissionsLedgerGrants.test.ts
+          src/test/ui/primaNotaModificaAutomatica.test.tsx
+          src/test/ui/primaNotaQuoteDelMovimento.test.tsx
+          src/test/ui/stornaPagamentiPrimaNota.test.tsx
+          src/test/ui/primaNotaMovimentoDiviso.test.tsx
+          src/test/ui/primaNotaSourceAuthorization.test.tsx
+          src/test/logic/actionPermissionsEmail.test.ts
+          src/test/logic/actionPermissionsEmailPrivacy.test.ts
+          src/test/logic/actionPermissionsEmailGrants.test.ts
+          src/test/logic/actionPermissionsEmailDocumentSources.test.ts
+          src/test/logic/actionPermissionsEmailReceipts.test.ts
+          src/test/logic/actionPermissionsEmailConfirmations.test.ts
+          src/test/logic/actionPermissionsEmailConfirmationReading.test.ts
+          src/test/logic/actionPermissionsEmailRules.test.ts
+          src/test/logic/actionPermissionsEmailCleanup.test.ts
+          src/test/logic/actionPermissionsMarketingEmail.test.ts
+          src/test/logic/actionPermissionsSms.test.ts
+          src/test/logic/actionPermissionsWhatsAppNavigation.test.ts
+          src/test/logic/actionPermissionsWhatsAppLocal.test.ts
+          src/test/logic/commercialOpenwaVisiblePagination.test.ts
+          src/test/ui/actionPermissionsWhatsApp.test.tsx
+          src/test/ui/conversazioniWorkspace.test.tsx
+          src/test/ui/whatsappActivityFeed.test.tsx
+          src/test/ui/whatsappComposerSafety.test.tsx
+          src/test/ui/whatsappHubSemplice.test.tsx
+          src/test/ui/actionPermissionsBom.test.tsx
+          src/test/logic/actionPermissionsWhatsApp.test.ts
+          src/test/logic/actionPermissionsBom.test.ts
+          src/test/logic/actionPermissionsBomAccess.test.ts
+          src/test/logic/actionPermissionsSmsConversations.test.ts
+          src/test/ui/actionPermissionsSms.test.tsx
+          src/test/logic/actionPermissionsBillingAccess.test.ts
+          src/test/logic/actionPermissionsBillingArtifacts.test.ts
+          src/test/logic/actionPermissionsBillingAttachments.test.ts
+          src/test/logic/actionPermissionsBillingCanonical.test.ts
+          src/test/logic/actionPermissionsBillingHistorical.test.ts
+          src/test/logic/actionPermissionsBillingReceiptHistory.test.ts
+          src/test/ui/authorizationBillingReceiptHistory.test.tsx
+          src/test/logic/actionPermissionsBillingCommands.test.ts
+          src/test/logic/actionPermissionsBillingDelete.test.ts
+          src/test/logic/actionPermissionsBillingEdgeDecision.test.ts
+          src/test/logic/actionPermissionsBillingEdit.test.ts
+          src/test/logic/actionPermissionsBillingEmit.test.ts
+          src/test/logic/actionPermissionsBillingGrants.test.ts
+          src/test/logic/actionPermissionsBillingRead.test.ts
+          src/test/logic/actionPermissionsBillingSources.test.ts
+          src/test/logic/actionPermissionsBillingStorage.test.ts
+          src/test/logic/actionPermissionsWorkReportAccess.test.ts
+          src/test/logic/actionPermissionsWorkReportPreflight.test.ts
+          src/test/logic/actionPermissionsWorkReports.test.ts
+          src/test/logic/giornaleEdge.test.ts
+          src/test/logic/rapportinoFirmaFineLavori.test.ts
+          src/test/logic/rapportoMezziSincronizzazione.test.ts
+          src/test/logic/whatsappBillingCapability.test.ts
+          src/test/logic/whatsappFatturePermissions.test.ts
+          src/test/logic/whatsappRapportinoSafety.test.ts
+          src/test/ui/authorizationBillingCreation.test.tsx
+          src/test/ui/authorizationBillingEdit.test.tsx
+          src/test/ui/authorizationBillingImportedExport.test.tsx
+          src/test/ui/authorizationBillingPanel.test.tsx
+          src/test/ui/actionPermissionsMarketingEmail.test.tsx
+          src/test/ui/emailCampagneLista.test.tsx
+          src/test/logic/emailConfirmationClient.test.ts
+          src/test/logic/actionPermissionsNavigation.test.ts
+          src/test/logic/emailNativeDraftSource.test.ts
+          src/test/ui/actionPermissionsEmailConfirmations.test.tsx
+          src/test/ui/actionPermissionsEmailConfirmationReading.test.tsx
+          src/test/ui/actionPermissionsEmailRules.test.tsx
+          src/test/ui/actionPermissionsEmailCleanup.test.tsx
+          src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx
+          src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
+          src/test/logic/actionPermissionsEmailAccess.test.ts
+          src/test/logic/actionPermissionsEmailDelivery.test.ts
+          src/test/ui/emailLayoutState.test.tsx
+          src/test/ui/createOrderActions.test.tsx
+          src/test/ui/editOrderHeaderAuthorization.test.tsx
+          src/test/ui/orderWorkflow.test.tsx
+          src/test/ui/ordersPipelineCard.test.tsx
+          src/test/ui/pipelineVerita.test.tsx
+          src/test/logic/actionPermissionsContext.test.tsx
+          src/test/logic/actionPermissionsQrSettings.test.ts
+          src/test/logic/actionPermissionsQrClient.test.ts
+          src/test/logic/hrSiteReadAuthority.test.tsx
+          src/test/ui/settingsQrCodiciSolaLettura.test.tsx
+          src/test/ui/authorizationWorkspace.test.tsx
+          src/test/ui/delegatedPermissionsPage.test.tsx
+          src/test/ui/delegatedSettingsEntry.test.tsx
+          src/test/ui/schedaUtente.test.tsx
+          src/test/ui/cambioRuoloUtente.test.tsx
+          src/test/ui/caricamentoSchedaUtente.test.tsx
+          src/test/ui/sediPagina.test.tsx
+
+      - name: Verify action permission concurrency with native PostgreSQL
+        if: matrix.group == 'access'
+        run: |
+          npm ci --prefix scripts/fixtures/authorization-runtime --ignore-scripts --no-audit --no-fund
+          mkdir -p work
+          bun -e 'import {authorizationDatabaseFixture} from "./src/test/fixtures/authorizationDatabase.ts"; import {authorizationLocationsFixture} from "./src/test/fixtures/authorizationLocations.ts"; import {authorizationFieldFixture,authorizationFieldReadFixture,authorizationFieldLegacyPhaseReaderFixture,authorizationFieldLegacyQuantityReaderFixture,authorizationFieldLegacyRoleReaderFixture} from "./src/test/fixtures/authorizationField.ts"; import {authorizationLegacyTriggerFixture} from "./src/test/fixtures/authorizationLegacyTrigger.ts"; import {authorizationFieldStateFixture} from "./src/test/fixtures/authorizationFieldState.ts"; import {authorizationFieldReportFixture} from "./src/test/fixtures/authorizationFieldReports.ts"; import {authorizationFieldRollupFenceFixture} from "./src/test/fixtures/authorizationFieldRollup.ts"; import {authorizationFieldSitesFixture} from "./src/test/fixtures/authorizationFieldSites.ts"; process.stdout.write(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationFieldFixture+authorizationFieldReadFixture+authorizationLegacyTriggerFixture()+authorizationFieldLegacyPhaseReaderFixture+authorizationFieldLegacyQuantityReaderFixture+authorizationFieldLegacyRoleReaderFixture+authorizationFieldStateFixture+authorizationFieldReportFixture+authorizationFieldRollupFenceFixture+authorizationFieldSitesFixture)' > work/authorization-fixture.sql
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native daily quantity concurrency
+        if: matrix.group == 'access'
+        run: |
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -e EIC_AUTH_QUANTITY_PG=1 \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native HR site commands and assignment concurrency
+        if: matrix.group == 'access'
+        run: |
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -e EIC_AUTH_HR_SITES_PG=1 \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native QR permissions, callbacks and concurrent scans
+        if: matrix.group == 'access'
+        run: |
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -e EIC_AUTH_QR_SETTINGS_PG=1 \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native assigned field, Marketing and actor checks
+        if: matrix.group == 'access'
+        run: |
+          for contract in FIELD_ADMIN FIELD_CHANNELS MARKETING_EMAIL; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -e "EIC_AUTH_${contract}_PG=1" \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+          done
+
+      - name: Verify native order permissions, callbacks and policy revocation
+        if: matrix.group == 'access'
+        run: |
+          node scripts/authorization/prepare-http.mjs work/authorization-tools
+          for contract in ORDERS ORDER_RELATED ORDER_MONEY WORK_REPORTS; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -e "EIC_AUTH_${contract}_PG=1" \
+              -e EIC_AUTH_ORDER_MONEY_REST=1 \
+              -e EIC_AUTH_PGRST_BIN=/workspace/work/authorization-tools/postgrest \
+              -e EIC_AUTH_WORK_REPORTS_REST=1 \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+          done
+
+      - name: Verify native HTTP, JWT and RPC authorization
+        if: matrix.group == 'access'
+        run: |
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -e EIC_AUTH_HTTP_TEST=1 \
+            -e EIC_AUTH_PGRST_BIN=/workspace/work/authorization-tools/postgrest \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native ledger commands and source readers with separate PostgreSQL sessions
+        if: matrix.group == 'access'
+        run: |
+          for contract in commands sources groups callbacks storage links grants; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/ledger-native-cluster.mjs "$contract"
+          done
+
+      - name: Verify native billing commands, source reads and documents
+        if: matrix.group == 'access'
+        run: |
+          for contract in read grants commands edit emit delete artifacts storage sources attachments historical; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/billing-native-cluster.mjs "$contract"
+          done
+
+      - name: Verify native receipt readers, material HTTP and financial policy compatibility
+        if: matrix.group == 'access'
+        run: |
+          for script in "billing-history-native-cluster.mjs" "billing-policy-contract-native.mjs" "bom-native-cluster.mjs"; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_AUTH_LOCAL_TEST=1 -e EIC_AUTH_BOM_REST=1 \
+              -e EIC_AUTH_PGRST_BIN=/workspace/work/authorization-tools/postgrest \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/authorization/$script"
+          done
+
+      - name: Require complete server and UI permission contracts before release
+        if: matrix.group == 'access'
+        run: |
+          bun scripts/authorization/delivery-board.ts --check
+          node scripts/authorization/coverage.mjs --release
 
       - name: Run subcontract phases, variations, costs and SAL regressions
         if: matrix.group == 'economics'

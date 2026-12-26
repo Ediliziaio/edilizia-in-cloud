@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCatalogoVociRapportino } from "@/hooks/useCatalogoVociRapportino";
 import { formatCurrency } from "@/lib/formatters";
@@ -121,6 +122,20 @@ export function QuadroEconomicoRapportino({ rapportinoId, puoModificare = false 
   const t = useT();
   const qc = useQueryClient();
   const permissions = usePermissions();
+  const authorization=useWorkReportAuthorization();
+  // The office correction command is separate from adding/removing cost items.
+  // Preserve the old query footprint when there is no relevant new rule.
+  const correctionSource=useQuery({
+    queryKey:["rapportino-correzione-fonte",rapportinoId],
+    enabled:authorization.explicit("correct"),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:false,
+    queryFn:async()=>{
+      const{data,error}=await supabase.from("campo_rapportini").select("user_id,updated_at,annullato_at").eq("id",rapportinoId).single();
+      if(error)throw error;return data;
+    },
+  });
+  const puoCorreggere=authorization.explicit("correct")
+    ? !!correctionSource.data && !correctionSource.data.annullato_at && authorization.correct(correctionSource.data.user_id)
+    : puoModificare && authorization.correct();
   const [nuova, setNuova] = useState<Bozza | null>(null);
   const chiave = ["rapportino-quadro-economico", rapportinoId];
   const db = supabase as unknown as { from: (t: string) => { insert: (r: object) => Promise<{ error: Error | null }>; delete: () => { eq: (c: string, v: string) => Promise<{ error: Error | null }> } } };
@@ -316,7 +331,7 @@ export function QuadroEconomicoRapportino({ rapportinoId, puoModificare = false 
             </span>
             <span className="flex items-center justify-end gap-1 tabular-nums font-semibold">
               {costoVoce(v) == null ? <span className="font-normal text-muted-foreground">{t("costo")} —</span> : euro(costoVoce(v))}
-              {puoModificare && <ModificaVoceRapportino id={v.id} rapportinoId={rapportinoId} nome={v.descrizione} />}
+              {puoCorreggere && <ModificaVoceRapportino id={v.id} rapportinoId={rapportinoId} nome={v.descrizione} reportVersion={correctionSource.data?.updated_at} />}
               {puoModificare && (
                 <button type="button" aria-label={t("Togli {nome}", { nome: v.descrizione })} disabled={togli.isPending} onClick={() => togli.mutate(v.id)}
                   className="tap-compact rounded p-0.5 text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>

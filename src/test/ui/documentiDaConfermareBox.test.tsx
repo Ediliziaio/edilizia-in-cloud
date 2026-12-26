@@ -16,7 +16,7 @@ const stato = vi.hoisted(() => ({
   letture: [] as unknown[][][],
 }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: {id:"utente"}, effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {

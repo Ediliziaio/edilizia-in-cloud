@@ -1,3 +1,4 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { CampaignChanged, CampaignConflict, saveEditorRevision } from "@/components/email-marketing/CampaignConflict";
 import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -103,6 +104,7 @@ export default function CampaignEditor() {
 
 function EditorSession() {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const emailBase = useEmailMarketingBase();
@@ -128,9 +130,9 @@ function EditorSession() {
   const [imageAlt, setImageAlt] = useState("");
 
   const { data: campaign, isLoading } = useQuery({
-    queryKey: [...queryKeys.campaignEditor.detail(id), company?.id],
+    queryKey: [...queryKeys.campaignEditor.detail(id), company?.id, access.key],
     refetchOnWindowFocus: false,
-    enabled: !!id && !!company?.id,
+    enabled: !!id && !!company?.id && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_campaigns")
@@ -171,6 +173,7 @@ function EditorSession() {
   const saveMut = useMutation({
     scope: { id: ["email-save", company?.id, id].join(":") },
     mutationFn: async (payload: { name?: string; html_content?: string }) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       await saveEditorRevision(company.id, id!, version, payload);
     },
@@ -293,6 +296,9 @@ function EditorSession() {
     execCmd("fontSize", sizeMap[s] || "3");
   };
 
+  if (access.loading) return <p>{t("Caricamento...")}</p>;
+  if (!access.list) return <p>{t("Accesso negato")}</p>;
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -362,7 +368,7 @@ function EditorSession() {
           <Button variant="outline" size="sm" onClick={() => { setPreviewHtml(DOMPurify.sanitize(editorRef.current?.innerHTML || "")); setPreviewOpen(true); }}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={saveMut.isPending}>
+          <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={!access.edit || saveMut.isPending}>
             <Save className="h-4 w-4 mr-1" /> {t("Salva")}
           </Button>
           <Button size="sm" disabled={saveMut.isPending} onClick={() => handleManualSave(`${emailBase}/campagna/${id}/impostazioni`)}>
@@ -482,7 +488,7 @@ function EditorSession() {
         <div
           ref={editorRef}
           className="bg-background w-full max-w-[700px] min-h-[600px] p-8 border rounded-md shadow-sm focus:outline-none"
-          contentEditable
+          contentEditable={access.edit}
           suppressContentEditableWarning
           onInput={() => triggerAutoSave()}
           style={{ fontFamily, fontSize: `${fontSize}px`, lineHeight: 1.6 }}

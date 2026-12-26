@@ -1,4 +1,7 @@
 import { costiPerDestinazione, quotaAllocata } from "@/lib/orders/quoteCostoCommessa";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { usePermissions } from "@/hooks/usePermissions";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -82,16 +85,20 @@ function sommaParti(parti: ParteVoce[]) {
 
 /** I costi diretti della commessa, letti una volta: tipo e voce ne fanno due letture diverse. */
 function useCostiDirettiCommessa<T>(orderId: string, abilitato: boolean, select: (costi: CostoRiga[]) => T) {
+  const companyId = useEffectiveCompanyId();
+  const p = costiPersonale(usePermissions());
+  const attivo = abilitato && !!orderId && !!companyId && p.canViewCosts && !p.isLoading && !p.loadError && !p.actionPolicyInvalid;
   return useQuery({
-    queryKey: ["company-costs", "commessa-diretti", orderId],
-    enabled: abilitato && !!orderId,
+    queryKey: ["company-costs", "commessa-diretti", orderId, companyId, p.actionPermissionsRevision, attivo],
+    enabled: attivo,
     staleTime: 60_000,
     select,
     queryFn: async (): Promise<CostoRiga[]> => {
+      if (!attivo) throw new Error("Accesso negato");
       const campi = CAMPI_COSTO_DIRETTO;
       const [diretti, ripartiti] = await Promise.all([
-        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).is("annullato_il",null).order("id").range(da, a)),
-        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi)
+        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("company_id", companyId).eq("order_id", orderId).is("annullato_il",null).order("id").range(da, a)),
+        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("company_id", companyId)
           .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il",null).order("id").range(da, a)),
       ]);
       return costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);

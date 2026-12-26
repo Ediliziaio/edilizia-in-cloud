@@ -13,19 +13,21 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CampiViaggioRapportino } from "./CampiViaggioRapportino";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
 
-export function ModificaVoceRapportino({ id, rapportinoId, nome }: { id: string; rapportinoId: string; nome: string }) {
+export function ModificaVoceRapportino({ id, rapportinoId, nome,reportVersion }: { id: string; rapportinoId: string; nome: string;reportVersion?:string|null }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return <>
     <button type="button" aria-label={t("Modifica {nome}", { nome })} className="tap-compact rounded p-1 text-blue-700" onClick={() => setAperto(true)}><PenLine className="h-3.5 w-3.5" /></button>
-    {aperto && <Editor id={id} rapportinoId={rapportinoId} onClose={() => setAperto(false)} />}
+    {aperto && <Editor id={id} rapportinoId={rapportinoId} reportVersion={reportVersion} onClose={() => setAperto(false)} />}
   </>;
 }
 
 type VoceLetta = { descrizione: string; quantita: number; unita: string; costo_unitario: number | null; vendita_unitaria?: number | null; viaggio: unknown; updated_at: string; order_id: string };
 type Bozza = { descrizione: string; quantita: string; unita: string; costo: string; vendita: string; motivo: string; viaggio?: BozzaViaggio; updatedAt: string; orderId: string };
-function Editor({ id, rapportinoId, onClose }: { id: string; rapportinoId: string; onClose: () => void }) {
+function Editor({ id, rapportinoId,reportVersion,onClose }: { id: string; rapportinoId: string;reportVersion?:string|null;onClose: () => void }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const { canViewOrderAmounts } = usePermissions();
@@ -42,12 +44,13 @@ function Editor({ id, rapportinoId, onClose }: { id: string; rapportinoId: strin
   });
   if (!q.data || q.isError) return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}><DialogContent><DialogHeader><DialogTitle>{t("Modifica voce del rapportino")}</DialogTitle></DialogHeader>
     {q.isError ? <p role="alert">{t("Voce non disponibile.")} <Button variant="outline" onClick={() => void q.refetch()}>{t("Riprova")}</Button></p> : <p role="status">{t("Carico…")}</p>}<Button variant="outline" onClick={onClose}>{t("Annulla")}</Button></DialogContent></Dialog>;
-  return <FormVoce id={id} onClose={onClose} v={q.data} fetching={q.isFetching} />;
+  return <FormVoce id={id} rapportinoId={rapportinoId} reportVersion={reportVersion} onClose={onClose} v={q.data} fetching={q.isFetching} />;
 }
-function FormVoce({ id, onClose, v, fetching }: { id: string; onClose: () => void; v: VoceLetta; fetching: boolean }) {
+function FormVoce({ id,rapportinoId,reportVersion,onClose, v, fetching }: { id: string;rapportinoId:string;reportVersion?:string|null;onClose: () => void; v: VoceLetta; fetching: boolean }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const { canViewOrderAmounts } = usePermissions();
+  const authorization=useWorkReportAuthorization();
   const qc = useQueryClient();
   const [b, setB] = useState<Bozza>(() => ({ descrizione: v.descrizione, quantita: String(v.quantita), unita: v.unita, costo: v.costo_unitario == null ? "" : String(v.costo_unitario),
       vendita: v.vendita_unitaria == null ? "" : String(v.vendita_unitaria), motivo: "", updatedAt: v.updated_at, orderId: v.order_id,
@@ -62,6 +65,10 @@ function FormVoce({ id, onClose, v, fetching }: { id: string; onClose: () => voi
         costo_unitario: b.costo.trim() ? misuraRapportino(b.costo, "Costo unitario") : null,
         ...(canViewOrderAmounts ? { vendita_unitaria: b.vendita.trim() ? misuraRapportino(b.vendita, "Vendita unitaria") : null } : {}),
         ...(b.viaggio || voceTrasporto(b.descrizione, b.unita) ? { viaggio: dettagliViaggio(b.viaggio ?? {}, b.unita, b.quantita) } : {}) };
+      if(authorization.explicit("correct")){
+        await workReportOfficeCommand(rapportinoId,"correct_item",reportVersion??null,{payload:{id,version:b.updatedAt,fields:campi},reason:b.motivo});return;
+      }
+      if(!authorization.correct())throw new Error(t("Non puoi correggere questo rapportino."));
       const { error } = await (supabase as unknown as { rpc: (f: string, p: object) => Promise<{ error: { message: string } | null }> })
         .rpc("rapportino_voce_correggi", { p_id: id, p_updated_at: b.updatedAt, p_campi: campi, p_motivo: b.motivo });
       if (error) throw new Error(error.message);

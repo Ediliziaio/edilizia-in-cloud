@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { Activity, HardDrive, Landmark } from "lucide-react";
@@ -22,6 +22,7 @@ import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 
+const FinOpsPanel = lazy(() => import("@/components/admin/FinOpsPanel"));
 const sezioni = [
   { id: "attivita", label: "Attività", icon: Activity },
   { id: "spazio", label: "Spazio e backup", icon: HardDrive },
@@ -31,6 +32,7 @@ const chiaveConsumi = "admin-consumi-riepilogo";
 const pagina = 30;
 
 export default function ConsumiAziendePage() {
+  const [finops, setFinops] = useState(false);
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const vista = sezioni.find((s) => s.id === params.get("vista"))?.id ?? "attivita";

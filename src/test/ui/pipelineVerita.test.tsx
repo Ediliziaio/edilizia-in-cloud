@@ -91,11 +91,13 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditSettingsCustomization: permessi.modifica, isLoading: false, isAdmin: permessi.amministratore, canViewMarketingOpportunities: true, onlyAssigned: permessi.soloAssegnate }),
 }));
-vi.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlags: () => ({ isFeatureEnabled: () => false }) }));
+vi.mock("@/hooks/useFeatureFlags",()=>({useFeatureFlags:()=>({isFeatureEnabled:()=>false})}));
+vi.mock("@/hooks/useCompanyStaffUsers",()=>({useCompanyStaffUsers:()=>({data:[] as StaffUser[]})}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => db.catena(tabella) } }));
 
 import { PipelineStagesConfig } from "@/components/settings/PipelineStagesConfig";
 import { PipelinesConfig } from "@/components/settings/PipelinesConfig";
+import type {StaffUser} from "@/hooks/useCompanyStaffUsers";
 import { AUTO_STATUS_OPTIONS } from "@/types/opportunities";
 
 // Un menu o una tendina Radix aperti insieme a una finestra montano due FocusScope: con l'albero di bun.lock (CI e
@@ -286,7 +288,7 @@ describe("le fasi di una pipeline", () => {
     fireEvent.change(screen.getByLabelText("Nome della fase 1"), { target: { value: "Primo contatto" } });
     // (il trascinamento ha una sua zona «status» per i lettori di schermo: si cerca per testo.)
     expect(screen.getByText("Modifiche non salvate").getAttribute("role")).toBe("status");
-    const barra = screen.getByRole("button", { name: "Salva le fasi" }).closest("div.border-t") as HTMLElement;
+    const barra = screen.getByText("Modifiche non salvate").closest("div.border-t") as HTMLElement;
     // Resta in vista nello scorrimento: è «sticky» in fondo alla scheda.
     expect(barra.className).toMatch(/sticky/);
     expect(barra.className).toMatch(/bottom-0/);

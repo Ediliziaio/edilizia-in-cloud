@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { withClientTimeout } from "@/lib/query-timeout";
@@ -8,7 +9,7 @@ import { leggiConfrontoOre, limitaConfrontoOre } from "@/lib/personale/hrCommess
 
 export function useHrCommessaOre(orderId: string, month: string, open: boolean) {
   const { effectiveCompany, user } = useAuth();
-  const p = usePermissions();
+  const p = costiPersonale(usePermissions());
   const { start, end } = hrMonthBounds(month);
   const companyId = effectiveCompany?.id;
   const allowed = !p.isLoading && p.canViewPersone && p.canViewOrders && p.canViewGiornaleLavori;

@@ -1,4 +1,9 @@
-import { useQuantitaSottofasi } from "@/hooks/campo/useQuantitaSottofasi";
+import { chiaveSottofasiCommessa, leggiSottofasiCommessa, leggiQuantitaSottofasi } from "@/lib/campo/sottofasiCommessa";
+import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
+import { useFieldProgressPermissions } from "@/hooks/campo/useFieldProgressPermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { sendUnchangedOwnReport } from "@/lib/authorization/workReportPreflight";
+import { assertReportProgressPermissions } from "@/lib/campo/rapportinoProgressPermissions";
 import { etichettaProdottoCampo, materialeDaTesto, useListinoRapportino } from "@/lib/campo/listinoRapportino";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
@@ -79,7 +84,7 @@ import { MAX_FOTO_PER_RAPPORTINO, avvisiPreparazione, postiLiberi, preparaFoto }
 import { useCampoDayTime } from "@/hooks/campo/useCampoDayTime";
 import { campoReportHours } from "@/lib/campo/timeSummary";
 import { SottofasiRapportino } from "@/components/campo/SottofasiRapportino";
-import { avanzateDelRapportino, fasiLavorateDelRapportino, SOTTOFASI_NELLA_FASE, sottofasiDalleFasi, sottofasiPerFase, sottofasiSpuntate, type Sottofase } from "@/lib/orders/sottofasi";
+import { avanzateDelRapportino, fasiLavorateDelRapportino, sottofasiPerFase, sottofasiSpuntate } from "@/lib/orders/sottofasi";
 import { correggiPresenzeRapportino, presenzeRapportino, stessaPresenza, validateRapportinoHours, type CampoHoursDraft, type RapportinoPresenza } from "@/lib/campo/rapportinoHours";
 import { useRegoleCampoOrdine } from "@/hooks/useRegoleCampo";
 import { REGOLE_COME_OGGI, flussoPersona, giaCoperto, oreInTesto, proponiOre, scostamento } from "@/lib/campo/regoleCampo";
@@ -131,6 +136,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const t = useT();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const reportAuthorization = useWorkReportAuthorization();
   const { isSubappaltatore } = useIsCampo();
   const queryClient = useQueryClient();
   const { lat, lng, accuracy, requestPosition } = useGPS(companyId);
@@ -238,21 +244,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   });
 
   // Le sottofasi della commessa: il capocantiere le spunta al posto dello slider.
-  // Non hanno la commessa: si filtra per quella della loro fase. Se la lettura
-  // fallisce, non sostituire una misura a quantità con una percentuale.
+  // Il server applica lo stesso ambito della fase anche alle sottofasi.
   const { data: sottofasiCommessa = [], isError: erroreFasi, isLoading: caricaFasi, refetch: rileggiFasi } = useQuery({
-    queryKey: ["campo-sottofasi", "commessa", orderId],
-    enabled: !!orderId,
+    queryKey: [...chiaveSottofasiCommessa(orderId), companyId, user?.id, reportAuthorization.revision],
+    enabled: !!orderId && !!companyId && !!user?.id,
     staleTime: 60_000,
-    queryFn: async (): Promise<Sottofase[]> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
-        .from("order_work_phases")
-        .select(`id, ${SOTTOFASI_NELLA_FASE}`)
-        .eq("order_id", orderId);
-      if (error) throw error;
-      return sottofasiDalleFasi(data as Record<string, unknown>[] | null);
-    },
+    retry: false,
+    queryFn: () => leggiSottofasiCommessa(orderId!),
   });
   const sottofasiDi = useMemo(() => sottofasiPerFase(sottofasiCommessa), [sottofasiCommessa]);
   // Le sottofasi spuntate in QUESTO rapportino (valgono quando viene approvato).
@@ -261,7 +259,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const [sottofasiLavorate, setSottofasiLavorate] = useState<string[]>([]);
   const [sottofasiAvanzate, setSottofasiAvanzate] = useState<Record<string, { quantita?: number; percentuale?: number }>>({});
   // Quantità e unità delle sottofasi, senza i costi: chi è in cantiere dichiara quanto ha fatto. Senza, si dice la percentuale.
-  const quantitaSottofasi = useQuantitaSottofasi(companyId, orderId);
+  const quantitaSottofasi = useQuery({
+    queryKey: ["campo-quantita-sottofasi", orderId, companyId, user?.id, reportAuthorization.revision],
+    enabled: !!orderId && !!companyId && !!user?.id,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: () => leggiQuantitaSottofasi(orderId!),
+  });
   // Cosa direbbe il rapportino per ogni fase dichiarata, sottofasi comprese (anche per il riepilogo).
   const percentualiFinali = useMemo(
     () => new Map(fasiLavorateDelRapportino(fasiDichiarate, sottofasiDi, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate).map((v) => [v.phase_id, v.percentuale] as const)),
@@ -279,7 +283,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       // Capocantiere della commessa, caposquadra di una squadra che ci lavora.
       const { data, error } = await supabase.rpc("campo_mio_ruolo", { p_order_id: orderId! });
       if (error) throw error;
-      const r = (data ?? {}) as { capocantiere?: boolean; esiste_capo?: boolean; caposquadra?: boolean };
+      const r = leggiRuoloOperativoCampo(data);
       return {
         isCapocantiere: !!r.capocantiere,
         esisteCapo: !!r.esiste_capo,
@@ -302,6 +306,11 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   // vale il comportamento storico (chiunque dichiara le %) — le commesse
   // esistenti non si bloccano; il rigore scatta con la nomina.
   const puoDichiararePercentuali = !!ruoloCampo && (isCapocantiere || !ruoloCampo.esisteCapo);
+  // Keep the customer-signature/domain role separate from the new permission
+  // to declare measured progress on individual assigned phases.
+  const progressPermissions = useFieldProgressPermissions(orderId, [...fasiCommessa.map(f => f.id), ...Object.keys(fasiDichiarate)]);
+  const puoAggiornareFase = (id: string) => progressPermissions.phaseAllowed(id, puoDichiararePercentuali);
+  const puoAggiornareOrdine = progressPermissions.orderAllowed(puoDichiararePercentuali);
   // Flusso «ore_proprie»: l'operaio semplice manda SOLO le sue ore; il racconto
   // del cantiere (cosa fatto, foto, materiali, avanzamento) lo fa il capocantiere.
   const soloOreAllOperaio = flusso.soloOre;
@@ -606,6 +615,12 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   }, [meteoMap, coordCantiere, rapportinoGiaOggi, workDay]);
   // Solo le fasi non completate sono dichiarabili
   const fasiDichiarabili = fasiCommessa.filter(f => f.status !== "completata");
+  const verificaLavorazioni = puoDichiararePercentuali || fasiDichiarabili.some(f => puoAggiornareFase(f.id)) || Object.keys(fasiDichiarate).some(puoAggiornareFase);
+  const rimuoviAvanzamentiDallaBozza = () => {
+    setPercentuale(0);
+    setFasiDichiarate(prev => Object.fromEntries(Object.keys(prev).map(id => [id, 0])));
+    setSottofasiAvanzate({});
+  };
   const [cercaFase, setCercaFase] = useState("");
   const [cercaMateriale, setCercaMateriale] = useState("");
   // La lavorazione che l'ufficio ha programmato per oggi (Commesse → Programmazione): si segna con un tocco.
@@ -802,7 +817,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     setFasiDichiarate(prev => {
       const next = { ...prev };
       if (fase.id in next) delete next[fase.id];
-      else next[fase.id] = fase.percentuale; // slider precompilato con l'attuale
+      else next[fase.id] = progressPermissions.defaultPercentage(fase.id, fase.percentuale);
       return next;
     });
   };
@@ -965,6 +980,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     // Anche senza rete questa mutazione deve scrivere subito su IndexedDB.
     networkMode: "always",
     mutationFn: async () => {
+      if (!(daRifare ? reportAuthorization.edit : reportAuthorization.create) || !reportAuthorization.send) throw new Error(t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo."));
       if (lavoro_completato && !online) throw new Error(t("Torna online per inviare il collaudo firmato."));
       if (inCoda && !modificaCoda) throw new Error(t("Il rapportino è già in coda."));
       if (bloccoFoto.current) throw new Error(t("Attendi che le foto siano pronte."));
@@ -977,7 +993,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       // L'azienda può pretendere che chi dice di aver lavorato su una lavorazione dica anche quanto.
       // Non è il caso normale: di suo resta facoltativo, c'è chi segna una volta a settimana.
       if (!confermaCliente && parti.avanzamento) {
-        if (puoDichiararePercentuali && Object.keys(fasiDichiarate).length &&
+        if (verificaLavorazioni && Object.keys(fasiDichiarate).length &&
             (erroreFasi || caricaFasi || quantitaSottofasi.isLoading || quantitaSottofasi.isError)) {
           throw new Error(t("Ricarica le lavorazioni prima di salvare le fasi selezionate."));
         }
@@ -1043,6 +1059,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         fotoFase,
         base: fasiLavorateDelRapportino(fasiDichiarate, sottofasiDi, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate),
       });
+      const progressDaInviare = confermaCliente || !(parti.avanzamento || daRifare) ? 0 : percentuale;
+      if (!confermaCliente && progressPermissions.guardRequired) {
+        assertReportProgressPermissions({ phases: fasiLavorate, orderPercentage: progressDaInviare,
+          phasesWithChildren: new Set([...sottofasiDi].filter(([, children]) => children.length > 0).map(([id]) => id)),
+          phaseAllowed: puoAggiornareFase, orderAllowed: puoAggiornareOrdine,
+          previous: daRifare && rapportinoGiaOggi ? { phases: rapportinoGiaOggi.fasi_lavorate ?? [], orderPercentage: Number(rapportinoGiaOggi.percentuale_avanzamento ?? 0) } : undefined });
+      }
       const puoScriverePresenze = !confermaCliente && registraSquadra;
       const presenzeDaInviare = puoScriverePresenze ? presenzeRapportino(squadra, presenzeSel) : [];
       const campiPrecedenti = daRifare ? leggiValori(rapportinoGiaOggi?.campi_extra) : [];
@@ -1066,7 +1089,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           descrizione_lavori: descrizione || null,
           foto_urls: fotoAllegate,
           lavoro_completato,
-          percentuale_avanzamento: confermaCliente || !(parti.avanzamento || daRifare) ? 0 : percentuale,
+          percentuale_avanzamento: progressDaInviare,
           gps_lat: lat || null,
           gps_lng: lng || null,
           gps_accuracy: accuracy || null,
@@ -1197,7 +1220,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     <>
             {/* Avanzamento generale SOLO senza fasi: con le fasi la % commessa
                 è derivata dal DB, chiederla di nuovo qui confonde. */}
-            {fasiCommessa.length === 0 && puoDichiararePercentuali && (
+            {fasiCommessa.length === 0 && puoAggiornareOrdine && (
               <div className="rounded-2xl border bg-background p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm text-muted-foreground">{t("Avanzamento lavori")}</p>
@@ -1471,7 +1494,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   <div className="my-2 flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-3 py-2 text-xs text-orange-900 ring-1 ring-orange-200">
                     <span>{t("Dal programma: {fase}", { fase: fasiDichiarabili.find(f => f.id === faseProgrammata)?.name ?? "" })}</span>
                     <button type="button" className="rounded-full bg-orange-500 px-3 py-1 font-semibold text-white"
-                      onClick={() => setFasiDichiarate(p => ({ ...p, [faseProgrammata]: fasiDichiarabili.find(f => f.id === faseProgrammata)!.percentuale }))}>
+                      onClick={() => setFasiDichiarate(p => ({ ...p, [faseProgrammata]: progressPermissions.defaultPercentage(faseProgrammata, fasiDichiarabili.find(f => f.id === faseProgrammata)!.percentuale) }))}>
                       {t("Segna")}
                     </button>
                   </div>
@@ -1479,7 +1502,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 <p className="mb-3 text-xs text-muted-foreground">
                   {t(!ruoloCampo
                     ? "Ruolo Campo non ancora verificato. Puoi indicare le fasi lavorate; la modifica delle percentuali resta disabilitata."
-                    : puoDichiararePercentuali
+                    : fasiDichiarabili.some(f => puoAggiornareFase(f.id))
                     ? "Tocca le fasi e indica l'avanzamento raggiunto (facoltativo)"
                     : "Tocca le fasi su cui hai lavorato: servono ad attribuire le tue ore. L'avanzamento lo dichiara il capocantiere.")}
                 </p>
@@ -1529,7 +1552,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   </p>
                 )}
 
-                {puoDichiararePercentuali && (erroreFasi || quantitaSottofasi.isError) && (
+                {verificaLavorazioni && (erroreFasi || quantitaSottofasi.isError) && (
                   <div role="alert" className="text-sm text-destructive">
                     {t("Impossibile leggere le lavorazioni del computo.")}
                     <button type="button" className="ml-2 min-h-11 underline" onClick={() => {
@@ -1538,8 +1561,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     }}>{t("Riprova")}</button>
                   </div>
                 )}
-                {puoDichiararePercentuali && (caricaFasi || quantitaSottofasi.isLoading) && <p role="status">{t("Caricamento lavorazioni…")}</p>}
-                {puoDichiararePercentuali && !erroreFasi && !caricaFasi && quantitaSottofasi.isSuccess && fasiDichiarabili.filter(f => f.id in fasiDichiarate).map(fase => {
+                {verificaLavorazioni && (caricaFasi || quantitaSottofasi.isLoading) && <p role="status">{t("Caricamento lavorazioni…")}</p>}
+                {!erroreFasi && !caricaFasi && quantitaSottofasi.isSuccess && fasiDichiarabili.filter(f => f.id in fasiDichiarate && (puoDichiararePercentuali || puoAggiornareFase(f.id))).map(fase => {
                   const sotto = sottofasiDi.get(fase.id) ?? [];
                   if (sotto.length > 0) {
                     return (
@@ -1548,6 +1571,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                         nomeFase={fase.name}
                         sottofasi={sotto}
                         spunte={sottofasiSpunte}
+                        spunteConsentite={puoDichiararePercentuali}
                         onSpunta={(id, spuntata) =>
                           setSottofasiSpunte(prev => (spuntata ? [...new Set([...prev, id])] : prev.filter(x => x !== id)))
                         }
@@ -1557,7 +1581,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                         }
                         quantitaDi={quantitaSottofasi.data}
                         avanzate={sottofasiAvanzate}
-                        onAvanzata={(id, dato) => setSottofasiAvanzate(prev => {
+                        onAvanzata={!puoAggiornareFase(fase.id) ? undefined : (id, dato) => setSottofasiAvanzate(prev => {
                           const { [id]: _via, ...resto } = prev;
                           return dato ? { ...resto, [id]: dato } : resto;
                         })}
@@ -1568,15 +1592,16 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     <div key={fase.id} className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
                       <div className="mb-1 flex items-center justify-between">
                         <p className="min-w-0 truncate text-sm font-medium text-foreground">{fase.name}</p>
-                        <span className="shrink-0 text-primary font-bold">{fasiDichiarate[fase.id]}%</span>
+                        <span className="shrink-0 text-primary font-bold">{puoAggiornareFase(fase.id) ? fasiDichiarate[fase.id] : fase.percentuale}%</span>
                       </div>
                       <input
                         type="range"
+                        disabled={!puoAggiornareFase(fase.id)}
                         // L'avanzamento non scende da qui: chi deve correggerlo lo fa dalle fasi della commessa.
                         min={fase.percentuale}
                         max={100}
                         step={5}
-                        value={fasiDichiarate[fase.id]}
+                        value={puoAggiornareFase(fase.id) ? fasiDichiarate[fase.id] : fase.percentuale}
                         onChange={e =>
                           setFasiDichiarate(prev => ({ ...prev, [fase.id]: Number(e.target.value) }))
                         }
@@ -1590,6 +1615,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                         ) : <span />}
                         <button
                           type="button"
+                          disabled={!puoAggiornareFase(fase.id)}
                           onClick={() =>
                             setFasiDichiarate(prev => ({
                               ...prev,
@@ -1957,7 +1983,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     for (const id of vociDette) fasiDette.add(vociComputo.find(v => v.key === id)!.fase);
     const fasiNuoveVoce = [...fasiDette].filter(id => !(id in fasiDichiarate));
     if (fasiNuoveVoce.length) {
-      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuoveVoce.map(id => [id, fasiDichiarabili.find(f => f.id === id)!.percentuale])) }));
+      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuoveVoce.map(id => [id, progressPermissions.defaultPercentage(id, fasiDichiarabili.find(f => f.id === id)!.percentuale)])) }));
       voci.push(t(fasiNuoveVoce.length === 1 ? "{n} fase" : "{n} fasi", { n: fasiNuoveVoce.length }));
     }
     if (vociDette.length) setSottofasiLavorate(p => [...new Set([...p, ...vociDette])]);
@@ -1977,7 +2003,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     if (r.descrizione) { setDescrizione(d => accodaTesto(d, r.descrizione)); voci.push(t("descrizione")); }
     const fasiNuove = r.fasi.filter(id => fasiDichiarabili.some(f => f.id === id) && !(id in fasiDichiarate));
     if (fasiNuove.length) {
-      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuove.map(id => [id, fasiDichiarabili.find(f => f.id === id)!.percentuale])) }));
+      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuove.map(id => [id, progressPermissions.defaultPercentage(id, fasiDichiarabili.find(f => f.id === id)!.percentuale)])) }));
       voci.push(t(fasiNuove.length === 1 ? "{n} fase" : "{n} fasi", { n: fasiNuove.length }));
     }
     if (registraSquadra) {
@@ -2047,7 +2073,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       modificaOre(copia.ore); voci.push(t("{ore} ordinarie", { ore: oreInTesto(copia.ore) }));
     }
     if (copia.fasi.length) {
-      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(copia.fasi.filter(id => !(id in p)).map(id => [id, fasiDichiarabili.find(f => f.id === id)!.percentuale])) }));
+      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(copia.fasi.filter(id => !(id in p)).map(id => [id, progressPermissions.defaultPercentage(id, fasiDichiarabili.find(f => f.id === id)!.percentuale)])) }));
       setSottofasiLavorate(p => [...new Set([...p, ...copia.sottofasiLavorate])]);
       voci.push(t(copia.fasi.length === 1 ? "{n} fase" : "{n} fasi", { n: copia.fasi.length }));
     }
@@ -2072,6 +2098,24 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   };
 
 
+  const inviaPersistito=useMutation({
+    mutationFn:async()=>{
+      if(!reportAuthorization.send||!companyId||!orderId||!user?.id||!daRifare||!rapportinoGiaOggi)throw Error(t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo."));
+      await sendUnchangedOwnReport(companyId,orderId,user.id,rapportinoGiaOggi.id,rapportinoGiaOggi.updated_at??null);
+      return rapportinoGiaOggi.id;
+    },
+    onSuccess:(id)=>{void refreshCommessaCampoQueries(queryClient,orderId,companyId);if(orderId)void notifyRapportinoPdf(id,orderId,queryClient);navigate("/campo/lavoro/"+orderId+"?tab=rapportini");},
+    onError:(error:unknown)=>toast.error(error instanceof Error?error.message:t("Invio non riuscito")),
+  });
+  if (reportAuthorization.loading) return <p role="status">{t("Caricamento…")}</p>;
+  if (!(daRifare ? reportAuthorization.edit : reportAuthorization.create)) return <section className="mx-auto max-w-lg space-y-3 rounded-2xl border p-4">
+    <p role="status">{t("Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.")}</p>
+    {daRifare && reportAuthorization.send && !verificaInCorso && !verificaFallita && <>
+      <p className="text-sm text-muted-foreground">{t("Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.")}</p>
+      <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground" disabled={inviaPersistito.isPending} onClick={()=>inviaPersistito.mutate()}>{t("Invia il rapportino salvato")}</button>
+    </>}
+    <button type="button" className="min-h-11 underline" onClick={() => navigate("/campo/lavoro/"+orderId+"?tab=rapportini")}>{t("Torna al cantiere")}</button>
+  </section>;
   if (!verificaInCorso && !verificaFallita && !lavoro_completato && flusso.soloTimbratura && !daRifare) return (
     <section className="mx-auto max-w-lg space-y-4 rounded-2xl border bg-background p-4 shadow-sm">
       <h1 className="text-lg font-bold leading-snug">{t("Il giornaliero lo compila il responsabile")}</h1>
@@ -2159,6 +2203,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
       {/* Contenuto — spacing denso su mobile (regola no-spazio-vuoto) */}
       <div className="space-y-3 px-3 py-3 md:space-y-4 md:px-4 md:py-5">
+        {!lavoro_completato && progressPermissions.guardRequired && (
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+            <p>{t("L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.")}</p>
+            {progressPermissions.unavailable && <button type="button" className="underline" onClick={() => void progressPermissions.retry()}>{t("Riprova")}</button>}
+            <button type="button" className="block rounded-lg border border-amber-300 px-3 py-2 font-medium"
+              onClick={rimuoviAvanzamentiDallaBozza}>{t("Rimuovi solo quantità e percentuali dalla bozza")}</button>
+          </div>
+        )}
         {lavoro_completato && <p className="rounded-xl bg-primary/5 px-3 py-2 text-sm text-muted-foreground">{t("Documento da mostrare al cliente prima della firma. Non è il normale riepilogo di fine giornata.")}</p>}
         {verificaInCorso && <p role="status" className="text-sm text-muted-foreground">{t("Verifico cantiere e rapporti già inviati…")}</p>}
         {!ripresaDecisa && !daRifare && <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
@@ -2415,7 +2467,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 <div className="space-y-3 pb-3">
                   {compilaArrivo && arrivoInAltro && bloccoArrivo}
                   {!oreNonMie && parti.straordinario && bloccoStraordinario}
-                  {parti.avanzamento && puoDichiararePercentuali && bloccoAvanzamento}
+                  {parti.avanzamento && puoAggiornareOrdine && bloccoAvanzamento}
                   {parti.fasi && bloccoFasi}
                   {parti.materiali && bloccoMateriali}
                   {parti.mezzi && !rilevazioniMezziInVista && bloccoMezzi}
@@ -2615,6 +2667,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           outer page and main have different scroll heights. The pb-24 above
           keeps the last field visible; CampoLayout hides the app bottom nav. */}
       <div ref={barraInBasso} className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] md:sticky md:inset-x-auto md:z-20 md:px-4 md:pb-3">
+        {!reportAuthorization.send && <p role="status" className="mb-1.5 text-xs text-muted-foreground">{t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo.")}</p>}
         {/* Avanti grigio senza spiegazione (collaudo 24/11): ora si dice cosa manca. */}
         {!saving && !ripresaDecisa && !daRifare && (
           <p role="status" className="mb-1.5 text-xs font-semibold text-primary">{t("Prima scegli in alto: riprendi la bozza o parti da un modulo vuoto.")}</p>
@@ -2639,7 +2692,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <button
             type="button"
             onClick={goNext}
-            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (firmeMancanti || (lavoro_completato && !online)))}
+            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (!reportAuthorization.send || firmeMancanti || (lavoro_completato && !online)))}
             className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-2 py-2.5 text-center text-sm font-bold text-primary-foreground disabled:opacity-60 motion-safe:transition-transform motion-safe:active:scale-[0.98] sm:text-base"
           >
             {saving ? (

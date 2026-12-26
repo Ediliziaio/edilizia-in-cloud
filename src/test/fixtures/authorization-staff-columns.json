@@ -1,0 +1,592 @@
+[
+  {
+    "table_name": "staff_permissions",
+    "column_name": "id",
+    "data_type": "uuid"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "user_id",
+    "data_type": "uuid"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "company_id",
+    "data_type": "uuid"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_dashboard",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_orders",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_orders",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_warehouse",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_warehouse",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_calendar",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_customers",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_customers",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_employees",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_tickets",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_tickets",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_forecast",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "updated_at",
+    "data_type": "timestamp with time zone"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "must_change_password",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "only_assigned",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_marketing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_cruscotto",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_dashboard",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_contacts",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_marketing_contacts",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_opportunities",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_marketing_opportunities",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_activities",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_appointments",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_automations",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_ai_agent",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_email",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_whatsapp",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_marketing_reports",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_export_clients",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_delete_orders",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_manage_payments",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_approve_orders",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_all_team_calendar",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_margins",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_manage_suppliers",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_financial_reports",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_manage_warehouse_items",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_users",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_billing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_prima_nota",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_costs",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_persone",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_profile",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_profile",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_orders",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_orders",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_customization",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_customization",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_people",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_people",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_security",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_scadenzario",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_tesoreria",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_interventi",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_manutenzione",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_sicurezza_cantiere",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_subappaltatori",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_giornale_lavori",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_messaggi_esterni",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_automazioni",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_render_ai",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_sales_os",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_sms_marketing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "visible_areas",
+    "data_type": "ARRAY"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_formazione",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_manage_portal",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_controllo_gestione",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_firma_elettronica",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_reputazione",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_pricing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_pricing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_suppliers",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_suppliers",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_integrations",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_integrations",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_sopralluoghi",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_preventivi",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_preventivi",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_giornale_lavori",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_order_amounts",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_approve_discounts",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_team_tasks",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_scontistica",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_scontistica",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_finanziamenti",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_finanziamenti",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_settings_bundle",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_settings_bundle",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "only_my_warehouse",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "sola_lettura",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "pipeline_visibili",
+    "data_type": "ARRAY"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_mezzi",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_mezzi",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_operai",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_operai",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_approve_variations",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_validate_bom",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_manage_purchasing",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_subappaltatori_amministrazione",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_callcenter_dashboard",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_condizioni",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_manage_condizioni",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_riscrivere_condizioni",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "permessi_dettagliati",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_order_payment_status",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "office_profile",
+    "data_type": "text"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_view_bank_balances",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_reconcile_bank_transactions",
+    "data_type": "boolean"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "magazzino_campo",
+    "data_type": "text"
+  },
+  {
+    "table_name": "staff_permissions",
+    "column_name": "can_edit_persone",
+    "data_type": "boolean"
+  }
+]

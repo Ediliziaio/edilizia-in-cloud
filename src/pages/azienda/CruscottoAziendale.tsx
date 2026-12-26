@@ -5,6 +5,8 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { indicatoriEconomiciVisibili } from "@/lib/authorization/consultazioniAccess";
+import { useCruscottoAuthorization } from "@/hooks/useCruscottoAuthorization";
 import { Building2, ListChecks } from "lucide-react";
 import { AndamentoAnno, type MeseAndamento } from "@/components/cruscotto/economico/AndamentoAnno";
 import { SoldiInArrivo } from "@/components/cruscotto/economico/SoldiInArrivo";
@@ -69,6 +71,8 @@ export default function CruscottoAziendale() {
 export function AreaEconomico({ incorporata, children }: PropsArea) {
   const tr = useT();
   const perms = usePermissions();
+  const indicatoriVisibili = indicatoriEconomiciVisibili(perms);
+  const permessiCruscotto = useCruscottoAuthorization();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const effectiveCompanyId = useEffectiveCompanyId();
@@ -201,7 +205,7 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
             conAcquisito,
             conMargini,
             incassiUrl: perms.isAdmin || perms.canViewTesoreria ? "/azienda/tesoreria" : undefined,
-            onAcquisito: () => setDrilldown("revenue"),
+            onAcquisito: () => { if (permessiCruscotto.detail) setDrilldown("revenue"); },
           }),
           ...altriNumeri({
             t: tr,
@@ -249,21 +253,21 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
               url={previsionaleUrl}
             />
           ),
-          indicatori: (
+          indicatori: indicatoriVisibili && (
             <QuandoSiVede altezza={260}><SectionErrorBoundary sectionName={tr("I numeri che comandano")}><IndicatoriGuida /></SectionErrorBoundary></QuandoSiVede>
           ),
-          pareggio: showFinanza && (
+          pareggio: indicatoriVisibili && showFinanza && (
             <QuandoSiVede altezza={260}><SectionErrorBoundary sectionName={tr("Punto di pareggio")}><PuntoDiPareggio /></SectionErrorBoundary></QuandoSiVede>
           ),
           // Appalti e operazioni immobiliari: solo per chi ha acceso le commesse generali, e solo se ne ha.
           generali: (
             <QuandoSiVede altezza={40}><SectionErrorBoundary sectionName={tr("Commesse generali")}><CommesseGeneraliCruscotto /></SectionErrorBoundary></QuandoSiVede>
           ),
-          sedi: showFinanza && (
+          sedi: indicatoriVisibili && showFinanza && (
             <QuandoSiVede altezza={40}><ContoPerSede da={giorno(periodo.da)} a={giorno(periodo.a)} /></QuandoSiVede>
           ),
         },
-        finestre: <DrilldownDrawer type={drilldown} onClose={() => setDrilldown(null)} dateFrom={periodo.da} dateTo={periodo.a} acquisito={cruscotto.acquisitoPeriodo} />,
+        finestre: <DrilldownDrawer type={permessiCruscotto.detail ? drilldown : null} onClose={() => setDrilldown(null)} dateFrom={periodo.da} dateTo={periodo.a} acquisito={cruscotto.acquisitoPeriodo} />,
       })}
     </>
   );

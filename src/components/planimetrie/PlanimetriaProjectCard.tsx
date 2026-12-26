@@ -2,6 +2,7 @@
  * Una pianta nell'archivio: si riconosce dal disegno, poi dal nome, dal cliente e dalla commessa.
  * Tutta l'anteprima e il titolo aprono la pianta; le altre azioni stanno nel menu.
  */
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { Link } from "react-router-dom";
 import { BriefcaseBusiness, FileDown, ImageIcon, Link2, MoreHorizontal, PenLine, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ export function PlanimetriaProjectCard({
 }: Props) {
   const t = useT();
   const accessi = accessiCollegamenti(usePermissions());
+  const { spenta } = useSezioniSpente();
   const path = percorsoProgettoAssociato(p.id, returnTo);
   const date = new Date(p.updated_at);
   const giorniFa = Number.isFinite(date.getTime())
@@ -122,7 +124,7 @@ export function PlanimetriaProjectCard({
       <DropdownMenuContent align="end">
         {onAssocia && <DropdownMenuItem asChild><Link to={percorsiPlanimetrie.modifica(p.id)}><PenLine className="mr-2 h-4 w-4" />{t("Modifica il disegno")}</Link></DropdownMenuItem>}
         {onAssocia && <DropdownMenuItem onSelect={onAssocia}><Link2 className="mr-2 h-4 w-4" />{t("Collegamenti")}</DropdownMenuItem>}
-        <DropdownMenuItem asChild><Link to={renderPath}><ImageIcon className="mr-2 h-4 w-4" />{t("Render del progetto")}</Link></DropdownMenuItem>
+        {!spenta("render") && <DropdownMenuItem asChild><Link to={renderPath}><ImageIcon className="mr-2 h-4 w-4" />{t("Render del progetto")}</Link></DropdownMenuItem>}
         <DropdownMenuItem asChild><Link to={percorsoProgettoAssociato(p.id, returnTo, true)}><FileDown className="mr-2 h-4 w-4" />{t("Fascicolo PDF")}</Link></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

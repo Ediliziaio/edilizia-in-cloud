@@ -1,0 +1,1170 @@
+{
+  "company_fasi_settings": [
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "modelli_inizializzati",
+      "type": "boolean",
+      "default": "false",
+      "notnull": true
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "chi_spunta",
+      "type": "text",
+      "default": "'tutti'::text",
+      "notnull": true
+    },
+    {
+      "name": "peso_media",
+      "type": "text",
+      "default": "'uguale'::text",
+      "notnull": true
+    },
+    {
+      "name": "modello_fasi_predefinito",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "controlli_avvio",
+      "type": "text[]",
+      "default": "ARRAY['indirizzo'::text, 'date'::text, 'fasi'::text, 'chi'::text, 'pagamenti'::text]",
+      "notnull": true
+    },
+    {
+      "name": "contract_workflow_profile",
+      "type": "text",
+      "default": "'standard'::text",
+      "notnull": true
+    },
+    {
+      "name": "tipi_lavoro",
+      "type": "text[]",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_regola",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_gioco_posa_mm",
+      "type": "numeric",
+      "default": "0",
+      "notnull": true
+    },
+    {
+      "name": "misure_soglia_scarto_mm",
+      "type": "numeric",
+      "default": "5",
+      "notnull": true
+    }
+  ],
+  "materiali_fasi_validazione": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "order_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "phase_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "stato",
+      "type": "text",
+      "default": "'bozza'::text",
+      "notnull": true
+    },
+    {
+      "name": "inviata_da",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "inviata_il",
+      "type": "timestamp with time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "validata_da",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "validata_il",
+      "type": "timestamp with time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "note_validazione",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    }
+  ],
+  "order_item_misure_storico": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "order_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "order_item_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "evento",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "survey_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "survey_element_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_prima",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_dopo",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "stato_prima",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "stato_dopo",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "dati",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "creato_da",
+      "type": "uuid",
+      "default": "auth.uid()",
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    }
+  ],
+  "order_items": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "order_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "name",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantity",
+      "type": "numeric(14,4)",
+      "default": "1",
+      "notnull": false
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "default": "'da_ordinare'::text",
+      "notnull": false
+    },
+    {
+      "name": "position",
+      "type": "integer",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": false
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": false
+    },
+    {
+      "name": "supplier_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "purchase_price",
+      "type": "numeric",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "vat_rate",
+      "type": "numeric",
+      "default": "22",
+      "notnull": false
+    },
+    {
+      "name": "stock_item_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "is_paid",
+      "type": "boolean",
+      "default": "false",
+      "notnull": false
+    },
+    {
+      "name": "paid_date",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "unit_price",
+      "type": "numeric",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "discount_percent",
+      "type": "numeric",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "standard_cost",
+      "type": "numeric",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "payment_method",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "deposit_amount",
+      "type": "numeric",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "deposit_paid",
+      "type": "boolean",
+      "default": "false",
+      "notnull": false
+    },
+    {
+      "name": "deposit_paid_date",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "balance_amount",
+      "type": "numeric",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "balance_paid",
+      "type": "boolean",
+      "default": "false",
+      "notnull": false
+    },
+    {
+      "name": "balance_paid_date",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "balance_expected_date",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "deposit_expected_date",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "notes",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "section_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "lot_number",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "delivery_date",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantity_reserved",
+      "type": "integer",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "auto_deducted",
+      "type": "boolean",
+      "default": "false",
+      "notnull": false
+    },
+    {
+      "name": "destination_warehouse_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantity_received",
+      "type": "numeric(14,4)",
+      "default": "0",
+      "notnull": false
+    },
+    {
+      "name": "receipt_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "last_goods_receipt_date",
+      "type": "timestamp without time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "shipment_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "last_shipment_date",
+      "type": "timestamp without time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "installation_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "fulfillment_status",
+      "type": "text",
+      "default": "'not_started'::text",
+      "notnull": false
+    },
+    {
+      "name": "product_code",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "article_template_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "categoria",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "phase_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "family_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "axis_selections",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_preventivo",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_rilevate",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "measure_status",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "measure_variance",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "survey_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "survey_element_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "posizioni",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "natura_riga",
+      "type": "text",
+      "default": "'materiale'::text",
+      "notnull": true
+    },
+    {
+      "name": "unita_misura",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "specifiche",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "origine_materiale",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantita_netta",
+      "type": "numeric(18,4)",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantita_calcolata",
+      "type": "numeric(18,4)",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "sfrido",
+      "type": "numeric(6,2)",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "origini",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "chiave_materiale",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "computo_voce_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "scomposizione_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "planimetria_documento_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "locale",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "supplier_rfq_item_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "prezzo_fonte",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "prezzo_aggiornato_il",
+      "type": "timestamp with time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "data_fabbisogno",
+      "type": "date",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "gruppo_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "riferimento",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "prezzo_prima_ordine",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misure_da_ordinare",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misura_tipo",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "componente",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "diviso_da",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "misura_forma",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "gioco_posa_mm",
+      "type": "numeric",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "costo_stimato_iniziale",
+      "type": "numeric",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "ddt_riga_origine_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "prezzo_da_definire",
+      "type": "boolean",
+      "default": "false",
+      "notnull": true
+    },
+    {
+      "name": "preparazione_prezzo",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "warehouse_reserved_quantity",
+      "type": "numeric",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "warehouse_supply_quantity",
+      "type": "numeric",
+      "default": null,
+      "notnull": false
+    }
+  ],
+  "scomposizioni_voce": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "nome",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "codice_prezzario",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "parole_chiave",
+      "type": "text[]",
+      "default": "'{}'::text[]",
+      "notnull": true
+    },
+    {
+      "name": "unita_misura",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "categoria",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "attiva",
+      "type": "boolean",
+      "default": "true",
+      "notnull": true
+    },
+    {
+      "name": "origine",
+      "type": "text",
+      "default": "'manuale'::text",
+      "notnull": true
+    },
+    {
+      "name": "note",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "approvata_da",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "approvata_il",
+      "type": "timestamp with time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "creata_da",
+      "type": "uuid",
+      "default": "auth.uid()",
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "codice_standard",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    }
+  ],
+  "scomposizioni_voce_componenti": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "scomposizione_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "ordine",
+      "type": "integer",
+      "default": "0",
+      "notnull": true
+    },
+    {
+      "name": "descrizione",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "specifiche",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "unita_misura",
+      "type": "text",
+      "default": "'pz'::text",
+      "notnull": true
+    },
+    {
+      "name": "quantita_per_unita",
+      "type": "numeric(16,4)",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "sfrido_percentuale",
+      "type": "numeric(6,2)",
+      "default": "0",
+      "notnull": true
+    },
+    {
+      "name": "categoria",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "article_template_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "supplier_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "prezzo_unitario",
+      "type": "numeric",
+      "default": null,
+      "notnull": false
+    }
+  ],
+  "materiali_variazioni": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "order_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "variante_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "order_item_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "voce_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "tipo",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "descrizione",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "unita_misura",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantita_prima",
+      "type": "numeric(14,4)",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantita_dopo",
+      "type": "numeric(14,4)",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "stato",
+      "type": "text",
+      "default": "'da_confermare'::text",
+      "notnull": true
+    },
+    {
+      "name": "deciso_da",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "deciso_il",
+      "type": "timestamp with time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    }
+  ],
+  "planimetrie_conteggi": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "default": "gen_random_uuid()",
+      "notnull": true
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "order_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "phase_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "documento_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "documento_nome",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "documento_path",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "pagina",
+      "type": "integer",
+      "default": "1",
+      "notnull": true
+    },
+    {
+      "name": "simbolo",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "descrizione_legenda",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "locale",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "quantita",
+      "type": "numeric(14,2)",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "metodo",
+      "type": "text",
+      "default": null,
+      "notnull": true
+    },
+    {
+      "name": "confidenza",
+      "type": "numeric(4,3)",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "confermato",
+      "type": "boolean",
+      "default": "false",
+      "notnull": true
+    },
+    {
+      "name": "confermato_da",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "confermato_il",
+      "type": "timestamp with time zone",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "scomposizione_id",
+      "type": "uuid",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "dettaglio",
+      "type": "jsonb",
+      "default": null,
+      "notnull": false
+    },
+    {
+      "name": "creato_da",
+      "type": "uuid",
+      "default": "auth.uid()",
+      "notnull": false
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "default": "now()",
+      "notnull": true
+    },
+    {
+      "name": "unita",
+      "type": "text",
+      "default": null,
+      "notnull": false
+    }
+  ]
+}

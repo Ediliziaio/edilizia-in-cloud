@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRegolePrezzo } from "@/hooks/useRegolePrezzo";
 import { useMemo, useState } from "react";
@@ -64,6 +65,7 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
   const companyId = useEffectiveCompanyId();
   const navigate = useNavigate();
   const {canViewMargins,canViewCosts}=usePermissions();
+  const { spenta } = useSezioniSpente();
   const {data:regole}=useRegolePrezzo(open&&canViewMargins?companyId:null);
   const target=regole?.margineObiettivoPct??25,min=regole?.margineMinimoPct??15;
   const [duplicando, setDuplicando] = useState(false);
@@ -267,7 +269,7 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
               </div>
 
               {/* Commerciale + provvigione */}
-              {canViewMargins && salesperson && (
+              {canViewMargins && salesperson && !spenta("provvigioni") && (
                 <div className="p-4 border-b space-y-2">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <User className="h-3 w-3" /> {t("Commerciale assegnato")}

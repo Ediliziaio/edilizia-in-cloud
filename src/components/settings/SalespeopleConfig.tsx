@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -59,6 +60,8 @@ const COMMISSION_TYPE_LABELS: Record<string, { label: string; icon: React.ReactN
 
 import { DEFAULT_PERMISSIONS, ROLE_PRESETS } from "@/components/users/permissionsDefaults";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 /** Il venditore nasce col suo standard (solo Marketing & Vendita), come dalla
  *  creazione utente: prima qui partiva da tutto spento. */
@@ -76,16 +79,19 @@ const INTERNAL_SECTIONS = ALL_PERMISSION_SECTIONS.filter(s => !MARKETING_SECTION
 const MARKETING_SECTIONS = ALL_PERMISSION_SECTIONS.filter(s => MARKETING_SECTION_KEYS.includes(s.viewKey as string));
 
 export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boolean } = {}) {
+  // «Gestire regole provvigionali» (trasversale.9.3) negato: niente pulsante; il database lo ferma comunque.
+  const regoleNegate = azioneNegata(usePermissions(), "trasversale.9.3", false);
   const t = useT();
+  const senzaProvvigioni = useSezioniSpente().spenta("provvigioni");
   const { effectiveCompany } = useAuth();
-  
+
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [rulesDialogOpen, setRulesDialogOpen] = useState(false);
   const [editingSalesperson, setEditingSalesperson] = useState<Salesperson | null>(null);
-  
+
   const [createAccountDialog, setCreateAccountDialog] = useState<{ open: boolean; salesperson: Salesperson | null }>({
     open: false, salesperson: null,
   });
@@ -205,7 +211,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
       const sp = createAccountDialog.salesperson;
       setCreateAccountDialog({ open: false, salesperson: null });
       resetAccountForm();
-      
+
       if (data.temp_password) {
         setPasswordDialog({ open: true, password: data.temp_password, name: sp ? `${sp.first_name} ${sp.last_name}` : "" });
       } else {
@@ -318,15 +324,17 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h2 className="flex items-center gap-2 text-base font-semibold leading-none"><UserCheck className="h-5 w-5 shrink-0" aria-hidden="true" />{t("Venditori")}</h2>
-            <CardDescription className="mt-1.5">{t("Chi vende per te e come viene pagato.")}</CardDescription>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <CardDescription className="mt-1.5">{senzaProvvigioni ? t("Chi vende per te.") : t("Chi vende per te e come viene pagato.")}</CardDescription>
+            <p hidden={senzaProvvigioni} className="mt-1 text-xs text-muted-foreground">
               {t("La provvigione di ogni commessa si calcola con il tipo e il valore scritti su ogni venditore. Le «Regole provvigioni» (scaglioni, bonus, penali) per ora servono a provare gli scenari: non cambiano le provvigioni delle commesse.")}
             </p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button onClick={() => setRulesDialogOpen(true)} size="sm" variant="outline" className="w-full sm:w-auto shrink-0">
-              <Settings2 className="h-4 w-4 mr-2" aria-hidden="true" />{t("Regole provvigioni")}
-            </Button>
+            {!regoleNegate && !senzaProvvigioni && (
+              <Button onClick={() => setRulesDialogOpen(true)} size="sm" variant="outline" className="w-full sm:w-auto shrink-0">
+                <Settings2 className="h-4 w-4 mr-2" aria-hidden="true" />{t("Regole provvigioni")}
+              </Button>
+            )}
             <NuovoInTestata sempre dati={{ etichetta: t("Nuovo venditore"), onClick: handleCreate, disabled: soloLettura }}>
               <Button onClick={handleCreate} size="sm" className="w-full sm:w-auto shrink-0" disabled={soloLettura}>
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />{t("Nuovo venditore")}
@@ -353,15 +361,15 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
           <div className="p-8 text-center text-muted-foreground border rounded-lg">
             <UserCheck className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
             <p>{t("Nessun venditore ancora.")}</p>
-            <p className="text-sm">{t("Aggiungi i tuoi venditori per tenere il conto delle provvigioni.")}</p>
+            {!senzaProvvigioni && <p className="text-sm">{t("Aggiungi i tuoi venditori per tenere il conto delle provvigioni.")}</p>}
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("Nome")}</TableHead><TableHead>{t("Contatto")}</TableHead>
-                <TableHead>{t("Modalità")}</TableHead>
-                <TableHead>{t("Tipo di provvigione")}</TableHead><TableHead>{t("Valore")}</TableHead>
+                {!senzaProvvigioni && <><TableHead>{t("Modalità")}</TableHead>
+                <TableHead>{t("Tipo di provvigione")}</TableHead><TableHead>{t("Valore")}</TableHead></>}
                 <TableHead>{t("Attivo")}</TableHead>
                 <TableHead className="text-right"><span className="sr-only">{t("Azioni")}</span></TableHead>
               </TableRow>
@@ -377,6 +385,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
                       {!sp.email && !sp.phone && "-"}
                     </div>
                   </TableCell>
+                  {!senzaProvvigioni && <>
                   <TableCell>
                     <Badge variant="secondary" className="text-xs">
                       {sp.compensation_mode === "fixed_only" ? t("Solo fisso") :
@@ -397,6 +406,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
                   <TableCell className="font-medium">
                     {sp.compensation_mode === "fixed_only" ? "—" : formatCommissionValue(sp.commission_type, sp.commission_value)}
                   </TableCell>
+                  </>}
                   <TableCell>
                     <Switch checked={sp.is_active} disabled={soloLettura || toggleActiveMutation.isPending} aria-label={t("{first_name} {last_name}: attivo", { first_name: String(sp.first_name ?? ""), last_name: String(sp.last_name ?? "") })} onCheckedChange={(checked) => toggleActiveMutation.mutate({ id: sp.id, is_active: checked })} />
                   </TableCell>

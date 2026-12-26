@@ -73,7 +73,8 @@ describe("migrazione sconti_approvati_solo_da_chi_puo", () => {
 describe("la pagina delle approvazioni dice la stessa cosa", () => {
   it("decide solo chi ha canApproveDiscounts", () => {
     const pagina = readFileSync(resolve(process.cwd(), "src/pages/azienda/marketing/QuoteApprovals.tsx"), "utf8");
-    expect(pagina).toContain("const isAdmin = permissions.canApproveDiscounts;");
+    // Il permesso nativo resta il tetto; sopra, il «nega» di «Approvare sconto oltre soglia».
+    expect(pagina).toContain("const isAdmin = permissions.canApproveDiscounts && sconti.approva;");
     expect(pagina).toMatch(/if \(!isAdmin\) \{/);
   });
 });

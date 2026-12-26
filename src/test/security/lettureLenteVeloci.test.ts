@@ -150,7 +150,17 @@ describe("le correzioni restano quelle in vigore", () => {
     // semplici. Se una di queste funzioni aggiunge un divieto, la scorciatoia deve conoscerlo, altrimenti mostra troppo.
     const controllo = /create or replace function (?:private\.(?:commercial_storage_source(?:_azione_e_valori)?|commercial_ancestor_coppia|commercial_actor_row_allowed|commercial_actor_scope_allowed|commercial_record_scope|office_visible_order|office_order_rights)|public\.(?:commercial_document_access|can_see_order))\s*\(/i;
     const dopo = migrazioni.filter((f) => f > NUOVE[NUOVE.length - 1] && controllo.test(leggi(`${CARTELLA}/${f}`)));
-    for (const f of dopo) expect(leggi(`${CARTELLA}/${f}`), f).toMatch(/aziende_commessa_documento_certo|azienda_commesse_tutte_visibili/);
+    // I permessi per azione avvolgono office_visible_order senza togliere niente: prima il sì di sempre, poi un sì in più.
+    // Il divieto sta nella proiezione, fuori dalla parentesi della scorciatoia, che quindi non lo scavalca.
+    const soloSiInPiu = "20300131003800_action_permissions_order_reads.sql";
+    for (const f of dopo.filter((f) => f !== soloSiInPiu)) expect(leggi(`${CARTELLA}/${f}`), f).toMatch(/aziende_commessa_documento_certo|azienda_commesse_tutte_visibili/);
+    const letture = leggi(`${CARTELLA}/${soloSiInPiu}`);
+    expect(letture.match(new RegExp(controllo.source, "gi"))).toHaveLength(1);
+    const visibile = letture.slice(letture.search(controllo));
+    expect(visibile.slice(visibile.indexOf("BEGIN"))).toMatch(/^BEGIN\s+IF private\.authorization_order_visible_legacy\(p_id\) THEN RETURN true;END IF;\s+RETURN EXISTS\(/);
+    const proiezione = leggi(`${CARTELLA}/20300131005800_action_permissions_order_generic_read_gate.sql`);
+    expect(proiezione).toContain("IF position(wide in item.prosrc)>0 THEN anchor:=wide;");
+    expect(proiezione).toContain("changed:=replace(item.prosrc,anchor,anchor||' AND '||gate);");
   });
 
   it("i conti delle commesse cambiano fuori dalla formula, che resta quella della vista di base", () => {

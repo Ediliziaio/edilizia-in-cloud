@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useSurveyDetail, useSurveyReferences } from "@/hooks/useSurveyDetail";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
@@ -179,7 +181,8 @@ type Props = {
 function PreparaPlanimetria({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   const t = useT();
   const { accessLevel } = useFeatureAccess("render_ai");
-  if (accessLevel !== "enabled") return null;
+  const { spenta } = useSezioniSpente();
+  if (accessLevel !== "enabled" || spenta("planimetrie")) return null;
   return <Button type="button" variant="outline" className="min-h-10 rounded-xl gap-2" disabled={disabled} onClick={onClick}>
     <Ruler className="h-4 w-4" /> {t("Prepara planimetria")}
   </Button>;
@@ -194,7 +197,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
       references = useSurveyReferences(query.data?.survey);
     const qc = useQueryClient();
     const [copySource, setCopySource] = useState<SurveyElementRow | null>(null);
-    const { effectiveCompany, user } = useAuth(), permissions = usePermissions();
+    const { effectiveCompany, user } = useAuth(), permissions = usePermissions(), azioniRender = useRenderAiAuthorization();
     const access = useSurveyAccess();
     const solaLettura = permissions.solaLettura || (access.field && !access.canEdit);
     const [tab, setTab] = useState("rilievo"),
@@ -472,7 +475,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   references.isPending || editState.dirty || editState.saving
                 }
               />
-              {!access.field && !solaLettura && permissions.canViewRenderAi && survey.status !== "cancelled" && !survey.deleted_at &&
+              {!access.field && !solaLettura && permissions.canViewRenderAi && azioniRender.genera && survey.status !== "cancelled" && !survey.deleted_at &&
                 <PreparaPlanimetria disabled={editState.dirty || editState.saving}
                   onClick={() => navigate(() => routeTo(percorsiPlanimetrie.dalSopralluogo(survey.id, survey.order_id)))} />}
               {access.field && access.canEdit && <SurveyFieldHandoff compact={small} detail={detail} disabled={editState.dirty || editState.saving}/>}

@@ -9,6 +9,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: f
 vi.mock("@/hooks/useGiornate", () => ({ useGiornate: () => ({ isSuccess: false }) }));
 vi.mock("@/hooks/useRichieste", () => ({ useRichieste: () => ({ isSuccess: false }) }));
 vi.mock("@/hooks/useDailyHours", () => ({ useDailyHours: () => ({ allowed: false }) }));
+vi.mock("@/hooks/useHrSiteReferences", () => ({ useHrSiteReferences: () => ({ isSuccess: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, from: api.from } }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: (query: Query) => { api.queries.push(query); return { isSuccess: false }; } }));
 

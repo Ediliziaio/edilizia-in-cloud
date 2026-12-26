@@ -20,9 +20,9 @@ export async function leggiParametriCosto(companyId: string): Promise<ParametriC
 }
 
 /** Parametri del costo del personale dell'azienda attiva. Vuoto = valori edili. */
-export function useParametriCostoPersonale() {
+export function useParametriCostoPersonale(enabled = true) {
   const { effectiveCompany } = useAuth();
-  return useParametriCostoDi(effectiveCompany?.id);
+  return useParametriCostoDi(enabled ? effectiveCompany?.id : null);
 }
 
 /** Come sopra, per chi conosce già l'azienda. */

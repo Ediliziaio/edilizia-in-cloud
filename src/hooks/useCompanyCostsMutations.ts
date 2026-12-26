@@ -1,3 +1,4 @@
+import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 import { registerExpensePayment, reverseExpensePayments } from "@/lib/orders/expensePayments";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -202,6 +203,7 @@ export function useCompanyCostsMutations({
   onPaySuccess,
 }: UseMutationsOptions) {
   const queryClient = useQueryClient();
+  const paymentRpc=usePaymentCommandRpc(companyId);
 
   const invalidateCosts = () => {
     refreshFinancialQueries(queryClient);
@@ -436,7 +438,7 @@ export function useCompanyCostsMutations({
   const bulkMarkPaidMutation = useMutation({
     onSettled: () => refreshFinancialQueries(queryClient),
     mutationFn: async (ids: string[]) => {
-      const {error} = await (supabase as any).rpc('registra_pagamenti_costi',{p_ids:ids,p_data:format(new Date(),'yyyy-MM-dd')});
+      const {error} = await paymentRpc('registra_pagamenti_costi',{p_ids:ids,p_data:format(new Date(),'yyyy-MM-dd')});
       if(error) throw new Error(error.message);
       return ids.length;
     },
@@ -446,7 +448,7 @@ export function useCompanyCostsMutations({
   const bulkMarkUnpaidMutation = useMutation({
     onSettled: () => refreshFinancialQueries(queryClient),
     mutationFn: async (ids: string[]) => {
-      const {error} = await (supabase as any).rpc('registra_pagamenti_costi',{p_ids:ids,p_storno:true});
+      const {error} = await paymentRpc('registra_pagamenti_costi',{p_ids:ids,p_storno:true});
       if(error) throw new Error(error.message);
       return ids.length;
     },
@@ -455,13 +457,13 @@ export function useCompanyCostsMutations({
   });
   const markPaidMutation = useMutation({
     mutationFn: async ({id,date,paymentMethod}:{id:string;date:string;paymentMethod?:string}) => {
-      await registerExpensePayment({costId:id,requestId:crypto.randomUUID(),date,method:paymentMethod});
+      await registerExpensePayment({costId:id,requestId:crypto.randomUUID(),date,method:paymentMethod},paymentRpc);
     },
     onSuccess: () => {invalidateCosts();onPaySuccess();toast({title:'Pagamento e contabilità aggiornati'});},
     onError: paymentError,
   });
   const markUnpaidMutation = useMutation({
-    mutationFn: reverseExpensePayments,
+    mutationFn: (id:string)=>reverseExpensePayments(id,paymentRpc),
     onSuccess: () => {invalidateCosts();toast({title:'Registrazione stornata, storico conservato'});},
     onError: paymentError,
   });

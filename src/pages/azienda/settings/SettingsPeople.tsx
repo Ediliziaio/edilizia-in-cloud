@@ -39,6 +39,7 @@ import { AccountantChangeRequestsQueue } from "@/components/settings/AccountantC
 import Employees from "@/pages/azienda/Employees";
 import SettingsTeams from "@/pages/azienda/settings/SettingsTeams";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePersoneAuthorization } from "@/hooks/usePersoneAuthorization";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -75,7 +76,9 @@ export default function SettingsPeople() {
 
   const isAdmin = permissions.isAdmin;
   const canViewUsers = isAdmin || permissions.canViewUsers;
-  const canViewPeople = isAdmin || permissions.canViewSettingsPeople;
+  // Sopra il permesso, il «nega» di «Consultare organizzazione» (20300131024500).
+  const persone = usePersoneAuthorization();
+  const canViewPeople = (isAdmin || permissions.canViewSettingsPeople) && persone.read;
   const canViewAccessSecurity = canViewUsers || permissions.canViewSettingsSecurity;
   // I modelli di permessi li scrive solo l'amministratore (policy e funzione).
   const canManagePermissionTemplates = isAdmin;
@@ -86,9 +89,9 @@ export default function SettingsPeople() {
   // Le squadre esterne le modifica anche chi ha «Configurazione Ordini — Modifica».
   const puoGestireSquadre = isAdmin || permissions.canEditSettingsOrders;
   // La scheda di una persona si apre da «Controllo accessi» a chi può vederla.
-  const puoAprireScheda = isAdmin || permissions.canViewSettingsPeople;
+  const puoAprireScheda = (isAdmin || permissions.canViewSettingsPeople) && persone.read;
 
-  if (permissions.isLoading) {
+  if (permissions.isLoading || persone.loading) {
     return (
       <div role="status" className="flex items-center gap-2 py-8 text-muted-foreground text-sm">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

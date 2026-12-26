@@ -51,6 +51,7 @@ export async function inviaSmsSingolo(admin: any, p: {
   commercialCalendarId?:string;
   replyToId?:string;
   contactId?:string;
+  beforeProvider?: (messageId: string, contactId: string | null) => Promise<void>;
 }): Promise<EsitoSmsSingolo> {
   const commercialInput={companyId:p.companyId,channel:'sms' as const,queueId:p.commercialQueueId,renderFence:p.commercialRenderFence,opportunityId:p.commercialOpportunityId,calendarId:p.commercialCalendarId,replyToId:p.replyToId,contactId:p.contactId,to:p.to,actorId:p.userId,internal:!p.userId};
   const commercial=await assertCommercialMessageSend(admin,commercialInput);
@@ -84,6 +85,13 @@ export async function inviaSmsSingolo(admin: any, p: {
   }).select("id").single();
   if (errRiga || !riga) return { ok: false, status: 500, error: "Errore salvataggio messaggio" };
 
+  if (p.beforeProvider) {
+    try { await p.beforeProvider(riga.id, commercial.contactId ?? p.contactId ?? null); }
+    catch (error) {
+      await admin.from("sms_messages").update({ status: "failed", error_message: error instanceof Error ? error.message : "Operazione non autorizzata" }).eq("id", riga.id);
+      throw error;
+    }
+  }
   let res: Response;
   try {
     await assertCommercialMessageSend(admin,commercialInput);

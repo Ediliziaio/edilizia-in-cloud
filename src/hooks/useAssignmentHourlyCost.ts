@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
+import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { reviewHourlyCost } from "@/lib/campo/laborCostReview";
@@ -8,9 +10,11 @@ import { leggiParametriCosto } from "@/hooks/useParametriCostoPersonale";
 /** One selected employee only. Reference for planning, never reprices past reports. */
 export function useAssignmentHourlyCost(employeeId: string | undefined) {
   const { effectiveCompany } = useAuth();
-  const { canViewCosts, canViewEmployees, isLoading } = usePermissions();
+  const permessi = costiPersonale(usePermissions());
+  const { canViewCosts, isLoading } = permessi;
   const companyId = effectiveCompany?.id;
-  const allowed = !!canViewCosts && !!canViewEmployees && !isLoading;
+  // Operaio: scheda dipendente con le tariffe individuali (can_view_employees.2) non negate.
+  const allowed = !!canViewCosts && dipendentiCosti(permessi, "tariffe") && !isLoading;
   const query = useQuery({
     queryKey: ["assignment-hourly-cost", companyId, employeeId, allowed],
     enabled: allowed && !!companyId && !!employeeId,
@@ -24,15 +28,17 @@ export function useAssignmentHourlyCost(employeeId: string | undefined) {
       return reviewHourlyCost(data, await leggiParametriCosto(companyId!));
     },
   });
-  return { ...query, allowed };
+  return { ...query, allowed, data: allowed ? query.data : undefined };
 }
 
 /** One company-scoped read for the people in the forecast, including crew members. */
 export function useCostiOrariPrevisione(ids: readonly string[]) {
   const { effectiveCompany } = useAuth();
-  const { canViewCosts, canViewEmployees, isLoading } = usePermissions();
+  const permessi = costiPersonale(usePermissions());
+  const { canViewCosts, isLoading } = permessi;
   const companyId = effectiveCompany?.id;
-  const allowed = !!canViewCosts && !!canViewEmployees && !isLoading;
+  // Operaio: scheda dipendente con le tariffe individuali (can_view_employees.2) non negate.
+  const allowed = !!canViewCosts && dipendentiCosti(permessi, "tariffe") && !isLoading;
   const persone = [...new Set(ids)].sort();
   const query = useQuery({
     queryKey: ["assignment-hourly-forecast", companyId, persone],
@@ -55,13 +61,15 @@ export function useCostiOrariPrevisione(ids: readonly string[]) {
       return tariffe;
     },
   });
-  return { ...query, allowed };
+  return { ...query, allowed, data: allowed ? query.data : undefined };
 }
 
 /** Le squadre usano gli ID dei profili HR; costi e assegnazioni individuali usano gli ID dipendente. */
 export function useDipendentiDeiProfili(ids: readonly string[]) {
   const { effectiveCompany } = useAuth();
-  const { canViewEmployees, canViewCosts } = usePermissions();
+  const permessi = costiPersonale(usePermissions());
+  const { canViewCosts } = permessi;
+  const canViewEmployees = dipendentiCosti(permessi, "tariffe");
   const azienda = effectiveCompany?.id;
   const profili = [...new Set(ids)].sort();
   return useQuery({

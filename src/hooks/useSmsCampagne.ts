@@ -4,6 +4,7 @@
  */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { calcolaPartiSms } from "@/lib/sms-utils";
@@ -19,10 +20,11 @@ export function useSmsCampagne() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
+  const access = useSmsMarketingAccess();
 
   // ─── Lista campagne ──────────────────────────────────────
   const { data: campagne = [], isLoading, error } = useQuery({
-    queryKey: [SMS_CAMPAGNE_KEY, companyId],
+    queryKey: [SMS_CAMPAGNE_KEY, companyId, access.key],
     queryFn: async (): Promise<SmsCampagna[]> => {
       if (!companyId) return [];
       const { data, error: queryError } = await supabase
@@ -38,18 +40,19 @@ export function useSmsCampagne() {
       }
       return (data ?? []) as SmsCampagna[];
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.readSources,
     staleTime: 60 * 1000,
   });
 
   // ─── Singola campagna ────────────────────────────────────
   const getById = (id: string): SmsCampagna | null =>
-    campagne.find((c) => c.id === id) ?? null;
+    access.readSources ? campagne.find((c) => c.id === id) ?? null : null;
 
   // ─── Crea campagna ───────────────────────────────────────
   const createMutation = useMutation({
     mutationFn: async (formData: SmsCampagnaFormData): Promise<SmsCampagna> => {
       if (!companyId) throw new Error("Azienda non selezionata");
+      if (!access.prepare) throw new Error("Operazione non autorizzata");
       const nome = formData.nome.trim();
       const messaggio = formData.messaggio.trim();
       const mittente = formData.mittente.trim();
@@ -99,6 +102,7 @@ export function useSmsCampagne() {
   const avviaMutation = useMutation({
     mutationFn: async (id: string): Promise<SmsInvioResponse> => {
       if (!companyId) throw new Error("Azienda non selezionata");
+      if (!access.send) throw new Error("Operazione non autorizzata");
       const { data, error: fnError } = await supabase.functions.invoke("invia-sms", {
         body: { campagna_id: id, company_id: companyId },
       });
@@ -120,10 +124,11 @@ export function useSmsCampagne() {
   // ─── Annulla campagna ────────────────────────────────────
   const annullaMutation = useMutation({
     mutationFn: async (id: string): Promise<void> => {
+      if (!companyId || !access.send) throw new Error("Operazione non autorizzata");
       const { error: updateError } = await supabase
         .from("sms_campaigns")
         .update({ stato: "annullata" })
-        .eq("id", id);
+        .eq("id", id).eq("company_id", companyId);
       if (updateError) {
         console.error("[useSmsCampagne] annulla:", updateError);
         throw new Error("Errore durante l'annullamento della campagna.");
@@ -138,7 +143,7 @@ export function useSmsCampagne() {
 
   // ─── Conta destinatari con filtro tag ───────────────────
   const countDestinatari = async (filtroTags: string[]): Promise<number> => {
-    if (!companyId) return 0;
+    if (!companyId || !access.readSources) return 0;
     let q = supabase
       .from("sms_contacts")
       .select("telefono")
@@ -160,7 +165,8 @@ export function useSmsCampagne() {
   };
 
   return {
-    campagne,
+    campagne: access.readSources ? campagne : [],
+    canPrepare: access.prepare, canSend: access.send, canReadResults: access.results, native: access.native,
     isLoading,
     error: error instanceof Error ? error.message : null,
     getById,

@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * EmailSignatureEditor — editor firma personale per account email.
  *
@@ -47,6 +48,7 @@ export function EmailSignatureEditor({
 }: EmailSignatureEditorProps) {
   const t = useT();
   const qc = useQueryClient();
+  const canEdit = useNativeEmailAction("email_caselle.3");
   const [text, setText] = useState(initialText ?? "");
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -58,6 +60,7 @@ export function EmailSignatureEditor({
 
   const saveMutation = useMutation({
     mutationFn: async (newText: string) => {
+      if (!canEdit) throw new Error(t("Non hai il permesso di modificare questa connessione."));
       // Converto plain text in HTML semplice <p> per line + <br/> per empty
       const trimmed = newText.trim();
       const newHtml = trimmed
@@ -107,7 +110,7 @@ export function EmailSignatureEditor({
   });
 
   const handleBlur = () => {
-    if (dirty && text !== (initialText ?? "")) {
+    if (canEdit && dirty && text !== (initialText ?? "")) {
       saveMutation.mutate(text);
     }
   };
@@ -130,6 +133,7 @@ export function EmailSignatureEditor({
         )}
       </div>
       <Textarea
+        disabled={!canEdit}
         value={text}
         placeholder={DEFAULT_PLACEHOLDER}
         rows={4}
@@ -158,7 +162,7 @@ export function EmailSignatureEditor({
             size="sm"
             className="h-6 px-2 text-[10px]"
             onClick={() => saveMutation.mutate(text)}
-            disabled={saveMutation.isPending}
+            disabled={!canEdit || saveMutation.isPending}
           >
             {t("Salva ora")}
           </Button>

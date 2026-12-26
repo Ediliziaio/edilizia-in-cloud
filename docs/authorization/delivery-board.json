@@ -1,0 +1,3547 @@
+{
+  "version": 1,
+  "activeBlock": "operations",
+  "totalActions": 410,
+  "totalResources": 92,
+  "verifiedActions": 410,
+  "pendingActions": 0,
+  "blocks": [
+    {
+      "id": "checkpoint",
+      "order": 0,
+      "label": "Congelare e verificare il candidato attuale",
+      "groups": [],
+      "deliverable": "Checkpoint riproducibile, tipi corretti e limiti espliciti; nessuna nuova funzionalità durante la chiusura.",
+      "total": 0,
+      "verified": 0
+    },
+    {
+      "id": "operations",
+      "order": 1,
+      "label": "Operatività cantieri",
+      "groups": [
+        "commesse",
+        "lavori",
+        "acquisti",
+        "magazzino",
+        "assistenza",
+        "sicurezza"
+      ],
+      "deliverable": "Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti.",
+      "total": 97,
+      "verified": 97
+    },
+    {
+      "id": "finance",
+      "order": 2,
+      "label": "Finanza e amministrazione",
+      "groups": [
+        "fatture",
+        "contabilita",
+        "analisi"
+      ],
+      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi SampleTenant preservati.",
+      "total": 54,
+      "verified": 54
+    },
+    {
+      "id": "communications",
+      "order": 3,
+      "label": "Comunicazioni e documenti",
+      "groups": [
+        "email",
+        "chat",
+        "comunicazioni",
+        "documenti"
+      ],
+      "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria.",
+      "total": 57,
+      "verified": 57
+    },
+    {
+      "id": "organization",
+      "order": 4,
+      "label": "Organizzazione, configurazioni e accessi",
+      "groups": [
+        "struttura",
+        "impostazioni",
+        "personale",
+        "formazione",
+        "agenda"
+      ],
+      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
+      "total": 107,
+      "verified": 107
+    },
+    {
+      "id": "sales",
+      "order": 5,
+      "label": "Clienti, vendite e listini",
+      "groups": [
+        "clienti",
+        "vendite",
+        "listino"
+      ],
+      "deliverable": "Clienti, pipeline e opportunità, preventivi/contratti, listini, sconti e provvigioni con ambiti distinti.",
+      "total": 77,
+      "verified": 77
+    },
+    {
+      "id": "automation",
+      "order": 6,
+      "label": "Automazioni e AI",
+      "groups": [
+        "automazioni"
+      ],
+      "deliverable": "Operazioni manuali, lavori accodati, attori dei servizi e processi interni verificati separatamente.",
+      "total": 18,
+      "verified": 18
+    }
+  ],
+  "groups": [
+    {
+      "id": "commesse",
+      "label": "Commesse",
+      "block": "operations",
+      "total": 13,
+      "verified": 13
+    },
+    {
+      "id": "lavori",
+      "label": "Fasi e rapportini",
+      "block": "operations",
+      "total": 22,
+      "verified": 22
+    },
+    {
+      "id": "acquisti",
+      "label": "Materiali e acquisti",
+      "block": "operations",
+      "total": 19,
+      "verified": 19
+    },
+    {
+      "id": "magazzino",
+      "label": "Magazzino e mezzi",
+      "block": "operations",
+      "total": 15,
+      "verified": 15
+    },
+    {
+      "id": "assistenza",
+      "label": "Assistenza e manutenzione",
+      "block": "operations",
+      "total": 15,
+      "verified": 15
+    },
+    {
+      "id": "sicurezza",
+      "label": "Sicurezza e subappalti",
+      "block": "operations",
+      "total": 13,
+      "verified": 13
+    },
+    {
+      "id": "clienti",
+      "label": "Clienti e contatti",
+      "block": "sales",
+      "total": 14,
+      "verified": 14
+    },
+    {
+      "id": "vendite",
+      "label": "Opportunità e preventivi",
+      "block": "sales",
+      "total": 42,
+      "verified": 42
+    },
+    {
+      "id": "comunicazioni",
+      "label": "SMS, WhatsApp e reputazione",
+      "block": "communications",
+      "total": 11,
+      "verified": 11
+    },
+    {
+      "id": "email",
+      "label": "Email, caselle e mittenti",
+      "block": "communications",
+      "total": 21,
+      "verified": 21
+    },
+    {
+      "id": "chat",
+      "label": "Chat del team e Silvio",
+      "block": "communications",
+      "total": 10,
+      "verified": 10
+    },
+    {
+      "id": "fatture",
+      "label": "Fatturazione",
+      "block": "finance",
+      "total": 9,
+      "verified": 9
+    },
+    {
+      "id": "contabilita",
+      "label": "Pagamenti e contabilità",
+      "block": "finance",
+      "total": 23,
+      "verified": 23
+    },
+    {
+      "id": "analisi",
+      "label": "Costi, margini e report",
+      "block": "finance",
+      "total": 22,
+      "verified": 22
+    },
+    {
+      "id": "personale",
+      "label": "Personale",
+      "block": "organization",
+      "total": 13,
+      "verified": 13
+    },
+    {
+      "id": "struttura",
+      "label": "Sedi, utenti e accessi",
+      "block": "organization",
+      "total": 36,
+      "verified": 36
+    },
+    {
+      "id": "formazione",
+      "label": "Formazione",
+      "block": "organization",
+      "total": 11,
+      "verified": 11
+    },
+    {
+      "id": "agenda",
+      "label": "Attività e calendari",
+      "block": "organization",
+      "total": 14,
+      "verified": 14
+    },
+    {
+      "id": "listino",
+      "label": "Listini e condizioni",
+      "block": "sales",
+      "total": 21,
+      "verified": 21
+    },
+    {
+      "id": "documenti",
+      "label": "Documenti e firme",
+      "block": "communications",
+      "total": 15,
+      "verified": 15
+    },
+    {
+      "id": "impostazioni",
+      "label": "Configurazioni",
+      "block": "organization",
+      "total": 33,
+      "verified": 33
+    },
+    {
+      "id": "automazioni",
+      "label": "Automazioni e AI",
+      "block": "automation",
+      "total": 18,
+      "verified": 18
+    }
+  ],
+  "resources": [
+    {
+      "resource": "Cruscotto Economico",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_cruscotto.1",
+          "label": "Consultare indicatori",
+          "state": "verified",
+          "contract": "cruscotto"
+        },
+        {
+          "id": "can_view_cruscotto.2",
+          "label": "Filtrare indicatori",
+          "state": "verified",
+          "contract": "cruscotto"
+        },
+        {
+          "id": "can_view_cruscotto.3",
+          "label": "Consultare dettagli autorizzati",
+          "state": "verified",
+          "contract": "cruscotto"
+        }
+      ]
+    },
+    {
+      "resource": "Controllo di Gestione",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_controllo_gestione.1",
+          "label": "Consultare conto economico",
+          "state": "verified",
+          "contract": "management_control"
+        },
+        {
+          "id": "can_view_controllo_gestione.2",
+          "label": "Consultare KPI",
+          "state": "verified",
+          "contract": "management_control"
+        },
+        {
+          "id": "can_view_controllo_gestione.3",
+          "label": "Consultare dettaglio economico autorizzato",
+          "state": "verified",
+          "contract": "management_control"
+        }
+      ]
+    },
+    {
+      "resource": "Registra approvazioni varianti",
+      "group": "commesse",
+      "block": "operations",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_approve_variations.1",
+          "label": "Registrare copia firmata",
+          "state": "verified",
+          "contract": "order_status_and_variations"
+        },
+        {
+          "id": "can_approve_variations.2",
+          "label": "Confermare approvazione lavoro extra",
+          "state": "verified",
+          "contract": "order_status_and_variations"
+        }
+      ]
+    },
+    {
+      "resource": "Dashboard",
+      "group": "analisi",
+      "block": "finance",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_dashboard.1",
+          "label": "Consultare pagina iniziale",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_dashboard.2",
+          "label": "Consultare riepiloghi autorizzati",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Ordini e Commesse",
+      "group": "commesse",
+      "block": "operations",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_orders.1",
+          "label": "Consultare elenco e dettaglio",
+          "state": "verified",
+          "contract": "order_header"
+        },
+        {
+          "id": "can_view_orders.2",
+          "label": "Creare commessa",
+          "state": "verified",
+          "contract": "order_header"
+        },
+        {
+          "id": "can_view_orders.3",
+          "label": "Modificare commessa",
+          "state": "verified",
+          "contract": "order_header"
+        },
+        {
+          "id": "can_view_orders.4",
+          "label": "Chiudere e riaprire commessa",
+          "state": "verified",
+          "contract": "order_header"
+        },
+        {
+          "id": "can_view_orders.5",
+          "label": "Gestire anagrafica minima necessaria",
+          "state": "verified",
+          "contract": "order_header"
+        },
+        {
+          "id": "can_view_orders.6",
+          "label": "Assegnare responsabili",
+          "state": "verified",
+          "contract": "order_header"
+        }
+      ]
+    },
+    {
+      "resource": "Importi di vendita",
+      "group": "commesse",
+      "block": "operations",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_order_amounts.1",
+          "label": "Consultare prezzi di vendita",
+          "state": "verified",
+          "contract": "order_sale_amounts"
+        },
+        {
+          "id": "can_view_order_amounts.2",
+          "label": "Consultare importi contrattuali",
+          "state": "verified",
+          "contract": "order_sale_amounts"
+        },
+        {
+          "id": "can_view_order_amounts.3",
+          "label": "Consultare totali autorizzati",
+          "state": "verified",
+          "contract": "order_sale_amounts"
+        }
+      ]
+    },
+    {
+      "resource": "Solo stato degli incassi",
+      "group": "commesse",
+      "block": "operations",
+      "total": 1,
+      "verified": 1,
+      "actions": [
+        {
+          "id": "can_view_order_payment_status.1",
+          "label": "Consultare stato incassi senza importi",
+          "state": "verified",
+          "contract": "order_status_and_variations"
+        }
+      ]
+    },
+    {
+      "resource": "Elimina Ordini",
+      "group": "commesse",
+      "block": "operations",
+      "total": 1,
+      "verified": 1,
+      "actions": [
+        {
+          "id": "can_delete_orders.1",
+          "label": "Eliminare commessa nel rispetto dei vincoli",
+          "state": "verified",
+          "contract": "order_header"
+        }
+      ]
+    },
+    {
+      "resource": "Magazzino",
+      "group": "magazzino",
+      "block": "operations",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_warehouse.1",
+          "label": "Consultare giacenze",
+          "state": "verified",
+          "contract": "magazzino"
+        },
+        {
+          "id": "can_view_warehouse.2",
+          "label": "Registrare carico",
+          "state": "verified",
+          "contract": "magazzino"
+        },
+        {
+          "id": "can_view_warehouse.3",
+          "label": "Registrare scarico",
+          "state": "verified",
+          "contract": "magazzino"
+        },
+        {
+          "id": "can_view_warehouse.4",
+          "label": "Trasferire materiali",
+          "state": "verified",
+          "contract": "magazzino"
+        },
+        {
+          "id": "can_view_warehouse.5",
+          "label": "Rettificare giacenze",
+          "state": "verified",
+          "contract": "magazzino"
+        },
+        {
+          "id": "can_view_warehouse.6",
+          "label": "Gestire catalogo articoli",
+          "state": "verified",
+          "contract": "magazzino"
+        }
+      ]
+    },
+    {
+      "resource": "Operai",
+      "group": "personale",
+      "block": "organization",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_operai.1",
+          "label": "Consultare rubrica operativa",
+          "state": "verified",
+          "contract": "operai_dipendenti"
+        },
+        {
+          "id": "can_view_operai.2",
+          "label": "Consultare impiego nei cantieri",
+          "state": "verified",
+          "contract": "operai_dipendenti"
+        },
+        {
+          "id": "can_view_operai.3",
+          "label": "Gestire dati operativi del lavoratore",
+          "state": "verified",
+          "contract": "operai_dipendenti"
+        }
+      ]
+    },
+    {
+      "resource": "Mezzi e attrezzature",
+      "group": "magazzino",
+      "block": "operations",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_mezzi.1",
+          "label": "Consultare mezzi",
+          "state": "verified",
+          "contract": "mezzi"
+        },
+        {
+          "id": "can_view_mezzi.2",
+          "label": "Creare mezzo",
+          "state": "verified",
+          "contract": "mezzi"
+        },
+        {
+          "id": "can_view_mezzi.3",
+          "label": "Modificare mezzo",
+          "state": "verified",
+          "contract": "mezzi"
+        },
+        {
+          "id": "can_view_mezzi.4",
+          "label": "Assegnare mezzo",
+          "state": "verified",
+          "contract": "mezzi"
+        },
+        {
+          "id": "can_view_mezzi.5",
+          "label": "Registrare manutenzione",
+          "state": "verified",
+          "contract": "mezzi"
+        },
+        {
+          "id": "can_view_mezzi.6",
+          "label": "Archiviare mezzo",
+          "state": "verified",
+          "contract": "mezzi"
+        }
+      ]
+    },
+    {
+      "resource": "Calendario lavori",
+      "group": "lavori",
+      "block": "operations",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_calendar.1",
+          "label": "Consultare calendario lavori",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_calendar.2",
+          "label": "Pianificare lavoro",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_calendar.3",
+          "label": "Spostare lavoro",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_calendar.4",
+          "label": "Assegnare persone",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_calendar.5",
+          "label": "Rimuovere pianificazione",
+          "state": "verified",
+          "contract": "commerciali"
+        }
+      ]
+    },
+    {
+      "resource": "Clienti",
+      "group": "clienti",
+      "block": "sales",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_customers.1",
+          "label": "Consultare clienti",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_customers.2",
+          "label": "Creare cliente",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_customers.3",
+          "label": "Modificare cliente",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_customers.4",
+          "label": "Archiviare cliente",
+          "state": "verified",
+          "contract": "vendite"
+        }
+      ]
+    },
+    {
+      "resource": "Esporta Clienti",
+      "group": "clienti",
+      "block": "sales",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_export_clients.1",
+          "label": "Esportare clienti",
+          "state": "verified",
+          "contract": "esporta_clienti"
+        },
+        {
+          "id": "can_export_clients.2",
+          "label": "Esportare contatti",
+          "state": "verified",
+          "contract": "esporta_clienti"
+        },
+        {
+          "id": "can_export_clients.3",
+          "label": "Esportare opportunità",
+          "state": "verified",
+          "contract": "esporta_clienti"
+        },
+        {
+          "id": "can_export_clients.4",
+          "label": "Esportare preventivi",
+          "state": "verified",
+          "contract": "esporta_clienti"
+        }
+      ]
+    },
+    {
+      "resource": "Ticket Assistenza",
+      "group": "assistenza",
+      "block": "operations",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_tickets.1",
+          "label": "Consultare ticket",
+          "state": "verified",
+          "contract": "tickets"
+        },
+        {
+          "id": "can_view_tickets.2",
+          "label": "Aprire ticket",
+          "state": "verified",
+          "contract": "tickets"
+        },
+        {
+          "id": "can_view_tickets.3",
+          "label": "Modificare ticket",
+          "state": "verified",
+          "contract": "tickets"
+        },
+        {
+          "id": "can_view_tickets.4",
+          "label": "Assegnare ticket",
+          "state": "verified",
+          "contract": "tickets"
+        },
+        {
+          "id": "can_view_tickets.5",
+          "label": "Chiudere ticket",
+          "state": "verified",
+          "contract": "tickets"
+        }
+      ]
+    },
+    {
+      "resource": "Interventi",
+      "group": "assistenza",
+      "block": "operations",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_interventi.1",
+          "label": "Consultare interventi",
+          "state": "verified",
+          "contract": "interventi"
+        },
+        {
+          "id": "can_view_interventi.2",
+          "label": "Programmare intervento",
+          "state": "verified",
+          "contract": "interventi"
+        },
+        {
+          "id": "can_view_interventi.3",
+          "label": "Assegnare intervento",
+          "state": "verified",
+          "contract": "interventi"
+        },
+        {
+          "id": "can_view_interventi.4",
+          "label": "Eseguire intervento",
+          "state": "verified",
+          "contract": "interventi"
+        },
+        {
+          "id": "can_view_interventi.5",
+          "label": "Chiudere intervento",
+          "state": "verified",
+          "contract": "interventi"
+        }
+      ]
+    },
+    {
+      "resource": "Manutenzione",
+      "group": "assistenza",
+      "block": "operations",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_manutenzione.1",
+          "label": "Consultare piani",
+          "state": "verified",
+          "contract": "manutenzione"
+        },
+        {
+          "id": "can_view_manutenzione.2",
+          "label": "Creare piano",
+          "state": "verified",
+          "contract": "manutenzione"
+        },
+        {
+          "id": "can_view_manutenzione.3",
+          "label": "Modificare piano",
+          "state": "verified",
+          "contract": "manutenzione"
+        },
+        {
+          "id": "can_view_manutenzione.4",
+          "label": "Programmare manutenzione",
+          "state": "verified",
+          "contract": "manutenzione"
+        },
+        {
+          "id": "can_view_manutenzione.5",
+          "label": "Archiviare piano",
+          "state": "verified",
+          "contract": "manutenzione"
+        }
+      ]
+    },
+    {
+      "resource": "Sicurezza Cantiere",
+      "group": "sicurezza",
+      "block": "operations",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_sicurezza_cantiere.1",
+          "label": "Consultare documenti sicurezza",
+          "state": "verified",
+          "contract": "sicurezza_cantiere"
+        },
+        {
+          "id": "can_view_sicurezza_cantiere.2",
+          "label": "Caricare documenti sicurezza",
+          "state": "verified",
+          "contract": "sicurezza_cantiere"
+        },
+        {
+          "id": "can_view_sicurezza_cantiere.3",
+          "label": "Gestire scadenze",
+          "state": "verified",
+          "contract": "sicurezza_cantiere"
+        },
+        {
+          "id": "can_view_sicurezza_cantiere.4",
+          "label": "Gestire PSC nei limiti del ruolo",
+          "state": "verified",
+          "contract": "sicurezza_cantiere"
+        }
+      ]
+    },
+    {
+      "resource": "Subappaltatori",
+      "group": "sicurezza",
+      "block": "operations",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_subappaltatori.1",
+          "label": "Consultare scheda tecnica",
+          "state": "verified",
+          "contract": "subappaltatori"
+        },
+        {
+          "id": "can_view_subappaltatori.2",
+          "label": "Consultare contratto autorizzato",
+          "state": "verified",
+          "contract": "subappaltatori"
+        },
+        {
+          "id": "can_view_subappaltatori.3",
+          "label": "Consultare SAL",
+          "state": "verified",
+          "contract": "subappaltatori"
+        },
+        {
+          "id": "can_view_subappaltatori.4",
+          "label": "Consultare verbali",
+          "state": "verified",
+          "contract": "subappaltatori"
+        }
+      ]
+    },
+    {
+      "resource": "Firma Elettronica (FEA)",
+      "group": "documenti",
+      "block": "communications",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_firma_elettronica.1",
+          "label": "Consultare pratiche firma",
+          "state": "verified",
+          "contract": "firma_elettronica"
+        },
+        {
+          "id": "can_view_firma_elettronica.2",
+          "label": "Preparare richiesta firma",
+          "state": "verified",
+          "contract": "firma_elettronica"
+        },
+        {
+          "id": "can_view_firma_elettronica.3",
+          "label": "Inviare richiesta firma",
+          "state": "verified",
+          "contract": "firma_elettronica"
+        },
+        {
+          "id": "can_view_firma_elettronica.4",
+          "label": "Consultare esito e documento firmato",
+          "state": "verified",
+          "contract": "firma_elettronica"
+        },
+        {
+          "id": "can_view_firma_elettronica.5",
+          "label": "Annullare richiesta dove consentito",
+          "state": "verified",
+          "contract": "firma_elettronica"
+        }
+      ]
+    },
+    {
+      "resource": "Validare i materiali",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_validate_bom.1",
+          "label": "Consultare materiali",
+          "state": "verified",
+          "contract": "technical_materials"
+        },
+        {
+          "id": "can_validate_bom.2",
+          "label": "Correggere quantità e specifiche",
+          "state": "verified",
+          "contract": "technical_materials"
+        },
+        {
+          "id": "can_validate_bom.3",
+          "label": "Validare materiali",
+          "state": "verified",
+          "contract": "technical_materials"
+        },
+        {
+          "id": "can_validate_bom.4",
+          "label": "Rifiutare con nota",
+          "state": "verified",
+          "contract": "technical_materials"
+        },
+        {
+          "id": "can_validate_bom.5",
+          "label": "Approvare scomposizione proposta",
+          "state": "verified",
+          "contract": "technical_materials"
+        }
+      ]
+    },
+    {
+      "resource": "Ufficio acquisti",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 8,
+      "verified": 8,
+      "actions": [
+        {
+          "id": "can_manage_purchasing.1",
+          "label": "Consultare materiali validati",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.2",
+          "label": "Richiedere offerte",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.3",
+          "label": "Confrontare offerte",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.4",
+          "label": "Scegliere fornitore",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.5",
+          "label": "Creare ordine acquisto",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.6",
+          "label": "Modificare ordine acquisto",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.7",
+          "label": "Confermare ordine",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        },
+        {
+          "id": "can_manage_purchasing.8",
+          "label": "Registrare ricezione",
+          "state": "verified",
+          "contract": "ufficio_acquisti"
+        }
+      ]
+    },
+    {
+      "resource": "Documenti mensili subappaltatori",
+      "group": "sicurezza",
+      "block": "operations",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_subappaltatori_amministrazione.1",
+          "label": "Consultare fascicolo mensile",
+          "state": "verified",
+          "contract": "subappaltatori_mensili"
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.2",
+          "label": "Caricare documento amministrativo",
+          "state": "verified",
+          "contract": "subappaltatori_mensili"
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.3",
+          "label": "Verificare documento",
+          "state": "verified",
+          "contract": "subappaltatori_mensili"
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.4",
+          "label": "Sostituire documento",
+          "state": "verified",
+          "contract": "subappaltatori_mensili"
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.5",
+          "label": "Consultare stato adempimenti",
+          "state": "verified",
+          "contract": "subappaltatori_mensili"
+        }
+      ]
+    },
+    {
+      "resource": "Fatturazione",
+      "group": "fatture",
+      "block": "finance",
+      "total": 9,
+      "verified": 9,
+      "actions": [
+        {
+          "id": "can_view_billing.1",
+          "label": "Consultare fatture",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.2",
+          "label": "Creare bozza fattura",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.3",
+          "label": "Modificare fattura nei limiti dello stato",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.4",
+          "label": "Emettere fattura",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.5",
+          "label": "Inviare a SDI",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.6",
+          "label": "Recuperare invio consentito",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.7",
+          "label": "Creare nota di credito",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.8",
+          "label": "Eliminare solo bozza consentita",
+          "state": "verified",
+          "contract": "billing"
+        },
+        {
+          "id": "can_view_billing.9",
+          "label": "Esportare documento fiscale",
+          "state": "verified",
+          "contract": "billing"
+        }
+      ]
+    },
+    {
+      "resource": "Scadenzario",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_scadenzario.1",
+          "label": "Consultare scadenze",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_view_scadenzario.2",
+          "label": "Creare scadenza autorizzata",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_view_scadenzario.3",
+          "label": "Modificare scadenza autorizzata",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_view_scadenzario.4",
+          "label": "Consultare dettaglio collegato",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        }
+      ]
+    },
+    {
+      "resource": "Tesoreria: conti e movimenti",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_tesoreria.1",
+          "label": "Consultare conti",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_view_tesoreria.2",
+          "label": "Consultare movimenti",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_view_tesoreria.3",
+          "label": "Registrare movimento autorizzato",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_view_tesoreria.4",
+          "label": "Collegare movimento autorizzato",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        }
+      ]
+    },
+    {
+      "resource": "Saldi bancari e liquidità",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_bank_balances.1",
+          "label": "Consultare saldo conto",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_bank_balances.2",
+          "label": "Consultare liquidità aggregata",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Riconciliazione bancaria",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_reconcile_bank_transactions.1",
+          "label": "Associare movimento",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_reconcile_bank_transactions.2",
+          "label": "Scollegare movimento",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        },
+        {
+          "id": "can_reconcile_bank_transactions.3",
+          "label": "Confermare riconciliazione",
+          "state": "verified",
+          "contract": "scadenzario_tesoreria"
+        }
+      ]
+    },
+    {
+      "resource": "Prima Nota e Contabilità",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_prima_nota.1",
+          "label": "Consultare prima nota",
+          "state": "verified",
+          "contract": "ledger"
+        },
+        {
+          "id": "can_view_prima_nota.2",
+          "label": "Registrare movimento",
+          "state": "verified",
+          "contract": "ledger"
+        },
+        {
+          "id": "can_view_prima_nota.3",
+          "label": "Modificare registrazione consentita",
+          "state": "verified",
+          "contract": "ledger"
+        },
+        {
+          "id": "can_view_prima_nota.4",
+          "label": "Stornare registrazione consentita",
+          "state": "verified",
+          "contract": "ledger"
+        },
+        {
+          "id": "can_view_prima_nota.5",
+          "label": "Eliminare registrazione consentita",
+          "state": "verified",
+          "contract": "ledger"
+        }
+      ]
+    },
+    {
+      "resource": "Costi",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_costs.1",
+          "label": "Consultare costi aggregati",
+          "state": "verified",
+          "contract": "costs"
+        },
+        {
+          "id": "can_view_costs.2",
+          "label": "Consultare dettaglio costi autorizzati",
+          "state": "verified",
+          "contract": "costs"
+        },
+        {
+          "id": "can_view_costs.3",
+          "label": "Consultare costo del personale aggregato",
+          "state": "verified",
+          "contract": "costs"
+        }
+      ]
+    },
+    {
+      "resource": "Previsionale",
+      "group": "analisi",
+      "block": "finance",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_forecast.1",
+          "label": "Consultare previsione",
+          "state": "verified",
+          "contract": "forecast"
+        },
+        {
+          "id": "can_view_forecast.2",
+          "label": "Consultare scenari autorizzati",
+          "state": "verified",
+          "contract": "forecast"
+        }
+      ]
+    },
+    {
+      "resource": "Report Finanziari",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_financial_reports.1",
+          "label": "Consultare report del dominio autorizzato",
+          "state": "verified",
+          "contract": "financial_reports"
+        },
+        {
+          "id": "can_view_financial_reports.2",
+          "label": "Consultare dettagli autorizzati",
+          "state": "verified",
+          "contract": "financial_reports"
+        },
+        {
+          "id": "can_view_financial_reports.3",
+          "label": "Esportare report se autorizzato",
+          "state": "verified",
+          "contract": "financial_reports"
+        }
+      ]
+    },
+    {
+      "resource": "Visualizza Margini",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_margins.1",
+          "label": "Consultare margine aggregato",
+          "state": "verified",
+          "contract": "margins"
+        },
+        {
+          "id": "can_view_margins.2",
+          "label": "Consultare margine per commessa",
+          "state": "verified",
+          "contract": "margins"
+        },
+        {
+          "id": "can_view_margins.3",
+          "label": "Consultare dettaglio autorizzato",
+          "state": "verified",
+          "contract": "margins"
+        }
+      ]
+    },
+    {
+      "resource": "Gestione Pagamenti",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_manage_payments.1",
+          "label": "Registrare incasso",
+          "state": "verified",
+          "contract": "payments"
+        },
+        {
+          "id": "can_manage_payments.2",
+          "label": "Registrare pagamento",
+          "state": "verified",
+          "contract": "payments"
+        },
+        {
+          "id": "can_manage_payments.3",
+          "label": "Stornare incasso",
+          "state": "verified",
+          "contract": "payments"
+        },
+        {
+          "id": "can_manage_payments.4",
+          "label": "Stornare pagamento",
+          "state": "verified",
+          "contract": "payments"
+        },
+        {
+          "id": "can_manage_payments.5",
+          "label": "Collegare documento e movimento",
+          "state": "verified",
+          "contract": "payments"
+        }
+      ]
+    },
+    {
+      "resource": "Gestione Fornitori",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_manage_suppliers.1",
+          "label": "Consultare fornitore",
+          "state": "verified",
+          "contract": "fornitori"
+        },
+        {
+          "id": "can_manage_suppliers.2",
+          "label": "Creare fornitore",
+          "state": "verified",
+          "contract": "fornitori"
+        },
+        {
+          "id": "can_manage_suppliers.3",
+          "label": "Modificare fornitore",
+          "state": "verified",
+          "contract": "fornitori"
+        },
+        {
+          "id": "can_manage_suppliers.4",
+          "label": "Archiviare fornitore",
+          "state": "verified",
+          "contract": "fornitori"
+        }
+      ]
+    },
+    {
+      "resource": "Personale & HR",
+      "group": "personale",
+      "block": "organization",
+      "total": 7,
+      "verified": 7,
+      "actions": [
+        {
+          "id": "can_view_persone.1",
+          "label": "Consultare rubrica organizzativa",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_persone.2",
+          "label": "Gestire presenze",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_persone.3",
+          "label": "Gestire richieste e assenze",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_persone.4",
+          "label": "Consultare documenti individuali autorizzati",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_persone.5",
+          "label": "Gestire documenti individuali autorizzati",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_persone.6",
+          "label": "Gestire candidati",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_persone.7",
+          "label": "Gestire assegnazioni organizzative",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        }
+      ]
+    },
+    {
+      "resource": "Schede dei dipendenti",
+      "group": "personale",
+      "block": "organization",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_employees.1",
+          "label": "Consultare scheda dipendente",
+          "state": "verified",
+          "contract": "operai_dipendenti"
+        },
+        {
+          "id": "can_view_employees.2",
+          "label": "Consultare tariffe individuali se autorizzate",
+          "state": "verified",
+          "contract": "operai_dipendenti"
+        },
+        {
+          "id": "can_view_employees.3",
+          "label": "Consultare dati retributivi se autorizzati",
+          "state": "verified",
+          "contract": "operai_dipendenti"
+        }
+      ]
+    },
+    {
+      "resource": "Elenco utenti",
+      "group": "struttura",
+      "block": "organization",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_users.1",
+          "label": "Consultare elenco utenti",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_users.2",
+          "label": "Consultare stato account autorizzato",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Giornale Lavori",
+      "group": "lavori",
+      "block": "operations",
+      "total": 9,
+      "verified": 9,
+      "actions": [
+        {
+          "id": "can_view_giornale_lavori.1",
+          "label": "Consultare giornale",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.2",
+          "label": "Compilare rapportino proprio",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.3",
+          "label": "Modificare bozza propria",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.4",
+          "label": "Inviare rapportino",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.5",
+          "label": "Consultare rapportini altrui autorizzati",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.6",
+          "label": "Approvare rapportino se autorizzato",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.7",
+          "label": "Rifiutare con motivazione",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.8",
+          "label": "Annullare rapportino nei limiti dello stato",
+          "state": "verified",
+          "contract": "work_reports"
+        },
+        {
+          "id": "can_view_giornale_lavori.9",
+          "label": "Correggere rapportino d’ufficio autorizzato",
+          "state": "verified",
+          "contract": "work_reports"
+        }
+      ]
+    },
+    {
+      "resource": "Formazione (fruizione corsi)",
+      "group": "formazione",
+      "block": "organization",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_formazione.1",
+          "label": "Consultare corsi assegnati",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_formazione.2",
+          "label": "Fruire corso",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_formazione.3",
+          "label": "Consultare proprio avanzamento",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Portale corsi (gestione)",
+      "group": "formazione",
+      "block": "organization",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_manage_portal.1",
+          "label": "Creare corso",
+          "state": "verified",
+          "contract": "portale"
+        },
+        {
+          "id": "can_manage_portal.2",
+          "label": "Modificare corso",
+          "state": "verified",
+          "contract": "portale"
+        },
+        {
+          "id": "can_manage_portal.3",
+          "label": "Pubblicare corso",
+          "state": "verified",
+          "contract": "portale"
+        },
+        {
+          "id": "can_manage_portal.4",
+          "label": "Assegnare corso",
+          "state": "verified",
+          "contract": "portale"
+        },
+        {
+          "id": "can_manage_portal.5",
+          "label": "Gestire portale formativo",
+          "state": "verified",
+          "contract": "portale"
+        }
+      ]
+    },
+    {
+      "resource": "Dashboard Call Center",
+      "group": "vendite",
+      "block": "sales",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_callcenter_dashboard.1",
+          "label": "Consultare coda propria",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_callcenter_dashboard.2",
+          "label": "Consultare indicatori autorizzati",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_callcenter_dashboard.3",
+          "label": "Aprire contatto autorizzato",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Dashboard Marketing",
+      "group": "vendite",
+      "block": "sales",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_marketing_dashboard.1",
+          "label": "Consultare indicatori marketing",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_marketing_dashboard.2",
+          "label": "Consultare dettaglio autorizzato",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Contatti CRM",
+      "group": "clienti",
+      "block": "sales",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_marketing_contacts.1",
+          "label": "Consultare contatti",
+          "state": "verified",
+          "contract": "crm_contacts"
+        },
+        {
+          "id": "can_view_marketing_contacts.2",
+          "label": "Creare contatto",
+          "state": "verified",
+          "contract": "crm_contacts"
+        },
+        {
+          "id": "can_view_marketing_contacts.3",
+          "label": "Modificare contatto",
+          "state": "verified",
+          "contract": "crm_contacts"
+        },
+        {
+          "id": "can_view_marketing_contacts.4",
+          "label": "Assegnare contatto",
+          "state": "verified",
+          "contract": "crm_contacts"
+        },
+        {
+          "id": "can_view_marketing_contacts.5",
+          "label": "Importare contatti",
+          "state": "verified",
+          "contract": "crm_contacts"
+        },
+        {
+          "id": "can_view_marketing_contacts.7",
+          "label": "Eliminare contatto consentito",
+          "state": "verified",
+          "contract": "crm_contacts"
+        }
+      ]
+    },
+    {
+      "resource": "Opportunità",
+      "group": "vendite",
+      "block": "sales",
+      "total": 8,
+      "verified": 8,
+      "actions": [
+        {
+          "id": "can_view_marketing_opportunities.1",
+          "label": "Consultare opportunità",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.2",
+          "label": "Creare opportunità",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.3",
+          "label": "Modificare opportunità",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.4",
+          "label": "Spostare opportunità",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.5",
+          "label": "Assegnare opportunità",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.6",
+          "label": "Archiviare opportunità",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.7",
+          "label": "Eliminare opportunità consentita",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_opportunities.8",
+          "label": "Usare simulatore autorizzato",
+          "state": "verified",
+          "contract": "vendite"
+        }
+      ]
+    },
+    {
+      "resource": "Preventivi",
+      "group": "vendite",
+      "block": "sales",
+      "total": 9,
+      "verified": 9,
+      "actions": [
+        {
+          "id": "can_view_preventivi.1",
+          "label": "Consultare preventivo",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.2",
+          "label": "Creare preventivo",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.3",
+          "label": "Modificare bozza",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.4",
+          "label": "Inviare preventivo",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.5",
+          "label": "Richiedere firma",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.6",
+          "label": "Registrare accettazione",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.7",
+          "label": "Revisionare preventivo",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.8",
+          "label": "Convertire secondo autorizzazione",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_preventivi.9",
+          "label": "Consultare contratto autorizzato",
+          "state": "verified",
+          "contract": "vendite"
+        }
+      ]
+    },
+    {
+      "resource": "Approva Sconti",
+      "group": "vendite",
+      "block": "sales",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_approve_discounts.1",
+          "label": "Approvare sconto oltre soglia",
+          "state": "verified",
+          "contract": "scontistica"
+        },
+        {
+          "id": "can_approve_discounts.2",
+          "label": "Impostare sconto nei limiti autorizzati",
+          "state": "verified",
+          "contract": "scontistica"
+        }
+      ]
+    },
+    {
+      "resource": "Sopralluoghi",
+      "group": "vendite",
+      "block": "sales",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_sopralluoghi.1",
+          "label": "Consultare sopralluogo",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_sopralluoghi.2",
+          "label": "Creare sopralluogo",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_sopralluoghi.3",
+          "label": "Modificare sopralluogo",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_sopralluoghi.4",
+          "label": "Assegnare tecnico",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_sopralluoghi.5",
+          "label": "Compilare rilievo",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_sopralluoghi.6",
+          "label": "Confermare esito",
+          "state": "verified",
+          "contract": "commerciali"
+        }
+      ]
+    },
+    {
+      "resource": "Attività",
+      "group": "agenda",
+      "block": "organization",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_marketing_activities.1",
+          "label": "Consultare proprie attività",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_activities.2",
+          "label": "Creare attività",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_activities.3",
+          "label": "Modificare attività",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_activities.4",
+          "label": "Assegnare attività",
+          "state": "verified",
+          "contract": "vendite"
+        },
+        {
+          "id": "can_view_marketing_activities.5",
+          "label": "Completare attività",
+          "state": "verified",
+          "contract": "vendite"
+        }
+      ]
+    },
+    {
+      "resource": "Appuntamenti",
+      "group": "agenda",
+      "block": "organization",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_marketing_appointments.1",
+          "label": "Consultare appuntamenti autorizzati",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_appointments.2",
+          "label": "Creare appuntamento",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_appointments.3",
+          "label": "Modificare appuntamento",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_appointments.4",
+          "label": "Assegnare appuntamento",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_appointments.5",
+          "label": "Annullare appuntamento",
+          "state": "verified",
+          "contract": "commerciali"
+        }
+      ]
+    },
+    {
+      "resource": "Email Marketing",
+      "group": "email",
+      "block": "communications",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_marketing_email.1",
+          "label": "Consultare campagne ed esiti autorizzati",
+          "state": "verified",
+          "contract": "marketing_email"
+        },
+        {
+          "id": "can_view_marketing_email.2",
+          "label": "Creare e modificare una campagna email",
+          "state": "verified",
+          "contract": "marketing_email"
+        },
+        {
+          "id": "can_view_marketing_email.3",
+          "label": "Inviare una campagna autorizzata",
+          "state": "verified",
+          "contract": "marketing_email"
+        },
+        {
+          "id": "can_view_marketing_email.4",
+          "label": "Consultare esiti e disiscrizioni",
+          "state": "verified",
+          "contract": "marketing_email"
+        }
+      ]
+    },
+    {
+      "resource": "SMS Marketing",
+      "group": "comunicazioni",
+      "block": "communications",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_sms_marketing.1",
+          "label": "Preparare campagna SMS",
+          "state": "verified",
+          "contract": "sms_marketing"
+        },
+        {
+          "id": "can_view_sms_marketing.2",
+          "label": "Inviare SMS autorizzati",
+          "state": "verified",
+          "contract": "sms_marketing"
+        },
+        {
+          "id": "can_view_sms_marketing.3",
+          "label": "Consultare esiti SMS",
+          "state": "verified",
+          "contract": "sms_marketing"
+        }
+      ]
+    },
+    {
+      "resource": "WhatsApp",
+      "group": "comunicazioni",
+      "block": "communications",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_marketing_whatsapp.1",
+          "label": "Consultare conversazioni autorizzate",
+          "state": "verified",
+          "contract": "whatsapp"
+        },
+        {
+          "id": "can_view_marketing_whatsapp.2",
+          "label": "Inviare messaggio autorizzato",
+          "state": "verified",
+          "contract": "whatsapp"
+        },
+        {
+          "id": "can_view_marketing_whatsapp.3",
+          "label": "Gestire coda autorizzata",
+          "state": "verified",
+          "contract": "whatsapp"
+        },
+        {
+          "id": "can_view_marketing_whatsapp.4",
+          "label": "Configurare canale se autorizzato",
+          "state": "verified",
+          "contract": "whatsapp"
+        }
+      ]
+    },
+    {
+      "resource": "Sales OS",
+      "group": "vendite",
+      "block": "sales",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_sales_os.1",
+          "label": "Consultare analisi vendite autorizzate",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_sales_os.2",
+          "label": "Gestire elementi del modulo autorizzati",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Reportistica Marketing",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_marketing_reports.1",
+          "label": "Consultare report marketing",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_marketing_reports.2",
+          "label": "Consultare statistiche autorizzate",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_marketing_reports.3",
+          "label": "Esportare report se autorizzato",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Reputazione",
+      "group": "comunicazioni",
+      "block": "communications",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_reputazione.1",
+          "label": "Consultare recensioni",
+          "state": "verified",
+          "contract": "reputazione"
+        },
+        {
+          "id": "can_view_reputazione.2",
+          "label": "Preparare risposta",
+          "state": "verified",
+          "contract": "reputazione"
+        },
+        {
+          "id": "can_view_reputazione.3",
+          "label": "Pubblicare risposta autorizzata",
+          "state": "verified",
+          "contract": "reputazione"
+        },
+        {
+          "id": "can_view_reputazione.4",
+          "label": "Gestire richieste recensione",
+          "state": "verified",
+          "contract": "reputazione"
+        }
+      ]
+    },
+    {
+      "resource": "Automazioni",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_automazioni.1",
+          "label": "Consultare automazioni",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_automazioni.2",
+          "label": "Creare flusso",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_automazioni.3",
+          "label": "Modificare flusso",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_automazioni.4",
+          "label": "Attivare o sospendere flusso",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_automazioni.5",
+          "label": "Consultare esecuzioni",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_automazioni.6",
+          "label": "Ritentare esecuzione autorizzata",
+          "state": "verified",
+          "contract": "commerciali"
+        }
+      ]
+    },
+    {
+      "resource": "Agenti AI",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_marketing_ai_agent.1",
+          "label": "Consultare agenti",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_ai_agent.2",
+          "label": "Configurare agente",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_ai_agent.3",
+          "label": "Attivare agente",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_marketing_ai_agent.4",
+          "label": "Consultare risultati autorizzati",
+          "state": "verified",
+          "contract": "commerciali"
+        }
+      ]
+    },
+    {
+      "resource": "Render AI",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_render_ai.1",
+          "label": "Consultare render autorizzati",
+          "state": "verified",
+          "contract": "render_ai"
+        },
+        {
+          "id": "can_view_render_ai.2",
+          "label": "Generare render",
+          "state": "verified",
+          "contract": "render_ai"
+        },
+        {
+          "id": "can_view_render_ai.3",
+          "label": "Gestire propri risultati",
+          "state": "verified",
+          "contract": "render_ai"
+        }
+      ]
+    },
+    {
+      "resource": "Profilo Aziendale",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "can_view_settings_profile.1",
+          "label": "Consultare anagrafica azienda",
+          "state": "verified",
+          "contract": "profilo"
+        },
+        {
+          "id": "can_view_settings_profile.2",
+          "label": "Modificare anagrafica",
+          "state": "verified",
+          "contract": "profilo"
+        },
+        {
+          "id": "can_view_settings_profile.3",
+          "label": "Modificare branding",
+          "state": "verified",
+          "contract": "profilo"
+        },
+        {
+          "id": "can_view_settings_profile.4",
+          "label": "Modificare dati fiscali autorizzati",
+          "state": "verified",
+          "contract": "profilo"
+        },
+        {
+          "id": "can_view_settings_profile.5",
+          "label": "Configurare portale clienti",
+          "state": "verified",
+          "contract": "profilo"
+        }
+      ]
+    },
+    {
+      "resource": "Listino & Prezzi (tutto)",
+      "group": "listino",
+      "block": "sales",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_settings_pricing.1",
+          "label": "Consultare listino",
+          "state": "verified",
+          "contract": "listino"
+        },
+        {
+          "id": "can_view_settings_pricing.2",
+          "label": "Creare voce",
+          "state": "verified",
+          "contract": "listino"
+        },
+        {
+          "id": "can_view_settings_pricing.3",
+          "label": "Modificare voce",
+          "state": "verified",
+          "contract": "listino"
+        },
+        {
+          "id": "can_view_settings_pricing.4",
+          "label": "Importare listino",
+          "state": "verified",
+          "contract": "listino"
+        },
+        {
+          "id": "can_view_settings_pricing.5",
+          "label": "Archiviare voce",
+          "state": "verified",
+          "contract": "listino"
+        },
+        {
+          "id": "can_view_settings_pricing.6",
+          "label": "Gestire modelli di preventivo",
+          "state": "verified",
+          "contract": "listino"
+        }
+      ]
+    },
+    {
+      "resource": "Contratti e condizioni",
+      "group": "listino",
+      "block": "sales",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_condizioni.1",
+          "label": "Consultare modelli condizioni",
+          "state": "verified",
+          "contract": "condizioni"
+        },
+        {
+          "id": "can_view_condizioni.2",
+          "label": "Creare modello",
+          "state": "verified",
+          "contract": "condizioni"
+        },
+        {
+          "id": "can_view_condizioni.3",
+          "label": "Modificare modello",
+          "state": "verified",
+          "contract": "condizioni"
+        },
+        {
+          "id": "can_view_condizioni.4",
+          "label": "Archiviare modello",
+          "state": "verified",
+          "contract": "condizioni"
+        }
+      ]
+    },
+    {
+      "resource": "Riscrivere le condizioni su un documento",
+      "group": "listino",
+      "block": "sales",
+      "total": 1,
+      "verified": 1,
+      "actions": [
+        {
+          "id": "can_riscrivere_condizioni.1",
+          "label": "Riscrivere condizioni del singolo documento autorizzato",
+          "state": "verified",
+          "contract": "condizioni"
+        }
+      ]
+    },
+    {
+      "resource": "Modelli preventivi e contratti · Sconti",
+      "group": "listino",
+      "block": "sales",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_settings_scontistica.1",
+          "label": "Consultare fasce sconto",
+          "state": "verified",
+          "contract": "scontistica"
+        },
+        {
+          "id": "can_view_settings_scontistica.2",
+          "label": "Modificare fasce sconto",
+          "state": "verified",
+          "contract": "scontistica"
+        },
+        {
+          "id": "can_view_settings_scontistica.3",
+          "label": "Gestire limiti dei venditori",
+          "state": "verified",
+          "contract": "scontistica"
+        }
+      ]
+    },
+    {
+      "resource": "Finanziamenti",
+      "group": "listino",
+      "block": "sales",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_settings_finanziamenti.1",
+          "label": "Consultare finanziamenti",
+          "state": "verified",
+          "contract": "finanziamenti"
+        },
+        {
+          "id": "can_view_settings_finanziamenti.2",
+          "label": "Gestire finanziarie",
+          "state": "verified",
+          "contract": "finanziamenti"
+        },
+        {
+          "id": "can_view_settings_finanziamenti.3",
+          "label": "Gestire tassi e piani",
+          "state": "verified",
+          "contract": "finanziamenti"
+        }
+      ]
+    },
+    {
+      "resource": "Listino · Kit e pacchetti",
+      "group": "listino",
+      "block": "sales",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_settings_bundle.1",
+          "label": "Consultare kit",
+          "state": "verified",
+          "contract": "kit"
+        },
+        {
+          "id": "can_view_settings_bundle.2",
+          "label": "Creare kit",
+          "state": "verified",
+          "contract": "kit"
+        },
+        {
+          "id": "can_view_settings_bundle.3",
+          "label": "Modificare kit",
+          "state": "verified",
+          "contract": "kit"
+        },
+        {
+          "id": "can_view_settings_bundle.4",
+          "label": "Archiviare kit",
+          "state": "verified",
+          "contract": "kit"
+        }
+      ]
+    },
+    {
+      "resource": "Personalizzazione",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_settings_customization.1",
+          "label": "Gestire tag",
+          "state": "verified",
+          "contract": "personalizzazione"
+        },
+        {
+          "id": "can_view_settings_customization.2",
+          "label": "Gestire campi personalizzati",
+          "state": "verified",
+          "contract": "personalizzazione"
+        },
+        {
+          "id": "can_view_settings_customization.3",
+          "label": "Gestire form",
+          "state": "verified",
+          "contract": "personalizzazione"
+        },
+        {
+          "id": "can_view_settings_customization.4",
+          "label": "Gestire sequenze",
+          "state": "verified",
+          "contract": "personalizzazione"
+        },
+        {
+          "id": "can_view_settings_customization.5",
+          "label": "Configurare calendari CRM",
+          "state": "verified",
+          "contract": "personalizzazione"
+        },
+        {
+          "id": "can_view_settings_customization.6",
+          "label": "Gestire personalizzazione AI",
+          "state": "verified",
+          "contract": "personalizzazione"
+        }
+      ]
+    },
+    {
+      "resource": "Configurazione Ordini",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_settings_orders.1",
+          "label": "Configurare stati",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_orders.2",
+          "label": "Gestire modelli fasi",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_orders.3",
+          "label": "Gestire modelli pagamenti",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_orders.4",
+          "label": "Configurare cartelle",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_orders.5",
+          "label": "Configurare rapportini",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_orders.6",
+          "label": "Configurare squadre e calendari",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        }
+      ]
+    },
+    {
+      "resource": "Codici QR aziendali",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_settings_orders.7",
+          "label": "Gestire codici QR",
+          "state": "verified",
+          "contract": "company_qr_settings"
+        },
+        {
+          "id": "trasversale.11.1",
+          "label": "Consultare configurazioni QR",
+          "state": "verified",
+          "contract": "company_qr_settings"
+        },
+        {
+          "id": "trasversale.11.2",
+          "label": "Creare QR",
+          "state": "verified",
+          "contract": "company_qr_settings"
+        },
+        {
+          "id": "trasversale.11.3",
+          "label": "Modificare QR",
+          "state": "verified",
+          "contract": "company_qr_settings"
+        },
+        {
+          "id": "trasversale.11.4",
+          "label": "Archiviare o ripristinare QR",
+          "state": "verified",
+          "contract": "company_qr_settings"
+        },
+        {
+          "id": "trasversale.11.5",
+          "label": "Copiare o scaricare QR",
+          "state": "verified",
+          "contract": "company_qr_settings"
+        }
+      ]
+    },
+    {
+      "resource": "Fornitori",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_settings_suppliers.1",
+          "label": "Consultare configurazione fornitori",
+          "state": "verified",
+          "contract": "configurazione_fornitori"
+        },
+        {
+          "id": "can_view_settings_suppliers.2",
+          "label": "Modificare configurazione fornitori",
+          "state": "verified",
+          "contract": "configurazione_fornitori"
+        }
+      ]
+    },
+    {
+      "resource": "Persone & Accessi",
+      "group": "struttura",
+      "block": "organization",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_view_settings_people.1",
+          "label": "Consultare organizzazione",
+          "state": "verified",
+          "contract": "persone"
+        },
+        {
+          "id": "can_view_settings_people.2",
+          "label": "Gestire team",
+          "state": "verified",
+          "contract": "persone"
+        },
+        {
+          "id": "can_view_settings_people.3",
+          "label": "Gestire notifiche dei colleghi",
+          "state": "verified",
+          "contract": "persone"
+        }
+      ]
+    },
+    {
+      "resource": "Integrazioni & Canali",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "can_view_settings_integrations.1",
+          "label": "Consultare stato integrazioni",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_integrations.2",
+          "label": "Configurare integrazione",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_integrations.3",
+          "label": "Gestire webhook",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_integrations.4",
+          "label": "Gestire credenziali autorizzate",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_integrations.5",
+          "label": "Configurare telefonia",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        },
+        {
+          "id": "can_view_settings_integrations.6",
+          "label": "Configurare firma elettronica",
+          "state": "verified",
+          "contract": "impostazioni_persone"
+        }
+      ]
+    },
+    {
+      "resource": "Sicurezza & Privacy",
+      "group": "struttura",
+      "block": "organization",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "can_view_settings_security.1",
+          "label": "Consultare propria privacy",
+          "state": "verified",
+          "contract": "sicurezza"
+        },
+        {
+          "id": "can_view_settings_security.2",
+          "label": "Gestire propri consensi",
+          "state": "verified",
+          "contract": "sicurezza"
+        },
+        {
+          "id": "can_view_settings_security.3",
+          "label": "Richiedere esportazione personale consentita",
+          "state": "verified",
+          "contract": "sicurezza"
+        },
+        {
+          "id": "can_view_settings_security.4",
+          "label": "Esportare archivio aziendale se autorizzato",
+          "state": "verified",
+          "contract": "sicurezza"
+        }
+      ]
+    },
+    {
+      "resource": "Attività del team",
+      "group": "agenda",
+      "block": "organization",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_team_tasks.1",
+          "label": "Consultare attività della squadra",
+          "state": "verified",
+          "contract": "commerciali"
+        },
+        {
+          "id": "can_view_team_tasks.2",
+          "label": "Consultare attività aziendali se autorizzate",
+          "state": "verified",
+          "contract": "commerciali"
+        }
+      ]
+    },
+    {
+      "resource": "Calendario del team",
+      "group": "agenda",
+      "block": "organization",
+      "total": 2,
+      "verified": 2,
+      "actions": [
+        {
+          "id": "can_view_all_team_calendar.1",
+          "label": "Consultare calendario della squadra",
+          "state": "verified",
+          "contract": "consultazioni"
+        },
+        {
+          "id": "can_view_all_team_calendar.2",
+          "label": "Consultare calendario aziendale se autorizzato",
+          "state": "verified",
+          "contract": "consultazioni"
+        }
+      ]
+    },
+    {
+      "resource": "Sedi aziendali",
+      "group": "struttura",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "trasversale.1.1",
+          "label": "Consultare sedi",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.2",
+          "label": "Creare sede",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.3",
+          "label": "Modificare sede",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.4",
+          "label": "Attivare o disattivare sede",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.5",
+          "label": "Impostare sede principale",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.6",
+          "label": "Eliminare sede non collegata",
+          "state": "verified",
+          "contract": "company_locations"
+        }
+      ]
+    },
+    {
+      "resource": "Sedi HR e GPS",
+      "group": "struttura",
+      "block": "organization",
+      "total": 7,
+      "verified": 7,
+      "actions": [
+        {
+          "id": "trasversale.2.1",
+          "label": "Consultare sede operativa",
+          "state": "verified",
+          "contract": "hr_locations"
+        },
+        {
+          "id": "trasversale.2.2",
+          "label": "Gestire coordinate e raggio",
+          "state": "verified",
+          "contract": "hr_locations"
+        },
+        {
+          "id": "trasversale.2.3",
+          "label": "Assegnare personale",
+          "state": "verified",
+          "contract": "hr_locations"
+        },
+        {
+          "id": "trasversale.2.4",
+          "label": "Importare sede aziendale consentita",
+          "state": "verified",
+          "contract": "hr_locations"
+        },
+        {
+          "id": "trasversale.2.5",
+          "label": "Creare sede operativa",
+          "state": "verified",
+          "contract": "hr_locations"
+        },
+        {
+          "id": "trasversale.2.6",
+          "label": "Modificare anagrafica sede operativa",
+          "state": "verified",
+          "contract": "hr_locations"
+        },
+        {
+          "id": "trasversale.2.7",
+          "label": "Eliminare sede operativa nei limiti previsti",
+          "state": "verified",
+          "contract": "hr_locations"
+        }
+      ]
+    },
+    {
+      "resource": "Gestione account",
+      "group": "struttura",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "trasversale.3.1",
+          "label": "Creare o invitare utente",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.3.2",
+          "label": "Modificare account",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.3.3",
+          "label": "Bloccare account",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.3.4",
+          "label": "Sbloccare account",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.3.5",
+          "label": "Revocare sessioni",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.3.6",
+          "label": "Eliminare account atomicamente",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        }
+      ]
+    },
+    {
+      "resource": "Ruoli e autorizzazioni",
+      "group": "struttura",
+      "block": "organization",
+      "total": 8,
+      "verified": 8,
+      "actions": [
+        {
+          "id": "trasversale.4.1",
+          "label": "Consultare diritti effettivi",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.2",
+          "label": "Modificare permessi personali",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.3",
+          "label": "Cambiare ruolo",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.4",
+          "label": "Gestire ruolo aggiuntivo",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.5",
+          "label": "Gestire modelli",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.6",
+          "label": "Gestire accesso multi-azienda",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.7",
+          "label": "Consultare registro accessi",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.4.8",
+          "label": "Consultare registro modifiche",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        }
+      ]
+    },
+    {
+      "resource": "Incarico operativo",
+      "group": "lavori",
+      "block": "operations",
+      "total": 8,
+      "verified": 8,
+      "actions": [
+        {
+          "id": "trasversale.5.1",
+          "label": "Consultare commesse assegnate",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.2",
+          "label": "Consultare fasi assegnate",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.3",
+          "label": "Consultare sottofasi assegnate",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.4",
+          "label": "Aggiornare stato consentito",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.5",
+          "label": "Aggiornare avanzamento consentito",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.6",
+          "label": "Aggiungere foto operative",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.7",
+          "label": "Riaprire fase se autorizzato",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        },
+        {
+          "id": "trasversale.5.8",
+          "label": "Coordinare intera commessa assegnata",
+          "state": "verified",
+          "contract": "assigned_field_work"
+        }
+      ]
+    },
+    {
+      "resource": "Documenti collegati",
+      "group": "documenti",
+      "block": "communications",
+      "total": 7,
+      "verified": 7,
+      "actions": [
+        {
+          "id": "trasversale.6.1",
+          "label": "Consultare documento classificato",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.6.2",
+          "label": "Scaricare documento",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.6.3",
+          "label": "Caricare documento",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.6.4",
+          "label": "Sostituire file",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.6.5",
+          "label": "Eliminare allegato consentito",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.6.6",
+          "label": "Condividere con destinatario autorizzato",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.6.7",
+          "label": "Generare PDF autorizzato",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        }
+      ]
+    },
+    {
+      "resource": "Processi interni",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 5,
+      "verified": 5,
+      "actions": [
+        {
+          "id": "trasversale.7.1",
+          "label": "Eseguire importazione autorizzata",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.7.2",
+          "label": "Eseguire processo programmato",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.7.3",
+          "label": "Generare documento per servizio",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.7.4",
+          "label": "Ritentare operazione idempotente",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.7.5",
+          "label": "Eseguire azione AI per conto della persona",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        }
+      ]
+    },
+    {
+      "resource": "Risorse commerciali",
+      "group": "vendite",
+      "block": "sales",
+      "total": 7,
+      "verified": 7,
+      "actions": [
+        {
+          "id": "trasversale.8.1",
+          "label": "Configurare accesso pipeline",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.8.2",
+          "label": "Configurare accesso calendario",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.8.3",
+          "label": "Configurare accesso campagna",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.8.4",
+          "label": "Configurare accesso report",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.8.5",
+          "label": "Configurare accesso automazione",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.8.6",
+          "label": "Escludere soggetto con confronto impatto",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.8.7",
+          "label": "Verificare accesso persona su risorsa",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        }
+      ]
+    },
+    {
+      "resource": "Provvigioni",
+      "group": "vendite",
+      "block": "sales",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "trasversale.9.1",
+          "label": "Consultare proprie provvigioni",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.9.2",
+          "label": "Consultare provvigioni autorizzate della squadra",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.9.3",
+          "label": "Gestire regole provvigionali se autorizzato",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        }
+      ]
+    },
+    {
+      "resource": "Impostazioni economiche e abbonamento",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 4,
+      "verified": 4,
+      "actions": [
+        {
+          "id": "trasversale.10.1",
+          "label": "Consultare piano e limiti",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.10.2",
+          "label": "Gestire abbonamento se autorizzato",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        },
+        {
+          "id": "trasversale.10.3",
+          "label": "Consultare consumi e crediti",
+          "state": "verified",
+          "contract": "documenti_provvigioni"
+        },
+        {
+          "id": "trasversale.10.4",
+          "label": "Gestire ricariche se autorizzato",
+          "state": "verified",
+          "contract": "trasversale_riservate"
+        }
+      ]
+    },
+    {
+      "resource": "Posta operativa",
+      "group": "email",
+      "block": "communications",
+      "total": 11,
+      "verified": 11,
+      "actions": [
+        {
+          "id": "email_operativa.1",
+          "label": "Consultare caselle autorizzate",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.2",
+          "label": "Leggere messaggi e allegati autorizzati",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.3",
+          "label": "Cercare e filtrare conversazioni",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.4",
+          "label": "Preparare e modificare bozze proprie",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.5",
+          "label": "Inviare da una casella autorizzata",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.6",
+          "label": "Rispondere e inoltrare messaggi autorizzati",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.7",
+          "label": "Gestire cartelle, etichette e stato di lettura",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.8",
+          "label": "Archiviare o eliminare messaggi consentiti",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.9",
+          "label": "Sincronizzare le proprie caselle",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.10",
+          "label": "Confermare documenti ricevuti per i moduli consentiti",
+          "state": "verified",
+          "contract": "personal_mail"
+        },
+        {
+          "id": "email_operativa.11",
+          "label": "Gestire regole e assistente email",
+          "state": "verified",
+          "contract": "personal_mail"
+        }
+      ]
+    },
+    {
+      "resource": "Caselle e mittenti",
+      "group": "email",
+      "block": "communications",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "email_caselle.1",
+          "label": "Consultare le proprie connessioni email",
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
+        },
+        {
+          "id": "email_caselle.2",
+          "label": "Collegare una casella personale",
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
+        },
+        {
+          "id": "email_caselle.3",
+          "label": "Aggiornare o scollegare una propria connessione",
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
+        },
+        {
+          "id": "email_caselle.4",
+          "label": "Gestire mittente e firma aziendale",
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
+        },
+        {
+          "id": "email_caselle.5",
+          "label": "Gestire dominio e autenticazione DNS",
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
+        },
+        {
+          "id": "email_caselle.6",
+          "label": "Consultare esiti di consegna consentiti",
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
+        }
+      ]
+    },
+    {
+      "resource": "Chat interna del team",
+      "group": "chat",
+      "block": "communications",
+      "total": 7,
+      "verified": 7,
+      "actions": [
+        {
+          "id": "chat_team.1",
+          "label": "Consultare le conversazioni di cui si è partecipanti",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "chat_team.2",
+          "label": "Avviare una conversazione interna consentita",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "chat_team.3",
+          "label": "Inviare messaggi nelle proprie conversazioni",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "chat_team.4",
+          "label": "Condividere allegati autorizzati nella conversazione",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "chat_team.5",
+          "label": "Gestire un gruppo secondo il proprio incarico",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "chat_team.6",
+          "label": "Cercare messaggi e allegati visibili",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "chat_team.7",
+          "label": "Gestire preferenze e notifiche personali",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        }
+      ]
+    },
+    {
+      "resource": "Silvio · assistente interno",
+      "group": "chat",
+      "block": "communications",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "silvio_interno.1",
+          "label": "Aprire il proprio assistente interno",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "silvio_interno.2",
+          "label": "Conversare e consultare il proprio storico",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "silvio_interno.3",
+          "label": "Richiedere azioni entro i propri permessi",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        }
+      ]
+    },
+    {
+      "resource": "Invii email dai documenti",
+      "group": "documenti",
+      "block": "communications",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "email_documenti.1",
+          "label": "Preparare email da un documento autorizzato",
+          "state": "verified",
+          "contract": "document_mail_delivery"
+        },
+        {
+          "id": "email_documenti.2",
+          "label": "Inviare copia o richiesta dal documento consentito",
+          "state": "verified",
+          "contract": "document_mail_delivery"
+        },
+        {
+          "id": "email_documenti.3",
+          "label": "Consultare esiti del documento visibile",
+          "state": "verified",
+          "contract": "document_mail_delivery"
+        }
+      ]
+    },
+    {
+      "resource": "Articoli di magazzino",
+      "group": "magazzino",
+      "block": "operations",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "can_manage_warehouse_items.1",
+          "label": "Consultare articoli autorizzati",
+          "state": "verified",
+          "contract": "articoli_magazzino"
+        },
+        {
+          "id": "can_manage_warehouse_items.2",
+          "label": "Creare e modificare articoli consentiti",
+          "state": "verified",
+          "contract": "articoli_magazzino"
+        },
+        {
+          "id": "can_manage_warehouse_items.3",
+          "label": "Eliminare articolo nel rispetto dei vincoli",
+          "state": "verified",
+          "contract": "articoli_magazzino"
+        }
+      ]
+    },
+    {
+      "resource": "Creazione corsi",
+      "group": "formazione",
+      "block": "organization",
+      "total": 3,
+      "verified": 3,
+      "actions": [
+        {
+          "id": "creazione_corsi.1",
+          "label": "Creare un corso nel builder",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "creazione_corsi.2",
+          "label": "Modificare un corso autorizzato",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        },
+        {
+          "id": "creazione_corsi.3",
+          "label": "Pubblicare un corso consentito",
+          "state": "verified",
+          "contract": "chat_silvio_corsi"
+        }
+      ]
+    }
+  ]
+}

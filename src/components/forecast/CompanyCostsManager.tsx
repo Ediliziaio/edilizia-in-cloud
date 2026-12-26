@@ -1,4 +1,5 @@
 import { stimaPersonale } from "@/lib/costsUtils";
+import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 import { useRicorrenzeCosti } from "@/hooks/useRicorrenzeCosti";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { METODI_PAGAMENTO_COSTO } from "@/lib/costi/metodiPagamento";
@@ -210,6 +211,7 @@ export default function CompanyCostsManager({
   const [proiezionePrima, proiezioneDopo = ""] = t("La proiezione di cassa (30/60/90 giorni e 13 settimane) vive nel {link}.").split("{link}");
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const paymentRpc=usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   // La modifica segue la visibilità, come le altre aree operative (migration
@@ -603,7 +605,7 @@ export default function CompanyCostsManager({
         // ma se succede meglio fermarsi che corrompere un uuid.
         throw new Error("Gli stipendi non si riconciliano con la banca");
       default:
-        await registerExpensePayment({costId:cost.id,requestId:crypto.randomUUID(),date,method:'bonifico',bankId:txId});
+        await registerExpensePayment({costId:cost.id,requestId:crypto.randomUUID(),date,method:'bonifico',bankId:txId},paymentRpc);
         refreshFinancialQueries(queryClient);
         return;
     }
@@ -698,9 +700,13 @@ export default function CompanyCostsManager({
   }
 
   // ── Vista PIANIFICAZIONE: regia, statistiche, budget e semaforo cassa ──────
+  const avvisoParziale = data.riepilogoParziale && (
+    <p role="status" className="mb-3 text-sm text-muted-foreground">{t("Totali parziali. Sono incluse solo le voci di costo che puoi consultare.")}</p>
+  );
   if (view === "pianificazione") {
     return (
       <div className="space-y-3">
+        {avvisoParziale}
         <CostsStatsCards
           altriNumeri={<ResiduoTesoreria dal={selectedYear+"-01-01"} al={selectedYear+"-12-31"}/>}
           dopoNumeri={
@@ -767,6 +773,7 @@ export default function CompanyCostsManager({
 
   return (
     <>
+      {avvisoParziale}
       <ComandiPagina
         azioni={permissions.canReconcileBankTransactions && !soloLettura && (
           <Button variant="outline" size="sm" onClick={() => setBankReconcileOpen(true)} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>

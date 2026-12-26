@@ -31,6 +31,7 @@ import {
   apriFileFascicolo,
 } from "@/hooks/useFascicoloCantiere";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSicurezzaCantiereAuthorization } from "@/hooks/useSicurezzaCantiereAuthorization";
 import {
   STATO_EVIDENZA,
   RUOLI_INCARICO,
@@ -143,6 +144,7 @@ export function FascicoloDocumenti({
 }) {
   const t = useT();
   const perms = usePermissions();
+  const azioniSicurezza = useSicurezzaCantiereAuthorization();
   const q = useEvidenzeFascicolo({
     companyId,
     subId,
@@ -175,8 +177,9 @@ export function FascicoloDocumenti({
   const [contesto, setContesto] = useState("tutti");
   const [priorita,setPriorita] = useState<FiltroFascicolo>("Tutti");
   const [storico, setStorico] = useState(false);
-  const scrive = perms.canViewSicurezzaCantiere && !perms.solaLettura;
-  if (!perms.canViewSicurezzaCantiere)
+  // Fascicolo: azione «caricare documenti» (20300131022900).
+  const scrive = perms.canViewSicurezzaCantiere && !perms.solaLettura && azioniSicurezza.carica;
+  if (!perms.canViewSicurezzaCantiere || !azioniSicurezza.read)
     return (
       <p className="rounded-lg border p-4 text-sm text-muted-foreground">
         {t("Per leggere i documenti del fascicolo serve il permesso Sicurezza cantiere.")}

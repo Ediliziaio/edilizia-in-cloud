@@ -176,6 +176,11 @@ export async function makeDb() {
   // commercialMessaging/Workflow/FullStack SQL suites, not these affirmative stubs.
   await db.exec(`
     ALTER TABLE company_openwa_messages ADD COLUMN commercial_actor_id uuid;
+    -- This transport fixture has no action-policy overrides. New-rule and
+    -- provider-revocation cases use authorizationWhatsAppDatabase + real SDK.
+    CREATE FUNCTION authorization_whatsapp_action_check(_company uuid,_actor uuid,_action integer,_read boolean DEFAULT false)RETURNS jsonb LANGUAGE sql AS $$SELECT jsonb_build_object('allowed',EXISTS(SELECT 1 FROM profiles WHERE id=_actor AND NOT coalesce(is_blocked,false)AND(company_id=_company OR EXISTS(SELECT 1 FROM multi_company_access a WHERE a.user_id=_actor AND a.company_id=_company AND a.status='active'AND(a.expires_at IS NULL OR a.expires_at>now())))),'granted',false)$$;
+    CREATE FUNCTION authorization_whatsapp_openwa_attempt(_company uuid,_actor uuid,_message uuid)RETURNS boolean LANGUAGE sql AS $$SELECT EXISTS(SELECT 1 FROM company_openwa_messages m JOIN company_openwa_sessions s ON s.id=m.session_id AND s.company_id=m.company_id WHERE m.id=_message AND m.company_id=_company AND m.commercial_actor_id=_actor AND m.direction='outbound'AND m.status='sending'AND s.revoked_at IS NULL AND NOT s.revocation_pending)$$;
+    CREATE FUNCTION authorization_whatsapp_job_check(_company uuid,_actor uuid,_job uuid)RETURNS boolean LANGUAGE sql AS $$SELECT EXISTS(SELECT 1 FROM company_openwa_jobs WHERE id=_job AND company_id=_company AND actor_id=_actor AND status='processing')$$;
     -- Scopo del numero (migrazione 20290814100000; il resto di quella
     -- migrazione tocca ai_whatsapp_numbers, che qui non c'è).
     ALTER TABLE company_openwa_sessions ADD COLUMN purpose text NOT NULL DEFAULT 'marketing'

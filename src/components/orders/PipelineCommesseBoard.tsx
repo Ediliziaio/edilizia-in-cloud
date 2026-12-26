@@ -20,11 +20,13 @@ interface Props {
   orders: OrderWithDetails[];
   statuses: OrderStatus[];
   onStatusChange?: (id: string, fase: string) => Promise<void>;
+  canEditPipeline?: boolean;
+  canChangeStatus?: (id:string,status:string)=>boolean;
   showAmounts: boolean;
   mostraSelettore?: boolean;
   onDelete?: (order: OrderWithDetails) => void;
 }
-export function PipelineCommesseBoard({ azienda, orders, statuses, onStatusChange, filtri, showAmounts, mostraSelettore = true, onDelete }: Props) {
+export function PipelineCommesseBoard({ azienda, orders, statuses, onStatusChange, canEditPipeline=!!onStatusChange, canChangeStatus, filtri, showAmounts, mostraSelettore = true, onDelete }: Props) {
   const t = useT();
   const archivio = usePipelineLocali(azienda);
   const [params, setParams] = useSearchParams();
@@ -67,7 +69,7 @@ export function PipelineCommesseBoard({ azienda, orders, statuses, onStatusChang
         {!principale && <option value={SENZA_PIPELINE}>{t("Senza pipeline")}</option>}
       </UniformSelect></>}
       {filtri}
-      {onStatusChange && pipeline && <Popover open={aperto} onOpenChange={v => {setAperto(v); setOrdine(""); setFase("");}}>
+      {canEditPipeline && onStatusChange && pipeline && <Popover open={aperto} onOpenChange={v => {setAperto(v); setOrdine(""); setFase("");}}>
         <PopoverTrigger asChild><Button variant="outline" size="sm" className="h-8 gap-1 text-xs"><Plus className="size-3.5" />{t("Aggiungi alla pipeline")}</Button></PopoverTrigger>
         <PopoverContent className="space-y-3" align="start"><p className="text-sm font-semibold">{t("Sposta in {nome}", { nome: pipeline?.nome ?? t("Principale") })}</p>
           <OrderSelectCombobox companyId={azienda} filtroIniziale="all" value={ordine || undefined} onChange={setOrdine} placeholder={t("Cerca una commessa")}/>
@@ -88,12 +90,12 @@ export function PipelineCommesseBoard({ azienda, orders, statuses, onStatusChang
       </div>
     )}
     {vista === SENZA_PIPELINE && <p className="text-sm text-muted-foreground">{t("Commesse senza percorso assegnato. Usa «Sposta» per inserirle in una pipeline.")}</p>}
-    <OrdersPipelineView controls={controls} canEdit={!!onStatusChange} showAmounts={showAmounts} onDelete={onDelete} onMove={onStatusChange && archivio.pipeline.length ? order => {
+    <OrdersPipelineView controls={controls} canChangeStatus={pipeline ? undefined : canChangeStatus} canEdit={canEditPipeline} showAmounts={showAmounts} onDelete={onDelete} onMove={canEditPipeline && onStatusChange && archivio.pipeline.length ? order => {
       const origine = archivio.fasiPerCommessa[order.id] ?? null;
       const meta = pipeline ?? (principale ? undefined : archivio.pipeline[0]);
       setSpostamento({order, origine, pipelineId:meta?.id ?? PIPELINE_PRINCIPALE, faseId:origine ?? meta?.fasi[0]?.id ?? ""});
     } : undefined} key={vista} orders={conConteggi} statuses={pipeline?.fasi ?? statuses}
-      onStatusChange={vista !== SENZA_PIPELINE && onStatusChange ? (pipeline ? async (id, nuova) => {
+      onStatusChange={vista !== SENZA_PIPELINE && onStatusChange && (!pipeline || canEditPipeline) ? (pipeline ? async (id, nuova) => {
         try { await sposta(id, nuova, archivio.fasiPerCommessa[id] ?? null, fasi.get(nuova)?.name ?? pipeline.nome); } catch(e) { toast.error(e instanceof Error ? e.message : t("Impossibile aggiornare la fase")); }
       } : onStatusChange) : undefined} />
     <Dialog open={!!spostamento} onOpenChange={open => { if (!open && !salvataggio) setSpostamento(null); }}>

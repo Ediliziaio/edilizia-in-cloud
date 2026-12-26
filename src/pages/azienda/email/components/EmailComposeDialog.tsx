@@ -1,3 +1,5 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
+import { useEmailActions } from "@/contexts/EmailActionsContext";
 import { selezionaAllegati } from "@/lib/email/uploadAllegati";
 import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { AnteprimaAllegatoBozza } from '@/components/conversazioni/AnteprimaAllegatoBozza';
@@ -129,6 +131,17 @@ function buildQuoteText(src: ComposeContext["source"]): string {
 
 export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverride, orderId, onSent, documentSummary, onDraftChange }: EmailComposeDialogProps) {
   const tr = useT();
+  const nativeAccess = useEmailActions();
+  const emailAccess = {
+    ...nativeAccess,
+    draft: useNativeEmailAction("email_operativa.4", nativeAccess.draft),
+    send: useNativeEmailAction("email_operativa.5", nativeAccess.send),
+    reply: useNativeEmailAction("email_operativa.6", nativeAccess.reply),
+  };
+  const canPrepareDocument = useNativeEmailAction("email_documenti.1");
+  const canSendDocument = useNativeEmailAction("email_documenti.2", canPrepareDocument);
+  const canDraftDocument = !(context.procurement || documentSummary) || canPrepareDocument;
+  const canDeliverDocument = !(context.procurement || documentSummary) || canSendDocument;
   const formId = useId();
   const documentiCaricati = useRef(new Map<File, ComposeAttachment>());
   const qc = useQueryClient();
@@ -338,6 +351,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   const saveDraft = useMutation({
     mutationFn: async (): Promise<string> => {
       if (!userId || !companyId) throw new Error("Not authenticated");
+      if (!canDraftDocument || !emailAccess.draft || (context.mode!=="new" && !emailAccess.reply)) throw new Error(tr("Non hai il permesso di consultare questa sezione."));
       const payload = {
         ...(context.interlocutore ? {interlocutore_context:context.interlocutore} : {}),
         ...(context.procurement ? {procurement_context:serializeProcurement(context.procurement)} : {}),
@@ -394,7 +408,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   // oauth_connection_id=null → bozza "orfana" non inviabile da Bozze.
   const debounceTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!open || documentiGenerati.length || onDraftChange) return;
+    if (!canDraftDocument || !emailAccess.draft || !open || documentiGenerati.length || onDraftChange) return;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     if (!to && !subject && !bodyText && !bodyHtml && attachments.length === 0) return; // niente da salvare
     // Non salvare bozze senza account mittente: lascerebbe orphan row in
@@ -409,7 +423,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati, onDraftChange]);
+  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati, onDraftChange, emailAccess.draft, canDraftDocument]);
 
   const draftCallback=useRef(onDraftChange);
   useEffect(()=>{draftCallback.current=onDraftChange;},[onDraftChange]);
@@ -423,6 +437,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
   const sendMutation = useMutation({
     mutationFn: async () => {
+      if (!canDeliverDocument || !canDraftDocument || !emailAccess.draft || !emailAccess.send || (context.mode!=="new" && !emailAccess.reply)) throw new Error(tr("Non hai il permesso di consultare questa sezione."));
       // 1) Save (o update) bozza con status=queued
       if (!userId || !companyId) throw new Error("Not authenticated");
       if (!accountId) throw new Error("Seleziona un account mittente");
@@ -742,7 +757,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               ma il bottone restava cliccabile (e n-click partivano N submit). */}
           <Button
             onClick={handleSend}
-            disabled={esclusi.length > 0 || isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
+            disabled={esclusi.length > 0 || !canDeliverDocument || !emailAccess.draft || !emailAccess.send || (context.mode!=="new" && !emailAccess.reply) || isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
             className="gap-2 rounded-xl bg-blue-600 px-5 hover:bg-blue-700"
             size="sm"
             title={attachments.some((a) => a.uploading) ? tr("Attendi il caricamento degli allegati") : undefined}

@@ -1,3 +1,4 @@
+import { assertMarketingCampaign } from "../_shared/authorizationMarketingEmail.ts";
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canaleProvider } from "../_shared/canaleEmail.ts";
@@ -154,7 +155,21 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Da Resend solo le email di accesso, come sendEmailUnified (canaleEmail.ts).
+      const authorizeCampaign = async () => {
+        if (job.stream === "marketing") {
+          if (!job.company_id || !job.campaign_id) {
+            throw new Error("Campaign source unavailable");
+          }
+          await assertMarketingCampaign(
+            admin,
+            job.company_id,
+            job.campaign_id,
+            null,
+          );
+        }
+      };
+      await authorizeCampaign();
+            // Da Resend solo le email di accesso, come sendEmailUnified (canaleEmail.ts).
       const canale = canaleProvider({ stream: job.stream, templateName: job.template_name });
       const settings = await loadProviderSettings(canale);
       const result = await sendViaProviderWithFailover(canale, settings, {
@@ -170,6 +185,7 @@ Deno.serve(async (req) => {
         stream: canale,
         disableNativeTracking: canale === "marketing",
         elasticTransactionalClass: canale !== job.stream ? true : undefined,
+        beforeAttempt: authorizeCampaign,
       });
 
       const providerUsed = result.providerUsed ?? settings.provider;
@@ -193,7 +209,7 @@ Deno.serve(async (req) => {
           provider_message_id: result.providerMessageId ?? null,
           stream: "marketing",
           event_timestamp: new Date().toISOString(),
-          error_message: providerError,
+          error_message: providerError ?? undefined,
         });
       }
 
@@ -207,7 +223,7 @@ Deno.serve(async (req) => {
         stream: job.stream,
         campaign_id: job.campaign_id,
         provider_id: result.providerMessageId ?? null,
-        error_message: providerError,
+        error_message: providerError ?? undefined,
         metadata: { ...job.metadata, outbox_id: job.id },
       });
 

@@ -10,6 +10,9 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-test
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: api.toast }) }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: [{ id: "cliente-test", first_name: "Cliente", last_name: "test" }] }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
+// Le azioni «aprire» e «programmare» hanno test propri: qui interessa la creazione.
+vi.mock("@/hooks/useTicketsAuthorization", () => ({ useTicketsAuthorization: () => ({ read: true, apri: true, modifica: true, assegna: true, chiudi: true, hasOverride: false, loading: false }) }));
+vi.mock("@/hooks/useInterventiAuthorization", () => ({ useInterventiAuthorization: () => ({ read: true, programma: true, assegna: true, esegui: true, chiudi: true, hasOverride: false, loading: false }) }));
 vi.mock("@/components/orders/CreateCustomerDialog", () => ({ CreateCustomerDialog: (): null => null }));
 vi.mock("@/components/tickets/OrdinaMerceDialog", () => ({ OrdinaMerceDialog: ({ onOpenChange }: { onOpenChange: (open: boolean) => void }) => <button onClick={() => onOpenChange(false)}>Chiudi ordine simulato</button> }));
 vi.mock("@/lib/ticketPlaybook", () => ({ applyPlaybookToTicket: vi.fn() }));

@@ -91,6 +91,7 @@ import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esige
 import { ESIGENZE_DI_SERIE_SERRAMENTI } from "@/lib/preventivatore/esigenzeDiSerie";
 import { useCostoPosizioneListino } from "@/lib/serramenti/useCostoPosizioneListino";
 import type { VistaAnteprima } from "@/lib/preventivatore/anteprima";
+import { vistaImpresaConsentita } from "@/lib/authorization/consultazioniAccess";
 import { mancanzeDelPreventivo } from "@/lib/preventivatore/mancanze";
 import { usePermissions } from "@/hooks/usePermissions";
 
@@ -611,7 +612,7 @@ export default function SerramentiWizard() {
       .map((m) => ({ chiave: m.next, nome: tr(m.label), onSelect: () => { void handleChangeStato(m.next); } })),
     ...(currentStato === "archiviato" ? [] : [{ chiave: "archiviato", nome: tr("Archivia"), onSelect: () => { void handleChangeStato("archiviato"); } }]),
   ];
-  const puoVedereImpresa = permissions.canViewMargins || permissions.canViewCosts;
+  const puoVedereImpresa = vistaImpresaConsentita(permissions);
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
   const vistaImpresa = puoVedereImpresa && vistaAnteprima === "impresa";
   const { costoPosizione } = useCostoPosizioneListino(id, detail, vistaImpresa);

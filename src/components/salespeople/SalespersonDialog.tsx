@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -115,6 +116,7 @@ export function SalespersonDialog({
     }
   }, [open, salesperson, form]);
 
+  const { spenta } = useSezioniSpente();
   const commissionType = form.watch("commission_type");
   const compensationMode = form.watch("compensation_mode");
   // I campi type="number" restituiscono testo mentre si digita ("2", "", "1,5"):
@@ -214,7 +216,8 @@ export function SalespersonDialog({
               />
             </div>
 
-            <div className="border-t pt-4 mt-4">
+            {/* Provvigioni spente: il compenso già scritto resta com'è, solo non si vede. */}
+            <div hidden={spenta("provvigioni")} className="border-t pt-4 mt-4">
               <h4 className="font-medium mb-3">{t("Modalità compenso")}</h4>
               <FormField
                 control={form.control}

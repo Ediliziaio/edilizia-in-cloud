@@ -25,3 +25,10 @@ it('riscrive anche con lo spazio dopo la virgola (select dell’area operaio)',(
  expect(protectedOrderSelect('id, oda_number, orders(order_code, description)'))
   .toBe('id, oda_number, orders:orders_visibili(order_code, description)');
 });
+
+it("mantiene i referenti del magazzino tramite la vista anche nei select multilinea", () => {
+  const select = "id, employee:employees!warehouse_referenti_employee_id_fkey (\n id, first_name, last_name)";
+  const projected = protectedOrderSelect(select);
+  expect(projected).toBe("id, employee:employees_visibili!warehouse_referenti_employee_id_fkey(\n id, first_name, last_name)");
+  expect(protectedOrderSelect(projected)).toBe(projected);
+});

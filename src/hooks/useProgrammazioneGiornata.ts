@@ -1,3 +1,4 @@
+import { tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import {useModalita} from "./useModalitaProgrammazione";
 import { inizializza } from "@/lib/programmazione/modalita";
 /**
@@ -549,8 +550,11 @@ export interface PersonaExtra {
  * programmazione_persone_extra (migrazione). Senza, niente abilitazioni né costi.
  */
 function usePersoneExtra(companyId: string | null) {
+  const auth = useAuth();
+  const permissions = usePermissions();
+  const mostraCosti = tariffePersonaleVisibili(permissions);
   return useQuery({
-    queryKey: ["programmazione", "persone-extra", companyId],
+    queryKey: ["programmazione", "persone-extra", companyId, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, permissions.actionPermissionsRevision, mostraCosti],
     queryFn: async (): Promise<Map<string, PersonaExtra> | null> => {
       if (programmazioneAssente()) return null;
       const { data, error } = await dbLibero.rpc("programmazione_persone_extra", { p_company_id: companyId });
@@ -561,7 +565,7 @@ function usePersoneExtra(companyId: string | null) {
       }
       const out = new Map<string, PersonaExtra>();
       for (const r of (data ?? []) as { hr_profilo_id: string; titoli: string[] | null; ha_app: boolean; telefono: string | null; costo_orario: number | null }[]) {
-        out.set(r.hr_profilo_id, { abilitazioni: abilitazioniDaTitoli(r.titoli ?? []), haApp: r.ha_app, telefono: r.telefono, costoOrario: r.costo_orario });
+        out.set(r.hr_profilo_id, { abilitazioni: abilitazioniDaTitoli(r.titoli ?? []), haApp: r.ha_app, telefono: r.telefono, costoOrario: mostraCosti ? r.costo_orario : null });
       }
       return out;
     },

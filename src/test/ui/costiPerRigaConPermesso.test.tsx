@@ -18,10 +18,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/formatters";
 
-const { stato } = vi.hoisted(() => ({ stato: { costi: false, margini: false } }));
+const { stato } = vi.hoisted(() => ({ stato: { costi: false, margini: false, negato: "" } }));
 
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ canViewCosts: stato.costi, canViewMargins: stato.margini }),
+  usePermissions: () => ({ canViewCosts: stato.costi, canViewMargins: stato.margini, actionPolicy: stato.negato ? {version:1,actions:{[stato.negato]:{decision:"deny",scope:"company"}}} : undefined }),
 }));
 // Il selettore di voci dal listino interroga il database: qui non serve.
 vi.mock("@/components/bagni/ComputoEditor/AddVocePicker", () => ({ default: (): null => null }));
@@ -83,10 +83,20 @@ async function monta(slug: string, voci: unknown[] = [VOCE]) {
   return { ...vista, ririenderizza: () => vista.rerender(albero()) };
 }
 
-beforeEach(() => { stato.costi = false; stato.margini = false; });
+beforeEach(() => { stato.negato = ""; stato.costi = false; stato.margini = false; });
 afterEach(() => cleanup());
 
 describe.each(MODULI)("computo di $slug: costi e margine per riga", ({ slug }) => {
+  it.each(["can_view_margins.2","can_view_costs.2","can_view_costs.3"])("la vista mista rispetta %s negato anche con l’altro permesso", async (id) => {
+    stato.costi = stato.margini = true;
+    stato.negato = id;
+    await monta(slug);
+    expect(screen.getByDisplayValue("Posa e fornitura del materiale")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Margini/ })).toBeNull();
+    expect(screen.queryByText(/Costo unitario/)).toBeNull();
+    expect(screen.queryByText(/margine/i)).toBeNull();
+  });
+
   it("senza permesso la riga non mostra costi né margine e non li fa scrivere, e il bottone «Margini» non c'è", async () => {
     await monta(slug, [VOCE, VOCE_SENZA_COSTO]);
     // La riga c'è, con quello che serve a comporre il preventivo.

@@ -70,6 +70,11 @@ function TabFallback() {
 
 export default function PersonalePage() {
   const companyId = useEffectiveCompanyId();
+  const permissions = usePermissions();
+  // An isolated site grant must not mount payroll, private HR records or the
+  // dashboard queries. Full HR access continues to use the original page.
+  if (!permissions.isAdmin && !permissions.canViewPersone)
+    return <Suspense fallback={<TabFallback />}><TabSedi key={companyId || "no-company"} /></Suspense>;
   return <PersonaleContent key={companyId || "no-company"} />;
 }
 

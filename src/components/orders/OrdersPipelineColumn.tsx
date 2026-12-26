@@ -19,6 +19,7 @@ interface OrdersPipelineColumnProps {
   showAmounts: boolean;
   destinazioni: PipelineTarget[];
   onPhaseChange?: (id: string, fase: string) => void;
+  canChangeStatus?: (id:string,fase:string)=>boolean;
   /** Colonna ridotta a una barra sottile (resta una zona dove rilasciare). */
   collapsed?: boolean;
   onToggleCollapse?: (statusId: string) => void;
@@ -27,7 +28,7 @@ interface OrdersPipelineColumnProps {
 export function OrdersPipelineColumn({
   status,
   orders,
-  canDrop, canEdit, showAmounts, destinazioni, onPhaseChange,
+  canDrop, canEdit, showAmounts, destinazioni, onPhaseChange, canChangeStatus,
   collapsed = false,
   onToggleCollapse, onMove, onDelete,
 }: OrdersPipelineColumnProps) {
@@ -143,8 +144,8 @@ export function OrdersPipelineColumn({
             <div className="w-full space-y-1.5">
               {orders.map((order) => (
                 <OrdersPipelineCard key={order.id} order={order} stage={status.id}
-                  canEdit={canEdit} showAmounts={showAmounts} destinazioni={destinazioni}
-                  isDraggable={!!onPhaseChange} onMove={onMove} onDelete={onDelete} onPhaseChange={onPhaseChange} />
+                  canEdit={canEdit} showAmounts={showAmounts} destinazioni={canChangeStatus ? destinazioni.filter(d=>canChangeStatus(order.id,d.id)) : destinazioni}
+                  isDraggable={!!onPhaseChange && (!canChangeStatus || destinazioni.some(d=>d.id!==order.current_status_id && canChangeStatus(order.id,d.id)))} onMove={onMove} onDelete={onDelete} onPhaseChange={onPhaseChange} />
               ))}
             </div>
           </div>

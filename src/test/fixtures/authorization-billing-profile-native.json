@@ -1,0 +1,72 @@
+{
+  "policies": [
+    {
+      "cmd": "DELETE",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND ((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_billing'::text)) AS unnest)) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)))",
+      "roles": [
+        "authenticated"
+      ],
+      "permissive": "PERMISSIVE",
+      "policyname": "anagrafica_azienda_cancellazione",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "permissive": "PERMISSIVE",
+      "policyname": "anagrafica_azienda_inserimento",
+      "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND ((company_id IN ( SELECT unnest(aziende_con_uno_dei_permessi(ARRAY['can_view_billing'::text, 'can_view_warehouse'::text, 'can_edit_orders'::text])) AS unnest)) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)))",
+      "roles": [
+        "authenticated"
+      ],
+      "permissive": "PERMISSIVE",
+      "policyname": "anagrafica_azienda_lettura",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND ((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_billing'::text)) AS unnest)) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)))",
+      "roles": [
+        "authenticated"
+      ],
+      "permissive": "PERMISSIVE",
+      "policyname": "anagrafica_azienda_modifica",
+      "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND ((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_billing'::text)) AS unnest)) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)))"
+    },
+    {
+      "cmd": "ALL",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "permissive": "RESTRICTIVE",
+      "policyname": "blocco_utente_bloccato",
+      "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+    },
+    {
+      "cmd": "ALL",
+      "qual": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "roles": [
+        "authenticated"
+      ],
+      "permissive": "RESTRICTIVE",
+      "policyname": "permessi_solo_ufficio",
+      "with_check": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))"
+    }
+  ],
+  "functions": [
+    {
+      "hash": "a9ef44ec086b99e332b75856bd46dea7",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "signature": "formatta_numero_documento(text,text,integer,integer)",
+      "definition": "CREATE OR REPLACE FUNCTION public.formatta_numero_documento(p_formato text, p_prefisso text, p_prog integer, p_anno integer)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\nAS $function$\n  -- quattro cifre come minimo, mai tagliate: 10000 resta 10000\n  select replace(replace(replace(replace(replace(\n           coalesce(p_formato, '{prefisso}-{yyyy}-{nnnn}'),\n           '{prefisso}', p_prefisso), '{yyyy}', p_anno::text), '{yy}', right(p_anno::text, 2)),\n           '{nnnn}', case when p_prog >= 10000 then p_prog::text else lpad(p_prog::text, 4, '0') end),\n           '{n}', p_prog::text);\n$function$\n"
+    }
+  ]
+}

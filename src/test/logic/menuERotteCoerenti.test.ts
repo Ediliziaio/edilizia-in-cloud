@@ -44,12 +44,15 @@ const menu = (p: Permissions) => buildSettingsGroups(p.isAdmin, p, piano, false)
  * togliere una riga da qui senza sistemare menu o rotta fa fallire il test.
  */
 const DIFFERENZE_NOTE: Record<string, string> = {
+  "esiti-email": "pagina nuova dei permessi per azione: il menu la mostra solo a chi ha ricevuto quell'azione, per gli altri resta com'era (26/12/2026)",
   branding: "il menu mostra Marchio e colori solo all'amministratore, la rotta lo apre a chi ha «Personalizzazione» (decisione aperta)",
+  sezioni: "solo admin (26/12/2026): la rotta chiede «Profilo» con in più un controllo solo-admin, come il database (azienda_sezione_imposta)",
   "da-approvare": "per ora solo admin (12/12/2026): la rotta chiede «Integrazioni» ma con un controllo solo-admin (agente_azione_decidi); il menu segue lo stesso, isAdmin",
 };
 
 /** Pagine con una rotta e nessuna voce di menu, e perché. */
 const SENZA_VOCE_NOTE: Record<string, string> = {
+  "permessi-team": "link contestuale nel layout delle impostazioni solo dopo conferma server di una delega attiva; non apre la scheda completa delle persone",
   "ai-automazioni": "non è promossa nel menu (scelta di prodotto)",
   "silvio-commesse": "dietro la chiave silvio_crea_commessa: ci si arriva dalla riga «Completa con Silvio» della commessa",
   "whatsapp-bot": "pagina da ritirare: il bot si governa dai numeri di /azienda/whatsapp",

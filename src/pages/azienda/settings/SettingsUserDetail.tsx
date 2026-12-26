@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { UserProfileTab } from "@/components/users/UserProfileTab";
 import { UserRolesPermissionsTab } from "@/components/users/UserRolesPermissionsTab";
+import { AuthorizationWorkspace } from '@/components/users/AuthorizationWorkspace';
 import { UserAvailabilityTab } from "@/components/users/UserAvailabilityTab";
 import { UserCalendarTab } from "@/components/users/UserCalendarTab";
 import { UserNotificationsTab } from "@/components/users/UserNotificationsTab";
@@ -157,7 +158,8 @@ export default function SettingsUserDetail() {
   // Modifiche non salvate nelle schede Dati e Ruolo e permessi: cambiando scheda si smontano e andrebbero perse.
   const [profiloDirty, setProfiloDirty] = useState(false);
   const [permessiDirty, setPermessiDirty] = useState(false);
-  const confermaUscita = useSettingsDraftGuard(profiloDirty || permessiDirty);
+  const [azioniDirty,setAzioniDirty]=useState(false);
+  const confermaUscita = useSettingsDraftGuard(profiloDirty || permessiDirty || azioniDirty);
   const setActiveTab = (id: TabId) => {
     if (id === activeTab) return;
     if (!confermaUscita()) return;
@@ -615,6 +617,8 @@ export default function SettingsUserDetail() {
               puoBloccare={puoGestirePersone && userId !== currentUser?.id && userData.role !== "company_admin"}
             />}
             <UserRolesPermissionsTab
+              roleOnly
+              externalDirty={azioniDirty}
               key={`perms-${userData.id}-${userData.role}-${userData.additionalRoles.join(",")}`}
               user={{
                 ...userData,
@@ -639,7 +643,7 @@ export default function SettingsUserDetail() {
               readOnly={!puoGestirePersone}
               onDirtyChange={setPermessiDirty}
             />
-            <CommercialAccessWorkspace subjectId={userData.id}/>
+            <AuthorizationWorkspace companyId={userData.access_company_id??userData.company_id!} userId={userData.id} userName={[userData.first_name,userData.last_name].filter(Boolean).join(' ')} role={userData.role} readOnly={!puoGestirePersone} onDirtyChange={setAzioniDirty} onOpenPerson={id=>{if(confermaUscita())navigate(`/azienda/impostazioni/utenti/${id}?tab=permissions`);}} commercial={<CommercialAccessWorkspace subjectId={userData.id} showOperationalReviews={false}/>}/>
             </div>
           )}
           {schedaVisibile === "sessions" && <UserSessionsTab userId={userId!} puoChiudere={puoGestirePersone} />}

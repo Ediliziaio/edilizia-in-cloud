@@ -1,3 +1,4 @@
+import { assertSmsSend, assertSmsMessage, SmsActionDenied, SmsAuthorizationUnavailable } from "../_shared/authorizationSms.ts";
 import {CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 /**
  * telnyx-send-sms
@@ -57,13 +58,16 @@ Deno.serve(async (req: Request) => {
       throw e;
     }
 
+    await assertSmsSend(admin, company_id, userId);
     const esito = await inviaSmsSingolo(admin, {
       companyId: company_id, userId, to: String(to_number).trim(), body: String(msgBody),
+      beforeProvider: (id, contact) => assertSmsMessage(admin, company_id, userId, id, String(to_number).trim(), String(msgBody), contact),
       trigger_type, trigger_entity, trigger_ref,commercialOpportunityId,commercialCalendarId,replyToId:reply_to_id,contactId:contact_id,
     });
     if (!esito.ok) return json({ ok: false, error: esito.error }, esito.status);
     return json({ ok: true, message_id: esito.message_id, telnyx_id: esito.telnyx_id });
   } catch (err: unknown) {
+    if (err instanceof SmsActionDenied || err instanceof SmsAuthorizationUnavailable) return json({ ok: false, error: err.message }, err instanceof SmsActionDenied ? 403 : 503);
     if(err instanceof CommercialMessageDenied)return json({ok:false,error:err.message},403);
     const message = err instanceof Error ? err.message : "Errore interno";
     console.error("telnyx-send-sms: errore non gestito", message);

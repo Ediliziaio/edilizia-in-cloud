@@ -89,6 +89,7 @@ import { cn } from "@/lib/utils";
 import { testoTecnico, userErrorMessage } from "@/lib/userErrorMessage";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useFornitoriAuthorization } from "@/hooks/useFornitoriAuthorization";
 
 interface SupplierUsageCounts {
   articleTemplates: number;
@@ -638,6 +639,11 @@ export function SuppliersConfig({
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
+  // Azioni della Gestione Fornitori (20300131023500): contano solo i «nega».
+  const azioniFornitori = useFornitoriAuthorization();
+  const puoCreare = puoModificare && azioniFornitori.crea;
+  const puoCambiare = puoModificare && azioniFornitori.modifica;
+  const puoArchiviare = puoModificare && azioniFornitori.archivia;
 
   const [paese, setPaese] = useRicordato(memoria, "paese", "tutti");
   const [daSistemare, setDaSistemare] = useRicordato<"tipo" | "contatti" | null>(memoria, "daSistemare", null);
@@ -818,7 +824,7 @@ export function SuppliersConfig({
 
   const createMutation = useMutation({
     mutationFn: async (data: SupplierFormData) => {
-      if (!puoModificare)
+      if (!puoCreare)
         throw new ErroreFornitore(
           t("Per creare un fornitore serve il permesso «Fornitori» in modifica."),
         );
@@ -858,7 +864,7 @@ export function SuppliersConfig({
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, ...data }: SupplierFormData & { id: string }) => {
-      if (!puoModificare)
+      if (!puoCambiare)
         throw new ErroreFornitore(
           t("Per modificare un fornitore serve il permesso «Fornitori» in modifica."),
         );
@@ -897,7 +903,7 @@ export function SuppliersConfig({
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      if (!puoModificare)
+      if (!puoArchiviare)
         throw new ErroreFornitore(
           t("Per eliminare un fornitore serve il permesso «Fornitori» in modifica."),
         );
@@ -1079,13 +1085,13 @@ export function SuppliersConfig({
   });
 
   const handleOpenCreate = () => {
-    if (!puoModificare) return;
+    if (!puoCreare) return;
     setEditingSupplier(null);
     setDialogOpen(true);
   };
 
   const handleOpenEdit = (supplier: Supplier) => {
-    if (!puoModificare) return;
+    if (!puoCambiare) return;
     setEditingSupplier(supplier);
     setDialogOpen(true);
   };
@@ -1096,7 +1102,7 @@ export function SuppliersConfig({
   };
 
   const handleOpenDelete = (supplier: Supplier) => {
-    if (!puoModificare) return;
+    if (!puoArchiviare) return;
     setDeletingSupplier(supplier);
     setDeleteDialogOpen(true);
   };

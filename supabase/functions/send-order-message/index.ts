@@ -1,3 +1,4 @@
+import { assertEmailDocumentAction, emailAuthorizationResponse, emailAuthorizationResultResponse, EmailActionDenied, emailDocumentSourceVisible } from "../_shared/authorizationEmail.ts";
 // send-order-message — Edge Function EiC
 // Invia messaggi email/SMS/WhatsApp/nota_interna dal Diario dell'Ordine
 // e logga il record in order_messages.
@@ -97,6 +98,15 @@ Deno.serve(async (req) => {
     });
   }
 
+  const authorizeDocumentSend = async () => {
+    const { data: currentProfile, error } = await supabase.from("profiles").select("company_id").eq("id", user.id).single();
+    if (error || currentProfile?.company_id !== order.company_id) throw new EmailActionDenied();
+    await assertEmailDocumentAction(supabase, order.company_id, user.id, "order", order.id, "email_documenti.1", () => emailDocumentSourceVisible(supabaseUser,order.company_id,"order",order.id));
+    await assertEmailDocumentAction(supabase, order.company_id, user.id, "order", order.id, "email_documenti.2", () => emailDocumentSourceVisible(supabaseUser,order.company_id,"order",order.id));
+  };
+  if (channel === "email") try { await authorizeDocumentSend(); }
+  catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
+
   // 2. Crea record in pending
   const { data: msgRecord, error: insertErr } = await supabase
     .from("order_messages")
@@ -135,10 +145,12 @@ Deno.serve(async (req) => {
   // 4. Invia via provider corretto
   let externalId: string | null = null;
   let sendError: string | null = null;
+  let permissionResponse: Response | null = null;
 
   try {
     if (channel === "email") {
       const result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
         companyId: profile.company_id,
         stream: "transactional",
         to: [to_email!],
@@ -148,6 +160,7 @@ Deno.serve(async (req) => {
         adminClient: supabase,
         metadata: { order_id, message_id: msgRecord.id, channel: "email" },
       });
+      permissionResponse = emailAuthorizationResultResponse(result, getCorsHeaders(req));
       if (!result.ok) throw new Error(`Email send failed (${result.status})`);
       externalId = result.providerMessageId || null;
 
@@ -215,6 +228,7 @@ Deno.serve(async (req) => {
     })
     .eq("id", msgRecord.id);
 
+  if (permissionResponse) return permissionResponse;
   if (sendError) {
     return new Response(JSON.stringify({ error: sendError }), {
       status: 500,

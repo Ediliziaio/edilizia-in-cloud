@@ -6,6 +6,8 @@ const s=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn(),error:vi.fn(),refresh:vi.fn(
 vi.mock('@/integrations/supabase/client',()=>({supabase:{auth:{getUser:async()=>({data:{user:{id:'u'}},error:null as null})},rpc:s.rpc,functions:{invoke:s.invoke}}}));
 vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=>((key:string)=>key),intlCampo:()=> 'it-IT',dateFnsCampo:():undefined=>undefined}));
 vi.mock('@/lib/orders/financialRefresh',()=>({refreshFinancialQueries:s.refresh}));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canManagePayments: true, canViewBilling: true, canViewPrimaNota: true, canViewTesoreria: true, canViewScadenzario: true, canReconcileBankTransactions: true }) }));
 vi.mock('sonner',()=>({toast:{error:s.error,success:vi.fn(),warning:vi.fn()}}));
 import{SegnaPagataImportataDialog}from'@/components/fatturazione/GestionaleEsterno';
 const invoice={id:'i',numero:'QA',origine:'importata',tipo:'fattura',stato:'emessa',totale_da_pagare:100,importo_pagato:0,external_provider:'xml_import'}as DocumentoFiscale;

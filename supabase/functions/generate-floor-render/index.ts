@@ -13,6 +13,7 @@ import {
 } from "../_shared/imageDimensions.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { deductRenderCreditSafe } from "../_shared/renderCreditDeduct.ts";
 import { captureRealCost } from "../_shared/renderCost.ts";
 import { prepareInputImage } from "../_shared/renderImage.ts";
@@ -205,6 +206,10 @@ Deno.serve(async (req) => {
           supabase,
           user.id,
           analysisCompanyId,
+        ) && await renderAIConsentito(
+          supabase,
+          user.id,
+          analysisCompanyId,
         );
         if (!allowed) {
           return new Response(
@@ -325,6 +330,10 @@ Use short values. Do not describe a renovation.`;
 
     // Verify ownership (impersonation-aware, FIX P1.3)
     const allowed = await canAccessCompany(
+      supabase,
+      user.id,
+      session.company_id as string,
+    ) && await renderAIConsentito(
       supabase,
       user.id,
       session.company_id as string,

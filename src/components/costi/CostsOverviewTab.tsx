@@ -344,6 +344,7 @@ export function CostsOverviewTab({
 
   const periodo = (
     <>
+      {data.riepilogoParziale && <p role="status" className="text-sm text-muted-foreground">{tr("Totali parziali. Sono incluse solo le voci di costo che puoi consultare.")}</p>}
       <MonthPicker
         month={month}
         mode={mode}

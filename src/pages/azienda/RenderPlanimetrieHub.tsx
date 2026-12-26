@@ -4,6 +4,7 @@
  * Da una pianta si apre la sua scheda (stanze, 3D, render). Gli ingressi «Disegna»,
  * «Carica PDF o foto» e «Descrivi a parole» stanno in `percorsiPlanimetrie`.
  */
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
 import {
@@ -29,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 
+import { renderAiAuthorization } from "@/lib/authorization/renderAiAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   accessiCollegamenti,
@@ -65,6 +67,10 @@ export default function RenderPlanimetrieHub() {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permessi = usePermissions();
+  const azioni = renderAiAuthorization(permessi);
+  const puoCreare = !permessi.solaLettura && azioni.genera;
+  const puoCollegare = !permessi.solaLettura && azioni.gestisci;
+  const { spenta } = useSezioniSpente();
   const [params, setParams] = useSearchParams();
   const {
     data: piante = [],
@@ -119,6 +125,7 @@ export default function RenderPlanimetrieHub() {
   const azzeraFiltri = () => cambiaFiltri(FILTRI_PIANTE_INIZIALI);
   // Prima volta: una pianta d'esempio già pronta (trilocale con il progetto), da guardare e modificare.
   const apriEsempio = async () => {
+    if (!puoCreare) return;
     if (!effectiveCompany?.id) return;
     setEsempio(true);
     try {
@@ -153,12 +160,12 @@ export default function RenderPlanimetrieHub() {
     <PaginaAzienda titolo={t("Planimetrie")} icona={LayoutPanelTop}
       azioni={<>
         <div className="max-md:hidden"><RenderCreditsWidget /></div>
-        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+        {!spenta("render") && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/render"><ImageIcon />{t("Render AI")}</Link>
-        </Button>
-        {effectiveCompany?.id && !permessi.solaLettura && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
+        </Button>}
+        {effectiveCompany?.id && puoCreare && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
       </>}
-      nuovo={!permessi.solaLettura && (
+      nuovo={puoCreare && (
         <Button asChild size="sm" className={BOTTONE_NUOVO}>
           <Link to={percorsiPlanimetrie.nuova()}><Plus />{t("Nuova planimetria")}</Link>
         </Button>
@@ -235,7 +242,7 @@ export default function RenderPlanimetrieHub() {
                   {t("Crea la prima pianta, poi collegala al cliente e al suo preventivo.")}
                 </p>
               </div>
-              {!permessi.solaLettura && (
+              {puoCreare && (
                 <Button variant="outline" onClick={apriEsempio} disabled={esempio}>
                   {esempio ? t("Preparo l'esempio…") : t("Apri una pianta d'esempio")}
                 </Button>
@@ -271,7 +278,7 @@ export default function RenderPlanimetrieHub() {
                   list={vista === "elenco"}
                   returnTo={returnTo}
                   onAssocia={
-                    permessi.solaLettura ? undefined : () => setDaCollegare(p)
+                    !puoCollegare ? undefined : () => setDaCollegare(p)
                   }
                 />
               ))}
@@ -301,7 +308,7 @@ export default function RenderPlanimetrieHub() {
           </>
         )}
       </section>
-      {daCollegare && (
+      {puoCollegare && daCollegare && (
         <AssociazioniPiantaPanel
           key={daCollegare.id}
           riga={daCollegare}

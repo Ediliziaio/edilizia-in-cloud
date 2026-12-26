@@ -32,6 +32,7 @@ import { ApiUsageChart } from "@/components/api/ApiUsageChart";
 import { ChiavePronta, NuovaChiaveDialog } from "@/components/api/NuovaChiaveDialog";
 import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 /** Nome in italiano di un permesso (`contacts:read` → «Leggi contatti»); se non lo conosciamo resta com'è. */
 const ETICHETTE_PERMESSI = new Map<string, string>(
@@ -109,7 +110,7 @@ export default function SettingsApiKeys() {
   // Il server accetta solo le chiavi create da un amministratore (`mcp_authorize_principal`): chi ha il solo permesso
   // «Integrazioni & Canali» ne otterrebbe una che non risponde mai. Revocare invece può.
   const puoCreare = role === "company_admin" || role === "super_admin";
-  const puoRevocare = puoCreare || permissions.canEditSettingsIntegrations;
+  const puoRevocare = puoCreare || (permissions.canEditSettingsIntegrations && !azioneNegata(permissions, "can_view_settings_integrations.4"));
 
   const activeKeys = apiKeys.filter((k) => k.is_active && !k.revoked_at);
   const revokedKeys = apiKeys.filter((k) => !k.is_active || !!k.revoked_at);

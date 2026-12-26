@@ -33,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useForecastReportsAuthorization } from "@/hooks/useForecastReportsAuthorization";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportToCSV } from "@/lib/csvExport";
@@ -315,14 +316,19 @@ export function ForecastWorkspace({
   refreshing?: boolean;
 }) {
   const tr = useT();
+  const { scenarios: puoVedereScenari, exportMovements } = useForecastReportsAuthorization();
+  const schedeVisibili = TABS.filter(([id]) => id !== "scenari" || puoVedereScenari);
   const data = useMemo(() => conRigheNascoste(letto), [letto]);
   const telefono = useIsMobile(640);
   const schermoStretto = useIsMobile(1024);
   const dentroTesoreria = useLocation().pathname.includes("/tesoreria");
   const [params, setParams] = useSearchParams();
   const f = useMemo(
-    () => readFilters(params, data.companyId),
-    [params, data.companyId],
+    () => {
+      const current = readFilters(params, data.companyId);
+      return current.tab === "scenari" && !puoVedereScenari ? {...current, tab:"panoramica" as const} : current;
+    },
+    [params, data.companyId, puoVedereScenari],
   );
   const setFilter = useCallback(
     (changes: Record<string, string | null>) =>
@@ -579,6 +585,7 @@ export function ForecastWorkspace({
     setFilter({ scheda: "movimenti" });
   };
   const exportPlan = () => {
+    if (!exportMovements) return;
     const rows = forecastExportRows(
       projection,
       partenza,
@@ -898,10 +905,10 @@ export function ForecastWorkspace({
       <RefreshCw className={cn(refreshing && "animate-spin")} />
       <span className="max-sm:sr-only">{refreshing ? tr("Aggiornamento") : tr("Aggiorna")}</span>
     </Button>
-    <Button size="sm" variant="outline" onClick={exportPlan} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}>
+    {exportMovements && (<Button size="sm" variant="outline" onClick={exportPlan} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}>
       <Download />
       {tr("Esporta piano")}
-    </Button>
+    </Button>)}
   </>;
   const scegliScheda = (tab: string) => setFilter({ scheda: tab === "panoramica" ? null : tab });
   const soglia = (
@@ -1284,6 +1291,7 @@ export function ForecastWorkspace({
                   threshold={f.threshold}
                   opening={data.opening.cents}
                 />
+                {puoVedereScenari && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -1291,6 +1299,7 @@ export function ForecastWorkspace({
                 >
                   {tr("Confronta scenari")}
                 </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -1503,7 +1512,7 @@ export function ForecastWorkspace({
           </div>
         </TabsContent>
 
-        <TabsContent value="scenari" className="mt-0 space-y-3">
+        {puoVedereScenari && <TabsContent value="scenari" className="mt-0 space-y-3">
           <section
             className={cn(section, "overflow-hidden")}
             aria-label={tr("Confronto scenari di cassa")}
@@ -1666,7 +1675,7 @@ export function ForecastWorkspace({
               )}
             </p>
           </section>
-        </TabsContent>
+        </TabsContent>}
 
         {/* ── Settimane ── */}
         <TabsContent value="settimane" className="mt-0 space-y-3">
@@ -1835,6 +1844,7 @@ export function ForecastWorkspace({
             )}
           </div>}
           <MovementList
+            exportMovements={exportMovements}
             key={`${view}:${period?.start ?? ""}`}
             viste={
             <UniformSelect
@@ -1927,6 +1937,7 @@ export function ForecastWorkspace({
         {/* ── Incassato ── */}
         <TabsContent value="incassato" className="mt-0 space-y-3">
           <MovementList
+            exportMovements={exportMovements}
             rows={incassatoRecente(data)}
             today={data.today}
             collected
@@ -2047,7 +2058,7 @@ export function ForecastWorkspace({
       <Tabs value={f.tab} onValueChange={scegliScheda} className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <TabsList className="h-auto max-w-full justify-start overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {TABS.map(([value, label]) => <TabsTrigger key={value} value={value} className="text-xs">{tr(label)}</TabsTrigger>)}
+            {schedeVisibili.map(([value, label]) => <TabsTrigger key={value} value={value} className="text-xs">{tr(label)}</TabsTrigger>)}
           </TabsList>
           <ComandiPagina azioni={comandi} />
         </div>
@@ -2062,7 +2073,7 @@ export function ForecastWorkspace({
         icona={TrendingUp}
         schede={{
           label: tr("Previsionale di cassa"),
-          voci: TABS.map(([id, label, icon]) => ({ id, label: tr(label), icon })),
+          voci: schedeVisibili.map(([id, label, icon]) => ({ id, label: tr(label), icon })),
           scelta: f.tab,
           onCambia: scegliScheda,
           fitta: true,
@@ -2111,6 +2122,7 @@ function NumeriIncassato({
 
 type SortKey = "data-asc" | "data-desc" | "importo-desc" | "importo-asc";
 function MovementList({
+  exportMovements,
   rows,
   today,
   collected = false,
@@ -2119,6 +2131,7 @@ function MovementList({
   emptyHint,
   viste,
 }: {
+  exportMovements: boolean;
   /** Quale elenco guardare: prima degli altri filtri della tabella. */
   viste?: ReactNode;
   rows: ForecastMovement[];
@@ -2211,7 +2224,7 @@ function MovementList({
                 ? "Stima"
                 : "Programmato";
   const exportView = () =>
-    exportToCSV(
+    exportMovements && exportToCSV(
       filtered.map((m) => ({
         data: m.date ?? "",
         descrizione: m.description,
@@ -2311,7 +2324,7 @@ function MovementList({
             <option value="importo-desc">{t("Importo: dal più alto")}</option>
             <option value="importo-asc">{t("Importo: dal più basso")}</option>
           </UniformSelect>
-          <Button
+          {exportMovements && (<Button
             variant="outline"
             size="sm"
             onClick={exportView}
@@ -2321,7 +2334,7 @@ function MovementList({
           >
             <Download aria-hidden />
             {t("Esporta vista")}
-          </Button>
+          </Button>)}
         </div>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2 text-xs text-muted-foreground">

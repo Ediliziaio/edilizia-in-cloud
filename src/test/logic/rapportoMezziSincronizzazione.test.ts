@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
+import { inheritedWorkReportReceipt } from "../helpers/workReportTransport";
 
 const { leggi, inserisci, salvaMezzi } = vi.hoisted(() => ({
   leggi: vi.fn(), inserisci: vi.fn(), salvaMezzi: vi.fn(),
@@ -13,7 +14,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       },
       insert: inserisci,
     }),
-    rpc: salvaMezzi,
+    rpc:(name:string,args:Record<string,unknown>)=>name==='authorization_work_report_preflight'?Promise.resolve(inheritedWorkReportReceipt('operaio',args)):salvaMezzi(name,args),
   },
 }));
 vi.mock("@/lib/campo/rapportinoAssignment", () => ({ hasRapportinoAssignment: async () => true }));

@@ -1,4 +1,6 @@
-import { useState, useMemo } from "react";
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
+import { marketingEmailRpcName } from "@/lib/email-ai/marketingAuthorization";
+import { useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +16,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function EmailStatsTab() {
   const tr = useT();
+  const access = useMarketingEmailAccess();
   const { effectiveCompany: company } = useAuth();
   const [campaignFilter, setCampaignFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -32,9 +35,17 @@ export function EmailStatsTab() {
 
   // Campaign list for filter dropdown
   const { data: campaigns = [], isError: err0, isLoading: loading0, refetch: retry0 } = useQuery({
-    queryKey: ["email-campaigns", company?.id],
-    enabled: !!company?.id,
+    queryKey: ["email-campaigns", company?.id, access.key],
+    enabled: !!company?.id && access.results,
     queryFn: async () => {
+      if (access.positiveResults) {
+        const { data, error } = await supabase.rpc(
+          "authorization_marketing_campaign_results" as never,
+          { _company: company!.id } as never,
+        );
+        if (error) throw error;
+        return (data ?? []) as Array<{ id: string; name: string }>;
+      }
       const { data, error } = await supabase
         .from("email_campaigns")
         .select("id, name")
@@ -49,10 +60,14 @@ export function EmailStatsTab() {
 
   // 1) Summary stats via RPC
   const { data: statsRaw, isError: err1, isLoading: loading1, refetch: retry1 } = useQuery({
-    queryKey: ["email-stats-summary", rpcParams],
-    enabled: !!company?.id,
+    queryKey: ["email-stats-summary", rpcParams, access.key],
+    enabled: !!company?.id && access.results,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_email_stats_summary", rpcParams as any);
+      const { data, error } = await supabase.rpc(
+        marketingEmailRpcName(
+          access.positiveResults,
+          "get_email_stats_summary",
+        ), rpcParams as any);
       if (error) throw error;
       return data?.[0] ?? null;
     },
@@ -74,10 +89,14 @@ export function EmailStatsTab() {
 
   // 2) Per-campaign stats via RPC
   const { data: campaignPerf = [], isError: err2, isLoading: loading2, refetch: retry2 } = useQuery({
-    queryKey: ["email-stats-by-campaign", rpcParams],
-    enabled: !!company?.id,
+    queryKey: ["email-stats-by-campaign", rpcParams, access.key],
+    enabled: !!company?.id && access.results,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_email_stats_by_campaign", rpcParams as any);
+      const { data, error } = await supabase.rpc(
+        marketingEmailRpcName(
+          access.positiveResults,
+          "get_email_stats_by_campaign",
+        ), rpcParams as any);
       if (error) throw error;
       return (data || []).map((r: any) => ({
         id: r.campaign_id,
@@ -93,10 +112,14 @@ export function EmailStatsTab() {
 
   // 3) Daily stats by type via RPC
   const { data: dailyRaw = [], isError: err3, isLoading: loading3, refetch: retry3 } = useQuery({
-    queryKey: ["email-stats-by-date", rpcParams],
-    enabled: !!company?.id,
+    queryKey: ["email-stats-by-date", rpcParams, access.key],
+    enabled: !!company?.id && access.results,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_email_stats_by_date", rpcParams as any);
+      const { data, error } = await supabase.rpc(
+        marketingEmailRpcName(
+          access.positiveResults,
+          "get_email_stats_by_date",
+        ), rpcParams as any);
       if (error) throw error;
       return data || [];
     },
@@ -106,7 +129,9 @@ export function EmailStatsTab() {
 
   // Build chart datasets from daily aggregated data
   const chartDatasets = useMemo(() => {
-    if (dailyRaw.length === 0) return { open_rate: [], click_rate: [], delivery_rate: [] };
+    if (dailyRaw.length === 0) {
+      return { open_rate: [], click_rate: [], delivery_rate: [] };
+    }
 
     // Group by date_label, aggregate types
     const byDate = new Map<string, {
@@ -171,6 +196,9 @@ export function EmailStatsTab() {
     return { open_rate, click_rate, delivery_rate };
   }, [dailyRaw]);
 
+  if (access.loading) return <p>{tr("Caricamento...")}</p>;
+  if (!access.results) return <p>{tr("Accesso negato")}</p>;
+
   return (
     // Telefono: campagna e periodo (7/30/90/tutto), i quattro numeri, la classifica
     // a righe. Crea campagna, date libere, funnel, salute e grafico al computer.
@@ -200,7 +228,11 @@ export function EmailStatsTab() {
                 setDateFrom(localDay(start));
                 setDateTo(localDay(new Date()));
               }}
-              className={`tap-compact rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:flex-1 max-md:py-1.5 max-md:text-[13px] ${datePreset === days ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]" : "text-muted-foreground hover:bg-muted/50"}`}>
+              className={`tap-compact rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:flex-1 max-md:py-1.5 max-md:text-[13px] ${
+                datePreset === days
+                  ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]"
+                  : "text-muted-foreground hover:bg-muted/50"
+              }`}>
               {lbl}
             </button>
           ))}

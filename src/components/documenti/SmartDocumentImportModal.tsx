@@ -44,6 +44,8 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { AIProcessingStage } from "@/components/computo/AIProcessingStage";
 import {
   SMART_ACCEPTED_EXT,
@@ -294,6 +296,7 @@ function SmartDocumentImportSession({
   const preflightAttivo = useRef(false);
   const navigate = useNavigate();
   const { effectiveCompany, user } = useAuth();
+  const permessi = usePermissions();
   const companyId = effectiveCompany?.id;
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -667,6 +670,11 @@ function SmartDocumentImportSession({
   ): Promise<string | null> => {
     // Il secondo clic di un doppio clic può arrivare prima che il pulsante sia spento.
     if (!companyId || !user || !fileInfo || collegamentoInCorso.current) return null;
+    // «Caricare documento» (trasversale.6.3) negato: il database lo ferma comunque.
+    if (azioneNegata(permessi, "trasversale.6.3")) {
+      toast.error(t("Collegare documenti non ti è consentito."));
+      return null;
+    }
     collegamentoInCorso.current = true;
     setSalvandoCollegamento(true);
     try {

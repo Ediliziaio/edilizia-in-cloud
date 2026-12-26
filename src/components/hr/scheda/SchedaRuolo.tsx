@@ -3,7 +3,7 @@
  * cambiare anche in Anagrafica, con due menu diversi e due salvataggi diversi.
  */
 import type { UseFormReturn } from "react-hook-form";
-import type { HrMansione, HrProfilo, HrSede } from "@/types/hr";
+import type { HrMansione, HrProfilo } from "@/types/hr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -14,8 +14,8 @@ import { Campo, GrigliaCampi, SezioneScheda } from "./CampiScheda";
 const stesso = (a?: string | null, b?: string | null) =>
   (a ?? "").trim().toLocaleLowerCase("it") === (b ?? "").trim().toLocaleLowerCase("it");
 
-export function SchedaRuolo({ form, profiloId, allProfili, esclusi, sedi, mansioni, catalogoInErrore, ricaricaCatalogo, extra }: {
-  form: UseFormReturn<Partial<HrProfilo>>; profiloId?: string; allProfili: HrProfilo[]; esclusi: Set<string>; sedi: HrSede[];
+export function SchedaRuolo({ form, profiloId, allProfili, esclusi, sedi, puoAssegnare, mansioni, catalogoInErrore, ricaricaCatalogo, extra }: {
+  form: UseFormReturn<Partial<HrProfilo>>; profiloId?: string; allProfili: HrProfilo[]; esclusi: Set<string>; sedi: {id:string;nome:string;attiva:boolean|null}[]; puoAssegnare: boolean;
   mansioni: HrMansione[]; catalogoInErrore: boolean; ricaricaCatalogo: () => void; extra: string;
 }) {
   const t = useT();
@@ -70,7 +70,7 @@ export function SchedaRuolo({ form, profiloId, allProfili, esclusi, sedi, mansio
           </UniformSelect>
         </Campo>
         <Campo id="hr-sede" etichetta={t("Sede")} className={extra}>
-          <UniformSelect className="w-full" {...register("sede_id")}>
+          <UniformSelect className="w-full" disabled={!puoAssegnare} {...register("sede_id")}>
             <option value="">{t("Nessuna sede")}</option>
             {sedi.map((s) => <option key={s.id} value={s.id}>{s.nome}{!s.attiva ? ` ${t("(inattiva)")}` : ""}</option>)}
           </UniformSelect>

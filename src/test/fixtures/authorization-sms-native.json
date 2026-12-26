@@ -1,0 +1,1544 @@
+{
+  "columns": [
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_campaigns",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_campaigns",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "nome",
+      "type": "text",
+      "table": "sms_campaigns",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "messaggio",
+      "type": "text",
+      "table": "sms_campaigns",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "mittente",
+      "type": "text",
+      "table": "sms_campaigns",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "stato",
+      "type": "text",
+      "table": "sms_campaigns",
+      "default": "'bozza'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "tipo",
+      "type": "text",
+      "table": "sms_campaigns",
+      "default": "'immediata'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "programmata_per",
+      "type": "timestamp with time zone",
+      "table": "sms_campaigns",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "int4",
+      "name": "totale_destinatari",
+      "type": "integer",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "inviati",
+      "type": "integer",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "consegnati",
+      "type": "integer",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "errori",
+      "type": "integer",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo_totale",
+      "type": "numeric",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "_text",
+      "name": "filtro_tags",
+      "type": "ARRAY",
+      "table": "sms_campaigns",
+      "default": "'{}'::text[]",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_campaigns",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sms_campaigns",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "int4",
+      "name": "parti_sms",
+      "type": "integer",
+      "table": "sms_campaigns",
+      "default": "1",
+      "nullable": "NO"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo_per_sms_snapshot",
+      "type": "numeric",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo_totale_cliente",
+      "type": "numeric",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo_totale_wholesale",
+      "type": "numeric",
+      "table": "sms_campaigns",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "telnyx_account_id",
+      "type": "uuid",
+      "table": "sms_campaigns",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_contacts",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "nome",
+      "type": "text",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "cognome",
+      "type": "text",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "telefono",
+      "type": "text",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "telefono_verified",
+      "type": "boolean",
+      "table": "sms_contacts",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "consenso_marketing",
+      "type": "boolean",
+      "table": "sms_contacts",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "consenso_data",
+      "type": "timestamp with time zone",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "opt_out",
+      "type": "boolean",
+      "table": "sms_contacts",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "opt_out_data",
+      "type": "timestamp with time zone",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "_text",
+      "name": "tags",
+      "type": "ARRAY",
+      "table": "sms_contacts",
+      "default": "'{}'::text[]",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "note",
+      "type": "text",
+      "table": "sms_contacts",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_contacts",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sms_contacts",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_log",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "campagna_id",
+      "type": "uuid",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "contatto_id",
+      "type": "uuid",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "telefono",
+      "type": "text",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "messaggio",
+      "type": "text",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "stato",
+      "type": "text",
+      "table": "sms_log",
+      "default": "'pending'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "provider_message_id",
+      "type": "text",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "provider_response",
+      "type": "jsonb",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo",
+      "type": "numeric",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "errore_dettaglio",
+      "type": "text",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "inviato_at",
+      "type": "timestamp with time zone",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "consegnato_at",
+      "type": "timestamp with time zone",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_log",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "telnyx_message_id",
+      "type": "text",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "telnyx_response",
+      "type": "jsonb",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo_cliente",
+      "type": "numeric",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "costo_wholesale",
+      "type": "numeric",
+      "table": "sms_log",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "contact_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "direction",
+      "type": "text",
+      "table": "sms_logs",
+      "default": "'outbound'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "from_number",
+      "type": "text",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "to_number",
+      "type": "text",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "body",
+      "type": "text",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sms_logs",
+      "default": "'queued'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "telnyx_message_id",
+      "type": "text",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "cost_eur",
+      "type": "numeric",
+      "table": "sms_logs",
+      "default": "0",
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "automation_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "error_detail",
+      "type": "text",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_logs",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sms_logs",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "sms_logs",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_source_queue_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_reply_to_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_actor_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_manual_opportunity_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_manual_calendar_id",
+      "type": "uuid",
+      "table": "sms_logs",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "direction",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "status",
+      "type": "text",
+      "table": "sms_messages",
+      "default": "'queued'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "to_number",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "from_number",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "body",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "telnyx_id",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "trigger_type",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "trigger_ref",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "trigger_entity",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "error_message",
+      "type": "text",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "sent_at",
+      "type": "timestamp with time zone",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "delivered_at",
+      "type": "timestamp with time zone",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "received_at",
+      "type": "timestamp with time zone",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "created_by",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_messages",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sms_messages",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_pipeline_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_calendar_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_opportunity_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "commercial_unresolved",
+      "type": "boolean",
+      "table": "sms_messages",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_source_queue_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_reply_to_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_actor_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_manual_opportunity_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "commercial_manual_calendar_id",
+      "type": "uuid",
+      "table": "sms_messages",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_provider_config",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_provider_config",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "mittente_display",
+      "type": "text",
+      "table": "sms_provider_config",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "notifica_soglia_email",
+      "type": "boolean",
+      "table": "sms_provider_config",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "notifica_soglia_inapp",
+      "type": "boolean",
+      "table": "sms_provider_config",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "onboarding_completato",
+      "type": "boolean",
+      "table": "sms_provider_config",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_provider_config",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sms_provider_config",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "sms_templates",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "sms_templates",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "nome",
+      "type": "text",
+      "table": "sms_templates",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "categoria",
+      "type": "text",
+      "table": "sms_templates",
+      "default": "'generico'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "messaggio",
+      "type": "text",
+      "table": "sms_templates",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "_text",
+      "name": "variabili",
+      "type": "ARRAY",
+      "table": "sms_templates",
+      "default": "'{}'::text[]",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "attivo",
+      "type": "boolean",
+      "table": "sms_templates",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "sms_templates",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "sms_templates",
+      "default": "now()",
+      "nullable": "NO"
+    }
+  ],
+  "policies": [
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_campaigns",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_definition_delete",
+      "qual": "private.commercial_resource_fence(company_id, 'campaign'::text, id, 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_campaigns",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_definition_read",
+      "qual": "private.commercial_resource_fence(company_id, 'campaign'::text, id, 'view'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_campaigns",
+      "command": "SELECT",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_definition_update",
+      "qual": "(private.commercial_resource_fence(company_id, 'campaign'::text, id, 'edit'::text) AND private.commercial_resource_fence(company_id, 'campaign'::text, id, 'edit'::text))",
+      "check": "(private.commercial_resource_fence(company_id, 'campaign'::text, id, 'edit'::text) AND private.commercial_resource_fence(company_id, 'campaign'::text, id, 'edit'::text))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_campaigns",
+      "command": "UPDATE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "sms_campaigns_delete",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_campaigns",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_campaigns_insert",
+      "qual": null,
+      "check": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_campaigns",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_campaigns_select",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_campaigns",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_campaigns_superadmin",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_campaigns",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_campaigns_update",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_campaigns",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_contacts",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "sms_contacts_delete",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_contacts",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_contacts_insert",
+      "qual": null,
+      "check": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_contacts",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_contacts_select",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_contacts",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_contacts_superadmin",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_contacts",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_contacts_update",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_contacts",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_log",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "permessi_area",
+      "qual": "(( SELECT utente_super_admin() AS utente_super_admin) OR (company_id = ANY (( SELECT aziende_area('{can_view_sms_marketing,can_view_billing,can_view_marketing}'::text[]) AS aziende_area)::uuid[])))",
+      "check": "(( SELECT utente_super_admin() AS utente_super_admin) OR (company_id = ANY (( SELECT aziende_area('{can_view_sms_marketing,can_view_billing,can_view_marketing}'::text[]) AS aziende_area)::uuid[])))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_log",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "permessi_solo_ufficio",
+      "qual": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "check": "(NOT ( SELECT e_solo_campo() AS e_solo_campo))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_log",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "sms_log_insert",
+      "qual": null,
+      "check": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_log",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_log_select",
+      "qual": "((company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now()))))) AND (NOT utente_e_cliente_esterno()))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_log",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_log_superadmin",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_log",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Company users can view their sms_logs",
+      "qual": "((company_id IN ( SELECT p.company_id\n   FROM profiles p\n  WHERE (p.id = ( SELECT auth.uid() AS uid)))) OR has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_logs",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Super admins full access sms_logs",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_logs",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_logs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_delete",
+      "qual": "commercial_row_access(company_id, to_jsonb(sms_logs.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_logs",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_child_scope",
+      "qual": "commercial_row_access(company_id, to_jsonb(sms_logs.*))",
+      "check": "commercial_row_access(company_id, to_jsonb(sms_logs.*))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_logs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_message_causal_read",
+      "qual": "private.commercial_message_self_allowed(company_id, to_jsonb(sms_logs.*), 'view'::text)",
+      "check": "private.commercial_message_self_allowed(company_id, to_jsonb(sms_logs.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_logs",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_message_causal_read",
+      "qual": "private.commercial_message_self_allowed(company_id, to_jsonb(sms_messages.*), 'view'::text)",
+      "check": "private.commercial_message_self_allowed(company_id, to_jsonb(sms_messages.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_messages",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "sms_messages_company",
+      "qual": "(company_id = get_my_company_id())",
+      "check": "(company_id = get_my_company_id())",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_messages",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_provider_config",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "sms_provider_config_insert",
+      "qual": null,
+      "check": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_provider_config",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_provider_config_select",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_provider_config",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_provider_config_superadmin",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_provider_config",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_provider_config_update",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_provider_config",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "sms_templates",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "sms_templates_delete",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_templates",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_templates_insert",
+      "qual": null,
+      "check": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_templates",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_templates_select",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_templates",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_templates_superadmin",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "roles": [
+        "public"
+      ],
+      "table": "sms_templates",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "sms_templates_update",
+      "qual": "(company_id IN ( SELECT profiles.company_id\n   FROM profiles\n  WHERE (profiles.id = ( SELECT auth.uid() AS uid))\nUNION\n SELECT multi_company_access.company_id\n   FROM multi_company_access\n  WHERE ((multi_company_access.user_id = ( SELECT auth.uid() AS uid)) AND (multi_company_access.status = 'active'::text) AND ((multi_company_access.expires_at IS NULL) OR (multi_company_access.expires_at > now())))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "sms_templates",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "trg_sms_campaigns_updated_at",
+      "table": "sms_campaigns",
+      "function": "update_sms_updated_at",
+      "body_hash": "da5ac28a58c8b4bb30209bf0d3d7082c",
+      "definition": "CREATE TRIGGER trg_sms_campaigns_updated_at BEFORE UPDATE ON public.sms_campaigns FOR EACH ROW EXECUTE FUNCTION update_sms_updated_at()"
+    },
+    {
+      "name": "trg_sms_contacts_updated_at",
+      "table": "sms_contacts",
+      "function": "update_sms_updated_at",
+      "body_hash": "da5ac28a58c8b4bb30209bf0d3d7082c",
+      "definition": "CREATE TRIGGER trg_sms_contacts_updated_at BEFORE UPDATE ON public.sms_contacts FOR EACH ROW EXECUTE FUNCTION update_sms_updated_at()"
+    },
+    {
+      "name": "a00_commercial_manual_source",
+      "table": "sms_logs",
+      "function": "commercial_manual_message_source",
+      "body_hash": "06874b70b636b80f301523f00c23733e",
+      "definition": "CREATE TRIGGER a00_commercial_manual_source BEFORE INSERT OR UPDATE ON public.sms_logs FOR EACH ROW EXECUTE FUNCTION private.commercial_manual_message_source()"
+    },
+    {
+      "name": "a00_commercial_message_source",
+      "table": "sms_logs",
+      "function": "commercial_message_causal_guard",
+      "body_hash": "8f19e91be239702916ce2e0aced78491",
+      "definition": "CREATE TRIGGER a00_commercial_message_source BEFORE INSERT OR UPDATE ON public.sms_logs FOR EACH ROW EXECUTE FUNCTION private.commercial_message_causal_guard()"
+    },
+    {
+      "name": "a_commercial_scope_guard",
+      "table": "sms_logs",
+      "function": "commercial_scope_guard",
+      "body_hash": "918c5409374176d8e2e1c8fbf9e12052",
+      "definition": "CREATE TRIGGER a_commercial_scope_guard BEFORE INSERT OR UPDATE ON public.sms_logs FOR EACH ROW EXECUTE FUNCTION private.commercial_scope_guard()"
+    },
+    {
+      "name": "a00_commercial_manual_source",
+      "table": "sms_messages",
+      "function": "commercial_manual_message_source",
+      "body_hash": "06874b70b636b80f301523f00c23733e",
+      "definition": "CREATE TRIGGER a00_commercial_manual_source BEFORE INSERT OR UPDATE ON public.sms_messages FOR EACH ROW EXECUTE FUNCTION private.commercial_manual_message_source()"
+    },
+    {
+      "name": "a00_commercial_message_source",
+      "table": "sms_messages",
+      "function": "commercial_message_causal_guard",
+      "body_hash": "8f19e91be239702916ce2e0aced78491",
+      "definition": "CREATE TRIGGER a00_commercial_message_source BEFORE INSERT OR UPDATE ON public.sms_messages FOR EACH ROW EXECUTE FUNCTION private.commercial_message_causal_guard()"
+    },
+    {
+      "name": "trg_sms_messages_updated_at",
+      "table": "sms_messages",
+      "function": "update_sms_updated_at",
+      "body_hash": "da5ac28a58c8b4bb30209bf0d3d7082c",
+      "definition": "CREATE TRIGGER trg_sms_messages_updated_at BEFORE UPDATE ON public.sms_messages FOR EACH ROW EXECUTE FUNCTION update_sms_updated_at()"
+    },
+    {
+      "name": "trg_sms_templates_updated_at",
+      "table": "sms_templates",
+      "function": "update_sms_updated_at",
+      "body_hash": "da5ac28a58c8b4bb30209bf0d3d7082c",
+      "definition": "CREATE TRIGGER trg_sms_templates_updated_at BEFORE UPDATE ON public.sms_templates FOR EACH ROW EXECUTE FUNCTION update_sms_updated_at()"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "sms_campaigns_messaggio_check",
+      "table": "sms_campaigns",
+      "definition": "CHECK (((char_length(messaggio) >= 1) AND (char_length(messaggio) <= 1530)))"
+    },
+    {
+      "name": "sms_campaigns_mittente_check",
+      "table": "sms_campaigns",
+      "definition": "CHECK (((char_length(mittente) >= 1) AND (char_length(mittente) <= 11) AND (mittente ~ '^[A-Za-z0-9]+$'::text)))"
+    },
+    {
+      "name": "sms_campaigns_parti_sms_check",
+      "table": "sms_campaigns",
+      "definition": "CHECK (((parti_sms >= 1) AND (parti_sms <= 10)))"
+    },
+    {
+      "name": "sms_campaigns_stato_check",
+      "table": "sms_campaigns",
+      "definition": "CHECK ((stato = ANY (ARRAY['bozza'::text, 'pianificata'::text, 'in_corso'::text, 'completata'::text, 'annullata'::text])))"
+    },
+    {
+      "name": "sms_campaigns_tipo_check",
+      "table": "sms_campaigns",
+      "definition": "CHECK ((tipo = ANY (ARRAY['immediata'::text, 'pianificata'::text, 'ricorrente'::text])))"
+    },
+    {
+      "name": "sms_log_stato_check",
+      "table": "sms_log",
+      "definition": "CHECK ((stato = ANY (ARRAY['pending'::text, 'inviato'::text, 'consegnato'::text, 'fallito'::text, 'opt_out'::text])))"
+    },
+    {
+      "name": "sms_messages_direction_check",
+      "table": "sms_messages",
+      "definition": "CHECK ((direction = ANY (ARRAY['outbound'::text, 'inbound'::text])))"
+    },
+    {
+      "name": "sms_messages_status_check",
+      "table": "sms_messages",
+      "definition": "CHECK ((status = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'delivered'::text, 'failed'::text, 'received'::text])))"
+    },
+    {
+      "name": "sms_messages_trigger_entity_check",
+      "table": "sms_messages",
+      "definition": "CHECK ((trigger_entity = ANY (ARRAY['preventivo'::text, 'cantiere'::text, 'fattura'::text, 'intervento'::text, 'documento'::text])))"
+    },
+    {
+      "name": "sms_messages_trigger_type_check",
+      "table": "sms_messages",
+      "definition": "CHECK ((trigger_type = ANY (ARRAY['manual'::text, 'automation'::text, 'api'::text])))"
+    },
+    {
+      "name": "sms_templates_categoria_check",
+      "table": "sms_templates",
+      "definition": "CHECK ((categoria = ANY (ARRAY['generico'::text, 'promozionale'::text, 'transazionale'::text, 'reminder'::text, 'preventivo'::text])))"
+    },
+    {
+      "name": "sms_templates_messaggio_check",
+      "table": "sms_templates",
+      "definition": "CHECK (((char_length(messaggio) >= 1) AND (char_length(messaggio) <= 1530)))"
+    }
+  ]
+}

@@ -19,6 +19,7 @@
  */
 import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { MaterialiDaRegolarizzare } from "@/components/orders/materiali/MaterialiDaRegolarizzare";
+import { useBomAuthorization } from "@/hooks/useBomAuthorization";
 import { MaterialiDaConfermare, useMaterialiProposti } from "./MaterialiDaConfermare";
 import { RevisioneTecnico } from "./RevisioneTecnico";
 import { revisioneTecnico } from "@/lib/distinta/revisioneTecnico";
@@ -400,7 +401,7 @@ function GruppoPosizioni({ voce, canViewCosts, riga, colonne }: {
 const ColonneMateriali = createContext<ReturnType<typeof useTabellaAScelta<MaterialeFase>> | null>(null);
 
 function RigaMateriale({
-  m, selezionato, onSeleziona, modificabile, tecnico, nomeFornitore, onQuantita, canViewCosts, proposto, azioni, oda, onCambiaStato, etichettaFase, posa, verifica, titolo, arrivo, inRitardo = false, inSelezione = false,
+  m, selezionato, onSeleziona, modificabile, tecnico, nomeFornitore, onQuantita, onSpecifiche, canViewCosts, proposto, azioni, oda, onCambiaStato, etichettaFase, posa, verifica, titolo, arrivo, inRitardo = false, inSelezione = false,
 }: {
   /** «Arrivato?»: apre l'arrivo dell'ordine, accanto allo stato. */
   arrivo?: ReactNode;
@@ -426,6 +427,7 @@ function RigaMateriale({
   tecnico: boolean;
   nomeFornitore: string | null;
   onQuantita: (q: number) => void;
+  onSpecifiche?: (value:string) => void;
   canViewCosts: boolean;
   proposto: PrezzoProposto | undefined;
   azioni: ReactNode;
@@ -470,7 +472,10 @@ function RigaMateriale({
             ? <span className="truncate text-foreground/80 sm:max-w-[12rem]">{nomeFornitore}</span>
             : info.stato === "da_ordinare" ? <span>{t("Fornitore da scegliere")}</span> : null);
   const dettagli = <>
-          {m.specifiche && <span className="min-w-0 truncate !shrink">{m.specifiche}</span>}
+          {onSpecifiche && modificabile
+            ? <Input aria-label={t("Specifiche di {nome}", { nome: m.name })} className="h-7 min-w-32 max-w-sm text-xs" key={m.specifiche ?? ""} defaultValue={m.specifiche ?? ""}
+                onBlur={(e) => { if (e.currentTarget.value !== (m.specifiche ?? "")) onSpecifiche(e.currentTarget.value); }} />
+            : m.specifiche && <span className="min-w-0 truncate !shrink">{m.specifiche}</span>}
           {descrizione && (
             <Suggerimento testo={descrizione} lato="bottom"><span tabIndex={0} className="min-w-0 truncate !shrink">{descrizione}</span></Suggerimento>
           )}
@@ -598,6 +603,7 @@ interface SezioneProps {
   onOrdina: () => void;
   strumenti?: ReactNode;
   onQuantita: (m: MaterialeFase, q: number, tecnico: boolean) => void;
+  onSpecifiche?: (m:MaterialeFase,value:string) => void;
   aperta: boolean;
   onApri: () => void;
   /** La fase scelta nella colonna: la testata c'è sempre, il nome non si ripete sulla riga. */
@@ -614,7 +620,7 @@ interface SezioneProps {
 }
 
 function SezioneFase({
-  fase, righe, colonne, permessi, canViewCosts, selezione, setSelezione, nomeFornitore, onAzione, onOrdina, onQuantita, aperta, onApri, scelta = false, proposte,
+  fase, righe, colonne, permessi, canViewCosts, selezione, setSelezione, nomeFornitore, onAzione, onOrdina, onQuantita, onSpecifiche, aperta, onApri, scelta = false, proposte,
   onAggiungi, azioniRiga, allegatoOdaDi, cambiaStatoDi, posaDi, verificaDi, arrivoDi, inRitardo, strumenti,
 }: SezioneProps) {
   const t = useT();
@@ -633,7 +639,9 @@ function SezioneFase({
   });
   const pillola = pillolaValidazione(fase.validazione);
   const modificabile = puoModificareMateriali(stato, permessi);
-  const tecnico = stato === "da_validare" && permessi.canValidateBom && !permessi.canEditOrders;
+  const tecnico = permessi.materialActions
+    ? permessi.materialActions.correct(stato)&&(!permessi.canEditOrders||(stato==='da_validare'&&!permessi.canValidateBom))
+    : stato === "da_validare" && permessi.canValidateBom && !permessi.canEditOrders;
   const ids = righe.map((m) => m.id);
   const tutti = ids.length > 0 && ids.every((id) => selezione.has(id));
   const nota = pillola === "rimandata" ? fase.validazione?.note_validazione : null;
@@ -659,6 +667,7 @@ function SezioneFase({
       tecnico={tecnico}
       nomeFornitore={nomeFornitore(m.fornitore_id ?? m.supplier_id)}
       onQuantita={(q) => onQuantita(m, q, tecnico)}
+      onSpecifiche={onSpecifiche?value=>onSpecifiche(m,value):undefined}
       canViewCosts={canViewCosts}
       proposto={proposte.get(m.id)}
       azioni={azioniRiga(m)}
@@ -797,9 +806,11 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const t = useT();
   const qc = useQueryClient();
   const perm = usePermissions();
+  const authorization=useBomAuthorization();
   const [uscitaMerce, setUscitaMerce] = useState(false);
   const permessi: PermessiMateriali = {
     canEditOrders: !!perm.canEditOrders, canValidateBom: !!perm.canValidateBom, canManagePurchasing: !!perm.canManagePurchasing,
+    ...(authorization.hasOverride?{materialActions:authorization}:{}),
   };
   const canViewCosts = !!perm.canViewCosts;
   const { fasi, isLoading, isError: erroreLettura, data: datiMateriali, refetch } = useMaterialiPerFase(orderId);
@@ -821,7 +832,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const [filtroStato, setFiltroStato] = useState<StatoMateriale | "in_ritardo" | null>(null);
   const [soloDaCompletare, setSoloDaCompletare] = useState(false);
   const [dettaglioUnita, setDettaglioUnita] = useState(false);
-  const [rimando, setRimando] = useState<{ phaseId: string; nome: string } | null>(null);
+  const [rimando, setRimando] = useState<{ phaseId: string; nome: string;version?:string|null } | null>(null);
   const [nota, setNota] = useState("");
   const [offerta, setOfferta] = useState(false);
   const [modificaBulk, setModificaBulk] = useState(false);
@@ -886,6 +897,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const faseDi = (m: MaterialeFase) => fasi.find((f) => f.materiali.includes(m));
   const sceltiAcquistabili = sceltiMateriali.filter((m) => acquistabile(faseDi(m)?.validazione?.stato ?? null) && verificaDelMateriale(m)?.stato !== "da_verificare");
   const sceltiModificabili = sceltiMateriali.filter(m => puoModificareMateriali(faseDi(m)?.validazione?.stato ?? null, permessi)
+    && puoModificareMateriali(faseDi(m)?.validazione?.stato??null,{...permessi,materialActions:undefined})
     && infoStato(m).stato === "da_ordinare" && !infoStato(m).ordini.length && !m.stock_item_id && !m.supplier_rfq_item_id);
   const sceltiDaCompletare = sceltiMateriali.filter(m => verificaDelMateriale(m)?.stato === "da_verificare");
   const sceltiDaValidare = sceltiMateriali.filter(m => !acquistabile(faseDi(m)?.validazione?.stato ?? null));
@@ -1011,7 +1023,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
     );
   };
 
-  if (isLoading) return <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">{t("Carico gli articoli…")}</p>;
+  if (authorization.loading || isLoading) return <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">{t("Carico gli articoli…")}</p>;
+  if (!authorization.read) return <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">{t("Non hai il permesso di consultare i materiali di questa commessa.")}</p>;
   if (isError) {
     return (
       <p role="alert" className="rounded-lg border border-orange-200 bg-card p-4 text-sm">
@@ -1086,6 +1099,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   return (
     <TooltipProvider delayDuration={250}>
       <div className="space-y-2" id="materiali-per-fase">
+        {authorization.hasOverride && (authorization.explicit("correct") || authorization.explicit("validate")) && !permessi.canEditOrders && !permessi.canValidateBom && <p className="text-xs text-muted-foreground">{t("Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.")}</p>}
         <VariazioniVariante orderId={orderId} puoDecidere={permessi.canValidateBom} />
         {(consumi.isError || consumi.data?.erroreSaldi) && <p role="status">{t("Saldi del cantiere non disponibili. Riprova prima di registrare un rientro.")}</p>}
         {permessi.canEditOrders && <MaterialiDaConfermare orderId={orderId} fasi={fasi.map((f) => ({ id: f.id, nome: f.nome }))}
@@ -1231,11 +1245,11 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
           </div>
         )}
 
-        {permessi.canValidateBom && (
+        {authorization.validate && (
           <RevisioneTecnico
             revisione={revisioneTecnico(fasi.map((f) => ({ ...f, materiali: f.materiali.filter(eMateriale) })))}
             inCorso={azioni.validaFasi.isPending}
-            onValida={(daValidare) => azioni.validaFasi.mutate(daValidare)}
+            onValida={(daValidare) => azioni.validaFasi.mutate(authorization.explicit('validate')?daValidare.map(f=>({...f,version:fasi.find(r=>r.id===f.phaseId)?.validazione?.updated_at??null})):daValidare)}
             onApriFase={(phaseId) => {
               const f = fasi.find((x) => x.id === phaseId);
               if (!f) return;
@@ -1357,16 +1371,17 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                   onApri={() => setAperte(new Map(aperte).set(chiave, !aperta))}
                   onAzione={(a) => {
                     if (!f.id) return;
-                    if (a === "rimanda") { setNota(""); setRimando({ phaseId: f.id, nome: f.nome }); return; }
-                    azioni.cambiaStato.mutate({ phaseId: f.id, azione: a });
+                    if (a === "rimanda") { setNota(""); setRimando({ phaseId: f.id, nome: f.nome,version:f.validazione?.updated_at??null }); return; }
+                    azioni.cambiaStato.mutate({ phaseId: f.id, azione: a,...(authorization.explicit(a==='valida'?'validate':'correct')?{version:f.validazione?.updated_at??null}:{}) });
                   }}
                   onOrdina={() => ordinaFase(f, chiave)}
                   strumenti={effectiveCompany?.id && f.id ? <StrumentiComputo companyId={effectiveCompany.id} orderId={orderId}
                     fase={{ id: f.id, nome: f.nome }} nomeFase={id => fasi.find(f => f.id === id)?.nome ?? t("Senza fase")} onSelezionaArticoli={puoComprare ? gestisciDalPiano : undefined}
                     voceIds={[...new Set(f.materiali.flatMap(m => m.origini?.flatMap(o => o.tipo === "computo" ? [o.voce_id] : []) ?? []))]} /> : undefined}
-                  onQuantita={(m, q, tecnico) => azioni.aggiornaMateriale.mutate({ id: m.id, tecnico, modifica: { quantity: q } })}
+                  onQuantita={(m, q, tecnico) => azioni.aggiornaMateriale.mutate({ id: m.id, tecnico,...(authorization.explicit('correct')?{version:m.updated_at??null}:{}), modifica: { quantity: q } })}
+                  onSpecifiche={authorization.explicit("correct")?(m,value)=>azioni.aggiornaMateriale.mutate({id:m.id,tecnico:true,version:m.updated_at??null,modifica:{specifiche:value}}):undefined}
                   proposte={proposte}
-                  onAggiungi={puoScrivere && puoModificareMateriali(f.validazione?.stato ?? null, permessi) ? () => nuovo(f.id) : undefined}
+                  onAggiungi={puoScrivere && puoModificareMateriali(f.validazione?.stato ?? null, {...permessi,materialActions:undefined}) ? () => nuovo(f.id) : undefined}
                   azioniRiga={azioniRiga}
                   allegatoOdaDi={allegatoOdaDi}
                   cambiaStatoDi={cambiaStatoDi}
@@ -1397,11 +1412,13 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                   </td></tr>
                   {aperta && tab.ordina(g.righe).map(m => {
                     const fase = faseDi(m), stato = fase?.validazione?.stato ?? null;
-                    const tecnico = stato === "da_validare" && permessi.canValidateBom && !permessi.canEditOrders;
+                    const tecnico = authorization.explicit('correct')&&(!permessi.canEditOrders||(stato==='da_validare'&&!permessi.canValidateBom))
+                      ||stato === "da_validare" && permessi.canValidateBom && !permessi.canEditOrders;
                     return <RigaMateriale key={m.id} m={m} selezionato={selezione.has(m.id)}
                       onSeleziona={v => { const s = new Set(selezione); if (v) s.add(m.id); else s.delete(m.id); setSelezione(s); }}
                       modificabile={puoModificareMateriali(stato, permessi) && infoStato(m).stato === "da_ordinare"} tecnico={tecnico}
-                      nomeFornitore={nomeFornitore(m.fornitore_id ?? m.supplier_id)} onQuantita={q => azioni.aggiornaMateriale.mutate({ id: m.id, tecnico, modifica: { quantity: q } })}
+                      onSpecifiche={authorization.explicit("correct")?value=>azioni.aggiornaMateriale.mutate({id:m.id,tecnico:true,version:m.updated_at??null,modifica:{specifiche:value}}):undefined}
+                      nomeFornitore={nomeFornitore(m.fornitore_id ?? m.supplier_id)} onQuantita={q => azioni.aggiornaMateriale.mutate({ id: m.id, tecnico,...(authorization.explicit('correct')?{version:m.updated_at??null}:{}), modifica: { quantity: q } })}
                       canViewCosts={canViewCosts} proposto={proposte.get(m.id)} azioni={azioniRiga(m)} oda={allegatoOdaDi(m)} onCambiaStato={cambiaStatoDi(m)}
                       etichettaFase={<p className="text-xs text-muted-foreground">{fase?.nome ?? t("Senza fase")}</p>} posa={posaDi(m)} verifica={verificaDi(m)}
                       arrivo={arrivoDi(m)} inRitardo={inRitardo(m)} inSelezione={selezione.size > 0} />;
@@ -1426,7 +1443,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             <DialogFooter>
               <Button variant="ghost" onClick={() => setRimando(null)}>{t("Annulla")}</Button>
               <Button disabled={!nota.trim() || azioni.cambiaStato.isPending}
-                onClick={() => rimando && azioni.cambiaStato.mutate({ phaseId: rimando.phaseId, azione: "rimanda", nota }, { onSuccess: () => setRimando(null) })}>
+                onClick={() => rimando && azioni.cambiaStato.mutate({ phaseId: rimando.phaseId, azione: "rimanda", nota,...(authorization.explicit('reject')?{version:rimando.version??null}:{}) }, { onSuccess: () => setRimando(null) })}>
                 {t("Rimanda indietro")}
               </Button>
             </DialogFooter>

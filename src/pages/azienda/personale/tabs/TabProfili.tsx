@@ -2,6 +2,7 @@ import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import type { VoceAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { costiSchedaPersona, tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import { PannelloWhatsApp, useWhatsAppPersone } from "@/components/hr/WhatsAppPersonaleElenco";
 import { TabellaProfili, useColonneProfili, type DatiTabellaProfili } from "@/components/hr/TabellaProfili";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -81,7 +82,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const [paging, setPaging] = useState(prima?.paging ?? { key: "", page: 0 });
   const [search, setSearch] = useState(prima?.search ?? "");
   const [contrattiOpen, setContrattiOpen] = useState(false);
-  const [filterStato, setFilterStato] = useState<FiltroStato>(() => prima?.stato ?? FILTRI.find((f) => f === filtroIniziale) ?? "attivi");
+  const [statoScelto, setFilterStato] = useState<FiltroStato>(() => prima?.stato ?? FILTRI.find((f) => f === filtroIniziale) ?? "attivi");
   const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">(prima?.accesso ?? "tutti");
   const [filterReparto, setFilterReparto] = useState<string>(prima?.reparto ?? "tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
@@ -101,7 +102,9 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
     return m;
   }, [elencoSquadre]);
 
-  const vedeCosti = !permissions.isLoading && !!permissions.canViewPersone && !!permissions.canViewCosts;
+  const vedeCosti = !!permissions.canViewPersone && tariffePersonaleVisibili(permissions);
+  const vedeSchedeCosto = vedeCosti && costiSchedaPersona(permissions).canViewCosts;
+  const filterStato = statoScelto === "senzaCosto" && !vedeSchedeCosto ? "attivi" : statoScelto;
   const { data: costi } = useCostiOrariPersone();
   const { data: senzaCosto } = usePersoneSenzaCosto();
   const mancanti = useMemo(() => new Set((senzaCosto ?? []).map((p) => p.profilo_id)), [senzaCosto]);
@@ -192,7 +195,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
     oggi,
     utenti: utentiAzienda,
     app: statiApp,
-    costi: vedeCosti ? { perPersona: costi, mancanti, puoScrivere: canEdit } : undefined,
+    costi: vedeCosti ? { perPersona: costi, mancanti, puoScrivere: canEdit && vedeSchedeCosto } : undefined,
   };
   const whatsapp = useWhatsAppPersone(companyId, gestisceWa);
   if (gestisceWa) dati.whatsapp = { perPersona: whatsapp.data?.perProfilo, completo: whatsapp.data?.completo, inCarico: whatsapp.isLoading };
@@ -314,7 +317,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
       <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
         setSheetOpen(open);
         if (!open) rimuoviProfiloIniziale?.();
-      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} onCreata={(id) => navigate(`/azienda/personale/persone/${id}`, { state: { daElenco: true } })} apriSuCosto={sheetOpen && suCosto} oggi={oggi.get((sheetOpen ? selectedProfilo : profiloDiretto)?.id ?? "")} />
+      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} onCreata={(id) => navigate(`/azienda/personale/persone/${id}`, { state: { daElenco: true } })} apriSuCosto={vedeSchedeCosto && sheetOpen && suCosto} oggi={oggi.get((sheetOpen ? selectedProfilo : profiloDiretto)?.id ?? "")} />
       {gestisceWa && <PannelloWhatsApp key={`whatsapp-${companyId}`} azienda={companyId} aperto={waOpen} onAperto={setWaOpen}
         profilo={waProfilo} persona={waProfilo ? whatsapp.data?.perProfilo.get(waProfilo.id) : undefined} profili={profili} apriScheda={handleEdit} />}
 
@@ -334,7 +337,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
             { value: "attivi", label: "Attivi", n: kpis.attivi },
             { value: "incomplete", label: t("Schede incomplete"), n: kpis.incomplete },
             { value: "senzaAssunzione", label: t("Senza data di assunzione"), n: kpis.senzaAssunzione },
-            ...(vedeCosti ? [{ value: "senzaCosto" as const, label: t("Senza costo orario"), n: mancanti.size }] : []),
+            ...(vedeSchedeCosto ? [{ value: "senzaCosto" as const, label: t("Senza costo orario"), n: mancanti.size }] : []),
             ...controlliVisibili.map(({ value, label, n }) => ({ value, label, n })),
             { value: "cessati", label: "Cessati", n: kpis.cessati },
           ]}

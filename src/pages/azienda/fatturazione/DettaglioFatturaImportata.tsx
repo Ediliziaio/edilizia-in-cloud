@@ -43,6 +43,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { DocumentoFiscale, RigaDocumento, RiepilogoIVA, TipoDocumento } from "@/types/fatturazione";
 import type { EditorState } from "./editor/useEditorState";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
@@ -116,6 +117,8 @@ export default function DettaglioFatturaImportata() {
   const navigate = useNavigaDocumento();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
+  const billing = useBillingAuthorization(true);
+  const exportAllowed = !billing.scoped || billing.export;
   // Lo studio delegato consulta: incassi, riaperture e note di credito restano dell'azienda.
   const soloConsultazione = permessi.studioDelegato === true;
   const companyId = effectiveCompany?.id;
@@ -178,7 +181,7 @@ export default function DettaglioFatturaImportata() {
   const gestionale = f.external_provider ? (PROVIDER_LABELS[f.external_provider] ?? f.external_provider) : t("un altro programma");
 
   const scaricaOriginale = async () => {
-    if (!f.external_xml_url) return;
+    if (!f.external_xml_url || !exportAllowed) return;
     setScarico(true);
     try {
       const o = await leggiOriginaleEmessa(f.external_xml_url, companyId);
@@ -213,8 +216,8 @@ export default function DettaglioFatturaImportata() {
         />
         {f.external_xml_url && (
           <>
-            <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setXmlAperto(true)}><FileCode className="h-4 w-4" />{t("Vedi XML originale")}</Button>
-            <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={scarico} onClick={() => void scaricaOriginale()}>
+            <Button size="sm" variant="secondary" className="gap-1.5" disabled={!exportAllowed} onClick={() => { if (exportAllowed) setXmlAperto(true); }}><FileCode className="h-4 w-4" />{t("Vedi XML originale")}</Button>
+            <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={scarico || !exportAllowed} onClick={() => void scaricaOriginale()}>
               {scarico ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t("Scarica originale")}
             </Button>
           </>
@@ -391,9 +394,9 @@ export default function DettaglioFatturaImportata() {
         {/* Allegati: contratto, DDT, verbali, foto — come nel dettaglio nativo. */}
         <Card>
           <CardContent className="pt-4 max-sm:p-3">
-            <AllegatiFattura companyId={companyId} madre={{ invoiceId: f.id }} />
+            <AllegatiFattura companyId={companyId} madre={{ invoiceId: f.id }} allowDownload={exportAllowed} sola_lettura={billing.scoped && !billing.edit} />
             <div className="mt-4 border-t pt-4">
-              <NoteInterneFattura tabella="invoices" id={f.id} companyId={companyId} valore={f.note_interne} puoModificare={!!permessi.canManagePayments && !permessi.solaLettura} chiaviDaAggiornare={["emessa-importata-dettaglio"]} />
+              <NoteInterneFattura tabella="invoices" id={f.id} companyId={companyId} valore={f.note_interne} puoModificare={!!permessi.canManagePayments && !permessi.solaLettura && (!billing.scoped || billing.edit)} chiaviDaAggiornare={["emessa-importata-dettaglio"]} />
             </div>
           </CardContent>
         </Card>

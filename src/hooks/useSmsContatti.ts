@@ -4,6 +4,7 @@
  */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { SmsContatto, SmsContattoFormData } from "@/types/sms-marketing";
@@ -21,10 +22,11 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
+  const access = useSmsMarketingAccess();
 
   // ─── Lista contatti ──────────────────────────────────────
   const { data: contatti = [], isLoading, error } = useQuery({
-    queryKey: [SMS_CONTATTI_KEY, companyId, filtri],
+    queryKey: [SMS_CONTATTI_KEY, companyId, access.key, filtri],
     queryFn: async (): Promise<SmsContatto[]> => {
       if (!companyId) return [];
 
@@ -52,7 +54,7 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
       }
       return (data ?? []) as SmsContatto[];
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.readSources,
     staleTime: 2 * 60 * 1000,
   });
 
@@ -60,6 +62,7 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
   const createMutation = useMutation({
     mutationFn: async (formData: SmsContattoFormData): Promise<SmsContatto> => {
       if (!companyId) throw new Error("Azienda non selezionata");
+      if (!access.prepare) throw new Error("Operazione non autorizzata");
       const { data, error: insertError } = await supabase
         .from("sms_contacts")
         .insert({
@@ -93,6 +96,7 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
   // ─── Aggiorna contatto ───────────────────────────────────
   const updateMutation = useMutation({
     mutationFn: async ({ id, data: formData }: { id: string; data: SmsContattoFormData }): Promise<SmsContatto> => {
+      if (!companyId || !access.prepare) throw new Error("Operazione non autorizzata");
       const { data, error: updateError } = await supabase
         .from("sms_contacts")
         .update({
@@ -104,7 +108,7 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
           tags: formData.tags,
           note: formData.note || null,
         })
-        .eq("id", id)
+        .eq("id", id).eq("company_id", companyId!)
         .select(
           "id, company_id, nome, cognome, telefono, telefono_verified, consenso_marketing, consenso_data, opt_out, opt_out_data, tags, note, created_at, updated_at"
         )
@@ -125,10 +129,11 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
   // ─── Elimina contatto ────────────────────────────────────
   const removeMutation = useMutation({
     mutationFn: async (id: string): Promise<void> => {
+      if (!companyId || !access.prepare) throw new Error("Operazione non autorizzata");
       const { error: deleteError } = await supabase
         .from("sms_contacts")
         .delete()
-        .eq("id", id);
+        .eq("id", id).eq("company_id", companyId!);
       if (deleteError) {
         console.error("[useSmsContatti] remove:", deleteError);
         throw new Error("Errore durante l'eliminazione del contatto.");
@@ -145,6 +150,7 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
   const importCsvMutation = useMutation({
     mutationFn: async (file: File): Promise<{ importati: number; errori: number }> => {
       if (!companyId) throw new Error("Azienda non selezionata");
+      if (!access.prepare) throw new Error("Operazione non autorizzata");
       const text = await file.text();
       const lines = text.split("\n").filter((l) => l.trim());
       if (lines.length < 2) throw new Error("Il file CSV è vuoto o non valido.");
@@ -192,7 +198,8 @@ export function useSmsContatti(filtri?: SmsContattoFiltri) {
   });
 
   return {
-    contatti,
+    contatti: access.readSources ? contatti : [],
+    canPrepare: access.prepare,
     isLoading,
     error: error instanceof Error ? error.message : null,
     create: (data: SmsContattoFormData) => createMutation.mutateAsync(data),

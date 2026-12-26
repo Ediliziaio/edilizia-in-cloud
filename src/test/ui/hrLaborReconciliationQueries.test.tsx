@@ -22,7 +22,7 @@ const mount = (open = true) => {
 };
 beforeEach(() => {
   vi.clearAllMocks(); calls.length = 0; reportError = null; bigResult = false; mocks.company = "c"; profile = { id: "h", employee_id: "e", user_id: "u" };
-  Object.assign(mocks.p, { canViewPersone: true, canViewCosts: true, canViewOrders: true, canViewGiornaleLavori: true, isLoading: false });
+  Object.assign(mocks.p, { actionPolicy: undefined, canViewPersone: true, canViewCosts: true, canViewOrders: true, canViewGiornaleLavori: true, isLoading: false });
   mocks.from.mockImplementation((table: string) => {
     const record = { table, selected: "", filters: {} as Record<string, unknown> };
     const value = () => ({ data: table === "hr_profili" ? profile : table === "campo_rapportini" && bigResult ? Array.from({ length: 1000 }) : [], error: table === "campo_rapportini" ? reportError : null });
@@ -38,6 +38,18 @@ afterEach(() => { cleanup(); clients.splice(0).forEach(q => q.clear()); });
 describe("Riconciliazione HR: poche query, identità, mese e permessi", () => {
   it("nessun carico quando il pannello è chiuso", () => { mount(false); expect(mocks.from).not.toHaveBeenCalled(); });
   it.each(["canViewPersone", "canViewCosts"] as const)("non carica dati senza %s", key => { mocks.p[key] = false; mount(); expect(mocks.from).not.toHaveBeenCalled(); });
+  it("una revoca blocca anche la richiesta manuale e oscura il mese già caricato", async () => {
+    const { result, rerender } = mount();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    Object.assign(mocks.p, { actionPolicy: {
+      version: 1, actions: { "can_view_employees.2": { decision: "deny", scope: "company" } },
+    } });
+    mocks.from.mockClear();
+    rerender();
+    expect(result.current.data).toBeUndefined();
+    expect((await result.current.refetch()).isError).toBe(true);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
   it("tre letture per una persona e un mese, senza dati sanitari o fiscali", async () => {
     const { result } = mount(); await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(calls).toHaveLength(3); for (const c of calls) expect(c.filters.company_id).toBe("c");
