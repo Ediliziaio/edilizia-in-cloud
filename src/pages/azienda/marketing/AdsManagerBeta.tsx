@@ -3672,8 +3672,8 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
       <div className={cn(
         "overflow-hidden rounded-2xl border shadow-sm transition-all duration-300",
         isBriefOpen
-          ? "border-orange-200 bg-gradient-to-br from-orange-50 via-orange-50/50 to-white"
-          : "border-orange-100 bg-gradient-to-r from-orange-50/80 to-white"
+          ? "border-orange-200 bg-orange-50"
+          : "border-orange-100 bg-orange-50/80"
       )}>
         {!isBriefOpen ? (
           /* Collapsed — brief strip con genera tutto */
@@ -3854,7 +3854,7 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
             )}
 
             {!generatedCopy && !isGeneratingCopy && (
-              <div className="rounded-xl border border-dashed border-blue-100 bg-gradient-to-b from-blue-50/60 to-transparent p-4">
+              <div className="rounded-xl border border-dashed border-blue-100 bg-blue-50/60 p-4">
                 <div className="mb-3 flex items-center gap-2">
                   <Sparkles className="h-3.5 w-3.5 text-blue-400" />
                   <p className="text-[11px] font-semibold text-blue-700">{t("Genererai in un click:")}</p>
@@ -4083,7 +4083,7 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
                   const dim = ratioMap[aspectRatio] ?? { w: 100, h: 125 };
                   return (
                     <div
-                      className="relative flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-orange-200 bg-gradient-to-br from-orange-50 to-orange-50"
+                      className="relative flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-orange-200 bg-orange-50"
                       style={{ width: dim.w, height: dim.h }}>
                       <div className="text-center">
                         <Wand2 className="mx-auto mb-1.5 h-5 w-5 text-orange-300" />

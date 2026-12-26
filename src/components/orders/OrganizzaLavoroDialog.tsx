@@ -157,12 +157,12 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
           </aside>
           <section className={cn("min-w-0 flex-1 flex-col", naviga ? "hidden md:flex" : "flex")} aria-label={t("Dettaglio lavorazione")}>
             <div className="shrink-0 space-y-2 border-b px-4 pb-2.5 pt-2.5">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3 max-md:flex-col max-md:gap-1">
                 <div className="min-w-0">
                   {padre && <p className="truncate text-xs text-muted-foreground">{padre.nome}</p>}
                   <h3 className="break-words text-[15px] font-bold leading-6">{attiva ? titoloAmbito(attiva) : t("Lavorazioni")}</h3>
                 </div>
-                <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground max-md:w-full max-md:justify-between">
                   <div ref={setTestata} className="flex items-center gap-1 empty:hidden" />
                   {vicine.length > 1 && <>
                   <Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={occupato || posizione < 1}

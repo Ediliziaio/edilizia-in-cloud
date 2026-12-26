@@ -54,7 +54,7 @@ export function FeaturePreviewBanner({
 
   return (
     <>
-      <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-orange-50/60 to-amber-50 dark:border-amber-900/60 dark:from-amber-950/30 dark:via-orange-950/20 dark:to-amber-950/30 shadow-sm mb-4 overflow-hidden">
+      <div className="rounded-xl border border-amber-200/80 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/30 shadow-sm mb-4 overflow-hidden">
         <div className="p-3 sm:p-4 flex items-start gap-3 flex-wrap">
           {/* Icona con shimmer */}
           <div className="relative h-10 w-10 rounded-xl bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center shrink-0 shadow-sm">

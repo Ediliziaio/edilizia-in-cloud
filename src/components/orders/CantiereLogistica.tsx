@@ -215,13 +215,13 @@ export function CantiereLogistica({ orderId, showSiteEquipment = true }: { order
   return (
     <section aria-label={t("Indirizzo e indicazioni")} className="space-y-2.5 rounded-2xl border bg-card p-3 sm:px-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 grow basis-full items-center gap-2.5 sm:basis-56">
-          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"><MapPin className="size-4" /></span>
+        <div className="flex min-w-0 grow basis-full items-center max-md:basis-0 gap-2.5 sm:basis-56">
+          <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg max-md:hidden bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300"><MapPin className="size-4" /></span>
           <div className="min-w-0">
             <h3 className="text-[15px] font-bold leading-6">{t("Indirizzo del cantiere")}</h3>
             {indirizzo.isError ? <p role="alert" className="text-sm text-muted-foreground">{t("Indirizzo non disponibile.")} <button type="button" onClick={() => void indirizzo.refetch()} className="underline">{t("Riprova")}</button></p>
               : <p dir="auto" className="break-words text-[13px]">{indirizzo.isPending ? t("Carico l’indirizzo…") : cantiere?.indirizzo ?? t("Da inserire")}</p>}
-            {cantiere?.indirizzo && <p className="text-xs tabular-nums text-muted-foreground">
+            {cantiere?.indirizzo && <p className={cn("text-xs tabular-nums text-muted-foreground", !strada && "max-md:hidden")}>
               {strada ? <>{t("Stima dalla sede")} · <b className="font-medium text-foreground">{kmIt(strada.km)} km{tempo && ` · ${tempo}`}</b> {t("di sola andata")}</>
                 : !sede ? t("Imposta la sede operativa per stimare la distanza.")
                   : cantiere.lat == null || cantiere.lng == null ? t("Imposta la posizione sulla mappa per stimare la distanza.")
@@ -229,10 +229,10 @@ export function CantiereLogistica({ orderId, showSiteEquipment = true }: { order
             </p>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-md:flex-nowrap max-md:[&>*]:h-10">
           {perms.canEditOrders && !perms.solaLettura && indirizzo.isSuccess && (
-            <Button size="sm" variant={cantiere?.indirizzo ? "outline" : "default"} onClick={() => setModificaIndirizzo(true)}>
-              <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden />{cantiere?.indirizzo ? t("Modifica indirizzo") : t("Inserisci indirizzo")}
+            <Button size="sm" className={cn(cantiere?.indirizzo && "max-md:order-2 max-md:w-10 max-md:px-0")} aria-label={cantiere?.indirizzo ? t("Modifica indirizzo") : undefined} variant={cantiere?.indirizzo ? "outline" : "default"} onClick={() => setModificaIndirizzo(true)}>
+              <Pencil className={cn("mr-1.5 h-3.5 w-3.5", cantiere?.indirizzo && "max-md:mr-0")} aria-hidden />{cantiere?.indirizzo ? <span className="max-md:hidden">{t("Modifica indirizzo")}</span> : t("Inserisci indirizzo")}
             </Button>
           )}
           {indicazioni && <Button asChild size="sm" variant="outline">

@@ -961,7 +961,7 @@ function SmartDocumentImportSession({
                   ? "bg-red-50 border-red-200"
                   : riskLevel === "warn"
                     ? "bg-amber-50 border-amber-200"
-                    : "bg-gradient-to-br from-orange-50 to-amber-50 border-orange-100"
+                    : "bg-orange-50 border-orange-100"
               }`}
             >
               <div className="text-5xl mb-2 max-sm:mb-0 max-sm:text-2xl">{DOC_TYPE_EMOJI[result.doc_type] ?? "📄"}</div>
