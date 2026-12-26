@@ -15,7 +15,7 @@ import { ConfrontoPreventiviDitte } from "./ConfrontoPreventiviDitte";
  *    (`affidamento_prezzi_proposti`, come nel contratto): non se ne scrive un secondo.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ClipboardList, FileSpreadsheet, FileText, Handshake, Mail, MoreHorizontal, Plus, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, FileSpreadsheet, FileText, Handshake, Mail, MoreHorizontal, Plus, Send, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -38,6 +38,9 @@ import type { ComposeContext } from "@/pages/azienda/email/components/EmailCompo
 import { AffidaContrattoDaCommessa, type ComputoDaLavorazioni } from "./AffidaContrattoDialog";
 import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
 import { AffidaVociDialog } from "./AffidaVociDialog";
+import { AnnullaRichiestaDialog } from "./AnnullaRichiestaDialog";
+import { InviaRichiesteDialog } from "./InviaRichiesteDialog";
+import { preparaEmailRichiesta, type TracciaInvio } from "@/lib/subappaltatori/invioRichieste";
 import { TestataSezione } from "./SezioneCommessa";
 import { StatoPill, type TonoStato } from "./TabellaCommessa";
 import { ComputoSubappaltoAnteprima } from "./ComputoSubappaltoAnteprima";
@@ -246,16 +249,18 @@ function RegistraOfferta({ richiesta, orderId, onSalva, onAnnulla, salvaInCorso 
   </fieldset>;
 }
 
-export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, apertura, onOccupato, apri, richiedi }: {
+export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, apertura, onOccupato, apri, richiedi, chiuse }: {
   orderId: string; companyId: string; ambiti: AmbitoLavoro[]; albero: readonly AmbitoLavoro[];
   apertura?: AperturaSubappalto;
   onOccupato?: (si: boolean) => void;
   apri?: () => void;
   richiedi?: () => void;
+  /** Le fasi già completate: non si propone di chiedere un prezzo per un lavoro finito. */
+  chiuse?: ReadonlySet<string>;
 }) {
   const t = useT();
   const { user, effectiveCompany: azienda } = useAuth();
-  const { registro, aggiorna, disponibile, carica, errore, riprova, salvaInCorso } = useRegistroSubappaltoLocale(companyId, orderId, user?.id);
+  const { registro, annullate = [], annullabili = false, aggiorna, disponibile, carica, errore, riprova, salvaInCorso } = useRegistroSubappaltoLocale(companyId, orderId, user?.id);
   const misurate = useVociPrevisteFasi(orderId, true);
   const affidamenti = useAffidamentiCommessa(orderId);
   const [ripartisci, setRipartisci] = useState(false);
@@ -280,6 +285,9 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const [offerta, setOfferta] = useState<RichiestaDaLavorazioni>();
   const [email, setEmail] = useState<{ richiesta: RichiestaDaLavorazioni; context: ComposeContext }>();
   const [caricaEmail, setCaricaEmail] = useState(false);
+  const [daInviare, setDaInviare] = useState<readonly string[]>();
+  const [tracceInvio] = useState(() => new Map<string, TracciaInvio>());
+  const [daAnnullare, setDaAnnullare] = useState<RichiestaDaLavorazioni>();
 
   const misure = new Map(misurate.data?.map((v) => [v.id, v]));
   const idsMisurati = new Set(vociDelSubappalto(ambiti, albero));
@@ -310,7 +318,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       situazione.inAffidamentoBozza > 0 && t("{q} {unita} assegnati in bozza", { q: misura.format(situazione.inAffidamentoBozza), unita }),
       situazione.residua > 0 && (unita === "a corpo" ? t("A corpo") : t(situazione.interna ? "{q} {unita} interni" : "{q} {unita} da affidare", { q: misura.format(situazione.residua), unita })),
     ].filter(Boolean).join(" · ");
-    return { ambito, ...situazione, dettaglio: situazione.attivita.length ? situazione.attivita.join(" · ") : importi };
+    return { ambito, chiusa: !!ambito.faseId && !!chiuse?.has(ambito.faseId), ...situazione, dettaglio: situazione.attivita.length ? situazione.attivita.join(" · ") : importi };
   });
   const chiavi = new Set(righe.map((r) => r.ambito.id));
   const fasiSelezionate = new Set(ambiti.filter((a) => a.id === a.faseId).map((a) => a.id));
@@ -333,7 +341,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const inAttesa = aperte.filter((r) => r.inviataIl && !r.offerta).length;
   const daCompletare = aperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte > 0).length;
   const pianoQuote = useState<Record<string,string>>({});
-  const quotabili = righe.filter(r => !r.interna && r.residua > 0);
+  // A fase chiusa il contratto si può ancora mettere in regola; chiedere un preventivo no.
+  const affidabili = righe.filter(r => !r.interna && r.residua > 0);
+  const quotabili = affidabili.filter(r => !r.chiusa);
+  const soloChiuse = affidabili.length > 0 && !quotabili.length;
   const coperte = righe.filter(r => !r.interna && !r.residua && r.contrattata + r.inContrattoBozza + r.inAffidamentoBozza > 0);
   const senzaMisura = righe.filter(r => !r.interna && !r.residua && !(r.contrattata + r.inContrattoBozza + r.inAffidamentoBozza));
   const computoSelezionato = (soloRichiesta: boolean, scelte: ReadonlyArray<{ ambito: AmbitoLavoro }>): ComputoDaLavorazioni => ({
@@ -363,24 +374,14 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
     if (caricaEmail || !azienda || azienda.id !== companyId) return;
     setCaricaEmail(true);
     try {
-      const [{ data, error }, { fileComputoRichiesta, documentoRichiestaSubappalto }, { fileFoglioRichiesta }, { corpoDocumento }] = await Promise.all([
+      const [{ data, error }, pronta] = await Promise.all([
         supabase.from("subappaltatori").select("email").eq("company_id", companyId).eq("id", richiesta.dittaId).single(),
-        import("@/lib/subappaltatori/richiestaOffertaPdf"),
-        import("@/lib/subappaltatori/richiestaOffertaExcel"),
-        import("@/lib/documentiOperativi/modello"),
+        preparaEmailRichiesta(richiesta, azienda),
       ]);
       if (error) throw error;
-      const documento = documentoRichiestaSubappalto(richiesta);
-      // Due allegati: il PDF da leggere e il foglio da compilare, che ci torna coi prezzi esatti.
-      const [pdf, foglio] = await Promise.all([fileComputoRichiesta(richiesta, azienda), fileFoglioRichiesta(richiesta, azienda)]);
       setEmail({ richiesta, context: {
         mode: "new", initialTo: data?.email ? [data.email] : [],
-        initialSubject: ["Richiesta d’offerta " + documento.numero, richiesta.commessa].filter(Boolean).join(" · "),
-        // La frase sul foglio va PRIMA della chiusura, non dopo «Cordiali saluti», e dà del Vi
-        // come il resto della lettera.
-        initialBodyHtml: corpoDocumento(documento, azienda, true,
-          t("In allegato trovate anche il foglio Excel da compilare: scrivete i prezzi unitari nella colonna «Prezzo unitario €» e rimandatecelo, così li riportiamo senza ricopiarli. La colonna «Rif.» va lasciata com’è: serve a ritrovare le voci.")),
-        documentiDaAllegare: [pdf, foglio],
+        initialSubject: pronta.oggetto, initialBodyHtml: pronta.corpoHtml, documentiDaAllegare: pronta.allegati,
       } });
     } catch { toast.error(t("Non riesco a preparare l’email. Riprova.")); }
     finally { setCaricaEmail(false); }
@@ -414,8 +415,8 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       onOccupato={segnalaSalvataggio}
       offerte={registro.richieste.filter((r) => r.offerta && !r.offerta.contrattoId && !r.contrattoId)} onCaricaOfferta={(r) => usaComputo(r, true)}
       dittaFissa={computoOrigine ? { id: computoOrigine.dittaId, nome: computoOrigine.ditta } : undefined}
-      multiple
-      suRichiesta={disponibile ? async (r, altre) => {
+      multiple conInvio={!!user?.id && azienda?.id === companyId}
+      suRichiesta={disponibile ? async (r, altre, invia) => {
         await aggiorna(altre?.length ? {tipo:"multiple",richiesta:r,altre} : { tipo: "crea", richiesta: r });
         setScheda("offerte");
         setFiltroSelezione(false);
@@ -423,7 +424,8 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         setUltimaBozza(r.id);
         setAnteprima(undefined);
         setEditor(undefined);
-        if (manuale) { setOfferta(r); setManuale(false); toast.success(t("Bozza pronta. Inserisci i prezzi ricevuti.")); }
+        if (invia) setDaInviare([r.id, ...(altre ?? []).map((a) => a.id)]);
+        else if (manuale) { setOfferta(r); setManuale(false); toast.success(t("Bozza pronta. Inserisci i prezzi ricevuti.")); }
         else toast.success(altre?.length ? t("{n} bozze salvate. Nessun invio effettuato.",{n:altre.length+1}) : t("Richiesta salvata in bozza."));
       } : undefined}
       onChiudi={() => { setManuale(false); setEditor(undefined); }}
@@ -455,11 +457,11 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           </details>}
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <StatoPill tono={toni[r.stato] ?? "grigio"}>{t(r.stato)}</StatoPill>
+          {r.chiusa && r.stato === "Da quotare" ? <StatoPill tono="grigio">{t("Fase chiusa")}</StatoPill> : <StatoPill tono={toni[r.stato] ?? "grigio"}>{t(r.stato)}</StatoPill>}
           {!apri && disponibile && r.residua > 0 && <Button size="sm" variant="ghost" className="h-8" disabled={salvaInCorso} onClick={() => {
             void aggiorna({ tipo: "interno", interno: !r.interna, ambito: r.ambito.id }).catch((e: Error) => toast.error(e.message));
           }}>{r.interna ? t("Rimetti da quotare") : t("Lavoro interno")}</Button>}
-          {!apri && disponibile && !r.interna && r.residua > 0 && <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => prepara(true, [r])}>{t("Chiedi preventivo")}</Button>}
+          {!apri && disponibile && !r.interna && !r.chiusa && r.residua > 0 && <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => prepara(true, [r])}>{t("Chiedi preventivo")}</Button>}
         </div>
       </li>;
     })}
@@ -471,6 +473,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h3 className="text-sm font-semibold">{t("Subappalto")}</h3>
         <p className="text-xs text-muted-foreground">{righe.length === 0 ? t("Nessuna lavorazione nella selezione")
+          : soloChiuse ? t("Fase chiusa: nessun preventivo da chiedere")
           : quotabili.length === 0 ? t("Nessuna lavorazione da quotare")
           : t(quotabili.length === 1 ? "{n} voce da affidare" : "{n} voci da affidare", { n: quotabili.length })}</p>
       </div>
@@ -487,13 +490,17 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
     toast.success(t("Richiesta segnata come inviata."));
   };
 
+  const puoInviare = !!user?.id && !!azienda && azienda.id === companyId;
+  const richiesteDaInviare = registro.richieste.filter((r) => daInviare?.includes(r.id));
+  const inBozza = elencoRichieste.filter((r) => !r.inviataIl && !r.offerta && !r.contrattoId);
+
   const daRipartire = misurate.data.filter(v => idsMisurati.has(v.id));
   return <section className="space-y-3" aria-label={t("Subappalto")}>
     <TestataSezione icona={<Handshake className="size-4" aria-hidden="true" />} titolo={t("Subappalto")} livello="h3"
       sotto={<>{t("Voci del computo nella selezione")} · {daRipartire.length} / {misurate.data.length}{!!coperte.length && <> · {t("Quantità già coperte, escluse dalla nuova richiesta")} · {coperte.length}</>}</>}
       azioni={<>
         <Button size="sm" variant="outline" className="h-8" disabled={!daRipartire.length || salvaInCorso} onClick={() => setRipartisci(true)}>{t("Ripartisci tra più ditte")}</Button>
-        {disponibile && <Button size="sm" variant="outline" className="h-8" disabled={!quotabili.length || salvaInCorso} onClick={() => { setManuale(true); prepara(true, quotabili); }}>{t("Inserisci offerta ricevuta")}</Button>}
+        {disponibile && <Button size="sm" variant="outline" className="h-8" disabled={!affidabili.length || salvaInCorso} onClick={() => { setManuale(true); prepara(true, affidabili); }}>{t("Inserisci offerta ricevuta")}</Button>}
         {disponibile && <Button size="sm" className="h-8" disabled={!quotabili.length || salvaInCorso} onClick={() => prepara(true, quotabili)}>
           <Plus aria-hidden="true" />{t("Nuova richiesta")}
         </Button>}
@@ -516,7 +523,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         <p className="text-xs text-muted-foreground">
           {quotabili.length > 0
             ? t(quotabili.length === 1 ? "{n} voce selezionata da quotare" : "{n} voci selezionate da quotare", { n: quotabili.length })
-            : t("Seleziona lavorazioni con quantità disponibili per chiedere un preventivo.")}
+            : soloChiuse ? t("Fase chiusa: nessun preventivo da chiedere") : t("Seleziona lavorazioni con quantità disponibili per chiedere un preventivo.")}
           {inAttesa > 0 && <> · <span className="font-medium text-primary">{t(inAttesa === 1 ? "1 richiesta in attesa di risposta" : "{n} richieste in attesa di risposta", { n: inAttesa })}</span></>}
           {daCompletare > 0 && <> · <span className="font-medium text-orange-800 dark:text-orange-300">{t(daCompletare === 1 ? "1 offerta con prezzi da completare" : "{n} offerte con prezzi da completare", { n: daCompletare })}</span></>}
         </p>
@@ -524,6 +531,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           <input type="checkbox" className="accent-primary" checked={filtroSelezione} onChange={(e) => setFiltroSelezione(e.target.checked)} />
           {t("Solo le lavorazioni selezionate")}
         </label>}
+        {inBozza.length > 1 && puoInviare && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[13px]">
+          <p className="font-medium">{t("{n} richieste pronte, non ancora inviate", { n: inBozza.length })}</p>
+          <Button size="sm" className="h-8" disabled={salvaInCorso} onClick={() => setDaInviare(inBozza.map((r) => r.id))}><Send className="size-4" aria-hidden="true" />{t("Invia a tutte")}</Button>
+        </div>}
         {(elencoRichieste.length > 1 || ricerca || statoFiltro) && <div className="flex flex-wrap items-center gap-2">
           <Input type="search" className="h-9 min-w-48 flex-1" aria-label={t("Cerca richieste")} placeholder={t("Ditta, fase, lavorazione o riferimento")} value={ricerca} onChange={e => setRicerca(e.target.value)} />
           {["Bozze", "In attesa", "Da completare", "Pronte", "Con contratto"].map(stato =>
@@ -579,6 +590,18 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
             testo: t("Segna come inviata"), disabilitata: salvaInCorso || caricaEmail || !!email,
             esegui: (): void => void segnaInviata(r.id).catch((e: Error) => toast.error(e.message)),
           });
+          if (bozza) altreAzioni.push({
+            testo: t("Scrivi l’email a mano"), disabilitata: salvaInCorso || caricaEmail || !!email,
+            esegui: (): void => void apriEmail(r),
+          });
+          if (!contrattoId && !r.offerta && !r.pubblicata) altreAzioni.push({
+            testo: t("Pubblica sul portale"), disabilitata: salvaInCorso,
+            esegui: (): void => {
+              if (window.confirm(t("Pubblicare il computo sul portale di {ditta}?",{ditta:r.ditta}))) {
+                void aggiorna({tipo:"pubblica",id:r.id}).then(()=>toast.success(t("Richiesta pubblicata sul portale."))).catch((e:Error)=>toast.error(e.message));
+              }
+            },
+          });
           if (!contrattoId && r.offerta && !conto?.parziale) altreAzioni.push({
             testo: r.offerta ? t("Modifica offerta") : t("Registra offerta"),
             disabilitata: salvaInCorso, esegui: (): void => setOfferta(r),
@@ -586,6 +609,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           if (!r.offerta && !contrattoId) altreAzioni.push({
             testo: t("Prepara contratto dal computo"), disabilitata: salvaInCorso,
             esegui: (): void => usaComputo(r, false),
+          });
+          if (annullabili && !contrattoId) altreAzioni.push({
+            testo: bozza ? t("Elimina bozza") : t("Annulla richiesta"), disabilitata: salvaInCorso,
+            esegui: (): void => setDaAnnullare(r),
           });
           return <article key={r.id} className="space-y-3 rounded-xl border p-3" aria-label={t("Richiesta per {ditta}", { ditta: r.ditta })}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -625,13 +652,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                 <Button size="sm" variant="outline" className="h-8" onClick={() => setAnteprima(dettagli ? undefined : r.id)} aria-expanded={dettagli}>
                   {dettagli ? t("Chiudi dettagli") : t("Dettagli")}
                 </Button>
-                {!inModifica && !contrattoId && !r.offerta && (r.pubblicata
-                  ? <StatoPill tono="grigio">{t("Sul portale")}</StatoPill>
-                  : <Button size="sm" variant="outline" disabled={salvaInCorso} onClick={()=>{
-                    if (window.confirm(t("Pubblicare il computo sul portale di {ditta}?",{ditta:r.ditta}))) {
-                      void aggiorna({tipo:"pubblica",id:r.id}).then(()=>toast.success(t("Richiesta pubblicata sul portale."))).catch((e:Error)=>toast.error(e.message));
-                    }
-                  }}>{t("Pubblica sul portale")}</Button>)}
+                {!inModifica && !contrattoId && !r.offerta && r.pubblicata && <StatoPill tono="grigio">{t("Sul portale")}</StatoPill>}
                 {!inModifica && !contrattoId && (bozza || conto?.parziale) &&
                   <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => setOfferta(r)}>
                     {r.offerta ? t("Completa i prezzi") : t("Registra offerta")}
@@ -645,8 +666,8 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                       {disponibileVoce>0 ? t("Rivedi residuo · {n} {um}",{n:disponibileVoce,um:singola.unita??""}) : t("Quantità già coperta")}
                     </Button>
                   : r.offerta ? conto?.quotate ? <Button size="sm" className="h-8" disabled={salvaInCorso} onClick={() => usaComputo(r, true)}>{t("Prepara contratto")}</Button> : null
-                  : bozza ? <Button size="sm" className="h-8" disabled={caricaEmail || !!email || salvaInCorso} onClick={() => void apriEmail(r)}>
-                    <Mail className="size-4" aria-hidden="true" />{t("Prepara email")}
+                  : bozza ? <Button size="sm" className="h-8" disabled={!puoInviare || salvaInCorso} onClick={() => setDaInviare([r.id])}>
+                    <Send className="size-4" aria-hidden="true" />{t("Invia")}
                   </Button>
                   : <Button size="sm" className="h-8" disabled={salvaInCorso} onClick={() => setOfferta(r)}>
                     <Upload className="size-4" aria-hidden="true" />{t("Registra offerta")}
@@ -680,15 +701,29 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
             }} />}
           </article>;
         })}
+        {annullate.length > 0 && <details className="rounded-xl border text-[13px]">
+          <summary className="cursor-pointer px-3 py-2 font-medium text-muted-foreground">{t("Richieste annullate")} · {annullate.length}</summary>
+          <ul className="divide-y border-t">
+            {annullate.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0"><span className="font-medium">{r.ditta}</span>
+                <span className="block text-xs text-muted-foreground">{t("Annullata il {data}", { data: dataIt(r.annullataIl!) })}{r.motivoAnnullo && ` · ${r.motivoAnnullo}`}</span></span>
+              <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => void aggiorna({ tipo: "riapri", id: r.id })
+                .then(() => toast.success(t("Richiesta riaperta."))).catch((e: Error) => toast.error(e.message))}>{t("Riapri")}</Button>
+            </li>)}
+          </ul>
+        </details>}
       </TabsContent>}
       <TabsContent value="contratti" className="space-y-3">
         <ContrattiSubappaltoCommessa companyId={companyId} orderId={orderId} dati={datiContratti.data} contrattoAperto={contrattoAperto}
           voci={misurate.data} affidamenti={affidamenti.data} inRicarica={datiContratti.isFetching || affidamenti.isFetching} />
       </TabsContent>
       {(scheda !== "offerte" || !disponibile) && <div className="mt-3 flex justify-end border-t pt-3">
-        <Button size="sm" disabled={!quotabili.length || salvaInCorso} onClick={() => prepara(false, quotabili)}>{t("Prepara contratto")}</Button>
+        <Button size="sm" disabled={!affidabili.length || salvaInCorso} onClick={() => prepara(false, affidabili)}>{t("Prepara contratto")}</Button>
       </div>}
     </Tabs>
+    {daInviare && puoInviare && richiesteDaInviare.length > 0 && <InviaRichiesteDialog key={daInviare.join()} richieste={richiesteDaInviare} azienda={azienda} utenteId={user.id}
+      tracce={tracceInvio} segnaInviata={(id) => aggiorna({ tipo: "invia", id })} onOccupato={segnalaSalvataggio} onChiudi={() => setDaInviare(undefined)} />}
+    {daAnnullare && <AnnullaRichiestaDialog richiesta={daAnnullare} aggiorna={aggiorna} onChiudi={() => setDaAnnullare(undefined)} />}
     {email && <Suspense fallback={<p role="status">{t("Apro l’email…")}</p>}>
       <EmailComposeDialog open context={email.context} companyIdOverride={companyId} onOpenChange={(open) => !open && setEmail(undefined)}
         documentSummary={{ title: t("Computo per la ditta"), mode: "pdf-excel", rows: email.richiesta.righe.length }}

@@ -24,6 +24,8 @@ export interface RichiestaDaLavorazioni {
   destinatario?: { indirizzo?: string | null; partitaIva?: string | null; email?: string | null };
   inviataIl?: string;
   pubblicata?: boolean;
+  annullataIl?: string;
+  motivoAnnullo?: string | null;
   contrattoId?: string;
   offerta?: { data: string; riferimento: string; prezzi: Record<string, number>; contrattoId?: string };
 }
@@ -33,7 +35,8 @@ export interface RegistroSubappalto {
   interne: string[];
 }
 
-export type ArchivioSubappalto = RegistroSubappalto & { versione: number };
+/** `annullabili`: il database sa annullare ed eliminare. Dove manca, i comandi non si mostrano. */
+export type ArchivioSubappalto = RegistroSubappalto & { versione: number; annullabili?: boolean };
 type Offerta = NonNullable<RichiestaDaLavorazioni["offerta"]>;
 export type OperazioneSubappalto =
   | { tipo: "multiple"; richiesta: RichiestaDaLavorazioni; altre: Array<{id:string; dittaId:string}> }
@@ -41,6 +44,9 @@ export type OperazioneSubappalto =
   | { tipo: "crea"; richiesta: RichiestaDaLavorazioni }
   | { tipo: "importa"; registro: RegistroSubappalto }
   | { tipo: "invia"; id: string }
+  | { tipo: "elimina"; id: string }
+  | { tipo: "annulla"; id: string; motivo: string | null }
+  | { tipo: "riapri"; id: string }
   | { tipo: "offerta"; id: string; offerta: Omit<Offerta, "contrattoId">; precedente: Offerta | null }
   | { tipo: "contratto"; id: string; contrattoId: string; daOfferta: boolean }
   | { tipo: "interno"; ambito: string; interno: boolean };
