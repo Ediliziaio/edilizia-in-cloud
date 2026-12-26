@@ -154,7 +154,7 @@ export function NewPreventivoMenu({
               onClick={onCreaConAI}
               className="flex items-start gap-2.5 py-2.5 cursor-pointer"
             >
-              <div className="h-8 w-8 rounded-md bg-gradient-to-br from-violet-100 to-fuchsia-100 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="h-8 w-8 rounded-md bg-blue-100 flex items-center justify-center shrink-0 mt-0.5">
                 <Sparkles className="h-4 w-4 text-violet-600" />
               </div>
               <div className="min-w-0">
