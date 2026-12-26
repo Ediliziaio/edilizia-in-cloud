@@ -232,7 +232,7 @@ try {
       assert.equal(await fatture.locator("tbody tr").filter({hasText:"CE22-" + nome}).count(),2);
       if (nome === "Posa") await p.screenshot({animations:"disabled",path:"work/local-build-dist/ce24/ce24-doc.png"});
       await scheda("Contratto").click();
-      await popup.getByRole("table", {name:"Varianti contrattuali"}).waitFor();
+      await popup.getByRole("table", {name:"Lavori extra contrattuali"}).waitFor();
       assert.equal(await popup.getByRole("table", {name:"Storico delle revisioni"}).count(),1);
       if (nome === "Posa") await p.screenshot({animations:"disabled",path:"work/local-build-dist/ce24/ce24-base.png"});
       await popup.getByRole("button",{name:"Margine e storico aziendale"}).click();

@@ -321,7 +321,7 @@ export function clausoleStandard(
     return [
       prezzi,
       { id: "prezzo-compreso", etichetta: "Che cosa comprende il prezzo", testo: "Il prezzo comprende quanto descritto in questo ordine e nel preventivo richiamato." },
-      { id: "varianti", etichetta: "Lavori extra e varianti", testo: "Lavori extra o varianti si eseguono e si pagano solo se approvati da noi per iscritto prima di farli." },
+      { id: "varianti", etichetta: "Lavori extra", testo: "I lavori extra si eseguono e si pagano solo se approvati da noi per iscritto prima di farli." },
       { id: "riferimento", etichetta: "Riferimento in fattura", testo: "In fattura riportate «Ordine {riferimento}»." },
     ];
   if (tipo === "trasporti")

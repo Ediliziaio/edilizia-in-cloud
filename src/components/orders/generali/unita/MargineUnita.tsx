@@ -23,7 +23,7 @@ export function MargineUnita({ unita: u, conti, stima, provvisoria }: { stima?: 
     : t("{peso} su {totale} {unita}", { peso: formattaNumero(c.peso), totale: formattaNumero(conti.pesoTotale), unita: conti.criterio === "millesimi" ? "‰" : conti.criterio === "mq" ? "m²" : "€" });
   const righe: { etichetta: string; nota?: string; valore: number | null; segno: "+" | "−" }[] = [
     { etichetta: descrizionePrezzo, valore: c.prezzo === null ? null : Math.round((c.prezzo - c.varianti) * 100) / 100, segno: "+" },
-    ...(c.varianti ? [{ etichetta: t("Varianti accettate dall'acquirente"), valore: c.varianti, segno: "+" as const }] : []),
+    ...(c.varianti ? [{ etichetta: t("Lavori extra accettati dall'acquirente"), valore: c.varianti, segno: "+" as const }] : []),
     { etichetta: t("Costi della commessa"), nota: u.codice ?? undefined, valore: c.costoDiretto, segno: "−" },
     ...(c.costoEreditato ? [{ etichetta: t("Costi dell'unità divisa"), nota: t("per m²"), valore: c.costoEreditato, segno: "−" as const }] : []),
     ...(c.provvigione ? [{ etichetta: t("Provvigione agenzia"), nota: u.agenzia ?? undefined, valore: c.provvigione, segno: "−" as const }] : []),
@@ -42,7 +42,7 @@ export function MargineUnita({ unita: u, conti, stima, provvisoria }: { stima?: 
       <p className="text-sm text-muted-foreground">{t("Il riepilogo di oggi esclude i costi a finire. Gli incassi non modificano il margine.")}</p>
       <dl aria-label={t("Riepilogo del margine")} className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border bg-card px-4 py-3">
-          <dt className="text-xs text-muted-foreground">{c.varianti ? t("Prezzo con varianti") : descrizionePrezzo}</dt>
+          <dt className="text-xs text-muted-foreground">{c.varianti ? t("Prezzo con lavori extra") : descrizionePrezzo}</dt>
           <dd className="text-xl font-semibold tabular-nums">{euro(c.prezzo)}</dd>
         </div>
         <div className="rounded-lg border bg-card px-4 py-3">

@@ -73,7 +73,7 @@ describe("piano raggruppato per categoria", () => {
   });
 
   it("i nomi delle categorie fuori elenco restano leggibili", () => {
-    expect(nomeCategoriaPiano("varianti_acquirenti")).toBe("Varianti degli acquirenti");
+    expect(nomeCategoriaPiano("varianti_acquirenti")).toBe("Lavori extra degli acquirenti");
     expect(nomeCategoriaPiano("noleggio_gru")).toBe("Noleggio gru");
   });
 });

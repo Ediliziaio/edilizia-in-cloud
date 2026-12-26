@@ -11,7 +11,7 @@ export function ConfrontoUnita({ riga, conti, origine }: { riga: RigaEconomica; 
         <strong>{u.sigla} · {u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto {euro(prezzo)}</strong>
         <p>Diretti {euro(c.costoDiretto)} · Ereditati {euro(c.costoEreditato)} · Provvigioni {euro(c.provvigione)}</p>
         <p>Quota comune {euro(c.quotaComuni)} ({percentuale(c.peso, conti.pesoTotale)} di {euro(conti.costiComuni)})</p>
-        {!!c.varianti && <p>Varianti incluse nel prezzo {euro(c.varianti)}</p>}
+        {!!c.varianti && <p>Lavori extra inclusi nel prezzo {euro(c.varianti)}</p>}
       </div>
       <div>
         <strong>Oggi · {percentuale(c.margine, prezzo)}</strong>

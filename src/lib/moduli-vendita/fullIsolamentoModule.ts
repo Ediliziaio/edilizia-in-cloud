@@ -15,7 +15,7 @@ export const isolamentoContent: TetEditorialContent = {
   solution: [
     ["Superfici identificate", "La proposta riporta dove si interviene, quali parti restano invariate e le condizioni del supporto da verificare."],
     ["Materiali e dettagli definiti", "Prodotti, spessori, raccordi e altri strati previsti si collegano alla soluzione progettata."],
-    ["Un computo comprensibile", "Preparazioni, posa, dettagli e finiture hanno voci riconoscibili, con esclusioni e varianti esplicite."],
+    ["Un computo comprensibile", "Preparazioni, posa, dettagli e finiture hanno voci riconoscibili, con esclusioni e lavori extra espliciti."],
   ],
   usp: [
     ["Scelte motivate", "La soluzione viene descritta rispetto alla superficie e all'uso previsto, senza considerare equivalenti interventi diversi."],
@@ -79,7 +79,7 @@ export const isolamentoContent: TetEditorialContent = {
       ["Finiture", "Registrare protezioni, percorsi e completamenti ancora necessari."],
     ] },
     documenti: { title: "Le caratteristiche della *soluzione scelta*.", intro: "I documenti devono collegare la superficie isolata ai materiali e alle opere ricevute.", items: [
-      ["Perimetro", "Superfici e lavorazioni, con eventuali varianti approvate."],
+      ["Perimetro", "Superfici e lavorazioni, con eventuali lavori extra approvati."],
       ["Prodotti", "Schede disponibili e applicabili dei materiali effettivamente utilizzati."],
       ["Riscontri", "Controlli concordati ed eventuali parti non verificabili dopo la chiusura."],
       ["Uso e assistenza", "Indicazioni applicabili per protezioni, accessi e manutenzione, con i contatti di riferimento."],

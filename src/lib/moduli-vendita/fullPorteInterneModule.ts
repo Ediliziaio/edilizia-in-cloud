@@ -15,7 +15,7 @@ export const porteInterneContent: SrEditorialContent = {
     ["Supporti verificati", "Spessore del muro, stato del vano e quota del pavimento si controllano prima di confermare fornitura e posa."],
     ["Lavorazioni riconoscibili", "Rimozione, telai, coprifili e gli eventuali ripristini sono riportati nelle voci, senza inclusioni implicite."],
   ],
-  usp: ["Aperture scelte in base agli spazi reali", "Anta, telaio e maniglia coordinati", "Varianti e ripristini chiariti prima dei lavori"],
+  usp: ["Aperture scelte in base agli spazi reali", "Anta, telaio e maniglia coordinati", "Lavori extra e ripristini chiariti prima dei lavori"],
   phases: [
     ["Rilievo", ["Misure dei vani", "Pareti e pavimenti", "Passaggi e ingombri"]],
     ["Scelta", ["Battente o scorrevole", "Finiture e campioni", "Maniglie e accessori"]],
@@ -34,7 +34,7 @@ export const porteInterneContent: SrEditorialContent = {
     ["Le maniglie sono comprese?", "Solo quelle identificate nella fornitura. Modello, finitura e gli eventuali accessori di chiusura devono comparire nella scheda."],
     ["Posso scegliere finiture diverse tra le stanze?", "Se disponibili per il sistema scelto. Ogni vano deve riportare la configurazione approvata; si confrontano campioni e non soltanto fotografie."],
     ["Il controtelaio a scomparsa è incluso?", "Solo se descritto. Controtelaio, modifiche alla parete e ripristini sono voci distinte da anta e accessori."],
-    ["Il pavimento deve essere già finito?", "Quota e stato del pavimento si concordano prima del rilievo definitivo. Cambiamenti successivi possono richiedere verifiche e varianti alla fornitura."],
+    ["Il pavimento deve essere già finito?", "Quota e stato del pavimento si concordano prima del rilievo definitivo. Cambiamenti successivi possono richiedere verifiche e modifiche alla fornitura."],
     ["La porta offre prestazioni acustiche o antincendio?", "Non si presumono dal tipo di finitura o dall'aspetto. Le esigenze specifiche si confrontano con la documentazione del prodotto e della configurazione proposta."],
     ["Cosa controlliamo alla consegna?", "Modello, finitura, apertura, movimento, chiusura, maniglie e coprifili previsti. Eventuali regolazioni o ripristini residui vengono annotati."],
   ],

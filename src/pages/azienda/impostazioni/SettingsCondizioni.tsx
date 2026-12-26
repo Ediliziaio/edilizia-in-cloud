@@ -503,7 +503,7 @@ function Libreria({ clausole, modelli, puoCreare, puoCambiare, puoArchiviare, on
       <div className="space-y-3 rounded-lg border border-dashed p-6 text-center">
         <p className="text-sm font-medium">{t("La libreria è vuota.")}</p>
         <p className="mx-auto max-w-xl text-sm text-muted-foreground">
-          {t("Le clausole sono i pezzi che componi nei modelli: pagamenti, tempi, varianti, garanzie, foro competente. Scrivile tu, oppure parti da sette clausole già pronte e correggile come vuoi.")}
+          {t("Le clausole sono i pezzi che componi nei modelli: pagamenti, tempi, lavori extra, garanzie, foro competente. Scrivile tu, oppure parti da sette clausole già pronte e correggile come vuoi.")}
         </p>
         {puoCreare && (
           <Button size="sm" onClick={onPartenza}><Sparkles className="mr-1.5 h-4 w-4" />{t("Parti dalle clausole di base")}</Button>

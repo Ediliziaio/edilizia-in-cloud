@@ -74,7 +74,7 @@ export function leggiVarianti(data: unknown): DatiVarianti {
           id: v.id as string,
           orderId: v.order_id as string,
           numero: numero(v.numero) ?? 0,
-          titolo: testo(v.titolo) ?? "Variante",
+          titolo: testo(v.titolo) ?? "Lavoro extra",
           stato: statoVariante(String(v.stato ?? "")),
           inBozza: v.stato === "bozza",
           importo: numero(v.importo),

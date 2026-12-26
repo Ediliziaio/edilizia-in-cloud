@@ -39,21 +39,21 @@ export function PendingVariationPdf({ variation, orderId, companyId, context, on
       const { variationProposalPdf, variationPdfFilename } = await import("@/lib/orders/variationPreviewPdf");
       const pdf = await variationProposalPdf(publicTerms, { ...context, proposalNumber: variation.numero_odv, proposalRegisteredAt: variation.created_at });
       if (alive.current && currentSnapshot.current === snapshot) {
-        setReady({ url: pdf.output("datauristring"), filename: variationPdfFilename(context.orderCode, `OdV-${variation.numero_odv}-${variation.titolo}`), snapshot });
-      } else if (alive.current) setError(t("La variante o la commessa sono cambiate. Controlla il riepilogo e prepara di nuovo il PDF."));
+        setReady({ url: pdf.output("datauristring"), filename: variationPdfFilename(context.orderCode, `${variation.numero_odv}-${variation.titolo}`), snapshot });
+      } else if (alive.current) setError(t("Il lavoro extra o la commessa sono cambiati. Controlla il riepilogo e prepara di nuovo il PDF."));
     } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : t("PDF non disponibile. Riprova.")); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
   };
 
   return <>
-    <Button size="sm" variant="outline" className={compatto ? "commessa-azione gap-1" : "h-8 text-xs"} aria-label={compatto ? t("PDF della variante") : undefined} title={compatto ? t("PDF della variante") : undefined}
+    <Button size="sm" variant="outline" className={compatto ? "commessa-azione gap-1" : "h-8 text-xs"} aria-label={compatto ? t("PDF del lavoro extra") : undefined} title={compatto ? t("PDF del lavoro extra") : undefined}
       onClick={() => { setOpen(true); setError(""); setReady(null); }}>
-      <FileDown className={compatto ? "h-3 w-3" : "mr-1 h-3 w-3"} /> {compatto ? "PDF" : t("PDF della variante")}
+      <FileDown className={compatto ? "h-3 w-3" : "mr-1 h-3 w-3"} /> {compatto ? "PDF" : t("PDF del lavoro extra")}
     </Button>
     <Dialog open={open} onOpenChange={value => { if (!lock.current) { setOpen(value); setReady(null); } }}>
       <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="shrink-0 border-b p-4 pr-10">
-          <DialogTitle>{t("PDF della variante #{numero}", { numero: variation.numero_odv })}</DialogTitle>
+          <DialogTitle>{t("PDF del lavoro extra #{numero}", { numero: variation.numero_odv })}</DialogTitle>
           <DialogDescription>{t("Scarica e invia come preferisci. Non serve usare il link di firma.")}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-3 overflow-y-auto p-4">
@@ -75,7 +75,7 @@ export function PendingVariationPdf({ variation, orderId, companyId, context, on
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {ready?.snapshot === snapshot && <p role="status" className="text-sm">{t("PDF pronto. Scaricalo prima di chiudere.")}</p>}
           {onOpenDocuments && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setOpen(false); setReady(null); onOpenDocuments(); }}>{t("Apri Documenti commessa")}</Button>}
-          <p className="text-xs text-muted-foreground">{t("Puoi caricare la copia firmata nei Documenti della commessa. Il solo caricamento non approva la variante.")}</p>
+          <p className="text-xs text-muted-foreground">{t("Puoi caricare la copia firmata nei Documenti della commessa. Il solo caricamento non approva il lavoro extra.")}</p>
         </div>
         <DialogFooter className="shrink-0 gap-2 border-t p-4">
           <Button className="min-h-11" variant="outline" disabled={busy} onClick={() => { setOpen(false); setReady(null); }}>{t("Chiudi")}</Button>

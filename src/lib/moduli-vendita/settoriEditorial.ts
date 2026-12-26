@@ -403,7 +403,7 @@ export function contenutoSettore(s: Model): TetEditorialContent {
         excluded: [
           ["Esclusioni salvo diverso accordo", limit],
           [
-            "Varianti",
+            "Lavori extra",
             "Se vuoi cambiare una voce, chiedi prima il nuovo importo.",
           ],
         ],

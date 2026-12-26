@@ -88,9 +88,9 @@ export type ContrattoEsistente = { id: string; firmato_il: string | null; stato:
 /** Cosa fare col contratto della ditta sulla commessa: uno nuovo, aggiungere al suo in bozza, o fermarsi. */
 export function destinoContratto(c: ContrattoEsistente, inFirma: boolean): { tipo: "nuovo" } | { tipo: "aggiungi"; id: string } | { tipo: "blocca"; messaggio: string } {
   if (!c) return { tipo: "nuovo" };
-  if (c.firmato_il) return { tipo: "blocca", messaggio: "La ditta ha già un contratto firmato su questa commessa: le voci in più si aggiungono con «Variante sulle voci»." };
+  if (c.firmato_il) return { tipo: "blocca", messaggio: "La ditta ha già un contratto firmato su questa commessa: le voci in più si aggiungono con «Lavori extra sulle voci»." };
   if (inFirma) return { tipo: "blocca", messaggio: "Il contratto della ditta è in firma: annulla la richiesta di firma, poi aggiungi le voci." };
-  if (c.stato !== "bozza") return { tipo: "blocca", messaggio: "Il contratto della ditta non è più in bozza: aggiungi le voci da «Lavori e prezzi» o con una variante." };
+  if (c.stato !== "bozza") return { tipo: "blocca", messaggio: "Il contratto della ditta non è più in bozza: aggiungi le voci da «Lavori e prezzi» o con un lavoro extra." };
   return { tipo: "aggiungi", id: c.id };
 }
 

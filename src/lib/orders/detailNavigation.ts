@@ -24,7 +24,7 @@ export const ECONOMIA_VIEWS = [
   { value: "rendiconto", label: "Rendiconto", description: "Quello che hai fatto per il committente, tradotto in quello che devi fatturare." },
   { value: "margini", label: "Margini e costi", description: "Risultato della commessa, scostamenti e costi da verificare." },
   { value: "pagamenti", label: "Fatture e Incassi", description: "Rate del cliente, fatture collegate, incassi e movimenti bancari della commessa." },
-  { value: "varianti", label: "Varianti", description: "Modifiche del contratto e dei lavori concordati." },
+  { value: "varianti", label: "Lavori extra", description: "Modifiche del contratto e dei lavori concordati." },
   { value: "sal", label: "SAL al cliente", description: "Avanzamento riconosciuto al cliente e verbali." },
 ] as const;
 export type EconomiaView = typeof ECONOMIA_VIEWS[number]["value"] | "documenti"; // Compatibilità con i collegamenti salvati.

@@ -65,7 +65,7 @@ export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, on
           <DialogHeader>
             <DialogTitle>{t("Importa da preventivo")}</DialogTitle>
             <DialogDescription>
-              {t("I preventivi accettati di questo cliente non ancora usati. Il prescelto diventa una variante con le sue voci e il suo importo; all'approvazione nasce la fase nelle lavorazioni.")}
+              {t("I preventivi accettati di questo cliente non ancora usati. Il prescelto diventa un lavoro extra con le sue voci e il suo importo; all'approvazione nasce la fase nelle lavorazioni.")}
             </DialogDescription>
           </DialogHeader>
           {elenco.isLoading ? (
@@ -73,7 +73,7 @@ export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, on
           ) : elenco.isError ? (
             <p className="text-sm text-destructive">{t("Non riesco a leggere i preventivi: riprova tra poco.")}</p>
           ) : righe.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Nessun preventivo accettato da importare: quelli già diventati una commessa o una variante non si usano una seconda volta.")}</p>
+            <p className="text-sm text-muted-foreground">{t("Nessun preventivo accettato da importare: quelli già diventati una commessa o un lavoro extra non si usano una seconda volta.")}</p>
           ) : (
             <ul className="max-h-80 divide-y overflow-y-auto rounded-md border" role="radiogroup" aria-label={t("Preventivi accettati")}>
               {righe.map((q) => (
@@ -95,7 +95,7 @@ export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, on
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => onAperto(false)}>{t("Annulla")}</Button>
-            <Button disabled={!scelto} onClick={() => { if (scelto) { onAperto(false); onScelto(scelto); } }}>{t("Apri la variante")}</Button>
+            <Button disabled={!scelto} onClick={() => { if (scelto) { onAperto(false); onScelto(scelto); } }}>{t("Apri il lavoro extra")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

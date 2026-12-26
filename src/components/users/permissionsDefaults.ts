@@ -191,7 +191,7 @@ export const CRUSCOTTO_SECTIONS: PermissionSectionDef[] = [
 ];
 
 export const CANTIERI_SECTIONS: PermissionSectionDef[] = [
-  {label:"Registra approvazioni varianti",viewKey:"can_approve_variations",editKey:null,description:"Può confermare una copia firmata ricevuta dal cliente. Richiede anche il permesso di modifica commesse."},
+  {label:"Registra approvazioni lavori extra",viewKey:"can_approve_variations",editKey:null,description:"Può confermare una copia firmata ricevuta dal cliente. Richiede anche il permesso di modifica commesse."},
   { label: "Dashboard",              viewKey: "can_view_dashboard",          editKey: null, description: "Visualizza la dashboard principale" },
   { label: "Ordini e Commesse",      viewKey: "can_view_orders",             editKey: null, description: "Vede, crea e modifica le commesse (e registra il cliente da intestare), salvo «Sola lettura»" },
   { label: "Importi di vendita",     viewKey: "can_view_order_amounts",      editKey: null, description: "Vede importi e prezzi di vendita in commesse e preventivi" },

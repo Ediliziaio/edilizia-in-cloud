@@ -324,7 +324,7 @@
         },
         {
           "id": "can_approve_variations.2",
-          "label": "Confermare approvazione variante",
+          "label": "Confermare approvazione lavoro extra",
           "state": "verified",
           "contract": "order_status_and_variations"
         }

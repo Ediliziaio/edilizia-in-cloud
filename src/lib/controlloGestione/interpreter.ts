@@ -279,7 +279,7 @@ const ruleCantieriInPerdita: Rule = (s) => {
       (inPerdita.length > 0 ? `, di cui ${inPerdita.length} in perdita` : ""),
     body:
       `I più critici: ${top3.map((c) => `${c.nome} (${formatNumero(c.margine_pct ?? 0, 1)}%)`).join(", ")}. ` +
-      `Margine atteso di questi cantieri, sommato: ${formatCurrency(margineTotale)}. Rivedi costi e varianti non fatturate.`,
+      `Margine atteso di questi cantieri, sommato: ${formatCurrency(margineTotale)}. Rivedi costi e lavori extra non fatturati.`,
     drilldown: { label: "Apri le commesse", href: "/azienda/controllo-gestione/commesse" },
   };
 };

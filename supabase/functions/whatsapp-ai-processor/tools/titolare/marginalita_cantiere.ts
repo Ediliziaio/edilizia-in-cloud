@@ -91,7 +91,7 @@ export async function marginalitaCantiere(
   const msg = [
     `📊 *${nome}* — Marginalità`,
     "",
-    `💰 Valore (contratto + varianti): ${fmtEur(valore)} (SAL ${sal}%)`,
+    `💰 Valore (contratto + lavori extra): ${fmtEur(valore)} (SAL ${sal}%)`,
     `📈 Lavorato: ${fmtEur(valoreLavorato)}`,
     `👷 Manodopera registrata: ${fmtEur(costoManodopera)} (${ore.toFixed(1)} h nei rapportini inviati e approvati)`,
     `🧱 Materiali e acquisti: ${fmtEur(costoMateriali)}`,

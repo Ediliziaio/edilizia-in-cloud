@@ -10,7 +10,7 @@ export function useFraseOltreContratto() {
   return (o: Oltre) => {
     const quantita = `${o.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 3 })}${o.unita ? ` ${o.unita}` : ""}`;
     return o.importo != null
-      ? t("{quantita} oltre il contratto ({importo}): non entra nel SAL, serve una variante.", { quantita, importo: formatCurrency(o.importo) })
-      : t("{quantita} oltre il contratto: non entra nel SAL, serve una variante.", { quantita });
+      ? t("{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.", { quantita, importo: formatCurrency(o.importo) })
+      : t("{quantita} oltre il contratto: non entra nel SAL, serve un lavoro extra.", { quantita });
   };
 }

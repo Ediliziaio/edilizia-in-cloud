@@ -42,7 +42,7 @@ const V = {
   },
   atti_aggiuntivi: {
     chiave: "atti_aggiuntivi", nome: "Atti aggiuntivi", ambito: "generale", obbligatoria: false, conScadenza: false,
-    aiuto: "Varianti e integrazioni al contratto, se ci sono.",
+    aiuto: "Lavori extra e integrazioni al contratto, se ci sono.",
     riconosci: /\b(atto aggiuntivo|atti aggiuntivi|addendum|aggiuntiv)/,
   },
   cauzione_definitiva: {

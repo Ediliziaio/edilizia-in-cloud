@@ -66,7 +66,7 @@ export const GRUPPI_IMPOSTAZIONI: GruppoImpostazioni[] = [
   {
     id: "modelli",
     titolo: "Modelli preventivi e contratti",
-    descrizione: "Modelli di preventivi, contratti e varianti; regole di prezzo, margini, sconti e approvazioni",
+    descrizione: "Modelli di preventivi, contratti e lavori extra; regole di prezzo, margini, sconti e approvazioni",
     schede: [
       { sezione: "template-preventivi", etichetta: "Modelli", to: `${BASE}/template-preventivi`, permesso: "canViewSettingsPricing" },
       { sezione: "margini", etichetta: "Prezzo e margini", to: `${BASE}/margini`, permesso: "canViewCosts" },

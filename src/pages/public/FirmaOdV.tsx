@@ -176,7 +176,7 @@ export default function FirmaOdV() {
     });
 
     if (error || !data?.success) {
-      toast.error("Esito della firma non confermato. Verifico lo stato della variante.");
+      toast.error("Esito della firma non confermato. Verifico lo stato del lavoro extra.");
       await loadOdv();
       return;
     }

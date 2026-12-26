@@ -39,7 +39,7 @@ export function OrderAuthorizedMoney({ orderId, companyId, access }: { orderId: 
       </dl>}
     </QuoteCard>}
     {access.totals && <QuoteCard title={t("Totali autorizzati")}>
-      {totals.isError ? <p role="alert">{t("Dati non disponibili. Riprova.")}</p> : totals.isPending ? <p role="status">{t("Caricamento…")}</p> : <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("Totale pattuito con varianti approvate")}</dt><dd>{money(totals.data?.preventivo_totale)}</dd></dl>}
+      {totals.isError ? <p role="alert">{t("Dati non disponibili. Riprova.")}</p> : totals.isPending ? <p role="status">{t("Caricamento…")}</p> : <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("Totale pattuito con lavori extra approvati")}</dt><dd>{money(totals.data?.preventivo_totale)}</dd></dl>}
     </QuoteCard>}
     {access.prices && <QuoteCard title={t("Prezzi di vendita")}>
       {prices.isError ? <p role="alert">{t("Dati non disponibili. Riprova.")}</p> : prices.isPending ? <p role="status">{t("Caricamento…")}</p> : <>

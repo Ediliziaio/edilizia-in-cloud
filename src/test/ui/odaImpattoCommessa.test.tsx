@@ -29,7 +29,7 @@ describe("Impatto OdA sulla commessa", () => {
     m.commessa = { order_code: "DEMO", total_amount: 60000, variazioni: [{ status: "approvato", impatto_economico: 3200 }, { status: "in_attesa", impatto_economico: 900 }] };
     apri();
     expect(await screen.findByText(/63\.200,00/)).toBeTruthy();
-    expect(screen.getByText("Contratto più varianti approvate, IVA esclusa.")).toBeTruthy();
+    expect(screen.getByText("Contratto più lavori extra approvati, IVA esclusa.")).toBeTruthy();
   });
   it("chi non vede gli importi della commessa non legge «0,00 €» (23/12/2026)", async () => {
     m.commessa = { order_code: "DEMO", total_amount: null, variazioni: [{ status: "approvato", impatto_economico: 3200 }] };

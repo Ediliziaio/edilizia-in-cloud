@@ -46,7 +46,7 @@ function mostra(pagina: ReactNode) {
   </Routes></MemoryRouter></QueryClientProvider>);
 }
 const portale = () => mostra(<VariantiDaApprovare orderId="commessa" />);
-const riga = async (n: number) => within((await screen.findByText(`Variante n. ${n} — Lavoro ${n}`)).closest<HTMLElement>(".rounded-lg")!);
+const riga = async (n: number) => within((await screen.findByText(`Lavoro extra n. ${n} — Lavoro ${n}`)).closest<HTMLElement>(".rounded-lg")!);
 const testo = () => document.body.textContent!.replace(/\u00a0/g, " ");
 const dove = () => screen.queryAllByRole("link", { name: "Leggi e firma" }).map(l => l.getAttribute("href"));
 
@@ -90,9 +90,9 @@ describe("la scheda del cliente", () => {
     portale();
     const n = (stato: string) => AMMESSI.indexOf(stato) + 1;
     expect((await riga(n("in_attesa"))).getByText("In attesa della tua firma")).toBeTruthy();
-    expect((await riga(n("approvato"))).getByText("Approvata il 20 dic 2026")).toBeTruthy();
-    expect((await riga(n("rifiutato"))).getByText("Rifiutata")).toBeTruthy();
-    expect((await riga(n("annullato"))).getByText("Annullata dall'impresa")).toBeTruthy();
+    expect((await riga(n("approvato"))).getByText("Approvato il 20 dic 2026")).toBeTruthy();
+    expect((await riga(n("rifiutato"))).getByText("Rifiutato")).toBeTruthy();
+    expect((await riga(n("annullato"))).getByText("Annullato dall'impresa")).toBeTruthy();
     // La bozza il database non la manda; se arrivasse, qui non si vede.
     expect(screen.queryByText(new RegExp(`Lavoro ${n("bozza")}$`))).toBeNull();
 
@@ -110,8 +110,8 @@ describe("la scheda del cliente", () => {
   it("se non c'è niente da firmare, niente avviso; se non c'è nessuna variante, niente riquadro", async () => {
     db.tabelle = { ordini_variazione: [variante(1, "approvato", { firmato_il: null, offline_signed_on: "2026-12-18" }), variante(2, "rifiutato", { firmato_il: "2026-12-19T10:00:00Z" })] };
     portale();
-    expect((await riga(1)).getByText("Approvata il 18 dic 2026")).toBeTruthy();
-    expect((await riga(2)).getByText("Rifiutata il 19 dic 2026")).toBeTruthy();
+    expect((await riga(1)).getByText("Approvato il 18 dic 2026")).toBeTruthy();
+    expect((await riga(2)).getByText("Rifiutato il 19 dic 2026")).toBeTruthy();
     expect(testo()).not.toMatch(/da approvare|Finché non approvi/);
     expect(dove()).toEqual([]);
     cleanup(); client.clear();
@@ -163,7 +163,7 @@ describe("la scheda del cliente", () => {
     db.tabelle = { ordini_variazione: [variante(1, "in_attesa")] };
     db.rotte = { ordini_variazione: { status: 500, code: "57014", message: "canceling statement due to statement timeout" } };
     portale();
-    expect((await screen.findByRole("alert")).textContent).toContain("Varianti non disponibili.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Lavori extra non disponibili.");
     db.rotte = {};
     fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
     await riga(1);
@@ -177,7 +177,7 @@ describe("la scheda del cliente", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Leggi e firma" }));
     db.tabelle = { ordini_variazione: [variante(1, "approvato")] };
     fireEvent.click(await screen.findByText("Indietro"));
-    expect(await screen.findByText("Approvata il 20 dic 2026")).toBeTruthy();
+    expect(await screen.findByText("Approvato il 20 dic 2026")).toBeTruthy();
     expect(testo()).not.toMatch(/da approvare|Leggi e firma/);
   });
 });

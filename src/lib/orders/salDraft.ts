@@ -39,7 +39,7 @@ export function prepareSalLines(lines:readonly SalDraftLine[],contractNet?:numbe
   const contractual=rows.reduce((cents,row)=>cents+Math.round(row.importo_contrattuale*100),0)/100;
   if(total>9_999_999_999.99)throw new Error("Il totale supera l'importo massimo del verbale SAL.");
   if(contractNet!==undefined && Number.isFinite(contractNet) && contractNet>=0 && contractual>contractNet+0.01)
-    throw new Error("Le voci superano il valore netto del contratto, incluse le varianti approvate. Verifica gli importi.");
+    throw new Error("Le voci superano il valore netto del contratto, inclusi i lavori extra approvati. Verifica gli importi.");
   return {rows,total,contractual};
 }
 export function salListIssues(rows:readonly {id:string;numero_sal:number;stato:string;importo_totale:number}[]):string[]{

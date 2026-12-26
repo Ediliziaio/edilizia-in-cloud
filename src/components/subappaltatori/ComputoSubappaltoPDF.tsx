@@ -42,7 +42,7 @@ export function ComputoSubappaltoPDF({ dati: d }: { dati: DatiComputoSubappalto 
         <RigaEco label="Totale lavori" valore={euroContratto(lavori)} />
         {d.oneri > 0 && <RigaEco label="Oneri sicurezza" valore={euroContratto(d.oneri)} />}
         <RigaEco label="Totale IVA esclusa" valore={euroContratto(lavori + d.oneri)} forte />
-        <Text style={s.ecoNota}>Riepilogo operativo del contratto e delle varianti registrate. Le condizioni concordate e i documenti firmati si consultano nel contratto.</Text>
+        <Text style={s.ecoNota}>Riepilogo operativo del contratto e dei lavori extra registrati. Le condizioni concordate e i documenti firmati si consultano nel contratto.</Text>
       </View>
     </Page>
   </Document>;

@@ -33,7 +33,7 @@ export function AttiAggiuntivi({ generaleId, atti, puoModificare }: { generaleId
   return (
     <section aria-labelledby="atti-titolo" className="rounded-lg border bg-card">
       <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <h3 id="atti-titolo" className="text-sm font-semibold">{t("Atti aggiuntivi, varianti e proroghe")}</h3>
+        <h3 id="atti-titolo" className="text-sm font-semibold">{t("Atti aggiuntivi, lavori extra e proroghe")}</h3>
         {puoModificare && (
           <Button size="sm" variant="outline" onClick={() => setInModifica("nuovo")}><Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Aggiungi")}</Button>
         )}

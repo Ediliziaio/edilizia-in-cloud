@@ -139,7 +139,7 @@ export function bozzaVarianteDaDocumento(
   const elenco = !tuttePrezzate && letta.voci.length > 0
     ? `Lavori:\n${letta.voci.map((v) => `- ${v.segno === "tolta" ? "Togliere: " : ""}${v.descrizione}${v.quantita != null ? ` (${decimale(v.quantita)}${v.unita ? ` ${v.unita}` : ""})` : ""}`).join("\n")}`
     : "";
-  if (!tuttePrezzate && letta.voci.length > 0) avvisi.push("Non tutte le voci hanno quantità e prezzo: la variante è a corpo, con l'elenco nella descrizione.");
+  if (!tuttePrezzate && letta.voci.length > 0) avvisi.push("Non tutte le voci hanno quantità e prezzo: il lavoro extra è a corpo, con l'elenco nella descrizione.");
   if (!tuttePrezzate && letta.importo_a_corpo_eur == null) avvisi.push("Il documento non dice l'importo: scrivilo prima di salvare.");
   if (!letta.titolo) avvisi.push("Il documento non ha un titolo chiaro: scrivilo tu.");
 

@@ -6,6 +6,6 @@ export function escapeVariationHtml(value: unknown) {
 }
 export function variationEmailAmount(value: unknown) {
   const amount = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
-  if (!Number.isFinite(amount)) throw new Error("Importo della variante non valido");
+  if (!Number.isFinite(amount)) throw new Error("Importo del lavoro extra non valido");
   return amount.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 }

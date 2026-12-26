@@ -413,7 +413,7 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
 
   const rischi: AnalisiEconomia["rischi"] = [];
   if (marginePerc != null && marginePerc < 10) rischi.push({ livello: "alto", testo: `Margine del ${marginePerc.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%: con un imprevisto il lavoro va in perdita.` });
-  else if (marginePerc != null && marginePerc < 20) rischi.push({ livello: "medio", testo: `Margine del ${marginePerc.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%: poco spazio per varianti e ritardi.` });
+  else if (marginePerc != null && marginePerc < 20) rischi.push({ livello: "medio", testo: `Margine del ${marginePerc.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%: poco spazio per lavori extra e ritardi.` });
   if (vociSenzaCosto) rischi.push({ livello: "medio", testo: `${vociSenzaCosto} ${vociSenzaCosto === 1 ? "voce senza costo stimato" : "voci senza costo stimato"}: completa i costi per conoscere il margine.` });
   if (sconto > 0 && costo > 0 && margine > 0) rischi.push({ livello: "medio", testo: `Lo sconto vale il ${(sconto / (margine + sconto) * 100).toLocaleString("it-IT", { maximumFractionDigits: 0 })}% del margine che avevi.` });
   if (esposizioneMassima < 0 && netto > 0 && -esposizioneMassima / netto > 0.15) rischi.push({ livello: "alto", testo: `Anticipi fino a ${Math.round(-esposizioneMassima).toLocaleString("it-IT")} € di tasca tua${accontoConsigliato ? `: con un acconto del ${accontoConsigliato}% il cantiere si finanzia da solo` : ""}.` });

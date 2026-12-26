@@ -36,7 +36,7 @@ describe("Certificato sulla scheda SAL", () => {
   it("il modulo parte dal certificato, rifà il netto e si apre solo a chi può cambiarlo", () => {
     const { rerender } = render(avvolgi(<CertificatoSal {...base} puoModificare inModifica certificato={fatto} />));
     expect(screen.getByRole("heading", { name: "Certificato di pagamento, SAL n. 2" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Varianti ed extra eseguiti")).toHaveValue("100,00");
+    expect(screen.getByLabelText("Lavori extra eseguiti")).toHaveValue("100,00");
     fireEvent.change(screen.getByLabelText("Ritenuta di garanzia %"), { target: { value: "5" } });
     // 1.100 − 5% (55) − 100 − 500 = 445
     expect(screen.getByText(/^Netto del certificato: 445,00/)).toBeInTheDocument();

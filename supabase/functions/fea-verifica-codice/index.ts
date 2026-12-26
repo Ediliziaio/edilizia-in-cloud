@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
     ]);
     const tipi: Record<string, string> = {
       quote: "Preventivo", fv: "Preventivo fotovoltaico", subappalto: "Contratto di subappalto", rendiconto: "Rendiconto dei lavori", sal: "Verbale di stato avanzamento lavori",
-      sessione: "Modulo", order: "Verbale di commessa", odv: "Lavori extra e varianti",
+      sessione: "Modulo", order: "Verbale di commessa", odv: "Lavori extra",
     };
     return risposta(200, {
       trovato: true,

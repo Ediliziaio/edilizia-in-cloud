@@ -132,7 +132,7 @@ fabbisogno_acquisti_commessa,orders:read,"{""permessi"": [""can_view_orders"", "
 crea_bozza_ordine_materiali,orders:write,"{""permessi"": [""can_edit_orders"", ""can_manage_purchasing"", ""can_view_costs""], ""ampio"": true}",,True,True,f67d58c5bddd600cc5761e7d46d07bc9b7e09671859b7eaed23f30d151f21b43
 anteprima_ingresso_ddt,orders:read,"{""permessi"": [""can_view_orders"", ""can_view_warehouse""], ""ampio"": true}",,False,False,123c1dbc693a630ef34e54aa28d5bad31b772ff77a82bf572a0ccc4dc9928c70
 conferma_ingresso_ddt,orders:write,"{""permessi"": [""can_edit_orders"", ""can_edit_warehouse""], ""ampio"": true}",,True,True,7145b9504cdc014e5e5b894e14456016675ff4079581842b6af9139cdfbc709d
-conto_economico_commessa,orders:read,"{""permessi"": [""can_view_orders"", ""can_view_costs"", ""can_view_margins"", ""importi""], ""ampio"": true}",,False,False,e4b80558d22d32f3cf7256cae1208f15447d310fa73e10c65f8a69573907d9f0
+conto_economico_commessa,orders:read,"{""permessi"": [""can_view_orders"", ""can_view_costs"", ""can_view_margins"", ""importi""], ""ampio"": true}",,False,False,6faa605a04486b258fbdfa2b0b8be4a32ddd056fca01101de50a7fbfd8e33654
 pianifica_ricontatto_opportunita,tasks:write,"{""permessi"": [""can_view_marketing_activities"", ""can_view_marketing_contacts"", ""can_edit_marketing_opportunities""], ""ampio"": true}",crm_modulo,True,True,cd633dc0a91b5e1aa82fce00132e29d82c16257669e1e4f53f0a60a5479f9a92
 rapportini_commessa,orders:read,"{""permessi"": [""can_view_orders"", ""can_view_giornale_lavori""], ""ampio"": true}",,False,False,ff4ec492d1d6f8bc1ed4227e6bb754326c5bf10ecc9f7105ec49220a787fbdbd
 dettaglio_ordine_acquisto,orders:read,"{""permessi"": [[""can_view_orders"", ""can_manage_purchasing""]], ""ampio"": true}",,False,False,dfac25cb90c9bb74f3430d5496ac7f044a2f3613fe709fb29cd4144295f6f20d
@@ -144,7 +144,7 @@ anteprima_post_social,stats:read,"{""permessi"": [""can_view_marketing_dashboard
 richiedi_revisione_post,contacts:write,"{""permessi"": [""can_view_marketing_dashboard"", ""can_edit_marketing""], ""ampio"": true}",,True,True,30a363caceabb3fdf797bd6ae2ce6ef1e17db3e1a74d34d7fa87ebcba1b6cccd
 programma_post_social,actions:sensitive,"""admin""",,True,True,70e218d5a81a23c06a75766588fd353094fccb540b5b92d315c591961d8677d3
 annulla_programmazione_post,contacts:write,"""admin""",,True,True,7c9d17bfc46478267d02149543a304f6250ee9c521a0953eee7da06f38868d89
-simula_margine_preventivo,quotes:read,"{""permessi"": [""can_view_preventivi"", ""can_view_costs"", ""can_view_margins"", ""importi""]}",preventivi_crm,False,False,975e0b94cac25f4d2957adbe1afb067b19d3ea452d0c2c1619a208ec77726a06
+simula_margine_preventivo,quotes:read,"{""permessi"": [""can_view_preventivi"", ""can_view_costs"", ""can_view_margins"", ""importi""]}",preventivi_crm,False,False,971601d1edd3b0bf934e9ad89a9ba19ee35b505339d147af06d86e64f6f92e8d
 caselle_email_personali,email:read,"{""permessi"": [""can_view_marketing_email""]}",,False,False,f731927899da819f427a384d56cfba623746b6370e636f863ad049ca3a519941
 bozza_email_preventivo,quotes:write,"{""permessi"": [""can_view_marketing_email"", ""can_edit_preventivi"", ""can_view_marketing_opportunities"", ""importi""], ""ampio"": true}",preventivi_crm,True,True,13ce496062733d8f485ae1359cc1a8229d09db8d10fda6a9f480ce15a5465500
 anteprima_commessa_intervento,orders:read,"{""permessi"": [""can_edit_orders"", ""can_edit_preventivi"", ""can_view_marketing_opportunities"", ""importi""], ""ampio"": true}",preventivi_crm,False,False,8d217c3ebb1d5fcf420e25eba59e961e0426b06c3d5558b3c993392fdadb823a

@@ -295,7 +295,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const vaiARivedi = (): void => { if (!mancaQualcosa()) void run("Preparo il PDF…", async () => {
     const data = dirty || !receipt || campiAperti ? await save(true) : receipt;
     const revisione = data.workspace?.revision;
-    if (revisione === undefined) throw new Error(tr("Questa variante è stata scritta prima e non si può rifare da qui: aprila da Economia → Documenti."));
+    if (revisione === undefined) throw new Error(tr("Questo lavoro extra è stato scritto prima e non si può rifare da qui: aprilo da Economia → Documenti."));
     if (!fresh || dirty || campiAperti) {
       const next = await workflow.request(id,"document",{revision:revisione});
       absorb(next);
@@ -334,7 +334,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       tipo_documento: "odv", documento_id: id, tipo_firmatario: "b2c",
       signer_email: email, signer_name: nomeCliente.trim(), scadenza_giorni: 30,
     }).catch((e: unknown) => {
-      throw new Error(tr("La variante è pronta e in attesa, ma la richiesta di firma non è partita. Riprova da qui. ({motivo})", { motivo: e instanceof Error && e.message && !/non-2xx/i.test(e.message) ? e.message : tr("controlla l'email del cliente e la connessione") }));
+      throw new Error(tr("Il lavoro extra è pronto e in attesa, ma la richiesta di firma non è partita. Riprova da qui. ({motivo})", { motivo: e instanceof Error && e.message && !/non-2xx/i.test(e.message) ? e.message : tr("controlla l'email del cliente e la connessione") }));
     });
     if (alive.current) {
       await firmaEsistente.refetch();
@@ -363,13 +363,13 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const registraFirmata = (): void => void run("Registro la firma…", async () => {
     const ok = await chiediConferma({
       title: tr("Il cliente ha accettato?"),
-      description: cala ? tr("Il contratto scende dell'importo. Nelle Lavorazioni non nasce nessuna fase.") : tr("L'importo entra nel contratto e la variante diventa una fase delle Lavorazioni."),
+      description: cala ? tr("Il contratto scende dell'importo. Nelle Lavorazioni non nasce nessuna fase.") : tr("L'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni."),
       confirmLabel: tr("Sì, ha accettato"),
       cancelLabel: tr("Non ancora"),
     });
     if (!ok) return;
     absorb(await workflow.request(id,"approve_offline",{evidence_id:selectedEvidence,signer_name:signer,signed_on:signedOn,confirmed:true}));
-    toast.success(tr("Variante approvata"));
+    toast.success(tr("Lavoro extra approvato"));
   });
 
   /**
@@ -380,7 +380,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const accettaQui = (): void => { if (editable && mancaQualcosa()) return; void run("Accetto…", async () => {
     const ok = await chiediConferma({
       title: tr("La accetti tu, senza documento?"),
-      description: cala ? tr("Niente PDF e niente firma del cliente: il contratto scende dell'importo. Nelle Lavorazioni non nasce nessuna fase.") : tr("Niente PDF e niente firma del cliente: l'importo entra nel contratto e la variante diventa una fase delle Lavorazioni."),
+      description: cala ? tr("Niente PDF e niente firma del cliente: il contratto scende dell'importo. Nelle Lavorazioni non nasce nessuna fase.") : tr("Niente PDF e niente firma del cliente: l'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni."),
       confirmLabel: tr("Sì, l'ho concordato"),
       cancelLabel: tr("Non ancora"),
     });
@@ -388,7 +388,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     if (dirty || !receipt || campiAperti) await save(true);
     absorb(await workflow.request(id, "approve_interno", { confirmed: true, signer_name: nomeCliente.trim() }));
     if (alive.current) setPasso("manda");
-    toast.success(tr("Variante approvata"));
+    toast.success(tr("Lavoro extra approvato"));
   }); };
 
   const annullabile = canEdit && !!receipt && ["bozza","in_attesa"].includes(receipt.variation.status);
@@ -407,17 +407,17 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   });
   const annulla = (): void => void run("Annullo…", async () => {
     const ok = await chiediConferma({
-      title: tr("Annullare questa variante?"),
-      description: tr("Resta nel registro come annullata. Il link smette di funzionare, i documenti restano."),
-      confirmLabel: tr("Annulla variante"), cancelLabel: tr("Lasciala com'è"), variant: "destructive",
+      title: tr("Annullare questo lavoro extra?"),
+      description: tr("Resta nel registro come annullato. Il link smette di funzionare, i documenti restano."),
+      confirmLabel: tr("Annulla lavoro extra"), cancelLabel: tr("Lasciala com'è"), variant: "destructive",
     });
     if (ok) { absorb(await workflow.request(id,"cancel")); setPdf(null); setPasso("manda"); }
   });
 
   const passoCorrente = PASSI.findIndex(p => p.id === passo);
-  const titolo = receipt ? tr("Variante #{n}", { n: receipt.variation.numero_odv }) : existing ? tr("Variante") : tr("Nuova variante");
-  const sottotitolo = existing && !receipt ? "" : archiviata ? tr("Variante chiusa. Nessun importo aggiunto al contratto.")
-    : approvata ? tr("Variante approvata e registrata nel contratto.")
+  const titolo = receipt ? tr("Lavoro extra #{n}", { n: receipt.variation.numero_odv }) : existing ? tr("Lavoro extra") : tr("Nuovo lavoro extra");
+  const sottotitolo = existing && !receipt ? "" : archiviata ? tr("Lavoro extra chiuso. Nessun importo aggiunto al contratto.")
+    : approvata ? tr("Lavoro extra approvato e registrato nel contratto.")
     : pending ? tr("Mandata al cliente: aspetta la firma.")
     : !vedeImporti ? tr("Scrivi cosa si fa e quanto, poi salva la bozza.")
     : tr("Scrivi cosa fai, guardi il PDF, lo mandi. Niente parte senza il tuo clic.");
@@ -444,15 +444,15 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const indicatore = !chiusa && <div className="mt-2 flex items-center justify-between gap-2">
     {passi}
     {annullabile && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={eliminabile ? elimina : annulla}
-      className="h-8 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground hover:text-destructive" aria-label={eliminabile ? tr("Elimina bozza") : tr("Annulla variante")} title={eliminabile ? tr("Elimina bozza") : tr("Annulla variante")}>
-      {eliminabile ? <Trash2 className="h-4 w-4" aria-hidden /> : <Ban className="h-4 w-4" aria-hidden />}<span className="max-sm:hidden">{eliminabile ? tr("Elimina bozza") : tr("Annulla variante")}</span>
+      className="h-8 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground hover:text-destructive" aria-label={eliminabile ? tr("Elimina bozza") : tr("Annulla lavoro extra")} title={eliminabile ? tr("Elimina bozza") : tr("Annulla lavoro extra")}>
+      {eliminabile ? <Trash2 className="h-4 w-4" aria-hidden /> : <Ban className="h-4 w-4" aria-hidden />}<span className="max-sm:hidden">{eliminabile ? tr("Elimina bozza") : tr("Annulla lavoro extra")}</span>
     </Button>}
   </div>;
 
   /** Quanto vale, sempre in vista: sotto il modulo mentre si scrive, in cima quando si manda. */
   const cifra = (etichetta: string, valore: number, forte = false) => <span className="text-muted-foreground max-sm:flex max-sm:flex-col max-sm:justify-end">{etichetta} <strong className={cn("font-semibold tabular-nums text-foreground", forte && "text-base")}>{formatCurrency(valore)}</strong></span>;
   const striscia = conti && <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-xs max-sm:grid max-sm:grid-cols-2 max-sm:items-end max-sm:gap-y-1 sm:text-sm" aria-label={tr("Quanto cambia")}>
-    {cifra(tr("Questa variante"), conti.delta, true)}
+    {cifra(tr("Questo lavoro extra"), conti.delta, true)}
     {conti.grossDelta !== null && cifra(tr("Con IVA {aliquota}%", { aliquota: conti.rate }), conti.grossDelta)}
     {/* Dopo l'approvazione il contratto comprende già la variante: sommarla ancora darebbe un numero sbagliato. */}
     {!chiusa && conti.revisedNet !== null && cifra(tr("Contratto se accetta"), conti.revisedNet)}
@@ -502,18 +502,18 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
         {!archiviata && receipt && <div className="space-y-1 rounded-lg border bg-muted/30 px-3 py-2"><p className="break-words text-sm font-medium" dir="auto">{receipt.variation.titolo}</p>{striscia}</div>}
         {archiviata ? (
           <section className="space-y-2 rounded-lg border p-4">
-            <h3 className="font-semibold">{stato==="rifiutato" ? tr("Variante rifiutata") : tr("Variante annullata")}</h3>
+            <h3 className="font-semibold">{stato==="rifiutato" ? tr("Lavoro extra rifiutato") : tr("Lavoro extra annullato")}</h3>
             <p>{receipt?.variation.titolo}</p>
-            {vedeImporti && receipt?.document && <Button disabled={busy} variant="outline" onClick={()=>void run("Apro…",()=>showDocument())}>{tr("Apri il PDF della variante")}</Button>}
+            {vedeImporti && receipt?.document && <Button disabled={busy} variant="outline" onClick={()=>void run("Apro…",()=>showDocument())}>{tr("Apri il PDF del lavoro extra")}</Button>}
           </section>
         ) : approvata ? (
           <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
             <p className="flex items-center gap-2 text-sm font-medium text-emerald-900"><Check className="h-4 w-4" />{receipt?.variation.approval_channel === "interno" ? tr("Accettato in azienda, senza documento") : receipt?.variation.approval_channel === "offline" ? tr("Accettato dal cliente con firma su carta") : tr("Accettato dal cliente online, dal link")}{receipt?.variation.firmato_da ? ` · ${receipt.variation.firmato_da}` : ""}.</p>
-            <p className="text-sm text-emerald-900">{(importo === null ? cala : importo < 0) ? tr("Riduzione registrata. Non viene creata una fase.") : tr("Importo registrato. Nel registro delle varianti trovi la fase e il suo avanzamento.")}</p>
+            <p className="text-sm text-emerald-900">{(importo === null ? cala : importo < 0) ? tr("Riduzione registrata. Non viene creata una fase.") : tr("Importo registrato. Nel registro dei lavori extra trovi la fase e il suo avanzamento.")}</p>
             {vedeImporti && <div className="flex flex-wrap gap-2">
               {copiaFirmata && <Button variant="outline" size="sm" disabled={busy}
                 onClick={() => void run("Apro…", () => showDocument(copiaFirmata))}>{tr("Apri la copia firmata")}</Button>}
-              {receipt?.document && <Button variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument())}>{tr("Apri il PDF della variante")}</Button>}
+              {receipt?.document && <Button variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument())}>{tr("Apri il PDF del lavoro extra")}</Button>}
               {evidence.filter(item => item.id !== copiaFirmata).map(item => <Button key={item.id} variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument(item.id))}>{tr("Copia caricata: {nome}", { nome: String(item.file_name ?? "") })}</Button>)}
             </div>}
           </div>
@@ -547,7 +547,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
 
           {receipt?.document && canEdit && <div className="space-y-3 rounded-lg border p-4">
             <p className="text-sm font-medium">{tr("Oppure: l'ha già firmato su carta")}</p>
-            {!canRecordApproval ? <p className="text-xs text-muted-foreground">{tr("Puoi conservare la copia firmata, ma l'accettazione la registra chi ha il permesso sulle varianti.")}</p>
+            {!canRecordApproval ? <p className="text-xs text-muted-foreground">{tr("Puoi conservare la copia firmata, ma l'accettazione la registra chi ha il permesso sui lavori extra.")}</p>
               : <p className="text-xs text-muted-foreground">{tr("Carica la copia firmata: il PDF, o la foto del foglio fatta col telefono (diventa un PDF da sé). Fino a 10 MB. Con nome e data è accettato.")}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" disabled={!canUploadEvidence || busy || dirty} onClick={() => document.getElementById("variation-evidence")?.click()}><Upload className="mr-1.5 h-3.5 w-3.5" />{tr("Carica la copia firmata o la foto")}</Button>
@@ -596,7 +596,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   </AlertDialog>;
   const azioni = <>
       <Button variant={!vedeImporti && dirty && editable ? "default" : "outline"} disabled={busy} onClick={close}>
-        {dirty && editable ? (inline ? tr("Salva bozza") : tr("Salva bozza e chiudi")) : (inline ? tr("Torna alle varianti") : tr("Chiudi"))}
+        {dirty && editable ? (inline ? tr("Salva bozza") : tr("Salva bozza e chiudi")) : (inline ? tr("Torna ai lavori extra") : tr("Chiudi"))}
       </Button>
       {vedeImporti && canRecordApproval && ((!existing && !receipt) || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="ghost" className="max-sm:border max-sm:text-xs" disabled={busy} onClick={accettaQui}>
         {busy && azione.startsWith("Accetto") ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4 max-sm:hidden" />}{tr("Accettala tu, senza documento")}

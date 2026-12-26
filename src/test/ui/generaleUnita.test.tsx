@@ -583,7 +583,7 @@ it("simula il prezzo senza salvare e azzera i costi residui al cambio unità", (
   fireEvent.change(scelta, { target: { value: "o-A1" } });
   const costi = screen.getByLabelText(/Costi ancora da sostenere/);
   fireEvent.change(costi, { target: { value: "60000" } });
-  expect(screen.getByText(/Prezzo minimo incluse varianti/)).toHaveTextContent(/200.000/);
+  expect(screen.getByText(/Prezzo minimo inclusi i lavori extra/)).toHaveTextContent(/200.000/);
   fireEvent.change(scelta, { target: { value: "o-A2" } });
   expect(costi).toHaveValue("");
   expect(m.salva).not.toHaveBeenCalled();

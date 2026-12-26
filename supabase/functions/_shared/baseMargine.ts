@@ -4,7 +4,7 @@
  * a metà e il ricavo è intero: il numero è alto per forza e non è il guadagno sul lavoro fatto.
  */
 export const BASE_MARGINE =
-  "Contratto intero più varianti approvate, meno i costi registrati finora. A lavori in corso NON è il guadagno: " +
+  "Contratto intero più lavori extra approvati, meno i costi registrati finora. A lavori in corso NON è il guadagno: " +
   "mancano i costi ancora da sostenere. Presentalo come «contratto meno costi registrati», non come margine maturato o finale.";
 
 interface RigaEconomica {

@@ -10,7 +10,7 @@ export interface VarianteSal {
 export function valoreContrattoSal(base: number | null, variations: ReadonlyArray<VarianteSal>) {
   if (base != null && !Number.isFinite(Number(base))) throw new Error("Importo del contratto non verificabile");
   const approved = variations.filter(v => v.status === "approvato");
-  if (approved.some(v => !Number.isFinite(Number(v.impatto_economico ?? 0)))) throw new Error("Importo delle varianti approvate non verificabile");
+  if (approved.some(v => !Number.isFinite(Number(v.impatto_economico ?? 0)))) throw new Error("Importo dei lavori extra approvati non verificabile");
   const varianti = approved.reduce((sum, v) => sum + Number(v.impatto_economico ?? 0), 0);
   return { totale: Math.round((Number(base ?? 0) + varianti) * 100) / 100, varianti: Math.round(varianti * 100) / 100 };
 }

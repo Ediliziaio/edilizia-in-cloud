@@ -21,13 +21,13 @@ export const ristrutturazioneCompletaContent: TetEditorialContent = {
   ],
   usp: [
     ["Un quadro leggibile", "Opere edili, impianti e finiture restano distinguibili nel riepilogo e nel computo."],
-    ["Decisioni tracciate", "Scelte e varianti hanno riferimenti condivisi, insieme agli eventuali effetti su prezzo e calendario."],
+    ["Decisioni tracciate", "Scelte e lavori extra hanno riferimenti condivisi, insieme agli eventuali effetti su prezzo e calendario."],
     ["Consegna organizzata", "Documenti, riscontri ed eventuali attività residue vengono raccolti in un riepilogo finale."],
   ],
   journey: [
     ["01 · Esigenze e rilievo", "Ambienti, priorità, stato accessibile e perimetro della proposta."],
     ["02 · Scelte e conferma", "Soluzione, materiali, computo e condizioni da approvare."],
-    ["03 · Cantiere", "Fasi coordinate e aggiornamento sulle decisioni o varianti necessarie."],
+    ["03 · Cantiere", "Fasi coordinate e aggiornamento sulle decisioni o lavori extra necessari."],
     ["04 · Consegna", "Riscontri previsti, documentazione e attività residue concordate."],
   ],
   guarantees: [
@@ -81,7 +81,7 @@ export const ristrutturazioneCompletaContent: TetEditorialContent = {
       ["Consegna", "Riepilogare controlli eseguiti, documenti e attività ancora da definire."],
     ] },
     documenti: { title: "La casa rinnovata. *I riferimenti da conservare*.", intro: "La documentazione segue la fornitura reale. Ogni documento va riferito all'ambito e al soggetto che lo rilascia.", items: [
-      ["Opere e varianti", "Riepilogo delle lavorazioni e delle modifiche approvate."],
+      ["Opere e lavori extra", "Riepilogo delle lavorazioni e delle modifiche approvate."],
       ["Prodotti", "Schede e indicazioni disponibili dei materiali e componenti forniti."],
       ["Impianti e verifiche", "Documenti applicabili alle opere eseguite e riscontri previsti."],
       ["Uso e assistenza", "Istruzioni pertinenti, condizioni applicabili e contatti di riferimento."],

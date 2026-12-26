@@ -227,13 +227,13 @@ export function AffidaVociDialog({ orderId, companyId, voci, fasi, onChiudi, onC
                                   {!s.piena && s.affidata > 0 && <> · <span className="text-amber-800">{t("restano {quantita}", { quantita: `${qt(s.residua)} ${v.unita ?? ""}` })}</span></>}
                                   {s.margine != null && <> · {t("margine")} <span className={s.margine < 0 ? "text-destructive" : ""}>{formatCurrency(s.margine)}</span></>}
                                 </p>
-                                {s.oltre > 0.0005 && <p className="w-full text-[11px] font-medium text-red-700">{t("Affidati {quantita} più della voce: da rivedere (togli una quota, o variante del contratto)", { quantita: `${qt(s.oltre)} ${v.unita ?? ""}` })}</p>}
+                                {s.oltre > 0.0005 && <p className="w-full text-[11px] font-medium text-red-700">{t("Affidati {quantita} più della voce: da rivedere (togli una quota, o registra un lavoro extra sul contratto)", { quantita: `${qt(s.oltre)} ${v.unita ?? ""}` })}</p>}
                                 <div className="flex shrink-0 flex-wrap gap-1">
                                   {tutteQuote.length === 0 && <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal">{t("Senza ditta")}</Badge>}
                                   {tutteQuote.map((a) => (
                                     <button key={a.id} type="button" disabled={a.stato === "a_contratto" || occupato}
                                       className="rounded-md border bg-background px-1.5 py-0.5 text-left text-[11px] hover:bg-muted disabled:opacity-80"
-                                      title={a.stato === "a_contratto" ? t("In un contratto: si cambia con una variante") : t("Prezzo: {origine}", { origine: t(ORIGINE[a.origine_prezzo]) })}
+                                      title={a.stato === "a_contratto" ? t("In un contratto: si cambia con un lavoro extra") : t("Prezzo: {origine}", { origine: t(ORIGINE[a.origine_prezzo]) })}
                                       aria-label={`${t("Quota di {ditta} su {voce}", { ditta: nome(a.subappaltatore_id), voce: v.descrizione })}${a.attivita ? ` · ${a.attivita}` : ""}`}
                                       onClick={() => setInModifica({ id: a.id, attivita: a.attivita, quantita: String(a.quantita).replace(".", ","), prezzo: a.prezzo_unitario == null ? "" : String(a.prezzo_unitario).replace(".", ","), comprende: a.comprende })}>
                                       <span className="font-medium">{nome(a.subappaltatore_id)}</span>{a.attivita && <span> · {a.attivita}</span>} · {qt(a.quantita)} {v.unita ?? ""} × {a.prezzo_unitario == null ? <span className="text-destructive">{t("prezzo da scrivere")}</span> : formatCurrency(a.prezzo_unitario)}

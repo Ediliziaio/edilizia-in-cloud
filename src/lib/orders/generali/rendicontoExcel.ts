@@ -250,7 +250,7 @@ export async function creaExcelDossier(d: DatiDossier): Promise<ArrayBuffer> {
       ["Importo a base", v?.base ?? null, k.dataFirma],
       ["Ribasso", v ? -v.ribasso : null, null],
       ["Oneri della sicurezza", v?.sicurezza ?? null, null],
-      ["Atti aggiuntivi e varianti", v?.atti ?? null, null],
+      ["Atti aggiuntivi e lavori extra", v?.atti ?? null, null],
       ["Valore aggiornato", v?.aggiornato ?? null, null],
       ["Messo a SAL", k.aSal, null],
       ["Fatturato", k.fatture.emesso, null],

@@ -55,8 +55,8 @@ const STATO_COLORS: Record<string, string> = {
 
 const STATO_LABELS: Record<string, string> = {
   proposta: "Proposta",
-  approvata: "Approvata",
-  rifiutata: "Rifiutata",
+  approvata: "Approvato",
+  rifiutata: "Rifiutato",
 };
 
 const emptyForm = () => ({
@@ -110,7 +110,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success(t("Variante aggiunta"));
+      toast.success(t("Lavoro extra aggiunto"));
       queryClient.invalidateQueries({ queryKey: ["varianti-cliente", orderId] });
       setDialogOpen(false);
       setForm(emptyForm());
@@ -139,7 +139,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success(t("Variante eliminata"));
+      toast.success(t("Lavoro extra eliminato"));
       queryClient.invalidateQueries({ queryKey: ["varianti-cliente", orderId] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -156,7 +156,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <CardTitle className="text-base flex items-center gap-2">
               <GitBranch className="h-4 w-4 text-primary" aria-hidden="true" />
-              {t("Varianti di commessa")}
+              {t("Lavori extra di commessa")}
               <Badge variant="secondary">{varianti.length}</Badge>
             </CardTitle>
             <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
               {!readOnly && (
                 <Button size="sm" onClick={() => setDialogOpen(true)}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  {t("Aggiungi variante")}
+                  {t("Aggiungi lavoro extra")}
                 </Button>
               )}
             </div>
@@ -183,11 +183,11 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
             <div className="text-center py-6 space-y-2">
               <GitBranch className="h-8 w-8 text-muted-foreground/30 mx-auto" aria-hidden="true" />
               <p className="text-sm text-muted-foreground">
-                {readOnly ? t("Nessuna variante comunicata.") : t("Nessuna variante aggiunta.")}
+                {readOnly ? t("Nessun lavoro extra comunicato.") : t("Nessun lavoro extra aggiunto.")}
               </p>
               {!readOnly && (
                 <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
-                  <Plus className="h-4 w-4" /> {t("Crea prima variante")}
+                  <Plus className="h-4 w-4" /> {t("Crea primo lavoro extra")}
                 </Button>
               )}
             </div>
@@ -238,9 +238,9 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
                           onClick={async () => {
                             if (
                               await confirm({
-                                title: t("Eliminare la variante?"),
+                                title: t("Eliminare il lavoro extra?"),
                                 description:
-                                  t("La variante verrà rimossa definitivamente dalla commessa. L'operazione non può essere annullata."),
+                                  t("Il lavoro extra verrà rimosso definitivamente dalla commessa. L'operazione non può essere annullata."),
                                 confirmLabel: t("Elimina"),
                                 variant: "destructive",
                               })
@@ -249,7 +249,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
                             }
                           }}
                           disabled={deleteMutation.isPending}
-                          aria-label={t("Elimina variante")}
+                          aria-label={t("Elimina lavoro extra")}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
@@ -268,7 +268,7 @@ export function VariantiCard({ orderId, companyId, readOnly = false }: VariantiC
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>{t("Nuova variante di commessa")}</DialogTitle>
+              <DialogTitle>{t("Nuovo lavoro extra di commessa")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-3 py-2">
               <div className="space-y-1">

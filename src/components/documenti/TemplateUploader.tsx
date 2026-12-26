@@ -27,7 +27,7 @@ const TIPI_DOC: { value: DocumentoTipo; label: string }[] = [
   { value: 'preventivo', label: 'Preventivo' },
   { value: 'sal', label: 'SAL' },
   { value: 'ddt', label: 'Bolla / DDT' },
-  { value: 'variante', label: 'Variante' },
+  { value: 'variante', label: 'Lavoro extra' },
 ];
 
 function formatFileSize(bytes: number): string {

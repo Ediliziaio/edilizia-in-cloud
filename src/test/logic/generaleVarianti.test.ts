@@ -109,7 +109,7 @@ describe("le accettate entrano nel piano economico", () => {
   it("ricavo e costo previsto a finire, nella stima e nel margine; non nel previsto", () => {
     const base = confrontoVoci([voce], []);
     const c = conVariantiAcquirenti(base, { ricavo: 6500, costo: 5000 });
-    expect(c.ricavi.map((r) => r.etichetta)).toEqual(["Vendite", "Varianti accettate dagli acquirenti"]);
+    expect(c.ricavi.map((r) => r.etichetta)).toEqual(["Vendite", "Lavori extra accettati dagli acquirenti"]);
     expect(c.totali.ricavi).toMatchObject({ previsto: 500000, stima: 506500, scostamento: 6500 });
     expect(c.totali.costi).toMatchObject({ previsto: 0, stima: 5000 });
     expect(c.totali.margine).toMatchObject({ previsto: 500000, stima: 501500 });

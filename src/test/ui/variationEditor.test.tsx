@@ -25,7 +25,7 @@ const fill=()=>{fireEvent.change(screen.getByLabelText("Titolo *"),{target:{valu
 describe("Composizione della variante",()=>{
   it("salva una bozza sul server senza creare link né inviare email",async()=>{
     mock.request.mockImplementation(async(id,action,payload)=>({success:true,variation:{id,status:"bozza",numero_odv:1},workspace:{revision:1,content:payload.content},document:null}));
-    draw();fireEvent.click(screen.getByRole("button",{name:"Nuova variante"}));fill();
+    draw();fireEvent.click(screen.getByRole("button",{name:"Nuovo lavoro extra"}));fill();
     fireEvent.change(screen.getByLabelText(/Note interne/),{target:{value:"INTERNO"}});
     fireEvent.click(screen.getByRole("button",{name:"Salva bozza e chiudi"}));
     await waitFor(()=>expect(mock.request).toHaveBeenCalledOnce());
@@ -44,10 +44,10 @@ describe("Composizione della variante",()=>{
   const dueVarianti=(impatto_economico:number|null)=>[{id:"ok",status:"approvato",titolo:"Massetto",descrizione:"Solo posa",impatto_economico,impatto_giorni:2,numero_odv:1,firma_token:null as null},
     {id:"att",status:"in_attesa",titolo:"Bagno",descrizione:"Solo posa",impatto_economico,impatto_giorni:0,numero_odv:2,firma_token:null as null}];
   // Il PDF riporta il prezzo, e senza l'importo non si sa se è una riduzione, che lavori non ne crea: li fa chi lo vede.
-  const SOLO_CON_IMPORTO=["Crea la fase",/PDF della variante/];
+  const SOLO_CON_IMPORTO=["Crea la fase",/PDF del lavoro extra/];
   it("con gli importi il registro li somma, prepara il PDF e crea la fase",async()=>{
     mock.rows=dueVarianti(400);draw();
-    expect(screen.getByText("Varianti approvate (1)").closest(".dato")).toHaveTextContent("+400,00");
+    expect(screen.getByText("Lavori extra approvati (1)").closest(".dato")).toHaveTextContent("+400,00");
     for(const nome of SOLO_CON_IMPORTO)expect(await screen.findByRole("button",{name:nome})).toBeInTheDocument();
   });
   // Il permesso si legge dal browser, l'importo dal database: basta che uno dei due dica di no.
@@ -55,7 +55,7 @@ describe("Composizione della variante",()=>{
     mock.importi=importi;
     mock.rows=dueVarianti(null);
     render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OdVSection orderId="order" companyId="company" context={{currentNet:undefined}}/></QueryClientProvider>);
-    for(const titolo of ["Contratto iniziale","Varianti approvate (1)","In attesa di firma (1)","Contratto aggiornato"])expect(screen.getByText(titolo).closest(".dato")).toHaveTextContent("—");
+    for(const titolo of ["Contratto iniziale","Lavori extra approvati (1)","In attesa di firma (1)","Contratto aggiornato"])expect(screen.getByText(titolo).closest(".dato")).toHaveTextContent("—");
     expect(document.body).not.toHaveTextContent(/€|0,00/);
     for(const titolo of ["Massetto","Bagno"])expect(screen.getAllByText(titolo).length).toBeGreaterThan(0);
     expect(document.body).toHaveTextContent("+2");
@@ -64,22 +64,22 @@ describe("Composizione della variante",()=>{
     expect(document.body).not.toHaveTextContent("Avanzamento delle fasi non disponibile");
     for(const nome of SOLO_CON_IMPORTO)expect(screen.queryByRole("button",{name:nome})).not.toBeInTheDocument();
   });
-  it("permessi di sola lettura non espongono la creazione",()=>{mock.canEdit=false;draw();expect(screen.queryByRole("button",{name:"Nuova variante"})).not.toBeInTheDocument();});
+  it("permessi di sola lettura non espongono la creazione",()=>{mock.canEdit=false;draw();expect(screen.queryByRole("button",{name:"Nuovo lavoro extra"})).not.toBeInTheDocument();});
   it("un conflitto mantiene i dati digitati e non prepara il PDF",async()=>{
     mock.request.mockRejectedValue(new Error("Bozza modificata da un altro utente. Riaprila"));
-    draw();fireEvent.click(screen.getByRole("button",{name:"Nuova variante"}));fill();
+    draw();fireEvent.click(screen.getByRole("button",{name:"Nuovo lavoro extra"}));fill();
     fireEvent.click(screen.getByRole("button",{name:"Avanti: guarda il PDF"}));
     expect(await screen.findByRole("alert")).toHaveTextContent("altro utente");
     expect(screen.getByLabelText("Titolo *")).toHaveValue("TEST extra");
     expect(mock.open).not.toHaveBeenCalled();expect(mock.insert).not.toHaveBeenCalled();
   });
   it("il doppio clic non produce due salvataggi concorrenti",async()=>{
-    mock.request.mockReturnValue(new Promise(()=>{}));draw();fireEvent.click(screen.getByRole("button",{name:"Nuova variante"}));fill();
+    mock.request.mockReturnValue(new Promise(()=>{}));draw();fireEvent.click(screen.getByRole("button",{name:"Nuovo lavoro extra"}));fill();
     fireEvent.click(screen.getByRole("button",{name:"Salva bozza e chiudi"}));fireEvent.click(screen.getByRole("button",{name:"Salva bozza e chiudi"}));
     expect(mock.request).toHaveBeenCalledOnce();expect(screen.getByRole("button",{name:"Salva bozza e chiudi"})).toBeDisabled();
   });
   it("rifiuta una proposta incompleta prima di inviare al server",async()=>{
-    draw();fireEvent.click(screen.getByRole("button",{name:"Nuova variante"}));fireEvent.click(screen.getByRole("button",{name:"Avanti: guarda il PDF"}));
+    draw();fireEvent.click(screen.getByRole("button",{name:"Nuovo lavoro extra"}));fireEvent.click(screen.getByRole("button",{name:"Avanti: guarda il PDF"}));
     expect(await screen.findByRole("alert")).toBeInTheDocument();expect(mock.request).not.toHaveBeenCalled();
   });
   it("le bozze già salvate si riaprono senza alterare lo stato",async()=>{
@@ -91,17 +91,17 @@ describe("Composizione della variante",()=>{
   });
   it("una proposta già registrata si scarica anche senza token, senza alcuna scrittura o invio",async()=>{
     mock.rows=[{id:"odv",order_id:"order",company_id:"company",status:"in_attesa",titolo:"Extra registrato",descrizione:"Opere extra",motivazione:null,impatto_economico:75,impatto_giorni:2,numero_odv:4,firma_token:null,created_at:"2026-10-09T08:30:00Z",note_interne:"SEGRETO",firma_cliente:null}];
-    draw();fireEvent.click(screen.getByRole("button",{name:"PDF della variante"}));
+    draw();fireEvent.click(screen.getByRole("button",{name:"PDF del lavoro extra"}));
     expect(screen.queryByRole("button",{name:"Invia per email"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:"Prepara il PDF"}));
     const link=await screen.findByRole("link",{name:"Scarica il PDF"});
-    const pdf=atob(link.getAttribute("href")!.split(",")[1]);expect(pdf).toContain("OdV #4");expect(pdf).toContain("2 giorni");expect(pdf).not.toContain("SEGRETO");
-    expect(link.getAttribute("download")).toContain("OdV-4");expect(mock.insert).not.toHaveBeenCalled();expect(mock.invoke).not.toHaveBeenCalled();expect(mock.session).not.toHaveBeenCalled();
+    const pdf=atob(link.getAttribute("href")!.split(",")[1]);expect(pdf).toContain("N. 4");expect(pdf).toContain("2 giorni");expect(pdf).not.toContain("SEGRETO");
+    expect(link.getAttribute("download")).toContain("lavoro-extra-ORD-DEMO-4");expect(mock.insert).not.toHaveBeenCalled();expect(mock.invoke).not.toHaveBeenCalled();expect(mock.session).not.toHaveBeenCalled();
   });
   it("rifiuto e data corrotta non vengono presentati come firme",()=>{
     mock.rows=[{id:"odv",status:"rifiutato",titolo:"Extra",descrizione:"Opere",impatto_economico:50,numero_odv:1,firmato_il:"2026-10-13T23:30:00Z"},
       {id:"bad",status:"approvato",titolo:"Altro",descrizione:"Opere",impatto_economico:10,numero_odv:2,firmato_il:"broken"}];
-    draw();expect(screen.getByText("Rifiutata 14/10/2026")).toBeInTheDocument();expect(screen.queryByText(/^Firmato/)).not.toBeInTheDocument();expect(screen.queryByRole("button",{name:"PDF della variante"})).not.toBeInTheDocument();
+    draw();expect(screen.getByText("Rifiutato 14/10/2026")).toBeInTheDocument();expect(screen.queryByText(/^Firmato/)).not.toBeInTheDocument();expect(screen.queryByRole("button",{name:"PDF del lavoro extra"})).not.toBeInTheDocument();
   });
 });
 describe("Dettaglio voci e riservatezza",()=>{
@@ -149,7 +149,7 @@ describe("Lavoro extra in tre passi (06/11/2026)",()=>{
     document:action==="save"?null:docFinto,
   }));
   const vaiAManda=async()=>{
-    fireEvent.click(screen.getByRole("button",{name:"Nuova variante"}));fill();
+    fireEvent.click(screen.getByRole("button",{name:"Nuovo lavoro extra"}));fill();
     fireEvent.click(screen.getByRole("button",{name:"Avanti: guarda il PDF"}));
     await screen.findByRole("button",{name:"Avanti: mandalo"});
     fireEvent.click(screen.getByRole("button",{name:"Avanti: mandalo"}));
@@ -157,7 +157,7 @@ describe("Lavoro extra in tre passi (06/11/2026)",()=>{
 
   it("«Avanti» salva, prepara il PDF e porta al passo Rivedi: niente link, niente email",async()=>{
     rispondi();mock.open.mockResolvedValue({blob:new Blob(["x"]),name:"p.pdf",url:"blob:x"});
-    draw();fireEvent.click(screen.getByRole("button",{name:"Nuova variante"}));fill();
+    draw();fireEvent.click(screen.getByRole("button",{name:"Nuovo lavoro extra"}));fill();
     fireEvent.click(screen.getByRole("button",{name:"Avanti: guarda il PDF"}));
     await waitFor(()=>expect(mock.open).toHaveBeenCalled());
     expect(mock.request.mock.calls.map(c=>c[1])).toEqual(["save","document"]);
@@ -249,7 +249,7 @@ describe("Registro lavori extra",()=>{
     mock.rows=[{id:"b",numero_odv:1,status:"bozza",titolo:"Intonaco",impatto_economico:100},{id:"p",numero_odv:2,status:"in_attesa",titolo:"Pittura",impatto_economico:20}];
     draw();
     expect(screen.getByText("In attesa di firma (1)")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Cerca varianti"),{target:{value:"#2"}});
+    fireEvent.change(screen.getByLabelText("Cerca lavori extra"),{target:{value:"#2"}});
     expect(screen.queryByText("Intonaco")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:/^Bozze ?1$/}));
     expect(screen.getByText("Nessuna corrispondenza.")).toBeInTheDocument();
@@ -262,7 +262,7 @@ describe("Registro lavori extra",()=>{
     mock.request.mockResolvedValue({variation});
     draw();
     fireEvent.click(screen.getByRole("button",{name:"Documento e approvazione"}));
-    expect(await screen.findByText(status==="annullato"?"Variante annullata":"Variante rifiutata")).toBeInTheDocument();
+    expect(await screen.findByText(status==="annullato"?"Lavoro extra annullato":"Lavoro extra rifiutato")).toBeInTheDocument();
     expect(screen.queryByText("Mandalo al cliente da firmare")).not.toBeInTheDocument();
     expect(screen.queryByText("Accettala tu, senza documento")).not.toBeInTheDocument();
   });
@@ -273,8 +273,8 @@ it("le altre strade stanno nel menu «Importa», gli invii nel menu della riga",
   draw();
   expect(screen.queryByRole("button",{name:/Leggi/})).not.toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole("button",{name:"Importa"}),{key:"Enter"});
-  expect(await screen.findByRole("menuitem",{name:"Variante da PDF, foto o email"})).toBeInTheDocument();
-  expect(screen.queryByRole("menuitem",{name:"Variante da un preventivo accettato"})).not.toBeInTheDocument();
+  expect(await screen.findByRole("menuitem",{name:"Lavoro extra da PDF, foto o email"})).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem",{name:"Lavoro extra da un preventivo accettato"})).not.toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole("menu"),{key:"Escape"});
   await waitFor(()=>expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   fireEvent.keyDown(screen.getByRole("button",{name:"Altre azioni su #4 Pittura"}),{key:"Enter"});

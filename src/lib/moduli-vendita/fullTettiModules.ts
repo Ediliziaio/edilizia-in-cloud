@@ -62,7 +62,7 @@ export function createFullTettiTemplate(base: TetTemplatePdf, id: TettiTemplateM
     usp: entries([
       ["Quantità leggibili", "Superfici, elementi da sostituire e tratti di raccordo hanno voci distinte: puoi comprendere a cosa si riferisce il prezzo."],
       ["Scelte documentate", "Materiali recuperati e ricambi vengono identificati, senza promettere un'uniformità cromatica impossibile da verificare prima della scelta."],
-      ["Varianti concordate", "Se l'apertura localizzata rivela altri problemi, si definiscono lavorazioni, prezzo e tempi aggiuntivi prima di proseguire."],
+      ["Lavori extra concordati", "Se l'apertura localizzata rivela altri problemi, si definiscono lavorazioni, prezzo e tempi aggiuntivi prima di proseguire."],
     ]),
     percorso: entries([
       ["01 · Verifica e perimetro", "Si rilevano le aree accessibili, i difetti visibili e gli accessi necessari. Il computo chiarisce i limiti dell'intervento."],
@@ -127,7 +127,7 @@ export function createFullTettiTemplate(base: TetTemplatePdf, id: TettiTemplateM
         ["Criticità residue", "Annotazione delle anomalie che richiedono approfondimenti o lavorazioni esterne al perimetro."],
       ]),
       documenti: block("Un riepilogo utile, *anche dopo i lavori*.", "I documenti da consegnare vengono concordati nell'offerta e riferiti ai materiali e alle opere effettivamente forniti.", [
-        ["Ambito eseguito", "Elenco delle zone trattate e delle lavorazioni, comprese le varianti concordate."],
+        ["Ambito eseguito", "Elenco delle zone trattate e delle lavorazioni, compresi i lavori extra concordati."],
         ["Materiali impiegati", "Identificazione dei ricambi e schede disponibili dei materiali utilizzati."],
         ["Riscontro finale", "Riepilogo dei controlli previsti e delle eventuali riserve o criticità residue."],
         ["Contatti e manutenzione", "Riferimento per le segnalazioni e indicazioni applicabili alla copertura esistente."],

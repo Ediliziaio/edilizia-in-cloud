@@ -433,7 +433,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
     { nome: "Articoli", n: items.length, titolo: "Articoli della Commessa", gruppo: "articoli" as const },
     ...(dati && dossier && showCosts ? [{ nome: "Grafici", n: 1, titolo: "A colpo d'occhio", gruppo: "economia" as const }, { nome: "Conto economico", n: dossier.conto.righe.length, titolo: "Conto economico per voce", gruppo: "economia" as const }] : []),
     { nome: "SAL", n: salList.length, titolo: "SAL — Avanzamento Lavori", gruppo: "sal" as const },
-    { nome: "Varianti", n: varianti.length, gruppo: "sal" as const },
+    { nome: "Lavori extra", n: varianti.length, gruppo: "sal" as const },
     ...(permessi?.vedeFatture ? [{ nome: "Fatture", n: dati!.fatture.length, titolo: "Fatture al cliente", gruppo: "fatture" as const }] : []),
     { nome: "Bonus", n: bonusLines.length, titolo: "Bonus Edilizi e Bonifici Parlanti", gruppo: "fatture" as const },
     ...(dati && showCosts ? [
@@ -761,7 +761,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
           <View style={[styles.financialBox, styles.col]}>
             <Text style={[styles.label, { marginBottom: 6 }]}>ANALISI MARGINE (COSTI REGISTRATI)</Text>
             <View style={styles.financialRow}>
-              <Text style={styles.financialLabel}>Ricavi (contratto + varianti)</Text>
+              <Text style={styles.financialLabel}>Ricavi (contratto + lavori extra)</Text>
               <Text style={styles.financialValue}>{fmt(dossier.conto.ricavi)}</Text>
             </View>
             {dossier.conto.righe.filter((r) => r.consuntivo !== 0).map((r) => (
@@ -1284,7 +1284,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
         {/* ─── VARIANTI / ORDINI DI VARIAZIONE ─── */}
         {mostra("sal") && varianti.length > 0 && (
           <>
-            <Text id={ancoraDi("Varianti")} minPresenceAhead={60} style={styles.sectionTitle}>Varianti ({varianti.length})</Text>
+            <Text id={ancoraDi("Lavori extra")} minPresenceAhead={60} style={styles.sectionTitle}>Lavori extra ({varianti.length})</Text>
             <View style={styles.sectionLine} />
             <View style={styles.table}>
               <View style={styles.tableHeader}>

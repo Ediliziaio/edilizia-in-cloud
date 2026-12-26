@@ -22,7 +22,7 @@ export const impermeabilizzazioneContent: TetEditorialContent = {
   usp: [
     ["Oltre la superficie", "Il computo distingue le lavorazioni sul piano dai dettagli che richiedono voci specifiche."],
     ["Uso e finiture espliciti", "Protezione, pavimentazione e accessibilità non vengono lasciate implicite nella parola impermeabilizzazione."],
-    ["Varianti riconoscibili", "Se emergono strati o difetti non verificabili prima, soluzione, prezzo e tempi aggiuntivi vengono concordati."],
+    ["Lavori extra riconoscibili", "Se emergono strati o difetti non verificabili prima, soluzione, prezzo e tempi aggiuntivi vengono concordati."],
   ],
   journey: [
     ["01 · Rilievo", "Superfici, supporti, dettagli e uso previsto della copertura."],
@@ -81,7 +81,7 @@ export const impermeabilizzazioneContent: TetEditorialContent = {
       ["Consegna", "Raccogliere esiti, riserve e indicazioni per le attività o verifiche successive."],
     ] },
     documenti: { title: "Conoscere il sistema. *Anche dopo la posa*.", intro: "La documentazione deve collegare le superfici lavorate ai materiali utilizzati e alle relative indicazioni applicabili.", items: [
-      ["Perimetro", "Superfici e dettagli realizzati, con le eventuali varianti concordate."],
+      ["Perimetro", "Superfici e dettagli realizzati, con gli eventuali lavori extra concordati."],
       ["Materiali", "Riferimenti e schede disponibili dei prodotti effettivamente utilizzati."],
       ["Riscontri", "Controlli e prove concordate, con esiti e limitazioni registrati."],
       ["Uso e assistenza", "Indicazioni pertinenti per accessi, manutenzione e contatti successivi."],

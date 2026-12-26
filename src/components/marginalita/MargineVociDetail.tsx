@@ -213,7 +213,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
               <p className="text-xs text-muted-foreground uppercase tracking-wide">{t("Ricavi contrattuali")}</p>
               <p className="text-lg font-bold text-primary">{formatCurrency(preventivoTotale)}</p>
               {variazioniApprovate > 0 && (
-                <p className="text-xs text-muted-foreground">{t("+{variazioniApprovate} varianti", { variazioniApprovate: formatCurrency(variazioniApprovate) })}</p>
+                <p className="text-xs text-muted-foreground">{t("+{variazioniApprovate} lavori extra", { variazioniApprovate: formatCurrency(variazioniApprovate) })}</p>
               )}
             </div>
             <div className="rounded-lg border p-3 space-y-1">

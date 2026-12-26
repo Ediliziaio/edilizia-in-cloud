@@ -88,7 +88,7 @@ export function OdaImpattoCommessaCard({ odaId, orderId, imponibileOrdine, stato
   return (
     <QuoteCard title={t("Impatto sulla commessa")} icon={<Scale className="h-4 w-4" />}>
       <div className="space-y-2 text-sm">
-        <p className="text-xs text-slate-500">{valoreCommessa != null && conVarianti ? t("Contratto più varianti approvate, IVA esclusa.") : t("Importi al netto dell’IVA.")}</p>
+        <p className="text-xs text-slate-500">{valoreCommessa != null && conVarianti ? t("Contratto più lavori extra approvati, IVA esclusa.") : t("Importi al netto dell’IVA.")}</p>
         {valoreCommessa != null && (
           <div className="flex justify-between">
             <span className="text-slate-500">{codice ? t("Valore commessa ({codice})", { codice }) : t("Valore commessa")}</span>

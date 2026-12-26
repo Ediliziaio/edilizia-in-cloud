@@ -201,7 +201,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     icon:'Edit',categoria:'crm',dbEvent:'UPDATE',
     outputVariables:[{id:'custom_field_id',label:'ID del campo modificato',type:'uuid'},{id:'new_value',label:'Nuovo valore',type:'string'}],
     configSchema:[{id:'object_type',label:'Oggetto dei campi',type:'select',required:true,defaultValue:'contact',options:[
-      {value:'contact',label:'Contatto'},{value:'opportunity',label:'Opportunità'},{value:'appointment',label:'Appuntamento'},{value:'order',label:'Commessa'},{value:'quote',label:'Preventivo'},{value:'task',label:'Task'},{value:'employee',label:'Dipendente'},{value:'warehouse',label:'Magazzino'},{value:'ordini_variazione',label:'Variante'},{value:'giornale_lavori',label:'Giornale lavori'},{value:'duvri_document',label:'DUVRI'},
+      {value:'contact',label:'Contatto'},{value:'opportunity',label:'Opportunità'},{value:'appointment',label:'Appuntamento'},{value:'order',label:'Commessa'},{value:'quote',label:'Preventivo'},{value:'task',label:'Task'},{value:'employee',label:'Dipendente'},{value:'warehouse',label:'Magazzino'},{value:'ordini_variazione',label:'Lavoro extra'},{value:'giornale_lavori',label:'Giornale lavori'},{value:'duvri_document',label:'DUVRI'},
     ]}],
   },
   {

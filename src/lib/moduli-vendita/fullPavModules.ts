@@ -51,7 +51,7 @@ export function createFullPavTemplate(base: Partial<PavTemplatePdf> & Pick<PavTe
     modulo_edizione: 1, modulo_intervento: id,
     modulo_foto: [...new Set([c.cover, c.detail, materials, protection, checks, documents, closing])].map(url => ({ url, nome: `${c.title} · illustrativa` })),
     comeFunziona: block("La superficie. *Dal supporto alla finitura*.", introduzioni[id], c.specs, c.detail),
-    compreso: block("Il perimetro. *Voce per voce*.", c.scope, c.rows.map(([title, text]) => [title, text.replace(/dimostrativa/g, "concordata").replace(/dimostrativo/g, "concordato")] as const), materials, [["Lavorazioni aggiuntive", c.scope], ["Quantità e varianti", "Superfici, riparazioni e opere emerse dopo l'apertura si verificano e si concordano prima dell'esecuzione."]]),
+    compreso: block("Il perimetro. *Voce per voce*.", c.scope, c.rows.map(([title, text]) => [title, text.replace(/dimostrativa/g, "concordata").replace(/dimostrativo/g, "concordato")] as const), materials, [["Lavorazioni aggiuntive", c.scope], ["Quantità e lavori extra", "Superfici, riparazioni e opere emerse dopo l'apertura si verificano e si concordano prima dell'esecuzione."]]),
     protezione: block("Preparare gli spazi. *Proteggere ciò che resta*.", "Prima dell'avvio concordiamo aree disponibili, accessi e protezioni in funzione delle lavorazioni previste.", c.protection, protection),
     controlli: block("Il risultato. *Da verificare insieme*.", "I riscontri riguardano le superfici e le lavorazioni effettivamente comprese nella proposta.", c.checks, checks),
     documenti: block("Le scelte. *Da conservare*.", "Raccogliamo i riferimenti dei materiali impiegati e le indicazioni utili alla cura della superficie.", c.documents, documents),

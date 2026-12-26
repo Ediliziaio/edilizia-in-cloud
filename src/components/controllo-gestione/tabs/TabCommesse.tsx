@@ -229,7 +229,7 @@ export function TabCommesse({ anno }: Props) {
         <KPIMini
           label={t("Preventivato")}
           value={formatCurrency(kpi.preventivo_totale)}
-          sub={t("Contratti più varianti approvate, senza IVA")}
+          sub={t("Contratti più lavori extra approvati, senza IVA")}
         />
         <KPIMini
           label={t("Costi sostenuti")}

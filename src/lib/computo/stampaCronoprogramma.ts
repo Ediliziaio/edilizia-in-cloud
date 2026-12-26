@@ -65,7 +65,7 @@ export function disegnaCronoprogramma(doc: jsPDF, crono: Cronoprogramma, stile: 
   griglia(inizioGriglia, y);
   y += 16;
   font(7.5, false, stile.grigio);
-  const avvertenza = [crono.nota.trim(), "Giorni lavorativi dal lunedì al venerdì. Le date possono cambiare per meteo, forniture e varianti richieste in corso d'opera."].filter(Boolean).join(" ");
+  const avvertenza = [crono.nota.trim(), "Giorni lavorativi dal lunedì al venerdì. Le date possono cambiare per meteo, forniture e lavori extra richiesti in corso d'opera."].filter(Boolean).join(" ");
   for (const r of doc.splitTextToSize(avvertenza, destra - m) as string[]) { if (y > fondo) break; doc.text(r, m, y); y += 10; }
   /** Dove il motore può continuare a scrivere, sulla stessa pagina. */
   return y + 10;

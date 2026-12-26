@@ -13,7 +13,7 @@ export const SEZIONI_CONTRATTO = ["contratto", "sal", "elenco", "misure", "subap
 
 export const TIPI_ATTO: Record<TipoAtto, string> = {
   atto_aggiuntivo: "Atto aggiuntivo",
-  variante: "Variante",
+  variante: "Lavori extra",
   proroga: "Proroga",
 };
 
