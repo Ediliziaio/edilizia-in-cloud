@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
 
-const s = vi.hoisted(() => ({ ops: [] as unknown[][], errore: false, rpc: vi.fn() }));
+const s = vi.hoisted(() => ({ ops: [] as unknown[][], sospesa: false, errore: false, rpc: vi.fn() }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-a" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: s.rpc,
@@ -11,13 +11,13 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     s.ops.push(["from", tabella]);
     const q: Record<string, unknown> = {};
     for (const method of ["select", "eq", "in", "not", "is", "order", "range", "or", "gt", "lt", "gte", "lte", "ilike", "abortSignal"]) q[method] = (...args: unknown[]) => { s.ops.push([method, ...args]); return q; };
-    q.then = (resolve: (v: unknown) => void) => resolve(s.errore
+    q.then = (resolve: (v: unknown) => void) => !s.sospesa && resolve(s.errore
       ? { data: null, count: null, error: new Error("Ricerca non disponibile") }
       : { data: [{ id: "f", company_id: "azienda-a", totale_da_pagare: 900, importo_pagato: 200, stornato: 100, note_interne: "Riservata" }], count: 225, error: null });
     return q;
   },
 } }));
-beforeEach(() => { s.ops = []; s.errore = false; s.rpc.mockClear(); });
+beforeEach(() => { s.sospesa = false; s.ops = []; s.errore = false; s.rpc.mockClear(); });
 afterEach(cleanup);
 function wrapper({ children }: { children: React.ReactNode }) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
@@ -64,4 +64,17 @@ describe("Query elenco fatture: archivio, azienda e filtri combinati", () => {
     const ordini = s.ops.filter((o) => o[0] === "order");
     expect(ordini).toEqual([["order", "updated_at", { ascending: false }], ["order", "id", { ascending: false }]]);
   });
+});
+
+it("interrompe la lettura della vecchia pagina quando cambia la ricerca", async () => {
+  s.sospesa = true;
+  const { rerender, unmount } = renderHook((search: string) => useDocumentiFiscali({ search, conImportate: true }), { wrapper, initialProps: "Rossi" });
+  const segnali = () => s.ops.filter(op => op[0] === "abortSignal").map(op => op[1] as AbortSignal);
+  await waitFor(() => expect(segnali()).toHaveLength(1));
+  expect(segnali()[0].aborted).toBe(false);
+  rerender("Bianchi");
+  await waitFor(() => expect(segnali()).toHaveLength(2));
+  expect(segnali().map(signal => signal.aborted)).toEqual([true, false]);
+  unmount();
+  expect(segnali()[1].aborted).toBe(true);
 });

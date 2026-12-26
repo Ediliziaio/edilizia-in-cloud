@@ -1,3 +1,4 @@
+import { puoPrecaricare } from "./puoPrecaricare";
 /**
  * Prefetch additivo dei chunk JS delle pagine più usate, al passaggio del mouse
  * (o focus) sui link di navigazione. È best-effort: se fallisce non rompe nulla,
@@ -78,10 +79,7 @@ function resolveKey(href: string): string | null {
  *  la rotta non è in elenco o è già stata precaricata. Non lancia mai. */
 export function preloadRoute(href: string | null | undefined): void {
   if (!href) return;
-  if (typeof navigator !== "undefined") {
-    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
-    if (navigator.onLine === false || connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
-  }
+  if (!puoPrecaricare()) return;
   const key = resolveKey(href);
   if (!key || done.has(key)) return;
   done.add(key);

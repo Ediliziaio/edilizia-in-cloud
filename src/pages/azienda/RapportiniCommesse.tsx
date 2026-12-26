@@ -282,30 +282,35 @@ function Pagina({ companyId }: { companyId?: string }) {
   const filtrate = useMemo(() => filtraRapportini(senzaGiorno, { giorno }), [senzaGiorno, giorno]);
   const documenti = useMemo(() => documentiCantiere(filtrate, [], "rapportino"), [filtrate]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
-  const andamento = andamentoMese(senzaGiorno, mese);
-  const cantieri = useMemo(() => perCantiere(filtrate), [filtrate]);
-  const persone = useMemo(() => perPersona(filtrate), [filtrate]);
+  const mostraAndamento = statisticheAperte && !isMobile && periodo === "mese";
+  const andamento = useMemo(() => mostraAndamento ? andamentoMese(senzaGiorno, mese) : [], [mostraAndamento, senzaGiorno, mese]);
+  // Senza filtri le tendine e il riepilogo usano gli stessi gruppi.
+  const filtriAttivi = !!(arretrato || giorno || cantiere || persona || stato || testo);
+  const tuttiCantieri = useMemo(() => perCantiere(righe), [righe]);
+  const tuttePersone = useMemo(() => perPersona(righe), [righe]);
+  const cantieri = useMemo(() => filtriAttivi ? perCantiere(filtrate) : tuttiCantieri, [filtrate, filtriAttivi, tuttiCantieri]);
+  const persone = useMemo(() => filtriAttivi ? perPersona(filtrate) : tuttePersone, [filtrate, filtriAttivi, tuttePersone]);
   const giorni = useMemo(() => perGiorno(filtrate), [filtrate]);
 
   // Le tendine propongono tutto il mese, non solo quello che i filtri lasciano.
   const opzioniCantieri = useMemo(() => {
-    const uniche = new Map(perCantiere(righe).map((c) => [c.orderId, { value: c.orderId, label: c.codice ? `${c.nome} · ${c.codice}` : c.nome }]));
+    const uniche = new Map(tuttiCantieri.map((c) => [c.orderId, { value: c.orderId, label: c.codice ? `${c.nome} · ${c.codice}` : c.nome }]));
     const voci = [...uniche.values()]
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
     const scelto = cantiere && !voci.some((v) => v.value === cantiere) ? [{ value: cantiere, label: t("Cantiere scelto") }] : [];
     return [{ value: "", label: t("Cantieri") }, ...scelto, ...voci];
-  }, [righe, cantiere, t]);
+  }, [tuttiCantieri, cantiere, t]);
   const opzioniPersone = useMemo(() => {
-    const voci = perPersona(righe).map((p) => ({ value: p.chiave, label: p.ditta ? t("{nome} (ditta)", { nome: String(p.nome ?? "") }) : p.nome }))
+    const voci = tuttePersone.map((p) => ({ value: p.chiave, label: p.ditta ? t("{nome} (ditta)", { nome: String(p.nome ?? "") }) : p.nome }))
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
     const scelta = persona && !voci.some((v) => v.value === persona) ? [{ value: persona, label: t("Persona scelta") }] : [];
     return [{ value: "", label: t("Persone") }, ...scelta, ...voci];
-  }, [righe, persona, t]);
+  }, [tuttePersone, persona, t]);
 
   const schedaPersona = persone.find((p) => p.chiave === personaAperta) ?? null;
-  const elencoNavigabile = giorni.flatMap((g) => g.righe);
-  const indiceAperto = elencoNavigabile.findIndex((r) => r.id === aperto);
-  const selezionato = righe.find((r) => r.id === aperto) ?? null;
+  const elencoNavigabile = useMemo(() => giorni.flatMap((g) => g.righe), [giorni]);
+  const indiceAperto = aperto ? elencoNavigabile.findIndex((r) => r.id === aperto) : -1;
+  const selezionato = aperto ? righe.find((r) => r.id === aperto) ?? null : null;
   // La selezione vive finché non cambiano filtri o periodo; poi si svuota da sola.
   const chiaveFiltri = [periodo, periodoLabel, giorno, cantiere, persona, stato, testo, arretrato].join("|");
   const selezionabili = useMemo(() => canApprove ? filtrate.filter((r) => selezionabile(r, puoDecidereSu)) : [], [canApprove, filtrate, puoDecidereSu]);
@@ -313,7 +318,6 @@ function Pagina({ companyId }: { companyId?: string }) {
   const sceltiIds = useMemo(() => selezioneValida(scelta.chiave === chiaveFiltri ? scelta.ids : new Set<string>(), selezionabili), [scelta, chiaveFiltri, selezionabili]);
   const sceltiRighe = selezionabili.filter((r) => sceltiIds.has(r.id)).map((r) => ({ id: r.id, orderId: r.order_id, etichetta: `${nomeCantiere(r)} · ${giornoBreve(r.data_lavoro)}` }));
   const alternaUno = (id: string) => setScelta({ chiave: chiaveFiltri, ids: new Set(sceltiIds.has(id) ? [...sceltiIds].filter((x) => x !== id) : [...sceltiIds, id]) });
-  const filtriAttivi = !!(arretrato || giorno || cantiere || persona || stato || testo);
   const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_persona: null, rap_stato: null, rap_q: null, rap_vista: null, rap_arretrato: null });
   const vaiA = (patch: Record<string, string | null>) => imposta({ rap_vista: null, ...patch });
 
@@ -356,7 +360,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   };
 
   const conNumeri = !!intervallo && !isError && !isLoading;
-  const perPdf = filtrate.filter((r) => ["inviato", "approvato"].includes(statoDi(r)));
+  const perPdf = useMemo(() => isMobile ? [] : filtrate.filter((r) => ["inviato", "approvato"].includes(statoDi(r))), [filtrate, isMobile]);
 
   return (
     <div className="space-y-3">
@@ -374,10 +378,10 @@ function Pagina({ companyId }: { companyId?: string }) {
           {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" breve className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
           {/* Da telefono un comando solo per i PDF, quello del periodo. Da computer i PDF scelti stanno nel menu «⋯»: in
               fila mandavano a capo la testata e tutta la scheda partiva 42px più in basso delle altre (24/12/2026). */}
-          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" aperto={pdfAperto} onAperto={setPdfAperto} righe={perPdf.map(r => ({
+          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" aperto={pdfAperto} onAperto={setPdfAperto} righe={pdfAperto ? perPdf.map(r => ({
             id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
             pdf_url: (r as RapportinoCompleto).pdf_url,
-          }))} />}
+          })) : []} />}
           {intervallo && !isError && !isLoading && <RapportiPeriodoDialog compatto key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
         </>}
       />
@@ -405,7 +409,7 @@ function Pagina({ companyId }: { companyId?: string }) {
             </div>)}
           </div>
               {/* Le statistiche: l'andamento del mese e dove sono andate le ore */}
-              {statisticheAperte && !isMobile && periodo === "mese" && (
+              {mostraAndamento && (
                 <aside className="grid min-w-0 gap-3 border-t border-slate-200 p-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:border-l xl:border-t-0">
                   <div aria-label={t("Ore per giorno")} className="min-w-0">
                     <div className="mb-1 flex items-baseline justify-between gap-2">

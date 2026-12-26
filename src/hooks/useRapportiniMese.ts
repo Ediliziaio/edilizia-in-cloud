@@ -102,12 +102,15 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
     if (cursore && cursore.data === prossimo.data && cursore.id === prossimo.id) break;
     cursore = prossimo;
   }
-  const [commesse, autori, dipendenti] = await Promise.all([
+  if (!righe.length) return [];
+  // Costi e anagrafiche sono indipendenti. La RPC resta riservata a chi vede i costi.
+  const [commesse, autori, dipendenti, costiLetti] = await Promise.all([
     perChiave<{ id: string; deleted_at?: string | null; customer_id?: string | null; client_name?: string | null }>(
       "orders", "id, order_code, customer_id, client_name, client_email, client_address, description, work_address, deleted_at",
       righe.map((r) => r.order_id as string), signal),
     perChiave<{ id: string }>("profiles", "id, first_name, last_name", righe.map((r) => r.user_id ?? ""), signal),
     perChiave<{ id: string }>("employees", "id, first_name, last_name", righe.map((r) => r.ufficio_employee_id ?? ""), signal),
+    conCosti ? leggiCostiRapportini(intervallo, signal) : null,
   ]);
   // Il cliente dalla sua scheda, per le commesse che non ne hanno il nome scritto sopra. Le regole del
   // database danno la scheda solo a chi può vedere i clienti: per gli altri la colonna resta vuota.
@@ -123,8 +126,8 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
     r.operaio = (r.user_id ? autori.get(r.user_id) ?? null : null) as RapportinoCompleto["operaio"];
     r.dipendente = (r.ufficio_employee_id ? dipendenti.get(r.ufficio_employee_id) ?? null : null) as RapportinoCompleto["dipendente"];
   }
-  if (conCosti) {
-    const costi = new Map((await leggiCostiRapportini(intervallo, signal)).map((c) => [c.id, c.costo_manodopera]));
+  if (costiLetti) {
+    const costi = new Map(costiLetti.map((c) => [c.id, c.costo_manodopera]));
     for (const r of righe) r.costo_manodopera = costi.get(r.id) ?? null;
   }
   // Come prima: un rapportino di una commessa che non si vede, o nel cestino, non si elenca.

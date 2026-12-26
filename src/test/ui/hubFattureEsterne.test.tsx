@@ -10,6 +10,9 @@ import { TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 // Chi fattura con un altro programma vede l'hub fatture nativo, con le sue fatture
 // importate, ma non crea documenti.
 const s = vi.hoisted(() => ({
+  mobile: false,
+  conteggi: vi.fn(),
+  mesi: vi.fn(),
   esterna: true,
   manage:true,
   conMemoria: false,
@@ -23,14 +26,14 @@ vi.mock("@/contexts/BillingModeContext", () => ({
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canManagePayments:s.manage,canViewBilling:s.manage})}));
 vi.mock("@/components/fatturazione/CollegaEmessaDialog",()=>({CollegaEmessaDialog:({doc}:{doc:{numero:string}|null})=>doc?<p>Collegamento commessa per {doc.numero}</p>:null}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, user: s.conMemoria ? { id: "u1" } : undefined }) }));
-vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => s.mobile }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => s.mobile }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/hooks/useSubscriptionLimits", () => ({ useSubscriptionLimits: () => ({ isScopriPlan: false }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
 vi.mock("@/hooks/useShipmentDDTPDF", () => ({ useShipmentDDTPDF: () => ({ generate: vi.fn(), uploadAndAttach: vi.fn(), isUploading: false }) }));
-vi.mock("@/hooks/billing/useDocumentCounts", () => ({ useDocumentCounts: () => ({ data: { fatture: 1, proforma: 0, nota_credito: 0, ddt: 0, preventivo: 0, annullate: 0, cestinati: 0 } }) }));
-vi.mock("@/hooks/billing/useMonthlyTimeline", () => ({ useMonthlyTimeline: () => ({ data: [] as unknown[] }) }));
+vi.mock("@/hooks/billing/useDocumentCounts", () => ({ useDocumentCounts: (enabled: boolean) => { s.conteggi(enabled); return { data: { fatture: 1, proforma: 0, nota_credito: 0, ddt: 0, preventivo: 0, annullate: 0, cestinati: 0 } }; } }));
+vi.mock("@/hooks/billing/useMonthlyTimeline", () => ({ useMonthlyTimeline: (_tipi: unknown, _anno: number, options: { enabled: boolean }) => { s.mesi(options.enabled); return { data: [] as unknown[] }; } }));
 vi.mock("@/hooks/useDocumentiFiscali", () => ({
   useDocumentiFiscali: (filtri: Record<string, unknown>) => {
     s.filtri.push(filtri);
@@ -91,6 +94,9 @@ function monta(url = "/azienda/documenti") {
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  s.mobile = false;
+  s.conteggi.mockClear();
+  s.mesi.mockClear();
   s.conMemoria = false;
   s.esterna = true;
   s.manage=true;
@@ -364,14 +370,32 @@ it("le preferenze precedenti conservano le colonne e aggiungono Note interne",()
  localStorage.setItem("fatture-emesse-colonne-v1:sessione:c1",JSON.stringify(["cliente","numero","iva"]));monta();expect(screen.getByRole("columnheader",{name:"IVA"})).toBeInTheDocument();expect(screen.getByRole("columnheader",{name:"Note interne"})).toBeInTheDocument();expect(screen.queryByRole("columnheader",{name:"Imponibile"})).not.toBeInTheDocument();
 });
 
-it('importata storica dichiarata pagata con residuo: verifica visibile e nessuna nuova insoluta',async()=>{
+it.each([false, true])('importata storica pagata con residuo da verificare, mobile %s',async mobile=>{
+ s.mobile=mobile;
  s.documenti=[{...importata,stato:'pagata',importo_pagato:200}];monta();
  expect((await screen.findAllByText('Da verificare')).length).toBeGreaterThan(0);
  expect(screen.queryByRole('button',{name:'Segna pagata'})).toBeNull();
  expect(s.documenti[0].stato).toBe('pagata');expect(s.documenti[0].importo_pagato).toBe(200);
 });
-it('separa saldo locale parziale dalla verifica su Fatture in Cloud',async()=>{
+it.each([false, true])('separa saldo locale parziale dalla verifica su Fatture in Cloud, mobile %s',async mobile=>{
+ s.mobile=mobile;
  s.documenti=[{...importata,stato:'parzialmente_pagata',importo_pagato:300,incasso_esterno_da_verificare:true}];monta();
  expect((await screen.findAllByText('Da verificare · Fatture in Cloud')).length).toBeGreaterThan(0);
  expect(s.documenti[0].stato).toBe('parzialmente_pagata');expect(s.documenti[0].importo_pagato).toBe(300);
+});
+
+it("sul telefono carica solo le schede e il riepilogo delle fatture visibile", () => {
+  s.mobile = true;
+  monta();
+  expect(screen.queryByRole("table", { hidden: true })).toBeNull();
+  expect(s.conteggi).toHaveBeenLastCalledWith(false);
+  expect(s.mesi.mock.calls.slice(-2)).toEqual([[true], [false]]);
+  fireEvent.click(screen.getByText("Rossi Costruzioni"));
+  expect(screen.getByTestId("dove")).toHaveTextContent("/azienda/documenti/importata/inv-1");
+});
+
+it("non carica statistiche mensili nel cestino", () => {
+  monta("/azienda/documenti?tipo=annullate");
+  expect(s.conteggi).toHaveBeenLastCalledWith(true);
+  expect(s.mesi.mock.calls.slice(-2)).toEqual([[false], [false]]);
 });

@@ -437,13 +437,15 @@ function DocumentiFiscaliListInner() {
   const [slowLoadingKey, setSlowLoadingKey] = useState<string | null>(null);
   const loadingKey = JSON.stringify([activeTab, page, search, selectedMonth, statoFilter]);
   const showSlowLoading = isLoading && slowLoadingKey === loadingKey;
-  const { data: counts } = useDocumentCounts();
-  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(isTrash ? null : currentTab.tipos, timelineYear, { enabled: !soloBozzeFatture });
+  const { data: counts } = useDocumentCounts(!isMobile);
+  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(currentTab.tipos, timelineYear, {
+    enabled: !isTrash && !soloBozzeFatture && (!isMobile || elencoEmesse),
+  });
   // La striscia dei mesi e i sei numeri si disegnano subito, coi dodici mesi
   // vuoti: prima aspettavano i numeri e comparivano a mezzo secondo dalla
   // pagina, spingendo giù l'elenco (23/11/2026).
   const mesiStriscia = useMemo(() => timelineMonths ?? mesiVuoti(timelineYear), [timelineMonths, timelineYear]);
-  const strisciaVisibile = !isTrash && !soloBozzeFatture;
+  const strisciaVisibile = !isMobile && !isTrash && !soloBozzeFatture;
   // L'anno prima serve solo alla variazione dei numeri veloci, e solo da tablet in su.
   const { data: timelineMonthsPrima } = useMonthlyTimeline(currentTab.tipos, timelineYear - 1, {
     enabled: !isTrash && !soloBozzeFatture && activeTab === "fattura" && !isMobile,
@@ -456,7 +458,7 @@ function DocumentiFiscaliListInner() {
   }, [isLoading, loadingKey]);
 
   const docs = useMemo(() => data?.documenti ?? [], [data?.documenti]);
-  const contiDocumenti = useContiDocumenti(effectiveCompany?.id, { emesse: docs.map(d => d.id) }, elencoEmesse && sceltaColonne.colonne.includes("conto"));
+  const contiDocumenti = useContiDocumenti(effectiveCompany?.id, { emesse: docs.map(d => d.id) }, !isMobile && elencoEmesse && sceltaColonne.colonne.includes("conto"));
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PER_PAGE);
 
@@ -522,7 +524,9 @@ function DocumentiFiscaliListInner() {
   // su quelle che hanno qualcosa da incassare; le altre si dicono nel dialog.
   const pagabiliSelezionate = useMemo(() => selectedDocs.filter(isDocumentoPagabile), [selectedDocs]);
   // Emesse da XML segnate incassate senza un incasso registrato: lo si dice accanto allo stato.
-  const { data: senzaIncasso } = useEmesseSenzaIncasso(effectiveCompany?.id);
+  // Il bollino è nella colonna Stato della tabella standard, non nelle CelleEmesse.
+  const mostraSenzaIncasso = !isMobile && !elencoEmesse && docs.some(d => d.origine === "importata" && (isTrash || d.tipo !== "ddt"));
+  const { data: senzaIncasso } = useEmesseSenzaIncasso(mostraSenzaIncasso ? effectiveCompany?.id : null);
   const importateDaIncassare = useMemo(() => selectedDocs.filter(importataPagabile), [selectedDocs]);
   const [bulkIncassaOpen, setBulkIncassaOpen] = useState(false);
 
@@ -1011,7 +1015,7 @@ function DocumentiFiscaliListInner() {
         <>
         {/* Mobile: una riga per documento (cliente, numero · data · scadenza,
             importo e stato), senza casella, colonne, menu e piè con l'export. */}
-        <div className={cn("divide-y divide-border overflow-hidden rounded-lg border bg-card", soloVistaCompatta)}>
+        {isMobile ? <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card">
           {docs.map((doc) => {
             const scadenza = getScadenzaInfo(doc);
             const isDdt = doc.tipo === "ddt";
@@ -1049,8 +1053,7 @@ function DocumentiFiscaliListInner() {
               </div>
             );
           })}
-        </div>
-        <div className={cn("overflow-hidden rounded-xl border bg-card", soloTabella)}>
+        </div> : <div className="overflow-hidden rounded-xl border bg-card">
           <BarraScorrimentoOrizzontale contenitore={riquadroTabella} className="mx-3 my-2" />
           <div>
             {/* Una sola andata per sapere quali fatture sono già partite per email. */}
@@ -1420,7 +1423,7 @@ function DocumentiFiscaliListInner() {
             totalIva={totals.iva}
             totalDocumento={totals.tot}
           />
-        </div>
+        </div>}
         </>
       )}
 

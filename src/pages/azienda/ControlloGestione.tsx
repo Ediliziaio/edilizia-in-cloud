@@ -10,6 +10,7 @@
 import { PieChart } from "lucide-react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { SEZIONI, SEZIONI_CON_SALDI } from "@/lib/controlloGestione/esportaTutto";
+import { puoPrecaricare } from "@/lib/puoPrecaricare";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useQueryClient } from "@tanstack/react-query";
@@ -214,7 +215,8 @@ function AnalisiAzienda() {
   );
   const queryClient = useQueryClient();
   const azienda = useEffectiveCompanyId();
-  const prepara = activeTab === "dash" && !flagsLoading && !featureLoadFailed &&
+  // Per gli esercizi chiusi il rendiconto non usa il previsionale.
+  const prepara = activeTab === "dash" && filters.anno >= new Date().getFullYear() && !flagsLoading && !featureLoadFailed &&
     !permissions.isLoading && !permissions.loadError && permissions.canViewControlloGestione &&
     permissions.canViewBankBalances && isFeatureEnabled("controllo_gestione_v1");
   useEffect(() => {
@@ -222,14 +224,17 @@ function AnalisiAzienda() {
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        const { loadForecastDataset } = await import("@/hooks/useForecastLedger");
-        const { dayKey } = await import("@/lib/finance/forecastLedger");
+        if (cancelled || document.hidden || !puoPrecaricare()) return;
+        const [{ loadForecastDataset }, { dayKey }] = await Promise.all([
+          import("@/hooks/useForecastLedger"),
+          import("@/lib/finance/forecastLedger"),
+        ]);
         if (cancelled || document.hidden) return;
         const today = dayKey(new Date());
         await queryClient.prefetchQuery({
           queryKey: ["cashflow", "ledger", azienda, today],
           queryFn: () => loadForecastDataset(azienda, today),
-          staleTime: 60_000,
+          staleTime: 5 * 60_000,
         });
       } catch {
         // Il caricamento anticipato non deve mai bloccare la dashboard.

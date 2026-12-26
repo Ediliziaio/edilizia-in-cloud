@@ -14,12 +14,12 @@ export interface DocumentCounts {
   cestinati: number;
 }
 
-export function useDocumentCounts() {
+export function useDocumentCounts(enabled = true) {
   const companyId = useEffectiveCompanyId();
 
   return useQuery({
     queryKey: ["billing-doc-counts", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && enabled,
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
         "get_documenti_counts" as never,

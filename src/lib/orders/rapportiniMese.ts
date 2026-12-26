@@ -192,10 +192,21 @@ export function totaliRapportini(righe: readonly RapportinoRiga[]): TotaliRappor
 
 export interface GiornoRapportini { data: string; righe: RapportinoRiga[]; ore: number; cantieri: number; contati: number }
 
+// Ogni gruppo è un array locale. Copiarlo a ogni inserimento rendeva
+// quadratica la lettura di un cantiere con molti rapportini.
+function raggruppa(righe: readonly RapportinoRiga[], campo: "data_lavoro" | "order_id") {
+  const mappa = new Map<string, RapportinoRiga[]>();
+  for (const r of righe) {
+    const gruppo = mappa.get(r[campo]);
+    if (gruppo) gruppo.push(r);
+    else mappa.set(r[campo], [r]);
+  }
+  return mappa;
+}
+
 /** Dal più recente: chi apre la pagina vuole l'ultimo giorno lavorato. */
 export function perGiorno(righe: readonly RapportinoRiga[]): GiornoRapportini[] {
-  const mappa = new Map<string, RapportinoRiga[]>();
-  for (const r of righe) mappa.set(r.data_lavoro, [...(mappa.get(r.data_lavoro) ?? []), r]);
+  const mappa = raggruppa(righe, "data_lavoro");
   return [...mappa.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([data, lista]) => {
     const buoni = lista.filter(contaNeiNumeri);
     return {
@@ -222,8 +233,7 @@ export interface CantiereRapportini {
 }
 
 export function perCantiere(righe: readonly RapportinoRiga[]): CantiereRapportini[] {
-  const mappa = new Map<string, RapportinoRiga[]>();
-  for (const r of righe) mappa.set(r.order_id, [...(mappa.get(r.order_id) ?? []), r]);
+  const mappa = raggruppa(righe, "order_id");
   return [...mappa.entries()].map(([orderId, lista]) => {
     const t = totaliRapportini(lista);
     const buoni = lista.filter(contaNeiNumeri);

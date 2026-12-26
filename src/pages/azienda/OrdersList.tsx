@@ -1061,18 +1061,18 @@ function OrdersListInner() {
   // un dropdown — oltre serve search server-side, da fare se serve).
   // Cache 5 min: i clienti cambiano raramente, non vale invalidare ad ogni
   // create/delete commessa.
-  const { data: allCustomersWithOrders = [] } = useQuery({
+  const { data: allCustomersWithOrders = [], isError: customersError, refetch: retryCustomers } = useQuery({
     queryKey: ["orders-customer-options", effectiveCompany?.id],
-    enabled: !!effectiveCompany?.id,
+    enabled: !!effectiveCompany?.id && sidebarOpen,
     staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("orders")
         .select("customer_id, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
         .eq("company_id", effectiveCompany!.id)
         .is("deleted_at", null)
         .not("customer_id", "is", null)
-        .limit(2000);
+        .limit(2000).abortSignal(signal);
       if (error) throw error;
       const map = new Map<string, { id: string; name: string }>();
       (data ?? []).forEach((row) => {
@@ -2030,8 +2030,11 @@ function OrdersListInner() {
         onFiltersChange={setSidebarFilters}
         statuses={pipelineSelezionata?.fasi ?? statuses}
         ordersCount={conteggioFiltri}
-        optionsError={filterOptionsError}
-        onRetryOptions={() => void retryFilterOptions()}
+        optionsError={filterOptionsError || customersError}
+        onRetryOptions={() => {
+          if (filterOptionsError) void retryFilterOptions();
+          if (customersError) void retryCustomers();
+        }}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         salespeople={uniqueSalespeople}

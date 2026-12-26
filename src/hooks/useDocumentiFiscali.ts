@@ -205,8 +205,8 @@ export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}) {
   return useQuery({
     queryKey: queryKeys.documentiFiscali.list(companyId ?? undefined, filters as unknown as Record<string, unknown>),
     enabled: !!companyId,
-    queryFn: async () => {
-      const timeout = createTimeoutSignal(DOCUMENTI_QUERY_TIMEOUT_MS);
+    queryFn: async ({ signal }) => {
+      const timeout = createTimeoutSignal(DOCUMENTI_QUERY_TIMEOUT_MS, signal);
       try {
         let query = supabase
           .from((filters.conImportate ? "documenti_fiscali_elenco_operativo" : "documenti_fiscali_elenco") as never)
