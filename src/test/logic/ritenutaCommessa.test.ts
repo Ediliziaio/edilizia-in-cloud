@@ -37,7 +37,7 @@ describe("trattenuta della banca sugli incassi della commessa", () => {
       .toEqual({ stato: "registrata", trattenuto: 495.9, netto: 10504.1 });
   });
   it("registro non letto, fattura divisa o più bonifici che incassi: nessuna cifra inventata", () => {
-    for (const registro of ["errore", { ...vuoto, da_verificare: true, lordo: null, ritenuta: null, commissioni: null, netto: null },
+    for (const registro of ["errore", { ...vuoto, da_verificare: true, lordo: null as number | null, ritenuta: null as number | null, commissioni: null as number | null, netto: null as number | null },
       { da_verificare: false, lordo: 12000, ritenuta: 1000, commissioni: 0, netto: 11000 }] as const)
       expect(ritenutaCommessa({ ...base, registro })).toEqual({ stato: "da_verificare", trattenuto: null, netto: null });
     expect(ritenutaCommessa({ ...base, registro: "in_caricamento" })?.stato).toBe("in_caricamento");
@@ -76,7 +76,7 @@ describe("voce «Trattenuta bancaria» del conto economico", () => {
     expect(trattenutaConto(conto)).toEqual({ colonne: { budget: 2200, consuntivo: 1100, aFinire: 2200, finale: 3300, delta: 1100 }, daVerificare: false });
   });
   it("con il bonus la voce c'è anche prima del primo incasso, senza bonus no", () => {
-    const prima = { ...conto, ritenuta: null, incassato: 0 };
+    const prima: Parameters<typeof trattenutaConto>[0] = { ...conto, ritenuta: null, incassato: 0 };
     expect(trattenutaConto(prima)?.colonne).toMatchObject({ consuntivo: 0, finale: 3300 });
     expect(trattenutaConto({ ...prima, conBonus: false })).toBeNull();
     expect(trattenutaConto({ ...prima, quotaParlante: 0 })).toBeNull();

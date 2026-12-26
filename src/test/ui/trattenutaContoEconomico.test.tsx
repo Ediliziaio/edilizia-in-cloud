@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, canEditOrders: false }) }));
 vi.mock("@/hooks/useStimeAFinire", () => ({
-  useStimeAFinire: () => ({ data: undefined, isSuccess: false, isLoading: false, isError: false }),
+  useStimeAFinire: () => ({ data: undefined as unknown, isSuccess: false, isLoading: false, isError: false }),
   useSalvaStimeAFinire: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 import { PrevisioneFineLavori, type PrevisioneFineLavoriProps } from "@/components/orders/PrevisioneFineLavori";
