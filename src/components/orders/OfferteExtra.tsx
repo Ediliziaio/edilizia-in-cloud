@@ -9,7 +9,7 @@ import {formatCurrency} from "@/lib/formatters";
 import {tutteLePagine} from "@/lib/fatturazione/registroVendite";
 import {vociPerDitta} from "@/lib/orders/extraOperativo";
 import type {VariationDraft} from "@/lib/orders/variationDraft";
-import type {RichiestaDaLavorazioni} from "@/lib/subappaltatori/richiesteDaLavorazioni";
+import {nonPartecipa, type RichiestaDaLavorazioni} from "@/lib/subappaltatori/richiesteDaLavorazioni";
 
 export function OfferteExtra({id,order,company,form,applica,blocca}:{
   id:string;order:string;company:string;form:VariationDraft;applica:(valore:string)=>void;blocca:boolean;
@@ -60,7 +60,7 @@ export function OfferteExtra({id,order,company,form,applica,blocca}:{
 
       const totale=completa?r.righe.reduce((n,v)=>n+Math.round(prezzi[v.id]*v.quantita*100),0)/100:null;
       return <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
-        <span>{r.ditta} · {totale!==null?formatCurrency(totale):prezzi?t("Offerta parziale"):r.inviataIl?t("In attesa"):t("Bozza")}</span>
+        <span>{r.ditta} · {totale!==null?formatCurrency(totale):prezzi?t("Offerta parziale"):nonPartecipa(r)?t("Non partecipa"):r.inviataIl?t("In attesa"):t("Bozza")}</span>
         {!coerente(r)?t("Voci modificate"):totale!==null&&<Button size="sm" variant="outline" onClick={()=>applica(totale.toFixed(2).replace(".",","))}>{form.estimatedCost?.trim()?t("Sostituisci costo previsto"):t("Usa come costo previsto")}</Button>}
       </div>;
     })}

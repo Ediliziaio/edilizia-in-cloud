@@ -35,13 +35,14 @@ const richiesta = (id: string, ditta: string): RichiestaDaLavorazioni => ({ id, 
 const tre = [richiesta("alfa", "Alfa"), richiesta("beta", "Beta"), richiesta("gamma", "Gamma")];
 let tracce: Map<string, TracciaInvio>;
 const segna = vi.fn(async (_id: string): Promise<void> => undefined);
+const creaLink = vi.fn(async (id: string): Promise<string | null> => `https://app.example.invalid/preventivo-ditta/${id}`);
 const apri = (richieste = tre) => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-  <InviaRichiesteDialog richieste={richieste} azienda={{ id: "az", name: "Impresa" }} utenteId="u" tracce={tracce} segnaInviata={segna} onChiudi={vi.fn()} />
+  <InviaRichiesteDialog richieste={richieste} azienda={{ id: "az", name: "Impresa" }} utenteId="u" tracce={tracce} creaLink={creaLink} segnaInviata={segna} onChiudi={vi.fn()} />
 </QueryClientProvider></MemoryRouter>);
 
 beforeEach(() => {
   tracce = new Map(); s.caselle = [{ id: "c1", email_address: "ufficio@example.invalid" }]; s.inserite = []; s.aggiornate = []; s.file = 0;
-  s.invia.mockReset().mockResolvedValue(undefined); segna.mockReset().mockResolvedValue(undefined);
+  creaLink.mockClear(); s.invia.mockReset().mockResolvedValue(undefined); segna.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -119,4 +120,19 @@ it("l’elenco delle ditte ne accetta più di una da subito e mostra email e DUR
   expect(screen.queryByRole("checkbox", { name: "Beta" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Togli Alfa Scavi" }));
   expect(cambi).toHaveBeenLastCalledWith(["b"]);
+});
+
+it("ogni email porta il link della sua ditta, e chi riprova non ne crea un altro", async () => {
+  s.invia.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Rete assente"));
+  apri([tre[0], tre[2]]);
+  const invia = await screen.findByRole("button", { name: "Invia a 2 ditte" });
+  await waitFor(() => expect(invia).toBeEnabled());
+  expect(creaLink).not.toHaveBeenCalled();
+  fireEvent.click(invia);
+  fireEvent.click(await screen.findByRole("button", { name: "Invia a 1 ditta" }));
+  expect(await screen.findByRole("button", { name: "Fatto" })).toBeVisible();
+  expect(creaLink.mock.calls.map(([id]) => id)).toEqual(["alfa", "gamma"]);
+  expect(String(s.inserite[0].body_html)).toContain("/preventivo-ditta/alfa");
+  expect(String(s.inserite[1].body_html)).toContain("/preventivo-ditta/gamma");
+  expect(String(s.inserite[1].body_html)).not.toContain("alfa");
 });

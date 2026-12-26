@@ -31,6 +31,8 @@ Il giro si ferma prima dell'invio, quindi si comincia da lì.
 
 ## Blocco 2 — La ditta risponde senza account
 
+> Realizzato il 26/12/2026. Migrazione `20300130130000_subappalto_risposta_da_link.sql`.
+
 1. **Link personale nell'email.** Si apre dal telefono, senza registrarsi: voci, quantità, prezzo, nota per riga.
 2. **Prezzi parziali e rifiuto.** «Questa voce non la faccio» e «Non partecipo», col motivo facoltativo.
 3. **Allegato della ditta** (il suo PDF) salvato nella richiesta.
@@ -38,7 +40,7 @@ Il giro si ferma prima dell'invio, quindi si comincia da lì.
 
 Regole di sicurezza: gettone casuale salvato solo come impronta, scadenza, revoca all'annullamento, limite di tentativi;
 la pagina mostra solo le righe di quella richiesta, mai il venduto o le altre ditte.
-La funzione pubblica va in `funzioni_pubbliche_di_proposito` col motivo, nella stessa migrazione.
+La porta pubblica è la funzione edge `preventivo-ditta`: le funzioni SQL restano chiuse ad `anon`, quindi non serve `funzioni_pubbliche_di_proposito`.
 
 **Fatto quando:** una ditta senza account risponde dal telefono e l'offerta compare in commessa da sola.
 

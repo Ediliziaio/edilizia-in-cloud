@@ -2104,6 +2104,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ddt/ProposteOrdiniDDT.tsx",
     "src/components/ddt/RigheLetteBolla.tsx",
     "src/components/subappaltatori/CollegaFatturaSalSubDialog.tsx",
+    "src/components/subappaltatori/ModuloPrezziDitta.tsx",
     "src/components/subappaltatori/CondizioniContrattoDialog.tsx",
     "src/components/subappaltatori/ContabilitaSubappalto.tsx",
     "src/components/subappaltatori/ContrattiSubappalto.tsx",

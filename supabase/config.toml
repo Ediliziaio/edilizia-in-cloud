@@ -1063,6 +1063,9 @@ verify_jwt = false
 [functions.giornale-dl-documento]
 verify_jwt = false
 
+[functions.preventivo-ditta]
+verify_jwt = false
+
 [functions.fea-verifica-codice]
 verify_jwt = false
 

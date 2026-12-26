@@ -200,6 +200,7 @@ const FirmaAvanzataInfo = lazy(() => import("@/pages/public/FirmaAvanzataInfo"))
 const VerificaFirma = lazy(() => import("@/pages/public/VerificaFirma"));
 const VerificaPos = lazy(() => import("@/pages/public/VerificaPos"));
 const FirmaSal = lazy(() => import("@/pages/public/FirmaSal"));
+const PreventivoDitta = lazy(() => import("@/pages/public/PreventivoDitta"));
 const GiornaleDirezioneLavori = lazy(() => import("@/pages/public/GiornaleDirezioneLavori"));
 const SerramentiStimaPubblica = lazy(() => import("@/pages/public/SerramentiStimaPubblica"));
 const TalentProfilePublic = lazy(() => import("@/pages/public/TalentProfilePublic"));
@@ -844,6 +845,8 @@ const Gestionale = () => (
               {/* Firma committente del verbale SAL: il PDF linkava già qui,
                   ma la rotta non esisteva — 404 per il cliente. */}
               <Route path="/firma-sal/:token" element={<FirmaSal />} />
+              {/* La ditta scrive i prezzi di una richiesta d'offerta dal link ricevuto, senza account. */}
+              <Route path="/preventivo-ditta/:token" element={<PreventivoDitta />} />
               <Route path="/giornale-dl/:token" element={<GiornaleDirezioneLavori />} />
               <Route path="/talent-profile/:token" element={<TalentProfilePublic />} />
               <Route path="/candidatura/:token" element={<CandidaturaPubblica />} />
