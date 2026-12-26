@@ -154,7 +154,7 @@ describe("SitiGooglePage", () => {
     await rendi();
     await premiSincronizza();
     expect(invoke).toHaveBeenCalledWith("siti-metriche-sync", {
-      body: { azione: "sincronizza", giorni: 28 },
+      body: { azione: "sincronizza", giorni: 30 },
     });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("manca la chiave Google"));

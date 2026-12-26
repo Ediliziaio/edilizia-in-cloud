@@ -37,7 +37,7 @@ const TABS = [
 
 type SchedaReport = (typeof TABS)[number];
 
-/** `senzaTitolo`: nell'area superadmin il titolo è già nella testata della pagina. */
+/** `senzaTitolo`: nell'area superadmin il titolo è già nella testata della pagina, e «Oggi» è la sezione «Previsioni» accanto. */
 const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) => {
   const tr = useT();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -46,7 +46,7 @@ const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) =>
   const permissions = usePermissions();
   const salesOs = useFeatureAccess("sales_os");
 
-  const puoOggi = permissions.canViewSalesOs && (salesOs.isEnabled || salesOs.isPreview);
+  const puoOggi = !senzaTitolo && permissions.canViewSalesOs && (salesOs.isEnabled || salesOs.isPreview);
   // La rotta lascia entrare con l'uno o con l'altro permesso: le schede dei report si
   // tolgono solo a chi è entrato per Sales OS senza avere la Reportistica (l'area
   // superadmin, che passa da AdminMarketingReportistica, le vede come prima).
@@ -92,7 +92,7 @@ const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) =>
             </div>
           }
         >
-          <SalesOSDashboard incorporata />
+          <SalesOSDashboard />
         </Suspense>
       </TabsContent>
     )}
