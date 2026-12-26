@@ -870,7 +870,7 @@ function OrderDetailInner() {
   const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;
   const fattureCommessaQuery = useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
-  // La trattenuta della banca sui bonifici parlanti: dal registro per chi può leggerlo, altrimenti si stima. Si vede solo nel conto economico.
+  // La trattenuta della banca sui bonifici parlanti: dal registro per chi può leggerlo, altrimenti si calcola. Si vede solo nel conto economico.
   const registroBonificiLeggibile = permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota);
   const fattureBonifico = fattureConBonifico(fattureCollegate);
   const bonificiCommessa = useRitenuteBonificiCommessa(fattureBonifico.map(f => f.id),
