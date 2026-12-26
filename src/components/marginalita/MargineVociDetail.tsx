@@ -157,8 +157,10 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
   const marginePerc = safeNumber(row.margine_perc);
   const affidabile = margineAffidabile(row);
   const vociCosto = vociConsuntivo(row);
+  // Su un lavoro aperto il numero di oggi può solo scendere: un verde sarebbe una promessa.
+  const neutro = marginePerc >= 10 && (stato?.fascia === "provvisorio" || stato?.fascia === "a_rischio");
   const margineTextColor =
-    marginePerc >= 25 ? "text-green-600" : marginePerc >= 10 ? "text-orange-600" : "text-red-600";
+    neutro ? "text-foreground" : marginePerc >= 25 ? "text-green-600" : marginePerc >= 10 ? "text-orange-600" : "text-red-600";
   const openAnomalies = anomalies.filter((item) => {
     const status = normalizeReviewStatus(item.review_status);
     return status !== "risolta" && status !== "non_imputabile";
@@ -224,6 +226,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                 <>
                   <p className={cn("inline-block mr-2 text-lg font-bold", margineTextColor)}>{formatCurrency(margine)}</p>
                   <Badge className={cn("text-xs border-0",
+                    neutro ? "bg-slate-100 text-slate-700" :
                     marginePerc >= 25 ? "bg-green-100 text-green-800" :
                     marginePerc >= 10 ? "bg-orange-100 text-orange-800" :
                     "bg-red-100 text-red-800"
