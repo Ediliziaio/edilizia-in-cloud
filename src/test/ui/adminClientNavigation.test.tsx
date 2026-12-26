@@ -12,7 +12,7 @@ describe("Navigazione clienti unica", () => {
     const path = clientDetailHref("id", "q=Alfa&status=trial") + "&tab=note";
     render(<MemoryRouter initialEntries={[path]}><AdminBreadcrumb /></MemoryRouter>);
     expect(screen.getByText("Scheda cliente")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Clienti" })).toHaveAttribute("href", "/admin/aziende?q=Alfa&status=trial");
+    expect(screen.getByRole("link", { name: "Aziende" })).toHaveAttribute("href", "/admin/aziende?q=Alfa&status=trial");
   });
   it("conserva anche i segmenti nel percorso scheda/elenco e scarta valori non validi", () => {
     const filters = { ...EMPTY_FILTERS, regions: ["Lombardia"], trialExpiringDays: 7 as const };

@@ -101,13 +101,13 @@ const CANALI: readonly Scorciatoia[] = [
   { to: "/admin/marketing/whatsapp-locale", icon: Smartphone, label: "WhatsApp dal telefono", desc: "Numeri collegati col QR: campagne e chat" },
 ];
 const STRUMENTI: readonly Scorciatoia[] = [
-  { to: "/admin/marketing/lead-scraper", icon: Radar, label: "Lead Scraper", desc: "Trova nuovi lead (6 sorgenti + AI)" },
+  { to: "/admin/marketing/lead-scraper", icon: Radar, label: "Trova imprese", desc: "Trova nuovi lead (6 sorgenti + AI)" },
   { to: "/admin/marketing/opportunita", icon: Briefcase, label: "Pipeline opportunità", desc: "Le risposte calde diventano deal" },
   { to: "/admin/marketing/automazioni", icon: Workflow, label: "Automazioni", desc: "Flussi e sequenze" },
   { to: "/admin/marketing/dashboard", icon: BarChart3, label: "Dashboard CRM", desc: "Trattative, vinte e canali" },
 ];
 const AGGIUNGI: readonly Scorciatoia[] = [
-  { to: "/admin/marketing/lead-scraper", icon: Radar, label: "Lead Scraper", desc: "Genera lead da Maps, LinkedIn, Apollo, Registro Imprese…" },
+  { to: "/admin/marketing/lead-scraper", icon: Radar, label: "Trova imprese", desc: "Genera lead da Maps, LinkedIn, Apollo, Registro Imprese…" },
   { to: "/admin/marketing/contatti", icon: Users, label: "Contatti CRM", desc: "Rubrica, tag, segmenti" },
 ];
 
@@ -148,7 +148,7 @@ function OutreachCockpit() {
   };
 
   return (
-    <PaginaAzienda titolo="Outreach Engine" icona={Radar} schede={{ label: "Sezioni dell'outreach", voci: tabs, scelta: tab, onCambia: setTab }}
+    <PaginaAzienda titolo="Contatto a freddo" icona={Radar} schede={{ label: "Sezioni dell'outreach", voci: tabs, scelta: tab, onCambia: setTab }}
       nuovo={<OutreachComposeDialog companyId={companyId} />}>
       <TabsContent value="oggi" className="mt-0 space-y-3">
         <OutreachInviiFermi companyId={companyId} />

@@ -1175,7 +1175,7 @@ export default function CompaniesList() {
 
   if (isError && !filtersError && !filtersLoading && !searchPending) {
     return (
-      <PaginaAzienda titolo="Clienti" icona={Building2} nuovo={nuova}>
+      <PaginaAzienda titolo="Aziende" icona={Building2} nuovo={nuova}>
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Errore di caricamento</AlertTitle>
@@ -1304,7 +1304,7 @@ export default function CompaniesList() {
 
   return (
     <PaginaAzienda
-      titolo="Clienti"
+      titolo="Aziende"
       icona={Building2}
       nuovo={nuova}
       // Da telefono le due viste stanno accanto al titolo: nella barra dei filtri prendevano una riga da sole.

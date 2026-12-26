@@ -196,7 +196,7 @@ export default function DunningTemplatesPage() {
     : null;
 
   return (
-    <PaginaAzienda titolo="Modelli di recupero" icona={Mail} azioni={<Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/admin/fatturato?tab=dunning">Recupero pagamenti</Link></Button>}>
+    <PaginaAzienda titolo="Modelli di sollecito" icona={Mail} azioni={<Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/admin/fatturato?tab=dunning">Recupero pagamenti</Link></Button>}>
       <NumeriPagina titolo="Sequenza" icona={Mail} inAttesa={isLoading} numeri={[
         { nome: "Passi", valore: templates?.length ?? "—" },
         { nome: "Attivi", valore: templates ? attivi : "—" },
