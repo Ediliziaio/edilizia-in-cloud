@@ -205,7 +205,11 @@ describe.each(["produzione", "ricostruzione"] as const)("Magazzino: buchi nativi
    await db.exec(migration); await db.exec(migrationScansioni);
    const after = await fingerprints(db);
    expect(after.map(({ name, definer, acl, owner }) => ({ name, definer, acl, owner }))).toEqual(before.map(({ name, definer, acl, owner }) => ({ name, definer, acl, owner })));
-   for (const row of after) expect(row.hash, row.name).not.toBe(before.find((b) => b.name === row.name)!.hash);
+   const intatte = ["get_low_stock_alerts", "warehouse_scan_lookup"];
+   for (const row of after) {
+    const prima = before.find((b) => b.name === row.name)!.hash;
+    if (intatte.includes(row.name)) expect(row.hash, row.name).toBe(prima); else expect(row.hash, row.name).not.toBe(prima);
+   }
    // Il clone del rientro resta verificato con la sua impronta nuova; le altre righe non si toccano.
    expect((await db.query("select funzione,body_md5 from private.commessa_importi_lettori_verificati order by 1")).rows).toEqual([
     { funzione: "private.commercial_rls_rpc_1033118", body_md5: after.find((r) => r.name === "commercial_rls_rpc_1033118")!.hash },
@@ -255,14 +259,12 @@ describe.each(["produzione", "ricostruzione"] as const)("Magazzino: buchi nativi
   } finally { await db.close(); }
  }, 60_000);
 
- it("scorte sotto il minimo e lettura del codice vogliono can_view_warehouse", async () => {
+ it("scorte sotto il minimo e lettura del codice restano a chi le usa oggi, anche senza can_view_warehouse", async () => {
   const db = await database(variant);
   try {
    await db.exec(migration);
    const scorte = () => db.query("select * from public.get_low_stock_alerts($1)", [C]);
    const scansione = () => db.query("select match_type from public.warehouse_scan_lookup('TUBO-1')");
-   expect([await codice(scorte), await codice(scansione)]).toEqual(["42501", "42501"]);
-   await permesso(db, "can_view_warehouse");
    expect((await scorte()).rows.map((r: any) => r.name)).toEqual(["Tubo"]);
    expect((await scansione()).rows).toEqual([{ match_type: "item" }]);
    expect(await codice(() => db.query("select * from public.get_low_stock_alerts($1)", [FOREIGN]))).toBe("42501");

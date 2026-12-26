@@ -11,8 +11,10 @@
 --     magazzino e chiedeva solo «modifica commesse». Ora vuole anche il
 --     permesso di scrittura sul magazzino di arrivo (come lo scarico,
 --     materiali_scarica_magazzino, che li chiede già entrambi).
---  4. get_low_stock_alerts e warehouse_scan_lookup mostravano giacenze a
---     chiunque dell'azienda: ora vogliono can_view_warehouse.
+--  4. get_low_stock_alerts e warehouse_scan_lookup restano COME SONO: chi oggi
+--     le usa senza can_view_warehouse deve continuare a farlo. Sono il
+--     commercialista sulla pagina Magazzino e chi modifica le commesse e riceve
+--     un ordine d'acquisto con la scansione (29 persone in produzione al 26/12/2026).
 --
 -- Impatto misurato in produzione prima di chiudere (ultimi 365 giorni):
 -- trasferimenti dalla strada vecchia 0, rientri 0, rettifiche 83 in 3 aziende,
@@ -191,35 +193,7 @@ BEGIN
  END LOOP;
 END $chiusura$;
 
--- Letture: stesso innesto, sui corpi diretti (non sono dispatcher).
-DO $letture$
-DECLARE spec record; body_hash text; def text; acl aclitem[]; owner oid; mode boolean;
-BEGIN
- FOR spec IN SELECT * FROM (VALUES
-  ('public.get_low_stock_alerts(uuid)'::regprocedure, 'c9d614a593e12b9422ab5e72e638879f',
-   E'\n  PERFORM public.assert_company_access(p_company_id);',
-   E'\n  PERFORM public.warehouse_access_v2(p_company_id, ''can_view_warehouse'');'),
-  ('public.warehouse_scan_lookup(text,uuid)'::regprocedure, '0c5f41d8e6a9212cb9fdb3086c05d21b',
-   E'\n    RAISE EXCEPTION ''No company context for user'';\n  END IF;',
-   E'\n  PERFORM public.warehouse_access_v2(v_company_id, ''can_view_warehouse'');')
- ) AS x(target, hash, anchor, guard) LOOP
-  SELECT md5(prosrc), proacl, proowner, prosecdef INTO body_hash, acl, owner, mode FROM pg_proc WHERE oid=spec.target;
-  IF body_hash <> spec.hash THEN
-   RAISE EXCEPTION 'Magazzino: corpo inatteso per % (%)', spec.target, body_hash USING ERRCODE='55000';
-  END IF;
-  def := pg_get_functiondef(spec.target);
-  IF (length(def) - length(replace(def, spec.anchor, ''))) / length(spec.anchor) <> 1 THEN
-   RAISE EXCEPTION 'Magazzino: punto di innesto non univoco in %', spec.target USING ERRCODE='55000';
-  END IF;
-  -- La guardia va DOPO l'ancora: prima l'identità, poi il permesso.
-  EXECUTE replace(def, spec.anchor, spec.anchor || spec.guard);
-  IF (SELECT proacl FROM pg_proc WHERE oid=spec.target) IS DISTINCT FROM acl
-     OR (SELECT proowner FROM pg_proc WHERE oid=spec.target) <> owner
-     OR (SELECT prosecdef FROM pg_proc WHERE oid=spec.target) <> mode THEN
-   RAISE EXCEPTION 'Magazzino: privilegi cambiati in %', spec.target USING ERRCODE='55000';
-  END IF;
- END LOOP;
-END $letture$;
+-- get_low_stock_alerts e warehouse_scan_lookup NON si toccano: vedi il punto 4 in testa.
 
 DO $lettori$
 BEGIN

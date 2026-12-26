@@ -53,4 +53,30 @@ BEGIN
     OR (SELECT prosecdef FROM pg_proc WHERE oid=f)<>mode THEN
   RAISE EXCEPTION 'Magazzino: privilegi cambiati in warehouse_access_v2' USING ERRCODE='55000';END IF;
 END $accesso$;
+
+-- 3. Due letture definer non passano da warehouse_access_v2, perché oggi le usa
+--    anche chi non ha can_view_warehouse (commercialista, ricezione dell'ordine
+--    con la scansione). Si fermano SOLO con un «no» esplicito alla consultazione.
+DO $dirette$
+DECLARE spec record;body_hash text;def text;acl aclitem[];owner oid;mode boolean;
+BEGIN
+ FOR spec IN SELECT * FROM (VALUES
+  ('public.get_low_stock_alerts(uuid)'::regprocedure,'c9d614a593e12b9422ab5e72e638879f',
+   E'\n  PERFORM public.assert_company_access(p_company_id);','p_company_id'),
+  ('public.warehouse_scan_lookup(text,uuid)'::regprocedure,'0c5f41d8e6a9212cb9fdb3086c05d21b',
+   E'\n    RAISE EXCEPTION ''No company context for user'';\n  END IF;','v_company_id')
+ ) AS x(target,hash,anchor,company) LOOP
+  SELECT md5(prosrc),proacl,proowner,prosecdef INTO body_hash,acl,owner,mode FROM pg_proc WHERE oid=spec.target;
+  IF body_hash<>spec.hash THEN RAISE EXCEPTION 'Magazzino: corpo inatteso per % (%)',spec.target,body_hash USING ERRCODE='55000';END IF;
+  def:=pg_get_functiondef(spec.target);
+  IF (length(def)-length(replace(def,spec.anchor,'')))/length(spec.anchor)<>1 THEN
+   RAISE EXCEPTION 'Magazzino: punto di innesto non univoco in %',spec.target USING ERRCODE='55000';
+  END IF;
+  EXECUTE replace(def,spec.anchor,spec.anchor||format(E'\n  IF NOT public.authorization_magazzino_read_allowed(public.authorization_magazzino_read_context(),%s) THEN\n    RAISE EXCEPTION ''Consultazione del magazzino non consentita.'' USING ERRCODE=''42501'';\n  END IF;',spec.company));
+  IF (SELECT proacl FROM pg_proc WHERE oid=spec.target) IS DISTINCT FROM acl
+   OR (SELECT proowner FROM pg_proc WHERE oid=spec.target)<>owner OR (SELECT prosecdef FROM pg_proc WHERE oid=spec.target)<>mode THEN
+   RAISE EXCEPTION 'Magazzino: privilegi cambiati in %',spec.target USING ERRCODE='55000';
+  END IF;
+ END LOOP;
+END $dirette$;
 COMMIT;
