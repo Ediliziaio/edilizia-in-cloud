@@ -1,5 +1,5 @@
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,13 +46,7 @@ function WhatsAppAuthorizedWorkspace() {
     [selectedSession, setSelectedSession] = useState("");
   const intent = useRef<{ fingerprint: string; id: string } | null>(null),
     sending = useRef(false);
-  useEffect(() => {
-    setPhone("");
-    setError(null);
-    setLocalText("");
-    setFile(null);
-    intent.current = null;
-  }, [user?.id, access.company]);
+  // Cambiando persona o azienda la «key» qui sopra rimonta tutto: i campi ripartono vuoti da soli.
   const locale = useCompanyWhatsappLocale(
     access.company ?? undefined,
     access.sendRead,

@@ -23,8 +23,10 @@ vi.mock("@/lib/ddt/documentiPersistenti", () => ({ documentiDb: {
     };
   },
 } }));
+// useQuery è finto: qui si leggono solo le opzioni, senza montare un componente.
+const leggiOpzioni = useDocumentiCostoCommessa;
 function opzioni() {
-  return useDocumentiCostoCommessa("commessa",true) as unknown as {
+  return leggiOpzioni("commessa",true) as unknown as {
     enabled:boolean; queryFn:()=>Promise<unknown>; queryKey:unknown[];
   };
 }

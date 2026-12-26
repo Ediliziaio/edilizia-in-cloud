@@ -935,7 +935,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const leadScore = (contact.lead_score ?? 0) as number;
   const icpTier = (contact.icp_tier as string | null) || "D";
 
-  const menuContatto = canEditContacts && (
+  // Chi può solo eliminare trova comunque il menu: ogni voce ha il suo permesso.
+  const menuContatto = (canEditContacts || (puoLeggere && !permissions.solaLettura && contactAccess.delete)) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 shrink-0" aria-label={tr("Altre azioni")}>
@@ -943,8 +944,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>
+                {canEditContacts && (<DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>)}
+                {contactAccess.delete && (<DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
   );

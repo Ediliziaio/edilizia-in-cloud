@@ -31,6 +31,33 @@ BEGIN
   IF native_oid IS NULL OR (SELECT NOT prosecdef OR prokind<>'f' OR NOT(md5(prosrc)=ANY(spec.native_md5)) FROM pg_proc WHERE oid=native_oid) THEN
    RAISE EXCEPTION 'Sorgente nativa commessa cambiata: %',spec.signature;END IF;
   SELECT prosrc,pg_get_functiondef(oid) INTO body,definition FROM pg_proc WHERE oid=entry_oid;
+  -- In produzione (letto il 26/12/2026) lo smistamento di create_order_atomic cerca da sé il proprio oid e chiama le
+  -- stesse due funzioni con EXECUTE. Prima si riporta alla forma diretta dei file: stesse condizioni, stesse chiamate.
+  IF md5(body)='a65fc9b4340074757cf3440538b0b3d3' THEN
+   IF to_regprocedure('public.commercial_guard_rpc_'||entry_oid::text||'(jsonb,jsonb,jsonb,uuid,jsonb)') IS NULL
+    OR to_regprocedure('private.commercial_rls_rpc_'||entry_oid::text||'(jsonb,jsonb,jsonb,uuid,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'Dispatcher commessa incompleto: %',spec.signature;END IF;
+   patched:=replace($direct$
+BEGIN
+  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN
+    RETURN public.commercial_guard_rpc_@OID@($1,$2,$3,$4,$5);
+  END IF;
+  IF private.commercial_rpc_restricted(
+       nullif($1->>'company_id','')::uuid,
+       ARRAY[]::uuid[]||ARRAY[$4]::uuid[]
+     ) THEN
+    IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN
+      RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';
+    END IF;
+    RETURN private.commercial_rls_rpc_@OID@($1,$2,$3,$4,$5);
+  ELSE
+    RETURN public.commercial_guard_rpc_@OID@($1,$2,$3,$4,$5);
+  END IF;
+END
+$direct$,'@OID@',entry_oid::text);
+   EXECUTE replace(definition,body,patched);
+   SELECT prosrc,pg_get_functiondef(oid) INTO body,definition FROM pg_proc WHERE oid=entry_oid;
+  END IF;
   call_sql:='PERFORM '||spec.fence||';';
   IF position(call_sql in body)>0 THEN CONTINUE;END IF;
   IF position('commercial_rpc_restricted(' in body)=0

@@ -47,7 +47,7 @@ const OP:Record<string,[string,number,string]>={
 };
 const attese=async(negata?:[string,number])=>{for(const[nome,[d,n,sql]]of Object.entries(OP)){
  const vietata=negata&&d===negata[0]&&(negata[1]===1||negata[1]===n);
- try{if(vietata)await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`);}}};
+ try{if(vietata)await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`,{cause:e});}}};
 const semina=async()=>{await db.exec('RESET ROLE');
  await q(`INSERT INTO public.surveys(id,company_id,status) VALUES('${SV}',$1,'in_progress')`,[A]);
  await q(`INSERT INTO public.appointments(id,company_id,appointment_type,title,status,assigned_to) VALUES('${AP}',$1,'generico','Visita','confermato',$2)`,[A,U]);

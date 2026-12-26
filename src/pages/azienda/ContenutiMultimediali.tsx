@@ -1325,7 +1325,7 @@ function DriveAzienda() {
   const [activeCustomFolderId, setActiveCustomFolderId] = useState<string | null>(null);
   const [query, scriviQuery] = useState("");
   const [domandaAI, cercaAI]=useState("");
-  const setQuery = useCallback((testo:string)=>{scriviQuery(testo);cercaAI("");},[]);
+  const setQuery = useCallback((testo:string)=>{scriviQuery(testo);cercaAI("");},[scriviQuery,cercaAI]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showSmartImport, setShowSmartImport] = useState(false);
   const [showPdfTools, setShowPdfTools] = useState(false);
@@ -1670,7 +1670,7 @@ function DriveAzienda() {
     }
     setAnalizzati(new Set());
     setCaricamento({ file, cartellaId: activeCustomFolder?.mode === "manual" ? activeCustomFolder.id : null });
-  }, [activeCustomFolder, puoScrivere]);
+  }, [activeCustomFolder, puoScrivere, setAnalizzati, setCaricamento]);
 
   // Mobile: pagine da 25 righe (niente elenco con lo scorrimento interno) e
   // cartelle come pillole nel pannello filtri, solo quelle con dei documenti.

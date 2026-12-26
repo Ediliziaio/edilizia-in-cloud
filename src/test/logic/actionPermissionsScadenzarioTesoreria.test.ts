@@ -45,7 +45,7 @@ const OP:Record<string,[string,number,string]>={
 // .1 a cascata solo dove è la consultazione.
 const vietata=(negata:[string,number],d:string,n:number)=>d===negata[0]&&(negata[1]===n||negata[1]===1&&d!=='can_reconcile_bank_transactions');
 const attese=async(negata?:[string,number])=>{for(const[nome,[d,n,sql]]of Object.entries(OP)){
- try{if(negata&&vietata(negata,d,n))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`);}}};
+ try{if(negata&&vietata(negata,d,n))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`,{cause:e});}}};
 const semina=async()=>{await db.exec('RESET ROLE');
  await q(`INSERT INTO public.scadenze(id,company_id,description,amount,status,is_auto_generated,invoice_id) VALUES
   ('${SC_MAN}',$1,'Affitto',100,'da_pagare',false,NULL),('${SC_AUTO}',$1,'Rata',100,'da_pagare',true,'${FATT}')`,[A]);

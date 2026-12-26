@@ -88,26 +88,27 @@ BEGIN
   ('reclassify_email_manuale',4,'fba33691ca242473356c68a6a6496d75','command',
    'PERFORM public.authorization_email_resource_guard($1,''message'',''email_operativa.11'');'),
   ('sequenza_approva_attiva',2,'1e8faae3b39ed6ac24ac58bc52dc7155','command','PERFORM public.authorization_email_resource_guard($1,''sequence'',''email_operativa.11'');'),
-  ('sequenza_enroll',9,'a0b023450c59f84dd62aab9cea62c66b','command','PERFORM public.authorization_email_resource_guard($1,''sequence'',''email_operativa.11'');'),
-  ('sequenza_invio_conferma',2,'915bdbdf19baffa2786f34c87ffd88e1','command','PERFORM public.authorization_email_resource_guard($1,''sequence_send'',''email_operativa.11'');'),
-  ('sequenza_esecuzione_stato',2,'42ff64c95bb6be57bc74b5210626cf24','command','PERFORM public.authorization_email_resource_guard($1,''sequence_run'',''email_operativa.11'');'),
+  ('sequenza_enroll',9,'a0b023450c59f84dd62aab9cea62c66b,5cdb0e28979f6519512562d63f635d23','command','PERFORM public.authorization_email_resource_guard($1,''sequence'',''email_operativa.11'');'),
+  ('sequenza_invio_conferma',2,'915bdbdf19baffa2786f34c87ffd88e1,5bf4aaae34d2b9d2d467dbd5e47a83b1','command','PERFORM public.authorization_email_resource_guard($1,''sequence_send'',''email_operativa.11'');'),
+  ('sequenza_esecuzione_stato',2,'42ff64c95bb6be57bc74b5210626cf24,460c5c355f95bcbfe4ecbc248528f296','command','PERFORM public.authorization_email_resource_guard($1,''sequence_run'',''email_operativa.11'');'),
   ('bonifica_archivia_categoria',1,'6e6b9d67b3983a1a1e8ced3ed2411a2d','command','PERFORM public.authorization_email_resource_guard(NULL,''company'',''email_operativa.8'');'),
   ('bonifica_annulla',1,'34a26700132fc4a89e20ab62f3fee6d8','command','PERFORM public.authorization_email_resource_guard($1,''cleanup'',''email_operativa.8'');'),
   ('bonifica_overview',0,'cdb67ab89f9800c2b1c8890fd0f4c085','command','PERFORM public.authorization_email_resource_guard(NULL,''company'',''email_operativa.11'');'),
-  ('email_learning_dashboard',1,'b27a3c5d54febd649a4d606e16ecb6fe','command','PERFORM public.authorization_email_resource_guard(NULL,''company'',''email_operativa.11'');'),
+  ('email_learning_dashboard',1,'b27a3c5d54febd649a4d606e16ecb6fe,b6227bc7eb1f3ef775eadf85c87edc92','command','PERFORM public.authorization_email_resource_guard(NULL,''company'',''email_operativa.11'');'),
   ('email_ai_cascade_stats',1,'d2aed92a3c1e28da241d72fbc66e2838','command','PERFORM public.authorization_email_resource_guard(NULL,''company'',''email_operativa.11'');')
  )t(name,argc,hash,mode,prefix) LOOP
   SELECT min(p.oid::bigint)::oid,count(*) INTO entry,found FROM pg_proc p
    WHERE p.pronamespace='public'::regnamespace AND p.proname=target.name AND p.pronargs=target.argc;
   IF found<>1 THEN RAISE EXCEPTION 'Native email dependency missing/ambiguous: %',target.name USING ERRCODE='55000';END IF;
   found:=0;
+  -- Due impronte = il corpo nei file e quello in produzione (stesso codice, spazi e commenti diversi; letto il 26/12/2026).
   -- The factory copies prosrc byte for byte. Also accept the still-native
   -- public body when a function was created after the factory in fresh replay.
   FOR native IN SELECT p.oid,p.prosrc,p.prosecdef,p.proacl,pg_get_functiondef(p.oid) AS definition
-   FROM pg_proc p WHERE(p.oid=entry AND md5(p.prosrc)=target.hash)
+   FROM pg_proc p WHERE(p.oid=entry AND md5(p.prosrc)=ANY(string_to_array(target.hash,',')))
     OR(p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text))
    ORDER BY p.proname DESC LOOP -- prima il ramo ristretto, confrontato col corpo ufficiale intatto
-   IF NOT private.authorization_native_branch_reviewed(native.oid,entry,ARRAY[target.hash]) THEN RAISE EXCEPTION 'Native email dependency drift: % (%)',target.name,md5(native.prosrc) USING ERRCODE='55000';END IF;
+   IF NOT private.authorization_native_branch_reviewed(native.oid,entry,string_to_array(target.hash,',')) THEN RAISE EXCEPTION 'Native email dependency drift: % (%)',target.name,md5(native.prosrc) USING ERRCODE='55000';END IF;
    IF target.mode='search' THEN
     body:=replace(native.prosrc,'public.email_inbox','private.authorization_email_search');
    ELSIF target.mode='document' THEN

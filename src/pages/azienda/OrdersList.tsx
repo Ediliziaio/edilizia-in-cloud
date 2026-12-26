@@ -1178,7 +1178,7 @@ function OrdersListInner() {
   const visibleOrders = orders;
   // Il costo previsto delle commesse in pagina: «da sostenere» e % sul previsto (Costi variabili),
   // margine previsto (Margine), costi rispetto al lavoro (Avanzamento).
-  const idPrevisto = useMemo(() => [...new Set([...visibleOrders, ...figlieFuoriPagina].map((o) => o.id))].sort(), [visibleOrders, figlieFuoriPagina]);
+  const idPrevisto = [...new Set([...visibleOrders, ...figlieFuoriPagina].map((o) => o.id))].sort();
   const { data: costiPrevisti } = useQuery({
     queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idPrevisto],
     enabled: !!effectiveCompany?.id && idPrevisto.length > 0 && orderPerms.canViewCosts

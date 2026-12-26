@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
-import { usePuoApprovareRapportini } from "@/hooks/usePuoApprovareRapportini";
 import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
 import { notifyRapportinoPdf } from "@/lib/campo/rapportinoPdf";

@@ -52,7 +52,7 @@ const OP:Record<string,[string,number,string]>={
 };
 const vietata=(negata:[string,number],d:string,n:number)=>d===negata[0]&&(negata[1]===n||negata[1]===1);
 const attese=async(negata?:[string,number])=>{for(const[nome,[d,n,sql]]of Object.entries(OP)){
- try{if(negata&&vietata(negata,d,n))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`);}}};
+ try{if(negata&&vietata(negata,d,n))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`,{cause:e});}}};
 const semina=async()=>{await db.exec('RESET ROLE');
  await q(`INSERT INTO public.profiles(id,company_id) VALUES('${CLI}',$1)`,[A]);
  await q(`INSERT INTO public.user_roles VALUES('${CLI}','customer')`);

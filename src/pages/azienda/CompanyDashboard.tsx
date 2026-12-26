@@ -23,7 +23,6 @@ import { useAzioniRegia } from "@/hooks/useAzioniRegia";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useProntezzaOperativa } from "@/hooks/useProntezzaOperativa";
 import { useRegiaOperativa } from "@/hooks/useRegiaOperativa";
-import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";

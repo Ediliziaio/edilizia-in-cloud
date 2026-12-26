@@ -37,7 +37,7 @@ const OP:Record<string,[string,string]>={
 // La .1 dei documenti (consultare) ferma tutto il dominio; le provvigioni non hanno cascata.
 const vietata=(negata:string,azione:string)=>negata===azione||negata==='trasversale.6.1'&&azione.startsWith('trasversale.6.');
 const attese=async(negata?:string)=>{for(const[nome,[a,sql]]of Object.entries(OP)){
- try{if(negata&&vietata(negata,a))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`);}}};
+ try{if(negata&&vietata(negata,a))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`,{cause:e});}}};
 const semina=async()=>{await db.exec('RESET ROLE');
  await q(`INSERT INTO public.entity_attachments(id,company_id,entity_table,entity_id,storage_path,file_name) VALUES('${DOC}',$1,'orders','${RIS}','a/b.pdf','b.pdf')`,[A]);
  await q(`INSERT INTO public.commission_rules(id,company_id,name) VALUES('${REG}',$1,'Base')`,[A]);

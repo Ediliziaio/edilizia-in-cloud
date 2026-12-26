@@ -30,7 +30,7 @@ import { formatDateShort } from "@/lib/formatters";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
-import { useHrSedi, useHrSiteAuthorization } from "@/hooks/useHrSedi";
+import { useHrSiteAuthorization } from "@/hooks/useHrSedi";
 import { buildOrgTree, orgLinksToReview } from "@/lib/personale/organizzazione";
 import { contrattoInScadenza, contrattoSenzaFine, saldoSottoZero, senzaOrario } from "@/lib/personale/regolePersonale";
 import { readAllPages } from "@/lib/personale/readAllPages";

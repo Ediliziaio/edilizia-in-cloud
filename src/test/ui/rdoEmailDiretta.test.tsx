@@ -1,11 +1,11 @@
-vi.mock("@/hooks/useUfficioAcquistiAuthorization", () => ({ useUfficioAcquistiAuthorization: () => ({ read: true, richiedi: true, confronta: true, scegli: true, crea: true, modifica: true, conferma: true, ricezione: true, statoOrdine: () => true, hasOverride: false, loading: false }) }));
-vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
-vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
 import "@testing-library/jest-dom/vitest";
 import {render,screen,fireEvent,cleanup} from "@testing-library/react";
 import {afterEach,beforeEach,it,expect,vi} from "vitest";
 import {MemoryRouter} from "react-router-dom";
 import type {DocumentoOperativo} from "@/lib/documentiOperativi/modello";
+vi.mock("@/hooks/useUfficioAcquistiAuthorization", () => ({ useUfficioAcquistiAuthorization: () => ({ read: true, richiedi: true, confronta: true, scegli: true, crea: true, modifica: true, conferma: true, ricezione: true, statoOrdine: () => true, hasOverride: false, loading: false }) }));
+vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
+vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
 const m=vi.hoisted(()=>({status:"da_inviare",updateSupplier:vi.fn(),updateRfq:vi.fn()}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:"c",name:"Impresa"}})}));
 vi.mock("@/components/attivita/NuovaAttivitaCollegata", () => ({ NuovaAttivitaCollegata: (): null => null }));

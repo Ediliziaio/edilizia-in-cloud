@@ -55,7 +55,7 @@ const OP:Record<string,[string,number,string]>={
 // .1 cascata solo dove è la consultazione.
 const vietata=(negata:[string,number],d:string,n:number)=>d===negata[0]&&(negata[1]===n||negata[1]===1&&d!=='can_view_settings_orders');
 const attese=async(negata?:[string,number])=>{for(const[nome,[d,n,sql]]of Object.entries(OP)){
- try{if(negata&&vietata(negata,d,n))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`);}}};
+ try{if(negata&&vietata(negata,d,n))await negato(sql);else await passa(sql);}catch(e){throw new Error(`${nome}: ${(e as Error).message}`,{cause:e});}}};
 const semina=async()=>{await db.exec('RESET ROLE');
  await q(`INSERT INTO public.hr_profili(id,company_id,user_id) VALUES('${ALTRO}',$1,NULL),('${MIO}',$1,$2)`,[A,U]);
  await q(`INSERT INTO public.hr_richieste(id,company_id,profilo_id,user_id,stato) VALUES('${RIC}',$1,'${MIO}',$2,'in_attesa'),('${RIC_ALTRO}',$1,'${ALTRO}',NULL,'in_attesa')`,[A,U]);

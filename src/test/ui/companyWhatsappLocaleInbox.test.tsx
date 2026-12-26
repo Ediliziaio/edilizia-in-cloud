@@ -1,5 +1,3 @@
-const rights = vi.hoisted(() => ({ read: true, queueRead: true, queue: true, overlaySend: true, key: "qa" }));
-vi.mock("@/hooks/useWhatsAppAccess", () => ({ useWhatsAppAccess: () => rights }));
 import {
   act,
   cleanup,
@@ -10,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const rights = vi.hoisted(() => ({ read: true, queueRead: true, queue: true, overlaySend: true, key: "qa" }));
+vi.mock("@/hooks/useWhatsAppAccess", () => ({ useWhatsAppAccess: () => rights }));
 const draftFiles = vi.hoisted(() => new Map<string, File[]>());
 vi.mock("@/lib/conversazioni/bozzaEmail", () => ({
   leggiFileBozza: async (key: string) => draftFiles.get(key) ?? [],

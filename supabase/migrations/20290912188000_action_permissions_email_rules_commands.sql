@@ -79,18 +79,19 @@ GRANT EXECUTE ON FUNCTION public.authorization_email_sequence_list(uuid,text) TO
 DO $native$
 DECLARE target record;entry oid;native record;body text;found integer;
 BEGIN
+ -- La seconda impronta è lo stesso codice nella forma installata in produzione (spazi e commenti; 26/12/2026).
  FOR target IN SELECT * FROM(VALUES
  ('sequenza_approva_attiva',2,'a50b487fe44bbce064f045d4532a11f0','authorization_email_sequence_approve'),
- ('sequenza_enroll',9,'96629b3d400b90e647a5c5dd227b9493','authorization_email_sequence_enroll'),
- ('sequenza_esecuzione_stato',2,'afb4c86fbe9bc376fc00f5a33b7a3276','authorization_email_sequence_state'),
- ('sequenza_invio_conferma',2,'2ccc5b2195a1e58c950c3c4e0ebb5ad7','authorization_email_sequence_confirm'),
- ('email_learning_dashboard',1,'08eb3940940da56017f76ea670a3e195','authorization_email_learning_native')
+ ('sequenza_enroll',9,'96629b3d400b90e647a5c5dd227b9493,88f2b67f5db6dae5d2d9f7d7ad7a70c2','authorization_email_sequence_enroll'),
+ ('sequenza_esecuzione_stato',2,'afb4c86fbe9bc376fc00f5a33b7a3276,e5a4c5869ce9e1f54b7a6dba2000ea66','authorization_email_sequence_state'),
+ ('sequenza_invio_conferma',2,'2ccc5b2195a1e58c950c3c4e0ebb5ad7,7319f4aeb86f64f99952360dfb2367ae','authorization_email_sequence_confirm'),
+ ('email_learning_dashboard',1,'08eb3940940da56017f76ea670a3e195,38dd5521405197e2c82970becfba88c7','authorization_email_learning_native')
  )t(name,argc,hash,clone) LOOP
  SELECT min(p.oid::bigint)::oid,count(*) INTO entry,found FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=target.name AND p.pronargs=target.argc;
  IF found<>1 THEN RAISE EXCEPTION 'Native sequence signature drift: %',target.name USING ERRCODE='55000';END IF;
  SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid)definition INTO native FROM pg_proc p WHERE p.prosecdef
  AND(p.oid=entry OR p.pronamespace='private'::regnamespace AND p.proname='commercial_raw_rpc_'||entry::text)
- AND md5(p.prosrc)=target.hash ORDER BY(p.oid=entry)DESC LIMIT 1;
+ AND md5(p.prosrc)=ANY(string_to_array(target.hash,',')) ORDER BY(p.oid=entry)DESC LIMIT 1;
  IF native.oid IS NULL THEN RAISE EXCEPTION 'Native sequence source drift: %',target.name USING ERRCODE='55000';END IF;
  body:=CASE WHEN target.name='email_learning_dashboard' THEN native.prosrc ELSE replace(native.prosrc,'NOT public.is_email_staff_interno()','false')END;
  IF body=native.prosrc AND target.name<>'email_learning_dashboard' THEN RAISE EXCEPTION 'Native sequence whitelist drift: %',target.name USING ERRCODE='55000';END IF;
