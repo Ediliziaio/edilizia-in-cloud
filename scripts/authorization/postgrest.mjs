@@ -299,6 +299,23 @@ try {
       workspace.data.management.mode === "administrator" &&
       !("must_change_password" in workspace.data.permissions),
   );
+  // Released switched off: nothing can be saved until an action is activated.
+  const switchedOff = await save(0, { "trasversale.1.2": allow });
+  const untouched = await setup.query(
+    "SELECT action_permissions,action_permissions_revision::int AS revision FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+    [staff, A],
+  );
+  check(
+    "A switched-off action cannot be saved over HTTP",
+    switchedOff.status >= 400 &&
+      switchedOff.status < 500 &&
+      untouched.rows[0].action_permissions === null &&
+      untouched.rows[0].revision === 0,
+  );
+  // Activated only inside this disposable database.
+  await setup.query(
+    "UPDATE private.authorization_actions SET binding_ready=true WHERE action_id IN('trasversale.1.1','trasversale.1.2','trasversale.1.3')",
+  );
   const granted = await save(0, { "trasversale.1.2": allow });
   check(
     "Sparse action grant confirmed",
