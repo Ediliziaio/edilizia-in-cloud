@@ -744,7 +744,7 @@ function OrdersListInner() {
   }, [globalStats, selectedMonth, supportStatusId, lastStatusId]);
 
   // Batch queries for cost calculations — use rawOrders IDs to avoid circular dep with salespeopleMap
-  const orderIds = useMemo(() => rawOrders.map(o => o.id), [rawOrders]);
+  const orderIds = useMemo(() => rawOrders.map(o => o.id).sort(), [rawOrders]);
 
   // Materiali, personale, squadre e venditori delle commesse della pagina, e i
   // fornitori dei materiali, in una lettura sola (23/10/2026): erano cinque
@@ -752,8 +752,8 @@ function OrdersListInner() {
   // Stesse colonne di prima: il resto della pagina non cambia.
   const { data: dettagli } = useQuery({
     queryKey: ["elenco-commesse-dettagli", effectiveCompany?.id, orderIds],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("elenco_commesse_dettagli", { p_order_ids: orderIds });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("elenco_commesse_dettagli", { p_order_ids: orderIds }).abortSignal(signal);
       if (error) throw error;
       return data as {
         materiali: Array<{ order_id: string; purchase_price: number | null; quantity: number | null; vat_rate: number | null; supplier_id: string | null }>;

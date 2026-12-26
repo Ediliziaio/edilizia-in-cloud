@@ -28,7 +28,6 @@ import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomField
 import { LegacyWorkReview } from "@/components/orders/LegacyWorkReview";
 import {OrderTrashConfirmDialog} from '@/components/orders/OrderTrashConfirmDialog';
 import { ContractInterventions } from "@/components/orders/ContractInterventions";
-import { CommessaGeneraleDettaglio } from "@/components/orders/generali/CommessaGeneraleDettaglio";
 import { PercorsoGenerale } from "@/components/orders/generali/PercorsoGenerale";
 import { ContractCosts } from "@/components/orders/ContractCosts";
 import { useOrderContractLink } from "@/hooks/useOrderContractLink";
@@ -74,10 +73,8 @@ import {
 import { OrderItem } from "@/components/orders/OrderItemsList";
 import { OrderSerialsTrackingCard } from "@/components/orders/OrderSerialsTrackingCard";
 import { PaymentType } from "@/components/orders/FinancialSummary";
-import { ContrattoAIDialog } from "@/components/orders/ContrattoAIDialog";
 import { SilvioAcquisti } from "@/components/orders/SilvioAcquisti";
 import { AttivitaCommessa } from "@/components/orders/AttivitaCommessa";
-import { FasiUfficio } from "@/components/orders/FasiUfficio";
 import { LinkedAppointments } from "@/components/appointments/LinkedAppointments";
 import { type OrderStatus, type Installment, deleteOrderCascading, commessaTrattenutaDaiDocumenti, buildInstallmentsFromLegacy } from "@/lib/orderUtils";
 import { dataAttesaRata } from "@/lib/orders/rateEventi";
@@ -85,6 +82,9 @@ import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { useTrasmissioneFatture } from "@/hooks/billing/useTrasmissioneFatture";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
+const CommessaGeneraleDettaglio = lazy(() => import("@/components/orders/generali/CommessaGeneraleDettaglio").then(m => ({ default: m.CommessaGeneraleDettaglio })));
+const ContrattoAIDialog = lazy(() => import("@/components/orders/ContrattoAIDialog").then(m => ({ default: m.ContrattoAIDialog })));
+const FasiUfficio = lazy(() => import("@/components/orders/FasiUfficio").then(m => ({ default: m.FasiUfficio })));
 const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
 const SchedaManutenzione = lazy(() => import("@/pages/azienda/ImpiantoDetail").then(m => ({ default: m.SchedaManutenzione })));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
@@ -1482,7 +1482,7 @@ function OrderDetailInner() {
 
   // La commessa generale usa la vista consolidata e i moduli operativi condivisi con le commesse collegate.
   if (contractLink.data?.workflow_kind === "generale") {
-    return <div className="md:px-6 md:py-4"><CommessaGeneraleDettaglio generaleId={id!} /></div>;
+    return <div className="md:px-6 md:py-4"><Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}><CommessaGeneraleDettaglio generaleId={id!} /></Suspense></div>;
   }
 
   // Dentro una commessa «Manutenzioni»: la scheda della manutenzione, non le schede di un cantiere.
@@ -2041,7 +2041,7 @@ function OrderDetailInner() {
                   <PlanimetrieAssociate companyId={companyId} tipo="commessa" schedaId={id} nascondiSeVuoto />
                 </>}
                 actions={permissions.canEditOrders && effectiveCompany?.id && id ? <>
-                  {!interna && <ContrattoAIDialog orderId={id} companyId={effectiveCompany.id} />}
+                  {!interna && <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}><ContrattoAIDialog orderId={id} companyId={effectiveCompany.id} /></Suspense>}
                   {puoImportareNellaCommessa && <LeggiContrattoCommessa orderId={id} companyId={effectiveCompany.id} perCommittente={inAppalto} etichetta={t("Leggi un contratto firmato")} />}
                 </> : undefined}
               />
@@ -2421,7 +2421,7 @@ function OrderDetailInner() {
               </ErrorBoundary>
             </div>}
             {vistaCantiere === "ufficio" && <div id="section-ufficio" className="space-y-4 scroll-mt-24">
-              <ErrorBoundary><FasiUfficio key={id} orderId={id!} /></ErrorBoundary>
+              <ErrorBoundary><Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}><FasiUfficio key={id} orderId={id!} /></Suspense></ErrorBoundary>
             </div>}
             {vistaCantiere === "sopralluoghi" && <div id="section-sopralluoghi" className="scroll-mt-24"><ErrorBoundary><OrderSurveysCard key={id} orderId={id!} orderCode={order.order_code} clientId={order.customer_id} clientName={order.client_name} address={order.indirizzo_lavori || order.work_address} /></ErrorBoundary></div>}
             {vistaCantiere === "squadra" && <div id="section-statistiche" className="space-y-4 scroll-mt-24">

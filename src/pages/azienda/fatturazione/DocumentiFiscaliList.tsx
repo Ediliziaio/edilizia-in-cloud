@@ -433,7 +433,11 @@ function DocumentiFiscaliListInner() {
       conImportate: true,
   };
 
-  const { data, isLoading, isError, isFetching, refetch } = useDocumentiFiscali(filters);
+  // Le fatture native hanno dettagli costosi per ogni riga. Per un solo mese
+  // o con gestionale esterno il secondo viaggio in rete costa più del risparmio.
+  const paginaPrimaDeiDettagli = elencoEmesse && !esterna && !selectedMonth && !periodoEmesse &&
+    !soloBozzeFatture && !statoFilterArr && !filters.sdi && !clienteFiltro;
+  const { data, isLoading, isError, isFetching, refetch } = useDocumentiFiscali(filters, paginaPrimaDeiDettagli);
   const [slowLoadingKey, setSlowLoadingKey] = useState<string | null>(null);
   const loadingKey = JSON.stringify([activeTab, page, search, selectedMonth, statoFilter]);
   const showSlowLoading = isLoading && slowLoadingKey === loadingKey;

@@ -11,6 +11,7 @@ import { TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 // importate, ma non crea documenti.
 const s = vi.hoisted(() => ({
   mobile: false,
+  paginaPrimaDeiDettagli: false,
   anagrafica: vi.fn(async () => null),
   conteggi: vi.fn(),
   mesi: vi.fn(),
@@ -36,7 +37,8 @@ vi.mock("@/hooks/useShipmentDDTPDF", () => ({ useShipmentDDTPDF: () => ({ genera
 vi.mock("@/hooks/billing/useDocumentCounts", () => ({ useDocumentCounts: (enabled: boolean) => { s.conteggi(enabled); return { data: { fatture: 1, proforma: 0, nota_credito: 0, ddt: 0, preventivo: 0, annullate: 0, cestinati: 0 } }; } }));
 vi.mock("@/hooks/billing/useMonthlyTimeline", () => ({ useMonthlyTimeline: (_tipi: unknown, _anno: number, options: { enabled: boolean }) => { s.mesi(options.enabled); return { data: [] as unknown[] }; } }));
 vi.mock("@/hooks/useDocumentiFiscali", () => ({
-  useDocumentiFiscali: (filtri: Record<string, unknown>) => {
+  useDocumentiFiscali: (filtri: Record<string, unknown>, separa = false) => {
+    s.paginaPrimaDeiDettagli = separa;
     s.filtri.push(filtri);
     return { data: { documenti: s.documenti, total: s.documenti.length }, isLoading: false, isError: false, isFetching: false, refetch: vi.fn() };
   },
@@ -411,4 +413,10 @@ it("legge l'anagrafica solo alla richiesta dell'XML", async () => {
   expect(s.anagrafica).not.toHaveBeenCalled();
   fireEvent.click(xml);
   expect(s.anagrafica).toHaveBeenCalledTimes(1);
+});
+
+it.each([true, false])("sceglie il caricamento delle fatture in base al gestionale esterno %s", (esterna) => {
+  s.esterna = esterna;
+  monta();
+  expect(s.paginaPrimaDeiDettagli).toBe(!esterna);
 });
