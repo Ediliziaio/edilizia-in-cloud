@@ -92,7 +92,7 @@ export default function DemoPreviewShowcase() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="relative aspect-video rounded-lg bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200 dark:from-slate-800 dark:via-slate-700 dark:to-slate-800 flex items-center justify-center overflow-hidden">
+              <div className="relative aspect-video rounded-lg bg-slate-200 dark:bg-slate-800 flex items-center justify-center overflow-hidden">
                 <Sparkles className="h-12 w-12 text-slate-500" />
                 <DemoWatermark variant="diagonal" />
               </div>
@@ -125,7 +125,7 @@ export default function DemoPreviewShowcase() {
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="relative aspect-square rounded-lg bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-950/30 dark:to-orange-950/20 flex items-center justify-center overflow-hidden">
+                <div key={i} className="relative aspect-square rounded-lg bg-amber-100 dark:bg-amber-950/30 flex items-center justify-center overflow-hidden">
                   <span className="text-2xl">🏗️</span>
                   <DemoWatermark variant="ribbon-tr" label="DEMO" />
                 </div>

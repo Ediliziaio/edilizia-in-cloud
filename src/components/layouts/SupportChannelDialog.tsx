@@ -298,7 +298,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
               <button
                 type="button"
                 onClick={startAiChat}
-                className="w-full text-left rounded-xl border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-5 hover:border-primary hover:shadow-md transition-all relative overflow-hidden group"
+                className="w-full text-left rounded-xl border-2 border-primary/40 bg-primary/10 p-5 hover:border-primary hover:shadow-md transition-all relative overflow-hidden group"
               >
                 <Badge className="absolute top-3 right-3 bg-primary text-primary-foreground text-[10px]">
                   {t("CONSIGLIATO")}

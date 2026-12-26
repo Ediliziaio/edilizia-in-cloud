@@ -14,7 +14,7 @@ export function DigestCard() {
   const { data: digest, isLoading, isError, refetch, isFetching } = useDigest();
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/50 p-4">
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Sun className="h-5 w-5 text-amber-600" />

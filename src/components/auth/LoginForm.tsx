@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { TwoFactorVerify } from "./TwoFactorVerify";
 import { SSOButtons } from "./SSOButtons";
 import { EmailOTPLogin } from "./EmailOTPLogin";
+import { emailVera } from "@/lib/preventivatore/selezionaCliente";
 import { GuscioAccesso } from "./accesso/GuscioAccesso";
 import { BottoneAccesso, CampoEmail, CampoPassword, EsitoAccesso, STILE_LINK, TestataAccesso, TornaAccesso } from "./accesso/pezzi";
 import { useMarchioAccesso } from "./accesso/useMarchioAccesso";
@@ -275,6 +276,8 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
       // L'utente è già signed-in, ma forziamo la verifica via codice email.
       // setView("email-otp") rende montato EmailOTPLogin che invia il codice
       // e blocca l'UI finché non viene verificato.
+      // Chi ha un indirizzo segnaposto (….local) non ha una casella dove leggerlo: resterebbe fuori per sempre.
+      if (!emailVera(email)) return;
       serveCodice = true;
       setView("email-otp");
       return;

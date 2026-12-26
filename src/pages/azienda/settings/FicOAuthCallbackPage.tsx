@@ -132,7 +132,7 @@ export default function FicOAuthCallbackPage() {
   }, [phase]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 via-white to-emerald-50 p-6">
+    <div className="flex min-h-screen items-center justify-center bg-blue-50 p-6">
       <div className="w-full max-w-md rounded-3xl border border-blue-100 bg-white p-8 text-center shadow-xl">
         {phase === "exchanging" && (
           <>

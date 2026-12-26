@@ -750,7 +750,7 @@ function FacebookPreview({ companyName, copy, hook, cta }: { companyName?: strin
         {hook && <p className="mb-1 text-[11px] font-semibold text-slate-900">{hook}</p>}
         <p className="text-[10px] leading-snug text-slate-700 line-clamp-3 max-md:text-[11px]">{copy}</p>
       </div>
-      <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-blue-100 via-blue-50 to-orange-50">
+      <div className="flex aspect-video items-center justify-center bg-blue-100">
         <p className="text-[10px] text-slate-400 max-md:text-[11px]">{t("🖼️ Immagine")}</p>
       </div>
       <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-2">
@@ -768,7 +768,7 @@ function InstagramPreview({ companyName, copy, hook, cta }: { companyName?: stri
   const t = useT();
   const name = companyName ?? "La Tua Azienda";
   return (
-    <div className="relative mx-auto aspect-[9/16] w-44 overflow-hidden rounded-xl border-2 border-blue-200 bg-gradient-to-b from-blue-100 via-blue-50 to-orange-50">
+    <div className="relative mx-auto aspect-[9/16] w-44 overflow-hidden rounded-xl border-2 border-blue-200 bg-blue-100">
       <div className="absolute left-2 right-2 top-2 z-10">
         <div className="mb-1 flex gap-0.5">
           <div className="h-0.5 flex-1 rounded-full bg-white" />

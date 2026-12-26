@@ -114,7 +114,7 @@ export function SaluteCommerciale(props: Props) {
   const dashOffset = circumference - (score / 100) * circumference;
 
   return (
-    <div className="rounded-2xl border border-border bg-gradient-to-br from-card to-muted/40 p-3 shadow-sm sm:p-5">
+    <div className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-5">
       <div className="flex items-center gap-3 sm:gap-6 flex-wrap sm:flex-nowrap">
         {/* Gauge */}
         <div className="relative inline-flex items-center justify-center flex-shrink-0">

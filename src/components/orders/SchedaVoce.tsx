@@ -438,7 +438,7 @@ function Contenuto({ onScheda, lavorativo, incorporata, parte, riga: r, orderId,
   if (parte === "chi") return <div className="grid items-start gap-3 lg:grid-cols-2">{chi}{ciHaLavorato}</div>;
 
   return (
-    <fieldset disabled={busy} className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <fieldset disabled={busy} className="grid min-w-0 items-start gap-3 max-md:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <div className="space-y-3">
         <Riquadro titolo={t("Stato dei lavori")}>
           {r.sottofaseId ? (
@@ -470,7 +470,7 @@ function Contenuto({ onScheda, lavorativo, incorporata, parte, riga: r, orderId,
 
         {r.sottofaseId && (
           <Riquadro titolo={t("Quando")}>
-            <div className="grid grid-cols-[1fr_1fr_4.5rem] gap-2">
+            <div className="grid grid-cols-[1fr_1fr_4.5rem] gap-2 max-md:grid-cols-2">
               <label className="space-y-0.5 text-xs text-muted-foreground">{t("Dal")}<Input type="date" value={inizio} disabled={!puoModificare} onChange={({target:{value}})=>{setInizio(value);if(unica && lavorativo && nGiorni) setFine(fineDaDurata(value,nGiorni,lavorativo));}} className="h-8 px-2 text-xs text-foreground" /></label>
               <label className="space-y-0.5 text-xs text-muted-foreground">{t("Al")}<Input type="date" value={fine} disabled={!puoModificare} onChange={({target:{value}})=>{setFine(value);if(unica && lavorativo && inizio) setGiorni(durataDaDate(inizio,value,lavorativo));}} className="h-8 px-2 text-xs text-foreground" /></label>
               <label className="space-y-0.5 text-xs text-muted-foreground">{t("Giorni")}<Input type="number" min={1} max={3650} value={giorni} disabled={!puoModificare} onChange={({target:{value}})=>{setGiorni(value);if(unica && lavorativo && inizio) setFine(fineDaDurata(inizio,+value,lavorativo));}} className="h-8 px-2 text-xs text-foreground" /></label>

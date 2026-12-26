@@ -393,7 +393,7 @@ export default function CampoAudioRecorder({
     <div className="space-y-2.5" data-registratore={state}>
       {errorMsg && <p role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive">{errorMsg}</p>}
 
-      <div className="campo-audio-entrata rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-background to-background p-3">
+      <div className="campo-audio-entrata rounded-2xl border border-primary/15 bg-primary/10 p-3">
         <div className="flex min-w-0 items-center gap-3">
           {pronto ? (
             <button

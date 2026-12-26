@@ -854,7 +854,7 @@ function MarketingOpportunitiesContent() {
           nuovo={{ etichetta: t("Aggiungi opportunità"), disabled: stages.length === 0 || !canCreateOpportunities, onClick: () => setDialogOpen(true) }} />
       )}
       {isMobile && pipelines.length > 1 && <PipelineSelector pipelines={pipelines} value={selectedPipelineId} onChange={setSelectedPipelineId} />}
-      {!isMobile && <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-none max-md:p-0 max-md:shadow-none">
+      {!isMobile && <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
         <div className="flex min-w-0 items-center gap-2 max-md:flex-1">
           {/* Titolo da computer come nelle altre schede (20px); sotto i 1024px lo dicono le pillole. */}
           <h1 className="min-w-0 shrink-0 text-xl font-bold leading-tight tracking-tight text-slate-900 max-lg:sr-only">{t("Opportunità")}</h1>

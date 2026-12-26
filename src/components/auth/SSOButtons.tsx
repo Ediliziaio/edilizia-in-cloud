@@ -14,6 +14,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
+import { eDominioProprio } from "@/lib/marchio/indirizzi";
 import { isMobileAppRuntime } from "@/lib/mobile/platform";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -64,6 +65,10 @@ export function SSOButtons({ disabled = false, onError }: Props) {
   // del tutto i bottoni social: l'accesso resta via email/password ("riservato
   // agli utenti registrati"), quindi 4.8 non si applica. Sul web restano visibili.
   if (isMobileAppRuntime) return null;
+
+  // Sul dominio proprio di un'azienda Supabase non può riportare indietro: Google
+  // finirebbe su app.ediliziaincloud.com, fuori dal loro indirizzo e senza accesso qui.
+  if (eDominioProprio(window.location.hostname)) return null;
 
   return (
     <div className="space-y-3">

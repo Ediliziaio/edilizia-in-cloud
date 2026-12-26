@@ -109,7 +109,7 @@ export function CanvaColorPicker({ label, hint, value, onChange, compact }: Prop
           sideOffset={6}
           className="w-[300px] p-0 border-slate-200 shadow-2xl rounded-xl overflow-hidden"
         >
-          <div className="px-3 py-2.5 border-b bg-gradient-to-br from-orange-50 to-amber-50">
+          <div className="px-3 py-2.5 border-b bg-orange-50">
             <p className="text-xs font-semibold text-slate-800">{label ?? t("Scegli colore")}</p>
             {hint && <p className="text-[10px] text-slate-500">{hint}</p>}
           </div>

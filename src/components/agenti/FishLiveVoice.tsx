@@ -507,7 +507,7 @@ export function FishLiveVoice({
     >
       <div className="flex min-w-0 items-center gap-2.5 rounded-lg border bg-muted/20 p-2.5">
         <div
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-100 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900`}
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-950`}
         >
           {live && mode === "speaking" ? (
             <VoiceActivity />
