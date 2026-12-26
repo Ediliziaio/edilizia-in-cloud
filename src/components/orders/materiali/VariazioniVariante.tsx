@@ -46,7 +46,7 @@ export function VariazioniVariante({ orderId, puoDecidere }: { orderId: string; 
     <section aria-labelledby="variazioni-variante-titolo" className="rounded-lg border border-orange-200 bg-card px-3 py-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <GitCompareArrows className="h-4 w-4 text-orange-800 dark:text-orange-300" aria-hidden />
-        <h3 id="variazioni-variante-titolo" className="font-semibold">{t("Variante approvata: materiali da rivedere")}</h3>
+        <h3 id="variazioni-variante-titolo" className="font-semibold">{t("Lavoro extra approvato: materiali da rivedere")}</h3>
         {puoDecidere && cambiano.length > 1 && (
           <Button size="sm" className="ml-auto h-7 px-2 text-xs" disabled={decidi.isPending}
             onClick={() => decidi.mutate({ ids: cambiano.map((v) => v.id), applica: true })}>
@@ -56,7 +56,7 @@ export function VariazioniVariante({ orderId, puoDecidere }: { orderId: string; 
       </div>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {puoDecidere
-          ? t("Le quantità nuove vengono dal computo della variante. Applicale per aggiornare il fabbisogno; quello già ordinato resta, e se avanza lo vedi come eccedenza.")
+          ? t("Le quantità nuove vengono dal computo del lavoro extra. Applicale per aggiornare il fabbisogno; quello già ordinato resta, e se avanza lo vedi come eccedenza.")
           : t("Il tecnico deve confermare le quantità nuove: finché non lo fa, gli acquisti vedono quelle di prima.")}
       </p>
       <ul className="mt-2 divide-y rounded-md border bg-background">

@@ -45,7 +45,7 @@ export const CATALOGO_RIQUADRI: readonly VoceCatalogo[] = [
   { id: "fatturato", nome: "Fatturato dell'anno", spiegazione: "Registro vendite dell'anno, imponibile, tutta l'azienda.", permesso: "fatturazione", gruppo: "commesse" },
   { id: "costi", nome: "Costi delle commesse", spiegazione: "Costi registrati sulle commesse del periodo; non include i costi fissi aziendali non attribuiti alle commesse.", permesso: "costi", gruppo: "commesse" },
   { id: "margine", nome: "Contratto − costi", spiegazione: "Contratto meno costi registrati finora, sulle commesse con contratto e costi.", permesso: "margini", gruppo: "commesse" },
-  { id: "appalti_valore", nome: "Valore appalti in corso", spiegazione: "Contratti con atti e varianti, appalti in corso.", permesso: "importi", gruppo: "appalti" },
+  { id: "appalti_valore", nome: "Valore appalti in corso", spiegazione: "Contratti con atti e lavori extra, appalti in corso.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_da_eseguire", nome: "Lavori da eseguire", spiegazione: "Valore degli appalti meno l'eseguito.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_da_incassare", nome: "Da incassare sugli appalti", spiegazione: "Fatturato agli appalti non ancora incassato.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_margine", nome: "Margine a finire appalti", spiegazione: "Stima del margine a lavori finiti, dagli appalti con il piano.", permesso: "margini", gruppo: "appalti" },

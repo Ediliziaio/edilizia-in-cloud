@@ -233,7 +233,7 @@ export function ConditionConfigPanel({ config, onChange, companyId, triggerCateg
   );
 }
 
-const OGGETTI = { contact: "Contatto", opportunity: "Opportunità", appointment: "Appuntamento", order: "Commessa", quote: "Preventivo", task: "Attività", employee: "Dipendente", warehouse: "Magazzino", ordini_variazione: "Variante", giornale_lavori: "Giornale lavori", duvri_document: "DUVRI" };
+const OGGETTI = { contact: "Contatto", opportunity: "Opportunità", appointment: "Appuntamento", order: "Commessa", quote: "Preventivo", task: "Attività", employee: "Dipendente", warehouse: "Magazzino", ordini_variazione: "Lavoro extra", giornale_lavori: "Giornale lavori", duvri_document: "DUVRI" };
 
 function SceltaCampo({ gruppi, valore, nome, onScegli }: { gruppi: { titolo: string; campi: { value: string; label: string }[] }[]; valore: string; nome?: string; onScegli: (v: string) => void }) {
   const t = useT();

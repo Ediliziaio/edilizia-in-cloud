@@ -177,8 +177,8 @@ const seedReviews: ReputationReview[] = [
     status: "critica",
     date: "2026-05-12",
     project: "Ristrutturazione ufficio",
-    text: "Buon lavoro finale, ma comunicazione non sempre chiara durante le varianti.",
-    aiReply: "Grazie per il feedback. Abbiamo aperto una verifica interna sulle varianti e vi contattiamo per chiarire i punti rimasti aperti.",
+    text: "Buon lavoro finale, ma comunicazione non sempre chiara durante i lavori extra.",
+    aiReply: "Grazie per il feedback. Abbiamo aperto una verifica interna sui lavori extra e vi contattiamo per chiarire i punti rimasti aperti.",
     sentiment: "critico",
   },
   {
@@ -236,7 +236,7 @@ const seedEvents: ReputationEvent[] = [
     id: "evt-1",
     kind: "critical_alert",
     title: "Feedback critico intercettato",
-    detail: "Studio Neri ha segnalato poca chiarezza sulle varianti.",
+    detail: "Studio Neri ha segnalato poca chiarezza sui lavori extra.",
     actor: "Regia reputazione",
     timestamp: "2026-05-12T10:30:00.000Z",
     tone: "warning",
@@ -1430,7 +1430,7 @@ export default function ReputationManager() {
                 {[
                   { title: tr("Rispondi alla recensione di Giulia B."), meta: tr("Impatto: risposta pubblica entro 24h") },
                   { title: tr("Invia follow-up a 8 clienti che hanno cliccato"), meta: tr("Canale consigliato: WhatsApp") },
-                  { title: tr("Apri recupero su Studio Neri"), meta: tr("Criticita: comunicazione varianti") },
+                  { title: tr("Apri recupero su Studio Neri"), meta: tr("Criticita: comunicazione lavori extra") },
                 ].map((item, index) => (
                   <div key={item.title} className="rounded-lg border p-3">
                     <div className="flex gap-3">
@@ -1833,7 +1833,7 @@ export default function ReputationManager() {
                 <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
                   <div>
                     <p className="font-semibold">{tr("Approvazione prima dell'invio")}</p>
-                    <p className="text-sm text-muted-foreground">{tr("Utile per clienti delicati, lavori con varianti o criticita aperte.")}</p>
+                    <p className="text-sm text-muted-foreground">{tr("Utile per clienti delicati, cantieri con lavori extra o criticita aperte.")}</p>
                   </div>
                   <Switch checked={automation.requireApproval} onCheckedChange={(requireApproval) => updateAutomation({ requireApproval }, requireApproval ? "Approvazione richiesta prima dell'invio" : "Invio automatico senza approvazione")} />
                 </div>

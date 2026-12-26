@@ -32,7 +32,7 @@ export const rinnovoBagnoContent: TetEditorialContent = {
   guarantees: [
     ["Finiture definite", "Materiali e colori si riferiscono alle scelte confermate."],
     ["Preparazioni descritte", "I trattamenti previsti non sostituiscono interventi sulle cause di anomalie."],
-    ["Varianti condivise", "Problemi dei supporti o adattamenti ulteriori vengono valutati prima di procedere."],
+    ["Lavori extra condivisi", "Problemi dei supporti o adattamenti ulteriori vengono valutati prima di procedere."],
     ["Indicazioni di cura", "Uso, pulizia e tempi di utilizzo seguono i prodotti effettivi."],
   ],
   schedule: [
@@ -83,7 +83,7 @@ export const rinnovoBagnoContent: TetEditorialContent = {
       ["Palette finale", "Riferimenti dei colori e delle finiture concordate."],
       ["Prodotti", "Schede e istruzioni pertinenti ai materiali utilizzati."],
       ["Dotazioni", "Elenco e indicazioni degli arredi o accessori forniti."],
-      ["Varianti", "Modifiche confermate e parti mantenute riconoscibili."],
+      ["Lavori extra", "Modifiche confermate e parti mantenute riconoscibili."],
     ] },
     diario: { title: "Un nuovo aspetto. *Un confronto reale*.", intro: "Quando previsto, foto del bagno reale documentano il cambiamento. Le immagini illustrative del modello non costituiscono un prima/dopo aziendale o una promessa di risultato identico.", items: [
       ["Prima", "Superfici e dettagli interessati dal rinnovo."],

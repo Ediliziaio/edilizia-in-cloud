@@ -668,7 +668,7 @@ function Contratto({ d }: { d: DatiDossier }) {
       {k.atti.length > 0 ? (
         <View>
           <Tabella
-            prima={<Text style={s.label}>Atti aggiuntivi, varianti e proroghe</Text>}
+            prima={<Text style={s.label}>Atti aggiuntivi, lavori extra e proroghe</Text>}
             col={[{ titolo: "Atto", w: "18%" }, { titolo: "Data", w: "12%" }, { titolo: "Descrizione", w: "42%" }, { titolo: "Giorni", w: "10%", destra: true }, { titolo: "Importo", w: "18%", destra: true }]}
             righe={k.atti.map((a) => [`${a.tipo}${a.numero ? ` ${a.numero}` : ""}`, giornoIt(a.data), a.descrizione, a.giorniProroga ? String(a.giorniProroga) : "—", conSegno(a.importo)])}
           />

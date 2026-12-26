@@ -36,7 +36,7 @@ function variationDecimal(raw) {
 var round = (n) => Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON) * 100) / 100;
 var euro = (n) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n);
 function prepareVariation(draft) {
-  if (!draft.title.trim()) throw new Error("Scrivi il titolo della variante.");
+  if (!draft.title.trim()) throw new Error("Scrivi il titolo del lavoro extra.");
   if (!draft.description.trim()) throw new Error("Descrivi cosa cambia rispetto al contratto.");
   let amount = variationDecimal(draft.amount);
   const detail = [];
@@ -70,7 +70,7 @@ function prepareVariation(draft) {
     draft.description.trim(),
     detail.length ? `Dettaglio economico (IVA esclusa):
 ${detail.join("\n")}` : "",
-    draft.additionalTerms?.trim() ? `Condizioni specifiche della variante:
+    draft.additionalTerms?.trim() ? `Condizioni specifiche del lavoro extra:
 ${draft.additionalTerms.trim()}` : "",
     draft.paymentTerms?.trim() ? `Pagamento dei lavori extra: ${draft.paymentTerms.trim()}` : "",
     days ? `Tempo aggiuntivo richiesto: ${days} giorni ${draft.dayUnit}. Le date saranno ripianificate separatamente dopo l'approvazione.` : "Nessuna estensione dei tempi richiesta."
@@ -88,9 +88,9 @@ ${draft.additionalTerms.trim()}` : "",
   };
 }
 var CONDIZIONI_STANDARD_VARIANTE = [
-  "La presente variante integra il contratto di riferimento: per tutto ci\xF2 che non modifica restano valide le condizioni gi\xE0 concordate.",
+  "Il presente documento sui lavori extra integra il contratto di riferimento: per tutto ci\xF2 che non modifica restano valide le condizioni gi\xE0 concordate.",
   "Ha effetto solo con la firma delle parti: fino ad allora non cambia n\xE9 l'importo del contratto n\xE9 i tempi dei lavori.",
-  "Sono compresi solo i lavori descritti qui. Ogni ulteriore modifica richiede una nuova variante scritta.",
+  "Sono compresi solo i lavori descritti qui. Ogni ulteriore modifica richiede un nuovo lavoro extra scritto.",
   "Gli importi sono IVA esclusa, salvo dove indicato. L'IVA \xE8 applicata con l'aliquota di legge alla data della fattura."
 ];
 function variationDocumentParts(draft) {
@@ -343,7 +343,7 @@ function rgb255(hex) {
 // src/lib/orders/variationPreviewPdf.ts
 function variationPdfFilename(orderCode, title) {
   const part = (value) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 65);
-  return `variante-${part(orderCode || "commessa")}-${part(title) || "lavori-extra"}.pdf`;
+  return `lavoro-extra-${part(orderCode || "commessa")}-${part(title) || "lavori-extra"}.pdf`;
 }
 function variationProposalPdf(variation, context) {
   if (!context.companyName?.trim() || !context.customerName?.trim()) throw new Error("Completa impresa e cliente in \xABDati del documento e pagamento\xBB prima di preparare il PDF.");
@@ -352,7 +352,7 @@ function variationProposalPdf(variation, context) {
 async function buildVariationPdf(variation, context, mode) {
   if (!variation.titolo.trim() || !variation.descrizione.trim() || !Number.isFinite(variation.impatto_economico)) throw new Error("Controlla titolo, descrizione e importo del documento.");
   if (variation.impatto_giorni !== void 0 && (!Number.isSafeInteger(variation.impatto_giorni) || variation.impatto_giorni < 0 || variation.impatto_giorni > 3650)) throw new Error("Giorni aggiuntivi non validi.");
-  if (variation.impatto_giorni !== void 0 && ([...variation.descrizione.matchAll(/Tempo aggiuntivo richiesto: (\d+) giorni/g)].some((match) => Number(match[1]) !== variation.impatto_giorni) || variation.impatto_giorni > 0 && variation.descrizione.includes("Nessuna estensione dei tempi richiesta."))) throw new Error("Tempi incoerenti tra descrizione e giorni registrati: verifica la variante.");
+  if (variation.impatto_giorni !== void 0 && ([...variation.descrizione.matchAll(/Tempo aggiuntivo richiesto: (\d+) giorni/g)].some((match) => Number(match[1]) !== variation.impatto_giorni) || variation.impatto_giorni > 0 && variation.descrizione.includes("Nessuna estensione dei tempi richiesta."))) throw new Error("Tempi incoerenti tra descrizione e giorni registrati: verifica il lavoro extra.");
   const impact = variationImpact(context.currentNet, variation.impatto_economico, context.vatRate);
   if (impact?.revisedNet !== null && impact?.revisedNet !== void 0 && (context.currentNet < 0 || impact.revisedNet < 0)) throw new Error("La riduzione supera il valore del contratto: verifica l'importo.");
   const { jsPDF } = await import("npm:jspdf@4.2.1");
@@ -382,9 +382,9 @@ async function buildVariationPdf(variation, context, mode) {
   };
   const lines = (text, width) => doc.splitTextToSize(clean(text), width);
   const parts = context.parti;
-  const heading = context.documentHeading?.trim().slice(0, 120) || (mode === "proposta" ? "Variante al contratto" : "Lavori extra e varianti");
+  const heading = context.documentHeading?.trim().slice(0, 120) || (mode === "proposta" ? "Lavori extra al contratto" : "Lavori extra");
   const number_odv = context.proposalNumber;
-  if (number_odv !== void 0 && (!Number.isSafeInteger(number_odv) || number_odv < 1)) throw new Error("Numero OdV non valido.");
+  if (number_odv !== void 0 && (!Number.isSafeInteger(number_odv) || number_odv < 1)) throw new Error("Numero del lavoro extra non valido.");
   const registeredDate = variationEventDate(context.proposalRegisteredAt);
   const today = (/* @__PURE__ */ new Date()).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
   const continuation = () => {
@@ -393,7 +393,7 @@ async function buildVariationPdf(variation, context, mode) {
     font(8, true);
     doc.text(lines(context.companyName || heading, 110)[0], LEFT, top2);
     font(8, false, GREY);
-    doc.text(clean([heading, context.orderCode, number_odv !== void 0 ? `OdV #${number_odv}` : ""].filter(Boolean).join(" - ")), RIGHT, top2, { align: "right" });
+    doc.text(clean([heading, context.orderCode, number_odv !== void 0 ? `N. ${number_odv}` : ""].filter(Boolean).join(" - ")), RIGHT, top2, { align: "right" });
     doc.setDrawColor(...accent);
     doc.setLineWidth(mm(testata.filettoSpessore));
     doc.line(LEFT, top2 + 2.5, RIGHT, top2 + 2.5);
@@ -460,7 +460,7 @@ async function buildVariationPdf(variation, context, mode) {
   titoloRighe.forEach((r, i) => doc.text(r, RIGHT, yd + i * mm(testata.titoloCorpo * 1.2), { align: "right" }));
   yd += (titoloRighe.length - 1) * mm(testata.titoloCorpo * 1.2) + mm(testata.sottotitoloCorpo) * 1.5;
   font(testata.sottotitoloCorpo, false, GREY);
-  doc.text(clean(number_odv !== void 0 ? `OdV #${number_odv} del ${registeredDate ?? today}` : `del ${today}`), RIGHT, yd, { align: "right" });
+  doc.text(clean(number_odv !== void 0 ? `N. ${number_odv} del ${registeredDate ?? today}` : `del ${today}`), RIGHT, yd, { align: "right" });
   yd += 5.2;
   etichetta(mode === "proposta" ? "Da approvare - Documento non firmato" : "Anteprima bozza - Non salvata, non inviata, non firmata", RIGHT, yd);
   yd += 1.6;
@@ -726,7 +726,7 @@ function validateVariationWorkspace(raw, rawContext) {
     if (typeof value !== "string" || value.length > max) throw new Error("Un campo della bozza non \xE8 valido o \xE8 troppo lungo.");
     content[key] = value;
   }
-  if (!["aggiunta", "modifica", "riduzione"].includes(String(source.kind)) || !["corpo", "voci"].includes(String(source.pricing)) || !["calendario", "lavorativi"].includes(String(source.dayUnit))) throw new Error("Tipo di variante, prezzo o giorni non valido.");
+  if (!["aggiunta", "modifica", "riduzione"].includes(String(source.kind)) || !["corpo", "voci"].includes(String(source.pricing)) || !["calendario", "lavorativi"].includes(String(source.dayUnit))) throw new Error("Tipo di lavoro extra, prezzo o giorni non valido.");
   content.kind = source.kind;
   content.pricing = source.pricing;
   content.dayUnit = source.dayUnit;
@@ -746,7 +746,7 @@ function validateVariationWorkspace(raw, rawContext) {
   }
   if (!Array.isArray(source.lines) || source.lines.length > 100) throw new Error("Aggiungi al massimo 100 voci.");
   content.lines = source.lines.map((line) => {
-    if (!line || typeof line !== "object" || !isVariationUuid(line.id) || typeof line.description !== "string" || line.description.length > 1e3 || typeof line.quantity !== "string" || line.quantity.length > 30 || typeof line.price !== "string" || line.price.length > 30) throw new Error("Voce della variante non valida.");
+    if (!line || typeof line !== "object" || !isVariationUuid(line.id) || typeof line.description !== "string" || line.description.length > 1e3 || typeof line.quantity !== "string" || line.quantity.length > 30 || typeof line.price !== "string" || line.price.length > 30) throw new Error("Voce del lavoro extra non valida.");
     if (line.unit !== void 0 && (typeof line.unit !== "string" || line.unit.length > 20)) throw new Error("Unit\xE0 di misura della voce non valida.");
     if (line.cost !== void 0 && (typeof line.cost !== "string" || line.cost.length > 30)) throw new Error("Costo della voce non valido.");
     return { id: line.id, description: line.description, quantity: line.quantity, price: line.price, ...line.unit ? { unit: line.unit } : {}, ...line.cost ? { cost: line.cost } : {} };
@@ -781,7 +781,7 @@ function variationDraftPublicTerms(content) {
   try {
     return prepareVariation(content);
   } catch {
-    return { titolo: content.title.trim() || "Bozza variante", descrizione: content.description.trim() || "Bozza da completare", motivazione: null, impatto_economico: 0, impatto_giorni: 0, richiesto_da: null, note_interne: null };
+    return { titolo: content.title.trim() || "Bozza lavoro extra", descrizione: content.description.trim() || "Bozza da completare", motivazione: null, impatto_economico: 0, impatto_giorni: 0, richiesto_da: null, note_interne: null };
   }
 }
 

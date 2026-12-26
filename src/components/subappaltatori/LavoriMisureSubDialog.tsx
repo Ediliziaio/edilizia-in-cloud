@@ -904,7 +904,7 @@ export function LavoriMisureSubDialog({
                           {(riconosciute || storici) && (
                             <span className="text-xs text-muted-foreground">
                               {riconosciute
-                                ? tTesto("Elenco bloccato: ci sono misure già verificate. Per cambiare l'importo serve una variante.")
+                                ? tTesto("Elenco bloccato: ci sono misure già verificate. Per cambiare l'importo serve un lavoro extra.")
                                 : tTesto("Elenco bloccato: il contratto ha SAL già registrati.")}
                             </span>
                           )}

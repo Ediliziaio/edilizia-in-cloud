@@ -437,16 +437,16 @@ export function ContrattiSubappalto({
       if (orig && cambiaImporto && ["pending", "otp_verified"].includes(richiestaDi(orig.id)?.status ?? ""))
         throw new Error("Il contratto è in firma con l'importo attuale: annulla la richiesta di firma prima di cambiare importo o oneri.");
       if (orig && cambiaImporto && orig.firmato_il && !baseCongelata)
-        throw new Error("Il contratto è firmato: importo e oneri si cambiano con una variante (pulsante «Variante»), non riscrivendo il contratto.");
+        throw new Error("Il contratto è firmato: importo e oneri si cambiano con un lavoro extra (pulsante «Lavoro extra»), non riscrivendo il contratto.");
       // Contratto con lavori già contabilizzati: se cambiano importo o oneri, prima la variante tracciata.
       if (orig && baseCongelata && cambiaImporto) {
         const motivo = motivoVariante.trim() || "Correzione dell'importo del contratto";
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error: errVar } = await (supabase as any).rpc("subappalto_variante_registra", {
           p_company: companyId, p_contratto: orig.id, p_importo: importo, p_oneri: oneri,
-          p_motivo: motivo.length >= 5 ? motivo : `${motivo} (variante)`,
+          p_motivo: motivo.length >= 5 ? motivo : `${motivo} (lavoro extra)`,
         });
-        if (errVar) throw new Error(errVar.message || "Variante non registrata: importo e oneri non cambiati.");
+        if (errVar) throw new Error(errVar.message || "Lavoro extra non registrato: importo e oneri non cambiati.");
         varianteFatta.current = true;
       }
       const campi = {
@@ -466,7 +466,7 @@ export function ContrattiSubappalto({
         const cambiate = (["order_id", "numero_contratto", "descrizione_lavori", "ritenuta_garanzia_pct", "durata_garanzia_mesi", "data_stipula",
           "obblighi", "modalita_pagamento", "penali", "garanzie"] as const)
           .filter((k) => testo((campi as Record<string, unknown>)[k]) !== testo((orig as unknown as Record<string, unknown>)[k]));
-        if (cambiate.length) throw new Error("Il contratto è firmato: commessa, numero, lavori, ritenuta, garanzie, penali e pagamenti non si riscrivono. Qui cambi date, stato, referenti e note; il resto con una variante.");
+        if (cambiate.length) throw new Error("Il contratto è firmato: commessa, numero, lavori, ritenuta, garanzie, penali e pagamenti non si riscrivono. Qui cambi date, stato, referenti e note; il resto con un lavoro extra.");
       }
       if (orig && orig.order_id !== campi.order_id) {
         // Con SAL o ritenute la commessa non si sposta: resterebbero sulla vecchia.
@@ -482,9 +482,9 @@ export function ContrattiSubappalto({
         : supabase.from("contratti_subappalto" as never).insert(campi as never).select("id").single();
       const { data, error } = await q;
       if (error) {
-        const prima = varianteFatta.current ? "La variante è registrata (importo e oneri aggiornati), ma il resto del contratto non è salvato: " : "";
+        const prima = varianteFatta.current ? "Il lavoro extra è registrato (importo e oneri aggiornati), ma il resto del contratto non è salvato: " : "";
         if (error.code === "23514")
-          throw new Error(prima + (error.message || "il contratto ha misure o SAL: importo e oneri si cambiano con una variante."));
+          throw new Error(prima + (error.message || "il contratto ha misure o SAL: importo e oneri si cambiano con un lavoro extra."));
         if (error.code === "42501" || error.code === "PGRST116") throw new Error(prima + "non hai il permesso di modificare questo contratto.");
         throw new Error(prima + "controlla i dati e riprova.");
       }
@@ -492,7 +492,7 @@ export function ContrattiSubappalto({
     },
     onMutate: () => { varianteFatta.current = false; },
     onSuccess: (id) => {
-      toast.success(dialog?.id ? (varianteFatta.current ? t("Contratto aggiornato, con la variante registrata") : t("Contratto aggiornato")) : t("Contratto creato"));
+      toast.success(dialog?.id ? (varianteFatta.current ? t("Contratto aggiornato, con il lavoro extra registrato") : t("Contratto aggiornato")) : t("Contratto creato"));
       invalida(); qc.invalidateQueries({ queryKey: ["contratti-con-misure"] }); qc.invalidateQueries({ queryKey: ["contratto-varianti"] });
       setDialog(null); onSeleziona(id); setDettaglio(id);
     },
@@ -517,23 +517,23 @@ export function ContrattiSubappalto({
   const variazione = totaleNuovo === null ? null : Math.round((totaleNuovo-totalePrima)*100)/100;
   const registraVariante = useMutation({
     mutationFn: async () => {
-      if (!variante || totaleNuovo === null) throw new Error(t("Verifica gli importi della variante."));
+      if (!variante || totaleNuovo === null) throw new Error(t("Verifica gli importi del lavoro extra."));
       const importo = numero(variante.importo), oneri = numero(variante.oneri);
       if (importo == null || importo < 0) throw new Error("Importo lavori non valido");
       if (oneri == null || oneri < 0) throw new Error("Oneri della sicurezza non validi");
-      if (variante.motivo.trim().length < 5) throw new Error("Scrivi il motivo della variante (almeno 5 caratteri)");
+      if (variante.motivo.trim().length < 5) throw new Error("Scrivi il motivo del lavoro extra (almeno 5 caratteri)");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("subappalto_variante_registra", {
         p_company: companyId, p_contratto: variante.c.id, p_importo: Math.round(importo * 100) / 100,
         p_oneri: Math.round(oneri * 100) / 100, p_motivo: variante.motivo.trim(),
       });
-      if (error) throw new Error(error.message || "Variante non registrata. Riprova.");
+      if (error) throw new Error(error.message || "Lavoro extra non registrato. Riprova.");
       return data as { quadro_da_riscrivere?: boolean } | null;
     },
     onSuccess: (esito) => {
       toast.success(esito?.quadro_da_riscrivere
-        ? t("Variante registrata. Importo ridotto: aggiorna le voci da «Lavori e quantità».")
-        : t("Variante registrata: importo e oneri aggiornati, storico salvato."));
+        ? t("Lavoro extra registrato. Importo ridotto: aggiorna le voci da «Lavori e quantità».")
+        : t("Lavoro extra registrato: importo e oneri aggiornati, storico salvato."));
       setVariante(null); invalida();
       qc.invalidateQueries({ queryKey: ["contratti-base-registrata"] });
       qc.invalidateQueries({ queryKey: ["contratto-varianti"] });
@@ -985,9 +985,9 @@ export function ContrattiSubappalto({
                           </DropdownMenuItem>
                           {(haBaseLavori || c.firmato_il) && (
                             <DropdownMenuItem className="gap-2" disabled={!puoGestire || firmaInCorso}
-                              title={firmaInCorso ? t("Annulla la richiesta di firma per aggiungere una variante") : undefined}
+                              title={firmaInCorso ? t("Annulla la richiesta di firma per aggiungere un lavoro extra") : undefined}
                               onSelect={() => setVariante({ c, importo: String(c.importo_contrattuale ?? ""), oneri: String(c.oneri_sicurezza ?? 0), motivo: "" })}>
-                              <FilePenLine aria-hidden="true" className="size-4" />{t("Variante")}
+                              <FilePenLine aria-hidden="true" className="size-4" />{t("Lavoro extra")}
                             </DropdownMenuItem>
                           )}
                           {puoEliminare && datiContabiliDisponibili && (
@@ -1231,9 +1231,9 @@ export function ContrattiSubappalto({
       <Dialog open={!!variante} onOpenChange={(v) => { if (!v && !registraVariante.isPending) setVariante(null); }}>
         <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
           <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
-            <DialogTitle>{t("Variante del contratto")}</DialogTitle>
+            <DialogTitle>{t("Lavoro extra del contratto")}</DialogTitle>
             <DialogDescription>
-              {t("Cambia importo lavori e oneri della sicurezza. Resta lo storico (prima, dopo, motivo, chi e quando). Se l'importo sale, nell'elenco lavori si aggiunge una voce «Variante» a corpo per la differenza; per ridurlo non devono esserci misure né SAL.")}
+              {t("Cambia importo lavori e oneri della sicurezza. Resta lo storico (prima, dopo, motivo, chi e quando). Se l'importo sale, nell'elenco lavori si aggiunge una voce a corpo per la differenza; per ridurlo non devono esserci misure né SAL.")}
             </DialogDescription>
           </DialogHeader>
           {variante && (
@@ -1256,7 +1256,7 @@ export function ContrattiSubappalto({
                   onChange={(e) => setVariante((p) => p && { ...p, motivo: e.target.value })} /></div>
               {storicoVarianti.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-xs font-medium">{t("Varianti già registrate")}</p>
+                  <p className="text-xs font-medium">{t("Lavori extra già registrati")}</p>
                   <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-muted-foreground">
                     {storicoVarianti.map((v) => (
                       <li key={v.id}>{t("{data}: lavori {prima} → {dopo}", { data: new Date(v.created_at).toLocaleDateString(intlCampo()), prima: euro(Number(v.importo_prima)), dopo: euro(Number(v.importo_dopo)) })}
@@ -1270,7 +1270,7 @@ export function ContrattiSubappalto({
           <DialogFooter>
             <Button variant="outline" disabled={registraVariante.isPending} onClick={() => setVariante(null)}>{t("Annulla")}</Button>
             <Button disabled={registraVariante.isPending || totaleNuovo === null || (variante?.motivo.trim().length ?? 0)<5} onClick={() => registraVariante.mutate()}>
-              {registraVariante.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t("Registra variante")}
+              {registraVariante.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t("Registra lavoro extra")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1284,8 +1284,8 @@ export function ContrattiSubappalto({
             <DialogDescription>{t("Compila i dati principali. Le condizioni personalizzate sostituiscono il testo standard nel PDF.")}</DialogDescription>
           </DialogHeader>
           {baseCongelata && <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            <p>{t("Questo contratto ha già misure o SAL registrati: la commessa resta quella. Se cambi importo o oneri, al salvataggio si registra una variante con lo storico (prima, dopo, motivo).")}</p>
-            <Input className="h-8 bg-white text-xs" placeholder={t("Motivo della variante (es. lavori aggiuntivi richiesti dal cliente)")} value={motivoVariante} onChange={(e) => setMotivoVariante(e.target.value)} />
+            <p>{t("Questo contratto ha già misure o SAL registrati: la commessa resta quella. Se cambi importo o oneri, al salvataggio si registra un lavoro extra con lo storico (prima, dopo, motivo).")}</p>
+            <Input className="h-8 bg-white text-xs" placeholder={t("Motivo del lavoro extra (es. lavori aggiuntivi richiesti dal cliente)")} value={motivoVariante} onChange={(e) => setMotivoVariante(e.target.value)} />
           </div>}
           <div className="grid gap-3 sm:grid-cols-2">
             <h3 className="font-semibold sm:col-span-2">{t("1. Commessa e lavori")}</h3>

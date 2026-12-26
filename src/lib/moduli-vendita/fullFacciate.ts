@@ -92,7 +92,7 @@ export const facciataCappottoContent: TetEditorialContent = {
     ] },
     documenti: { title: "Il sistema posato. *Le informazioni da tenere*.", intro: "La documentazione è riferita ai prodotti e alle opere effettivamente forniti.", items: [
       ["Materiali", "Schede del sistema e dei prodotti effettivamente forniti, secondo disponibilità."],
-      ["Dettagli", "Elenco delle scelte approvate e delle eventuali varianti."],
+      ["Dettagli", "Elenco delle scelte approvate e degli eventuali lavori extra."],
       ["Uso e manutenzione", "Indicazioni pertinenti alla finitura installata; attestazioni solo se dovute e incluse nell'incarico."],
     ] },
     diario: { title: "La facciata, *prima e dopo*.", intro: "Quando concordato, il diario usa foto reali. Le immagini del modello restano illustrative.", items: [
@@ -184,7 +184,7 @@ export const facciataRifacimentoContent: TetEditorialContent = {
     ] },
     documenti: { title: "Il ciclo eseguito. *Le informazioni da tenere*.", intro: "La documentazione è riferita ai prodotti e alle opere effettivamente forniti.", items: [
       ["Ciclo scelto", "Elenco dei prodotti e schede disponibili."],
-      ["Quantità finali", "Riepilogo delle superfici effettivamente concordate e delle varianti."],
+      ["Quantità finali", "Riepilogo delle superfici effettivamente concordate e dei lavori extra."],
       ["Manutenzione", "Indicazioni per osservare e mantenere le finiture eseguite."],
     ] },
     diario: { title: "La facciata, *prima e dopo*.", intro: "Quando concordato, il diario usa foto reali. Le immagini del modello restano illustrative.", items: [
@@ -230,7 +230,7 @@ export const facciataBalconiContent: TetEditorialContent = {
     ["Elenco verificabile", "Le lavorazioni sono riferite a elementi numerati e quantità dichiarate."],
     ["Materiali documentati", "Schede dei prodotti e indicazioni di manutenzione restano a te."],
     ["Limiti scritti", "Strutture, tenuta e parapetti esclusi sono indicati chiaramente."],
-    ["Varianti concordate", "Un degrado più esteso si documenta e si quota prima di procedere."],
+    ["Lavori extra concordati", "Un degrado più esteso si documenta e si quota prima di procedere."],
   ],
   faq: [
     ["Il ripristino certifica la sicurezza del balcone?", "No. Questo modello non sostituisce una valutazione strutturale né certifica la portata dell'elemento."],
@@ -240,7 +240,7 @@ export const facciataBalconiContent: TetEditorialContent = {
     ["Si può usare il balcone durante i lavori?", "Limitazioni e tempi di accesso vanno concordati in funzione delle lavorazioni e delle protezioni previste."],
     ["I parapetti sono inclusi?", "No, salvo voce specifica. La protezione del parapetto esistente non equivale alla sua riparazione o sostituzione."],
     ["Come sono conteggiati frontalini e intradossi?", "Con unità di misura dichiarate e riferimenti agli elementi: metri lineari o metri quadrati secondo la voce."],
-    ["Cosa succede se il degrado è più esteso?", "Si documenta la condizione e si concordano approfondimenti, quantità e varianti prima di estendere l'intervento."],
+    ["Cosa succede se il degrado è più esteso?", "Si documenta la condizione e si concordano approfondimenti, quantità e lavori extra prima di estendere l'intervento."],
   ],
   schedule: [
     ["Rilievo degli elementi", "Numerazione e valutazioni preliminari del degrado."],
@@ -644,7 +644,7 @@ export const facciataVentilataContent: TetEditorialContent = {
     ] },
     documenti: { title: "Il sistema posato. *Le informazioni da tenere*.", intro: "La documentazione è riferita ai materiali e ai dettagli concordati.", items: [
       ["Sistema", "Schede di sottostruttura, isolante e rivestimento forniti."],
-      ["Dettagli", "Elenco delle scelte approvate e delle eventuali varianti."],
+      ["Dettagli", "Elenco delle scelte approvate e degli eventuali lavori extra."],
       ["Manutenzione", "Indicazioni per l'ispezione del rivestimento e la cura della finitura."],
     ] },
     diario: { title: "La facciata, *prima e dopo*.", intro: "Quando concordato, il diario usa foto reali. Le immagini del modello restano illustrative.", items: [

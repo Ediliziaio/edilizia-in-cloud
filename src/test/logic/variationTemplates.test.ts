@@ -46,11 +46,11 @@ describe("Modelli riutilizzabili delle varianti", () => {
 });
 
 describe("modello «Variante in opera» (Dimora Torino, 31/10/2026)", () => {
-  const modello = VARIATION_TEMPLATE_EXAMPLES.find((m) => m.name === "Variante in opera")!;
+  const modello = VARIATION_TEMPLATE_EXAMPLES.find((m) => m.name === "Lavori extra in opera")!;
   it("è valido e si applica con committente, appaltatore e commessa", () => {
     expect(modello).toBeDefined();
     const bozza = applyVariationTemplate(emptyVariationDraft(), modello, { orderCode: "O-0001", customerName: "Mario Bianchi", companyName: "Dimora srl" });
-    expect(bozza.documentHeading).toBe("Variante in opera");
+    expect(bozza.documentHeading).toBe("Lavori extra in opera");
     expect(bozza.documentIntro).toContain("O-0001");
     expect(bozza.documentIntro).toContain("Mario Bianchi");
     expect(bozza.documentIntro).toContain("IVA esclusa");

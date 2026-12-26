@@ -639,7 +639,7 @@ export function OrderEconomicsSummary({
                 </div>
                 {actual.approvedVariations !== 0 && (
                   <p className="text-xs text-muted-foreground">
-                    {t("Varianti approvate incluse nei ricavi:")}{" "}
+                    {t("Lavori extra approvati inclusi nei ricavi:")}{" "}
                     <strong className={actual.approvedVariations >= 0 ? "text-emerald-600" : "text-red-600"}>
                       {actual.approvedVariations > 0 ? "+" : ""}{formatCurrency(actual.approvedVariations)}
                     </strong>

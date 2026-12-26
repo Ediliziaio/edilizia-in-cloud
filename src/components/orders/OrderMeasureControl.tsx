@@ -388,7 +388,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
             </span>
             {onProponiVariante && (
               <Button size="sm" variant="outline" className="min-h-9 bg-white text-xs" onClick={onProponiVariante}>
-                {t("Proponi una variante")}
+                {t("Proponi un lavoro extra")}
               </Button>
             )}
           </div>

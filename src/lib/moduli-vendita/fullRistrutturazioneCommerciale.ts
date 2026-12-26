@@ -33,7 +33,7 @@ export const ristrutturazioneCommercialeContent: TetEditorialContent = {
   ],
   guarantees: [
     ["Ambito scritto", "L'offerta distingue lavorazioni comprese, forniture del cliente e incarichi separati."],
-    ["Varianti riconoscibili", "Le modifiche si descrivono con impatto su prezzo e calendario prima della conferma."],
+    ["Lavori extra riconoscibili", "Le modifiche si descrivono con impatto su prezzo e calendario prima della conferma."],
     ["Verifiche pertinenti", "I riscontri riguardano le opere e gli impianti effettivamente interessati."],
     ["Riferimenti alla consegna", "Documenti e assistenza sono riferiti alle forniture eseguite e alle condizioni applicabili."],
   ],
@@ -82,14 +82,14 @@ export const ristrutturazioneCommercialeContent: TetEditorialContent = {
       ["Attività residue", "Registrare riserve, completamenti e responsabilità alla consegna."],
     ] },
     documenti: { title: "Una consegna leggibile. *Ruoli distinti*.", intro: "Documenti delle opere e adempimenti dell'attività non sono la stessa cosa. Ogni voce deve indicare che cosa viene consegnato e da chi. La foto illustra la consultazione di elaborati in un cantiere generico, non il locale o i documenti consegnati al cliente.", photo: "/pdf-stock/ristrutturazione/cantiere.jpg", items: [
-      ["Ambito finale", "Lavorazioni eseguite, varianti e parti rimaste escluse."],
+      ["Ambito finale", "Lavorazioni eseguite, lavori extra e parti rimaste escluse."],
       ["Forniture", "Schede e indicazioni disponibili per i materiali installati."],
       ["Impianti", "Documentazione applicabile ai soli interventi realizzati."],
       ["Incarichi separati", "Elenco delle attività esterne ancora necessarie o da verificare."],
     ] },
     diario: { title: "Seguire le fasi. *Documentare le scelte*.", intro: "Quando concordato, il diario raccoglie foto reali delle zone interessate. Le immagini illustrative del modello non documentano il tuo locale.", items: [
       ["Prima dei lavori", "Stato delle aree accessibili e parti da conservare."],
-      ["Durante le fasi", "Passaggi utili, predisposizioni e varianti concordate."],
+      ["Durante le fasi", "Passaggi utili, predisposizioni e lavori extra concordati."],
       ["Alla consegna", "Opere terminate e dettagli collegati alle eventuali riserve."],
     ] },
   },

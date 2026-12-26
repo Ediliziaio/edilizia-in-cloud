@@ -340,10 +340,10 @@ export function controllaFatturaSubappalto(fattura: FatturaCtrl, ctx: ContestoCo
   // L'acconto non ancora recuperato è autorizzato dal contratto anche senza SAL.
   const recuperato = tondo(salC.filter((s) => s.stato !== "contestato").reduce((t, s) => t + n(s.acconto_recuperato), 0));
   const autorizzato = tondo(approvato + Math.max(0, acconto - recuperato));
-  prove.push({ dato: "Valore del contratto (varianti comprese)", valore: euro(valore) });
+  prove.push({ dato: "Valore del contratto (lavori extra compresi)", valore: euro(valore) });
   prove.push({ dato: "Fatturato con questa fattura", valore: euro(fatturatoTot) });
   if (valore > 0 && fatturatoTot > valore + 0.01) {
-    problemi.push({ codice: "oltre_contratto", blocca: true, testo: `Con questa fattura il fatturato (${euro(fatturatoTot)}) supera il valore del contratto (${euro(valore)}): serve una variante approvata.` });
+    problemi.push({ codice: "oltre_contratto", blocca: true, testo: `Con questa fattura il fatturato (${euro(fatturatoTot)}) supera il valore del contratto (${euro(valore)}): serve un lavoro extra approvato.` });
   } else if (fatturatoTot > autorizzato + 0.01 && !eNotaCredito(fattura)) {
     problemi.push({ codice: "oltre_approvato", blocca: false, testo: `Con questa fattura il fatturato (${euro(fatturatoTot)}) supera i SAL approvati${acconto > 0 ? " più l'acconto da recuperare" : ""} (${euro(autorizzato)}): verifica i SAL prima di pagare.` });
   }

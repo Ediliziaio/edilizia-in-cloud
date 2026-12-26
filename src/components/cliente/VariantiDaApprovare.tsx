@@ -96,13 +96,13 @@ function Stato({ variante: v }: { variante: Variante }) {
   if (v.status === "approvato") {
     return (
       <Badge variant="secondary" className="shrink-0 gap-1 text-[10px]">
-        <CheckCircle2 className="h-3 w-3" /> {data ? t("Approvata il {data}", { data }) : t("Approvata")}
+        <CheckCircle2 className="h-3 w-3" /> {data ? t("Approvato il {data}", { data }) : t("Approvato")}
       </Badge>
     );
   }
   return (
     <Badge variant="outline" className="shrink-0 text-[10px]">
-      {v.status === "annullato" ? t("Annullata dall'impresa") : data ? t("Rifiutata il {data}", { data }) : t("Rifiutata")}
+      {v.status === "annullato" ? t("Annullato dall'impresa") : data ? t("Rifiutato il {data}", { data }) : t("Rifiutato")}
     </Badge>
   );
 }
@@ -128,7 +128,7 @@ export function VariantiDaApprovare({ orderId }: { orderId: string }) {
     <Card className={daFirmare.length > 0 ? "border-amber-300" : undefined}>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-lg">
-          <FileSignature className="h-5 w-5" /> {t("Varianti")}
+          <FileSignature className="h-5 w-5" /> {t("Lavori extra")}
           {daFirmare.length > 0 && (
             <Badge variant="destructive" className="text-[10px] leading-4">{t("{n} da approvare", { n: daFirmare.length })}</Badge>
           )}
@@ -139,7 +139,7 @@ export function VariantiDaApprovare({ orderId }: { orderId: string }) {
         {/* Una lettura non riuscita non è «nessuna variante»: il cliente deve sapere che manca qualcosa. */}
         {isLoadingError && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-            {t("Varianti non disponibili.")}
+            {t("Lavori extra non disponibili.")}
             <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova")}</Button>
           </div>
         )}
@@ -153,7 +153,7 @@ export function VariantiDaApprovare({ orderId }: { orderId: string }) {
           <div key={v.id} className="space-y-2 rounded-lg border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{t("Variante n. {numero_odv} — {titolo}", { numero_odv: String(v.numero_odv ?? ""), titolo: String(v.titolo ?? "") })}</p>
+                <p className="text-sm font-medium">{t("Lavoro extra n. {numero_odv} — {titolo}", { numero_odv: String(v.numero_odv ?? ""), titolo: String(v.titolo ?? "") })}</p>
                 {v.descrizione && (
                   <p className="mt-0.5 text-xs leading-4 text-muted-foreground">{v.descrizione}</p>
                 )}

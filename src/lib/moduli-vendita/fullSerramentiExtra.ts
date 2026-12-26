@@ -55,7 +55,7 @@ export const portoniGarageContent: SrEditorialContent = {
       ["Accessi e spazio", "Concordare manovra, deposito e gestione dei mezzi durante la rimozione e la posa."],
       ["Alimentazione", "Pianificare la linea elettrica per il motore e le eventuali predisposizioni."],
       ["Rimozioni", "Definire la gestione del vecchio portone e dei materiali rimossi, quando inclusa."],
-      ["Ripristini", "Precisare controtelaio, adattamenti del vano e finiture; gli imprevisti richiedono varianti concordate."],
+      ["Ripristini", "Precisare controtelaio, adattamenti del vano e finiture; gli imprevisti richiedono lavori extra concordati."],
     ] },
     controlli: { title: "Una consegna verificabile, *anche in sicurezza*.", intro: "I riscontri riguardano il portone installato e le sicurezze previste, senza attribuire funzioni non documentate.", items: [
       ["Configurazione", "Verifica di tipo, misure, pannelli, colore e accessori rispetto alla scheda approvata."],

@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
         .select("status,impatto_economico,approval_recorded_at,firmato_il,offline_signed_on",{count:"exact"})
         .eq("order_id",sal.order_id).eq("company_id",company_id).eq("status","approvato");
       if (variantiError || variantiCount == null || variantiCount !== (variazioni?.length ?? 0))
-        throw new Error("Varianti approvate non verificabili: riprova prima di stampare il verbale");
+        throw new Error("Lavori extra approvati non verificabili: riprova prima di stampare il verbale");
       valoreContratto = valoreContrattoSal(order.total_amount, variantiAlVerbale(variazioni ?? [], sal));
     }
     const extra: SalExtra = {

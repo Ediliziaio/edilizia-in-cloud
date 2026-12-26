@@ -18,16 +18,16 @@ const apri = async (...varianti: unknown[]) => {
   mock.varianti = varianti;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TimelineCantiere orderId="o" companyId="c" adminView /></QueryClientProvider>);
   await screen.findByText("Variante a");
-  return screen.getByText("Varianti approvate (2)").parentElement!.textContent!.replace(/\u00a0/g, " ");
+  return screen.getByText("Lavori extra approvati (2)").parentElement!.textContent!.replace(/\u00a0/g, " ");
 };
 afterEach(cleanup);
 
 it("con gli importi scrive la somma e il valore di ogni variante", async () => {
   expect(await apri(variante("a", 400), variante("b", -150))).toContain("+250,00 €");
-  expect(screen.getAllByText(/Importo variante/)).toHaveLength(2);
+  expect(screen.getAllByText(/Importo lavoro extra/)).toHaveLength(2);
 });
 it("senza importi scrive «—»: la variante resta, la cifra no", async () => {
-  expect(await apri(variante("a", null), variante("b", null))).toBe("Varianti approvate (2)—");
+  expect(await apri(variante("a", null), variante("b", null))).toBe("Lavori extra approvati (2)—");
   expect(screen.getByText("Variante b")).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/€|0,00/);
 });

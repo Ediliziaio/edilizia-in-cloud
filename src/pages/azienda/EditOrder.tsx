@@ -989,7 +989,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     if (updateOrderMutation.isPending) return;
     // Il saldo dipende dalle varianti approvate: si salva solo quando sono state lette.
     if (variazioniInLettura || variazioniInErrore) {
-      if (variazioniInErrore) toast.error(t("Non riesco a leggere le varianti: riprova prima di salvare"));
+      if (variazioniInErrore) toast.error(t("Non riesco a leggere i lavori extra: riprova prima di salvare"));
       return;
     }
 
@@ -1370,7 +1370,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           )}
           {puoImporti && variazioniApprovate !== 0 && (
             <p className="mt-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-              {t("Varianti approvate: {importo} IVA esclusa.", { importo: `${variazioniApprovate > 0 ? "+" : ""}${formatDecimalIT(variazioniApprovate)} €` })}{" "}
+              {t("Lavori extra approvati: {importo} IVA esclusa.", { importo: `${variazioniApprovate > 0 ? "+" : ""}${formatDecimalIT(variazioniApprovate)} €` })}{" "}
               {t("Il saldo le comprende, come nella scheda della commessa.")}
             </p>
           )}
@@ -1575,7 +1575,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           <Alert variant="destructive" role="alert">
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription className="flex items-center justify-between gap-3">
-              <span>{t("Non riesco a leggere le varianti: riprova prima di salvare")}</span>
+              <span>{t("Non riesco a leggere i lavori extra: riprova prima di salvare")}</span>
               <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => rileggiVariazioni()}>
                 {t("Riprova")}
               </Button>
@@ -1604,7 +1604,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
       {sottoFasi && (
         <FinestraOltreContratto
-          descrizione={t("Con un contratto di {importo} le fasi superano contratto e varianti approvate.", { importo: formatCurrency(total) })}
+          descrizione={t("Con un contratto di {importo} le fasi superano contratto e lavori extra approvati.", { importo: formatCurrency(total) })}
           limite={sottoFasi.limite}
           conferma={(motivo) => updateOrderMutation.mutateAsync({ customerId: sottoFasi.customerId, motivo })}
           onChiudi={() => setSottoFasi(null)}

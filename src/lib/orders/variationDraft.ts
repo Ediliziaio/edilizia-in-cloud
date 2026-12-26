@@ -41,7 +41,7 @@ export interface PreparedVariation {
   impatto_giorni: number; richiesto_da: string | null; note_interne: null;
 }
 export function prepareVariation(draft: VariationDraft): PreparedVariation {
-  if (!draft.title.trim()) throw new Error("Scrivi il titolo della variante.");
+  if (!draft.title.trim()) throw new Error("Scrivi il titolo del lavoro extra.");
   if (!draft.description.trim()) throw new Error("Descrivi cosa cambia rispetto al contratto.");
   let amount = variationDecimal(draft.amount);
   const detail: string[] = [];
@@ -70,7 +70,7 @@ export function prepareVariation(draft: VariationDraft): PreparedVariation {
   const description = [VARIATION_KINDS[draft.kind], draft.phase.trim() ? `Lavorazione di riferimento: ${draft.phase.trim()}` : "",
     draft.contractReference?.trim() ? `Preventivo / contratto di riferimento: ${draft.contractReference.trim()}` : "",
     draft.documentIntro?.trim() || "", draft.description.trim(), detail.length ? `Dettaglio economico (IVA esclusa):\n${detail.join("\n")}` : "",
-    draft.additionalTerms?.trim() ? `Condizioni specifiche della variante:\n${draft.additionalTerms.trim()}` : "",
+    draft.additionalTerms?.trim() ? `Condizioni specifiche del lavoro extra:\n${draft.additionalTerms.trim()}` : "",
     draft.paymentTerms?.trim() ? `Pagamento dei lavori extra: ${draft.paymentTerms.trim()}` : "",
     days ? `Tempo aggiuntivo richiesto: ${days} giorni ${draft.dayUnit}. Le date saranno ripianificate separatamente dopo l'approvazione.` : "Nessuna estensione dei tempi richiesta."]
     .filter(Boolean).join("\n\n");
@@ -82,9 +82,9 @@ export function prepareVariation(draft: VariationDraft): PreparedVariation {
 }
 /** Valgono per ogni variante: stanno nel PDF prima delle condizioni scritte dall'impresa. */
 export const CONDIZIONI_STANDARD_VARIANTE = [
-  "La presente variante integra il contratto di riferimento: per tutto ciò che non modifica restano valide le condizioni già concordate.",
+  "Il presente documento sui lavori extra integra il contratto di riferimento: per tutto ciò che non modifica restano valide le condizioni già concordate.",
   "Ha effetto solo con la firma delle parti: fino ad allora non cambia né l'importo del contratto né i tempi dei lavori.",
-  "Sono compresi solo i lavori descritti qui. Ogni ulteriore modifica richiede una nuova variante scritta.",
+  "Sono compresi solo i lavori descritti qui. Ogni ulteriore modifica richiede un nuovo lavoro extra scritto.",
   "Gli importi sono IVA esclusa, salvo dove indicato. L'IVA è applicata con l'aliquota di legge alla data della fattura.",
 ] as const;
 export interface VariationDocumentRow { descrizione: string; quantita: number | null; unita: string; prezzo: number | null; importo: number }

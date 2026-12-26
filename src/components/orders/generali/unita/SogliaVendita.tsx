@@ -27,7 +27,7 @@ export function SogliaVendita({ unita, conti }: { unita: UnitaGenerale[]; conti:
       <p>Diretti {euroPreciso(conto.costoDiretto)} · Ereditati {euroPreciso(conto.costoEreditato)} · Comuni {euroPreciso(conto.quotaComuni)} · Provvigione {euroPreciso(conto.provvigione)}</p>
       <p className="text-xs text-muted-foreground">{conti.motivo}</p>
       {s ? <>
-        <p>Costo finale stimato {euroPreciso(s.finale)} · <strong>Prezzo minimo incluse varianti {euroPreciso(s.minimo)}</strong></p>
+        <p>Costo finale stimato {euroPreciso(s.finale)} · <strong>Prezzo minimo inclusi i lavori extra {euroPreciso(s.minimo)}</strong></p>
         <p>{s.differenza == null ? "Prezzo di confronto assente" : s.differenza === 0 ? "Il prezzo corrente coincide con la soglia." : s.differenza < 0
           ? `Per raggiungere il margine mancano ${euroPreciso(-s.differenza)} sul prezzo corrente.`
           : `Prezzo corrente superiore alla soglia di ${euroPreciso(s.differenza)}.`}</p>

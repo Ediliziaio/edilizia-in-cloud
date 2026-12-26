@@ -452,7 +452,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         .slice(0, 15);
       return { kpi: normalized.kpi, meta: normalized.meta, n_commesse: righe.length, commesse_a_margine_piu_basso: critiche,
         commesse_dati_da_completare: righe.filter(row => !row.dati_economici_completi).slice(0, 15),
-        nota: "Margine = contratto e varianti meno costi registrati finora: a lavori in corso non è il guadagno, dillo. Commesse senza costi escluse dai KPI di margine. " +
+        nota: "Margine = contratto e lavori extra meno costi registrati finora: a lavori in corso non è il guadagno, dillo. Commesse senza costi escluse dai KPI di margine. " +
           "La proiezione è lineare e disponibile solo dal 20% di avanzamento: non è una previsione certa. " +
           "Per completezza dei dati e dettaglio costi usa report_commessa." };
     },
@@ -4734,7 +4734,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         name: "report_commessa",
         description:
           "Report economico di una singola commessa dal consuntivo ufficiale del dettaglio commessa. " +
-          "Mostra ricavi, varianti approvate, costi registrati e margine diretto; incassi separati dai ricavi. " +
+          "Mostra ricavi, lavori extra approvati, costi registrati e margine diretto; incassi separati dai ricavi. " +
           "Usa per 'quanto ho guadagnato sulla GE-0012', 'come sta andando questa commessa', 'dove sono finiti i soldi'. " +
           "IMPORTANTE: il risultato distingue COSTO ZERO da COSTO NON TRACCIATO e dichiara l'affidabilità del calcolo: " +
           "riporta sempre gli avvisi all'utente e NON presentare come margine reale un dato marcato parziale o insufficiente. " +

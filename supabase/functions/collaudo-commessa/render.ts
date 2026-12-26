@@ -187,8 +187,8 @@ export async function renderAcceptance(
   ensure(50);
   y -= 12;
   paragraph(
-    firma ? "La firma non approva costi extra e non modifica gli importi della commessa. Eventuali varianti richiedono approvazione separata." :
-    "La registrazione di questo verbale non costituisce firma o accettazione del cliente, non approva costi extra e non modifica gli importi della commessa. Eventuali varianti richiedono approvazione separata.",
+    firma ? "La firma non approva costi extra e non modifica gli importi della commessa. Eventuali lavori extra richiedono approvazione separata." :
+    "La registrazione di questo verbale non costituisce firma o accettazione del cliente, non approva costi extra e non modifica gli importi della commessa. Eventuali lavori extra richiedono approvazione separata.",
     9,
     muted,
   );

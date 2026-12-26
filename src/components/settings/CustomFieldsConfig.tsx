@@ -223,7 +223,7 @@ export const FOLDER_LABELS: Record<string, string> = {
   external_team: "Squadra Esterna",
   supplier: "Fornitore",
   // ── Cantieri ──
-  ordini_variazione: "Ordine di Variazione",
+  ordini_variazione: "Lavori extra",
   giornale_lavori: "Giornale dei Lavori",
   pos_document: "POS – Sicurezza",
   duvri_document: "DUVRI – Sicurezza",
@@ -604,17 +604,17 @@ export const BUILTIN_FIELDS: UnifiedField[] = [
   // ══════════════════════════════════════
   // ── Ordine di Variazione ──
   // ══════════════════════════════════════
-  sysField("sys_odv_id",        "ID OdV",             "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.id }}"),
-  sysField("sys_odv_numero",    "Numero OdV",          "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.numero_odv }}"),
-  sysField("sys_odv_titolo",    "Titolo",              "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.titolo }}"),
-  sysField("sys_odv_importo",   "Importo Aggiuntivo",  "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.impatto_economico }}"),
-  sysField("sys_odv_giorni",    "Giorni Aggiuntivi",   "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.impatto_giorni }}"),
-  sysField("sys_odv_status",    "Stato",               "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.status }}"),
-  sysField("sys_odv_desc",      "Descrizione",         "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.descrizione }}"),
-  sysField("sys_odv_motivaz",   "Motivazione",         "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.motivazione }}"),
-  sysField("sys_odv_richda",    "Richiesto Da",        "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.richiesto_da }}"),
-  sysField("sys_odv_firmato",   "Firmato Da",          "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.firmato_da }}"),
-  sysField("sys_odv_firmato_il","Data Firma",          "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.firmato_il }}"),
+  sysField("sys_odv_id",        "ID lavoro extra",             "Lavori extra", "ordini_variazione", "{{ ordini_variazione.id }}"),
+  sysField("sys_odv_numero",    "Numero lavoro extra",          "Lavori extra", "ordini_variazione", "{{ ordini_variazione.numero_odv }}"),
+  sysField("sys_odv_titolo",    "Titolo",              "Lavori extra", "ordini_variazione", "{{ ordini_variazione.titolo }}"),
+  sysField("sys_odv_importo",   "Importo Aggiuntivo",  "Lavori extra", "ordini_variazione", "{{ ordini_variazione.impatto_economico }}"),
+  sysField("sys_odv_giorni",    "Giorni Aggiuntivi",   "Lavori extra", "ordini_variazione", "{{ ordini_variazione.impatto_giorni }}"),
+  sysField("sys_odv_status",    "Stato",               "Lavori extra", "ordini_variazione", "{{ ordini_variazione.status }}"),
+  sysField("sys_odv_desc",      "Descrizione",         "Lavori extra", "ordini_variazione", "{{ ordini_variazione.descrizione }}"),
+  sysField("sys_odv_motivaz",   "Motivazione",         "Lavori extra", "ordini_variazione", "{{ ordini_variazione.motivazione }}"),
+  sysField("sys_odv_richda",    "Richiesto Da",        "Lavori extra", "ordini_variazione", "{{ ordini_variazione.richiesto_da }}"),
+  sysField("sys_odv_firmato",   "Firmato Da",          "Lavori extra", "ordini_variazione", "{{ ordini_variazione.firmato_da }}"),
+  sysField("sys_odv_firmato_il","Data Firma",          "Lavori extra", "ordini_variazione", "{{ ordini_variazione.firmato_il }}"),
 
   // ══════════════════════════════════════
   // ── Giornale dei Lavori ──
@@ -1190,10 +1190,10 @@ export const BUILTIN_FIELDS: UnifiedField[] = [
   sysField("sys_x_sup_vat_rate", "Aliquota IVA", "Fornitore", "supplier", "{{ supplier.vat_rate }}"),
   sysField("sys_x_sup_barcode_prefix", "Prefisso Codice a Barre", "Fornitore", "supplier", "{{ supplier.barcode_prefix }}"),
   // ── Ordine di Variazione ──
-  sysField("sys_x_odv2_order_id", "ID Ordine", "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.order_id }}"),
-  sysField("sys_x_odv2_richiesto_il", "Richiesto Il", "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.richiesto_il }}"),
-  sysField("sys_x_odv2_note_interne", "Note Interne", "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.note_interne }}"),
-  sysField("sys_x_odv2_created_at", "Data Creazione", "Ordine di Variazione", "ordini_variazione", "{{ ordini_variazione.created_at }}"),
+  sysField("sys_x_odv2_order_id", "ID Ordine", "Lavori extra", "ordini_variazione", "{{ ordini_variazione.order_id }}"),
+  sysField("sys_x_odv2_richiesto_il", "Richiesto Il", "Lavori extra", "ordini_variazione", "{{ ordini_variazione.richiesto_il }}"),
+  sysField("sys_x_odv2_note_interne", "Note Interne", "Lavori extra", "ordini_variazione", "{{ ordini_variazione.note_interne }}"),
+  sysField("sys_x_odv2_created_at", "Data Creazione", "Lavori extra", "ordini_variazione", "{{ ordini_variazione.created_at }}"),
   // ── Giornale dei Lavori ──
   sysField("sys_x_gl2_order_id", "ID Ordine", "Giornale dei Lavori", "giornale_lavori", "{{ giornale_lavori.order_id }}"),
   sysField("sys_x_gl2_temperatura", "Temperatura", "Giornale dei Lavori", "giornale_lavori", "{{ giornale_lavori.temperatura }}"),

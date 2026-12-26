@@ -90,7 +90,7 @@ it("cliente privato (14/11/2026): stesse azioni, testi da cliente, i preventivi 
   });
   expect(screen.getByRole("list", { name: "Preventivi del cliente" })).toBeInTheDocument();
   expect(within(riga("PRV/2026/3")).getByRole("button", { name: /Nuova commessa/ })).toBeInTheDocument();
-  expect(within(riga("PRV/2026/3")).getByRole("button", { name: /Variante/ })).toBeInTheDocument();
+  expect(within(riga("PRV/2026/3")).getByRole("button", { name: /Lavoro extra/ })).toBeInTheDocument();
   const modulo = riga("FV-2026-7");
   expect(within(modulo).getByText("dal preventivatore del modulo")).toBeInTheDocument();
   expect(within(modulo).queryByRole("button", { name: /Nuova commessa|Lavoro extra|Segna rifiutato/ })).not.toBeInTheDocument();
@@ -149,8 +149,8 @@ it("accettato → nuova commessa dal percorso di sempre", async () => {
 
 it("accettato → lavoro extra: si sceglie la commessa e si apre il suo lavoro extra dal preventivo", () => {
   mostra();
-  fireEvent.click(within(riga("PRV/2026/3")).getByRole("button", { name: /Variante/ }));
-  fireEvent.click(screen.getByRole("button", { name: /Apri la variante/ }));
+  fireEvent.click(within(riga("PRV/2026/3")).getByRole("button", { name: /Lavoro extra/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Apri il lavoro extra/ }));
   expect(screen.getByTestId("dove")).toHaveTextContent("/azienda/ordini/o1?lavoro_extra_da=a");
 });
 

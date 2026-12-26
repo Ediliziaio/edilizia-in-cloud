@@ -1384,7 +1384,7 @@ function OrderDetailInner() {
     const lettureFallite = ([
       ["Dipendenti", laborEmployees], ["Subappaltatori", laborTeams], ["SAL", salList], ["Provvigioni", salespeople],
       ["Ordini di acquisto", purchaseOrders], ["Personale di cantiere", campoAssignmentsRaw], ["Giornale lavori", giornaleLavori],
-      ["Varianti", odv], ["Varianti", vc], ["Diario", diaryEvents], ["Diario", diaryMessages], ["Bonus", bonusLinesRes],
+      ["Lavori extra", odv], ["Lavori extra", vc], ["Diario", diaryEvents], ["Diario", diaryMessages], ["Bonus", bonusLinesRes],
     ] as Array<[string, { error?: unknown } | null]>).filter(([, res]) => res?.error).map(([nome]) => nome);
     if (permissions.canViewCosts && !perCliente && !dossier) lettureFallite.push("Conto economico");
     dati.nonLette = [...new Set([...dati.nonLette, ...lettureFallite])];
@@ -1477,7 +1477,7 @@ function OrderDetailInner() {
   }
 
   if (variationsEnabled && varianteNonLetta) {
-    return <div role="alert" className="p-6 space-y-3"><p>{t("Impossibile verificare le varianti della commessa. Gli importi non vengono mostrati per evitare saldi incompleti.")}</p><Button onClick={() => void variations.refetch()}>{t("Riprova")}</Button></div>;
+    return <div role="alert" className="p-6 space-y-3"><p>{t("Impossibile verificare i lavori extra della commessa. Gli importi non vengono mostrati per evitare saldi incompleti.")}</p><Button onClick={() => void variations.refetch()}>{t("Riprova")}</Button></div>;
   }
 
   if (!order) {
@@ -2496,7 +2496,7 @@ function OrderDetailInner() {
             </div>
             {effectiveCompany?.id && <ProblemiApertiGiornale orderId={id!} companyId={effectiveCompany.id} />}
             {effectiveCompany?.id && (
-              <OrderDisclosure id="section-diario" title={t("Storico della commessa · stati, varianti e SAL")}>
+              <OrderDisclosure id="section-diario" title={t("Storico della commessa · stati, lavori extra e SAL")}>
                 <TimelineCantiere orderId={id!} companyId={effectiveCompany.id} adminView={true} />
               </OrderDisclosure>
             )}

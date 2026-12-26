@@ -81,7 +81,7 @@ export const sanitariContent: TetEditorialContent = {
       ["Utilizzo", "Chiarire funzionamento, pulizia e indicazioni dei produttori."],
     ] },
     documenti: { title: "I prodotti scelti. *Le informazioni da conservare*.", intro: "La documentazione rende riconoscibili fornitura e montaggio. Schede e istruzioni si riferiscono ai prodotti effettivi, non agli esempi fotografici del modello.", items: [
-      ["Elenco finale", "Quantità, modelli e finiture concordate, incluse eventuali varianti."],
+      ["Elenco finale", "Quantità, modelli e finiture concordate, inclusi eventuali lavori extra."],
       ["Schede prodotto", "Informazioni e istruzioni pertinenti alle dotazioni fornite."],
       ["Opere eseguite", "Documenti previsti per le lavorazioni effettivamente comprese."],
       ["Consegna", "Riepilogo delle osservazioni e indicazioni di manutenzione."],

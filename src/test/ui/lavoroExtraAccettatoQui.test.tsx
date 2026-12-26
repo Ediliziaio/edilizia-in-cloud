@@ -49,7 +49,7 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
   it("dal primo passo: salva, accetta e non prepara nessun PDF", async () => {
     vi.stubGlobal("confirm", vi.fn(() => true));
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo lavoro extra" }));
     compila();
     fireEvent.click(await screen.findByRole("button", { name: /Accettala tu, senza documento/ }));
     await waitFor(() => expect(mock.request.mock.calls.map(c => c[1])).toEqual(["save", "approve_interno"]));
@@ -57,13 +57,13 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
     expect(mock.open).not.toHaveBeenCalled();
     expect(mock.invoke).not.toHaveBeenCalled();
     expect(await screen.findByText(/Accettato in azienda, senza documento/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Apri il PDF della variante" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apri il PDF del lavoro extra" })).not.toBeInTheDocument();
   });
 
   it("se la conferma viene annullata non succede niente", async () => {
     vi.stubGlobal("confirm", vi.fn(() => false));
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo lavoro extra" }));
     compila();
     fireEvent.click(await screen.findByRole("button", { name: /Accettala tu, senza documento/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Accettala tu, senza documento/ })).not.toBeDisabled());
@@ -73,7 +73,7 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
   it("senza il permesso sulle varianti il pulsante non c'è", async () => {
     mock.puoApprovare = false;
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo lavoro extra" }));
     await screen.findByLabelText("Titolo *");
     await waitFor(() => expect(screen.getByRole("button", { name: "Avanti: guarda il PDF" })).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /Accettala tu/ })).not.toBeInTheDocument();

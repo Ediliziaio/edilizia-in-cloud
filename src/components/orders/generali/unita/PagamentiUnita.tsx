@@ -63,7 +63,7 @@ export function PagamentiUnita({ generaleId, unita: u, gestisci, apriVendita }: 
     {(u.stato !== "libera" || movimenti.length > 0) && <section aria-label={t("Riepilogo pagamenti")} className="rounded-lg border bg-card">
       <dl className="grid gap-3 p-4 sm:grid-cols-3">
         <div>
-          <dt className="text-xs text-muted-foreground">{u.variantiAccettate ? t("Prezzo con varianti") : t("Prezzo concordato")}</dt>
+          <dt className="text-xs text-muted-foreground">{u.variantiAccettate ? t("Prezzo con lavori extra") : t("Prezzo concordato")}</dt>
           <dd className="text-xl font-semibold tabular-nums">{euro(prezzo)}</dd>
         </div>
         <div>

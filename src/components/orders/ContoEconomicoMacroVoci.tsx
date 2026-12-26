@@ -177,7 +177,7 @@ export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraM
             </tr>
           </thead>
           <tbody>
-            <Totale label={t("Ricavi")} nota={baseContratto ? t("Contratto fatturato") : baseSal !== undefined ? t("Ultimo SAL confermato") : avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e varianti approvate")}
+            <Totale label={t("Ricavi")} nota={baseContratto ? t("Contratto fatturato") : baseSal !== undefined ? t("Ultimo SAL confermato") : avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e lavori extra approvati")}
               prev={conto.ricaviBudget ?? conto.ricavi} prevPct={100} cons={baseSal === null ? null : conto.ricavoMaturato} consPct={baseSal === null ? null : 100} forte />
             {diretti.map((r) => <Riga key={r.key} r={r} nota={r.key === "noleggi" ? notaMezzi : undefined} dettaglio={dettagli?.[r.key]} />)}
             {commerciali.length > 0 && commerciali.map((r) => <Riga key={r.key} r={r} dettaglio={dettagli?.[r.key]} />)}

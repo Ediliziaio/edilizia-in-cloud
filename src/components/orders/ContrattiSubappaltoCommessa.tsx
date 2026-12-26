@@ -47,10 +47,10 @@ export function ContrattiSubappaltoCommessa(props: Props) {
   const contratti = attivo ? [attivo, ...props.dati.contratti.filter((c) => c.id !== attivo.id)] : props.dati.contratti;
   return <section className="space-y-2" aria-label={t("Contratti e avanzamento del subappalto")}>
     <div>
-      <h4 className="text-sm font-semibold">{t("Contratti, varianti e SAL")}</h4>
+      <h4 className="text-sm font-semibold">{t("Contratti, lavori extra e SAL")}</h4>
       <p className="text-xs text-muted-foreground">{t("Tutti i contratti della commessa. Gli importi riguardano l’intero contratto e sono IVA esclusa.")}</p>
     </div>
-    {!props.dati.contratti.length && <p className="text-sm text-muted-foreground">{t("Dopo la conferma dei costi trovi qui il computo della ditta, le varianti e i SAL.")}</p>}
+    {!props.dati.contratti.length && <p className="text-sm text-muted-foreground">{t("Dopo la conferma dei costi trovi qui il computo della ditta, i lavori extra e i SAL.")}</p>}
     {props.contrattoAperto && !attivo && (props.inRicarica
       ? <p role="status" className="text-sm text-muted-foreground">{t("Carico il contratto collegato…")}</p>
       : <p role="alert" className="text-sm text-muted-foreground">{t("Il contratto collegato non è disponibile tra i contratti della commessa.")}</p>)}
@@ -109,15 +109,15 @@ function Contratto({ companyId, orderId, dati, voci, affidamenti, inRicarica, co
     </button>
     {aperto && <div id={`subappalto-${c.id}`} className="space-y-4 border-t p-3">
       {dettaglio.isError ? <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-        {t("Non riesco a leggere computo, varianti e SAL.")} <Button size="sm" variant="outline" onClick={() => void dettaglio.refetch()}>{t("Riprova")}</Button>
-      </div> : !dettaglio.data || !costi || !elenco ? <p role="status" className="text-sm text-muted-foreground">{t("Carico computo, varianti e SAL…")}</p> : <>
+        {t("Non riesco a leggere computo, lavori extra e SAL.")} <Button size="sm" variant="outline" onClick={() => void dettaglio.refetch()}>{t("Riprova")}</Button>
+      </div> : !dettaglio.data || !costi || !elenco ? <p role="status" className="text-sm text-muted-foreground">{t("Carico computo, lavori extra e SAL…")}</p> : <>
         <dl className="grid grid-cols-2 gap-2 text-sm lg:grid-cols-4">
           <Cifra titolo={inBozza ? t("Costo proposto iniziale") : t("Importo iniziale")} valore={costi.iniziale} />
-          <Cifra titolo={t("Varianti registrate")} valore={costi.variazione} />
+          <Cifra titolo={t("Lavori extra registrati")} valore={costi.variazione} />
           <Cifra titolo={inBozza ? t("Costo proposto attuale") : t("Costo attuale")} valore={costi.attuale} />
           <Cifra titolo={t("SAL approvati")} valore={costi.approvato} />
         </dl>
-        <p className="text-xs text-muted-foreground">{t("Lavori {lavori} + oneri sicurezza {oneri}. Le varianti sono comprese nel costo attuale.", { lavori: formatCurrency(Number(c.importo_contrattuale)), oneri: formatCurrency(Number(c.oneri_sicurezza)) })}</p>
+        <p className="text-xs text-muted-foreground">{t("Lavori {lavori} + oneri sicurezza {oneri}. I lavori extra sono compresi nel costo attuale.", { lavori: formatCurrency(Number(c.importo_contrattuale)), oneri: formatCurrency(Number(c.oneri_sicurezza)) })}</p>
         {!elenco.coerente && <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">{t("Il computo non torna con l’importo attuale. Aggiorna il quadro da «Lavori e quantità» prima di stampare il computo aggiornato.")}</p>}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={!elenco.coerente || ricarica} onClick={() => setComputo("corrente")}><FileText className="mr-1 h-3.5 w-3.5" />{t("Computo aggiornato")}{elenco.revisione != null ? ` · ${t("rev. {n}", { n: elenco.revisione })}` : ""}</Button>
@@ -127,14 +127,14 @@ function Contratto({ companyId, orderId, dati, voci, affidamenti, inRicarica, co
           {ditta?.campo_subappaltatore_id && <Button size="sm" variant="ghost" onClick={() => apriScheda("listino")}>{t("Listino della ditta")}</Button>}
         </div>
         {c.firmato_il && <div className="space-y-2 rounded-md border p-3">
-          <h5 className="text-sm font-semibold">{t("Nuovi lavori e varianti")}</h5>
-          <p className="text-xs text-muted-foreground">{t("Per nuovi lavori, aggiungi le voci nelle lavorazioni della commessa e assegnale a questa ditta. Poi registra la variante e controlla il nuovo totale.")}</p>
+          <h5 className="text-sm font-semibold">{t("Lavori extra")}</h5>
+          <p className="text-xs text-muted-foreground">{t("Per i lavori extra, aggiungi le voci nelle lavorazioni della commessa e assegnale a questa ditta. Poi registrali e controlla il nuovo totale.")}</p>
           {scrittura && <div className="flex flex-wrap gap-2">
             {ditta?.campo_subappaltatore_id && <Button size="sm" variant="outline" disabled={ricarica} onClick={() => setAssegna(true)}>{t("Assegna nuove voci alla ditta")}</Button>}
-            <Button size="sm" variant="outline" disabled={!conVociCollegate || ricarica} onClick={() => setVariante(true)}>{t("Registra variante sulle voci")}</Button>
+            <Button size="sm" variant="outline" disabled={!conVociCollegate || ricarica} onClick={() => setVariante(true)}>{t("Registra lavori extra sulle voci")}</Button>
           </div>}
-          {!conVociCollegate && <p className="text-xs text-muted-foreground">{t("Questo contratto non ha affidamenti collegati alle voci. Gestisci le varianti d’importo da «Condizioni e firma» e aggiorna il quadro lavori.")}</p>}
-          {dettaglio.data.varianti.length > 0 && <ul className="divide-y text-sm" aria-label={t("Storico varianti")}>{dettaglio.data.varianti.map((v) => <li key={v.id} className="flex flex-wrap justify-between gap-2 py-2">
+          {!conVociCollegate && <p className="text-xs text-muted-foreground">{t("Questo contratto non ha affidamenti collegati alle voci. Gestisci i lavori extra d’importo da «Condizioni e firma» e aggiorna il quadro lavori.")}</p>}
+          {dettaglio.data.varianti.length > 0 && <ul className="divide-y text-sm" aria-label={t("Storico lavori extra")}>{dettaglio.data.varianti.map((v) => <li key={v.id} className="flex flex-wrap justify-between gap-2 py-2">
             <span>{dataIt(v.created_at)} · {v.motivo}</span><strong className="tabular-nums">{variazioneSubappalto(v) > 0 ? "+" : ""}{formatCurrency(variazioneSubappalto(v))}</strong>
           </li>)}</ul>}
         </div>}

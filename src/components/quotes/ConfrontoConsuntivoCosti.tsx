@@ -28,7 +28,7 @@ export function ConfrontoConsuntivoCosti({ ambito, previsto, puoVedereCosti }: {
           : <><p>Commessa {query.data.numero} · Costi registrati {query.data.costo === null ? "da rilevare" : euro(query.data.costo)}</p>
             {confronto ? <p>Previsto {euro(confronto.previsto)} · Differenza {euro(confronto.differenza)}</p>
               : <p>Completa i costi previsti per calcolare la differenza.</p>}
-            <p>Confronto provvisorio: verifica costi ancora da registrare, varianti e perimetro dei lavori prima di valutarlo a fine commessa.</p></>}
+            <p>Confronto provvisorio: verifica costi ancora da registrare, lavori extra e perimetro dei lavori prima di valutarlo a fine commessa.</p></>}
     </div>
   </details>;
 }

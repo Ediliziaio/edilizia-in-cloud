@@ -91,7 +91,7 @@ it("blocca il computo corrente quando quadro e importo non tornano", () => {
 });
 it("la consultazione in sola lettura non offre assegnazioni o registrazioni", () => {
   m.scrive = false; disegna(); apri();
-  expect(screen.queryByRole("button", { name: "Registra variante sulle voci" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Registra lavori extra sulle voci" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Consulta SAL" })).toBeEnabled();
 });
 it("senza permesso costi non legge né espone i contratti", () => {

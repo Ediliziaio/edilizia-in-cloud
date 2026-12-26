@@ -125,7 +125,7 @@ export const passoEtichette = (n: number, quante = 8) => Math.max(1, Math.ceil(n
 /** Il nome di una categoria del piano; per le righe fuori piano la parola del reale, leggibile. */
 export function nomeCategoriaPiano(categoria: string): string {
   if (isCategoriaPiano(categoria)) return CATEGORIE_PIANO[categoria].nome;
-  if (categoria === "varianti_acquirenti") return "Varianti degli acquirenti";
+  if (categoria === "varianti_acquirenti") return "Lavori extra degli acquirenti";
   const t = categoria.replace(/^fuori:(costo|ricavo):/, "").replace(/_/g, " ").trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Senza categoria";
 }

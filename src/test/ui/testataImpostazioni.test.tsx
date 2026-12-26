@@ -51,7 +51,7 @@ describe("testata delle impostazioni", () => {
 
   it("le pagine con le schede hanno il titolo del gruppo, con la sua frase", () => {
     expect(apri("/azienda/impostazioni/margini")).toBe("Modelli preventivi e contratti");
-    expect(frase()).toMatch(/^Modelli di preventivi, contratti e varianti/);
+    expect(frase()).toMatch(/^Modelli di preventivi, contratti e lavori extra/);
   });
 
   it("l'elenco delle impostazioni ha il titolo di sempre", () => {

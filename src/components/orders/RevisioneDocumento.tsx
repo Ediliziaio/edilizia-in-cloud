@@ -97,13 +97,13 @@ export function RevisioneDocumentoDialog({ open, onOpenChange, doc }: {
               <DialogTitle>{tipo === "computo" ? tr("Computo approvato: e la commessa?") : tr("Tavola approvata: e la commessa?")}</DialogTitle>
               <DialogDescription>
                 {tr("Lavorazioni e materiali della commessa vengono dalla revisione di prima e non si aggiornano da soli.")}{" "}
-                {tr("Se cambiano le quantità o le lavorazioni, apri una variante; poi ricontrolla i materiali da ordinare.")}
+                {tr("Se cambiano le quantità o le lavorazioni, apri un lavoro extra; poi ricontrolla i materiali da ordinare.")}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className="gap-2 sm:gap-0">
               <Button variant="ghost" onClick={() => chiudi(false)}>{tr("Non cambia niente")}</Button>
               <Button variant="outline" onClick={() => { chiudi(false); navigate(link.materiali); }}>{tr("Vedi i materiali")}</Button>
-              <Button onClick={() => { chiudi(false); navigate(link.varianti); }}>{tr("Apri una variante")}</Button>
+              <Button onClick={() => { chiudi(false); navigate(link.varianti); }}>{tr("Apri un lavoro extra")}</Button>
             </DialogFooter>
           </>
         ) : (<>

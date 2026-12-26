@@ -127,17 +127,17 @@ const elenco = (): ElencoUnita => ({
 describe("Varianti dell'acquirente", () => {
   it("le accettate entrano nel prezzo; le proposte restano da decidere", () => {
     render(<VariantiUnita generaleId="G" unita={unita()} elenco={elenco()} gestisci />);
-    expect(screen.getByText("Prezzo con varianti").nextElementSibling!.textContent).toContain("298.000");
+    expect(screen.getByText("Prezzo con lavori extra").nextElementSibling!.textContent).toContain("298.000");
     expect(screen.getByText("una da decidere")).toBeTruthy();
     expect(within(screen.getByText("Finiture").closest("li")!).getByText("Bozza")).toBeTruthy();
     expect(screen.queryByText("Altra unità")).toBeNull();
     expect(screen.getByText(/Firmata il 10\/10\/2026 su carta/)).toBeTruthy();
-    expect(screen.getByText(/margine delle varianti/).textContent).toMatch(/margine delle varianti 3\.?000/);
+    expect(screen.getByText(/margine dei lavori extra/).textContent).toMatch(/margine dei lavori extra 3\.?000/);
   });
 
   it("la nuova variante usa il flusso delle varianti di commessa, sulla commessa dell'unità", () => {
     render(<VariantiUnita generaleId="G" unita={unita()} elenco={elenco()} gestisci />);
-    fireEvent.click(screen.getByRole("button", { name: /Nuova variante/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Nuovo lavoro extra/ }));
     expect(m.dialogo).toHaveBeenCalledWith(expect.objectContaining({ order: "o-A1", existing: false, company: "az", inline: true }));
   });
 
@@ -151,7 +151,7 @@ describe("Varianti dell'acquirente", () => {
 
   it("senza permesso di modifica solo lettura", () => {
     render(<VariantiUnita generaleId="G" unita={unita()} elenco={elenco()} gestisci={false} />);
-    expect(screen.queryByRole("button", { name: /Nuova variante/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Nuovo lavoro extra/ })).toBeNull();
     expect(screen.queryByLabelText(/Scadenza delle scelte/)).toBeNull();
   });
 });

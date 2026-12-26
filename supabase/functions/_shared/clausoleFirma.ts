@@ -46,7 +46,7 @@ export const CLAUSOLE_SUBAPPALTO: ClausolaFirma[] = [
   { id: "sub-pagamenti", testo: "Pagamenti: prezzo pattuito, pagamenti subordinati al DURC regolare, detrazione dei materiali forniti dall'Affidataria e ritenuta di garanzia se pattuita." },
   { id: "sub-penali", testo: "Penali per ritardi e assenze ingiustificate: 200 € al giorno fino al decimo giorno lavorativo, 400 € dall'undicesimo (o quelle scritte nel contratto)." },
   { id: "sub-rifacimento", testo: "Sistemazione e rifacimento: vizi e difformità corretti a proprie spese entro 3 giorni, con penale di 150 € per giorno di ritardo." },
-  { id: "sub-modifiche", testo: "Divieto di modifica: le modifiche non autorizzate per iscritto non si contabilizzano; il rifiuto ingiustificato delle varianti chieste consente la risoluzione." },
+  { id: "sub-modifiche", testo: "Divieto di modifica: le modifiche non autorizzate per iscritto non si contabilizzano; il rifiuto ingiustificato dei lavori extra chiesti consente la risoluzione." },
   { id: "sub-garanzie", testo: "Garanzie dei lavori: vizi eliminati entro 3 giorni anche dopo il collaudo, penale di 150 € al giorno, garanzie degli artt. 1667-1669 c.c." },
   { id: "sub-divieto", testo: "Divieto di subappalto: nessuna cessione o subappalto, anche parziale; la violazione consente la risoluzione immediata." },
   { id: "sub-personale", testo: "Personale non regolarmente assunto: risoluzione immediata e sospensione dei pagamenti (responsabilità solidale, art. 29 D.Lgs. 276/2003)." },

@@ -98,7 +98,7 @@ function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, cont
       <PagamentiUnita generaleId={generaleId} unita={u} gestisci={gestisci} apriVendita={() => cambiaScheda("vendita")} /> },
     { id: "scheda", nome: "Scheda vendita", icona: FileText, contenuto: !u.divisaIl &&
       <SchedaVendita generaleId={generaleId} modello={elenco.modello} operazione={operazione} unita={u} vedeImporti={permessi.importi} /> },
-    { id: "varianti", nome: "Varianti", icona: GitBranch, contenuto: elenco.varianti &&
+    { id: "varianti", nome: "Lavori extra", icona: GitBranch, contenuto: elenco.varianti &&
       <VariantiUnita generaleId={generaleId} unita={u} elenco={elenco} gestisci={gestisci} /> },
     { id: "dati", nome: "Dati", icona: ClipboardList, contenuto: gestisci &&
       <DatiUnita generaleId={generaleId} unita={u} vedeImporti={permessi.importi} /> },
@@ -148,7 +148,7 @@ function IntestazioneUnita({ u, vedeImporti }: { u: UnitaGenerale; vedeImporti: 
   const prezzo = prezzoConVarianti(u);
   const pag = pagamentiUnita(u);
   const cifre = [
-    { titolo: u.variantiAccettate ? "Prezzo con varianti" : libera || soloListino ? "Listino" : u.stato === "rogitata" ? "Prezzo di rogito" : "Prezzo trattato", valore: prezzo },
+    { titolo: u.variantiAccettate ? "Prezzo con lavori extra" : libera || soloListino ? "Listino" : u.stato === "rogitata" ? "Prezzo di rogito" : "Prezzo trattato", valore: prezzo },
     ...(!libera ? [{ titolo: "Pagato", valore: pag.pagato }, { titolo: "Da incassare", valore: pag.residuo }] : []),
   ].filter(c => c.valore !== null);
   return <DialogHeader className="unita-dettaglio-testata flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 space-y-0 bg-muted/20 px-4 py-4 pr-12 sm:px-6 sm:py-5 sm:pr-14">
@@ -188,7 +188,7 @@ function DettagliVendita({ u, vedeImporti }: { u: UnitaGenerale; vedeImporti: bo
   if (u.rogitoPrevisto && u.stato === "compromesso") righe.push([t("Rogito previsto"), dataBreve(u.rogitoPrevisto)]);
   if (u.dataRogito) righe.push([t("Rogito il"), dataBreve(u.dataRogito)]);
   if (vedeImporti && u.stato !== "libera" && u.listino !== null) righe.push([t("Listino"), euro(u.listino)]);
-  if (vedeImporti && u.variantiAccettate) righe.push([t("Varianti accettate"), euro(u.variantiAccettate)]);
+  if (vedeImporti && u.variantiAccettate) righe.push([t("Lavori extra accettati"), euro(u.variantiAccettate)]);
   if (u.agenzia) righe.push([t("Agenzia"), u.agenzia]);
   if (!righe.length) return null;
   return <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t pt-3">

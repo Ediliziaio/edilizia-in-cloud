@@ -75,7 +75,7 @@ export function SchedeModelliPreventivi({ companyId, puoModificare, unificato, c
         <TabsTrigger value="moduli-vendita" className="gap-1.5">
           <ShoppingBag className="h-3.5 w-3.5" />{t("Moduli")}<span className="max-sm:hidden"> {t("(serramenti, fotovoltaico…)")}</span>
         </TabsTrigger>
-        <TabsTrigger value="varianti" className="gap-1.5">{t("Varianti e lavori extra")}</TabsTrigger>
+        <TabsTrigger value="varianti" className="gap-1.5">{t("Lavori extra")}</TabsTrigger>
       </TabsList>
 
       <TabsContent value="identita"><Suspense fallback={<CaricamentoModelli/>}><IdentitaStudio edit={puoModificare}/></Suspense></TabsContent>

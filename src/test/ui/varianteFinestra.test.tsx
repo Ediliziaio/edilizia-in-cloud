@@ -45,7 +45,7 @@ describe("Gli importi", () => {
   it("«1.250,00» si accetta, i conti si vedono mentre si scrive e si salva nella forma del server", async () => {
     mostra(); compila();
     // «1.250» o «1250»: il puntino delle migliaia a quattro cifre dipende dalla versione di Node.
-    expect(quanto()).toMatch(/Questa variante 1\.?250,00 €/);
+    expect(quanto()).toMatch(/Questo lavoro extra 1\.?250,00 €/);
     expect(quanto()).toMatch(/Contratto se accetta 11\.250,00/);
     fireEvent.click(screen.getByRole("button", { name: "Salva bozza e chiudi" }));
     await waitFor(() => expect(mock.request).toHaveBeenCalled());
@@ -68,8 +68,8 @@ describe("Chi non ha «Venduto e importi»", () => {
     nuova: ["Avanti: guarda il PDF", "Accettala tu, senza documento"],
     bozza: ["Avanti: guarda il PDF", "Accettala tu, senza documento"],
     in_attesa: ["Mandalo al cliente da firmare", "Rivedi il PDF", "Accettala tu, senza documento"],
-    approvato: ["Apri il PDF della variante"],
-    annullato: ["Apri il PDF della variante"],
+    approvato: ["Apri il PDF del lavoro extra"],
+    annullato: ["Apri il PDF del lavoro extra"],
   };
   const apri = async (stato: string) => {
     // Collegato, e col permesso di approvare.
@@ -195,7 +195,7 @@ describe("Togliere una variante", () => {
   });
   it("con un PDF già preparato si può solo annullare", async () => {
     carica("bozza", false); mostra(true);
-    expect(await screen.findByRole("button", { name: "Annulla variante" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Annulla lavoro extra" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Elimina bozza" })).not.toBeInTheDocument();
   });
   it("quando si manda si vede cosa si manda; da approvata il contratto non si somma due volte", async () => {

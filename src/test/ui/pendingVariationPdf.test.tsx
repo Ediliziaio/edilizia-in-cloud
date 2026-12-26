@@ -19,7 +19,7 @@ const variation: Database["public"]["Tables"]["ordini_variazione"]["Row"] = {
 const props = { variation, orderId: "order", companyId: "company", context: { companyName: "Impresa", customerName: "Cliente", currentNet: 1000 } };
 beforeEach(() => { vi.clearAllMocks(); mock.generate.mockResolvedValue({ output: () => "data:application/pdf;base64,TEST" }); });
 afterEach(cleanup);
-const open = () => { fireEvent.click(screen.getByRole("button", { name: "PDF della variante" })); };
+const open = () => { fireEvent.click(screen.getByRole("button", { name: "PDF del lavoro extra" })); };
 describe("Download proposta registrata", () => {
   it("duplice clic genera un solo documento, senza esportare token e appunti", async () => {
     let finish!: (value: unknown) => void;
@@ -40,7 +40,7 @@ describe("Download proposta registrata", () => {
     await waitFor(() => expect(mock.generate).toHaveBeenCalledOnce());
     view.rerender(<PendingVariationPdf {...props} context={{ ...props.context, currentNet: 2000 }} />);
     finish({ output: () => "data:application/pdf;base64,OLD" });
-    expect(await screen.findByRole("alert")).toHaveTextContent("sono cambiate");
+    expect(await screen.findByRole("alert")).toHaveTextContent("sono cambiati");
     expect(screen.queryByRole("link", { name: "Scarica il PDF" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Prepara il PDF" }));
     expect(await screen.findByRole("link", { name: "Scarica il PDF" })).toBeInTheDocument();

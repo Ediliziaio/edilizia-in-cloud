@@ -79,7 +79,7 @@ export const riparazioniContent: TetEditorialContent = {
     ] },
     documenti: { title: "Un riepilogo della *zona riparata*.", intro: "La consegna deve rendere riconoscibili il problema segnalato, l'ambito lavorato e quanto resta da approfondire.", items: [
       ["Segnalazione iniziale", "Riferimenti della zona e informazioni disponibili all'avvio."],
-      ["Opere e materiali", "Lavorazioni eseguite e componenti utilizzati, comprese le varianti concordate."],
+      ["Opere e materiali", "Lavorazioni eseguite e componenti utilizzati, compresi i lavori extra concordati."],
       ["Esiti e limiti", "Riscontri effettuati, eventuali prove e parti escluse dalle verifiche."],
       ["Assistenza", "Condizioni applicabili, contatti e indicazioni per le segnalazioni successive."],
     ] },

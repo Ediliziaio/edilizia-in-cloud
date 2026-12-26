@@ -14,11 +14,11 @@ export async function variationWorkflowRequest(order: string, company: string, i
     // Salvare di nuovo la stessa bozza è sicuro (il server riconosce il contenuto identico): qui non serve riaprire.
     let message = action === "save" ? "Non sono riuscito a salvare. Quello che hai scritto è ancora qui: controlla la connessione e riprova."
       : action === "delete_draft" ? "Bozza non eliminata. Riprova."
-      : "Operazione non confermata. Riapri la variante prima di riprovare.";
+      : "Operazione non confermata. Riapri il lavoro extra prima di riprovare.";
     try { const body = await error.context?.json(); if (typeof body?.error === "string") message = body.error; } catch { /* Keep a safe localized error. */ }
     throw new Error(message);
   }
-  if (data?.success !== true || data.variation?.id !== id || data.variation?.order_id !== order || data.variation?.company_id !== company) throw new Error("Risposta della variante non verificabile.");
+  if (data?.success !== true || data.variation?.id !== id || data.variation?.order_id !== order || data.variation?.company_id !== company) throw new Error("Risposta del lavoro extra non verificabile.");
   if (data.workspace && (data.workspace.variation_id !== id || data.workspace.company_id !== company || data.workspace.order_id !== order || !Number.isSafeInteger(data.workspace.revision))) throw new Error("Ambito della bozza non verificabile.");
   if (data.document) checkVariationDocument(data.document, company, order, id);
   return data;

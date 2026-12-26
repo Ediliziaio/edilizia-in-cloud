@@ -59,7 +59,7 @@ export const chiaveContrattoModulo = (modulo: ModuloCommessa, progettoId: string
 export function bloccoDelContratto(contratto: Pick<ContrattoModulo, "firmato" | "famiglia" | "vinto"> | undefined): string | null {
   if (!contratto) return null;
   if (contratto.famiglia) {
-    return `Il preventivo ${contratto.famiglia.preventivo ?? ""} è già la commessa ${contratto.famiglia.order_code ?? ""}: le modifiche di questo vanno registrate come variante di quella commessa.`.replace(/\s+/g, " ");
+    return `Il preventivo ${contratto.famiglia.preventivo ?? ""} è già la commessa ${contratto.famiglia.order_code ?? ""}: le modifiche di questo vanno registrate come lavoro extra di quella commessa.`.replace(/\s+/g, " ");
   }
   // Il contratto caricato non è obbligatorio: basta che il preventivo sia vinto, firmato o no.
   if (!contratto.firmato && !contratto.vinto) {

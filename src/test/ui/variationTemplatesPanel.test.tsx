@@ -20,21 +20,21 @@ describe("Libreria varianti", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lavori extra standard" }));
     expect(mock.save).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Nome del modello *")).toHaveValue("Lavori extra standard");
-    expect(screen.getByLabelText("Anteprima visiva della variante")).toContainElement(screen.getByTestId("live-pdf-preview"));
-    fireEvent.click(screen.getByRole("button", { name: "Salva modello di variante" }));
+    expect(screen.getByLabelText("Anteprima visiva dei lavori extra")).toContainElement(screen.getByTestId("live-pdf-preview"));
+    fireEvent.click(screen.getByRole("button", { name: "Salva modello di lavori extra" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Modello salvato"); expect(mock.save).toHaveBeenCalledOnce();
   });
   it("un salvataggio fallito mantiene testi e non mostra successo", async () => {
     mock.save.mockRejectedValue(new Error("Conflitto di revisione")); render(<VariationTemplatesPanel companyId="company" canEdit />);
-    fireEvent.click(screen.getByRole("button", { name: "Lavori extra standard" })); fireEvent.click(screen.getByRole("button", { name: "Salva modello di variante" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lavori extra standard" })); fireEvent.click(screen.getByRole("button", { name: "Salva modello di lavori extra" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Conflitto"); expect(screen.getByLabelText("Nome del modello *")).toHaveValue("Lavori extra standard");
     expect(screen.queryByText(/Modello salvato/)).not.toBeInTheDocument();
   });
   it("chi consulta non può creare o salvare ma può provare il PDF", async () => {
     render(<VariationTemplatesPanel companyId="company" canEdit={false} />);
-    expect(screen.queryByRole("button", { name: "Nuovo modello di variante" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nuovo modello di lavori extra" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Lavori extra standard" })); expect(screen.getByLabelText("Nome del modello *")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Salva modello di variante" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salva modello di lavori extra" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Prova con dati di esempio" }));
     const link = await screen.findByRole("link", { name: "Scarica esempio PDF" }); expect(atob(link.getAttribute("href")!.split(",")[1])).toContain("DEMO"); expect(mock.save).not.toHaveBeenCalled();
   });

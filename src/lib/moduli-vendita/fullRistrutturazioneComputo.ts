@@ -23,7 +23,7 @@ export const ristrutturazioneComputoContent: TetEditorialContent = {
   usp: [
     ["Dettaglio utile", "Una voce descrive cosa viene offerto e dove, non soltanto un importo."],
     ["Confronto consapevole", "Inclusioni, quantità e caratteristiche aiutano a confrontare offerte con lo stesso ambito."],
-    ["Scelte tracciabili", "Riferimenti, esclusioni e varianti mantengono riconoscibile il perimetro concordato."],
+    ["Scelte tracciabili", "Riferimenti, esclusioni e lavori extra mantengono riconoscibile il perimetro concordato."],
   ],
   journey: [
     ["01 · Raccogliere", "Rilievi disponibili, elaborati, esigenze e ambito da quotare."],
@@ -34,7 +34,7 @@ export const ristrutturazioneComputoContent: TetEditorialContent = {
   guarantees: [
     ["Perimetro scritto", "Le lavorazioni incluse sono quelle descritte nella proposta confermata."],
     ["Quantità riconoscibili", "Unità di misura e quantità sono esplicitate dove utilizzate per il prezzo."],
-    ["Varianti condivise", "Opere aggiuntive o cambiamenti richiedono una valutazione economica e temporale."],
+    ["Lavori extra condivisi", "Opere aggiuntive o cambiamenti richiedono una valutazione economica e temporale."],
     ["Riscontri finali", "Le attività eseguite e le eventuali riserve sono riepilogate alla consegna."],
   ],
   schedule: [
@@ -48,7 +48,7 @@ export const ristrutturazioneComputoContent: TetEditorialContent = {
     ["Le quantità sono definitive?", "Dipende dai riferimenti e dai rilievi disponibili. Le quantità stimate o da verificare devono essere riconoscibili; il criterio di conferma e di contabilizzazione va concordato nella proposta."],
     ["Che differenza c'è tra prezzo unitario e importo?", "Per una voce a quantità, l'importo deriva dalla quantità e dal prezzo unitario, tenendo conto degli eventuali sconti della voce. Il riepilogo distingue poi gli altri sconti e l'IVA applicata."],
     ["Una voce a corpo comprende qualsiasi lavorazione?", "No. Si riferisce al perimetro descritto in quella voce. Materiali, prestazioni, limiti ed eventuali esclusioni vanno precisati anche quando il prezzo è complessivo."],
-    ["Il totale è fisso o può cambiare?", "Il solo elenco delle voci non definisce le condizioni economiche. Prezzo a corpo, a misura, quantità da riscontrare e gestione delle varianti devono essere concordati espressamente."],
+    ["Il totale è fisso o può cambiare?", "Il solo elenco delle voci non definisce le condizioni economiche. Prezzo a corpo, a misura, quantità da riscontrare e gestione dei lavori extra devono essere concordati espressamente."],
     ["Posso sostituire materiali o aggiungere opere?", "La richiesta viene valutata rispetto a forniture, lavorazioni e tempi già confermati. La revisione deve chiarire cosa cambia e il relativo effetto economico prima di procedere."],
     ["Le immagini fanno parte delle forniture comprese?", "Le immagini del modello sono illustrative. Soltanto le descrizioni e le specifiche confermate identificano materiali e opere offerti; fotografie e arredi non aggiungono prestazioni al computo."],
     ["Progettazione, pratiche e documenti sono inclusi?", "Soltanto quelli espressamente elencati con ambito e responsabilità. Il preventivo economico non sostituisce gli elaborati, le verifiche o gli incarichi necessari al singolo intervento."],
@@ -83,7 +83,7 @@ export const ristrutturazioneComputoContent: TetEditorialContent = {
     ] },
     documenti: { title: "Una proposta ricostruibile. *Anche alla consegna*.", intro: "I documenti mantengono collegati ambito iniziale, modifiche e opere eseguite. Non sono inclusi incarichi o attestazioni non previsti.", items: [
       ["Computo confermato", "Versione e riferimenti dell'elenco delle lavorazioni accettato."],
-      ["Revisioni", "Varianti concordate con descrizione e impatto economico."],
+      ["Revisioni", "Lavori extra concordati con descrizione e impatto economico."],
       ["Specifiche", "Schede e indicazioni pertinenti alle forniture incluse."],
       ["Consegna", "Riscontri finali e documentazione prevista per le opere realizzate."],
     ] },

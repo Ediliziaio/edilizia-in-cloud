@@ -67,7 +67,7 @@ export function useVendutoOltreContratto({ orderId, companyId, scrivi, nomeFase 
 function ConfermaOltreContratto({ richiesta, nome, onChiudi }: { richiesta: Richiesta; nome: string; onChiudi: (salvato: boolean) => void }) {
   const tr = useT();
   return <FinestraOltreContratto limite={richiesta.limite} onChiudi={onChiudi}
-    descrizione={tr("Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.", { importo: formatCurrency(richiesta.importo), fase: nome })}
+    descrizione={tr("Con {importo} su «{fase}» le fasi superano contratto e lavori extra approvati.", { importo: formatCurrency(richiesta.importo), fase: nome })}
     conferma={async (motivo) => {
       const { error } = await db.rpc("fase_venduto_oltre_contratto", { p_fase_id: richiesta.faseId, p_importo: richiesta.importo, p_motivo: motivo });
       if (error) throw error;
@@ -109,7 +109,7 @@ export function FinestraOltreContratto({ descrizione, limite: l, conferma: salva
           </AlertDialogDescription>
         </AlertDialogHeader>
         {l && <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-          <dt>{tr("Contratto e varianti approvate")}</dt><dd className="text-right">{formatCurrency(l.limite)}</dd>
+          <dt>{tr("Contratto e lavori extra approvati")}</dt><dd className="text-right">{formatCurrency(l.limite)}</dd>
           <dt>{tr("Venduto delle fasi")}</dt><dd className="text-right">{formatCurrency(l.venduto)}</dd>
           <dt className="font-semibold">{tr("Oltre il limite")}</dt><dd className="text-right font-semibold text-destructive">{formatCurrency(l.eccedenza)}</dd>
         </dl>}

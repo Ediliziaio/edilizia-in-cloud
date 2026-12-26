@@ -316,7 +316,7 @@ export function ConfrontoSubappalto(
             <TabsContent value="base" forceMount className="ce-corpo">
               <Indicatori valori={[
                 ["Contratto iniziale", prezzo(risultato.iniziale)],
-                ["Varianti", <Scarto key="varianti" valore={risultato.varianti} />],
+                ["Lavori extra", <Scarto key="varianti" valore={risultato.varianti} />],
                 ["Contratto attuale", prezzo(c.valore)],
                 ["Scarto sull’offerta", <Scarto key="offerta" valore={risultato.deltaOfferta} />],
               ]} />
@@ -328,9 +328,9 @@ export function ConfrontoSubappalto(
                     orderId={props.orderId} contratto={c.valore} voci={risultato.righe.map(r=>r.voce)}/>
                 </Suspense>}
               </>}
-              <h3>Varianti · {dati.varianti.length}</h3>
+              <h3>Lavori extra · {dati.varianti.length}</h3>
               {dati.varianti.length > 0 && (
-                <Tabella titolo="Varianti contrattuali" colonne={varianti}>
+                <Tabella titolo="Lavori extra contrattuali" colonne={varianti}>
                   {dati.varianti.map(v => {
                     const prima = Number(v.importo_prima) + Number(v.oneri_prima ?? 0);
                     const dopo = Number(v.importo_dopo) + Number(v.oneri_dopo ?? 0);

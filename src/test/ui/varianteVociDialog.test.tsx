@@ -58,8 +58,8 @@ describe("variante sulle voci", () => {
     </QueryClientProvider>);
     await screen.findByRole("alert");
     changeFormControl(screen.getByLabelText("Quantità di Muri perimetrali"), { target: { value: "2" } });
-    changeFormControl(screen.getByLabelText("Motivo della variante"), { target: { value: "Nuove murature" } });
-    expect(screen.getByRole("button", { name: "Registra la variante" })).toBeDisabled();
+    changeFormControl(screen.getByLabelText("Motivo del lavoro extra"), { target: { value: "Nuove murature" } });
+    expect(screen.getByRole("button", { name: "Registra il lavoro extra" })).toBeDisabled();
     expect(finto.rpc).not.toHaveBeenCalled();
   });
   it("il conto: solo le righe cambiate, differenza riga per riga", () => {
@@ -78,9 +78,9 @@ describe("variante sulle voci", () => {
     expect(screen.getByText(/affidata, non ancora nel contratto/)).toBeInTheDocument();
     changeFormControl(screen.getByLabelText("Quantità di Muri perimetrali"), { target: { value: "2" } });
     expect(screen.getByRole("status").textContent).toMatch(/1\.094,00.*\+14,00.*1 voce/);
-    const registra = screen.getByRole("button", { name: "Registra la variante" });
+    const registra = screen.getByRole("button", { name: "Registra il lavoro extra" });
     expect(registra).toBeDisabled();
-    changeFormControl(screen.getByLabelText("Motivo della variante"), { target: { value: "Muri in più al piano terra" } });
+    changeFormControl(screen.getByLabelText("Motivo del lavoro extra"), { target: { value: "Muri in più al piano terra" } });
     await waitFor(() => expect(registra).toBeEnabled());
     fireEvent.click(registra);
     await waitFor(() => expect(finto.rpc).toHaveBeenCalledWith("subappalto_variante_voci", {
@@ -99,8 +99,8 @@ describe("variante sulle voci", () => {
     </QueryClientProvider>);
     const quando = await screen.findByLabelText("Quando matura il compenso");
     changeFormControl(screen.getByLabelText("Quantità di Demolizione tramezzi"), { target: { value: "119" } });
-    changeFormControl(screen.getByLabelText("Motivo della variante"), { target: { value: "Un tramezzo resta" } });
-    const registra = screen.getByRole("button", { name: "Registra la variante" });
+    changeFormControl(screen.getByLabelText("Motivo del lavoro extra"), { target: { value: "Un tramezzo resta" } });
+    const registra = screen.getByRole("button", { name: "Registra il lavoro extra" });
     expect(registra).toBeDisabled();
     changeFormControl(quando, { target: { value: "sal_periodici" } });
     fireEvent.click(registra);

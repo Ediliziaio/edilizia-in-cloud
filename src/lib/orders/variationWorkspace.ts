@@ -20,7 +20,7 @@ export function validateVariationWorkspace(raw: unknown, rawContext: unknown) {
     if (typeof value !== "string" || value.length > max) throw new Error("Un campo della bozza non è valido o è troppo lungo.");
     (content as unknown as Record<string, unknown>)[key] = value;
   }
-  if (!["aggiunta", "modifica", "riduzione"].includes(String(source.kind)) || !["corpo", "voci"].includes(String(source.pricing)) || !["calendario", "lavorativi"].includes(String(source.dayUnit))) throw new Error("Tipo di variante, prezzo o giorni non valido.");
+  if (!["aggiunta", "modifica", "riduzione"].includes(String(source.kind)) || !["corpo", "voci"].includes(String(source.pricing)) || !["calendario", "lavorativi"].includes(String(source.dayUnit))) throw new Error("Tipo di lavoro extra, prezzo o giorni non valido.");
   content.kind = source.kind as VariationDraft["kind"]; content.pricing = source.pricing as VariationDraft["pricing"]; content.dayUnit = source.dayUnit as VariationDraft["dayUnit"];
   if (source.documentColor !== undefined) {
     if (!["#1e3a5f", "#14532d", "#9a3412"].includes(String(source.documentColor))) throw new Error("Colore del documento non valido.");
@@ -35,7 +35,7 @@ export function validateVariationWorkspace(raw: unknown, rawContext: unknown) {
   }
   if (!Array.isArray(source.lines) || source.lines.length > 100) throw new Error("Aggiungi al massimo 100 voci.");
   content.lines = source.lines.map(line => {
-    if (!line || typeof line !== "object" || !isVariationUuid(line.id) || typeof line.description !== "string" || line.description.length > 1000 || typeof line.quantity !== "string" || line.quantity.length > 30 || typeof line.price !== "string" || line.price.length > 30) throw new Error("Voce della variante non valida.");
+    if (!line || typeof line !== "object" || !isVariationUuid(line.id) || typeof line.description !== "string" || line.description.length > 1000 || typeof line.quantity !== "string" || line.quantity.length > 30 || typeof line.price !== "string" || line.price.length > 30) throw new Error("Voce del lavoro extra non valida.");
     if (line.unit !== undefined && (typeof line.unit !== "string" || line.unit.length > 20)) throw new Error("Unità di misura della voce non valida.");
     if (line.cost !== undefined && (typeof line.cost !== "string" || line.cost.length > 30)) throw new Error("Costo della voce non valido.");
     return { id: line.id, description: line.description, quantity: line.quantity, price: line.price, ...(line.unit ? { unit: line.unit } : {}), ...(line.cost ? { cost: line.cost } : {}) };
@@ -66,7 +66,7 @@ export function validateVariationWorkspace(raw: unknown, rawContext: unknown) {
 }
 export function variationDraftPublicTerms(content: VariationDraft): PreparedVariation {
   try { return prepareVariation(content); } catch {
-    return { titolo: content.title.trim() || "Bozza variante", descrizione: content.description.trim() || "Bozza da completare", motivazione: null, impatto_economico: 0, impatto_giorni: 0, richiesto_da: null, note_interne: null };
+    return { titolo: content.title.trim() || "Bozza lavoro extra", descrizione: content.description.trim() || "Bozza da completare", motivazione: null, impatto_economico: 0, impatto_giorni: 0, richiesto_da: null, note_interne: null };
   }
 }
 export function checkVariationDocument(row: VariationDocument, company: string, order: string, variation: string) {

@@ -145,7 +145,7 @@ describe("La commessa in numeri: previsto e reale", () => {
   it("le varianti approvate entrano nel ricavo di previsto e stima, come nel margine reale", () => {
     state.revenue = 1200; state.variazioni = 200; state.margin = 800;
     mount();
-    expect(cella("Contratto")).toHaveTextContent("varianti +200,00");
+    expect(cella("Contratto")).toHaveTextContent("lavori extra +200,00");
     expect(cella("Margine previsto")).toHaveTextContent("900,00");
     expect(screen.queryByText(/A fine lavori/)).toBeNull();
   });

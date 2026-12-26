@@ -83,7 +83,7 @@ export const ristrutturazioneParzialeContent: TetEditorialContent = {
     ] },
     documenti: { title: "Solo le opere eseguite. *Tutti i riferimenti*.", intro: "La documentazione deve rendere riconoscibile l'ambito dell'intervento, senza attribuire alle parti conservate caratteristiche mai verificate.", items: [
       ["Perimetro finale", "Riepilogo degli ambienti e delle lavorazioni effettivamente comprese."],
-      ["Scelte e varianti", "Materiali confermati e modifiche approvate durante l'intervento."],
+      ["Scelte e lavori extra", "Materiali confermati e modifiche approvate durante l'intervento."],
       ["Documenti applicabili", "Schede e documentazione pertinente alle forniture e opere reali."],
       ["Uso e assistenza", "Indicazioni disponibili per le nuove parti e contatti di riferimento."],
     ] },

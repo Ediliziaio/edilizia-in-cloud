@@ -137,7 +137,7 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
       p.importi && { chiave: "listino", etichetta: "Prezzo di listino", destra: true },
       p.importi && { chiave: "minimo", etichetta: "Prezzo minimo", destra: true },
       p.importi && { chiave: "prezzo", etichetta: "Prezzo di vendita", destra: true },
-      p.importi && { chiave: "varianti", etichetta: "Varianti", destra: true, spentaDiSerie: vuota((u) => u.variantiAccettate) },
+      p.importi && { chiave: "varianti", etichetta: "Lavori extra", destra: true, spentaDiSerie: vuota((u) => u.variantiAccettate) },
       { chiave: "stato", etichetta: "Stato" },
       margini && { chiave: "margine", etichetta: stima ? "Margine stimato" : "Margine oggi", destra: true },
       margini && { chiave: "marginePct", etichetta: "Margine %", destra: true },
@@ -285,7 +285,7 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
       case "costoStimatoMq": return euro(euroMq(valori.get(u.orderId)?.stimato, u.mq));
       case "costoRealeMq": return euro(euroMq(valori.get(u.orderId)?.registrato, u.mq));
       case "margineMq": return euro(euroMq(risultato(u), u.mq));
-      case "ricavoMq": return <span title={`${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con varianti accettate / m² commerciali`}>{euro(euroMq(conto?.prezzo, u.mq))}</span>;
+      case "ricavoMq": return <span title={`${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con lavori extra accettati / m² commerciali`}>{euro(euroMq(conto?.prezzo, u.mq))}</span>;
       case "listinoMq": { const v = euroMq(u.listino, u.mq); return v !== null ? euro(v) : vuoto; }
       case "prezzo": {
         if (mqScrivibili && p.importi && u.stato !== "libera") return <PrezzoUnitaCella
@@ -334,7 +334,7 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
           {avviso && <span className="text-xs text-orange-800 dark:text-orange-300">{avviso}</span>}
         </div>;
       }
-      case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con varianti ${euro(conto?.prezzo ?? null)} + IVA ${aliquota(u)}%`}>
+      case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con lavori extra ${euro(conto?.prezzo ?? null)} + IVA ${aliquota(u)}%`}>
         {euro(lordoScenario(conto?.prezzo ?? null, aliquota(u)))}
         {!ivaUnica && aliquota(u) != null && <small className="ml-2 text-muted-foreground">{aliquota(u)}%</small>}
       </span>;

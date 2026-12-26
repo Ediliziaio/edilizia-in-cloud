@@ -170,9 +170,9 @@ export function condizioniStandard(settore: SettoreCondizioni = "generico"): str
       ],
     },
     {
-      titolo: "Varianti e lavori non previsti",
+      titolo: "Lavori extra e non previsti",
       righe: [
-        "Ogni variante o lavorazione aggiuntiva è concordata per iscritto prima dell'esecuzione, con l'indicazione del maggior prezzo e del maggior tempo. Le quantità del preventivo sono quelle rilevate al sopralluogo: le differenze riscontrate in corso d'opera sono contabilizzate a misura, ai prezzi unitari del preventivo.",
+        "Ogni lavoro extra o lavorazione aggiuntiva si concorda per iscritto prima dell'esecuzione, con l'indicazione del maggior prezzo e del maggior tempo. Le quantità del preventivo sono quelle rilevate al sopralluogo: le differenze riscontrate in corso d'opera sono contabilizzate a misura, ai prezzi unitari del preventivo.",
       ],
     },
     {
@@ -186,7 +186,7 @@ export function condizioniStandard(settore: SettoreCondizioni = "generico"): str
       titolo: "Titoli edilizi e direzione dei lavori",
       righe: [
         "Quando l'intervento richiede un titolo edilizio (CILA, SCIA o permesso di costruire), la pratica è predisposta e presentata dal tecnico incaricato dal Committente, salvo che il preventivo la ponga espressamente a carico dell'Impresa. I lavori soggetti a titolo iniziano solo dopo la sua presentazione o il suo rilascio.",
-        "Se il Committente nomina un direttore dei lavori, ne comunica il nominativo per iscritto prima dell'inizio. Le sue disposizioni sono vincolanti per l'Impresa quando sono date per iscritto; quelle che comportano varianti seguono l'articolo sulle varianti.",
+        "Se il Committente nomina un direttore dei lavori, ne comunica il nominativo per iscritto prima dell'inizio. Le sue disposizioni sono vincolanti per l'Impresa quando sono date per iscritto; quelle che comportano lavori extra seguono l'articolo sui lavori extra.",
       ],
     },
     {
@@ -290,7 +290,7 @@ export function condizioniStandard(settore: SettoreCondizioni = "generico"): str
 Ai sensi degli artt. 1341 e 1342 c.c. il Committente approva specificamente le clausole seguenti, con una seconda firma:
 - Art. ${numeri.pagamenti} — Pagamenti (sospensione dei lavori in caso di ritardo)
 - Art. ${numeri.tempi} — Tempi di esecuzione (cause non imputabili all'Impresa)
-- Art. ${numeri.varianti} — Varianti e lavori non previsti (contabilizzazione a misura)
+- Art. ${numeri.varianti} — Lavori extra e non previsti (contabilizzazione a misura)
 - Art. ${numeri.consegna} — Consegna, verifica e collaudo (difformità non annotate, collaudo non eseguito nel termine)
 - Art. ${numeri.proprieta} — Riserva di proprietà
 - Art. ${numeri.foro} — Legge applicabile e foro competente`;

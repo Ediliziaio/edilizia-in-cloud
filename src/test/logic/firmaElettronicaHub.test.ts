@@ -141,7 +141,7 @@ it("offre un filtro per ogni documento accettato dalla funzione di invio", () =>
   const mappa = sorgente.split("const tabellaDocumento:")[1].split("};")[0];
   const tipi = Array.from(mappa.matchAll(/^\s*(\w+):\s*"/gm), m => m[1]);
   expect(Object.keys(TIPO_DOC_LABEL).sort()).toEqual(tipi.sort());
-  expect(TIPO_DOC_LABEL.odv).toBe("Variante");
+  expect(TIPO_DOC_LABEL.odv).toBe("Lavoro extra");
 });
 
 it("riunisce 250 richieste su tre pagine senza ripetere la riga di confine e senza perdere i cofirmatari", () => {

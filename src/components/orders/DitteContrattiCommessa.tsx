@@ -723,7 +723,7 @@ function ContrattoDitta({ orderId, companyId, ditta, elenco, periodo, nomiFasi, 
         schedaCreata.id = null;
       }
       // 23514 viene anche dal database che aggancia le voci affidate (quantità oltre la voce, ditta sbagliata): il suo messaggio dice già cosa non va.
-      if (error) throw new Error(error.code === "23514" && /misure o SAL/.test(error.message) ? tr("Il contratto ha una base lavori registrata: l'importo si cambia con «Variante», da «Condizioni e firma».") : error.message);
+      if (error) throw new Error(error.code === "23514" && /misure o SAL/.test(error.message) ? tr("Il contratto ha una base lavori registrata: l'importo si cambia con «Lavoro extra», da «Condizioni e firma».") : error.message);
       if (contratto && !(toccate as unknown[] | null)?.length) throw new Error(tr("Il contratto è cambiato nel frattempo (firmato o non più in bozza): ricarica la pagina e riprova."));
       return { baseRegistrata };
     },
@@ -821,7 +821,7 @@ function ContrattoDitta({ orderId, companyId, ditta, elenco, periodo, nomiFasi, 
             {diverso && <span className="ml-1 text-amber-800">· {tr("valore dell’elenco {importo}", { importo: formatCurrency(totaleInVista) })}</span>}
           </div>
         )}
-        {contratto?.firmato_il && <p className="mt-0.5 text-xs text-muted-foreground">{tr("Contratto firmato: lavori e prezzi non si modificano più.")} {conQuoteNelContratto ? tr("Per cambiare quantità o voci usa «Variante sulle voci».") : tr("Per cambiare l'importo usa «Variante» da «Condizioni e firma».")}</p>}
+        {contratto?.firmato_il && <p className="mt-0.5 text-xs text-muted-foreground">{tr("Contratto firmato: lavori e prezzi non si modificano più.")} {conQuoteNelContratto ? tr("Per cambiare quantità o voci usa «Lavori extra sulle voci».") : tr("Per cambiare l'importo usa «Lavoro extra» da «Condizioni e firma».")}</p>}
         {!ditta.subappaltatore_id && <p className="mt-0.5 text-xs text-amber-800">{tr("Collega la ditta a un subappaltatore per fare il contratto.")}</p>}
         {daAllineare && (
           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-800">
@@ -850,7 +850,7 @@ function ContrattoDitta({ orderId, companyId, ditta, elenco, periodo, nomiFasi, 
           </Button>
         )}
         {conQuoteNelContratto && (
-          <Button size="sm" variant="outline" onClick={() => setVarianteAperta(true)}>{tr("Variante sulle voci")}</Button>
+          <Button size="sm" variant="outline" onClick={() => setVarianteAperta(true)}>{tr("Lavori extra sulle voci")}</Button>
         )}
         {contratto?.firmato_il && (
           <Button size="sm" variant="outline" disabled={apriMisure.isPending} onClick={() => apriMisure.mutate()}

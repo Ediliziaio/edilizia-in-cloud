@@ -32,7 +32,7 @@ describe("Il contratto nel verbale coincide con quello della commessa", () => {
       sal_voci:[{id:'v',descrizione:'Lavoro extra',importo_contrattuale:200,percentuale_avanzamento:0,importo_sal:0,note:null}]},
       null, {ragione_sociale:'Azienda DEMO',partita_iva:null,colore_primario:'#1e3a5f',logo_url:null}, null, undefined, 0, null,
       {importoContratto:value.totale,importoVariantiApprovate:value.varianti});
-    expect(html).toContain('1.109,09'); expect(html).toContain('incluse varianti approvate 200,00');
+    expect(html).toContain('1.109,09'); expect(html).toContain('inclusi lavori extra approvati 200,00');
     expect(html).toContain('su 200,00'); expect(html).toContain('BOZZA');
   });
 });

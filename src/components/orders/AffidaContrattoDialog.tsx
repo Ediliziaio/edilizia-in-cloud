@@ -778,7 +778,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
           <p role="status" className="text-xs text-amber-800">{tr("{n} voci selezionate senza quantità disponibile.", { n: scelte.size - sceltiOrdinati.length })}</p>
         )}
         {!soloRichiesta && contrattoAttuale && !contrattoAttuale.firmato_il && <p className="text-xs text-muted-foreground">{tr("La ditta ha già un contratto in bozza su questa commessa: le voci scelte si aggiungono a quello.")}</p>}
-        {!soloRichiesta && contrattoAttuale?.firmato_il && <p role="alert" className="text-xs text-amber-800">{tr("La ditta ha già un contratto firmato su questa commessa: le voci in più vanno con «Variante sulle voci».")}</p>}
+        {!soloRichiesta && contrattoAttuale?.firmato_il && <p role="alert" className="text-xs text-amber-800">{tr("La ditta ha già un contratto firmato su questa commessa: le voci in più vanno con «Lavori extra sulle voci».")}</p>}
 
         {/* I prezzi del computo: una sola sezione per i due ingressi (la scheda Subappalto e
             «Ditte e contratti»), così la regola delle fonti si legge uguale nei due posti.

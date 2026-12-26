@@ -5,7 +5,7 @@ export const CUSTOM_FIELD_OBJECTS = [
   ["task", "Task"], ["employee", "Dipendente"], ["candidato", "Candidato (Selezione)"],
   ["colloquio", "Colloquio Candidato"], ["warehouse", "Magazzino"], ["user", "Utente"],
   ["salesperson", "Venditore"], ["external_team", "Squadra Esterna"], ["supplier", "Fornitore"],
-  ["ordini_variazione", "Ordine di Variazione"], ["giornale_lavori", "Giornale dei Lavori"],
+  ["ordini_variazione", "Lavori extra"], ["giornale_lavori", "Giornale dei Lavori"],
   ["pos_document", "POS – Sicurezza"], ["duvri_document", "DUVRI – Sicurezza"],
   ["intervento", "Intervento / Assistenza"], ["rapportino", "Rapportino Intervento"],
   ["impianto", "Impianto Cliente"], ["contratto_manutenzione", "Contratto Manutenzione"],

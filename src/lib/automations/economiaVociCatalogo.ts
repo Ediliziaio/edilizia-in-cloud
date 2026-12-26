@@ -52,7 +52,7 @@ const ETICHETTE: Record<string, string> = {
   giorni_mancanti: "Giorni mancanti", azione_id: "Sollecito (codice interno)", passo: "Passo del sollecito", canale: "Canale", tono: "Tono",
   previsto_il: "Previsto per il", invoice_number: "Numero della fattura", solleciti_in_coda: "Solleciti in coda", rata_id: "Rata (codice interno)",
   rata: "Rata", posizione: "Posizione della rata", incassata_il: "Incassata il", prevista_il: "Prevista per il",
-  variante_id: "Variante (codice interno)", impatto_economico: "Impatto economico (€)", impatto_giorni: "Giorni in più o in meno",
+  variante_id: "Lavoro extra (codice interno)", impatto_economico: "Impatto economico (€)", impatto_giorni: "Giorni in più o in meno",
   decisione: "Decisione", esito: "Esito", natura: "Natura del movimento", regola: "Regola", da: "Deciso da",
   ordine_acquisto_id: "Ordine al fornitore (codice interno)", supplier_id: "Fornitore (codice interno)", totale: "Totale (€)",
 };

@@ -20,7 +20,7 @@ export const GRUPPI_RIEPILOGO = [
   { id: "articoli", label: "Articoli" },
   { id: "economia", label: "Grafici, conto economico e pagamenti" },
   { id: "fatture", label: "Fatture al cliente" },
-  { id: "sal", label: "SAL e varianti" },
+  { id: "sal", label: "SAL e lavori extra" },
   { id: "subappalti", label: "Subappalti" },
   { id: "risorse", label: "Dipendenti, provvigioni e ordini di acquisto" },
   { id: "cantiere", label: "Ore, mezzi, bolle, sicurezza e segnalazioni" },

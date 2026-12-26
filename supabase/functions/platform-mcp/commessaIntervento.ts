@@ -65,7 +65,7 @@ export function conversioneIntervento(
     }
     if (c.ordine_id || c.famiglia) {
       throw new ToolError(
-        "Esiste già una commessa per questo contratto o per una sua copia. Verifica le varianti nel gestionale.",
+        "Esiste già una commessa per questo contratto o per una sua copia. Verifica i lavori extra nel gestionale.",
       );
     }
     if (c.firmato !== true) {
