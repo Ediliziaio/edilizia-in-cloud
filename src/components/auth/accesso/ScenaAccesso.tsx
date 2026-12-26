@@ -1,11 +1,12 @@
 /**
- * La scena accanto al modulo: il nostro simbolo al centro e, intorno, le aree del gestionale su due orbite inclinate
+ * La scena accanto al modulo: il nostro logo al centro e, intorno, le aree del gestionale su due orbite inclinate
  * che seguono appena il mouse.
  *
  * Solo CSS (scenaAccesso.css): il giro lo fa la scheda grafica, JavaScript scrive due numeri quando il mouse si muove.
  * Si ferma con la scheda del browser nascosta, con «riduci movimento», col risparmio dati e sui computer che non ce la fanno
  * (pochi processori, oppure meno di ~24 disegni al secondo misurati all'inizio): resta ferma e leggibile.
- * Le due orbite girano insieme, sfalsate di mezzo passo: così le schede non si coprono mai fra loro e non passano sul simbolo.
+ * Le due orbite girano insieme, sfalsate di mezzo passo: così le schede non si coprono mai fra loro e non passano sul logo.
+ * Il logo è quello ufficiale, intero: sta fuori dal piano che si inclina, così resta sempre dritto e nelle sue proporzioni.
  * È un ornamento: chi usa il lettore di schermo non la incontra.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -13,6 +14,7 @@ import {
   BookOpen, Building2, CalendarClock, CalendarDays, CalendarRange, Camera, ClipboardList, Clock, CreditCard, FileSignature, FileStack, FileText, HardHat,
   Landmark, LifeBuoy, Link2, NotebookPen, Palette, Ruler, Settings, ShieldCheck, Store, TrendingUp, Truck, Users, Wallet, Warehouse, type LucideIcon,
 } from "lucide-react";
+import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 import type { Porta } from "./porte";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./scenaAccesso.css";
@@ -32,7 +34,7 @@ const AREE: Record<Porta, readonly Area[]> = {
 };
 
 /** Quanto spazio occupa la scena a grandezza naturale: serve a farla stare in qualunque pannello. */
-const LARGA = 800, ALTA = 580;
+const LARGA = 890, ALTA = 640;
 
 function computerDebole(): boolean {
   const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -117,8 +119,8 @@ export default function ScenaAccesso({ porta }: { porta: Porta }) {
             </div>
           </div>
         ))}
-        <div className="scena-accesso__centro"><img src="/icons/icon-512.png" alt="" width={512} height={512} decoding="async" draggable={false} /></div>
       </div>
+      <div className="scena-accesso__centro"><img src={ediliziaLogo} alt="" width={720} height={174} decoding="async" draggable={false} /></div>
     </div>
   );
 }
