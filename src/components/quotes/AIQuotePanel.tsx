@@ -415,7 +415,7 @@ function AIQuotePanelSession({
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <CollapsibleTrigger asChild>
-        <button className="w-full flex items-center justify-between p-4 bg-gradient-to-r from-violet-50 to-blue-50 border border-violet-200 rounded-lg hover:bg-violet-50 transition-colors tap-compact max-sm:px-3 max-sm:py-2.5">
+        <button className="w-full flex items-center justify-between p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors tap-compact max-sm:px-3 max-sm:py-2.5">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-violet-600" />
             {/* Telefono: dice cosa fa (scrivi, detta o fotografa i lavori), senza «BETA». */}

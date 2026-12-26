@@ -5,8 +5,7 @@ import {
   economiaFasi,
   vendutoRiga,
   type AssegnazioneFase,
-  type RigaContrattoFase,
-} from "@/lib/orders/economiaFasi";
+  type RigaContrattoFase, margineDaMostrare } from "@/lib/orders/economiaFasi";
 
 /**
  * Economia delle lavorazioni (06/10/2026): per ogni fase venduto, costo
@@ -257,4 +256,17 @@ it("non certifica un budget misto con un materiale di consumo senza costo", () =
     assegnazioni: [],
   });
   expect(perFase.get("f1")).toMatchObject({ costoIncompleto: true, marginePrevistoPct: null });
+});
+
+describe("margine da mostrare per una fase", () => {
+  const fase = { costoPrevisto: 1000, costoConsuntivo: 600, marginePrevistoPct: 50, margineConsuntivoPct: 70 };
+  it("entro il previsto resta quello del preventivo; oltre, vale quello di oggi col previsto accanto", () => {
+    expect(margineDaMostrare(fase)).toEqual({ oggi: false, pct: 50, previsto: null });
+    expect(margineDaMostrare({ ...fase, costoConsuntivo: 2200, margineConsuntivoPct: -10 })).toEqual({ oggi: true, pct: -10, previsto: 50 });
+  });
+  it("senza un costo previsto o senza venduto non inventa un margine di oggi", () => {
+    expect(margineDaMostrare({ ...fase, costoPrevisto: 0, marginePrevistoPct: null })).toEqual({ oggi: false, pct: null, previsto: null });
+    expect(margineDaMostrare({ ...fase, costoConsuntivo: 2200, marginePrevistoPct: null, margineConsuntivoPct: null }).pct).toBeNull();
+    expect(margineDaMostrare(undefined).pct).toBeNull();
+  });
 });

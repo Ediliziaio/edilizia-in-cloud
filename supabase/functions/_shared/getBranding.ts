@@ -4,6 +4,8 @@
  * per ottenere il branding personalizzato della company.
  */
 
+import { dominioPronto } from "./dominioProprio.ts";
+
 const DEFAULT_LOGO_URL = "https://app.ediliziaincloud.com/edilizia-in-cloud-logo.webp";
 const DEFAULT_PLATFORM_NAME = "Edilizia in Cloud";
 const DEFAULT_PRIMARY_COLOR = "#F97415";
@@ -56,9 +58,9 @@ export async function getBrandingForCompany(
     documentFooterHtml: data?.document_footer_html || null,
     hidePoweredBy: data?.hide_platform_branding || false,
     poweredByText: data?.powered_by_text || `Powered by ${DEFAULT_PLATFORM_NAME}`,
-    siteUrl: data?.custom_domain
-      ? `https://${data.custom_domain}`
-      : DEFAULT_SITE_URL,
+    // Solo se verificato: prima bastava averlo scritto, e i link di firme ed
+    // email puntavano a un indirizzo che non si apriva ancora.
+    siteUrl: dominioPronto(data) ? `https://${dominioPronto(data)}` : DEFAULT_SITE_URL,
     pwaName: data?.pwa_name || DEFAULT_PLATFORM_NAME,
     pwaShortName: data?.pwa_short_name || null,
     pwaThemeColor: data?.pwa_theme_color || null,

@@ -1,33 +1,26 @@
 /* La fascia dei numeri (25/12/2026): un aspetto solo per «questi sono dati», in area azienda e superadmin.
-   Fondo azzurro sfumato e sfocato, separatori sottili, cifra più forte del nome. Filtri e tabelle restano bianchi.
+   Fondo azzurro pieno, uguale da un lato all'altro, separatori sottili, cifra blu più forte del nome.
+   Niente sfumature: c'erano, a Florin non piacevano (26/12/2026).
    - Una riga sola: nome sopra, cifra sotto. Le voci hanno la stessa larghezza, così non si spostano quando arrivano i
      dati. Se non ci stanno, `useRigaSola` (FasciaNumeri.tsx) alza `data-stretta` da 0 a 4; dopo, si scorre di lato.
    - Riquadro stretto (telefono, colonne laterali): griglia da tre o da due, senza mai una voce da sola in fondo. */
 .fascia-dati {
   --dati-tinta: var(--brand-navy-tinta, 213 60%);
-  --dati-filo: hsl(var(--dati-tinta) 80%);
+  --dati-filo: hsl(var(--dati-tinta) 82%);
   --dati-nome: hsl(215 25% 31%);
   --dati-cifra: rgb(var(--brand-navy, 27 63 107));
   --dati-fare: color-mix(in srgb, rgb(194 65 12) 90%, #000);
   --dati-urgente: #b42318;
-  --dati-sopra: rgb(255 255 255 / 0.6);
+  --dati-sopra: #fff;
   position: relative; isolation: isolate; container-type: inline-size; min-width: 0; width: 100%; overflow: hidden;
-  border: 1px solid hsl(var(--dati-tinta) 84%); border-radius: 0.75rem;
-  background: linear-gradient(100deg, hsl(var(--dati-tinta) 87%), hsl(var(--dati-tinta) 93%) 45%, hsl(var(--dati-tinta) 97%)); color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--dati-tinta) 86%); border-radius: 0.75rem;
+  background: hsl(var(--dati-tinta) 92.5%); color: hsl(var(--foreground));
 }
 .dark .fascia-dati {
   --dati-filo: rgb(255 255 255 / 0.17); --dati-nome: hsl(215 22% 78%); --dati-cifra: hsl(var(--dati-tinta) 90%);
   --dati-fare: rgb(253 186 116); --dati-urgente: #fca5a5; --dati-sopra: rgb(255 255 255 / 0.09);
-  border-color: hsl(var(--dati-tinta) 34%); background: linear-gradient(100deg, hsl(var(--dati-tinta) 24%), hsl(var(--dati-tinta) 15%));
+  border-color: hsl(var(--dati-tinta) 34%); background: hsl(var(--dati-tinta) 20%);
 }
-/* La luce sfocata: blu più pieno a sinistra, un chiarore al centro. Un velo arancio sul blu diventa grigio: provato e tolto. */
-.fascia-dati::before {
-  content: ""; position: absolute; z-index: -1; inset: -1.5rem; pointer-events: none; filter: blur(18px);
-  background:
-    radial-gradient(26rem 5rem at 0% 0%, hsl(var(--dati-tinta) 79%), transparent 72%),
-    radial-gradient(26rem 6rem at 70% 120%, #fff, transparent 75%);
-}
-.dark .fascia-dati::before { background: radial-gradient(26rem 5rem at 0% 0%, hsl(var(--dati-tinta) 34%), transparent 72%); }
 .fascia-dati-dentro { display: flex; min-height: 3.25rem; align-items: center; padding: 0.375rem 0.75rem; }
 .fascia-dati-titolo { display: flex; flex: none; align-items: center; gap: 0.5rem; margin-right: 0.875rem; color: hsl(var(--foreground)); font-size: 0.875rem; font-weight: 700; line-height: 1.25rem; white-space: nowrap; }
 .fascia-dati-segno { display: grid; flex: none; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: 0.5rem; background: var(--dati-sopra); color: rgb(var(--brand-orange-600, 234 88 12)); }
@@ -126,4 +119,3 @@
   .fascia-dati-prima { flex: 1 1 100%; margin: 0; padding: 0.125rem 0.375rem 0.375rem; }
   .fascia-dati-destra { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; margin: 0.25rem 0 0; padding: 0.25rem 0.375rem 0; border-top: 1px solid var(--dati-filo); }
 }
-@media (forced-colors: active) { .fascia-dati::before { content: none; } }

@@ -136,7 +136,7 @@ export function FacciateTemplateEditor({ moduleId, template, saved, save, onDirt
     update("pdf_blocchi", { ...form.pdf_blocchi, testata_recensioni: { ...(previous && typeof previous === "object" ? previous : {}), [key]: value } });
   };
   return <div data-fac-module-editor className="space-y-4">
-    <fieldset disabled={disabled || saving} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50/60 p-4">
+    <fieldset disabled={disabled || saving} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
       <div className="flex items-start gap-3"><div className="rounded-xl bg-orange-500 p-2.5 text-white"><Wand2 className="h-5 w-5" aria-hidden="true" /></div><div><h3 className="text-sm font-semibold">{t("Testi pronti per questo intervento")}</h3><p className="mt-1 text-xs text-muted-foreground">{t("Scegli una variante per {valore}. Le foto e gli altri contenuti restano invariati.", { valore: String(FAC_MODULE_TITLES[moduleId] ?? "") })}</p></div></div>
       <InterventionTextPicker title={FAC_MODULE_TITLES[moduleId]} choices={facCopyChoices(moduleId, defaults)} onApply={values => { if (!disabled && !saveInFlight.current) patch(values); }} />
     </fieldset>

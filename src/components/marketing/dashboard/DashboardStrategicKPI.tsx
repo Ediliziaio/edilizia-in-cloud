@@ -77,7 +77,7 @@ export const DashboardStrategicKPI = memo(function DashboardStrategicKPI({ kpi, 
             <Tooltip key={c.key}>
               <TooltipTrigger asChild>
                 {/* Telefono: nome, cifra e variazione; via icona e barra dell'obiettivo. */}
-                <Card className={cn("cursor-default overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-card to-muted/40 p-3 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md max-sm:rounded-xl max-sm:px-3 max-sm:py-2", c.borderClass)}>
+                <Card className={cn("cursor-default overflow-hidden rounded-2xl border border-border bg-card p-3 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md max-sm:rounded-xl max-sm:px-3 max-sm:py-2", c.borderClass)}>
                   <div className="mb-2 flex items-start justify-between gap-2 max-sm:mb-0.5">
                     <span className="truncate text-[10px] font-bold uppercase tracking-wider sm:tracking-[0.16em] text-muted-foreground">{t(c.label)}</span>
                     <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-card shadow-sm ring-1 ring-border max-sm:hidden">

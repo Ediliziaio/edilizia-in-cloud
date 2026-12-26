@@ -89,7 +89,7 @@ export function MergeTagInserter({ targetRef, onInsert, currentValue, trigger }:
         className="w-[340px] p-0 border-orange-100 shadow-2xl rounded-xl overflow-hidden flex flex-col"
         style={{ maxHeight: "min(70vh, 480px)" }}
       >
-        <div className="px-3 py-2.5 border-b bg-gradient-to-br from-orange-50 to-amber-50 shrink-0">
+        <div className="px-3 py-2.5 border-b bg-orange-50 shrink-0">
           <div className="flex items-center gap-1.5 mb-1.5">
             <Tag className="h-3.5 w-3.5 text-orange-600" />
             <p className="text-xs font-semibold text-slate-800">{tr("Inserisci campo dinamico")}</p>

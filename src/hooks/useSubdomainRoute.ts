@@ -13,6 +13,7 @@
  *   <anything else>  → treated like "app" (white-label or unknown)
  */
 
+import { eDominioProprio } from "@/lib/marchio/indirizzi";
 import { isMobileAppRuntime } from "@/lib/mobile/platform";
 
 export type AppSubdomain = "www" | "app" | "admin" | "clienti" | "lavori" | "commercialista" | "referral" | "produttore" | "other";
@@ -101,6 +102,12 @@ export function getCurrentSubdomain(): string {
   // Protected app routes remain available by explicit path (for example /azienda).
   if (hostname === "localhost" || hostname === "127.0.0.1") {
     return "www";
+  }
+
+  // Il dominio proprio di un'azienda è sempre la sua app: né la nostra home
+  // (azienda.it) né un'area nostra (lavori.azienda.it).
+  if (eDominioProprio(hostname)) {
+    return "other";
   }
 
   // Extract the first segment: "admin.ediliziaincloud.com" → "admin"

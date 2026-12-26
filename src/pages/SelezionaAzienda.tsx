@@ -98,7 +98,7 @@ export default function SelezionaAzienda() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-gradient-to-b from-primary/5 via-background to-background">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-primary/5">
       <div className="w-full max-w-3xl">
         {/* Brand */}
         <div className="flex items-center justify-center mb-8">

@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DialogAssegna, type Opzione } from "@/components/orders/AssegnazioniFasi";
 import { RiordinaLavorazioni } from "./RiordinaLavorazioni";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StrisciaRiepilogo } from "./telefono/StrisciaRiepilogo";
 import { SchedaVoce, DatiLavorazione } from "@/components/orders/SchedaVoce";
 import type { DatiVoce } from "@/hooks/useSottofasi";
 import type { DatiChiSottofasi } from "@/hooks/useChiSottofasi";
@@ -30,7 +31,7 @@ import { andamentoLavori, type Andamento } from "@/lib/orders/andamentoLavori";
 import type { ScelteAssegnazione } from "@/hooks/useAssegnaAlleFasi";
 import { formatCurrency } from "@/lib/formatters";
 import {
-  contaFiltri, dateInFila, margineFase, dateSpostate, dateValide, FILTRI_DISTINTA, filtraDistinta, ordineSpostando, pianoInBlocco, righeDistinta, statoVoce,
+  contaFiltri, dateInFila, margineFase, dateSpostate, dateValide, FILTRI_DISTINTA, filtraDistinta, faseDiOggi, ordineSpostando, pianoInBlocco, righeDistinta, statoVoce,
   type EconomiaDistinta, type FaseDistinta, type FiltroDistinta, type RigaDistinta, type VoceDistinta,
 } from "@/lib/orders/distintaLavorazioni";
 import { conAliquota, saldoIva, type IvaCommessa } from "@/lib/orders/ivaCommessa";
@@ -251,7 +252,8 @@ type Elemento =
   | { tipo: "fase"; key: string; fase: FaseTabella; righe: RigaDistinta[] }
   | { tipo: "riga"; key: string; riga: RigaDistinta }
   | { tipo: "nuova"; key: string; faseId: string }
-  | { tipo: "aggiungi"; key: string; faseId: string };
+  | { tipo: "aggiungi"; key: string; faseId: string }
+  | { tipo: "finite"; key: string; quante: number };
 
 export function DistintaLavorazioni({
   orderId, fasi, sottofasiDi, voci, economiaDi, consuntivoSenzaFase = 0, onCostiSenzaFase, apriSottofase, onSottofaseAperta, chiSottofasi, onAggiungiChi, onTogliChi, iva, chiDi, squadre, persone, ditte, puoSquadre, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi,
@@ -286,7 +288,16 @@ export function DistintaLavorazioni({
   const [testo, setTesto] = useState("");
   const [conIva, setConIva] = useState(false);
   const [aperta, setAperta] = useState<string | null>(null);
-  const [aperte, setAperte] = useState<ReadonlySet<string>>(() => new Set(fasi.filter((f) => f.status === "in_corso").slice(0, 3).map((f) => f.id)));
+  const [aperte, setAperte] = useState<ReadonlySet<string>>(() => {
+    // Sul telefono si apre solo la fase di oggi: tre fasi aperte erano tre schermate prima di vedere le altre.
+    if (telefono) { const id = faseDiOggi(fasi, oggi); return new Set(id ? [id] : []); }
+    return new Set(fasi.filter((f) => f.status === "in_corso").slice(0, 3).map((f) => f.id));
+  });
+  // Solo sul telefono: le caselle compaiono quando servono, le fasi finite e gli importi si aprono con un tocco.
+  const [scegliendo, setScegliendo] = useState(false);
+  const [riordina, setRiordina] = useState(false);
+  const [finiteAperte, setFiniteAperte] = useState(false);
+  const [numeriAperti, setNumeriAperti] = useState(false);
   const [scelteRighe, setScelteRighe] = useState<ReadonlySet<string>>(new Set());
   const [scelteFasi, setScelteFasi] = useState<ReadonlySet<string>>(new Set());
   const [inModifica, setInModifica] = useState<{ id: string; testo: string } | null>(null);
@@ -355,9 +366,23 @@ export function DistintaLavorazioni({
   const margine = venduto > 0 && economia.previsto > 0 && !economia.senzaCosto ? Math.round(((venduto - economia.previsto) / venduto) * 100) : null;
   const importo = (n: number | null | undefined) => (n ? formatCurrency(conIva ? conAliquota(n, aliquota).totale : n) : "—");
 
+  /** Sul telefono i tre numeri che si guardano ogni giorno; il resto si apre. */
+  const striscia = [
+    ...(vedeVenduto ? [{ id: "imponibile", nome: tr("Imponibile"), valore: formatCurrency(venduto) }] : []),
+    ...(vedeCosti ? [
+      { id: "previsto", nome: tr("Previsto"), valore: economia.previsto > 0 ? formatCurrency(economia.previsto) : "—" },
+      { id: "consuntivo", nome: tr("Consuntivo"), valore: formatCurrency(economia.consuntivo) },
+    ] : []),
+  ];
+
   const elementi = useMemo(() => {
     const lista: Elemento[] = [];
-    for (const f of fasi) {
+    const finita = (f: FaseTabella) => f.status === "completata" || Number(f.percentuale) >= 100;
+    // Sul telefono le fasi finite vanno in fondo, sotto una riga sola: in cima c'è quello che resta da fare.
+    const raccolte = telefono && !faseId && !filtrando && fasi.some((f) => !finita(f)) ? fasi.filter(finita) : [];
+    const ordinate: ReadonlyArray<FaseTabella | null> = raccolte.length > 0 ? [...fasi.filter((f) => !finita(f)), null, ...(finiteAperte ? raccolte : [])] : fasi;
+    for (const f of ordinate) {
+      if (!f) { lista.push({ tipo: "finite", key: "finite", quante: raccolte.length }); continue; }
       if (faseId && f.id !== faseId) continue;
       const dellaFase = righe.filter((r) => r.faseId === f.id);
       if (!faseId && filtrando && dellaFase.length === 0) continue;
@@ -365,11 +390,11 @@ export function DistintaLavorazioni({
       if (faseId || filtrando || aperte.has(f.id)) {
         for (const r of dellaFase) lista.push({ tipo: "riga", key: r.key, riga: r });
         if (nuovaIn === f.id) lista.push({ tipo: "nuova", key: `n:${f.id}`, faseId: f.id });
-        else if (puoModificare && !filtrando) lista.push({ tipo: "aggiungi", key: `a:${f.id}`, faseId: f.id });
+        else if ((puoModificare || telefono) && !filtrando) lista.push({ tipo: "aggiungi", key: `a:${f.id}`, faseId: f.id });
       }
     }
     return lista;
-  }, [fasi, faseId, righe, filtrando, aperte, nuovaIn, puoModificare]);
+  }, [fasi, faseId, righe, filtrando, aperte, nuovaIn, puoModificare, telefono, finiteAperte]);
 
   // Il popup segue l'elenco visibile: con la voce aperta si passa a quella prima o dopo.
   const righeInElenco = useMemo(() => elementi.flatMap((e) => (e.tipo === "riga" ? [e.riga] : [])), [elementi]);
@@ -429,6 +454,7 @@ export function DistintaLavorazioni({
   const righeScelte = useMemo(() => tutte.filter((r) => scelteRighe.has(r.key)), [tutte, scelteRighe]);
   const conSottofase = righeScelte.filter((r) => r.sottofaseId);
   const inSelezione = scelteRighe.size + scelteFasi.size > 0;
+  const conCaselle = !telefono || scegliendo || inSelezione;
   const fineAzioneDate = () => { azzeraScelte(); setBloccoInizio(""); setBloccoFine(""); setBloccoGiorni(""); };
 
   // Dopo un'azione su tante righe, qualche secondo per tornare indietro.
@@ -556,29 +582,37 @@ export function DistintaLavorazioni({
     return (
       <>
         <div className="distinta-casella flex items-center">
-          {puoModificare && <Checkbox checked={scelteFasi.has(f.id)} onCheckedChange={() => inverti(setScelteFasi, f.id)} aria-label={tr("Seleziona {nome}", { nome: f.name })} />}
+          {puoModificare && conCaselle && <Checkbox checked={scelteFasi.has(f.id)} onCheckedChange={() => inverti(setScelteFasi, f.id)} aria-label={tr("Seleziona {nome}", { nome: f.name })} />}
         </div>
         <div className="distinta-voce min-w-0">
           <div className="flex w-full min-w-0 items-center gap-1">
-            {!faseId && (
+            {!faseId && !telefono && (
               <button type="button" onClick={() => apriChiudi(f.id)} aria-expanded={aperta} aria-label={aperta ? tr("Chiudi le voci di {nome}", { nome: f.name }) : tr("Apri le voci di {nome}", { nome: f.name })} className="tap-compact grid size-5 shrink-0 place-items-center rounded hover:bg-muted-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {aperta ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
               </button>
             )}
-            <button type="button" onClick={() => onApriScheda(f.id)} aria-label={tr("Scheda di {nome}", { nome: f.name })} title={f.name} className="tap-compact min-w-0 rounded text-left text-[13px] font-semibold leading-tight max-md:line-clamp-2 max-md:text-sm md:truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{f.name}</button>
+            {telefono ? (
+              // Il nome apre e chiude: sul telefono è il bersaglio grande. La scheda della fase sta in fondo alle sue voci.
+              <button type="button" onClick={() => apriChiudi(f.id)} aria-expanded={aperta} disabled={!!faseId || filtrando}
+                aria-label={aperta ? tr("Chiudi le voci di {nome}", { nome: f.name }) : tr("Apri le voci di {nome}", { nome: f.name })}
+                className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded text-left text-sm font-semibold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {aperta ? <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                <span className="line-clamp-2 min-w-0">{f.name}</span>
+              </button>
+            ) : <button type="button" onClick={() => onApriScheda(f.id)} aria-label={tr("Scheda di {nome}", { nome: f.name })} title={f.name} className="tap-compact min-w-0 rounded text-left text-[13px] font-semibold leading-tight max-md:line-clamp-2 max-md:text-sm md:truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{f.name}</button>}
             {!telefono && risorse}
           </div>
-          {telefono && <div className="flex items-center gap-x-2 overflow-hidden [&_*]:text-xs">
-            {chiLaFa}
+          {telefono && <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-[1.375rem] [&_*]:text-xs">
+            {aperta || nomi.length === 0 ? chiLaFa : <span className="min-w-0 truncate text-muted-foreground">{nomi[0]}{nomi.length > 1 && ` +${nomi.length - 1}`}</span>}
             {/* Da telefono la colonna «Al» non c'è: senza questo una fase scaduta non si distingueva dalle altre (collaudo 23/11/2026). */}
             {ritardo && <span title={tr("Doveva finire il {data}", { data: dataBreve(f.end_date!) })} className="shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700">{tr("In ritardo {data}", { data: dataBreve(f.end_date!) })}</span>}
-            {risorse}
-            {vedeCosti && !!e?.costoConsuntivo && <span className={cn("shrink-0 text-[11px] tabular-nums text-muted-foreground", e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto && "font-medium text-rose-700")}>{tr("Consuntivo {importo}", { importo: formatCurrency(e.costoConsuntivo) })}</span>}
+            {aperta && risorse}
+            {vedeCosti && !!e?.costoConsuntivo && (aperta || (e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto)) && <span className={cn("shrink-0 text-[11px] tabular-nums text-muted-foreground", e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto && "font-medium text-rose-700")}>{aperta ? tr("Consuntivo {importo}", { importo: formatCurrency(e.costoConsuntivo) }) : tr("costo oltre il previsto")}</span>}
           </div>}
         </div>
         {!telefono && <div className="flex min-w-0 items-center">{chiLaFa}</div>}
         <div className="whitespace-nowrap text-right text-[11px] tabular-nums text-muted-foreground max-md:hidden">{tr("{n} voci", { n: dellaFase.length })}</div>
-        <div className="flex items-center gap-1.5 max-md:col-start-3 max-md:row-start-1 max-md:justify-end" title={(sottofasiDi.get(f.id)?.length ?? 0) > 0 ? tr("Avanzamento {percentuale}%: dalle sottofasi, pesate sull'importo", { percentuale: pct }) : tr("Avanzamento {percentuale}%: scritto a mano o dai rapportini (la fase non ha sottofasi)", { percentuale: pct })}>
+        <div className={cn("flex items-center gap-1.5 max-md:col-start-3 max-md:row-start-1 max-md:justify-end", telefono && !aperta && "col-span-2")} title={(sottofasiDi.get(f.id)?.length ?? 0) > 0 ? tr("Avanzamento {percentuale}%: dalle sottofasi, pesate sull'importo", { percentuale: pct }) : tr("Avanzamento {percentuale}%: scritto a mano o dai rapportini (la fase non ha sottofasi)", { percentuale: pct })}>
           <span className="h-1.5 w-9 overflow-hidden rounded-full bg-muted-foreground/20 max-md:hidden"><span className={cn("block h-full", finita ? "bg-emerald-600" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
           <span className="text-[11px] font-medium tabular-nums max-md:text-xs">{pct}%</span>
         </div>
@@ -600,7 +634,7 @@ export function DistintaLavorazioni({
           );
         })}
         <div className="flex items-center justify-end max-md:col-start-4 max-md:row-start-1">
-          {puoModificare && (
+          {puoModificare && (!telefono || aperta) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className="tap-compact h-5 w-5 text-muted-foreground max-md:h-8 max-md:w-8" aria-label={tr("Altro per {nome}", { nome: f.name })}><MoreHorizontal className="h-3.5 w-3.5" /></Button>
@@ -633,15 +667,15 @@ export function DistintaLavorazioni({
     return (
       <>
         <div className="distinta-casella flex items-center">
-          {puoModificare && <Checkbox checked={scelteRighe.has(r.key)} onCheckedChange={() => inverti(setScelteRighe, r.key)} aria-label={tr("Seleziona {nome}", { nome: r.descrizione })} />}
+          {puoModificare && conCaselle && <Checkbox checked={scelteRighe.has(r.key)} onCheckedChange={() => inverti(setScelteRighe, r.key)} aria-label={tr("Seleziona {nome}", { nome: r.descrizione })} />}
         </div>
-        <div className="distinta-voce flex min-w-0 items-center gap-1.5 max-md:pl-3">
+        <div className="distinta-voce flex min-w-0 items-center gap-1.5 max-md:pl-1">
           {!telefono && <span aria-hidden="true" className="w-5 shrink-0" />}
           {r.sottofaseId ? (
-            <button type="button" role="checkbox" aria-checked={r.fatta} disabled={!puoModificare} onClick={() => onSegna(r.sottofaseId!, !r.fatta)} aria-label={`${r.descrizione}: ${r.fatta ? tr("fatta") : tr("da fare")}`} className="tap-compact shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
+            <button type="button" role="checkbox" aria-checked={r.fatta} disabled={!puoModificare} onClick={() => onSegna(r.sottofaseId!, !r.fatta)} aria-label={`${r.descrizione}: ${r.fatta ? tr("fatta") : tr("da fare")}`} className="tap-compact shrink-0 rounded-full max-md:-my-1 max-md:grid max-md:size-10 max-md:place-items-center max-md:[&>svg]:size-[1.375rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
               {r.fatta ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Circle className="h-3.5 w-3.5 text-muted-foreground/50 hover:text-foreground" aria-hidden="true" />}
             </button>
-          ) : <span title={tr("Non ha ancora una sottofase")} className="h-3.5 w-3.5 shrink-0" />}
+          ) : <span title={tr("Non ha ancora una sottofase")} className="h-3.5 w-3.5 shrink-0 max-md:w-10" />}
           {inModifica && inModifica.id === r.sottofaseId ? (
             <Input
               autoFocus value={inModifica.testo} maxLength={160} aria-label={tr("Nuovo nome di {nome}", { nome: r.descrizione })}
@@ -652,9 +686,9 @@ export function DistintaLavorazioni({
             />
           ) : (
             <button type="button" onClick={() => apriVoce(r.key)} title={r.descrizione}
-              className={cn("tap-compact min-w-0 flex-1 rounded text-left text-xs leading-snug max-md:line-clamp-2 max-md:text-[13px] md:truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", r.fatta && "text-muted-foreground")}>
+              className={cn("tap-compact min-w-0 flex-1 rounded text-left text-xs leading-snug max-md:min-h-10 max-md:text-[13px] md:truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", r.fatta && "text-muted-foreground")}>
               {r.descrizione}
-              {r.codice && <span className="ml-1 font-mono text-[10px] text-muted-foreground">{r.codice}</span>}
+              {!telefono && r.codice && <span className="ml-1 font-mono text-[10px] text-muted-foreground">{r.codice}</span>}
               {telefono && chi && <span className="block truncate text-[11px] text-sky-800 dark:text-sky-300">{chi}</span>}
               {/* Solo con date proprie: senza sottofase la voce eredita quelle della fase, già segnalate sopra. */}
               {telefono && ritardo && r.sottofaseId && <span className="block text-[11px] font-medium text-rose-700">{tr("In ritardo {data}", { data: dataBreve(r.fine!) })}</span>}
@@ -662,8 +696,8 @@ export function DistintaLavorazioni({
           )}
         </div>
         {!telefono && <div className="min-w-0 truncate text-xs text-muted-foreground" title={chi || undefined}>{chi}</div>}
-        <div className="min-w-0 text-right text-xs tabular-nums max-md:[overflow-wrap:anywhere] md:truncate max-md:text-[13px] max-md:col-start-3 max-md:row-start-1 max-md:max-w-20" title={q || undefined}>
-          {puoModificare && onSalvaVoce ? (
+        <div className="min-w-0 text-right text-xs tabular-nums max-md:[overflow-wrap:anywhere] md:truncate max-md:text-[13px] max-md:col-span-2 max-md:col-start-3 max-md:row-start-1 max-md:max-w-24" title={q || undefined}>
+          {puoModificare && onSalvaVoce && !telefono ? (
             <button type="button" className="max-w-full text-primary underline decoration-dotted underline-offset-4 max-md:min-h-7 md:truncate hover:decoration-solid"
               aria-label={tr("Modifica quantità di {nome}", { nome: r.descrizione })} onClick={() => setModifica(r.key)}>
               {q || tr("+ Qtà")}
@@ -681,7 +715,8 @@ export function DistintaLavorazioni({
           </div>
         ))}
         <div className="flex items-center justify-end max-md:col-start-4 max-md:row-start-1">
-          {puoModificare && r.sottofaseId && !inModifica && (
+          {/* Sul telefono rinomina, ordine ed elimina stanno nella voce, che si apre toccandone il nome. */}
+          {puoModificare && r.sottofaseId && !inModifica && !telefono && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className="tap-compact h-5 w-5 text-muted-foreground max-md:h-8 max-md:w-8" aria-label={tr("Altro per {nome}", { nome: r.descrizione })}><MoreHorizontal className="h-3.5 w-3.5" /></Button>
@@ -700,10 +735,29 @@ export function DistintaLavorazioni({
     );
   };
 
-  const griglia = cn("group grid grid-cols-[1.25rem_minmax(0,1fr)_auto_1.75rem] items-center gap-x-2 border-b px-2.5 md:gap-x-3", COLONNE);
+  const griglia = cn("group grid items-center gap-x-2 border-b px-2.5 md:gap-x-3",
+    conCaselle ? "grid-cols-[1.25rem_minmax(0,1fr)_auto_1.75rem]" : "grid-cols-[0_minmax(0,1fr)_auto_1.75rem] pl-0.5", COLONNE);
   const mostra = (e: Elemento) => {
     if (e.tipo === "fase") return <div className={cn(griglia, "distinta-fase min-h-11 py-1.5 md:min-h-10 md:py-1")}>{rigaFase(e.fase, e.righe)}</div>;
     if (e.tipo === "riga") return <div className={cn(griglia, "distinta-riga min-h-9 py-1")}>{rigaVoce(e.riga)}</div>;
+    if (e.tipo === "finite") {
+      return (
+        <button type="button" aria-expanded={finiteAperte} onClick={() => setFiniteAperte((v) => !v)}
+          className="flex min-h-11 w-full items-center gap-2 border-b px-2.5 text-left text-[13px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{tr(e.quante === 1 ? "{n} fase completata" : "{n} fasi completate", { n: e.quante })}</span>
+          <ChevronDown className={cn("size-4 shrink-0 transition-transform", finiteAperte && "rotate-180")} aria-hidden="true" />
+        </button>
+      );
+    }
+    if (e.tipo === "aggiungi" && telefono) {
+      return (
+        <div className="flex gap-2 border-b px-2.5 py-2 [&>button]:h-10 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-2 [&>button]:text-[13px]">
+          {puoModificare && <Button type="button" variant="outline" onClick={() => setNuovaIn(e.faseId)}><Plus className="size-4" aria-hidden="true" />{tr("Aggiungi sottofase")}</Button>}
+          <Button type="button" variant="outline" onClick={() => onApriScheda(e.faseId)}>{tr("Apri la scheda")}</Button>
+        </div>
+      );
+    }
     if (e.tipo === "aggiungi") {
       return (
         <div className="border-b py-0.5 pl-9 pr-2 md:sticky md:left-0 md:w-fit md:border-b-0 md:pl-[3.625rem]">
@@ -781,7 +835,11 @@ export function DistintaLavorazioni({
       </Dialog>}
       {!soloOrganizza && <>
       {/* Una striscia sola (23/12/2026): prima l'avanzamento aveva un riquadro suo dentro il riquadro, alto il doppio. */}
-      <FasciaNumeri prima={andamento ? <div className="min-w-[13rem] lg:w-[19rem]"><BarraAndamento a={andamento} sintesi /></div> : undefined}>
+      {telefono && striscia.length > 0 && <>
+        {!numeriAperti && andamento && <div className="rounded-xl border bg-card px-3 py-2"><BarraAndamento a={andamento} sintesi /></div>}
+        <StrisciaRiepilogo voci={striscia} aperto={numeriAperti} onCambia={() => setNumeriAperti((v) => !v)} />
+      </>}
+      {(!telefono || numeriAperti || striscia.length === 0) && <FasciaNumeri prima={andamento ? <div className="min-w-[13rem] lg:w-[19rem]"><BarraAndamento a={andamento} sintesi /></div> : undefined}>
         {vedeVenduto && <Stat etichetta={tr("Imponibile")} nota={daRipartire > 0.5 && vendutoFasi > 0 ? tr("{importo} da ripartire", { importo: formatCurrency(daRipartire) }) : undefined}>{formatCurrency(venduto)}</Stat>}
         {vedeVenduto && iva && <Stat etichetta={tr("Con IVA {aliquota}%", { aliquota: aliquota.toLocaleString(intlCampo()) })}>{formatCurrency(conIvaTot.totale)}</Stat>}
         {vedeCosti && <Stat etichetta={tr("Previsto")} nota={economia.senzaCosto ? tr(economia.senzaCosto === 1 ? "{n} voce senza costo" : "{n} voci senza costo", { n: economia.senzaCosto }) : undefined}>{economia.previsto > 0 ? formatCurrency(economia.previsto) : "—"}</Stat>}
@@ -793,7 +851,7 @@ export function DistintaLavorazioni({
           <Dato className="max-md:hidden" nome={daVersare.verso === "credito" ? tr("IVA a credito") : tr("IVA da versare")} valore={daVersare.verso === "pari" ? "—" : formatCurrency(daVersare.importo)}
             spiega={`${tr("Vendite {importo}", { importo: formatCurrency(Math.max(iva.debito_previsto, iva.debito_fatturato)) })} · ${tr("credito acquisti {importo}", { importo: formatCurrency(iva.credito_fatture + iva.credito_previsto_costi + iva.credito_previsto_ditte) })}${iva.reverse_charge_imponibile > 0 ? ` · ${tr("reverse charge {importo}", { importo: formatCurrency(iva.reverse_charge_imponibile) })}` : ""}`} />
         )}
-      </FasciaNumeri>
+      </FasciaNumeri>}
 
       <div className={cn("min-w-0", conColonna && "grid grid-cols-[15rem_minmax(0,1fr)] gap-3", conColonna && fasi.length > 20 && "min-h-[75vh]")}>
       {conColonna && <ColonnaFasi scelta={faseId} onScegli={scegliFase}
@@ -804,7 +862,10 @@ export function DistintaLavorazioni({
       <div className="min-w-0 self-start overflow-hidden rounded-xl border bg-card">
       {/* Una riga di comandi e una di filtri (24/12/2026). Dove la colonna delle fasi non ci sta, c'è la tendina. */}
       <div className="flex flex-wrap items-center gap-2 border-b p-2.5">
-        {telefono && caselleTutto && <label className="flex items-center gap-2 text-xs">{caselleTutto}<span aria-hidden="true">{etichettaTutto}</span></label>}
+        {telefono && conCaselle && <div className="flex w-full items-center justify-between gap-2">
+          {caselleTutto ? <label className="flex min-h-9 items-center gap-2 text-xs">{caselleTutto}<span aria-hidden="true">{etichettaTutto}</span></label> : <span />}
+          <Button type="button" size="sm" variant="ghost" className="h-9" onClick={() => { setScegliendo(false); azzeraScelte(); }}>{tr("Fine")}</Button>
+        </div>}
         <CercaSezione valore={testo} onCambia={setTesto} etichetta={tr("Cerca nella distinta")} suggerimento={tr("Cerca voce o codice…")} svuota={tr("Cancella ricerca")} />
         {/* Da telefono niente tendina: le fasi sono già l'elenco qui sotto e si aprono con un tocco. */}
         {!telefono && !conColonna && fasi.length > 1 && <OfficeSelect label={tr("Fase da vedere")} value={faseId ?? TUTTE_LE_FASI} className="h-8 w-48 shrink-0 text-xs xl:w-60"
@@ -817,8 +878,15 @@ export function DistintaLavorazioni({
             {rapido ? tr("Fine aggiornamento") : tr("Aggiorna avanzamento")}
           </Button>
         )}
+        {puoModificare && telefono && <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-9 shrink-0" aria-label={tr("Altri strumenti")}><MoreHorizontal className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setScegliendo(true)}><ListChecks className="mr-2 size-4" aria-hidden="true" />{tr("Seleziona")}</DropdownMenuItem>
+            {onRiordinaFasi && <DropdownMenuItem onSelect={() => setRiordina(true)}><ArrowUp className="mr-2 size-4" aria-hidden="true" />{tr("Riordina")}</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>}
         {puoModificare && onRiordinaFasi && <RiordinaLavorazioni fasi={fasi} sottofasi={sottofasiDi}
-          salvaFasi={onRiordinaFasi} salvaVoci={onRiordina} occupato={riordinoInCorso} />}
+          salvaFasi={onRiordinaFasi} salvaVoci={onRiordina} occupato={riordinoInCorso} {...(telefono ? { aperto: riordina, onAperto: setRiordina } : {})} />}
         {formaSoldi.length > 0 && <div className="max-md:hidden"><SceltaColonne colonne={sceltaSoldi} compatto /></div>}
         {/* Con il solo «Tutte» non c'è niente da scegliere: niente riga di filtri (a lavori finiti
             restava un bottone «Tutte» da solo). */}

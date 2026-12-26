@@ -329,7 +329,7 @@ function AssistenteCampoOperaio() {
   }
 
   return (
-    <Card className="overflow-hidden border-blue-100 bg-gradient-to-br from-blue-50 via-background to-emerald-50/70">
+    <Card className="overflow-hidden border-blue-100 bg-blue-50">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

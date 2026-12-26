@@ -3003,7 +3003,13 @@ function isPrivateSubdomain(hostname) {
   const host = hostname.toLowerCase();
   const sub = host.split(".")[0];
   if (PRIVATE_SUBDOMAINS.includes(sub)) return true;
-  return sub !== "www" && PLATFORM_ROOTS.some((root) => host.endsWith(`.${root}`));
+  if (PLATFORM_ROOTS.some((root) => host === root || host.endsWith(`.${root}`))) {
+    return sub !== "www" && !PLATFORM_ROOTS.includes(host);
+  }
+  // Fuori dai nostri nomi c'è solo il dominio proprio di un'azienda
+  // (gestionale.azienda.it): è l'app, mai il nostro sito pubblico. Restano com'erano
+  // le anteprime su *.pages.dev e la macchina locale.
+  return !/(^|\.)pages\.dev$|^localhost$|^[\d.]+$|^\[/.test(host);
 }
 
 function isPublicNoindexPath(pathname) {

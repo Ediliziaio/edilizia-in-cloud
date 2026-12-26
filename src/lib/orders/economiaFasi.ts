@@ -524,3 +524,14 @@ export function economiaFasi(input: {
     fasiSenzaVenduto,
   };
 }
+
+/**
+ * Il margine da mostrare per una fase. Finché la spesa sta nel previsto è quello del preventivo; quando lo supera,
+ * quel numero non è più vero: si mostra quello di oggi e il previsto resta accanto.
+ */
+export function margineDaMostrare(e: Pick<EconomiaFase, "costoPrevisto" | "costoConsuntivo" | "marginePrevistoPct" | "margineConsuntivoPct"> | undefined) {
+  const sforato = !!e && e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto;
+  return sforato && e.margineConsuntivoPct != null
+    ? { oggi: true, pct: e.margineConsuntivoPct, previsto: e.marginePrevistoPct }
+    : { oggi: false, pct: e?.marginePrevistoPct ?? null, previsto: null };
+}
