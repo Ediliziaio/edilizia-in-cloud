@@ -50,6 +50,28 @@ export async function verifyInheritedTrigger(db) {
         await db.query("RESET ROLE");
       }
     };
+    // Actions ship dormant: a restriction cannot be saved before activation.
+    await db.query("SAVEPOINT dormant");
+    await assert.rejects(
+      db.query(
+        "SELECT public.authorization_save_user($1,$2,(SELECT action_permissions_revision FROM staff_permissions WHERE user_id=$2 AND company_id=$1),'{}'::jsonb,$3::jsonb) FROM set_config('request.jwt.claim.sub',$4,true)",
+        [
+          company,
+          actor,
+          JSON.stringify({
+            "trasversale.1.1": { decision: "deny", scope: "company" },
+          }),
+          admin,
+        ],
+      ),
+      /non sono ancora disponibili/,
+    );
+    await db.query("ROLLBACK TO SAVEPOINT dormant");
+    checks++;
+    // Activated only inside this rolled-back transaction.
+    await db.query(
+      "UPDATE private.authorization_actions SET binding_ready=true WHERE action_id='trasversale.1.1'",
+    );
     await save(
       {},
       { "trasversale.1.1": { decision: "deny", scope: "company" } },

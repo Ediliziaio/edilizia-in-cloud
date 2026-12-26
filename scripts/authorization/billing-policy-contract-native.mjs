@@ -22,18 +22,20 @@ try{
  CREATE FUNCTION public.authorization_billing_other_read(uuid,text,uuid,uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
  CREATE FUNCTION public.commercial_ancestor_access(uuid,jsonb,text)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT public.commercial_ancestor_access($1,$2)$$;
  CREATE FUNCTION public.authorization_billing_invoice_source(uuid,uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;`);
- const context=readFileSync(join(root,'supabase/migrations/20300131012900_action_permissions_billing_context.sql'),'utf8');
- await a.exec(context.slice(context.indexOf('CREATE POLICY authorization_billing_imported_read'),context.indexOf('-- Nullable overlay')));
- const source=readFileSync(join(root,'supabase/migrations/20300131013800_action_permissions_billing_artifact_and_service_reads.sql'),'utf8');
- await a.exec(source.slice(source.indexOf('ALTER POLICY authorization_billing_imported_positive_read'),source.indexOf('CREATE POLICY authorization_billing_imported_line_read')));
  if(process.argv[2]==='metadata'){
   console.log(JSON.stringify((await a.query("SELECT polname,pg_get_expr(polqual,polrelid)qual FROM pg_policy WHERE polrelid='public.invoices'::regclass AND polname LIKE 'authorization_billing_%'ORDER BY polname")).rows,null,2));
  }else{
   const migration=readFileSync(join(root,'supabase/migrations/20300131020800_action_permissions_scadenze_policy_contract.sql'),'utf8');
-  await assert.rejects(()=>a.query('SELECT private.scadenze_saldi_policy_contract()'),/EIC_SCADENZE_FINITE_POLICY count/);passed++;
+  // The migration itself creates both overlays, in the same transaction that
+  // extends the contract: before it the native contract holds with none of them.
+  const overlays=async()=>(await a.query("SELECT count(*)::int n FROM pg_policy WHERE polrelid='public.invoices'::regclass AND polname IN('authorization_billing_imported_read','authorization_billing_imported_positive_read')")).rows[0].n;
+  assert.equal(await overlays(),0);await a.query('SELECT private.scadenze_saldi_policy_contract()');passed++;
+  // One overlay without the extended contract must still be refused.
+  await a.exec('BEGIN');try{await a.exec('CREATE POLICY authorization_billing_imported_read ON public.invoices AS RESTRICTIVE FOR SELECT TO authenticated USING(true)');
+   await assert.rejects(()=>a.query('SELECT private.scadenze_saldi_policy_contract()'),/EIC_SCADENZE_FINITE_POLICY count/);}finally{await a.exec('ROLLBACK');}passed++;
   const originalDefinition=(await a.query("SELECT pg_get_functiondef('private.scadenze_saldi_policy_contract()'::regprocedure)definition")).rows[0].definition;
   const meta=()=>a.query("SELECT proowner,proacl::text acl,proconfig,prosecdef,provolatile,proisstrict,proleakproof,proparallel,procost,prorows,proargtypes::text args,prorettype,proretset FROM pg_proc WHERE oid='private.scadenze_saldi_policy_contract()'::regprocedure");
-  const before=(await meta()).rows;await a.exec(migration);assert.deepEqual((await meta()).rows,before);await a.query('SELECT private.scadenze_saldi_policy_contract()');passed++;
+  const before=(await meta()).rows;await a.exec(migration);assert.equal(await overlays(),2);assert.deepEqual((await meta()).rows,before);await a.query('SELECT private.scadenze_saldi_policy_contract()');passed++;
   await a.exec(migration);assert.deepEqual((await meta()).rows,before);passed++;
   const ddl=migration.replace('\nBEGIN;\n','\n').replace(/\nCOMMIT;\s*$/,'');
   const identity=async()=>{await a.exec('RESET ROLE');await a.query("SELECT set_config('app.uid',$1,false)",[U]);await a.exec('SET ROLE authenticated');};
