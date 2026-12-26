@@ -246,10 +246,10 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
       /path="personale"\s+element=\{withCompanyPermission\("canViewPersone"/,
     );
     expect(leggi("src/components/hr/HrDocumentiSection.tsx")).toMatch(
-      /const canEdit = [^;]*\(permissions\.isAdmin \|\| permissions\.canEditPersone\)/,
+      /const canEdit = [^;]*\(permissions\.isAdmin \|\| \(permissions\.canEditPersone && !azioneNegata\(permissions, "can_view_persone\.5"\)\)\)/,
     );
     expect(leggi("src/pages/azienda/personale/tabs/TabCandidati.tsx")).toContain(
-      "!(p.isAdmin || p.canEditPersone)) return <CandidatiSolaLettura />",
+      '!(p.isAdmin || (p.canEditPersone && !azioneNegata(p, "can_view_persone.6")))) return <CandidatiSolaLettura />',
     );
   });
 

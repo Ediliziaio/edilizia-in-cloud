@@ -3,6 +3,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
+import { derivedAfterSnapshot } from "./derived-after-snapshot.mjs";
 
 const source = "src/hooks/usePermissions.ts";
 function mapper(text) {
@@ -49,7 +50,7 @@ if (file) {
   for (const suffix of ["","-20261205"]) {
     const fixture = read("src/test/fixtures/authorization-current-snapshots"+suffix+".json");
     if (fixture.cases.reduce((n,r)=>n+r.accounts,0) !== fixture.provenance.permissionRows) throw Error("Campione incompleto");
-    for (const row of fixture.cases) check(row.permissions,row.expected,[suffix,row.sample]);
+    for (const row of fixture.cases) check(row.permissions,{...derivedAfterSnapshot(row.permissions),...row.expected},[suffix,row.sample]);
   }
 }
 console.log(JSON.stringify({totals,changes}));

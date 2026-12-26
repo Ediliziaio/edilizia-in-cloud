@@ -247,7 +247,7 @@ function SediContent() {
           </UniformSelect>
         </BarraElenco>
       )}
-      {!canEdit && <p className="text-sm text-muted-foreground">{t("Consultazione in sola lettura.")}</p>}
+      {!needsTargets && !access.create && !access.import && <p className="text-sm text-muted-foreground">{t("Consultazione in sola lettura.")}</p>}
       {!access.view ? (
         <div className="space-y-3">
           <p role="status" className="rounded-xl border p-5">
@@ -359,9 +359,9 @@ function SediContent() {
                           <DropdownMenuContent align="end">
                             {canEdit && <DropdownMenuItem onSelect={() => setEditSede(sede)}>{t("Modifica")}</DropdownMenuItem>}
                             {access.assign && <DropdownMenuItem disabled={!people.isSuccess || assignMut.isPending} onSelect={() => {setAssignmentPeople({}); setAssignmentSite(sede);}}>{t("Assegna personale")}</DropdownMenuItem>}
-                            <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={!eliminabile} onSelect={() => setDeleteId(sede.id)}>
+                            {access.delete && <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={!eliminabile} onSelect={() => setDeleteId(sede.id)}>
                               {persone > 0 ? t("Elimina (prima sposta le persone)") : t("Elimina")}
-                            </DropdownMenuItem>
+                            </DropdownMenuItem>}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       ) : <span />}

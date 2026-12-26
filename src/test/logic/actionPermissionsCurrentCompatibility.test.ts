@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { derivedAfterSnapshot } from "../../../scripts/authorization/derived-after-snapshot.mjs";
 import previous from "../fixtures/authorization-current-snapshots.json";
 import refreshed from "../fixtures/authorization-current-snapshots-20261205.json";
 import { mapDbRowToPermissions } from "@/hooks/usePermissions";
@@ -27,14 +28,14 @@ describe.each([
         expect(
           mapDbRowToPermissions(sample.permissions),
           `current shape ${sample.sample}`,
-        ).toEqual(sample.expected);
+        ).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
         expect(
           mapDbRowToPermissions({
             ...sample.permissions,
             action_permissions: null,
             action_permissions_revision: 0,
           }),
-        ).toEqual(sample.expected);
+        ).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
         expect(patchBaseline(sample.permissions, {}, {})).toEqual({});
       }
     });
@@ -50,16 +51,14 @@ describe.each([
         expect(
           mapDbRowToPermissions({ ...next }),
           `detailed-mode shape ${sample.sample}`,
-        ).toEqual(sample.expected);
+        ).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
       }
     });
     it("preserves all four SampleTenant staff configurations, including the field-only account", () => {
       const sampleTenant = current.cases.filter((row) => row.sampleTenantAccounts > 0);
       expect(sampleTenant.reduce((n, row) => n + row.sampleTenantAccounts, 0)).toBe(4);
       for (const sample of sampleTenant)
-        expect(mapDbRowToPermissions(sample.permissions)).toEqual(
-          sample.expected,
-        );
+        expect(mapDbRowToPermissions(sample.permissions)).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
       expect(
         sampleTenant.filter(
           (row) => row.expected.canViewOrders && row.expected.canEditOrders,

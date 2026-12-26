@@ -98,11 +98,16 @@ it("submits the real header form without reading or clearing unauthorized child 
   expect(screen.queryByTestId("items")).not.toBeInTheDocument();
   expect(m.error).not.toHaveBeenCalled();
 });
-it("preserves a still-loading collection rather than converting it to an empty-array command", async () => {
+it("keeps the form closed while a collection it would rewrite is still loading", async () => {
   m.legacyEdit = true;m.itemsPending = true;
-  draw();await saveNotes();
-  expect(m.rpc).toHaveBeenCalledWith("authorization_order_save", expect.objectContaining({ _items: null }));
-  expect(m.error).not.toHaveBeenCalled();
+  draw();
+  await waitFor(() => expect(m.from.mock.calls.map(([table]) => table)).toContain("order_items"));
+  await new Promise((fine) => setTimeout(fine, 50));
+  // Senza i materiali letti non c'è modulo né salvataggio: niente può cancellarli.
+  expect(screen.queryByLabelText("Note Interne")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Salva Modifiche" })).not.toBeInTheDocument();
+  expect(m.rpc.mock.calls.map(([name]) => name)).not.toContain("authorization_order_save");
+  expect(m.rpc.mock.calls.map(([name]) => name)).not.toContain("commessa_salva");
 });
 it("keeps the complete inherited path and an intentional empty-array deletion distinct from omission", async () => {
   m.legacyEdit = true;m.scoped = false;

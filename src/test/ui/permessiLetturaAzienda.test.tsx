@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -74,13 +74,23 @@ it("distingue un errore durante il cambio azienda, una rilettura riuscita e una 
 
 it("non apre canali per i permessi, che non sono pubblicati in tempo reale: si rileggono ogni 30 secondi", () => {
   fixture.aperto.mockClear();
+  const intervallo = vi.spyOn(globalThis, "setInterval"), fermato = vi.spyOn(globalThis, "clearInterval");
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const lettore = renderHook(usePermissions, { wrapper });
+  // Due componenti insieme: un timer solo, che si ferma quando se ne va l'ultimo.
+  const primo = renderHook(usePermissions, { wrapper }), secondo = renderHook(usePermissions, { wrapper });
   expect(fixture.aperto).not.toHaveBeenCalled();
-  const letture = client.getQueryCache().findAll({ queryKey: ["staff-permissions", "utente"] });
-  expect(letture.flatMap(q => q.observers.map(o => o.options.refetchInterval))).toContain(30_000);
-  lettore.unmount();
+  const timer = intervallo.mock.results.filter((_, i) => intervallo.mock.calls[i][1] === 30_000).map(r => r.value);
+  expect(timer).toHaveLength(1);
+  const rilettura = vi.spyOn(client, "refetchQueries").mockResolvedValue();
+  const aFuoco = vi.spyOn(focusManager, "isFocused").mockReturnValue(true);
+  (intervallo.mock.calls.find(c => c[1] === 30_000)![0] as () => void)();
+  expect(rilettura.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey.slice(0, 2))).toContainEqual(["staff-permissions", "utente"]);
+  primo.unmount();
+  expect(fermato).not.toHaveBeenCalledWith(timer[0]);
+  secondo.unmount();
+  expect(fermato).toHaveBeenCalledWith(timer[0]);
+  aFuoco.mockRestore(); rilettura.mockRestore(); intervallo.mockRestore(); fermato.mockRestore();
   client.clear();
 });
 

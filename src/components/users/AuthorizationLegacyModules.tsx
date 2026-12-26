@@ -26,20 +26,7 @@ import {
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const additional: PermissionSectionDef[] = [
-  {
-    label: "Approvazione commesse",
-    viewKey: "can_approve_orders",
-    editKey: null,
-    description:
-      "Mantiene l’autorizzazione attuale alle approvazioni delle commesse.",
-  },
-  {
-    label: "Gestione articoli di magazzino",
-    viewKey: "can_manage_warehouse_items",
-    editKey: null,
-    description:
-      "Mantiene le operazioni attuali sugli articoli di magazzino; non assegna magazzini aggiuntivi.",
-  },
+  // «Approva ordini» e «Gestione articoli» non compaiono: nessuno li legge (PERMESSI_SENZA_EFFETTO).
   {
     label: "Messaggi esterni",
     viewKey: "can_view_messaggi_esterni",

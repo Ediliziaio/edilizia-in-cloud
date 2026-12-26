@@ -1,4 +1,5 @@
 import {describe,expect,it} from 'vitest';
+import { derivedAfterSnapshot } from '../../../scripts/authorization/derived-after-snapshot.mjs';
 import {mapDbRowToPermissions,readActionMetadata} from '@/hooks/usePermissions';
 import snapshots from '../fixtures/authorization-legacy-snapshots.json';
 import {parseStoredActionPolicy} from '../../../shared/authorization/policy';
@@ -7,8 +8,8 @@ describe('preservation of existing effective permissions across company snapshot
  it('matches every effective capability in the 250-row read-only baseline',()=>{
   expect(snapshots.cases).toHaveLength(120);expect(snapshots.cases.reduce((count,row)=>count+row.accounts,0)).toBe(250);
   for(const sample of snapshots.cases){
-   expect(mapDbRowToPermissions(sample.permissions),`configuration ${sample.sample}`).toEqual(sample.expected);
-   expect(mapDbRowToPermissions({...sample.permissions,action_permissions:null,action_permissions_revision:0})).toEqual(sample.expected);
+   expect(mapDbRowToPermissions(sample.permissions),`configuration ${sample.sample}`).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
+   expect(mapDbRowToPermissions({...sample.permissions,action_permissions:null,action_permissions_revision:0})).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
   }
  });
  it('does not replace derived permissions with raw column values',()=>{

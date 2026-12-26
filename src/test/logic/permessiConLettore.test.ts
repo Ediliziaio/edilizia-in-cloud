@@ -122,7 +122,10 @@ describe("ogni interruttore dell'editor ha un lettore", () => {
 
 describe("i permessi senza effetto non sono più nell'editor, ma restano", () => {
   /** I lettori ammessi di un permesso nascosto, col motivo: oltre questi, ha un effetto e va rimesso nell'editor. */
-  const LETTORI_AMMESSI: Record<string, string[]> = {};
+  const LETTORI_AMMESSI: Record<string, string[]> = {
+    // Sono i nomi delle azioni singole («can_manage_warehouse_items.1»…), non il vecchio interruttore.
+    can_manage_warehouse_items: ["src/lib/authorization/articoliMagazzinoAccess.ts"],
+  };
 
   // Dei cinque trovati il 09/10 due hanno ritrovato un lettore e sono tornati
   // nell'editor: Interventi (lo strato interventi del Calendario lavori) e

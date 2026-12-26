@@ -80,7 +80,7 @@ describe("il resto dell'app dice la stessa cosa", () => {
 
   it("Firma elettronica si salva solo con le integrazioni in modifica", () => {
     const p = leggi("src/pages/azienda/settings/SettingsFirmaElettronica.tsx");
-    expect(p).toContain("const puoModificare = usePermissions().canEditSettingsIntegrations;");
+    expect(p).toContain("const puoModificare = permessi.canEditSettingsIntegrations && !azioneNegata(");
     expect(p).toMatch(/\{puoModificare && \(\s*<SalvaImpostazioni /);
   });
 

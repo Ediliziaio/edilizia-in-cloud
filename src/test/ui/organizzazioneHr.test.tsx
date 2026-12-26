@@ -341,6 +341,12 @@ describe("organigramma: flussi e regressioni", () => {
   });
 });
 
+/** Le azioni di una sede stanno nel menu in fondo alla sua riga. */
+const scegliAzioneSede = (sede: string, azione: string) => {
+  fireEvent.keyDown(screen.getByRole("button", { name: `Azioni sede ${sede}` }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: azione }));
+};
+
 describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("creates a site without granting or submitting GPS changes", () => {
     state.deniedSiteActions = ["gps", "edit", "delete", "import", "assign"];
@@ -363,9 +369,7 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("GPS-only editing keeps anagrafica disabled and sends only the changed coordinate", () => {
     state.deniedSiteActions = ["edit", "create", "delete"];
     mount(<TabSedi />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Configura sede Roma" }),
-    );
+    scegliAzioneSede("Roma", "Modifica");
     expect(screen.getByLabelText("Nome sede *")).toBeDisabled();
     expect(screen.getByLabelText("Latitudine")).not.toBeDisabled();
     changeFormControl(screen.getByLabelText("Latitudine"), {
@@ -382,9 +386,7 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("anagrafica-only editing does not re-submit unchanged GPS values", () => {
     state.deniedSiteActions = ["gps"];
     mount(<TabSedi />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Configura sede Roma" }),
-    );
+    scegliAzioneSede("Roma", "Modifica");
     changeFormControl(screen.getByLabelText("Nome sede *"), {
       target: { value: "Nuova Roma" },
     });
@@ -415,9 +417,7 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   });
   it("assigns selected people together without changing payroll or permissions", () => {
     mount(<TabSedi />);
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Assegna personale" })[1],
-    );
+    scegliAzioneSede("Roma", "Assegna personale");
     const dialog = screen.getByRole("dialog");
     fireEvent.click(
       within(dialog).getByRole("checkbox", { name: "Anna Rossi" }),
@@ -436,7 +436,7 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   });
   it("removes a selection only from its current site", () => {
     mount(<TabSedi />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Assegna personale" })[0]);
+    scegliAzioneSede("Milano", "Assegna personale");
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Anna Rossi" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Rimuovi dalla sede" }));
