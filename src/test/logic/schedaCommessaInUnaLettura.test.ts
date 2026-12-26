@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClient } from "@tanstack/react-query";
+import { servonoDettagliElenco } from "@/lib/orders/listScope";
 import { avanzamentoFasi, fattureDellaCommessa, seminaSchedaCommessa, type SchedaCommessa } from "@/lib/orders/schedaCommessa";
 
 const leggi = (f: string) => readFileSync(resolve(process.cwd(), f), "utf8");
@@ -146,8 +147,10 @@ describe("la migrazione e la pagina", () => {
   it("chi non vede importi né fatture: niente letture rifiutate, una riga che dice chi li vede", () => {
     const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
     expect(pagina).toContain("const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;");
-    expect(pagina).toContain("useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined)");
-    expect(pagina).toContain("usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati)");
+    expect(pagina).toContain("const leggiIncassi = schedaAbilitata && !permissions.loadError && !incassiRiservati &&");
+    expect(pagina).toContain("order?.id === id && order?.company_id === companyId");
+    expect(pagina).toContain("useFattureByOrdine(leggiIncassi ? id : undefined)");
+    expect(pagina).toContain("usePianoRateVerificato(companyId, id, leggiIncassi)");
     expect(pagina).toMatch(/const avvisoQuoteFatture = incassiRiservati \? <p role="status"/);
     expect(pagina).toContain(": incassiRiservati ? null : !incassiAffidabili ? (avvisoQuoteFatture === vistaInCaricamento ? numeriInCaricamento(isMobile || activeTab !== \"panoramica\") : avvisoQuoteFatture) : inAppalto ?");
   });
@@ -160,5 +163,53 @@ describe("la migrazione e la pagina", () => {
     expect(pagina.split("if (!order || !permissions.canViewOrderAmounts) return [];")).toHaveLength(3);
     expect(pagina).toContain('senzaRate={order.valorizzazione === "a_misura" || interna || !permissions.canViewOrderAmounts}');
     expect(pagina).toContain("const contestoVarianti = { currentNet: permissions.canViewOrderAmounts ? agreedAmount : undefined,");
+  });
+});
+
+describe("Letture aggiuntive delle commesse", () => {
+  it("richiede i nominativi solo per le colonne mostrate e autorizzate", () => {
+    const tutte = new Set(["supplier", "salesperson", "labor"]);
+    expect(servonoDettagliElenco("table", false, new Set(["customer", "status"]), true)).toBe(false);
+    expect(servonoDettagliElenco("pipeline", false, tutte, true)).toBe(false);
+    expect(servonoDettagliElenco("table", true, tutte, true)).toBe(false);
+    expect(servonoDettagliElenco("table", false, new Set(["labor"]), false)).toBe(false);
+    for (const nome of tutte) expect(servonoDettagliElenco("table", false, new Set([nome]), true)).toBe(true);
+    expect(leggi("src/pages/azienda/OrdersList.tsx")).toContain("mostraDettagli && orderIds.length > 0");
+  });
+
+  it("se una rata diventa ripartita o incompleta non riutilizza le vecchie quote", () => {
+    const qc = new QueryClient();
+    const ids = { id: "o1", companyId: "c1" };
+    const chiave = ["orders", "installments", "o1", "quote-v1"];
+    const casi: SchedaCommessa["rate"] = [{ documento_quota_lorda: 0, fattura: null }, { fattura: null }, { documento_quota_lorda: null }];
+    for (const rata of casi) {
+      seminaSchedaCommessa(qc, scheda({ rate: [] }), ids);
+      expect(qc.getQueryData(chiave)).toEqual([]);
+      seminaSchedaCommessa(qc, scheda({ rate: [rata] }), ids);
+      expect(qc.getQueryState(chiave)?.isInvalidated).toBe(true);
+    }
+    qc.clear();
+  });
+
+  it("100 aperture concorrenti in cache isolate riusano le rate ordinarie e rileggono solo le ripartite", async () => {
+    let letture = 0;
+    const esiti = await Promise.all(Array.from({ length: 100 }, async (_, i) => {
+      const qc = new QueryClient();
+      const id = "o" + i;
+      const ripartita = i % 5 === 0;
+      const rata: { id: string; fattura: null; documento_quota_lorda: number | null } = {
+        id: "r" + i, fattura: null, documento_quota_lorda: ripartita ? 50 : null,
+      };
+      seminaSchedaCommessa(qc, scheda({ rate: [rata] }), { id, companyId: "c" + i });
+      const leggiRate = () => qc.fetchQuery({
+        queryKey: ["orders", "installments", id, "quote-v1"], staleTime: 120_000,
+        queryFn: async () => { letture++; return [{ ...rata, verificata: true }]; },
+      });
+      const [prima, seconda] = await Promise.all([leggiRate(), leggiRate()]);
+      qc.clear();
+      return prima[0].id === rata.id && seconda[0].id === rata.id && !!prima[0].verificata === ripartita;
+    }));
+    expect(esiti.every(Boolean)).toBe(true);
+    expect(letture).toBe(20);
   });
 });

@@ -1,3 +1,11 @@
+/** Solo le tre colonne facoltative della tabella usano elenco_commesse_dettagli. */
+export function servonoDettagliElenco(
+  vista: "table" | "pipeline", telefono: boolean, colonne: ReadonlySet<string>, puoVedereCosti: boolean,
+) {
+  return vista === "table" && !telefono &&
+    (colonne.has("salesperson") || colonne.has("supplier") || (puoVedereCosti && colonne.has("labor")));
+}
+
 /** Read every page: API row limits must never turn a page into a company total. */
 export async function readAllOrderRows<T>(read: (from: number, to: number) => PromiseLike<{data: T[] | null; error: unknown}>, size = 500): Promise<T[]> {
   const rows: T[] = [];

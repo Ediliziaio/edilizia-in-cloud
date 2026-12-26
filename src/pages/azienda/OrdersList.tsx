@@ -17,7 +17,7 @@ import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
-import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
+import { servonoDettagliElenco, readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import "./OrdersList/orders-list.css";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -743,7 +743,23 @@ function OrdersListInner() {
     return { ...economy, rows, support, completed, open: rows.length - support - completed };
   }, [globalStats, selectedMonth, supportStatusId, lastStatusId]);
 
-  // Batch queries for cost calculations — use rawOrders IDs to avoid circular dep with salespeopleMap
+  // Preferenze personali per azienda, con migrazione delle colonne scelte in precedenza.
+  const isColumnAllowed = (key: string) =>
+    (!COLONNE_IMPORTI.has(key) || orderPerms.canViewOrderAmounts) &&
+    (!COLONNE_COSTI.has(key) || orderPerms.canViewCosts) &&
+    (!COLONNE_MARGINI.has(key) || orderPerms.canViewMargins);
+  const unaSolaPipeline = !archivioTabella.caricamento && !archivioTabella.errore && archivioTabella.pipeline.length === 0;
+  const definizioneColonne = useMemo(() => COLONNE_COMMESSE.filter(c =>
+    (!COLONNE_IMPORTI.has(c.chiave) || orderPerms.canViewOrderAmounts) &&
+    (!COLONNE_COSTI.has(c.chiave) || orderPerms.canViewCosts) &&
+    (!COLONNE_MARGINI.has(c.chiave) || orderPerms.canViewMargins) &&
+    // Con una sola pipeline la colonna direbbe «Principale» su ogni riga.
+    (c.chiave !== "pipeline" || !unaSolaPipeline)
+  ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins, unaSolaPipeline]);
+  const colonneCommesse = useColonneTabella("commesse", definizioneColonne, VECCHIE_COLONNE_COMMESSE, traduciColonneCommesse);
+  const visibleColumns = colonneCommesse.visibili;
+
+  const mostraDettagli = servonoDettagliElenco(viewMode, isMobile, visibleColumns, orderPerms.canViewCosts);
   const orderIds = useMemo(() => rawOrders.map(o => o.id).sort(), [rawOrders]);
 
   // Materiali, personale, squadre e venditori delle commesse della pagina, e i
@@ -763,7 +779,7 @@ function OrdersListInner() {
         fornitori: Array<{ id: string; name: string }>;
       };
     },
-    enabled: orderIds.length > 0,
+    enabled: !!effectiveCompany?.id && mostraDettagli && orderIds.length > 0,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -851,22 +867,6 @@ function OrdersListInner() {
   const uniqueSuppliers = filterOptions?.suppliers ?? [];
 
   const orders = rawOrders;
-
-  // Preferenze personali per azienda, con migrazione delle colonne scelte in precedenza.
-  const isColumnAllowed = (key: string) =>
-    (!COLONNE_IMPORTI.has(key) || orderPerms.canViewOrderAmounts) &&
-    (!COLONNE_COSTI.has(key) || orderPerms.canViewCosts) &&
-    (!COLONNE_MARGINI.has(key) || orderPerms.canViewMargins);
-  const unaSolaPipeline = !archivioTabella.caricamento && !archivioTabella.errore && archivioTabella.pipeline.length === 0;
-  const definizioneColonne = useMemo(() => COLONNE_COMMESSE.filter(c =>
-    (!COLONNE_IMPORTI.has(c.chiave) || orderPerms.canViewOrderAmounts) &&
-    (!COLONNE_COSTI.has(c.chiave) || orderPerms.canViewCosts) &&
-    (!COLONNE_MARGINI.has(c.chiave) || orderPerms.canViewMargins) &&
-    // Con una sola pipeline la colonna direbbe «Principale» su ogni riga.
-    (c.chiave !== "pipeline" || !unaSolaPipeline)
-  ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins, unaSolaPipeline]);
-  const colonneCommesse = useColonneTabella("commesse", definizioneColonne, VECCHIE_COLONNE_COMMESSE, traduciColonneCommesse);
-  const visibleColumns = colonneCommesse.visibili;
 
   // Snapshot economico canonico per la pagina corrente. "marginReliable"
   // descrive la completezza minima del dato, non se il margine e' positivo.

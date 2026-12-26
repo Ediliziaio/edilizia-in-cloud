@@ -473,17 +473,18 @@ function OrderDetailInner() {
   const conTicket = permissions.canViewTickets;
   const schedaAbilitata = !!id && !!user && !!companyId && !permissions.isLoading;
   const scheda = useQuery({
-    queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket],
+    queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket, user?.id],
     enabled: schedaAbilitata,
     retry: false,
     staleTime: 60_000,
     // Tolta appena si esce: a ogni apertura una lettura nuova riempie di nuovo i pezzi.
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase.rpc("scheda_commessa" as never, {
         p_order_id: id, p_company_id: companyId, p_con_economia: conEconomia, p_con_ticket: conTicket,
-      } as never);
+      } as never).abortSignal(signal);
+      signal.throwIfAborted();
       if (error) throw error;
       const letta = data as unknown as SchedaCommessa | null;
       if (letta) seminaSchedaCommessa(queryClient, letta, { id: id!, companyId: companyId! });
@@ -554,7 +555,7 @@ function OrderDetailInner() {
   // Fetch order details
   const { data: order, isLoading: orderLoading } = useQuery({
     queryKey: [...queryKeys.orders.detail(id), effectiveCompany?.id, user?.id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
       const { data, error } = await supabase
         .from("orders")
@@ -562,6 +563,7 @@ function OrderDetailInner() {
         .eq("id", id!)
         .eq("company_id", effectiveCompany.id)
         .setHeader("x-azienda-scheda", effectiveCompany.id)
+        .abortSignal(signal)
         .single();
       if (error) throw error;
       return data as OrderDetail;
@@ -862,7 +864,11 @@ function OrderDetailInner() {
   // Stessa regola di `rate_piano_da_verificare`: senza «Venduto e importi» né fatturazione il database rifiuta sempre.
   // Prima quelle persone vedevano in ogni scheda «Il piano rate è da verificare», con un «Riprova» inutile.
   const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;
-  const fattureCommessaQuery = useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined);
+  // Le fatture complete e la verifica del piano non provengono da scheda_commessa.
+  // Partono alla conferma della commessa corrente, senza aspettare gli allegati.
+  const leggiIncassi = schedaAbilitata && !permissions.loadError && !incassiRiservati &&
+    order?.id === id && order?.company_id === companyId;
+  const fattureCommessaQuery = useFattureByOrdine(leggiIncassi ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
   const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling && schedaServe("finanza"));
   // Le finestre che leggono dati propri: si montano quando servono, non con la pagina.
@@ -877,7 +883,7 @@ function OrderDetailInner() {
   const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
   const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
-  const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati);
+  const pianoRateVerifica = usePianoRateVerificato(companyId, id, leggiIncassi);
   // Durante una rilettura vale l'ultima risposta: prima l'intera vista Margini spariva e tornava a ogni controllo.
   // Con le rate non lette niente totali né «Come si paga questa commessa?»: scegliere un piano cancellerebbe quelle vere.
   const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isPlaceholderData;
