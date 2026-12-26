@@ -15,7 +15,7 @@ import { ConfrontoPreventiviDitte } from "./ConfrontoPreventiviDitte";
  *    (`affidamento_prezzi_proposti`, come nel contratto): non se ne scrive un secondo.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ClipboardList, FileSpreadsheet, FileText, Handshake, Mail, MoreHorizontal, Plus, Send, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, FileSpreadsheet, FileText, Handshake, Mail, MoreHorizontal, Paperclip, Plus, Send, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -30,7 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { INTERA_COMMESSA, vociDelSubappalto, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { formatCurrency } from "@/lib/formatters";
-import { situazioneSubappalto, type RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
+import { nonPartecipa, situazioneSubappalto, type RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 import { prezziOfferta, riepilogoOfferta, type FontePrezzo } from "@/lib/subappaltatori/prezziOfferta";
 import { useListinoDittaVoci } from "@/hooks/useListinoDittaVoci";
 import type { RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
@@ -40,6 +40,7 @@ import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
 import { AffidaVociDialog } from "./AffidaVociDialog";
 import { AnnullaRichiestaDialog } from "./AnnullaRichiestaDialog";
 import { InviaRichiesteDialog } from "./InviaRichiesteDialog";
+import { chiamaPreventivoDitta, creaLinkDitta } from "@/lib/subappaltatori/rispostaDitta";
 import { preparaEmailRichiesta, type TracciaInvio } from "@/lib/subappaltatori/invioRichieste";
 import { TestataSezione } from "./SezioneCommessa";
 import { StatoPill, type TonoStato } from "./TabellaCommessa";
@@ -79,7 +80,7 @@ function RegistraOfferta({ richiesta, orderId, onSalva, onAnnulla, salvaInCorso 
   const [fonti, setFonti] = useState<Record<string, "foglio" | "mano">>({});
   /** Quello che il foglio della ditta ha scavalcato: si dice riga per riga, non sparisce in silenzio. */
   const [sostituiti, setSostituiti] = useState<Record<string, string>>({});
-  const [noteDitta, setNoteDitta] = useState<Record<string, string>>({});
+  const [noteDitta, setNoteDitta] = useState<Record<string, string>>(() => richiesta.risposta?.note ?? {});
   const [daFoglio, setDaFoglio] = useState<{ abbinate: number; scoperte: number; avvisi: string[]; sostituiti: number }>();
   const [leggoFoglio, setLeggoFoglio] = useState(false);
   const sceltaFile = useRef<HTMLInputElement>(null);
@@ -117,7 +118,7 @@ function RegistraOfferta({ richiesta, orderId, onSalva, onAnnulla, salvaInCorso 
       setTesti((precedenti) => ({ ...precedenti, ...Object.fromEntries(scritti) }));
       setFonti((f) => ({ ...f, ...Object.fromEntries(scritti.map(([id]) => [id, "foglio" as const])) }));
       setSostituiti((s) => ({ ...s, ...scavalcati }));
-      setNoteDitta(esito.note);
+      setNoteDitta((n) => ({ ...n, ...esito.note }));
       setDaFoglio({ abbinate: esito.abbinate, scoperte: esito.scoperte, avvisi: esito.avvisi, sostituiti: Object.keys(scavalcati).length });
       toast.success(t(esito.abbinate === 1 ? "Letto 1 prezzo dal foglio della ditta." : "Letti {n} prezzi dal foglio della ditta.", { n: esito.abbinate }));
     } catch {
@@ -330,7 +331,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
     if (r.id === offerta?.id) return true;
     const stato = r.offerta?.contrattoId || r.contrattoId ? "Con contratto"
       : r.offerta ? (riepilogoOfferta(r.righe, r.offerta.prezzi).parziale ? "Da completare" : "Pronte")
-      : r.inviataIl ? "In attesa" : "Bozze";
+      : nonPartecipa(r) ? "Non partecipa" : r.inviataIl ? "In attesa" : "Bozze";
     if (statoFiltro && statoFiltro !== stato) return false;
     if (!parole.length) return true;
     const testo = [r.ditta, r.offerta?.riferimento, ...r.righe.flatMap(v => [v.fase, v.descrizione])].join(" ").toLowerCase();
@@ -338,7 +339,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   });
   const azzeraFiltri = () => { setRicerca(""); setStatoFiltro(""); };
   const aperte = registro.richieste.filter((r) => !(r.offerta?.contrattoId ?? r.contrattoId));
-  const inAttesa = aperte.filter((r) => r.inviataIl && !r.offerta).length;
+  const inAttesa = aperte.filter((r) => r.inviataIl && !r.offerta && !nonPartecipa(r)).length;
   const daCompletare = aperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte > 0).length;
   const pianoQuote = useState<Record<string,string>>({});
   // A fase chiusa il contratto si può ancora mettere in regola; chiedere un preventivo no.
@@ -376,7 +377,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
     try {
       const [{ data, error }, pronta] = await Promise.all([
         supabase.from("subappaltatori").select("email").eq("company_id", companyId).eq("id", richiesta.dittaId).single(),
-        preparaEmailRichiesta(richiesta, azienda),
+        creaLinkDitta(companyId, orderId, richiesta.id).then((link) => preparaEmailRichiesta(richiesta, azienda, link)),
       ]);
       if (error) throw error;
       setEmail({ richiesta, context: {
@@ -385,6 +386,23 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       } });
     } catch { toast.error(t("Non riesco a preparare l’email. Riprova.")); }
     finally { setCaricaEmail(false); }
+  };
+  /** Per chi l'email non ce l'ha: il link si incolla dove si vuole, WhatsApp compreso. */
+  const copiaLink = async (r: RichiestaDaLavorazioni) => {
+    try {
+      const link = await creaLinkDitta(companyId, orderId, r.id);
+      if (!link) { toast.error(t("Il link per la ditta non è ancora disponibile.")); return; }
+      try { await navigator.clipboard.writeText(link); } catch { window.prompt(t("Copia il link per la ditta"), link); }
+      toast.success(t("Link copiato: mandalo solo a {ditta}.", { ditta: r.ditta }), r.inviataIl ? undefined : {
+        duration: 15_000, action: { label: t("Segna come inviata"), onClick: () => void segnaInviata(r.id).catch((e: Error) => toast.error(e.message)) },
+      });
+    } catch (e) { toast.error(e instanceof Error ? e.message : t("Operazione non riuscita. Riprova.")); }
+  };
+  const apriAllegato = async (r: RichiestaDaLavorazioni) => {
+    try {
+      const { url } = await chiamaPreventivoDitta<{ url: string }>({ azione: "scarica", azienda: companyId, commessa: orderId, richiesta: r.id });
+      window.location.assign(url);
+    } catch (e) { toast.error(e instanceof Error ? e.message : t("Operazione non riuscita. Riprova.")); }
   };
   /** I due documenti della richiesta: il PDF da leggere e il foglio Excel da compilare. */
   const scarica = async (richiesta: RichiestaDaLavorazioni, tipo: "pdf" | "excel") => {
@@ -537,7 +555,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         </div>}
         {(elencoRichieste.length > 1 || ricerca || statoFiltro) && <div className="flex flex-wrap items-center gap-2">
           <Input type="search" className="h-9 min-w-48 flex-1" aria-label={t("Cerca richieste")} placeholder={t("Ditta, fase, lavorazione o riferimento")} value={ricerca} onChange={e => setRicerca(e.target.value)} />
-          {["Bozze", "In attesa", "Da completare", "Pronte", "Con contratto"].map(stato =>
+          {["Bozze", "In attesa", "Da completare", "Pronte", "Non partecipa", "Con contratto"].filter((s) => s !== "Non partecipa" || registro.richieste.some(nonPartecipa)).map(stato =>
             <Button key={stato} size="sm" variant={statoFiltro === stato ? "scelta" : "outline"} aria-pressed={statoFiltro === stato}
               onClick={() => setStatoFiltro(statoFiltro === stato ? "" : stato)}>{t(stato)}</Button>)}
           {(ricerca || statoFiltro) && <Button size="sm" variant="ghost" onClick={azzeraFiltri}>{t("Azzera filtri")}</Button>}
@@ -579,6 +597,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           const conto = r.offerta ? riepilogoOfferta(r.righe, r.offerta.prezzi) : null;
           const stato = contrattoId ? "Contratto collegato"
             : conto ? (conto.parziale ? "Offerta parziale" : "Offerta ricevuta")
+            : nonPartecipa(r) ? "Non partecipa"
             : r.inviataIl ? "In attesa di offerta" : "Bozza";
           const fasi = [...new Set(r.righe.map((v) => v.fase).filter(Boolean))];
           const inModifica = offerta?.id === r.id;
@@ -594,7 +613,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
             testo: t("Scrivi l’email a mano"), disabilitata: salvaInCorso || caricaEmail || !!email,
             esegui: (): void => void apriEmail(r),
           });
-          if (!contrattoId && !r.offerta && !r.pubblicata) altreAzioni.push({
+          if (!contrattoId && !r.offerta && !(r.scadenza && r.scadenza.slice(0, 10) < oggi())) altreAzioni.push({
+            testo: t("Copia il link per la ditta"), disabilitata: salvaInCorso, esegui: (): void => void copiaLink(r),
+          });
+          if (!contrattoId && !r.offerta && !r.pubblicata && !nonPartecipa(r)) altreAzioni.push({
             testo: t("Pubblica sul portale"), disabilitata: salvaInCorso,
             esegui: (): void => {
               if (window.confirm(t("Pubblicare il computo sul portale di {ditta}?",{ditta:r.ditta}))) {
@@ -638,6 +660,15 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                     {r.inviataIl ? t("Inviata il {data}", { data: dataIt(r.inviataIl) }) : t("Salvata il {data}", { data: dataIt(r.creataIl) })}
                     {r.scadenza && ` · ${t("Risposta entro {data}", { data: dataIt(r.scadenza) })}`}
                   </p>}
+                {nonPartecipa(r) && r.rifiuto && <p className="break-words text-xs text-orange-800 dark:text-orange-300">{t("Ha rinunciato il {data}", { data: dataIt(r.rifiuto.il) })}{r.rifiuto.motivo && `: ${r.rifiuto.motivo}`}</p>}
+                {r.offerta && r.risposta && <div className="space-y-0.5 text-xs text-muted-foreground">
+                  <p>{t(r.risposta.da === "link" ? "Compilata dalla ditta online il {data}" : "Compilata dalla ditta sul portale il {data}", { data: dataIt(r.risposta.il) })}
+                    {r.risposta.escluse.length > 0 && ` · ${t(r.risposta.escluse.length === 1 ? "1 voce che non fa" : "{n} voci che non fa", { n: r.risposta.escluse.length })}`}
+                    {Object.keys(r.risposta.note).length > 0 && ` · ${t("con note")}`}</p>
+                  {r.risposta.messaggio && <p className="whitespace-pre-line break-words text-foreground">«{r.risposta.messaggio}»</p>}
+                  {r.risposta.allegato && <Button variant="link" size="sm" className="h-7 max-w-full justify-start gap-1 px-0" onClick={() => void apriAllegato(r)}>
+                    <Paperclip className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{r.risposta.allegato.nome}</span></Button>}
+                </div>}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {azienda?.id === companyId && <div className="flex items-center overflow-hidden rounded-md border bg-background">
@@ -686,6 +717,11 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
             </div>
             {dettagli && <div className="space-y-3 border-t pt-3">
               {r.offerta && <p className="text-sm text-muted-foreground">{t("Offerta del {data}", { data: dataIt(r.offerta.data) })}{r.offerta.riferimento && ` · ${r.offerta.riferimento}`}</p>}
+              {r.risposta && (r.risposta.escluse.length > 0 || Object.keys(r.risposta.note).length > 0) && <ul className="divide-y rounded-lg border text-sm" aria-label={t("Note della ditta")}>
+                {r.righe.filter((v) => r.risposta!.escluse.includes(v.id) || r.risposta!.note[v.id]).map((v) => <li key={v.id} className="px-3 py-2">
+                  <span className="break-words">{v.descrizione}</span>
+                  <span className="block text-xs text-muted-foreground">{[r.risposta!.escluse.includes(v.id) && t("La ditta non la fa"), r.risposta!.note[v.id]].filter(Boolean).join(" · ")}</span></li>)}
+              </ul>}
               <ComputoSubappaltoAnteprima dati={r} richiesta={r} />
             </div>}
             {inModifica && contrattoId && <p role="status">{t("Un altro operatore ha collegato il contratto. L’offerta è ora in sola lettura.")}</p>}
@@ -722,7 +758,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       </div>}
     </Tabs>
     {daInviare && puoInviare && richiesteDaInviare.length > 0 && <InviaRichiesteDialog key={daInviare.join()} richieste={richiesteDaInviare} azienda={azienda} utenteId={user.id}
-      tracce={tracceInvio} segnaInviata={(id) => aggiorna({ tipo: "invia", id })} onOccupato={segnalaSalvataggio} onChiudi={() => setDaInviare(undefined)} />}
+      tracce={tracceInvio} creaLink={(id) => creaLinkDitta(companyId, orderId, id)} segnaInviata={(id) => aggiorna({ tipo: "invia", id })} onOccupato={segnalaSalvataggio} onChiudi={() => setDaInviare(undefined)} />}
     {daAnnullare && <AnnullaRichiestaDialog richiesta={daAnnullare} aggiorna={aggiorna} onChiudi={() => setDaAnnullare(undefined)} />}
     {email && <Suspense fallback={<p role="status">{t("Apro l’email…")}</p>}>
       <EmailComposeDialog open context={email.context} companyIdOverride={companyId} onOpenChange={(open) => !open && setEmail(undefined)}

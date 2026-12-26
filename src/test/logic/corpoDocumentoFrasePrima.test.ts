@@ -24,3 +24,11 @@ it("mette la frase prima del riscontro e della firma, e non la aggiunge se non c
 it("non lascia passare HTML dalla frase: è testo, non markup", () => {
   expect(corpoDocumento(documento, azienda, true, "<script>x</script>")).not.toContain("<script>");
 });
+
+it("il link per rispondere online si legge per intero, prima della frase sugli allegati", () => {
+  const url = "https://app.example.invalid/preventivo-ditta/abc?x=1&y=\"2";
+  const corpo = corpoDocumento(documento, azienda, true, "Anche il foglio Excel.", { frase: "Rispondete qui:", url });
+  expect(corpo).toContain('<a href="https://app.example.invalid/preventivo-ditta/abc?x=1&amp;y=&quot;2">');
+  expect(corpo.indexOf("Rispondete qui:")).toBeLessThan(corpo.indexOf("foglio Excel"));
+  expect(corpoDocumento(documento, azienda, true, null, null)).not.toContain("<a ");
+});

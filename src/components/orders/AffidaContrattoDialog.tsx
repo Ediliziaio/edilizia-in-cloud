@@ -46,7 +46,7 @@ import { AttivitaAffidamento } from "./AttivitaAffidamento";
 import { OfficeSelect } from "./OfficeSelect";
 import { DitteDestinatarie, type DittaDestinataria } from "./DitteDestinatarie";
 import { ComputoSubappaltoAnteprima, type AnteprimaSubappalto } from "./ComputoSubappaltoAnteprima";
-import type { RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
+import { nonPartecipa, type RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -346,7 +346,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
    *  sovrascrive in silenzio. Chi conferma i prezzi qui non tocca quella richiesta: resta
    *  nel registro della commessa con le sue voci, e la ditta può ancora risponderle. */
   const richiestaAperta = ditta
-    ? (aperte ?? []).find((r) => r.dittaId === ditta && !r.offerta
+    ? (aperte ?? []).find((r) => r.dittaId === ditta && !r.offerta && !nonPartecipa(r)
       && r.righe.some((v) => v.ambito.startsWith("v:") && scelte.has(v.ambito.slice(2))))
     : undefined;
   const righeStima = righe.map((riga) => ({ ...riga, prezzo: proposto(riga.voceId) }));

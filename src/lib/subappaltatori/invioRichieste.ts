@@ -12,10 +12,14 @@ import type { RichiestaDaLavorazioni } from "./richiesteDaLavorazioni";
 
 const FRASE_FOGLIO = "In allegato trovate anche il foglio Excel da compilare: scrivete i prezzi unitari nella colonna «Prezzo unitario €» e rimandatecelo, così li riportiamo senza ricopiarli. La colonna «Rif.» va lasciata com’è: serve a ritrovare le voci.";
 
+const FRASE_LINK = "Il modo più rapido per rispondere: aprite questo link e scrivete i prezzi, anche dal telefono e senza registrarvi.";
+/** Nell'anteprima il link vero non c'è ancora: si crea al momento dell'invio, diverso per ogni ditta. */
+export const LINK_IN_ANTEPRIMA = "(link personale della ditta)";
+
 export const emailValida = (email: string) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email.trim());
 
 /** Oggetto e testo, senza generare gli allegati: basta per l'anteprima. */
-export async function testoEmailRichiesta(richiesta: RichiestaDaLavorazioni, azienda: AziendaDocumento) {
+export async function testoEmailRichiesta(richiesta: RichiestaDaLavorazioni, azienda: AziendaDocumento, link?: string | null) {
   const [{ documentoRichiestaSubappalto }, { corpoDocumento }] = await Promise.all([
     import("./richiestaOffertaPdf"), import("@/lib/documentiOperativi/modello"),
   ]);
@@ -24,31 +28,34 @@ export async function testoEmailRichiesta(richiesta: RichiestaDaLavorazioni, azi
   return {
     oggetto: ["Richiesta d’offerta " + documento.numero, richiesta.commessa].filter(Boolean).join(" · "),
     // La frase sul foglio va prima della chiusura, non dopo «Cordiali saluti».
-    corpoHtml: corpoDocumento(documento, azienda, true, scadenza + FRASE_FOGLIO),
+    corpoHtml: corpoDocumento(documento, azienda, true, scadenza + FRASE_FOGLIO, link ? { frase: FRASE_LINK, url: link } : null),
   };
 }
 
 /** Due allegati: il PDF da leggere e il foglio da compilare, che ci torna coi prezzi esatti. */
-export async function preparaEmailRichiesta(richiesta: RichiestaDaLavorazioni, azienda: AziendaDocumento) {
+export async function preparaEmailRichiesta(richiesta: RichiestaDaLavorazioni, azienda: AziendaDocumento, link?: string | null) {
   const [{ fileComputoRichiesta }, { fileFoglioRichiesta }] = await Promise.all([
     import("./richiestaOffertaPdf"), import("./richiestaOffertaExcel"),
   ]);
   const [testo, pdf, foglio] = await Promise.all([
-    testoEmailRichiesta(richiesta, azienda), fileComputoRichiesta(richiesta, azienda), fileFoglioRichiesta(richiesta, azienda),
+    testoEmailRichiesta(richiesta, azienda, link), fileComputoRichiesta(richiesta, azienda), fileFoglioRichiesta(richiesta, azienda),
   ]);
   return { ...testo, allegati: [pdf, foglio] };
 }
 
 type AllegatoCaricato = { filename: string; size: number; mime: string; storage_path: string };
 /** Quello che è già successo per una richiesta: riprovare non ricarica i file e non rispedisce. */
-export interface TracciaInvio { outboxId?: string; allegati?: AllegatoCaricato[]; spedita?: boolean }
+export interface TracciaInvio { outboxId?: string; allegati?: AllegatoCaricato[]; link?: string | null; spedita?: boolean }
 
-export async function inviaRichiestaEmail({ richiesta, destinatario, azienda, utenteId, casellaId, traccia }: {
+export async function inviaRichiestaEmail({ richiesta, destinatario, azienda, utenteId, casellaId, traccia, creaLink }: {
   richiesta: RichiestaDaLavorazioni; destinatario: string; azienda: AziendaDocumento;
   utenteId: string; casellaId: string; traccia: TracciaInvio;
+  /** Il link per rispondere senza account; `null` dove il database non lo sa ancora creare. */
+  creaLink?: () => Promise<string | null>;
 }) {
   if (traccia.spedita) return;
-  const email = traccia.allegati ? { ...await testoEmailRichiesta(richiesta, azienda), allegati: [] } : await preparaEmailRichiesta(richiesta, azienda);
+  if (traccia.link === undefined) traccia.link = await creaLink?.() ?? null;
+  const email = traccia.allegati ? { ...await testoEmailRichiesta(richiesta, azienda, traccia.link), allegati: [] } : await preparaEmailRichiesta(richiesta, azienda, traccia.link);
   if (!traccia.allegati) {
     const caricati: AllegatoCaricato[] = [];
     for (const file of email.allegati) {

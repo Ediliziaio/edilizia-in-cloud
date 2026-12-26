@@ -28,7 +28,16 @@ export interface RichiestaDaLavorazioni {
   motivoAnnullo?: string | null;
   contrattoId?: string;
   offerta?: { data: string; riferimento: string; prezzi: Record<string, number>; contrattoId?: string };
+  /** Quello che ha scritto la ditta, da link o portale: resta com'è anche se l'ufficio corregge `offerta`. */
+  risposta?: {
+    il: string; da: "link" | "portale"; prezzi: Record<string, number>; note: Record<string, string>; escluse: string[];
+    messaggio?: string; allegato?: { percorso: string; nome: string };
+  };
+  rifiuto?: { il: string; da: "link" | "portale"; motivo?: string | null };
 }
+
+/** La ditta ha detto di no e non ha mandato prezzi: non è più attesa. Un'offerta registrata dopo supera il rifiuto. */
+export const nonPartecipa = (r: RichiestaDaLavorazioni) => !!r.rifiuto && !r.offerta && !r.contrattoId;
 
 export interface RegistroSubappalto {
   richieste: RichiestaDaLavorazioni[];
@@ -74,7 +83,9 @@ export function situazioneSubappalto(
   const coperta = quantitaCoperta(affidamenti.filter(a => a.stato === "bozza" || a.stato === "a_contratto" || a.contratto_id));
   const residua = Math.max(0, misura(quantita - coperta - collegamenti.aCorpo - collegamenti.aCorpoInBozza));
   const richieste = registro.richieste.filter((r) => r.righe.some((v) =>
-    v.ambito === chiave && !r.contrattoId && !(r.offerta?.contrattoId && r.offerta.prezzi[v.id] != null)));
+    // Una voce che la ditta non fa, o una richiesta rifiutata, torna da chiedere ad altri.
+    v.ambito === chiave && !nonPartecipa(r) && !(r.offerta?.prezzi[v.id] == null && r.risposta?.escluse.includes(v.id)) &&
+    !r.contrattoId && !(r.offerta?.contrattoId && r.offerta.prezzi[v.id] != null)));
   const offerta = richieste.some((r) => r.righe.some((v) => v.ambito === chiave && r.offerta?.prezzi[v.id] != null));
   // La ditta ha risposto ma questa voce non l'ha quotata: non è più «in attesa», è da definire.
   // Il prezzo si mette quando arriva, e fino ad allora la voce resta da affidare (29/11/2026).
