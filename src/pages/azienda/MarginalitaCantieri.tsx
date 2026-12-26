@@ -1596,7 +1596,8 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
               return (
                 <RigaElenco key={row.id} onApri={() => setDrillRow(row)} etichetta={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}
                   titolo={row.description || (row.order_code ? `#${row.order_code}` : "–")}
-                  nota={note(row.order_code && `#${row.order_code}`, `${t("Contratto − costi")} ${reliable ? formatCurrency(safeNumber(row.margine)) : "—"}`)}
+                  nota={note(row.order_code && `#${row.order_code}`, reliable ? `${formatCurrency(safeNumber(row.margine))} ${t("Contratto − costi")}` : `${t("Contratto − costi")} —`)}
+                  // L'importo prima dell'etichetta: se accanto allo stato manca posto si taglia la parola, non la cifra.
                   altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura && !(neutro && adjusted.adjustedMarginPct >= 10) ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
                   valore={reliable ? <MargineBadge perc={marginePerc} neutro={neutro} /> : undefined}
                   stato={<StatoRiga tono={STATO_MARGINE[fascia].tono}>{t(STATO_MARGINE[fascia].nome)}</StatoRiga>} />
