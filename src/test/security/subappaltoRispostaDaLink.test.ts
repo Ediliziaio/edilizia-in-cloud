@@ -20,7 +20,7 @@ type Pagina = { stato: string; ditta: string; richiesta?: Record<string, unknown
 const crea = async (r: string, azienda = AZIENDA) => (await db.query<{ g: string }>("select public.link_preventivo($1,$2,$3) g", [azienda, COMMESSA, r])).rows[0].g;
 const daLink = async (gettone: string, risposta: unknown = null) => (await db.query<{ r: Pagina }>("select public.preventivo_da_link($1,$2) r",
   [createHash("sha256").update(gettone).digest("hex"), risposta === null ? null : JSON.stringify(risposta)])).rows[0].r;
-const nelRegistro = async (r: string) => (await op(null)).richieste.find((x) => x.id === r)! as Record<string, never>;
+const nelRegistro = async (r: string) => (await op(null)).richieste.find((x) => x.id === r)! as Record<string, unknown>;
 const scadenza = (giorni: number) => db.exec(`update private.registro_subappalto_commessa set richieste=jsonb_set(richieste,'{0,scadenza}',to_jsonb((((now() at time zone 'Europe/Rome')::date)+(${giorni}))::text))`);
 
 beforeAll(async () => {
