@@ -5,7 +5,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { scenarioFinale } from "@/lib/orders/analisiPrevisione";
 import type { PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
-import type { RitenutaCommessa } from "@/lib/orders/ritenutaCommessa";
+import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import type { TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 
 const euro = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(n));
@@ -19,19 +19,14 @@ export type IndicatoriCommessa = {
   cassa?: TotaliQuadro | null;
   /** Gli stessi incassi di «Fatture e incassi», IVA inclusa; assenti se sono da riconciliare. */
   incassi?: { incassato: number; manca: number; a: string } | null;
-  /** La trattenuta della banca sui bonifici parlanti: il saldo parte da quanto è arrivato sul conto. */
-  ritenutaBanca?: RitenutaCommessa | null;
   fatturato?: number | null;
   budgetIncompleto: boolean;
   consegneAperte: boolean;
 };
 
 export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
-  const t = useT();
   const q = dati.cassa;
   if (!q) return null;
-  const banca = q.incassato > 0 ? dati.ritenutaBanca : null;
-  const saldo = !banca ? q.cassa : banca.trattenuto == null ? null : q.cassa - banca.trattenuto;
   const max = Math.max(q.incassato, q.pagato, 1);
   return (
     <div className="space-y-1 text-xs">
@@ -59,13 +54,8 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
         </div>
       ))}
       <p>
-        Da incassare {euro(q.daIncassare)} · da pagare {euro(q.daPagare)} · saldo {euro(saldo)}
+        Da incassare {euro(q.daIncassare)} · da pagare {euro(q.daPagare)} · saldo {euro(q.cassa)}
       </p>
-      {banca && banca.stato !== "in_caricamento" && (
-        <p>{banca.trattenuto == null ? t("Trattenuta della banca da verificare")
-          : t(banca.stato === "stimata" ? "Stima: trattenuto dalla banca {trattenuto} · arrivato in banca {netto}" : "Trattenuto dalla banca {trattenuto} · arrivato in banca {netto}",
-            { trattenuto: euro(banca.trattenuto), netto: euro(q.incassato - banca.trattenuto) })}</p>
-      )}
       {(q.incassoScaduto > 0 || q.pagamentoScaduto > 0) && (
         <p className="text-orange-800">
           Scaduti · incassi {euro(q.incassoScaduto)} · pagamenti {euro(q.pagamentoScaduto)}
@@ -75,9 +65,9 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
   );
 }
 
-async function esporta(p: PrevisioneAFinire, note: string[]) {
+async function esporta(p: PrevisioneAFinire, note: string[], trattenuta?: TrattenutaConto | null) {
   const { libroPrevisione } = await import("@/lib/orders/libroPrevisione");
-  const libro = libroPrevisione(p,note);
+  const libro = libroPrevisione(p, note, trattenuta);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([await libro.xlsx.writeBuffer()]));
   link.download = "previsione-fine-lavori.xlsx";
@@ -215,10 +205,12 @@ export function StrumentiPrevisione({
   p,
   mensile,
   note,
+  trattenuta,
 }: {
   p: PrevisioneAFinire;
   mensile: number | null;
   note: string[];
+  trattenuta?: TrattenutaConto | null;
 }) {
   const [aperto, apri] = useState(false);
   const [stato, set] = useState<"ok" | "attesa" | "errore">("ok");
@@ -234,7 +226,7 @@ export function StrumentiPrevisione({
         disabled={stato === "attesa"}
         onClick={() => {
           set("attesa");
-          void esporta(p, note).then(
+          void esporta(p, note, trattenuta).then(
             () => set("ok"),
             () => set("errore"),
           );

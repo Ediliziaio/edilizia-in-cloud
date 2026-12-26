@@ -1,3 +1,4 @@
+import { baseTrattenuta, margineDopoTrattenuta, notaTrattenuta, type TrattenutaConto } from "./ritenutaCommessa";
 import { graficoRisultato } from "./graficoRisultato";
 import type { ColonnePrevisione, PrevisioneAFinire } from "./previsioneAFinire";
 import { verificaRipartoFasi } from "./verificheMargine";
@@ -47,6 +48,8 @@ interface Stampa {
   baseSal?: number | null;
   /** `baseSal` è il contratto fatturato per intero di una commessa chiusa senza SAL. */
   baseContratto?: boolean;
+  /** Trattenuta della banca sui bonifici per i bonus: costo senza fattura, sotto i margini. */
+  trattenuta?: TrattenutaConto | null;
   origineBudget?: string;
   esclusi?: number;
   verificaPersonale?: string;
@@ -127,7 +130,7 @@ function tabella(titoli: string[], righe: string[], totali = "", classe = "") {
  * Ad oggi, a finire e a fine lavori, come nella scheda. Se manca una stima si scrive il limite già
  * certo (≥ sui costi, ≤ sui margini): senza un SAL era l'unico posto dove si vedeva la perdita prevista.
  */
-function sezionePrevisione(p: PrevisioneAFinire): string {
+function sezionePrevisione(p: PrevisioneAFinire, tr?: TrattenutaConto | null): string {
   const riga = (nome: string, c: ColonnePrevisione, limite?: number | null, margine = false) =>
     `<tr class="${margine ? "total" : ""}"><td>${nome}</td><td>${eur(c.budget)}</td><td>${eur(c.consuntivo)}</td><td>${eur(c.aFinire)}</td>
  <td class="${margine && (c.finale ?? limite ?? 0) < 0 ? "bad" : ""}"><b>${c.finale == null && limite != null ? `${margine ? "≤" : "≥"} ${eur(limite)}` : eur(c.finale)}</b></td></tr>`;
@@ -144,6 +147,12 @@ function sezionePrevisione(p: PrevisioneAFinire): string {
             riga("Margine previsto dopo struttura", p.margineDopoStruttura, p.margineDopoStrutturaMassimo, true),
           ]
         : []),
+      ...(tr
+        ? [
+            riga("Trattenuta bancaria", tr.colonne),
+            riga("Margine previsto dopo trattenuta", margineDopoTrattenuta(baseTrattenuta(p), tr.colonne), null, true),
+          ]
+        : []),
     ],
   )}${p.vociDaStimare.length ? `<p>Mancano le stime di ${esc(p.vociDaStimare.join(", "))}. I costi finali non possono essere più bassi, il margine non può essere più alto.</p>` : ""}`;
 }
@@ -158,8 +167,6 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   const incassi = opzioni.mostraIncassi;
   const sal = opzioni.baseSal !== undefined;
   const nomeMargine = opzioni.baseContratto ? "Margine finale" : sal ? "Margine su SAL" : "Margine diretto";
-  // La banca trattiene la ritenuta sui bonifici parlanti: sul conto arriva meno di quanto il cliente ha pagato.
-  const banca = incassi && t && t.incassato > 0 ? d.ritenutaBanca ?? null : null;
   const maturato = opzioni.importiRiservati || opzioni.baseSal === null ? null : c.ricavoMaturato;
   const struttura = margini ? c.struttura.consuntivo : null;
   const netto = margini ? c.margineNettoMaturato : null;
@@ -207,6 +214,10 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
     );
   const impatti=c.righe.map(r=>({nome:r.label,delta:r.scostamento??(r.preventivo==null&&costoPrevistoOggi!=null?r.consuntivo:0)}))
     .filter(r=>Math.abs(r.delta)>=0.005).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,3);
+  const tr = opzioni.trattenuta;
+  const nomeTrattenuta = tr ? `Trattenuta bancaria<small>${notaTrattenuta(tr)}</small>` : "";
+  const budgetFinale = netto != null ? c.margineNettoPreventivo : c.haPreventivo ? c.marginePreventivo : null;
+  const meno = (a: number | null, b: number | null) => (a == null || b == null ? null : Math.round((a - b) * 100) / 100);
   const somme =
     totale(
       "Costi diretti",
@@ -222,6 +233,12 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
           ? totale("Quota struttura", c.struttura.preventivo, struttura, false, completato ? c.struttura.preventivo : null) +
             totale("Margine dopo struttura (stima)", c.margineNettoPreventivo, netto, true,
               completato ? c.margineNettoPreventivo : null, true)
+          : "")
+      : "") +
+    (tr
+      ? totale(nomeTrattenuta, tr.colonne.budget, tr.colonne.consuntivo) +
+        (margini
+          ? totale("Margine dopo trattenuta", meno(budgetFinale, tr.colonne.budget), meno(risultato, tr.colonne.consuntivo), true)
           : "")
       : "");
   const { eccesso: eccessoFasi, dichiarato, daRipartire } = verificaRipartoFasi(c.ricavi, d.fasi.map(f => f.economia.venduto));
@@ -338,7 +355,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
  ${margini && (c.risorseDedicate.preventivo || c.risorseDedicate.consuntivo) ? `Margine prima della squadra interna · ${eur(c.margineContribuzione.maturato)}. Squadra già inclusa nei costi diretti.` : ""}
  ${margini && struttura == null ? "Quota di struttura non disponibile." : ""}</p>
  ${note ? `<p><b>${note}</b></p>` : ""}
- ${opzioni.previsione ? sezionePrevisione(opzioni.previsione) : opzioni.previsione === null ? "<p><b>Previsione a fine lavori non disponibile.</b></p>" : ""}
+ ${opzioni.previsione ? sezionePrevisione(opzioni.previsione, tr) : opzioni.previsione === null ? "<p><b>Previsione a fine lavori non disponibile.</b></p>" : ""}
  ${vociStruttura ? `<h2>Struttura ripartita sui giorni di attività</h2>${vociStruttura}` : ""}
  ${
    fasi.length
@@ -353,9 +370,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
    q && t
      ? `<section class="cash">${intestazione("Cassa della commessa · IVA inclusa")}
  <div class="cifre">${incassi ? kpi("Incassato", t.incassato) + kpi("Da incassare", t.daIncassare) : ""}
- ${kpi(pagatoParziale ? "Pagato (parziale)" : "Pagato", t.pagato + pagatiExtra)}${kpi("Da pagare", t.daPagare)}${incassi ? kpi("Saldo di cassa", pagatoParziale || (banca && banca.trattenuto == null) ? null : t.cassa - pagatiExtra - (banca?.trattenuto ?? 0)) : ""}</div>
- ${banca ? banca.trattenuto == null ? "<p>Trattenuta della banca sui bonifici parlanti da verificare: il saldo non è calcolato.</p>"
-   : `<p>Trattenuto dalla banca sui bonifici parlanti${banca.stato === "stimata" ? " (stima)" : ""} · ${eur(banca.trattenuto)}. Arrivato in banca · ${eur(t.incassato - banca.trattenuto)}. Il saldo di cassa parte da qui; i flussi mensili restano al lordo.</p>` : ""}
+ ${kpi(pagatoParziale ? "Pagato (parziale)" : "Pagato", t.pagato + pagatiExtra)}${kpi("Da pagare", t.daPagare)}${incassi ? kpi("Saldo di cassa", pagatoParziale ? null : t.cassa - pagatiExtra) : ""}</div>
  ${mancanti.length ? `<p class="bad"><b>Dati non disponibili · ${mancanti.map((p) => NON_DISPONIBILE[p]).join(", ")}.</b> Lettura non riuscita. ${pagatoParziale ? "Il pagato non li comprende e il saldo non è calcolato. " : ""}Riscarica il documento per completarlo.</p>` : ""}
  ${
    movimenti.length && quadra

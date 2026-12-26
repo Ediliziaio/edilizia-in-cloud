@@ -29,7 +29,7 @@ import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
 import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
-import type { RitenutaCommessa } from "@/lib/orders/ritenutaCommessa";
+import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
@@ -70,7 +70,8 @@ interface OrderEconomicsSummaryProps {
   salConfermato?: number | null;
   /** Chiusa, senza SAL e fatturata per intero: il ricavo di oggi è il contratto. */
   fatturataPerIntero?: boolean;
-  ritenutaBanca?: RitenutaCommessa | null;
+  /** La trattenuta della banca sui bonifici per i bonus: costo senza fattura, solo qui. */
+  trattenuta?: TrattenutaConto | null;
   orderId: string;
   totalAmount: number;
   vatRate: number;
@@ -104,7 +105,7 @@ export function OrderEconomicsSummary({
   quoteId,
   salConfermato: salDocumentato = null,
   fatturataPerIntero = false,
-  ritenutaBanca = null,
+  trattenuta = null,
   orderId,
   totalAmount,
   vatRate,
@@ -310,7 +311,6 @@ export function OrderEconomicsSummary({
       const [dossier, azienda] = await Promise.all([
         caricaDossierEconomico(db, orderId, {
           strutturaMensile: structure.data?.monthlyPerActiveOrder ?? null,
-          ritenutaBanca,
           conUscite: permessi.canViewCosts,
           acquistiPerVoce: ordiniPerVoce.tutto,
           consuntivoAttuale: !basePending && !baseError && permessi.canViewCosts && permessi.canViewOrderAmounts ? actual : undefined,
@@ -327,7 +327,7 @@ export function OrderEconomicsSummary({
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
+          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -419,7 +419,6 @@ export function OrderEconomicsSummary({
     budgetIncompleto,
     consegneAperte: !!daFatturare && (daFatturare.importo > 0 || daFatturare.importoFuori > 0 || daFatturare.righeSenzaValore > 0),
     cassa: !cassaIncerta && permessi.canViewOrderAmounts && permessi.canViewOrderPayables && quadro ? totaliQuadro(quadro) : null,
-    ritenutaBanca,
     fatturato: quadro?.crediti_misura?.fatturato,
     // Gli importi lordi arrivano solo dalla pagina della commessa: senza, meglio niente che un netto scambiato per lordo.
     incassi: cassaIncerta || !permessi.canViewOrderAmounts || cashCollected == null || cashTotal == null ? null
@@ -714,7 +713,7 @@ export function OrderEconomicsSummary({
                     )}
                   <details className="max-md:hidden">
                     <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
-                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} trattenuta={permessi.canViewCosts ? trattenuta : null} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
                   </details>
 
               </>,
@@ -767,7 +766,7 @@ export function OrderEconomicsSummary({
               ),
             }}
             impegniOda={ordiniPerVoce.impegno} subappaltiDaMaturare={subappaltiDaMaturare}
-            maturatoStimato={salConfermato === undefined} maturatoDaContratto={baseContratto} mostraMargini={quality.canShowMargin} ricaviRiservati={importiRiservati} dettagli={dettagliVoci} />}
+            maturatoStimato={salConfermato === undefined} maturatoDaContratto={baseContratto} trattenuta={permessi.canViewCosts ? trattenuta : null} mostraMargini={quality.canShowMargin} ricaviRiservati={importiRiservati} dettagli={dettagliVoci} />}
         </div>
       </CardContent>
     </Card>

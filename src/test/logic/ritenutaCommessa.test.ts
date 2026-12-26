@@ -3,7 +3,7 @@ import { bonusLineFromPreset, quotaBonificoParlante } from "@/lib/orders/bonusFi
 import { fatturataPerIntero } from "@/lib/orders/consuntivoCommessa";
 import { fattureConBonifico, riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
 import type { FatturaCommessa } from "@/lib/orders/fattureCommessa";
-import { ritenutaCommessa } from "@/lib/orders/ritenutaCommessa";
+import { margineDopoTrattenuta, ritenutaCommessa, trattenutaConto } from "@/lib/orders/ritenutaCommessa";
 
 const vuoto = { da_verificare: false, lordo: 0, ritenuta: 0, commissioni: 0, netto: 0 };
 const base = { incassato: 11000, conBonus: true, quotaParlante: 1, registro: vuoto, rate: [] as { amount: number; is_paid: boolean; paid_date: string | null; type?: string }[] };
@@ -68,4 +68,31 @@ it("fatturata per intero: importi uguali a meno dei centesimi di IVA, e document
   expect(fatturataPerIntero({ ...d, residuo: 900 }, 1220)).toBe(false);
   expect(fatturataPerIntero({ fatturato: 0, incassato: 0, residuo: 0 }, 0)).toBe(false);
   expect(fatturataPerIntero(null, 1220)).toBe(false);
+});
+
+describe("voce «Trattenuta bancaria» del conto economico", () => {
+  const conto = { ritenuta: ritenutaCommessa({ ...base, incassato: 12200 }), conBonus: true, quotaParlante: 1, incassato: 12200, totaleLordo: 36600, quotaIniziale: 2 / 3, rate: base.rate };
+  it("budget sul contratto iniziale, ad oggi sugli incassi, a finire sul resto", () => {
+    expect(trattenutaConto(conto)).toEqual({ colonne: { budget: 2200, consuntivo: 1100, aFinire: 2200, finale: 3300, delta: 1100 }, stimata: true, daVerificare: false });
+  });
+  it("con il bonus la voce c'è anche prima del primo incasso, senza bonus no", () => {
+    const prima = { ...conto, ritenuta: null, incassato: 0 };
+    expect(trattenutaConto(prima)?.colonne).toMatchObject({ consuntivo: 0, finale: 3300 });
+    expect(trattenutaConto({ ...prima, conBonus: false })).toBeNull();
+    expect(trattenutaConto({ ...prima, quotaParlante: 0 })).toBeNull();
+  });
+  it("incassi non verificati: ad oggi e finale restano vuoti", () => {
+    expect(trattenutaConto({ ...conto, ritenuta: { stato: "da_verificare", trattenuto: null, netto: null } }))
+      .toMatchObject({ colonne: { consuntivo: null, finale: null, delta: null }, daVerificare: true });
+  });
+  it("quello che paga la finanziaria arriva intero", () => {
+    const rate = [{ type: "financing", amount: 12200, is_paid: true, paid_date: "2026-01-01" }, { type: "balance", amount: 24400, is_paid: false, paid_date: null }];
+    const ritenuta = ritenutaCommessa({ ...base, incassato: 12200, rate });
+    expect(ritenuta).toBeNull();
+    expect(trattenutaConto({ ...conto, ritenuta, rate, quotaIniziale: 1 })?.colonne).toMatchObject({ budget: 2200, consuntivo: 0, aFinire: 2200 });
+  });
+  it("il margine dopo la trattenuta si toglie colonna per colonna", () => {
+    expect(margineDopoTrattenuta({ budget: 5000, consuntivo: 1000, aFinire: null, finale: null, delta: null }, trattenutaConto(conto)!.colonne))
+      .toEqual({ budget: 2800, consuntivo: -100, aFinire: null, finale: null, delta: null });
+  });
 });

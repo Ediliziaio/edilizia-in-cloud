@@ -9,6 +9,7 @@ import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { pctIt, type ContoEconomico, type RigaConto, type VoceConto } from "@/lib/orders/contoEconomicoCommessa";
+import { margineDopoTrattenuta, notaTrattenuta, type TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { cn } from "@/lib/utils";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -110,11 +111,12 @@ export interface MezziStimati {
   vehiclesWithoutCost: number;
 }
 
-export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraMargini, mezziStimati = null, dettagli }: {
+export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraMargini, trattenuta = null, mezziStimati = null, dettagli }: {
   conto: ContoEconomico;
   baseSal?: number | null;
   baseContratto?: boolean;
   mostraMargini: boolean;
+  trattenuta?: TrattenutaConto | null;
   /** Mostrata sotto «Noleggi e mezzi»: non entra nel consuntivo, che è quello della vista del margine. */
   mezziStimati?: MezziStimati | null;
   /** Da dove arriva il consuntivo di ogni macro-voce: la riga si apre e lo mostra. */
@@ -130,6 +132,11 @@ export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraM
       })
     : undefined;
   const { avanzamento } = conto;
+  const conStruttura = conto.margineNettoMaturato != null;
+  const dopoTrattenuta = trattenuta && margineDopoTrattenuta({
+    budget: conStruttura ? conto.margineNettoPreventivo : conto.haPreventivo ? conto.marginePreventivo : null,
+    consuntivo: conStruttura ? conto.margineNettoMaturato : conto.margineMaturato, aFinire: null, finale: null, delta: null,
+  }, trattenuta.colonne);
   const righeDirette = conto.righe.filter((r) => r.gruppo === "diretti");
   // Con una stima dei mezzi ma nessun noleggio fatturato la riga non esisterebbe
   // (le voci vuote si nascondono) e la stima sparirebbe: la riga resta, a zero.
@@ -193,6 +200,12 @@ export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraM
                 prev={conto.margineNettoPreventivo} prevPct={pctSu(conto.margineNettoPreventivo, conto.ricaviBudget ?? conto.ricavi)}
                 cons={conto.margineNettoMaturato} consPct={pctSu(conto.margineNettoMaturato, conto.ricavoMaturato)} />
             </>}
+            {trattenuta && <Totale label={t("Trattenuta bancaria")} nota={notaTrattenuta(trattenuta, t)}
+              prev={trattenuta.colonne.budget} prevPct={pctSu(trattenuta.colonne.budget, conto.ricaviBudget ?? conto.ricavi)}
+              cons={trattenuta.colonne.consuntivo} consPct={pctSu(trattenuta.colonne.consuntivo, conto.ricavoMaturato)} />}
+            {dopoTrattenuta && mostraMargini && <Totale label={t("Margine dopo trattenuta")} tono="margine" forte
+              prev={dopoTrattenuta.budget} prevPct={pctSu(dopoTrattenuta.budget, conto.ricaviBudget ?? conto.ricavi)}
+              cons={dopoTrattenuta.consuntivo} consPct={pctSu(dopoTrattenuta.consuntivo, conto.ricavoMaturato)} />}
           </tbody>
         </table>
       </div>

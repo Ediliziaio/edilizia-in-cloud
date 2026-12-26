@@ -11,7 +11,6 @@ import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { confrontoSal, saldoCassa, scartoDocumenti, pianoQuadrato } from "@/lib/orders/consuntivoCommessa";
 import type { RataEsposizione } from "@/hooks/useEsposizioneCommessa";
 import type { EconItem } from "@/lib/orders/economics";
-import type { RitenutaCommessa } from "@/lib/orders/ritenutaCommessa";
 import { numeriCommessa } from "@/lib/orders/numeriCommessa";
 import { paymentOverview } from "@/lib/orders/paymentOverview";
 import type { VarianteDatata } from "@/lib/commissions";
@@ -40,8 +39,6 @@ interface Props {
   salConfermato?: number | null;
   /** Commessa chiusa senza SAL e fatturata per intero: il margine finale si calcola sul contratto. */
   fatturataPerIntero?: boolean;
-  /** Quanto ha trattenuto la banca sui bonifici parlanti; assente o null = niente da dire. */
-  ritenutaBanca?: RitenutaCommessa | null;
   /**
    * Contratti di subappalto firmati e non ancora maturati, senza IVA (subappaltiNonMaturati sul
    * quadro dei pagamenti che la pagina ha già caricato). null = non ancora noto.
@@ -151,14 +148,7 @@ export function OrderFinancialOverview(props: Props) {
   const fineConSubappalti = costiReady && previstoReady && ricavo > 0 && numeri.aFinire && numeri.aFinire.impegniNonMaturati > 0.005 ? numeri.aFinire : null;
   const avvisoFine = fineConSubappalti && (!budgetCompleto || fineConSubappalti.oltrePrevisto) ? fineConSubappalti : null;
   const scartoFatture = canViewAmounts ? scartoDocumenti(props.fatture) : null;
-  // Il cliente ha pagato il lordo, ma sul conto è arrivato il netto della ritenuta: il saldo parte da lì.
-  const banca = canViewAmounts && paymentReady && !scartoFatture ? props.ritenutaBanca ?? null : null;
-  const saldo = !scartoFatture && quadro && paymentReady && canViewAmounts && (!banca || banca.netto != null)
-    ? saldoCassa(banca?.netto ?? props.collectedGross, quadro.pagato) : null;
-  const notaBanca = !banca || banca.stato === "in_caricamento" ? undefined
-    : banca.netto == null ? t("Trattenuta della banca da verificare")
-    : t(banca.stato === "stimata" ? "Stima: trattenuto dalla banca {trattenuto} · arrivato in banca {netto}" : "Trattenuto dalla banca {trattenuto} · arrivato in banca {netto}",
-      { trattenuto: formatCurrency(banca.trattenuto), netto: formatCurrency(banca.netto) });
+  const saldo = !scartoFatture && quadro && paymentReady && canViewAmounts ? saldoCassa(props.collectedGross, quadro.pagato) : null;
   const baseMargine = props.salConfermato ?? (props.chiusa && props.fatturataPerIntero && actual.revenue > 0 ? actual.revenue : null);
   const confronto = realeReady && canViewAmounts && canViewCosts && distinzioneDisponibile
     ? confrontoSal(baseMargine, actual.costs, impegno) : null;
@@ -305,9 +295,6 @@ export function OrderFinancialOverview(props: Props) {
               tone={payments.overdue || payments.excess > 0.01 ? "text-red-700 dark:text-red-300" : payments.status === "Saldato" ? "text-emerald-700 dark:text-emerald-300" : "text-[color:var(--blu)]"}
               cerchio={paymentReady && !scartoFatture ? { nome: t("Percentuale incassata"), valore: payments.percent, colore: payments.overdue ? "ambra" : "verde", avanzamento: true }
                 : { nome: t("Percentuale incassata"), valore: null }}
-              evidenza={notaBanca}
-              evidenzaTono={banca?.stato === "da_verificare" ? undefined : "text-[color:var(--blu)]"}
-              evidenzaSempre
               onClick={props.onOpenPayments}
             />
           )}
@@ -319,8 +306,7 @@ export function OrderFinancialOverview(props: Props) {
               onClick={props.onOpenCosts ?? props.onOpenEconomics} />
             {canViewAmounts && <Cella icona={Scale} label={t("Saldo di cassa")} value={saldo == null ? "—" : formatCurrency(saldo)} vuoto={scartoFatture ? { testo: t("Da riconciliare") } : undefined}
               tone={saldo == null ? "text-foreground" : saldo < 0 ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}
-              hint={banca?.stato === "in_caricamento" ? t("Caricamento…") : banca?.stato === "da_verificare" ? t("Trattenuta della banca da verificare") : saldo == null ? t("Verifica incassi e pagamenti")
-                : [saldo < 0 ? t("Uscite superiori agli incassi") : banca ? t("Arrivato in banca meno pagato") : t("Incassato meno pagato"), banca?.stato === "stimata" && t("Ritenuta stimata")].filter(Boolean).join(" · ")} onClick={props.onOpenPayments}/>}
+              hint={saldo == null ? t("Verifica incassi e pagamenti") : saldo < 0 ? t("Uscite superiori agli incassi") : t("Incassato meno pagato")} onClick={props.onOpenPayments}/>}
           </>}
         </div>}
         </>}

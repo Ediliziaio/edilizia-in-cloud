@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
 import type { QuadroPagamenti } from "@/lib/orders/quadroPagamenti";
 import { previsioneAFinire } from "@/lib/orders/previsioneAFinire";
+import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { isValidElement } from "react";
 import { createOrdinePDFDocument } from "@/components/orders/OrdinePDF";
@@ -61,16 +62,16 @@ describe("dossier economico della commessa", () => {
     expect(html).toContain("Ordini aperti · 11.748,00");
     expect(html).toContain("Costi e impegni · 16.379,33");
   });
-  it("il saldo di cassa stampato toglie quanto ha trattenuto la banca, e dice se è una stima", async () => {
-    const stampa = async (ritenutaBanca: Parameters<typeof caricaDossierEconomico>[2]["ritenutaBanca"]) =>
-      htmlContoEconomico(await caricaDossierEconomico(dbFinto(tabelle, quadro), "o", { ritenutaBanca }), { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true });
-    const senza = await stampa(null);
-    expect(senza).toContain('Saldo di cassa</small><b class="">18.694,07');
-    expect(senza).not.toContain("Trattenuto dalla banca");
-    const stima = await stampa({ stato: "stimata", trattenuto: 1685.53, netto: 17008.54 });
-    expect(stima).toContain('Saldo di cassa</small><b class="">17.008,54');
-    expect(stima).toContain("(stima) · 1.685,53");
-    expect(await stampa({ stato: "da_verificare", trattenuto: null, netto: null })).toContain('Saldo di cassa</small><b class="">—');
+  it("la trattenuta bancaria è una riga del conto, non della cassa", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    const stampa = (trattenuta?: TrattenutaConto) => htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true, trattenuta });
+    const colonne = { budget: 2000, consuntivo: 1685.53, aFinire: 314.47, finale: 2000, delta: 0 };
+    expect(stampa()).not.toContain("Trattenuta bancaria");
+    const stima = stampa({ colonne, stimata: true, daVerificare: false });
+    expect(stima).toContain("Trattenuta bancaria<small>costo senza fattura · stima</small>");
+    expect(stima).toContain("1.685,53");
+    expect(stima).toContain("Margine dopo trattenuta");
+    expect(stima).toContain('Saldo di cassa</small><b class="">18.694,07');
   });
   it("chiusa senza SAL e fatturata: la stampa parla di contratto, non di SAL", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
