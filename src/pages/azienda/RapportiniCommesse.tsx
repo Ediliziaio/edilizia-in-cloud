@@ -274,13 +274,13 @@ function Pagina({ companyId }: { companyId?: string }) {
   [righe, cercaNeiRapportini]);
 
   const senzaGiorno = useMemo(() => {
-    const base = filtraRapportini(righe, { cantiere, persona, stato, testo }, testiRicerca);
+    const base = cantiere || persona || stato || testo ? filtraRapportini(righe, { cantiere, persona, stato, testo }, testiRicerca) : righe;
     return arretrato ? base.filter((r) => inArretrato(r, oggi)) : base;
   }, [righe, cantiere, persona, stato, testo, arretrato, oggi, testiRicerca]);
   // L'arretrato si conta a prescindere dal suo stesso filtro, così il numero resta e il clic lo toglie.
-  const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo, giorno }, testiRicerca), oggi), [righe, cantiere, persona, testo, giorno, oggi, testiRicerca]);
-  const filtrate = useMemo(() => filtraRapportini(senzaGiorno, { giorno }), [senzaGiorno, giorno]);
-  const documenti = useMemo(() => documentiCantiere(filtrate, [], "rapportino"), [filtrate]);
+  const nArretrato = useMemo(() => contaArretrato(cantiere || persona || testo || giorno ? filtraRapportini(righe, { cantiere, persona, testo, giorno }, testiRicerca) : righe, oggi), [righe, cantiere, persona, testo, giorno, oggi, testiRicerca]);
+  const filtrate = useMemo(() => giorno ? filtraRapportini(senzaGiorno, { giorno }) : senzaGiorno, [senzaGiorno, giorno]);
+  const documenti = useMemo(() => vista === "elenco" ? documentiCantiere(filtrate, [], "rapportino") : [], [filtrate, vista]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
   const mostraAndamento = statisticheAperte && !isMobile && periodo === "mese";
   const andamento = useMemo(() => mostraAndamento ? andamentoMese(senzaGiorno, mese) : [], [mostraAndamento, senzaGiorno, mese]);
@@ -290,7 +290,9 @@ function Pagina({ companyId }: { companyId?: string }) {
   const tuttePersone = useMemo(() => perPersona(righe), [righe]);
   const cantieri = useMemo(() => filtriAttivi ? perCantiere(filtrate) : tuttiCantieri, [filtrate, filtriAttivi, tuttiCantieri]);
   const persone = useMemo(() => filtriAttivi ? perPersona(filtrate) : tuttePersone, [filtrate, filtriAttivi, tuttePersone]);
-  const giorni = useMemo(() => perGiorno(filtrate), [filtrate]);
+  const dettaglioAperto = !!aperto;
+  const servonoGiorni = vista === "giorni" || dettaglioAperto;
+  const giorni = useMemo(() => servonoGiorni ? perGiorno(filtrate) : [], [filtrate, servonoGiorni]);
 
   // Le tendine propongono tutto il mese, non solo quello che i filtri lasciano.
   const opzioniCantieri = useMemo(() => {
@@ -308,7 +310,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   }, [tuttePersone, persona, t]);
 
   const schedaPersona = persone.find((p) => p.chiave === personaAperta) ?? null;
-  const elencoNavigabile = useMemo(() => giorni.flatMap((g) => g.righe), [giorni]);
+  const elencoNavigabile = useMemo(() => dettaglioAperto ? giorni.flatMap((g) => g.righe) : [], [giorni, dettaglioAperto]);
   const indiceAperto = aperto ? elencoNavigabile.findIndex((r) => r.id === aperto) : -1;
   const selezionato = aperto ? righe.find((r) => r.id === aperto) ?? null : null;
   // La selezione vive finché non cambiano filtri o periodo; poi si svuota da sola.
@@ -369,7 +371,7 @@ function Pagina({ companyId }: { companyId?: string }) {
       <TestataScheda
         titolo={t("Rapportini")}
         nuovo={canEditOrders ? <ScriviRapportiniScegliCommessa /> : undefined}
-        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [
+        altre={!isMobile && !isLoading && !isError && filtrate.length > 0 ? [
           ...(perPdf.length ? [{ gruppo: t("Esporta"), etichetta: `${t("Rapportini")} · PDF (${perPdf.length})`, icona: FileText, onSelect: () => setPdfAperto(true) }] : []),
           { gruppo: t("Esporta"), soloComputer: true, etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv },
         ] : undefined}
@@ -486,7 +488,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:bg-slate-100">
                   {f.label}<X className="h-3 w-3" aria-hidden="true" />
                 </button>)}
-                <span>{t(documenti.length === 1 ? "{n} rapportino su {totale}" : "{n} rapportini su {totale}", { n: documenti.length.toLocaleString(intlCampo()), totale: righe.length.toLocaleString(intlCampo()) })}</span>
+                <span>{t(filtrate.length === 1 ? "{n} rapportino su {totale}" : "{n} rapportini su {totale}", { n: filtrate.length.toLocaleString(intlCampo()), totale: righe.length.toLocaleString(intlCampo()) })}</span>
                 <button type="button" className="ml-auto font-medium text-slate-700 underline-offset-2 hover:underline" onClick={pulisci}>{t("Togli i filtri")}</button>
               </div>
             )}
@@ -528,7 +530,7 @@ function Pagina({ companyId }: { companyId?: string }) {
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
               onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} />}
-            {documenti.length === 0 ? (
+            {filtrate.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>
             ) : vista === "elenco" ? (
               <TabellaDocumentiCantiere postoColonne={postoColonne} key={chiaveFiltri} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo}

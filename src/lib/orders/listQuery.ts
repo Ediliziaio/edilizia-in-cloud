@@ -7,6 +7,18 @@ import type {DateRange} from "@/pages/azienda/OrdersList/constants";
 import {addDays, format} from "date-fns";
 import type { ImportiFinanziari } from "@/lib/orders/importiFinanziari";
 
+export function readOrderCustomers(companyId: string, signal: AbortSignal) {
+  return readAllOrderRows((from, to) => supabase
+    .from("profiles")
+    .select("id, first_name, last_name, commesse:orders!orders_customer_id_fkey!inner()")
+    .eq("company_id", companyId)
+    .eq("commesse.company_id", companyId)
+    .is("commesse.deleted_at", null)
+    .order("id")
+    .range(from, to)
+    .abortSignal(signal));
+}
+
 export interface OrdersReaderFilters {
   companyId: string | undefined;
   periodIds?: string[] | null;

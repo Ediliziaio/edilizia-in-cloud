@@ -11,6 +11,7 @@ import { TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 // importate, ma non crea documenti.
 const s = vi.hoisted(() => ({
   mobile: false,
+  anagrafica: vi.fn(async () => null),
   conteggi: vi.fn(),
   mesi: vi.fn(),
   esterna: true,
@@ -30,7 +31,7 @@ vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => s.mobile }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => s.mobile }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/hooks/useSubscriptionLimits", () => ({ useSubscriptionLimits: () => ({ isScopriPlan: false }) }));
-vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
+vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useLeggiAnagraficaAzienda: () => s.anagrafica }));
 vi.mock("@/hooks/useShipmentDDTPDF", () => ({ useShipmentDDTPDF: () => ({ generate: vi.fn(), uploadAndAttach: vi.fn(), isUploading: false }) }));
 vi.mock("@/hooks/billing/useDocumentCounts", () => ({ useDocumentCounts: (enabled: boolean) => { s.conteggi(enabled); return { data: { fatture: 1, proforma: 0, nota_credito: 0, ddt: 0, preventivo: 0, annullate: 0, cestinati: 0 } }; } }));
 vi.mock("@/hooks/billing/useMonthlyTimeline", () => ({ useMonthlyTimeline: (_tipi: unknown, _anno: number, options: { enabled: boolean }) => { s.mesi(options.enabled); return { data: [] as unknown[] }; } }));
@@ -95,6 +96,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   s.mobile = false;
+  s.anagrafica.mockClear();
   s.conteggi.mockClear();
   s.mesi.mockClear();
   s.conMemoria = false;
@@ -398,4 +400,15 @@ it("non carica statistiche mensili nel cestino", () => {
   monta("/azienda/documenti?tipo=annullate");
   expect(s.conteggi).toHaveBeenLastCalledWith(true);
   expect(s.mesi.mock.calls.slice(-2)).toEqual([[false], [false]]);
+});
+
+it("legge l'anagrafica solo alla richiesta dell'XML", async () => {
+  s.esterna = false;
+  s.documenti = [{ ...importata, origine: "nativa" }];
+  monta();
+  fireEvent.keyDown(within(screen.getByRole("table")).getByRole("button", { name: "Altre azioni" }), { key: "Enter" });
+  const xml = await screen.findByText("Scarica XML");
+  expect(s.anagrafica).not.toHaveBeenCalled();
+  fireEvent.click(xml);
+  expect(s.anagrafica).toHaveBeenCalledTimes(1);
 });

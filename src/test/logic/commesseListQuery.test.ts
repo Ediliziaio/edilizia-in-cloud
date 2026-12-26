@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 const mock=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),calls:[] as Array<[string,...unknown[]]>,rows:[] as Array<{id:string;current_status_id:string;company_id:string}>,links:{} as Record<string,Array<Record<string,string>>>,error:null as Error|null,reverseDetails:false,hiddenDetails:[] as string[],detailsError:null as Error|null}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from:mock.from,rpc:mock.rpc}}));
-import {readOrdersPage,readOrdersPreview,type OrdersReaderFilters} from "@/lib/orders/listQuery";
+import {readOrderCustomers,readOrdersPage,readOrdersPreview,type OrdersReaderFilters} from "@/lib/orders/listQuery";
 const filters:OrdersReaderFilters={companyId:"company-a",focusIds:null,paymentIds:null,salespersonFilter:"all",laborFilter:"all",supplierFilter:"all",sidebarFilters:{dateFrom:"",dateTo:"",createdFrom:"",createdTo:"",orderSearch:"",includeStatuses:[],excludeStatuses:[],paymentStatus:"all",amountMin:"",amountMax:"",salespersonId:"",laborIds:[]},customerFilter:"all",debouncedSearch:"",statusFilter:"all",supportStatusId:"support",lastStatusId:"done",hideCompleted:false,amountMin:"",amountMax:"",isYearCorrente:false,monthFilter:"all",currentYear:2026,hasSelectedYear:false,selectedYear:null,contractDateRange:{from:undefined,to:undefined},warehouseDateRange:{from:undefined,to:undefined},expectedDateRange:{from:undefined,to:undefined},sortField:"id",sortDir:"asc"};
 beforeEach(()=>{
   mock.rpc.mockReset().mockImplementation(async (_name:string,args:{p_company_id:string;p_ids:string[]})=>({data:args.p_ids.map(id=>({id})),error:null as null}));
@@ -16,6 +16,7 @@ beforeEach(()=>{
       or:vi.fn((espressione:string, options?:unknown)=>{mock.calls.push(options ? ["or",espressione,options] : ["or",espressione]);return query;}),gte:vi.fn().mockReturnThis(),lte:vi.fn().mockReturnThis(),
       lt:vi.fn((key:string,value:string)=>{mock.calls.push(["lt",key,value]);return query;}),
       order:vi.fn().mockReturnThis(),
+      abortSignal:vi.fn().mockReturnThis(),
       range:vi.fn((from:number,to:number)=>{mock.calls.push(["range",from,to]);start=from;end=to;return query;}),
       then:(resolve:(value:unknown)=>unknown)=>{
         const details=table==="orders"&&projection.includes("installments:");
@@ -211,4 +212,20 @@ it("mantiene fatturato, incassato e residuo della commessa a misura anche nell'e
   expect(exportCompleto.orders[120]).toMatchObject({ id: "120", crediti_misura: creditiMisura });
   mock.rpc.mockResolvedValue({ data: null, error: new Error("rete indisponibile") });
   await expect(readOrdersPage(perimetro, 0, Infinity)).rejects.toThrow(/Incassi e crediti non disponibili/);
+});
+
+it("il filtro clienti supera 2.000 profili e limita sia clienti sia commesse all'azienda", async () => {
+  mock.links.profiles = Array.from({ length: 2001 }, (_, i) => ({
+    id: String(i), company_id: "company-a", "commesse.company_id": "company-a",
+  }));
+  mock.links.profiles.push(
+    { id: "estraneo", company_id: "company-b", "commesse.company_id": "company-a" },
+    { id: "altra", company_id: "company-a", "commesse.company_id": "company-b" },
+  );
+  const clienti = await readOrderCustomers("company-a", new AbortController().signal);
+  expect(clienti).toHaveLength(2001);
+  expect(clienti.at(-1)?.id).toBe("2000");
+  expect(mock.calls).toContainEqual(["is", "commesse.deleted_at", null]);
+  expect(mock.calls).toContainEqual(["select", expect.stringContaining("commesse:orders!orders_customer_id_fkey!inner()")]);
+  expect(mock.calls.filter(([op]) => op === "range")).toHaveLength(5);
 });

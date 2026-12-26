@@ -23,7 +23,7 @@ import { useDocumentiFiscali, useDeleteDocumento, useUpdateDocumento, useRiprist
 import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplicaDocumento";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useLeggiAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { mesiVuoti, useMonthlyTimeline } from "@/hooks/billing/useMonthlyTimeline";
 import { useDocumentCounts } from "@/hooks/billing/useDocumentCounts";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
@@ -78,7 +78,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
 import { exportToXLSX, type CsvColumn } from "@/lib/csvExport";
-import type { DocumentoFiscale, TipoDocumento, StatoDocumento, AnagraficaAzienda } from "@/types/fatturazione";
+import type { DocumentoFiscale, TipoDocumento, StatoDocumento } from "@/types/fatturazione";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import AnagraficheList from "./AnagraficheList";
@@ -336,7 +336,7 @@ function DocumentiFiscaliListInner() {
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
 
   const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
-  const { data: azienda } = useAnagraficaAzienda();
+  const leggiAnagrafica = useLeggiAnagraficaAzienda();
   const deleteMutation = useDeleteDocumento();
   const updateMutation = useUpdateDocumento();
   const ripristina = useRipristinaDocumento();
@@ -633,12 +633,13 @@ function DocumentiFiscaliListInner() {
         break;
       case "xml":
         try {
+          const azienda = await leggiAnagrafica();
           if (!azienda) {
             toast.error(tr("Anagrafica azienda non configurata"));
             return;
           }
           // La riga dell'elenco non ha le righe della fattura: l'XML nasce dal documento intero.
-          await scaricaXmlFattura(await rileggiDocumentoFiscale(doc.id), azienda as AnagraficaAzienda);
+          await scaricaXmlFattura(await rileggiDocumentoFiscale(doc.id), azienda);
           toast.success(tr("XML scaricato"));
         } catch (e: unknown) {
           toast.error(tr(getErrorMessage(e)));

@@ -11,7 +11,7 @@ import { OrderTrashConfirmDialog } from "@/components/orders/OrderTrashConfirmDi
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle} from '@/components/ui/alert-dialog';
 import {currentManagementScope, orderEconomicsRow, summarizeOrderEconomics, orderYear, previousOrderReasons, orderScopeGroupIds, type OrderScopeGroup} from "@/lib/orders/annualScope";
 import {TICKET_STATI_CHIUSI} from "@/types/tickets";
-import {readOrdersPage, readOrdersPreview, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
+import {readOrderCustomers, readOrdersPage, readOrdersPreview, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
@@ -1052,38 +1052,17 @@ function OrdersListInner() {
   const nFiltriCompatti = nAltriFiltri + Number(statusFilter !== "all") + Number(yearFilter !== "corrente");
   const hasAnyFilter = !!searchQuery || nFiltriCompatti > 0;
 
-  // 2026-05-27 (perfezione iter 11): dropdown clienti server-side.
-  // PRIMA: uniqueCustomers derivato da `orders` (= 20 righe pagina corrente).
-  // Se l'utente era a pagina 1 e cercava un cliente con commessa a pagina 5,
-  // il dropdown non lo elencava → impossibile filtrare per quel cliente.
-  // ORA: query separata che restituisce TUTTI i clienti con almeno una
-  // commessa per questa company. Limitato a 500 (limite ragionevole per
-  // un dropdown — oltre serve search server-side, da fare se serve).
-  // Cache 5 min: i clienti cambiano raramente, non vale invalidare ad ogni
-  // create/delete commessa.
+  // Una riga per cliente, anche quando lo stesso cliente ha migliaia di commesse.
+  // L'embed vuoto verifica solo l'esistenza di una commessa visibile e attiva.
   const { data: allCustomersWithOrders = [], isError: customersError, refetch: retryCustomers } = useQuery({
     queryKey: ["orders-customer-options", effectiveCompany?.id],
     enabled: !!effectiveCompany?.id && sidebarOpen,
     staleTime: 5 * 60 * 1000,
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("customer_id, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
-        .eq("company_id", effectiveCompany!.id)
-        .is("deleted_at", null)
-        .not("customer_id", "is", null)
-        .limit(2000).abortSignal(signal);
-      if (error) throw error;
-      const map = new Map<string, { id: string; name: string }>();
-      (data ?? []).forEach((row) => {
-        if (row.customer_id && row.customer && !map.has(row.customer_id)) {
-          map.set(row.customer_id, {
-            id: row.customer_id,
-            name: `${row.customer.first_name ?? ""} ${row.customer.last_name ?? ""}`.trim() || t("Senza nome"),
-          });
-        }
-      });
-      return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+      const clienti = await readOrderCustomers(effectiveCompany!.id, signal);
+      return clienti.map(({ id, first_name, last_name }) => ({
+        id, name: [first_name, last_name].filter(Boolean).join(" ").trim() || t("Senza nome"),
+      })).sort((a, b) => a.name.localeCompare(b.name, "it"));
     },
   });
 
@@ -1597,7 +1576,7 @@ function OrdersListInner() {
       operazioni_margine: { titolo: t("Margine a finire operazioni"), valore: soldi(to?.margineAFinire), icona: Percent, nota: t("stima su {n} operazioni con il piano", { n: to?.conPiano ?? 0 }) },
     };
     return valori;
-  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, t]);
+  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, isNative, t]);
 
   const opzioniTabella = viewMode === "table" ? (
     <div role="group" aria-label={t("Opzioni tabella commesse")} className="flex shrink-0 flex-wrap items-center gap-1.5 max-md:p-3">

@@ -144,8 +144,7 @@ export function filtraRapportini(righe: readonly RapportinoRiga[], f: FiltriRapp
     if (f.giorno && r.data_lavoro !== f.giorno) return false;
     if (f.cantiere && r.order_id !== f.cantiere) return false;
     if (f.stato && statoDi(r) !== f.stato) return false;
-    const persone = f.persona || testo ? personeDi(r) : [];
-    if (f.persona && !persone.some((p) => p.chiave === f.persona)) return false;
+    if (f.persona && !personeDi(r).some((p) => p.chiave === f.persona)) return false;
     if (testo && !(pronti ? ricerca.matchesPrepared(pronti.get(r.id) ?? []) : ricerca.matches(campiRicercaRapportino(r)))) return false;
     return true;
   });
