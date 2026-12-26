@@ -105,7 +105,7 @@ beforeEach(() => {
   stato.tipoSede = null;
   stato.sediSelezionate = [];
   // Lavori finiti: il loro margine è definitivo. Quelli aperti hanno le loro prove in fondo.
-  stato.cdg = ["PERDITA", "SOTTO", "MEDIA", "SANA", "VERIFICA"].map((id) => ({ id, work_state: "completed", pct_avanzamento: 1, margine_atteso_perc: null }));
+  stato.cdg = ["PERDITA", "SOTTO", "MEDIA", "SANA", "VERIFICA"].map((id) => ({ id, work_state: "completed", pct_avanzamento: 1, margine_atteso_perc: null as number | null }));
   // Senza struttura né percentuale dell'azienda le fasce seguono il margine diretto.
   stato.tabelle = {
     economia_commesse_azienda: [
@@ -543,7 +543,7 @@ it("il riepilogo non somma la stima percentuale allo storico già assorbito",asy
 
 
 describe("Lavori aperti, frase in testata e dati da completare (26/12/2026)", () => {
-  const aperta = (id: string, over: Record<string, unknown> = {}) => ({ id, work_state: "open", pct_avanzamento: 0, margine_atteso_perc: null, ...over });
+  const aperta = (id: string, over: Record<string, unknown> = {}) => ({ id, work_state: "open", pct_avanzamento: 0, margine_atteso_perc: null as number | null, ...over });
 
   it("pochi costi su un lavoro aperto sono «Provvisorio», mai «Sano», e la testata non dice che va bene", async () => {
     stato.tabelle.economia_commesse_azienda = [riga("APERTA", { consuntivo: 20, costo_acquisti: 20, margine: 980, margine_perc: 98 })];
