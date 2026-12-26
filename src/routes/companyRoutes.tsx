@@ -273,6 +273,7 @@ const SettingsApiKeys = lazy(() => import("@/pages/azienda/settings/SettingsApiK
 const SettingsWebhooks = lazy(() => import("@/pages/azienda/settings/SettingsWebhooks"));
 const SettingsEmailDomain = lazy(() => import("@/pages/azienda/settings/SettingsEmailDomain"));
 const SettingsEmailPreferences = lazy(() => import("@/pages/azienda/settings/SettingsEmailPreferences"));
+const SettingsSezioni = lazy(() => import("@/pages/azienda/settings/SettingsSezioni"));
 const SettingsBranding = lazy(() => import("@/pages/azienda/settings/SettingsBranding"));
 // v8.6.57 — Wrapper unificato Fatturazione (tab provider esterni + nativa SDI)
 const SettingsFatturazioneUnified = lazy(() => import("@/pages/azienda/settings/SettingsFatturazioneUnified"));
@@ -1435,6 +1436,7 @@ export default function CompanyRoutesContainer() {
           <Route path="dominio-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailDomain />)} />
           <Route path="preferenze-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailPreferences />)} />
           <Route path="privacy" element={<Navigate to="/azienda/impostazioni/sicurezza-privacy?tab=privacy" replace />} />
+          <Route path="sezioni" element={withCompanyPermission("canViewSettingsProfile", <SettingsSezioni />, (permissions) => permissions.isAdmin)} />
           <Route path="branding" element={withCompanyPermission("canViewSettingsCustomization", <SettingsBranding />)} />
           <Route path="modelli-pdf" element={withCompanyPermission("canViewSettingsOrders", <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer."><SettingsModelliPdf /></SoloTabletDesktop>)} />
           <Route path="template-preventivi" element={withCompanyPermission("canViewSettingsPricing", <SettingsQuoteTemplates />)} />

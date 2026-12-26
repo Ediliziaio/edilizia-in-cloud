@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useBillingMode } from "@/contexts/BillingModeContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { isCompanyPathAvailable } from "@/lib/companyManagementMode";
@@ -54,11 +55,12 @@ export function useVociTelefono() {
   const { effectiveCompany } = useAuth();
   const isDemoBaseline = isDemoCompanyId(effectiveCompany?.id);
   const showGarePilot = !!useGarePilot().role;
+  const { urlSpento } = useSezioniSpente();
   const filtra = useMemo(() => {
     return (items: NavItem[]) => {
       if (permissions.isLoading) {
         return items.filter((item) => {
-          if (item.garePilotOnly && !showGarePilot) return false;
+          if ((item.garePilotOnly && !showGarePilot) || urlSpento(item.url)) return false;
           if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
           if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
           if (item.url === "/azienda/contenuti-multimediali") return true;
@@ -70,7 +72,7 @@ export function useVociTelefono() {
         });
       }
       return items.filter((item) => {
-        if (item.garePilotOnly && !showGarePilot) return false;
+        if ((item.garePilotOnly && !showGarePilot) || urlSpento(item.url)) return false;
         if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
         if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
         if (item.url === "/azienda/contenuti-multimediali" && !canAccessMediaLibrary(permissions)) return false;
@@ -93,7 +95,7 @@ export function useVociTelefono() {
         return true;
       });
     };
-  }, [showGarePilot, permissions, isModuleEnabled, billingMode, isFeatureEnabled, isDemoBaseline, effectiveCompany?.management_mode]);
+  }, [showGarePilot, urlSpento, permissions, isModuleEnabled, billingMode, isFeatureEnabled, isDemoBaseline, effectiveCompany?.management_mode]);
 
   /** Gli indirizzi delle voci di menu che questa persona vede da telefono. */
   const apribili = useMemo(() => new Set(filtra(macroAreas.flatMap((a) => a.items)).map((i) => i.url)), [filtra]);

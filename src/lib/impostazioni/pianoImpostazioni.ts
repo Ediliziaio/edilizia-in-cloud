@@ -20,7 +20,7 @@
 import { sezioneDaPercorso } from "./gruppiImpostazioni";
 
 /** I moduli di subscription_plans.included_modules. */
-export type ModuloPiano = "orders" | "warehouse" | "calendar" | "customers" | "employees" | "tickets" | "forecast";
+export type ModuloPiano = "orders" | "warehouse" | "mezzi" | "calendar" | "customers" | "employees" | "tickets" | "forecast";
 
 export interface RequisitoPiano {
   /** Basta uno di questi moduli del piano… */
@@ -81,7 +81,7 @@ export const REQUISITI_IMPOSTAZIONI: Record<string, RequisitoPiano> = {
  */
 export const IMPOSTAZIONI_PER_TUTTI_I_PIANI = [
   // Account e azienda
-  "mio-profilo", "profilo", "sedi", "documenti-azienda", "branding", "abbonamento", "crediti", "notifiche",
+  "mio-profilo", "profilo", "sedi", "documenti-azienda", "sezioni", "branding", "abbonamento", "crediti", "notifiche",
   // Persone e sicurezza
   "persone", "utenti", "venditori", "staff", "team",
   "sicurezza-privacy", "sicurezza", "privacy", "security-dashboard", "attivita", "esporta-dati",
@@ -136,6 +136,7 @@ export function impostazioneNelPiano(percorso: string, stato: StatoPiano): boole
 const NOMI_MODULI: Record<ModuloPiano, string> = {
   orders: "Commesse",
   warehouse: "Magazzino",
+  mezzi: "Mezzi",
   calendar: "Calendario",
   customers: "Clienti",
   employees: "Personale",

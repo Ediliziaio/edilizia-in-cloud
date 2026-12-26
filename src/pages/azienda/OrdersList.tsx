@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
@@ -2244,6 +2245,7 @@ export default function OrdersList() {
   // Le analisi di marginalità hanno una vista a schede anche sul telefono.
   const isMobile = useIsMobile();
   const permissions = usePermissions();
+  const { spenta } = useSezioniSpente();
   // Chi ha solo il permesso «Ufficio acquisti» (senza vedere le commesse) entra
   // direttamente negli acquisti: è l'unica scheda che gli serve e che può leggere.
   const soloAcquisti = !permissions.canViewOrders && permissions.canManagePurchasing;
@@ -2273,7 +2275,7 @@ export default function OrdersList() {
     { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !spenta("provvigioni") },
   ].filter((t) => t.show);
   const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");

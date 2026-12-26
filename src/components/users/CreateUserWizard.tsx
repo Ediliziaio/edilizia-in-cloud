@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEmployeeAccountOptions } from "@/hooks/useEmployeeAccountOptions";
 import { OfficeProfileSelector } from "./OfficeProfileSelector";
@@ -220,6 +221,7 @@ const WIZARD_ECON_KEYS = new Set<string>(["can_view_order_amounts", "can_view_co
 
 export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, companyId }: CreateUserWizardProps) {
   const tr = useT();
+  const { spenta } = useSezioniSpente();
   const { toast } = useToast();
   // Passi: 1 = chi è (e si può già creare), 2 = permessi (facoltativo), 3 = fatto.
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -552,7 +554,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
               </div>
 
               {/* Venditore: provvigione accanto al flag «assunto». */}
-              {roleType === "salesperson" && (
+              {roleType === "salesperson" && !spenta("provvigioni") && (
                 <div className="space-y-1.5">
                   <Label htmlFor="wiz-commission">{tr("Provvigione %")}</Label>
                   <Input

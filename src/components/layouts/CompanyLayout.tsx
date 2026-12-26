@@ -122,6 +122,8 @@ import { useConversazioniNonLette } from "@/hooks/useConversazioniNonLette";
 
 import { TimbraHeaderButton } from "@/components/layouts/TimbraHeaderButton";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
+import { SezioneSpenta } from "@/components/sezioni/SezioneSpenta";
+import { SezioniSpente, useLeggiSezioniSpente, useSezioniSpente } from "@/hooks/useSezioni";
 import { MobileBottomNav } from "@/components/layouts/MobileBottomNav";
 import { PWAInstallBanner } from "@/components/ui/PWAInstallBanner";
 import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudit";
@@ -809,8 +811,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
 
   // La partita doppia si vede solo con «Contabilità generale in casa» accesa.
   const showGarePilot = !!useGarePilot().role;
+  const { urlSpento } = useSezioniSpente();
   const filterNavItems = useCallback((items: NavItem[]) => {
-    const visible = items.filter(item => !item.garePilotOnly || showGarePilot);
+    const visible = items.filter(item => (!item.garePilotOnly || showGarePilot) && !urlSpento(item.url));
     // v8.6.83 — Demo Mode policy:
     //   - featureKey con access_level=preview → visibile con badge DEMO
     //   - featureKey con access_level=disabled → nascosta
@@ -934,7 +937,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       }
       return true;
     }));
-  }, [showGarePilot, permissions, gatingLoading, isModuleEnabled, billingMode, getFeatureAccessLevel, isLimitedPlan, isDemoBaseline, limitsLoading, currentPlan, isCommercialistaMode, hasMultipleCompanies, schedeManodopera, effectiveCompany?.management_mode]);
+  }, [showGarePilot, urlSpento, permissions, gatingLoading, isModuleEnabled, billingMode, getFeatureAccessLevel, isLimitedPlan, isDemoBaseline, limitsLoading, currentPlan, isCommercialistaMode, hasMultipleCompanies, schedeManodopera, effectiveCompany?.management_mode]);
 
   // Preferiti e aperti di recente: solo fra le pagine che questo utente può aprire adesso.
   const menuPronto = !permissions.isLoading && !gatingLoading && !isCommercialistaMode;
@@ -1267,6 +1270,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     user,
     effectiveCompany,
   } = useAuth();
+  const sezioni = useLeggiSezioniSpente(effectiveCompany?.id);
   const permissions = usePermissions();
   const t = useT();
   const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
@@ -1397,10 +1401,10 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const apriAssistenza = () => { if (unreadCount) handleOpenChat(); else setChannelDialogOpen(true); };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
-    : <CompanyPageOutlet />;
+    : sezioni.urlSpento(location.pathname) ? <SezioneSpenta /> : <CompanyPageOutlet />;
   
   return (
-    <>
+    <SezioniSpente.Provider value={sezioni}>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
         chi tiene il menu fisso lo trova stretto; riaperto a mano resta aperto finché si resta in quella vista. */}
@@ -1631,6 +1635,6 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         mostraPulsante={deferredRealtimeReady && !isMobile}
       />
     </SidebarProvider>
-    </>
+    </SezioniSpente.Provider>
   );
 }
