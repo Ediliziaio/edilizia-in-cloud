@@ -152,7 +152,8 @@ BEGIN
    definition:=pg_get_functiondef(target);
    IF spec.source_anchor<>'' THEN
     IF strpos(body,spec.source_anchor)=0 THEN RAISE EXCEPTION 'Fiscal source anchor drift' USING ERRCODE='55000';END IF;
-    definition:=replace(definition,spec.source_anchor,spec.source_anchor||E'\n PERFORM public.authorization_billing_write_check('||spec.company_expr||',''can_view_billing.2'');');
+    -- Un PERFORM rimette FOUND a true: fuori da IF FOUND spegnerebbe il «non trovato» che segue.
+    definition:=replace(definition,spec.source_anchor,spec.source_anchor||E'\n IF FOUND THEN PERFORM public.authorization_billing_write_check('||spec.company_expr||',''can_view_billing.2''); END IF;');
    ELSE
     IF cardinality(string_to_array(body,'begin'))<>2 THEN RAISE EXCEPTION 'Fiscal source entry changed' USING ERRCODE='55000';END IF;
     definition:=replace(definition,'begin','begin'||E'\n PERFORM public.authorization_billing_write_check('||spec.company_expr||',''can_view_billing.2'');');
