@@ -16,10 +16,12 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from: (tabel
 } }) } }));
 const utente = vi.hoisted(() => ({ role: "super_admin" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => utente }));
+vi.mock("@/components/admin/crm-dashboard/CrmSegmentBars", () => ({ CrmFunnelCard: (): null => null }));
+vi.mock("@/components/admin/crm-dashboard/CrmSegmentDonuts", () => ({ CrmWinLossCard: (): null => null }));
 vi.mock("@/hooks/useAdminMarketing", () => ({ useAdminMarketing: () => accesso }));
 vi.mock("@/components/admin/PlatformCompanyProvider", () => ({ PlatformCompanyProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/pages/azienda/ReportisticaPage", () => ({ default: ({ senzaTitolo }: { senzaTitolo?: boolean }) => <p>Report di vendita {senzaTitolo ? "senza titolo" : "con titolo"}</p> }));
-import AdminMarketingReportistica from "@/pages/admin/marketing/AdminMarketingReportistica";
+import AdminAndamento from "@/pages/admin/marketing/AdminAndamento";
 import { giorno, provenienza, quante, raggruppa, testoDemo, type Persona } from "@/components/admin/report-lead/dati";
 import { percorsoArea } from "@/hooks/useAreaNavigate";
 import { LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
@@ -39,7 +41,7 @@ function Indirizzo() { return <output data-testid="url">{useLocation().search}</
 function apri(persone: Persona[], url = "", senza_contatto: unknown[] = [], error: unknown = null) {
   rpc.mockImplementation(() => ({ abortSignal: () => Promise.resolve({ data: error ? null : { dal: fa(730), al, persone, senza_contatto }, error }) }));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: 0, retryDelay: 1 } } })}>
-    <MemoryRouter initialEntries={["/admin/marketing/reportistica" + (url || "?sezione=contatti")]}><AdminMarketingReportistica /><Indirizzo /></MemoryRouter>
+    <MemoryRouter initialEntries={["/admin/marketing/dashboard" + (url || "?sezione=contatti")]}><AdminAndamento /><Indirizzo /></MemoryRouter>
   </QueryClientProvider>);
 }
 const tabella = () => screen.findByRole("table", { name: "Dai contatti ai clienti" });
@@ -198,7 +200,7 @@ it("senza permesso non legge niente", () => {
 });
 
 it("i collegamenti dei pannelli comuni restano nell'area in cui ci si trova", () => {
-  const qui = "/admin/marketing/reportistica";
+  const qui = "/admin/marketing/dashboard";
   expect(percorsoArea(qui, "/azienda/marketing/contatti/1?a=b")).toBe("/admin/marketing/contatti/1?a=b");
   expect(percorsoArea(qui, "/azienda/impostazioni/integrazioni")).toBe("/admin/impostazioni/integrazioni");
   expect(percorsoArea(qui, "/azienda/marketing/pubblicita")).toBe("/admin/impostazioni/integrazioni?apri=meta");

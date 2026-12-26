@@ -84,7 +84,7 @@ function NonLetto({ cosa, riprova }: { cosa: string; riprova: () => void }) {
 export default function AdminFvModulo() {
   const [scheda, setScheda] = useState<Scheda>("incentivi");
   return (
-    <PaginaAzienda titolo="Modulo Fotovoltaico" icona={Sun}
+    <PaginaAzienda titolo="Fotovoltaico" icona={Sun}
       schede={{ label: "Sezioni del modulo fotovoltaico", voci: [...SCHEDE], scelta: scheda, onCambia: (id) => setScheda(id as Scheda) }}>
       <TabsContent value={scheda} className="mt-0 space-y-3">
         {scheda === "incentivi" && <TabIncentivi />}

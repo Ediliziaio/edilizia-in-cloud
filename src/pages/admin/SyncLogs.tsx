@@ -1,5 +1,5 @@
 /**
- * Operazioni → Sincronizzazioni: i registri dei lavori automatici. Il titolo e le schede li dà l'hub Operazioni; i quattro
+ * Salute → Sincronizzazioni: i registri dei lavori automatici. Il titolo e le schede li dà la pagina Salute; i quattro
  * registri stanno accanto al titolo e nell'indirizzo (?registro=stripe: ci arriva la scheda Stripe di Integrazioni).
  */
 import { useState, type ReactNode } from "react";

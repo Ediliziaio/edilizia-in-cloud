@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,17 +11,19 @@ import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { PaginaAzienda, PaginaIncorporata } from "@/components/shared/PaginaAzienda";
 import { GoogleOrganicoChart } from "@/components/admin/site-traffic/GoogleOrganicoChart";
 import {
   DOMINIO_EIC, dominioSito, PERIODI_TRAFFICO, periodoTraffico, periodoConfrontoGoogle,
   useSitiGoogleMetriche, useConfrontoGoogle, useGoogleOrganicoGiornaliero,
 } from "@/hooks/useSitiGoogleMetriche";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
-import { ArrowUpRight, BarChart3, CalendarDays, Compass, FileText, Globe, Inbox, LogIn, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarDays, Compass, FileText, Globe, Inbox, LogIn, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
+
+const SitiGooglePage = lazy(() => import("@/pages/admin/SitiGooglePage"));
 
 interface Riepilogo {
   pagine_viste: number;
@@ -104,7 +106,7 @@ const SCHEDE = [
   { id: "pagine", label: "Pagine", icon: FileText },
   { id: "fonti", label: "Fonti", icon: Compass },
   { id: "richieste", label: "Richieste", icon: Inbox },
-  { id: "google", label: "Dati Google", icon: Globe },
+  { id: "google", label: "Siti e Google", icon: Globe },
 ] as const;
 type Scheda = (typeof SCHEDE)[number]["id"];
 
@@ -172,21 +174,16 @@ function DatiGoogleTraffico({ giorni }: { giorni: number }) {
   const statoFonte = (proprieta: string | null | undefined, conDati: boolean | undefined) =>
     !proprieta ? "Proprietà da associare" : conDati ? undefined : "Nessun dato per il periodo";
   return (
-    <Riquadro titolo={`Google · ${DOMINIO_EIC}`} icona={Globe} nota="GA4 misura le visite. Search Console mostra la visibilità nella ricerca Google."
-      azioni={
-        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
-          <Link to={`/admin/siti?giorni=${giorni}&sito=${DOMINIO_EIC}&traffico=organico`}>Confronta tutti i siti <ArrowUpRight /></Link>
-        </Button>
-      }>
+    <Riquadro titolo={`Google giorno per giorno · ${DOMINIO_EIC}`} icona={Globe} nota="GA4 misura le visite. Search Console mostra la visibilità nella ricerca Google.">
         {isLoading && <Skeleton className="h-24 w-full" />}
         {isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           Impossibile aggiornare i dati Google.
           <Button size="sm" variant="outline" onClick={() => void refetch()}>Riprova</Button>
         </div>}
         {data && !data.chiave_google && <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-          L’account di servizio Google va configurato in «Siti e Google».
+          L’account di servizio Google va configurato: i passi sono qui sopra.
         </p>}
-        {data && !sito && <p className="text-sm text-muted-foreground">Il sito va aggiunto in «Siti e Google».</p>}
+        {data && !sito && <p className="text-sm text-muted-foreground">Il sito va aggiunto con «Aggiungi sito».</p>}
         {sito?.ga4_property_id && sito?.gsc_site_url && (
           <section className="rounded-lg border p-3" aria-label="Confronto Google organico">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -245,7 +242,15 @@ export default function SiteTrafficPage() {
   const [parametri, setParametri] = useSearchParams();
   const queryClient = useQueryClient();
   const giorni = periodoTraffico(parametri.get("giorni"), 30);
-  const [scheda, setScheda] = useState<Scheda>(parametri.get("scheda") === "google" ? "google" : "andamento");
+  const scheda: Scheda = SCHEDE.find((s) => s.id === parametri.get("scheda"))?.id ?? "andamento";
+  const google = scheda === "google";
+  // Restano solo i giorni: gli altri filtri nell'indirizzo sono dell'elenco dei siti.
+  const setScheda = (id: string) => setParametri((prima) => {
+    const dopo = new URLSearchParams();
+    if (id !== "andamento") dopo.set("scheda", id);
+    if (prima.has("giorni")) dopo.set("giorni", prima.get("giorni")!);
+    return dopo;
+  }, { replace: true });
   const [metrica, setMetrica] = useState<Metrica>("visitatori");
   const [mostraNumeriGiorni, setMostraNumeriGiorni] = useState(false);
 
@@ -279,7 +284,7 @@ export default function SiteTrafficPage() {
 
   return (
     <PaginaAzienda titolo="Traffico del sito" icona={BarChart3}
-      azioni={<>
+      azioni={!google && <>
         {data?.calcolato_il && <span className="text-xs text-muted-foreground max-sm:hidden">Aggiornato alle {ora.format(new Date(data.calcolato_il))}</span>}
         <BottoneAggiorna etichetta="Aggiorna traffico" inCorso={isFetching} onClick={() => {
           void refetch();
@@ -288,14 +293,14 @@ export default function SiteTrafficPage() {
           void queryClient.invalidateQueries({ queryKey: ["admin-sito-google-organico-giornaliero"] });
         }} />
       </>}
-      schede={{ label: "Dettaglio del traffico", voci: SCHEDE, scelta: scheda, onCambia: (id) => setScheda(id as Scheda) }}>
-      {error && (
+      schede={{ label: "Dettaglio del traffico", voci: SCHEDE, scelta: scheda, onCambia: setScheda }}>
+      {error && !google && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
           <span className="text-destructive">Impossibile aggiornare i dati del traffico.</span>
           <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching}>Riprova</Button>
         </div>
       )}
-      <NumeriPagina titolo="Traffico" inAttesa={isLoading}
+      {!google && <NumeriPagina titolo="Traffico" inAttesa={isLoading}
         destra={<VisteElenco label="Periodo del traffico" valore={String(giorni)} viste={PERIODI_TRAFFICO.map((g) => ({ id: String(g), nome: `${g} giorni` }))}
           onCambia={(g) => setParametri((prev) => {
             const next = new URLSearchParams(prev);
@@ -310,7 +315,7 @@ export default function SiteTrafficPage() {
           { nome: "Richieste", valore: numero.format(r.richieste), spiega: r.tasso_richiesta_pct !== null ? `${numero.format(r.tasso_richiesta_pct)} richieste ogni 100 visite` : "nessuna visita nel periodo" },
           { nome: "Tempo tipico", valore: durata(r.tempo_tipico_pagina_s), spiega: `Tempo tipico su una pagina: ${r.viste_con_tempo > 0 ? `metà delle letture dura meno · su ${r.viste_con_tempo} viste` : "nessuna vista ancora misurata"}` },
           { nome: "Una pagina sola", valore: unaPaginaPct === null ? "—" : `${unaPaginaPct}%`, spiega: `Visite di una pagina sola: ${r.sessioni_una_pagina} visite su ${r.sessioni}`, tono: unaPaginaPct !== null && unaPaginaPct > 70 ? "attenzione" : undefined },
-        ] : ["Visitatori", "Visite", "Pagine viste", "Richieste"].map((nome) => ({ nome, valore: "—" }))} />
+        ] : ["Visitatori", "Visite", "Pagine viste", "Richieste"].map((nome) => ({ nome, valore: "—" }))} />}
 
       <TabsContent value={scheda} className="mt-0 min-w-0 space-y-3">
         {scheda === "andamento" && serie.length > 1 && (
@@ -372,7 +377,10 @@ export default function SiteTrafficPage() {
               colonne={COLONNE_FONTI} righe={fonti} chiave={(f) => f.fonte} />
           </div>
         )}
-        {scheda === "google" && <DatiGoogleTraffico giorni={giorni} />}
+        {google && <>
+          <PaginaIncorporata><Suspense fallback={<Skeleton className="h-48 w-full" />}><SitiGooglePage /></Suspense></PaginaIncorporata>
+          <DatiGoogleTraffico giorni={giorni} />
+        </>}
       </TabsContent>
     </PaginaAzienda>
   );

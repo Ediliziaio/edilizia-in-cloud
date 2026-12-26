@@ -31,7 +31,7 @@ export default function AdminFormBuilder() {
 
   return (
     <PlatformCompanyProvider>
-      <PaginaAzienda titolo="Form Builder" icona={FileText}>
+      <PaginaAzienda titolo="Moduli" icona={FileText}>
         <p className="text-xs text-muted-foreground">
           Moduli da incorporare nei tuoi siti (Marketing Edile, Vendita Edile…): i lead entrano nel CRM piattaforma con tag, assegnazione e link di uscita.
         </p>

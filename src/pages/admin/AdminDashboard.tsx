@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
-import { Collections, SystemPanel, RevenueHistory } from "@/components/admin/dashboard/DashboardInsights";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Collections, RevenueHistory } from "@/components/admin/dashboard/DashboardInsights";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { format, isValid } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowRight, Building2, ChartNoAxesCombined, LayoutDashboard, Mail, MessageCircle, Server, Wallet } from "lucide-react";
+import { ArrowRight, Building2, ChartNoAxesCombined, LayoutDashboard, Mail, MessageCircle, Sun, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -13,7 +13,7 @@ import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TabsContent } from "@/components/ui/tabs";
-import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { PaginaAzienda, PaginaIncorporata } from "@/components/shared/PaginaAzienda";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { AdminReadPanel } from "@/components/admin/AdminReadPanel";
@@ -26,10 +26,11 @@ import { saluteKey, useSalutePiattaforma } from "@/components/admin/platform-hea
 import { ProductUsage } from "@/components/admin/dashboard/ProductUsage";
 import { DashboardSkeleton } from "@/components/admin/dashboard/DashboardSkeleton";
 
+const SilvioAdminPage = lazy(() => import("@/pages/admin/SilvioAdminPage"));
+
 const CHIAVI = {
   history: ["admin-home-history"],
   payments: ["admin-home-paid"],
-  system: ["admin-home-health"],
   economics: ["admin-company-economics"],
   activation: ["admin-home-start"],
   soldi: ["admin-home-soldi"],
@@ -51,8 +52,9 @@ const SEZIONI = [
   { id: "Aziende", label: "Aziende", icon: Building2 },
   { id: "Economia", label: "Economia", icon: Wallet },
   { id: "Utilizzo", label: "Utilizzo", icon: ChartNoAxesCombined },
-  { id: "Sistema", label: "Sistema", icon: Server },
 ];
+/** Il riepilogo del mattino, solo ai super admin. */
+const SILVIO = { id: "Silvio", label: "Riepilogo di Silvio", icon: Sun };
 
 /**
  * Home della piattaforma. Risponde a cinque domande, nell'ordine in cui il
@@ -66,7 +68,9 @@ export default function AdminDashboard() {
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const view = (SEZIONI.find((item) => item.id === params.get("vista")) ?? SEZIONI[0]).id;
+  const sezioni = permissions.super_admin ? [...SEZIONI, SILVIO] : SEZIONI;
+  const view = (sezioni.find((item) => item.id === params.get("vista")) ?? SEZIONI[0]).id;
+  const silvio = view === SILVIO.id;
   const home = view === "Panoramica";
   const enabled = !!user?.id && !authLoading && !permissionsLoading && permissions.can_view_platform_stats;
 
@@ -77,34 +81,38 @@ export default function AdminDashboard() {
   if (authLoading || permissionsLoading) return <DashboardSkeleton />;
   if (!user?.id || !permissions.can_view_platform_stats) return <AccessDenied />;
 
+  // Lo stato dei servizi sta tutto in Salute: qui resta l'avviso quando qualcosa non va.
+  if (params.get("vista") === "Sistema") return <Navigate to="/admin/salute" replace />;
+
   const isRefreshing = soldi.isFetching || aziende.isFetching || outreach.isFetching;
   const aggiorna = () => Object.values(CHIAVI).forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
 
-  if (soldi.isLoading && aziende.isLoading && outreach.isLoading) return <DashboardSkeleton />;
+  if (!silvio && soldi.isLoading && aziende.isLoading && outreach.isLoading) return <DashboardSkeleton />;
 
   const oraDati = (home || view === "Economia") && soldi.data?.calcolato_il && isValid(new Date(soldi.data.calcolato_il))
     ? `Dati alle ${format(new Date(soldi.data.calcolato_il), "HH:mm", { locale: it })}` : null;
 
   return (
     <PaginaAzienda
-      titolo="Dashboard"
+      titolo="Oggi"
       icona={LayoutDashboard}
       schede={{
-        label: "Sezioni dashboard",
-        voci: SEZIONI,
+        label: "Sezioni di Oggi",
+        voci: sezioni,
         scelta: view,
         onCambia: (nome) => navigate(nome === "Panoramica" ? "/admin" : `/admin?vista=${nome}`),
       }}
-      azioni={<BottoneAggiorna inCorso={isRefreshing} onClick={aggiorna} />}
-      nuovo={permissions.super_admin ? { etichetta: "Nuova azienda", breve: "Nuova", onClick: () => navigate("/admin/aziende/nuova") } : undefined}
+      azioni={!silvio && <BottoneAggiorna inCorso={isRefreshing} onClick={aggiorna} />}
+      nuovo={permissions.super_admin && !silvio ? { etichetta: "Nuova azienda", breve: "Nuova", onClick: () => navigate("/admin/aziende/nuova") } : undefined}
     >
       <TabsContent value={view} className="mt-0 space-y-3">
-        {(home || view === "Sistema") && <CosaTocca>{(guastiGiaMostrati) => <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        {silvio && <PaginaIncorporata><Suspense fallback={<DashboardSkeleton />}><SilvioAdminPage /></Suspense></PaginaIncorporata>}
+        {home && <CosaTocca>{(guastiGiaMostrati) => <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_17rem]">
           <BriefingOperativo rows={aziende.error ? undefined : aziende.data} measuredAt={aziende.dataUpdatedAt} guastiGiaMostrati={guastiGiaMostrati} />
           <nav aria-label="Accessi rapidi" className="overflow-hidden rounded-xl border bg-card">
             <h2 className="border-b px-4 py-2.5 text-sm font-semibold">Accessi rapidi</h2>
             <ul className="divide-y text-[13px] max-xl:grid max-xl:grid-cols-2 max-xl:divide-y-0">
-              {([["Servizi e anomalie", "/admin/salute"], ["Sincronizzazioni", "/admin/sync-logs"], ...(home ? [["Andamento ricavi", "/admin/cohort"]] : [["Processi pianificati", "/admin/salute?tab=job"]]), ...(permissions.super_admin ? [["Consumi per azienda", "/admin/consumi"]] : [])]).map(([label, to]) => (
+              {([["Servizi e anomalie", "/admin/salute"], ["Sincronizzazioni", "/admin/salute?tab=sync"], ["Andamento ricavi", "/admin/cohort"], ...(permissions.super_admin ? [["Consumi per azienda", "/admin/consumi"]] : [])]).map(([label, to]) => (
                 <li key={to}>
                   <Link to={to} className="flex items-center justify-between gap-2 px-4 py-2 font-medium hover:bg-muted/50 hover:text-primary">
                     <span className="truncate">{label}</span><ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -121,13 +129,12 @@ export default function AdminDashboard() {
           {permissions.billing_read && <RevenueHistory userId={user.id} />}
           {view === "Economia" && permissions.billing_read && <Collections userId={user.id} />}
         </>}
-        {view === "Sistema" && <SystemPanel userId={user.id} />}
-        {view !== "Sistema" && (
+        {!silvio && (
           <AdminReadPanel title="Attività aziende" error={aziende.error} fetching={aziende.isFetching} onRetry={() => void aziende.refetch()} skeletonClass="h-64">
             {aziende.data && <ProductUsage key={view} rows={aziende.data} measuredAt={aziende.dataUpdatedAt} canCreate={permissions.super_admin} mode={view} />}
           </AdminReadPanel>
         )}
-        {(home || view === "Sistema") && (
+        {home && (
           <AdminReadPanel title="Outreach" error={outreach.error} fetching={outreach.isFetching} onRetry={() => void outreach.refetch()} skeletonClass="h-40">
             {outreach.data && <OutreachInCorso o={outreach.data} />}
           </AdminReadPanel>

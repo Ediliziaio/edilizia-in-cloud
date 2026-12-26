@@ -1,10 +1,10 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { BarChart3, Building2, Handshake, LayoutList, Loader2, Megaphone, Users, Video } from "lucide-react";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { CrmFunnelCard } from "@/components/admin/crm-dashboard/CrmSegmentBars";
+import { CrmWinLossCard } from "@/components/admin/crm-dashboard/CrmSegmentDonuts";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
-import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
 import { confrontabile, nelPeriodo, numero, periodi, quante, quota, raggruppamenti, schemaReport, type Periodo, type Raggruppamento, type Report } from "@/components/admin/report-lead/dati";
 import { ReportLead } from "@/components/admin/report-lead/ReportLead";
 import { Filtro } from "@/components/admin/platform-health/Pezzi";
@@ -17,39 +17,27 @@ import { Trattative } from "@/components/admin/report-vendita/Trattative";
 import { Videochiamate } from "@/components/admin/report-vendita/Videochiamate";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
-import { TabsContent } from "@/components/ui/tabs";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { useAdminMarketing } from "@/hooks/useAdminMarketing";
 import { supabase } from "@/integrations/supabase/client";
 import { LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 
-const ReportisticaPage = lazy(() => import("@/pages/azienda/ReportisticaPage"));
-
-const sezioni = [
-  { id: "riepilogo", label: "Riepilogo", icon: LayoutList },
-  { id: "contatti", label: "Contatti", icon: Users },
-  { id: "trattative", label: "Trattative", icon: Handshake },
-  { id: "videochiamate", label: "Videochiamate", icon: Video },
-  { id: "abbonamenti", label: "Prove e abbonamenti", icon: Building2 },
-  { id: "vendite", label: "Vendite e pubblicità", icon: Megaphone },
-] as const;
-type Sezione = (typeof sezioni)[number]["id"];
-const Attesa = () => <div role="status" aria-label="Caricamento" className="flex items-center justify-center py-20"><Loader2 aria-hidden="true" className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+/** Le sezioni di «Andamento» che leggono i report: le altre sono in AdminMarketingCommercialDashboard. */
+export type SezioneReport = "riepilogo" | "contatti" | "trattative" | "videochiamate" | "abbonamenti";
 /** Il valore scritto nell'indirizzo, se è uno di quelli ammessi. */
 const scelto = <T extends string>(ammessi: Record<T, string>, valore: string | null, partenza: T) => (Object.keys(ammessi) as T[]).find((v) => v === valore) ?? partenza;
 const opzioni = { staleTime: 300_000, refetchOnWindowFocus: false, retry: 1 } as const;
 
-export default function AdminMarketingReportistica() {
-  const { hasAccess, permLoading } = useAdminMarketing();
+export default function AdminMarketingReportistica({ sezione }: { sezione: SezioneReport }) {
+  const { companyId } = useAdminMarketing();
   const [params, setParams] = useSearchParams();
   const cache = useQueryClient();
-  // «sezione» e non «vista»: «vista» lo usa già il pannello Oggi. I vecchi indirizzi («?tab=venditori») aprono ancora i report di vendita.
-  const sezione: Sezione = params.has("tab") ? "vendite" : sezioni.find((s) => s.id === params.get("sezione"))?.id ?? "riepilogo";
-  const periodo = scelto(periodi, params.get("periodo"), "90");
-  const conLead = sezione !== "vendite", conVendita = conLead && sezione !== "contatti";
+  const periodo = scelto<Periodo>(periodi, params.get("periodo"), "90");
+  const giorni = periodo === "tutto" ? 365 : Number(periodo);
+  const conVendita = sezione !== "contatti";
 
   const lead = useQuery({
-    ...opzioni, enabled: hasAccess && conLead, queryKey: ["admin-report-lead"],
+    ...opzioni, queryKey: ["admin-report-lead"],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("admin_report_lead" as never, { p_liste: LISTE_IMPORTATE } as never).abortSignal(AbortSignal.timeout(20_000));
       if (error) throw error;
@@ -57,16 +45,13 @@ export default function AdminMarketingReportistica() {
     },
   });
   const vendita = useQuery({
-    ...opzioni, enabled: hasAccess && conVendita, queryKey: ["admin-report-vendita"],
+    ...opzioni, enabled: conVendita, queryKey: ["admin-report-vendita"],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("admin_report_vendita" as never).abortSignal(AbortSignal.timeout(20_000));
       if (error) throw error;
       return schemaVendita.parse(data);
     },
   });
-
-  if (permLoading) return <Attesa />;
-  if (!hasAccess) return <div className="flex flex-col items-center justify-center py-20 text-center"><BarChart3 aria-hidden="true" className="mb-4 h-12 w-12 text-muted-foreground/40" /><h1 className="text-lg font-semibold text-muted-foreground">Accesso negato</h1></div>;
 
   /** Un valore vuoto (cioè quello di partenza) si toglie dall'indirizzo. */
   function scrivi(valori: Record<string, string>) {
@@ -115,38 +100,26 @@ export default function AdminMarketingReportistica() {
     return <Riepilogo dati={d} {...comuni} filtri={<>{filtroPeriodo}{filtroPercorso}</>} />;
   }
 
-  return (
-    <PaginaAzienda titolo="Report" icona={BarChart3}
-      azioni={conLead && <BottoneAggiorna inCorso={legge} onClick={rileggi} />}
-      schede={{
-        label: "Sezioni del report", voci: sezioni, scelta: sezione, fitta: true,
-        // Cambiando sezione restano periodo e percorso; «dividi per» ha voci diverse in ognuna e riparte.
-        onCambia: (v) => setParams((prima) => {
-          const nuovi = new URLSearchParams();
-          if (v !== "riepilogo") nuovi.set("sezione", v);
-          if (v !== "vendite") for (const nome of ["periodo", "percorso"]) { const valore = prima.get(nome); if (valore) nuovi.set(nome, valore); }
-          return nuovi;
-        }, { replace: true }),
-      }}>
-      <TabsContent value={sezione} className="mt-0 space-y-3">
-        <NumeriPagina titolo="Numeri del report" numeri={sezione === "contatti" ? lead.data ? numeriContatti(lead.data, periodo, dentro) : [] : dati && conVendita ? numeriVendita(sezione, dati, periodo, dentro) : []} />
-        {sezione === "vendite" ? <>
-          <p className="px-1 text-xs text-muted-foreground">Questi report leggono importo, venditore, preventivi e chiamate delle trattative: dove non sono compilati restano a zero.</p>
-          <PlatformCompanyProvider><Suspense fallback={<Attesa />}><ReportisticaPage senzaTitolo /></Suspense></PlatformCompanyProvider>
-        </> : sezione === "contatti" ? <ReportLead query={lead} {...comuni} per={scelto<Raggruppamento>(raggruppamenti, params.get("per"), "provenienza")} filtroPercorso={filtroPercorso} scrivi={scrivi} /> : <>
-          {letture.some((q) => q.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
-            <span>{dati ? "Aggiornamento non riuscito. Sono visibili gli ultimi dati letti." : "Impossibile caricare il report."}</span>
-            <Button type="button" size="sm" variant="outline" onClick={rileggi}>Riprova</Button>
-          </div>}
-          {dati ? contenuto(dati) : !letture.some((q) => q.isError) && <div role="status" aria-label="Caricamento del report" className="space-y-2 rounded-xl border bg-card p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-40 w-full" /></div>}
-        </>}
-      </TabsContent>
-    </PaginaAzienda>
-  );
+  return <>
+    <ComandiPagina azioni={<BottoneAggiorna inCorso={legge} onClick={rileggi} />} />
+    <NumeriPagina titolo="Numeri del report" numeri={sezione === "contatti" ? lead.data ? numeriContatti(lead.data, periodo, dentro) : [] : dati ? numeriVendita(sezione, dati, periodo, dentro) : []} />
+    {sezione === "contatti" ? <ReportLead query={lead} {...comuni} per={scelto<Raggruppamento>(raggruppamenti, params.get("per"), "provenienza")} filtroPercorso={filtroPercorso} scrivi={scrivi} /> : <>
+      {letture.some((q) => q.isError) && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
+        <span>{dati ? "Aggiornamento non riuscito. Sono visibili gli ultimi dati letti." : "Impossibile caricare il report."}</span>
+        <Button type="button" size="sm" variant="outline" onClick={rileggi}>Riprova</Button>
+      </div>}
+      {dati ? contenuto(dati) : !letture.some((q) => q.isError) && <div role="status" aria-label="Caricamento del report" className="space-y-2 rounded-xl border bg-card p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-40 w-full" /></div>}
+    </>}
+    {/* Dagli stessi contatti e trattative, ma dal CRM: dove si perde e perché. */}
+    {sezione === "trattative" && <div className="grid items-start gap-3 lg:grid-cols-2">
+      <CrmFunnelCard companyId={companyId} days={giorni} />
+      <CrmWinLossCard companyId={companyId} days={giorni} />
+    </div>}
+  </>;
 }
 
 type Dentro = (percorso: string | null) => boolean;
-function numeriVendita(sezione: Sezione, { lead, vendita }: DatiReport, periodo: Periodo, dentro: Dentro) {
+function numeriVendita(sezione: SezioneReport, { lead, vendita }: DatiReport, periodo: Periodo, dentro: Dentro) {
   const video = nelPeriodo(vendita.videochiamate.filter((v) => dentro(v.percorso) && v.esito !== "futura"), (v) => v.giorno, periodo, vendita.al);
   const registrate = nelPeriodo(vendita.aziende, (a) => a.creata, periodo, vendita.al).length;
   const paganti = vendita.aziende.filter((a) => a.situazione === "pagante");

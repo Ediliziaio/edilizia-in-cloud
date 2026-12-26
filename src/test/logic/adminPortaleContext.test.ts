@@ -94,7 +94,7 @@ describe("AdminPortalePage / PortalePage admin context", () => {
   describe("testata non azienda-edile", () => {
     it("usa la testata comune, senza parole di cantiere", () => {
       const testata = adminWrapperSource.match(/<PaginaAzienda[^>]*>/)?.[0] ?? "";
-      expect(testata).toContain('titolo="Portale Formazione"');
+      expect(testata).toContain('titolo="Formazione"');
       expect(testata.toLowerCase()).not.toContain("cantiere");
       expect(testata.toLowerCase()).not.toContain("dpi");
     });

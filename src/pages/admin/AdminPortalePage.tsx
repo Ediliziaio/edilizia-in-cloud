@@ -61,7 +61,7 @@ function AdminPortaleInner() {
   });
 
   return (
-    <PaginaAzienda titolo="Portale Formazione" icona={GraduationCap}>
+    <PaginaAzienda titolo="Formazione" icona={GraduationCap}>
       {hasCourses && <AdminPortaleDistributionBar />}
 
       <Suspense fallback={<PortaleSkeleton />}>

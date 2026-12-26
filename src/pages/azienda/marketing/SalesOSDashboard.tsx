@@ -51,7 +51,7 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import { AlertTriangle, ArrowRight, Clock3, Download, FileSignature, Gauge, Handshake, ListChecks, Megaphone, Percent, Receipt, Target, TrendingUp, Users, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock3, Download, FileSignature, Handshake, ListChecks, Megaphone, Percent, Receipt, Target, TrendingUp, Users, Zap } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useAreaNavigate, usePercorsoArea } from "@/hooks/useAreaNavigate";
 import { COLORI_GRAFICO, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, testoLegenda } from "@/components/charts/grafici/comune";
@@ -62,11 +62,11 @@ import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LeadScoringConfigForm } from "@/components/marketing/LeadScoringConfigForm";
-import { RefreshCw, Settings2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { getPeriodRange, PERIOD_OPTIONS, type PeriodRange, type SalesOSPeriod } from "@/lib/salesOSPeriod";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -840,18 +840,16 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
 // ─── SalesOSDashboard (pagina principale) ────────────────────────────────────
 
 /**
- * `incorporata`: la scheda «Oggi» di Reportistica (25/11/2026: Sales OS non è più una
- * pagina a sé). Niente titolo (c'è quello di Reportistica) e la scheda interna sta in
- * «?vista=», perché «?tab=» è la scheda di Reportistica. Senza, è la pagina dell'area
- * superadmin (AdminSalesOS), com'era.
+ * La scheda «Oggi» di Reportistica (25/11/2026: Sales OS non è più una pagina a sé) e, nel superadmin, la sezione
+ * «Previsioni» di Andamento. Niente titolo, c'è quello della pagina che la contiene; la scheda interna sta in «?vista=»,
+ * perché «?tab=» è la scheda di Reportistica.
  */
-export default function SalesOSDashboard({ incorporata = false }: { incorporata?: boolean } = {}) {
+export default function SalesOSDashboard() {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
-  const chiaveScheda = incorporata ? "vista" : "tab";
-  const queryTab = searchParams.get(chiaveScheda);
+  const queryTab = searchParams.get("vista");
   const activeTab = isSalesOSTab(queryTab) ? queryTab : "pipeline";
   // Con più pipeline i numeri messi insieme non dicono niente: cicli e tassi
   // di lavori diversi. Sta nell'URL come il periodo e la scheda.
@@ -892,8 +890,8 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
 
   const parametriScheda = (scheda: SalesOSTab) => {
     const nextParams = new URLSearchParams(searchParams);
-    if (scheda === "pipeline") nextParams.delete(chiaveScheda);
-    else nextParams.set(chiaveScheda, scheda);
+    if (scheda === "pipeline") nextParams.delete("vista");
+    else nextParams.set("vista", scheda);
     return nextParams;
   };
   const urlScheda = (scheda: SalesOSTab) => `?${parametriScheda(scheda)}`;
@@ -959,13 +957,13 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
         <Pannello icona={Users} titolo={t("Contatti migliori")} nota={t("per punteggio")} azione={(
           <div className="flex gap-2">
             <RimandoClassificaVenditori
-              onApri={incorporata ? () => {
+              onApri={() => {
                 // Stessa pagina: si cambia scheda, la pipeline scelta resta.
                 const nextParams = new URLSearchParams();
                 nextParams.set("tab", "venditori");
                 if (pipelineId) nextParams.set("pipeline", pipelineId);
                 setSearchParams(nextParams);
-              } : undefined}
+              }}
             />
             <Select value={String(topLeadsLimit)} onValueChange={(v) => setTopLeadsLimit(Number(v))}>
               <SelectTrigger className="h-8 w-auto gap-1.5 text-xs" aria-label={t("Quanti contatti")}><SelectValue /></SelectTrigger>
@@ -988,26 +986,6 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
         </Pannello>
       </TabsContent>
     </>
-  );
-
-  // La pagina del superadmin: cornice comune, schede in testata; la sintesi sta nella prima, quella che si apre.
-  if (!incorporata) return (
-    <PaginaAzienda titolo="Sales OS" icona={Gauge} azioni={selettori}
-      schede={{
-        label: "Sales OS", scelta: schedaAttiva, onCambia: handleTabChange,
-        voci: [
-          { id: "pipeline", label: t("Trattative"), icon: TrendingUp },
-          { id: "stalled", label: t("Ferme"), icon: AlertTriangle },
-          { id: "team", label: t("Contatti"), icon: Users },
-          ...(isMobile ? [] : [
-            { id: "analisi", label: t("Fonti"), icon: Megaphone },
-            { id: "config", label: t("Punteggio"), icon: Settings2 },
-          ]),
-        ],
-      }}>
-      {schedaAttiva === "pipeline" && sintesi}
-      {pannelli}
-    </PaginaAzienda>
   );
 
   return (
