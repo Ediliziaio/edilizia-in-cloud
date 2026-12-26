@@ -1,4 +1,4 @@
--- PROPOSTA, NON APPLICATA. Eliminare, annullare e riaprire una richiesta d'offerta a una ditta.
+-- Eliminare, annullare e riaprire una richiesta d'offerta a una ditta.
 --
 -- Oggi il registro sa creare, inviare e quotare, ma non tornare indietro: una richiesta sbagliata resta per sempre.
 --  - «elimina»: solo una bozza mai uscita (né inviata, né pubblicata, né con offerta).
@@ -9,7 +9,6 @@
 -- Cambia solo `private.gestisci_richieste`, l'ingresso di `public.registro_subappalto`; permessi e firma restano.
 -- La risposta porta `annullabili: true`: l'app mostra i comandi solo se lo trova, quindi l'ordine con il deploy è libero.
 --
--- Prima di applicarla: spostarla in supabase/migrations con una versione libera, `apply_migration`, riallineare il registro.
 -- Prova: src/test/security/subappaltoAnnullaRichiesta.test.ts.
 SET LOCAL lock_timeout = '3s';
 

@@ -23,7 +23,7 @@ Il giro si ferma prima dell'invio, quindi si comincia da lì.
 4. **«Continua all'invio».** Un riquadro con tutte le ditte: si completa l'email mancante, si preme una volta.
    Ogni ditta riceve la propria email, con PDF ed Excel. Se una non parte, si riprova solo quella.
 5. **Eliminare una bozza, annullare una richiesta inviata** (col motivo, e si può riaprire).
-   Serve la migrazione `docs/migrazioni-proposte/subappalto_annulla_richiesta.sql`: finché non è applicata, i comandi non compaiono.
+   Migrazione `20300130120000_subappalto_annulla_richiesta.sql`.
 6. **Pop-up.** Se la spesa supera il previsto, il margine mostrato è quello di oggi, col previsto accanto.
    Una fase chiusa non propone più di chiedere preventivi. L'inizio preso dai rapportini si legge vicino al campo vuoto.
 

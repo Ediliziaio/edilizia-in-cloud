@@ -1,4 +1,4 @@
-/** Eliminare, annullare e riaprire una richiesta d'offerta: la proposta SQL provata sulle funzioni vere del registro. */
+/** Eliminare, annullare e riaprire una richiesta d'offerta: la migrazione provata sulle funzioni vere del registro. */
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -39,7 +39,7 @@ beforeAll(async () => {
       $$select a='${AZIENDA}' and (u='${UFFICIO}' or (u='${LETTORE}' and permesso like 'can_view%'))$$;
   `);
   for (const m of ["20290420120000_registro_subappalto_commessa.sql", "20291216230000_richieste_multiple_portale.sql", "20291216231000_subappalto_segnali.sql"]) await db.exec(migrazione(m));
-  const proposta = readFileSync("docs/migrazioni-proposte/subappalto_annulla_richiesta.sql", "utf8");
+  const proposta = migrazione("20300130120000_subappalto_annulla_richiesta.sql");
   // Due volte: rilanciarla non cambia niente.
   await db.exec(proposta); await db.exec(proposta);
   await db.exec(`insert into auth.users values('${UTENTE_DITTA}');
