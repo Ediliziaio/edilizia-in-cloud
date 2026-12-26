@@ -68,7 +68,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { matchesWorkFilter, summarizeWork, parseWorkAmount, validWorkDates, wouldDuplicateAssignment, phasePlanningIssues, type PlanningSection, type WorkFilter } from "@/lib/orders/workPlanning";
 import { ElencoAssegnazioni, WorkAssignmentRow as AssignmentRow, type AssignmentPatch } from "./WorkAssignmentRow";
-import { economiaFasi, type EconomiaFase } from "@/lib/orders/economiaFasi";
+import { economiaFasi, type EconomiaFase, margineDaMostrare } from "@/lib/orders/economiaFasi";
 import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 import { posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
 import { useVociPrevisteFasi } from "@/hooks/useVociPrevisteFasi";
@@ -943,8 +943,9 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       };
     const scoperte = new Set(phases.filter((p) => p.status !== "completata" && !p.assignments.length && !squadrePerFase.get(p.id)?.length
       && !squadreGeneraliPerFase.get(p.id)?.length).map((p) => p.id));
+    const fasiChiuse = new Set(phases.filter((p) => p.status === "completata").map((p) => p.id));
     const riepilogoSubappalto = puoSubappaltare && sezione === "sottofasi" && attiva &&
-      <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id} ambiti={[attiva]} albero={albero} richiedi={bersagli.length===1 && bersagli[0].id===attiva.id ? ()=>vaiA("subappalto","nuova-richiesta") : undefined} apri={() => vaiA("subappalto", "lavorazioni")} />;
+      <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id} ambiti={[attiva]} albero={albero} chiuse={fasiChiuse} richiedi={bersagli.length===1 && bersagli[0].id===attiva.id ? ()=>vaiA("subappalto","nuova-richiesta") : undefined} apri={() => vaiA("subappalto", "lavorazioni")} />;
     const puoAvanzate = puoModificare && !voce && bersagli.length === 1 && bersagli[0].id === attiva?.id;
     const advanced = avanzate && puoAvanzate;
     const soloVoci = bersagli.length > 0 && bersagli.every(a => !!a.sottofaseId);
@@ -962,7 +963,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         }}>
         {sezione === "subappalto" && puoSubappaltare && (
           <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id}
-            ambiti={bersagli} albero={albero} apertura={organizza.subappalto} onOccupato={setOccupato} />
+            ambiti={bersagli} albero={albero} chiuse={fasiChiuse} apertura={organizza.subappalto} onOccupato={setOccupato} />
         )}
         {sezione === "previsionale" && fase && <div className="space-y-3">
           <HrOreFase name={fase.name} assignments={fase.assignments} plan={previsioneSalvata.fasi.get(fase.id)} incompletePlan={previsionale.carica || !!previsionale.errore} />
@@ -1619,7 +1620,13 @@ function NumeriFase({ economia, vedeVenduto, vedeCosti, vedeMargini, soloAvviso,
     numeri.push({ nome: tr("Costo previsto"), valore: economia?.costoPrevisto ? formatCurrency(economia.costoPrevisto) : "—" });
     numeri.push({ nome: tr("Speso finora"), valore: economia?.costoConsuntivo ? formatCurrency(economia.costoConsuntivo) : "—", urgente: sforato, nota: sforato ? tr("oltre il previsto") : undefined });
   }
-  if (vedeVenduto && vedeCosti && vedeMargini) numeri.push({ nome: tr("Margine previsto"), valore: economia?.marginePrevistoPct != null ? `${economia.marginePrevistoPct.toLocaleString(intlCampo())}%` : "—" });
+  // Oltre il previsto, il margine del preventivo non è più quello vero: si mostra quello di oggi, col previsto accanto.
+  const percento = (n: number | null | undefined) => n != null ? `${n.toLocaleString(intlCampo())}%` : "—";
+  const margine = margineDaMostrare(economia);
+  if (vedeVenduto && vedeCosti && vedeMargini) numeri.push({
+    nome: margine.oggi ? tr("Margine a oggi") : tr("Margine previsto"), valore: percento(margine.pct), urgente: margine.oggi,
+    nota: margine.previsto != null ? tr("previsto {n}", { n: percento(margine.previsto) }) : undefined,
+  });
   return <>
     {!soloAvviso && numeri.length > 0 && <NumeriSezione voci={numeri} />}
     {vedeCosti && oreSenzaCosto > 0 && (
@@ -2148,6 +2155,7 @@ function PhaseCard({
                     aria-label={tr("Giorno in cui {fase} è iniziata davvero", { fase: phase.name })}
                     title={tr("Vuoto: lo deduce il primo rapportino sulla fase.")}
                   />
+                  {!phase.iniziata_il && tempi?.realeInizio && <span className="whitespace-nowrap">{tr("dai rapportini: {data}", { data: format(parseISO(tempi.realeInizio), "dd/MM") })}</span>}
                 </label>
                 {phase.status === "completata" && <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
                   <span>{tr("finita il")}</span>
