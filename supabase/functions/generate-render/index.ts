@@ -715,9 +715,8 @@ Deno.serve(async (req) => {
         // F1 (audit 16/07) — refund_render_credit_all al posto di v1: v1 si
         // blocca ("already_refunded") se la sessione ha GIÀ un refund da un
         // ciclo precedente → il consume del ciclo corrente restava non
-        // rimborsato. refund_all rimborsa tutti i consume scoperti: con la
-        // correzione inclusa non c'è niente da restituire, e renderebbe il
-        // credito del render di prima, che è stato consegnato.
+        // rimborsato. refund_all restituisce i consume senza un render
+        // consegnato: con la correzione inclusa non ne è stato scalato nessuno.
         if (creditDeducted && refundableCompanyId && refundableSessionId) {
           try {
             const { data: refundAllRes, error: refundAllErr } = await supabase
