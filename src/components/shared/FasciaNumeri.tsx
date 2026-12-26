@@ -4,7 +4,7 @@
  * Le pagine di solito passano da `OperationalSummary`, `NumeriPagina`, `KpiMobili` o `NumeriSezione`, che la usano tutti.
  * L'aspetto sta in `styles/fascia-dati.css`.
  */
-import { useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ElementType, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -127,6 +127,11 @@ function Nota({ nome, children }: { nome: string; children: ReactNode }) {
   );
 }
 
+const nomeIntero = (e: MouseEvent<HTMLSpanElement>) => {
+  const s = e.currentTarget;
+  if (s.scrollWidth > s.clientWidth) s.title = (s.textContent ?? "").trim(); else s.removeAttribute("title");
+};
+
 export function Dato({ nome, valore, spiega, info, extra, dettaglio, nota, tono, icona: Icona, inAttesa, attivo, onClick, to, className }: DatoProps) {
   const t = useT();
   const comuni = {
@@ -134,11 +139,11 @@ export function Dato({ nome, valore, spiega, info, extra, dettaglio, nota, tono,
     "data-tono": !inAttesa && !nullo(valore) ? tono : undefined,
     "data-attivo": attivo || undefined,
     "aria-busy": !!inAttesa,
-    // Il nome può essere accorciato: intero sta qui, con la cifra e la spiegazione.
-    title: [testo(nome), testo(spiega)].filter(Boolean).join(" · ") || undefined,
+    // Solo se dice qualcosa in più: il nome da solo, ripetuto, copriva la cifra. Il nome accorciato si legge intero da `nomeIntero`.
+    title: testo(spiega) ? [testo(nome), testo(spiega)].filter(Boolean).join(" · ") : undefined,
   };
   const dentro = <>
-    <span className="dato-nome">{Icona && <Icona aria-hidden="true" />}<span>{nome}{" "}</span>{info && !inAttesa && <Nota nome={testo(nome)}>{info}</Nota>}</span>
+    <span className="dato-nome">{Icona && <Icona aria-hidden="true" />}<span onMouseEnter={testo(spiega) ? undefined : nomeIntero}>{nome}{" "}</span>{info && !inAttesa && <Nota nome={testo(nome)}>{info}</Nota>}</span>
     <span className="dato-cifra">
       {inAttesa
         ? <span role="status" aria-label={t("Caricamento {nome}", { nome: testo(nome) || t("indicatore") })} className="dato-attesa animate-pulse" />
