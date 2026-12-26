@@ -88,6 +88,7 @@ function controlliRiconosciuti(testo: string): string[] {
  */
 const PUBBLICHE_DI_PROPOSITO: Record<string, string> = {
   "documenti-cantiere": "Cartello di cantiere: il token revocabile apre solo la selezione di allegati operativi approvati. La funzione rilegge i permessi prima di firmare un URL di 60 secondi.",
+  "preventivo-ditta": "Risposta della ditta a una richiesta d'offerta: token casuale di 244 bit salvato in impronta, con scadenza e limite di tentativi; mostra solo le righe di quella richiesta. Lo scarico dell'allegato pretende il JWT dell'ufficio.",
   "giornale-dl-documento": "Link al giornale firmato per la direzione lavori: token in impronta, scadenza 30 giorni, solo giornate firmate.",
   "campo-link-entra": "link d'accesso dell'operaio: serve un token casuale di 256 bit, salvato solo come impronta, valido una volta e con scadenza; apre solo l'account di quel dipendente",
   "accountant-self-signup": "registrazione dal portale commercialisti: limite di 3 per IP al giorno, email da confermare",

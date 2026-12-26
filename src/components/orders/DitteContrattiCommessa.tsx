@@ -54,7 +54,7 @@ import { VerbaleSalSubDialog } from "@/components/subappaltatori/VerbaleSalSubDi
 import { chiaveAffidamenti, type AffidamentoChiFaCosa } from "@/lib/subappaltatori/affidamentiCommessa";
 import { useRegistroSubappaltoLocale } from "@/hooks/useRegistroSubappaltoLocale";
 import { riepilogoOfferta } from "@/lib/subappaltatori/prezziOfferta";
-import type { RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
+import { nonPartecipa, type RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Tabelle recenti, non ancora tutte nei tipi generati.
@@ -187,7 +187,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
   const richiesteAperte = registro.richieste.filter((r) => !(r.offerta?.contrattoId ?? r.contrattoId));
   const contoRichieste = {
     bozze: richiesteAperte.filter((r) => !r.inviataIl && !r.offerta).length,
-    inAttesa: richiesteAperte.filter((r) => r.inviataIl && !r.offerta).length,
+    inAttesa: richiesteAperte.filter((r) => r.inviataIl && !r.offerta && !nonPartecipa(r)).length,
     daCompletare: richiesteAperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte > 0).length,
     conOfferta: richiesteAperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte === 0).length,
   };

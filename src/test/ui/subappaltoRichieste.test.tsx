@@ -14,10 +14,12 @@ const stubs = vi.hoisted(() => ({
   annullate: [] as RichiestaDaLavorazioni[],
   aggiorna: vi.fn(),
   editor: vi.fn(),
+  rpc: vi.fn(async (_nome: string, _p: Record<string, string>) => ({ data: "g".repeat(64), error: null as null })),
+  invoke: vi.fn(async (_nome: string, _o: unknown) => ({ data: null as null, error: { context: null as null } })),
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "azienda", name: "Impresa test" } }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: stubs.rpc, functions: { invoke: stubs.invoke }, from: () => {
   const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({data: null as null,error: null as null}), single: async () => ({ data: { email: "preventivi@example.invalid" }, error: null as null }) };
   return builder;
 } } }));
@@ -302,4 +304,25 @@ it("su una fase chiusa non propone preventivi, ma lascia fare il contratto", () 
   expect(screen.queryByRole("button", { name: "Chiedi preventivo" })).toBeNull();
   expect(screen.getByText("Fase chiusa")).toBeVisible();
   expect(screen.getByRole("button", { name: "Prepara contratto" })).toBeEnabled();
+});
+
+const conRisposta: RichiestaDaLavorazioni = { ...richiesta, inviataIl: "2026-01-03T09:00:00Z",
+  offerta: { data: "2026-01-05", riferimento: "Risposta online", prezzi: { [richiesta.righe[0].id]: 10 } },
+  risposta: { il: "2026-01-05T10:00:00Z", da: "link", prezzi: { [richiesta.righe[0].id]: 10 }, note: { [richiesta.righe[0].id]: "ponteggio escluso" }, escluse: [], messaggio: "Da febbraio", allegato: { percorso: "a/b", nome: "nostra.pdf" } } };
+
+it("mostra cosa ha scritto la ditta e apre il suo allegato", async () => {
+  stubs.richieste = [conRisposta];
+  disegna();
+  expect(await screen.findByText(/Compilata dalla ditta online il 05\/01\/2026/)).toHaveTextContent("con note");
+  expect(screen.getByText("«Da febbraio»")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "nostra.pdf" }));
+  await waitFor(() => expect(stubs.invoke).toHaveBeenCalledWith("preventivo-ditta", { body: expect.objectContaining({ azione: "scarica", richiesta: richiesta.id }) }));
+});
+
+it("una ditta che non partecipa non è più «in attesa», e la voce torna da chiedere", async () => {
+  const rifiutata: RichiestaDaLavorazioni = { ...richiesta, inviataIl: "2026-01-03T09:00:00Z", rifiuto: { il: "2026-01-04T10:00:00Z", da: "link", motivo: "Siamo pieni" } };
+  stubs.richieste = [rifiutata];
+  disegna();
+  expect(await screen.findByText("Ha rinunciato il 04/01/2026: Siamo pieni")).toBeVisible();
+  expect(screen.queryByText("In attesa di offerta")).toBeNull();
 });

@@ -17,16 +17,17 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AziendaDocumento } from "@/lib/documentiOperativi/modello";
 import { htmlToPlainText } from "@/lib/emailTemplates";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { emailValida, inviaRichiestaEmail, testoEmailRichiesta, type TracciaInvio } from "@/lib/subappaltatori/invioRichieste";
+import { emailValida, inviaRichiestaEmail, LINK_IN_ANTEPRIMA, testoEmailRichiesta, type TracciaInvio } from "@/lib/subappaltatori/invioRichieste";
 import type { RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 import { OfficeSelect } from "./OfficeSelect";
 
 type Esito = { stato: "invio" | "inviata" | "errore"; motivo?: string };
 
-export function InviaRichiesteDialog({ richieste, azienda, utenteId, tracce, segnaInviata, onOccupato, onChiudi }: {
+export function InviaRichiesteDialog({ richieste, azienda, utenteId, tracce, creaLink, segnaInviata, onOccupato, onChiudi }: {
   richieste: readonly RichiestaDaLavorazioni[]; azienda: AziendaDocumento; utenteId: string;
   /** Vive fuori dal riquadro: chiuderlo e riaprirlo non fa dimenticare cosa è già partito. */
   tracce: Map<string, TracciaInvio>;
+  creaLink?: (id: string) => Promise<string | null>;
   segnaInviata: (id: string) => Promise<unknown>;
   onOccupato?: (si: boolean) => void;
   onChiudi: () => void;
@@ -71,7 +72,7 @@ export function InviaRichiesteDialog({ richieste, azienda, utenteId, tracce, seg
   const testo = useQuery({
     queryKey: ["testo-richiesta-subappalto", prima?.id],
     enabled: !!prima,
-    queryFn: () => testoEmailRichiesta(prima, azienda),
+    queryFn: () => testoEmailRichiesta(prima, azienda, creaLink ? LINK_IN_ANTEPRIMA : null),
   });
 
   const casella = caselle.data?.find((c) => c.id === casellaScelta) ?? caselle.data?.[0];
@@ -95,7 +96,7 @@ export function InviaRichiesteDialog({ richieste, azienda, utenteId, tracce, seg
         tracce.set(r.id, traccia);
         const destinatario = emailDi(r).trim();
         try {
-          await inviaRichiestaEmail({ richiesta: r, destinatario, azienda, utenteId, casellaId: casella.id, traccia });
+          await inviaRichiestaEmail({ richiesta: r, destinatario, azienda, utenteId, casellaId: casella.id, traccia, creaLink: creaLink && (() => creaLink(r.id)) });
         } catch (e) {
           segna(r.id, { stato: "errore", motivo: e instanceof Error ? t(e.message) : t("Invio fallito") });
           continue;
@@ -126,7 +127,7 @@ export function InviaRichiesteDialog({ richieste, azienda, utenteId, tracce, seg
     <DialogContent className="flex max-h-[92dvh] flex-col gap-3 sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{t(elenco.length === 1 ? "Invia la richiesta" : "Invia {n} richieste", { n: elenco.length })}</DialogTitle>
-        <DialogDescription>{t("Ogni ditta riceve la propria email con il PDF e il foglio Excel da compilare. Le ditte non si vedono tra loro.")}</DialogDescription>
+        <DialogDescription>{t("Ogni ditta riceve la propria email con il link per rispondere online, il PDF e il foglio Excel. Le ditte non si vedono tra loro.")}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
         {caselle.isError && <p role="alert" className="text-sm text-destructive">{t("Impossibile caricare le caselle email.")} <Button variant="link" size="sm" onClick={() => void caselle.refetch()}>{t("Riprova")}</Button></p>}
