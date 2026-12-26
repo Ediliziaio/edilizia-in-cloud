@@ -81,7 +81,7 @@ export default function PersonalePage() {
 function PersonaleContent() {
   const t = useT();
   const hasFleetTrack = useFleetTrackAccess();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const isMobile = useIsMobile();
   const permessi = usePermissions();
   // Le paghe le vede chi le vedeva già; a un vecchio indirizzo la pagina risponde che sono riservate.

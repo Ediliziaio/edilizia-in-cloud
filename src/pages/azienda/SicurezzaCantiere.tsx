@@ -144,7 +144,7 @@ export default function SicurezzaCantiere() {
   const canScadenze = canWrite && azioniSicurezza.scadenze;
   const canPsc = canWrite && azioniSicurezza.psc;
   const queryClient = useQueryClient();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
 
   const [duvriDialogOpen, setDuvriDialogOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState("");

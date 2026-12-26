@@ -253,7 +253,7 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
   };
 
   return (
-    <ScrollArea className="flex-1 bg-gradient-to-b from-white via-white to-blue-50/40">
+    <ScrollArea className="flex-1 bg-blue-50/40">
       <div className="p-3 space-y-4">
         {/* Sotto i 768px c'e' gia' il bottone tondo «Scrivi» sopra la lista. */}
         <Button

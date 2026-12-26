@@ -48,7 +48,7 @@ export default function MarketingDashboard() {
 }
 
 export function AreaMarketing(props: PropsArea) {
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const { effectiveCompany } = useAuth();
   if (isScopriPlan) return <>{props.children(alPosto(<UpgradeScopriWall type="crm_pipeline" inline />))}</>;
   if (!effectiveCompany?.id) return <>{props.children(alPosto(<SenzaAzienda />))}</>;

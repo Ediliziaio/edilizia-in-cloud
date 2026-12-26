@@ -59,6 +59,12 @@ export function scartoDocumenti(d?: {fatturato:number|null; incassato:number|nul
   return Number.isFinite(delta) ? Math.abs(delta) / 100 : null;
 }
 
+/** La commessa è stata fatturata per intero: importo pattuito e fatture coincidono, a meno di qualche centesimo di IVA. */
+export function fatturataPerIntero(d: Parameters<typeof scartoDocumenti>[0], pattuitoLordo: number) {
+  return d?.fatturato != null && pattuitoLordo > 0 && scartoDocumenti(d) === 0 &&
+    Math.abs(cents(d.fatturato) - cents(pattuitoLordo)) <= 5;
+}
+
 // Mostra la base rate solo quando spiega esattamente il netto documentale.
 // Non prova il pagamento né autorizza una compensazione.
 export function pianoQuadrato(d: Parameters<typeof scartoDocumenti>[0], rate: number) {

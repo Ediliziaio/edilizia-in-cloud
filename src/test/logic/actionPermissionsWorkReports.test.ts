@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync,writeFileSync,mkdtempSync,rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -257,7 +258,7 @@ const whatsapp=async()=>{
    const data=name==="whatsapp_contesto_rapportino"?await val("SELECT public.whatsapp_contesto_rapportino($1,$2,$3,$4)",[args.p_company,args.p_user,args.p_order,args.p_day])
     :await val("SELECT public.authorization_work_report_whatsapp_save($1,$2,$3,$4,$5,$6)",[args._company,args._actor,args._order,args._id,args._expected_updated_at,JSON.stringify(args._patch)]);
    return{data,error:null};
-  }catch(error){await db.exec("ROLLBACK TO real_report_rpc");return{data:null,error:{message:error instanceof Error?error.message:String(error)}};}
+  }catch(error){await db.exec("ROLLBACK TO real_report_rpc");return{data:null,error:{message:testoGrezzoErrore(error)}};}
   finally{await db.exec("RELEASE real_report_rpc");}
  };
  const ctx={supabase:transport,company_id:A,user_id:U,employee_id:E,kind:"operaio",sessionId:null,waNumberId:"synthetic",phone:"39000000000",role_grants:["rapportino.write"],locale:"it"}as unknown as ToolCtx;

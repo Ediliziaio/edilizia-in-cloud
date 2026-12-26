@@ -1,11 +1,23 @@
 import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse";
-import {readAllOrderRows} from "./listScope";
+import {readAllOrderRows, readOrderDetails} from "./listScope";
 import {supabase} from "@/integrations/supabase/client";
 import type {OrderWithDetails} from "@/lib/orderUtils";
 import type {OrdersFilterState} from "@/components/orders/OrdersFilterSidebar";
 import type {DateRange} from "@/pages/azienda/OrdersList/constants";
 import {addDays, format} from "date-fns";
 import type { ImportiFinanziari } from "@/lib/orders/importiFinanziari";
+
+export function readOrderCustomers(companyId: string, signal: AbortSignal) {
+  return readAllOrderRows((from, to) => supabase
+    .from("profiles")
+    .select("id, first_name, last_name, commesse:orders!orders_customer_id_fkey!inner()")
+    .eq("company_id", companyId)
+    .eq("commesse.company_id", companyId)
+    .is("commesse.deleted_at", null)
+    .order("id")
+    .range(from, to)
+    .abortSignal(signal));
+}
 
 export interface OrdersReaderFilters {
   companyId: string | undefined;
@@ -56,9 +68,27 @@ export async function readOrdersPage(
   signal?: AbortSignal,
   leggiImportiGiaCaricati?: () => ReadonlyMap<string, ImportiFinanziari> | undefined,
 ): Promise<{orders: OrderWithDetails[]; totalCount: number}> {
+  return readOrders(filters, from, to, true, signal, leggiImportiGiaCaricati);
+}
+
+/** L'anteprima non mostra il totale. Lo calcola solo la pagina definitiva. */
+export async function readOrdersPreview(filters: OrdersReaderFilters, size: number, signal?: AbortSignal) {
+  const { orders } = await readOrders(filters, 0, size - 1, false, signal);
+  return { orders };
+}
+
+async function readOrders(
+  filters: OrdersReaderFilters,
+  from: number,
+  to: number,
+  countPage: boolean,
+  signal?: AbortSignal,
+  leggiImportiGiaCaricati?: () => ReadonlyMap<string, ImportiFinanziari> | undefined,
+) {
   const {companyId, focusIds, paymentIds, salespersonFilter, laborFilter, supplierFilter, sidebarFilters, customerFilter, debouncedSearch, statusFilter, supportStatusId, lastStatusId, hideCompleted, amountMin, amountMax, isYearCorrente, monthFilter, hasSelectedYear, selectedYear, contractDateRange, warehouseDateRange, expectedDateRange, sortField, sortDir} = filters;
 
       if (!companyId) return { orders: [] as OrderWithDetails[], totalCount: 0 };
+      signal?.throwIfAborted();
       const completaImporti = (righe: OrderWithDetails[]) => leggiModalitaCommesse(companyId, righe, signal, leggiImportiGiaCaricati);
 
       // Join filters are resolved before the main order query and pagination.
@@ -71,15 +101,7 @@ export async function readOrdersPage(
       if (focusIds !== null) intersect(focusIds);
       if (statusFilter === "__assistenza__" && filters.supportOrderIds) intersect(filters.supportOrderIds);
       if (paymentIds !== null) intersect(paymentIds);
-      if (filters.excludeOrderIds?.length) {
-        const esclusi = new Set(filters.excludeOrderIds);
-        if (allowedOrderIds === null) {
-          const ids = await readAllOrderRows((start, end) => supabase.from("orders").select("id")
-            .eq("company_id", companyId).is("deleted_at", null).order("id").range(start, end));
-          allowedOrderIds = ids.map(row => row.id);
-        }
-        allowedOrderIds = allowedOrderIds.filter(id => !esclusi.has(id));
-      }
+      if (allowedOrderIds?.length === 0) return { orders: [] as OrderWithDetails[], totalCount: 0 };
 
       if (salespersonFilter !== "all") {
         const spOrders = await readAllOrderRows((start, end) => supabase
@@ -113,7 +135,7 @@ export async function readOrdersPage(
       }
 
       const sf = sidebarFilters;
-      if (sf.salespersonId) {
+      if (sf.salespersonId && sf.salespersonId !== salespersonFilter) {
         const data = await readAllOrderRows((start, end) => supabase.from("order_salespeople").select("order_id").eq("salesperson_id", sf.salespersonId).order("id").range(start, end));
         intersect((data ?? []).map(row => row.order_id));
       }
@@ -130,6 +152,12 @@ export async function readOrdersPage(
         intersect([...ids]);
       }
 
+      // Applica le esclusioni agli ID già filtrati, evitando di scaricare
+      // l'intero archivio una seconda volta per costruire il complemento.
+      const excluded = new Set(filters.excludeOrderIds);
+      if (allowedOrderIds !== null && excluded.size) {
+        allowedOrderIds = allowedOrderIds.filter(id => !excluded.has(id));
+      }
       if (allowedOrderIds !== null && allowedOrderIds.length === 0) {
         return { orders: [] as OrderWithDetails[], totalCount: 0 };
       }
@@ -238,29 +266,25 @@ export async function readOrdersPage(
       // completa ricalcolava anche tutte le commesse fuori dalla pagina.
       let pageIds: string[];
       let totalCount: number;
-      if ((allowedOrderIds !== null && allowedOrderIds.length > 100) || to === Infinity) {
-        const intersectLocally = allowedOrderIds !== null && allowedOrderIds.length > 100;
+      const intersectLocally = allowedOrderIds !== null && allowedOrderIds.length > 100;
+      const excludeLocally = allowedOrderIds === null && excluded.size > 0;
+      if (intersectLocally || excludeLocally || to === Infinity) {
         const idsQuery = buildQuery("id", intersectLocally ? null : allowedOrderIds);
         const rows = await readAllOrderRows((start, end) => idsQuery.range(start, end));
         const allowed = intersectLocally ? new Set(allowedOrderIds!) : null;
-        const matching = (rows as unknown as Array<{id: string}>).map(row => row.id).filter(id => !allowed || allowed.has(id));
+        const matching = (rows as unknown as Array<{id: string}>).map(row => row.id).filter(id => !excluded.has(id) && (!allowed || allowed.has(id)));
         pageIds = matching.slice(from, to === Infinity ? undefined : to + 1);
         totalCount = matching.length;
       } else {
-        const { data, error, count } = await buildQuery("id", allowedOrderIds, true).range(from, to);
+        const { data, error, count } = await buildQuery("id", allowedOrderIds, countPage).range(from, to);
         if (error) throw error;
         pageIds = ((data ?? []) as unknown as Array<{id: string}>).map(row => row.id);
         totalCount = count ?? 0;
       }
-      const byId = new Map<string, OrderWithDetails>();
-      for (let offset = 0; offset < pageIds.length; offset += 50) {
-        signal?.throwIfAborted();
-        const { data, error } = await buildQuery(columns, pageIds.slice(offset, offset + 50));
-        if (error) throw error;
-        for (const row of (data ?? []) as unknown as OrderWithDetails[]) byId.set(row.id, row);
-      }
-      // Gli ID fissano l'ordine della pagina anche se i dati cambiano tra le due
-      // letture. Ogni batch conserva filtri, tenant e RLS e omette righe revocate.
-      const pageRows = pageIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []);
+      const pageRows = await readOrderDetails<OrderWithDetails>(
+        pageIds,
+        ids => buildQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error: unknown}>,
+        signal,
+      );
       return { orders: await completaImporti(pageRows), totalCount };
 }

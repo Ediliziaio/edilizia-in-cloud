@@ -1,9 +1,10 @@
 import { Workbook } from "exceljs";
 import { righeExport } from "./analisiPrevisione";
 import { impattiMargine } from "./controlliProspetto";
+import type { TrattenutaConto } from "./ritenutaCommessa";
 import type { PrevisioneAFinire } from "./previsioneAFinire";
 
-export function libroPrevisione(p: PrevisioneAFinire, note: string[]) {
+export function libroPrevisione(p: PrevisioneAFinire, note: string[], trattenuta?: TrattenutaConto | null) {
   const libro = new Workbook();
   const crea = (nome: string, righe: (string | number | null)[][]) => {
     const foglio = libro.addWorksheet(nome, {
@@ -24,7 +25,7 @@ export function libroPrevisione(p: PrevisioneAFinire, note: string[]) {
     foglio.eachRow((row, n) => {
       const forte =
         n === 1 ||
-        ["Costi diretti", "Margine diretto", "Margine dopo struttura"].includes(
+        ["Costi diretti", "Margine diretto", "Margine dopo struttura", "Margine dopo trattenuta"].includes(
           String(row.getCell(1).value).split(" · ")[0],
         );
       row.height = n === 1 ? 26 : 21;
@@ -56,7 +57,7 @@ export function libroPrevisione(p: PrevisioneAFinire, note: string[]) {
     });
     return foglio;
   };
-  const foglio = crea("Fine lavori", righeExport(p, true));
+  const foglio = crea("Fine lavori", righeExport(p, true, trattenuta));
   foglio.addRow([]);
   for (const nota of note) {
     const r = foglio.addRow([nota]);

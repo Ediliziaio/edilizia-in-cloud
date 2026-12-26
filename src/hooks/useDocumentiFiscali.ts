@@ -198,7 +198,7 @@ async function conStornato(doc: DocumentoFiscale): Promise<DocumentoFiscale> {
 
 // ─── List hook ────────────────────────────────────────────────
 
-export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}) {
+export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}, paginaPrimaDeiDettagli = false) {
   const companyId = useEffectiveCompanyId();
   const page = filters.page ?? 0;
   const perPage = filters.perPage ?? 50;
@@ -206,86 +206,107 @@ export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}) {
   return useQuery({
     queryKey: queryKeys.documentiFiscali.list(companyId ?? undefined, filters as unknown as Record<string, unknown>),
     enabled: !!companyId,
-    queryFn: async () => {
-      const timeout = createTimeoutSignal(DOCUMENTI_QUERY_TIMEOUT_MS);
+    queryFn: async ({ signal }) => {
+      const timeout = createTimeoutSignal(DOCUMENTI_QUERY_TIMEOUT_MS, signal);
       try {
-        let query = supabase
-          .from((filters.conImportate ? "documenti_fiscali_elenco_operativo" : "documenti_fiscali_elenco") as never)
-          .select(filters.conImportate ? COLONNE_ELENCO : "*", { count: "exact" })
-          .eq("company_id", companyId!);
+        const leggi = async (soloId: boolean, ids?: string[]) => {
+          let query = supabase
+            .from((soloId ? "documenti_fiscali_elenco_con_importate" : filters.conImportate ? "documenti_fiscali_elenco_operativo" : "documenti_fiscali_elenco") as never)
+            .select(soloId ? "id,origine,updated_at" : filters.conImportate ? COLONNE_ELENCO : "*", ids ? {} : { count: "exact" })
+            .eq("company_id", companyId!);
 
-        if (filters.showDeleted || filters.ordinamento === "aggiornamento") {
-          query = query.order("updated_at", { ascending: false });
-        } else if (filters.ordinamento === "progressivo") {
-          query = query.order("anno", { ascending: false, nullsFirst: false })
-            .order("numero_progressivo", { ascending: false, nullsFirst: false })
-            .order("data_emissione", { ascending: false });
-        } else {
-          query = query.order("data_emissione", { ascending: false });
-        }
-        // Pareggi deterministici: due pagine non devono ripetere o saltare righe.
-        query = query.order("id", { ascending: false })
-          .range(page * perPage, (page + 1) * perPage - 1);
+          if (filters.showDeleted || filters.ordinamento === "aggiornamento") {
+            query = query.order("updated_at", { ascending: false });
+          } else if (filters.ordinamento === "progressivo") {
+            query = query.order("anno", { ascending: false, nullsFirst: false })
+              .order("numero_progressivo", { ascending: false, nullsFirst: false })
+              .order("data_emissione", { ascending: false });
+          } else {
+            query = query.order("data_emissione", { ascending: false });
+          }
+          // Pareggi deterministici: due pagine non devono ripetere o saltare righe.
+          query = query.order("id", { ascending: false });
+          query = ids ? query.in("id", ids) : query.range(page * perPage, (page + 1) * perPage - 1);
 
-        // Cestino: show only soft-deleted docs; otherwise exclude them
-        if (filters.showDeleted) {
-          query = query.not("deleted_at", "is", null);
-        } else {
-          query = query.is("deleted_at", null);
-        }
+          // Cestino: show only soft-deleted docs; otherwise exclude them
+          if (filters.showDeleted) {
+            query = query.not("deleted_at", "is", null);
+          } else {
+            query = query.is("deleted_at", null);
+          }
 
-        if (filters.tipo) {
-          const tipi = Array.isArray(filters.tipo) ? filters.tipo : [filters.tipo];
-          query = query.in("tipo", tipi);
-        }
-        if (filters.stato && !filters.showDeleted) {
-          const stati = Array.isArray(filters.stato) ? filters.stato : [filters.stato];
-          query = query.in("stato", stati);
-        }
-        if (filters.emessi && !filters.showDeleted) {
-          query = query.not("stato", "in", "(bozza,annullata)");
-        }
-        if (filters.scaduta && !filters.showDeleted) {
-          query = query.eq("elenco_scaduta", true);
-        }
-        if (filters.anagrafica_id) {
-          query = query.eq("anagrafica_id", filters.anagrafica_id);
-        }
-        if (filters.sdi && !filters.showDeleted) {
-          query = (filters.sdi === "esterna" ? query.eq("origine", "importata") : query.eq("elenco_fase_sdi", filters.sdi))
-            .not("stato", "in", "(annullata,stornata)");
-        }
-        if (filters.conImportate) {
-          // Filtri AND distinti dalla OR della barra libera (anche insieme).
-          const contiene = (v: string) => `%${v.trim().replace(/[\\%_]/g, "\\$&")}%`;
-          if (filters.cliente?.trim()) query = query.ilike("elenco_cliente", contiene(filters.cliente));
-          if (filters.commessa?.trim()) query = query.ilike("elenco_commesse", contiene(filters.commessa));
-          if (filters.conNote) query = query.eq("elenco_con_note", true);
-          if (filters.conAllegati) query = query.gt("elenco_allegati", 0);
-          if (filters.incasso === "scaduta") query = query.gt("elenco_residuo", 0)
-            .lt("elenco_prossima_scadenza", giornoItaliano()).not("elenco_incasso", "eq", "non_previsto");
-          else if (filters.incasso) query = query.eq("elenco_incasso", filters.incasso);
-        }
-        if (filters.data_da) {
-          query = query.gte("data_emissione", filters.data_da);
-        }
-        if (filters.data_a) {
-          query = query.lte("data_emissione", filters.data_a);
-        }
-        const ricerca = ricercaDocumenti(filters.search ?? "", filters.conImportate);
-        // Note autorizzate nella stessa query: nessuna ricerca parziale né errore
-        // ignorato di una seconda RPC. Count e range vedono lo stesso predicato.
-        if (ricerca) query = query.or(ricerca);
+          if (filters.tipo) {
+            const tipi = Array.isArray(filters.tipo) ? filters.tipo : [filters.tipo];
+            query = query.in("tipo", tipi);
+          }
+          if (filters.stato && !filters.showDeleted) {
+            const stati = Array.isArray(filters.stato) ? filters.stato : [filters.stato];
+            query = query.in("stato", stati);
+          }
+          if (filters.emessi && !filters.showDeleted) {
+            query = query.not("stato", "in", "(bozza,annullata)");
+          }
+          if (filters.scaduta && !filters.showDeleted) {
+            query = query.eq("elenco_scaduta", true);
+          }
+          if (filters.anagrafica_id) {
+            query = query.eq("anagrafica_id", filters.anagrafica_id);
+          }
+          if (filters.sdi && !filters.showDeleted) {
+            query = (filters.sdi === "esterna" ? query.eq("origine", "importata") : query.eq("elenco_fase_sdi", filters.sdi))
+              .not("stato", "in", "(annullata,stornata)");
+          }
+          if (filters.conImportate) {
+            // Filtri AND distinti dalla OR della barra libera (anche insieme).
+            const contiene = (v: string) => `%${v.trim().replace(/[\\%_]/g, "\\$&")}%`;
+            if (filters.cliente?.trim()) query = query.ilike("elenco_cliente", contiene(filters.cliente));
+            if (filters.commessa?.trim()) query = query.ilike("elenco_commesse", contiene(filters.commessa));
+            if (filters.conNote) query = query.eq("elenco_con_note", true);
+            if (filters.conAllegati) query = query.gt("elenco_allegati", 0);
+            if (filters.incasso === "scaduta") query = query.gt("elenco_residuo", 0)
+              .lt("elenco_prossima_scadenza", giornoItaliano()).not("elenco_incasso", "eq", "non_previsto");
+            else if (filters.incasso) query = query.eq("elenco_incasso", filters.incasso);
+          }
+          if (filters.data_da) {
+            query = query.gte("data_emissione", filters.data_da);
+          }
+          if (filters.data_a) {
+            query = query.lte("data_emissione", filters.data_a);
+          }
+          const ricerca = ricercaDocumenti(filters.search ?? "", filters.conImportate);
+          // Note autorizzate nella stessa query: nessuna ricerca parziale né errore
+          // ignorato di una seconda RPC. Count e range vedono lo stesso predicato.
+          if (ricerca) query = query.or(ricerca);
 
-        const { data, error, count } = await withClientTimeout(
-          query.abortSignal(timeout.signal),
-          "Documenti fiscali",
-          DOCUMENTI_QUERY_TIMEOUT_MS,
-        );
-        if (error) throw error;
+          const { data, error, count } = await withClientTimeout(
+            query.abortSignal(timeout.signal),
+            "Documenti fiscali",
+            DOCUMENTI_QUERY_TIMEOUT_MS,
+          );
+          if (error) throw error;
+
+          return { data: (data ?? []) as unknown as Record<string, unknown>[], count };
+        };
+
+        // La vista operativa calcola allegati, scadenze e commesse prima del sort.
+        // Se questi campi non decidono la pagina, calcolali solo per gli ID visibili.
+        const separa = paginaPrimaDeiDettagli && filters.conImportate && perPage <= 50 && !filters.showDeleted &&
+          !filters.search?.trim() && !filters.commessa?.trim() && !filters.conNote &&
+          !filters.conAllegati && !filters.incasso && filters.ordinamento !== "aggiornamento";
+        let { data, count } = await leggi(!!separa);
+        if (separa && data.length) {
+          const ids = data.map(r => String(r.id));
+          const dettagli = await leggi(false, ids);
+          // Se una modifica concorrente ha cambiato righe, ordine o versione,
+          // rileggi la pagina in un unico snapshot, senza mescolare i risultati.
+          const coerenti = dettagli.data.length === data.length && dettagli.data.every((r, i) =>
+            r.id === data[i].id && r.origine === data[i].origine && r.updated_at === data[i].updated_at);
+          if (coerenti) data = dettagli.data;
+          else ({ data, count } = await leggi(false));
+        }
 
         return {
-          documenti: ((data as unknown[]) ?? []).map((r) => mapRow(r as Record<string, unknown>)),
+          documenti: data.map(r => mapRow(r)),
           total: count ?? 0,
           page,
           perPage,

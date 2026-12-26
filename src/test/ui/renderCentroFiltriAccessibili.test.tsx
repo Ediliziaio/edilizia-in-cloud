@@ -59,6 +59,6 @@ import { RenderUnifiedGallery } from "@/components/render/RenderUnifiedGallery";
 it.each(["caricamento", "errore", "vuoto"])("la galleria distingue disponibilità e zero: %s", (state) => {
   render(<MemoryRouter><RenderUnifiedGallery moduleName="Prova" backPath="/render" newPath="/nuovo" items={[]} isLoading={state === "caricamento"} error={state === "errore" ? new Error("Errore simulato") : undefined} emptyTitle="Vuoto" emptyDescription="Nessun render" /></MemoryRouter>);
   for (const name of ["Totali", "Visibili", "Collegati CRM", "Contatti"]) {
-    expect(within(screen.getByTitle(name)).getByText(state === "vuoto" ? "0" : "—")).toBeInTheDocument();
+    expect(within(screen.getByText(name).closest<HTMLElement>(".dato")!).getByText(state === "vuoto" ? "0" : "—")).toBeInTheDocument();
   }
 });

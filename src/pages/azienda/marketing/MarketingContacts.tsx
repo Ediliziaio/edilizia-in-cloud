@@ -311,7 +311,7 @@ function ContactProfileDrawer({
       <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-xl">
         {contact && (
           <>
-            <SheetHeader className="border-b bg-gradient-to-br from-white via-orange-50/40 to-amber-50 px-6 py-5">
+            <SheetHeader className="border-b bg-orange-50/40 px-6 py-5">
               <div className="flex items-start gap-4 pr-8">
                 <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-base font-bold text-white ${getAvatarColor(fullName)}`}>
                   {getInitials(contact.first_name, contact.last_name || "")}

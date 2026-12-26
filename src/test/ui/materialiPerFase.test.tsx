@@ -599,4 +599,41 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     expect(screen.queryByLabelText(/proposto/)).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Importo" })).not.toBeInTheDocument();
   });
+
+  describe("da telefono", () => {
+    const larga = window.innerWidth;
+    beforeEach(() => {
+      window.innerWidth = 390;
+      stato.fasi = [
+        { id: "fase-a", nome: "Bagno", posizione: 1, validazione: null, materiali: ["finito", "arrivato"].map((id) => materiale(id, { phase_id: "fase-a", status: "consegnato", stato: "consegnato", ordinabile: false })) },
+        { id: "fase-el", nome: "Impianto elettrico", posizione: 2, validazione: null, materiali: [materiale("cavo"), materiale("tubo")] },
+        { id: "fase-p", nome: "Pavimenti", posizione: 3, validazione: null, materiali: [materiale("colla", { phase_id: "fase-p" }), materiale("fuga", { phase_id: "fase-p" })] },
+      ];
+    });
+    afterEach(() => { window.innerWidth = larga; });
+
+    it("è aperta solo la prima fase a cui manca qualcosa", async () => {
+      await disegna();
+      expect(screen.getByRole("button", { name: "Materiale cavo" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Materiale colla" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Materiale finito" })).not.toBeInTheDocument();
+    });
+
+    it("la riga chiusa non ha comandi; toccando il nome compaiono", async () => {
+      await disegna();
+      expect(screen.queryByRole("button", { name: /Azioni su Materiale cavo/ })).not.toBeInTheDocument();
+      const nome = screen.getByRole("button", { name: "Materiale cavo" });
+      expect(nome).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(nome);
+      expect(nome).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("button", { name: /Azioni su Materiale cavo/ })).toBeInTheDocument();
+    });
+
+    it("Fasi, Fornitori e Magazzino stanno negli altri strumenti", async () => {
+      await disegna();
+      expect(screen.queryByText("Fornitori")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Altri strumenti" }));
+      expect(screen.getByText("Fornitori")).toBeInTheDocument();
+    });
+  });
 });

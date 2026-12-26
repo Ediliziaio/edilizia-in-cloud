@@ -57,24 +57,24 @@ export function useCompanyStructure(enabled = true) {
 /** La lettura vera, senza cache: chi chiude un mese fotografa i dati di quel momento. `dalMese` include quel mese anche senza cantieri. */
 export async function leggiStrutturaAzienda(companyId: string, today = oggiStruttura(), dalMese?: string): Promise<CompanyStructureResult> {
   const [costsRes, employeesRes, ordersRes, parametriRes, statiRes, personaleRes, fotoRes] = await Promise.all([
-    leggiTutteLeRighe((da, a) => supabase
+    leggiTutteLeRighe((da, a, opzioniPagina) => supabase
       .from("company_costs")
-      .select("id, name, amount, documento_data, due_date, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", { count: "exact" })
+      .select("id, name, amount, documento_data, due_date, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", opzioniPagina)
       .eq("company_id", companyId)
       // Anche i variabili senza commessa: non entrano nella quota mensile, ma
       // vanno contati fra quelli «da attribuire», o spariscono dal conto economico.
       .is("order_id", null)
       .is("annullato_il", null)
       .order("id").range(da, a)),
-    leggiTutteLeRighe((da, a) => supabase
+    leggiTutteLeRighe((da, a, opzioniPagina) => supabase
       .from("employees")
-      .select("id, data_assunzione, data_inizio_lavoro, gross_salary, inps_rate, role_type, area, qualifica, profilo_costo", { count: "exact" })
+      .select("id, data_assunzione, data_inizio_lavoro, gross_salary, inps_rate, role_type, area, qualifica, profilo_costo", opzioniPagina)
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("id").range(da, a)),
-    leggiTutteLeRighe((da, a) => supabase
+    leggiTutteLeRighe((da, a, opzioniPagina) => supabase
       .from("orders")
-      .select("id, order_code, description, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id", { count: "exact" })
+      .select("id, order_code, description, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id", opzioniPagina)
       .eq("company_id", companyId)
       .neq("order_type", "interna") // la struttura la pagano i lavori venduti
       .is("deleted_at", null)
@@ -110,9 +110,9 @@ export async function leggiStrutturaAzienda(companyId: string, today = oggiStrut
     // solo un blocco, senza rivalutare tutte le assegnazioni dell'azienda.
     for (let start = 0; start < orderIds.length; start += 25) {
       for (let employeeStart = 0; employeeStart < fallbackEmployeeIds.length; employeeStart += 50) {
-        operationalRes.push(...await leggiTutteLeRighe<{ employee_id: string }>((da, a) => supabase
+        operationalRes.push(...await leggiTutteLeRighe<{ employee_id: string }>((da, a, opzioniPagina) => supabase
           .from("order_employees")
-          .select("employee_id, orders!inner(company_id, deleted_at)", { count: "exact" })
+          .select("employee_id, orders!inner(company_id, deleted_at)", opzioniPagina)
           .in("order_id", orderIds.slice(start, start + 25))
           .in("employee_id", fallbackEmployeeIds.slice(employeeStart, employeeStart + 50))
           .eq("orders.company_id", companyId)

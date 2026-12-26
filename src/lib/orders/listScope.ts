@@ -1,3 +1,11 @@
+/** Solo le tre colonne facoltative della tabella usano elenco_commesse_dettagli. */
+export function servonoDettagliElenco(
+  vista: "table" | "pipeline", telefono: boolean, colonne: ReadonlySet<string>, puoVedereCosti: boolean,
+) {
+  return vista === "table" && !telefono &&
+    (colonne.has("salesperson") || colonne.has("supplier") || (puoVedereCosti && colonne.has("labor")));
+}
+
 /** Read every page: API row limits must never turn a page into a company total. */
 export async function readAllOrderRows<T>(read: (from: number, to: number) => PromiseLike<{data: T[] | null; error: unknown}>, size = 500): Promise<T[]> {
   const rows: T[] = [];
@@ -18,7 +26,17 @@ export async function readOrderRowsById<T extends {id: string}>(
   readDetails: (ids: string[]) => PromiseLike<{data: T[] | null; error: unknown}>,
   signal?: AbortSignal,
 ): Promise<T[]> {
-  const ids = [...new Set((await readAllOrderRows(readIds)).map(row => row.id))];
+  const ids = (await readAllOrderRows(readIds)).map(row => row.id);
+  return readOrderDetails(ids, readDetails, signal);
+}
+
+/** Condivide il limite di due letture tra pagine, esportazioni e riepiloghi. */
+export async function readOrderDetails<T extends {id: string}>(
+  selected: string[],
+  readDetails: (ids: string[]) => PromiseLike<{data: T[] | null; error: unknown}>,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const ids = [...new Set(selected)];
   const byId = new Map<string, T>();
   for (let offset = 0; offset < ids.length; offset += 100) {
     signal?.throwIfAborted();

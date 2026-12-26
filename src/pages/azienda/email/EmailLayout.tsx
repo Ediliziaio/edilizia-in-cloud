@@ -567,7 +567,7 @@ function EmailMailboxToolbar({
     // Da tablet una riga sola: la categoria in una tendina (dieci pillole in
     // una colonna da 340px ne mostravano tre, le altre da scorrere di lato
     // senza barra) e accanto «Non lette» e «Prioritarie».
-    <div className="space-y-2 border-b border-blue-100 bg-gradient-to-r from-white via-blue-50/40 to-orange-50/30 px-3 py-2 sm:px-4 max-sm:flex max-sm:gap-1.5 max-sm:space-y-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+    <div className="space-y-2 border-b border-blue-100 bg-blue-50/40 px-3 py-2 sm:px-4 max-sm:flex max-sm:gap-1.5 max-sm:space-y-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
       {/* Filtri rapidi — toggle indipendenti, combinabili con le categorie */}
       <div className="flex items-center gap-1.5 max-sm:contents">
         <Select

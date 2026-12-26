@@ -2,8 +2,8 @@
   "syntheticOnly": true,
   "documents": 30,
   "payload_bytes": 669436,
-  "legacy_ms": 248.51254199999994,
-  "pruned_ms": 58.76279199999999,
-  "speedup": 4.2290798912345755,
+  "legacy_ms": 492.50774999999976,
+  "pruned_ms": 149.16849999999977,
+  "speedup": 3.301687353563256,
   "equal_results": true
 }

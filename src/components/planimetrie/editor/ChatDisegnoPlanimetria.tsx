@@ -880,7 +880,7 @@ export function ChatDisegnoPlanimetria({
           textarea.current?.focus();
         }}><Eraser className="size-3.5 text-primary" />{tr("Proponi demolizione del tratto")}</Button>}
       {!messaggi.length && <div className="space-y-2.5">
-        <div className={inSilvio ? "rounded-lg border border-primary/15 bg-background px-3 py-2.5" : "rounded-xl border border-primary/15 bg-gradient-to-br from-background to-primary/[.035] px-3.5 py-4"}>
+        <div className={inSilvio ? "rounded-lg border border-primary/15 bg-background px-3 py-2.5" : "rounded-xl border border-primary/15 bg-primary/[.035] px-3.5 py-4"}>
           <h3 className="text-base font-semibold tracking-tight">{inSilvio ? tr("Cosa vuoi cambiare?") : tr("Cosa vuoi disegnare?")}</h3>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{inSilvio
             ? tr("Indica il lavoro e il locale per vedere cosa cambia nella pianta e nel computo.")

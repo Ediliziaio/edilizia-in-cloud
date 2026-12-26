@@ -445,7 +445,7 @@ function PrimaNotaInner() {
       <AllineamentoPrimaNota company={effectiveCompany?.id} open={allineaAperto} onOpenChange={setAllineaAperto} />
       {/* Header */}
       {vistaCompatta ? <TestataScheda titolo={t("Prima Nota")} icona={BookOpen} azioni={<>{altreAzioni}<DaVerificareCard companyId={effectiveCompany?.id} variante="pillola" /></>} nuovo={nuovaRegistrazione} /> :
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
+      <div className="testata-pagina rounded-2xl border border-slate-200 bg-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">

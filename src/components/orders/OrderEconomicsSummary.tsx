@@ -29,6 +29,7 @@ import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
 import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
+import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { costiSchedaPersona } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -68,6 +69,10 @@ interface OrderEconomicsSummaryProps {
   aperturaConto?: import("./PrevisioneFineLavori").PrevisioneFineLavoriProps["aperturaConto"];
   quoteId?: string | null;
   salConfermato?: number | null;
+  /** Chiusa, senza SAL e fatturata per intero: il ricavo di oggi è il contratto. */
+  fatturataPerIntero?: boolean;
+  /** La trattenuta della banca sui bonifici per i bonus: costo senza fattura, solo qui. */
+  trattenuta?: TrattenutaConto | null;
   orderId: string;
   totalAmount: number;
   vatRate: number;
@@ -99,7 +104,9 @@ interface OrderEconomicsSummaryProps {
 export function OrderEconomicsSummary({
   aperturaConto,
   quoteId,
-  salConfermato = null,
+  salConfermato: salDocumentato = null,
+  fatturataPerIntero = false,
+  trattenuta = null,
   orderId,
   totalAmount,
   vatRate,
@@ -163,6 +170,9 @@ export function OrderEconomicsSummary({
   const budgetPreventivo = offerta?.totale_overhead ?? null;
   const structure = useCompanyStructure(permessi.canViewMargins && permessi.canViewCosts);
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
+  // Chiusa senza SAL ma fatturata per intero: il ricavo di oggi è il contratto. Il SAL resta scritto com'è, assente.
+  const baseContratto = salDocumentato === null && fatturataPerIntero && actual.revenue > 0;
+  const salConfermato = baseContratto ? actual.revenue : salDocumentato;
   const lavoriTerminati = (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
     !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId));
   const mensileSimulazione = storico?.totale != null && storico.mesi > 0 && lavoriTerminati
@@ -321,7 +331,7 @@ export function OrderEconomicsSummary({
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
+          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
       setDocumento({ html, ambito: ambitoPdf, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -628,7 +638,8 @@ export function OrderEconomicsSummary({
               ricavi: <>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
                   <span>{t("Contratto iniziale")} <strong>{importiRiservati ? "—" : formatCurrency(actual.baseRevenue)}</strong></span>
-                  <span>{t("SAL confermato")} <strong>{salConfermato == null ? "—" : formatCurrency(salConfermato)}</strong></span>
+                  <span>{t("SAL confermato")} <strong>{salDocumentato == null ? "—" : formatCurrency(salDocumentato)}</strong></span>
+                  {baseContratto && !importiRiservati && <span>{t("Contratto fatturato")} <strong>{formatCurrency(actual.revenue)}</strong></span>}
                 </div>
                 {actual.approvedVariations !== 0 && (
                   <p className="text-xs text-muted-foreground">
@@ -701,12 +712,12 @@ export function OrderEconomicsSummary({
                     {confronto && confronto.margine < 0 && (
                       <p className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                        {t("I costi registrati superano il SAL confermato.")}
+                        {baseContratto ? t("I costi registrati superano il contratto fatturato.") : t("I costi registrati superano il SAL confermato.")}
                       </p>
                     )}
                   <details className="max-md:hidden">
                     <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
-                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} trattenuta={permessi.canViewCosts ? trattenuta : null} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
                   </details>
 
               </>,
@@ -747,10 +758,10 @@ export function OrderEconomicsSummary({
                       <p className="my-1 text-xs text-orange-800">Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</p>
                     )}
                     <details>
-                      <summary className="cursor-pointer text-xs font-medium">Simulazioni sul SAL confermato</summary>
+                      <summary className="cursor-pointer text-xs font-medium">{baseContratto ? "Simulazioni sul contratto fatturato" : "Simulazioni sul SAL confermato"}</summary>
                       <QuadroCantiere key={orderId} preferenze={orderId} conto={conto} compatto
                         base={confronto && impegno === 0 ? salConfermato ?? null : null}
-                        etichetta={confronto && impegno === 0 ? "Su SAL confermato" : "In attesa di SAL o verifica impegni"} />
+                        etichetta={confronto && impegno === 0 ? baseContratto ? "Sul contratto fatturato" : "Su SAL confermato" : "In attesa di SAL o verifica impegni"} />
                   {confronto && storico && storico.mesi > 0 && (
                     <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
                   )}
@@ -759,7 +770,7 @@ export function OrderEconomicsSummary({
               ),
             }}
             impegniOda={ordiniPerVoce.impegno} subappaltiDaMaturare={subappaltiDaMaturare}
-            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} ricaviRiservati={importiRiservati} dettagli={dettagliVoci} />}
+            maturatoStimato={salConfermato === undefined} maturatoDaContratto={baseContratto} trattenuta={permessi.canViewCosts ? trattenuta : null} mostraMargini={quality.canShowMargin} ricaviRiservati={importiRiservati} dettagli={dettagliVoci} />}
         </div>
       </CardContent>
     </Card>

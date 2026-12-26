@@ -58,7 +58,7 @@ export function getConversioniColor(showRate: number | null, closeRate: number |
 
 const colorMap = {
   green: {
-    bg: "bg-gradient-to-br from-card to-emerald-50/80 dark:from-slate-950 dark:to-emerald-950/30",
+    bg: "bg-emerald-50/80 dark:bg-slate-950",
     border: "border-emerald-200 dark:border-emerald-800",
     dot: "bg-emerald-500",
     iconBg: "bg-emerald-100 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-900/60 dark:text-emerald-300",
@@ -66,7 +66,7 @@ const colorMap = {
     label: "text-emerald-600 dark:text-emerald-500",
   },
   yellow: {
-    bg: "bg-gradient-to-br from-card to-amber-50/90 dark:from-slate-950 dark:to-amber-950/30",
+    bg: "bg-amber-50/90 dark:bg-slate-950",
     border: "border-amber-200 dark:border-amber-800",
     dot: "bg-amber-500",
     iconBg: "bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300",
@@ -74,7 +74,7 @@ const colorMap = {
     label: "text-amber-600 dark:text-amber-500",
   },
   red: {
-    bg: "bg-gradient-to-br from-card to-red-50/90 dark:from-slate-950 dark:to-red-950/30",
+    bg: "bg-red-50/90 dark:bg-slate-950",
     border: "border-red-200 dark:border-red-800",
     dot: "bg-red-500",
     iconBg: "bg-red-100 text-red-700 dark:text-red-400 dark:bg-red-900/60 dark:text-red-300",

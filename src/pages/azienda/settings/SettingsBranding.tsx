@@ -864,8 +864,8 @@ export default function SettingsBranding() {
       if (result.verified) {
         toast.success(t("Dominio verificato"));
       } else {
-        // `result.error` è per i tecnici («CNAME trovato: nessuno — atteso: …»).
-        toast.warning(t("Il collegamento non risulta ancora attivo: possono servire fino a 48 ore. Riprova più tardi."));
+        // Il server dice cosa manca: record, certificato o nuvola arancione di Cloudflare.
+        toast.warning(t("Il collegamento non risulta ancora attivo: possono servire fino a 48 ore. Riprova più tardi."), { description: result.error });
       }
     } catch (err) {
       toast.error(t("Verifica non riuscita"), { description: await motivoDelServer(err, t("Riprova tra poco.")) });

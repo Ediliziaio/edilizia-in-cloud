@@ -577,7 +577,7 @@ function EmptyConnectionsState({
     : t("EiC diventa il tuo centro email operativo: Gmail, Outlook e le altre caselle (Aruba, Libero…) in un'unica vista, con cartelle per ogni casella, ricerca, invio e AI che riconosce priorità, lead e preventivi.");
 
   return (
-    <Card className="overflow-hidden border-blue-100 bg-gradient-to-br from-white via-blue-50/40 to-orange-50/40 shadow-sm">
+    <Card className="overflow-hidden border-blue-100 bg-blue-50/40 shadow-sm">
       <CardContent className="grid gap-8 p-5 md:grid-cols-[0.82fr_1.5fr] md:p-8">
         <div className="flex flex-col justify-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-blue-100 bg-white shadow-sm">
@@ -902,7 +902,7 @@ function EmailDemoDialog() {
   const t = useT();
   return (
     <DialogContent className="max-h-[calc(100vh-1rem)] sm:max-h-[calc(100vh-2rem)] w-[calc(100vw-0.75rem)] sm:w-[calc(100vw-1.25rem)] max-w-[1500px] overflow-hidden rounded-2xl border-blue-100 p-0 shadow-2xl">
-      <DialogHeader className="border-b border-blue-100 bg-gradient-to-r from-white via-blue-50/80 to-orange-50/50 px-3 py-2 sm:px-4 sm:py-3">
+      <DialogHeader className="border-b border-blue-100 bg-blue-50/80 px-3 py-2 sm:px-4 sm:py-3">
         <div className="flex flex-col gap-1.5 pr-8 md:flex-row md:items-center md:justify-between md:gap-2">
           <div className="min-w-0">
             <DialogTitle className="text-base sm:text-lg text-slate-950">{t("Demo casella email operativa")}</DialogTitle>

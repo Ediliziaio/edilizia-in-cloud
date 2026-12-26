@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FaseSdiBadge } from "./FaseSdiBadge";
 import { AllegatiFattura } from "./AllegatiFattura";
 import { EmailInviataCella } from "./StoricoEmailDocumento";
+import { importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { StatoBadge } from "./StatoBadge";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { getScadenzaInfo } from "@/lib/fatturazione/filtriDocumenti";
@@ -177,10 +178,14 @@ function CommesseEmessa({ doc, collega }: { doc: DocumentoFiscale; collega?:()=>
 function IncassoEmessa({ doc, incassa }: { doc: DocumentoFiscale; incassa?:()=>void }) {
   const t = useT();
   if (["bozza", "annullata", "stornata"].includes(doc.stato)) return <StatoBadge stato={doc.stato} />;
+  if (importataSaldoDaVerificare(doc)) return <Badge variant="outline">{t("Da verificare")}</Badge>;
   const residuo = residuoDaIncassare(doc);
   const label = residuo <= 0 ? t("Incassata") : doc.importo_pagato > 0 ? t("Parz. incassata") : t("Da incassare");
   const badge=<Badge variant="outline" className={residuo <= 0 ? "text-emerald-700 border-emerald-200 bg-emerald-50" : "text-amber-700 border-amber-200 bg-amber-50"}>{label}</Badge>;
-  return incassa&&residuo>0?<button type="button" className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={e=>{e.stopPropagation();incassa();}} aria-label={t("Registra incasso fattura {numero}", { numero: doc.numero ?? "" })}>{badge}</button>:badge;
+  const saldo = incassa&&residuo>0?<button type="button" className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={e=>{e.stopPropagation();incassa();}} aria-label={t("Registra incasso fattura {numero}", { numero: doc.numero ?? "" })}>{badge}</button>:badge;
+  return doc.incasso_esterno_da_verificare
+    ? <span className="inline-flex items-center gap-1">{saldo}<Badge variant="outline">{t("Da verificare")} · Fatture in Cloud</Badge></span>
+    : saldo;
 }
 
 function AllegatiEmessa({ doc, apri }: { doc: DocumentoFiscale; apri: () => void }) {

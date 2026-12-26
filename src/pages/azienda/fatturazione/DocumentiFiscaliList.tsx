@@ -24,7 +24,7 @@ import { useDocumentiFiscali, useDeleteDocumento, useUpdateDocumento, useRiprist
 import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplicaDocumento";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useLeggiAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { mesiVuoti, useMonthlyTimeline } from "@/hooks/billing/useMonthlyTimeline";
 import { useDocumentCounts } from "@/hooks/billing/useDocumentCounts";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
@@ -80,7 +80,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
 import { exportToXLSX, type CsvColumn } from "@/lib/csvExport";
-import type { DocumentoFiscale, TipoDocumento, StatoDocumento, AnagraficaAzienda } from "@/types/fatturazione";
+import type { DocumentoFiscale, TipoDocumento, StatoDocumento } from "@/types/fatturazione";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import AnagraficheList from "./AnagraficheList";
@@ -342,8 +342,8 @@ function DocumentiFiscaliListInner() {
   // Mobile: tipo di documento e stato in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
 
-  const { isScopriPlan } = useSubscriptionLimits();
-  const { data: azienda } = useAnagraficaAzienda();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
+  const leggiAnagrafica = useLeggiAnagraficaAzienda();
   const deleteMutation = useDeleteDocumento();
   const updateMutation = useUpdateDocumento();
   const ripristina = useRipristinaDocumento();
@@ -440,17 +440,23 @@ function DocumentiFiscaliListInner() {
       conImportate: true,
   };
 
-  const { data, isLoading, isError, isFetching, refetch } = useDocumentiFiscali(filters);
+  // Le fatture native hanno dettagli costosi per ogni riga. Per un solo mese
+  // o con gestionale esterno il secondo viaggio in rete costa più del risparmio.
+  const paginaPrimaDeiDettagli = elencoEmesse && !esterna && !selectedMonth && !periodoEmesse &&
+    !soloBozzeFatture && !statoFilterArr && !filters.sdi && !clienteFiltro;
+  const { data, isLoading, isError, isFetching, refetch } = useDocumentiFiscali(filters, paginaPrimaDeiDettagli);
   const [slowLoadingKey, setSlowLoadingKey] = useState<string | null>(null);
   const loadingKey = JSON.stringify([activeTab, page, search, selectedMonth, statoFilter]);
   const showSlowLoading = isLoading && slowLoadingKey === loadingKey;
-  const { data: counts } = useDocumentCounts();
-  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(isTrash ? null : currentTab.tipos, timelineYear, { enabled: !soloBozzeFatture });
+  const { data: counts } = useDocumentCounts(!isMobile);
+  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(currentTab.tipos, timelineYear, {
+    enabled: !isTrash && !soloBozzeFatture && (!isMobile || elencoEmesse),
+  });
   // La striscia dei mesi e i sei numeri si disegnano subito, coi dodici mesi
   // vuoti: prima aspettavano i numeri e comparivano a mezzo secondo dalla
   // pagina, spingendo giù l'elenco (23/11/2026).
   const mesiStriscia = useMemo(() => timelineMonths ?? mesiVuoti(timelineYear), [timelineMonths, timelineYear]);
-  const strisciaVisibile = !isTrash && !soloBozzeFatture;
+  const strisciaVisibile = !isMobile && !isTrash && !soloBozzeFatture;
   // L'anno prima serve solo alla variazione dei numeri veloci, e solo da tablet in su.
   const { data: timelineMonthsPrima } = useMonthlyTimeline(currentTab.tipos, timelineYear - 1, {
     enabled: !isTrash && !soloBozzeFatture && activeTab === "fattura" && !isMobile,
@@ -463,7 +469,7 @@ function DocumentiFiscaliListInner() {
   }, [isLoading, loadingKey]);
 
   const docs = useMemo(() => data?.documenti ?? [], [data?.documenti]);
-  const contiDocumenti = useContiDocumenti(effectiveCompany?.id, { emesse: docs.map(d => d.id) }, elencoEmesse && sceltaColonne.colonne.includes("conto"));
+  const contiDocumenti = useContiDocumenti(effectiveCompany?.id, { emesse: docs.map(d => d.id) }, !isMobile && elencoEmesse && sceltaColonne.colonne.includes("conto"));
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PER_PAGE);
 
@@ -531,7 +537,9 @@ function DocumentiFiscaliListInner() {
   // su quelle che hanno qualcosa da incassare; le altre si dicono nel dialog.
   const pagabiliSelezionate = useMemo(() => selectedDocs.filter(isDocumentoPagabile), [selectedDocs]);
   // Emesse da XML segnate incassate senza un incasso registrato: lo si dice accanto allo stato.
-  const { data: senzaIncasso } = useEmesseSenzaIncasso(effectiveCompany?.id);
+  // Il bollino è nella colonna Stato della tabella standard, non nelle CelleEmesse.
+  const mostraSenzaIncasso = !isMobile && !elencoEmesse && docs.some(d => d.origine === "importata" && (isTrash || d.tipo !== "ddt"));
+  const { data: senzaIncasso } = useEmesseSenzaIncasso(mostraSenzaIncasso ? effectiveCompany?.id : null);
   const importateDaIncassare = useMemo(() => selectedDocs.filter(importataPagabile), [selectedDocs]);
   const [bulkIncassaOpen, setBulkIncassaOpen] = useState(false);
 
@@ -641,12 +649,13 @@ function DocumentiFiscaliListInner() {
         break;
       case "xml":
         try {
+          const azienda = await leggiAnagrafica();
           if (!azienda) {
             toast.error(tr("Anagrafica azienda non configurata"));
             return;
           }
           // La riga dell'elenco non ha le righe della fattura: l'XML nasce dal documento intero.
-          await scaricaXmlFattura(await rileggiDocumentoFiscale(doc.id), azienda as AnagraficaAzienda);
+          await scaricaXmlFattura(await rileggiDocumentoFiscale(doc.id), azienda);
           toast.success(tr("XML scaricato"));
         } catch (e: unknown) {
           toast.error(tr(getErrorMessage(e)));
@@ -1023,7 +1032,7 @@ function DocumentiFiscaliListInner() {
         <>
         {/* Mobile: una riga per documento (cliente, numero · data · scadenza,
             importo e stato), senza casella, colonne, menu e piè con l'export. */}
-        <div className={cn("divide-y divide-border overflow-hidden rounded-lg border bg-card", soloVistaCompatta)}>
+        {isMobile ? <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card">
           {docs.map((doc) => {
             const scadenza = getScadenzaInfo(doc);
             const isDdt = doc.tipo === "ddt";
@@ -1061,8 +1070,7 @@ function DocumentiFiscaliListInner() {
               </div>
             );
           })}
-        </div>
-        <div className={cn("overflow-hidden rounded-xl border bg-card", soloTabella)}>
+        </div> : <div className="overflow-hidden rounded-xl border bg-card">
           <BarraScorrimentoOrizzontale contenitore={riquadroTabella} className="mx-3 my-2" />
           <div>
             {/* Una sola andata per sapere quali fatture sono già partite per email. */}
@@ -1432,7 +1440,7 @@ function DocumentiFiscaliListInner() {
             totalIva={totals.iva}
             totalDocumento={totals.tot}
           />
-        </div>
+        </div>}
         </>
       )}
 

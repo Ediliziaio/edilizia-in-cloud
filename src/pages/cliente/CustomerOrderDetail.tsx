@@ -15,6 +15,7 @@ import { CustomerOrderAttachments } from "@/components/orders/OrderAttachments";
 import { VariantiCard } from "@/components/orders/VariantiCard";
 import { ArrowLeft, MessageSquare, FileText, AlertCircle, CalendarDays, Truck, Wrench, CheckCircle2, Clock, CreditCard } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/formatters";
+import { useOrderBonusLines } from "@/hooks/useOrderBonusLines";
 import { leggiRateCliente, prossimaRata, riepilogoCommesse } from "@/lib/cliente/rateCliente";
 
 export default function CustomerOrderDetail() {
@@ -96,6 +97,8 @@ export default function CustomerOrderDetail() {
     enabled: !!order?.id && !!user?.id,
     staleTime: 2 * 60 * 1000,
   });
+
+  const righeBonus = useOrderBonusLines(order?.id, !!order?.has_building_bonus);
 
   if (orderLoading) {
     return (
@@ -300,6 +303,7 @@ export default function CustomerOrderDetail() {
         paymentType={order.payment_type || 'standard'}
         regola={riepilogo}
         hasBuildingBonus={order.has_building_bonus}
+        bonusLines={righeBonus.data}
       />}
 
       {/* Storico stati ora incluso nella TimelineCantiere sopra */}

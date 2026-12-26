@@ -88,7 +88,7 @@ export default function SubappaltatoriPage() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
   const queryClient = useQueryClient();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
 
   const isMobile = useIsMobile();
   const { canViewCosts } = usePermissions();

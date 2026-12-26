@@ -726,7 +726,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
 
       <ScrollArea className="flex-1">
         {aiSummary && (
-          <div className="m-4 mb-0 p-3 rounded-lg border-2 border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 space-y-2">
+          <div className="m-4 mb-0 p-3 rounded-lg border-2 border-blue-200 bg-blue-50 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Wand2 className="h-4 w-4 text-violet-600" />

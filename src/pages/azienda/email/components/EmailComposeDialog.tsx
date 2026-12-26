@@ -751,7 +751,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
           {orderId && (documentSummary ? <details className="rounded-xl border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-medium text-slate-600">{tr("Aggiungi altri documenti della commessa")}</summary><div className="mt-3">{orderDocuments}</div></details> : orderDocuments)}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-blue-100 bg-gradient-to-r from-white via-blue-50/40 to-white px-4 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-blue-100 bg-blue-50/40 px-4 py-2.5">
           {/* 2026-05-26 (audit fix P1): disabilito Invia anche se allegati
               stanno ancora caricando. Prima si cliccava → toast.error "Attendi"
               ma il bottone restava cliccabile (e n-click partivano N submit). */}

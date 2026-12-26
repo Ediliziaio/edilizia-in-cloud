@@ -116,7 +116,7 @@ export function AiSerramentiDraftLauncher({
     <>
       <div className={isContactContext
         ? "rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2"
-        : "rounded-md border border-orange-200 bg-gradient-to-r from-orange-50 to-white p-3"
+        : "rounded-md border border-orange-200 bg-orange-50 p-3"
       }>
         {/* Telefono: una riga sola, titolo e bottone; la spiegazione resta al computer. */}
         <div className="flex flex-row items-center justify-between gap-2 max-sm:gap-2">

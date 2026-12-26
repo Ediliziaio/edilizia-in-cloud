@@ -100,6 +100,14 @@ export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { 
   // proiezione della vista Fatture e Incassi. La lettura completa usa la propria cache.
   metti(["ordini-variazione", id, companyId], scheda.varianti);
   metti(queryKeys.orders.installments(id), scheda.rate);
+  // Solo le rate ripartite richiedono rate_fattura_quote. Una proiezione
+  // incompleta o una nuova ripartizione non deve riusare i vecchi importi.
+  const chiaveQuote = [...queryKeys.orders.installments(id), "quote-v1"];
+  if (scheda.rate.every(r => r.documento_quota_lorda === null && "fattura" in r)) {
+    metti(chiaveQuote, scheda.rate);
+  } else {
+    void qc.invalidateQueries({ queryKey: chiaveQuote, exact: true });
+  }
   metti(["order-items", id], scheda.materiali);
   metti(["order-campo-assignments", id], scheda.accessi);
   metti(["order-workforce-presence", id], scheda.manodopera_presente);

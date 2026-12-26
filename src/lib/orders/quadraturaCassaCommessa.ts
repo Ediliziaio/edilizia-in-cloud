@@ -3,6 +3,7 @@ import type { Installment } from "@/lib/orderUtils";
 import { calculateGrossFromNet } from "@/lib/vatUtils";
 import type { FatturaCommessa } from "./fattureCommessa";
 import { vociIncassi } from "./elencoIncassi";
+import { isDocumentoEmesso, isNotaCredito, isTipoVendita } from "@/lib/fatturazione/registroVendite";
 
 const centesimi = (valore: number | string | null | undefined) => Math.round((Number(valore) || 0) * 100);
 
@@ -31,6 +32,10 @@ export function quadraturaCassaCommessa(
 }
 
 export type ImportiBonificoCommessa = Pick<RitenutaBonifico, "documento_id" | "lordo" | "ritenuta" | "commissioni" | "stato">;
+
+/** Le fatture su cui può esserci un bonifico parlante registrato: emesse qui, non stornate, non note di credito. */
+export const fattureConBonifico = <T extends FatturaCommessa>(documenti: T[]) => documenti.filter(doc =>
+  doc.origine !== "importata" && isTipoVendita(doc.tipo) && !isNotaCredito(doc.tipo) && isDocumentoEmesso(doc.stato) && doc.stato !== "stornata");
 
 export function riepilogoBonificiCommessa(
   documenti: FatturaCommessa[],

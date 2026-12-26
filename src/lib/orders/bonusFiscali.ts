@@ -154,6 +154,18 @@ export function ritenutaRiga(line: BonusLine, vatRate: number | null | undefined
   return ritenutaSuLordo(lordoRiga(line, vatRate));
 }
 
+/**
+ * Che parte della commessa si paga con bonifico parlante, da 0 a 1: su quella sola la banca trattiene.
+ * Le righe mobili e verde si pagano con un bonifico normale. Senza righe il bonus copre tutta la commessa.
+ */
+export function quotaBonificoParlante(lines: Pick<BonusLine, "presetId" | "imponibile">[] | null | undefined): number {
+  const totale = (lines ?? []).reduce((s, l) => s + Math.max(0, num(l.imponibile)), 0);
+  if (!lines?.length || totale <= 0) return 1;
+  const parlante = lines.reduce((s, l) =>
+    getPreset(l.presetId)?.richiedeBonificoParlante === false ? s : s + Math.max(0, num(l.imponibile)), 0);
+  return parlante / totale;
+}
+
 /** Quanto entra davvero in banca per questa riga (lordo − ritenuta). */
 export function nettoIncassatoRiga(line: BonusLine, vatRate: number | null | undefined): number {
   return round2(lordoRiga(line, vatRate) - ritenutaRiga(line, vatRate));

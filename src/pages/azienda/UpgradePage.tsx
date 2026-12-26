@@ -27,7 +27,7 @@ export default function UpgradePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentPlan } = useSubscriptionLimits();
+  const { currentPlan } = useSubscriptionLimits({ includeUsageCounts: false });
 
   const deniedFeature = (location.state as { deniedFeature?: string } | null)?.deniedFeature;
   const planName = currentPlan?.name ?? t("Piano corrente");

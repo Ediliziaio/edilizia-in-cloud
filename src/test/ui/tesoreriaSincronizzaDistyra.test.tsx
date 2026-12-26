@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Tesoreria from "@/pages/azienda/Tesoreria";
-const state=vi.hoisted(()=>({count:3,fail:false,mobile:false,manage:true,sync:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),warning:vi.fn(),info:vi.fn()}}));
+const state=vi.hoisted(()=>({count:3,limit:vi.fn(),fail:false,mobile:false,manage:true,sync:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),warning:vi.fn(),info:vi.fn()}}));
 vi.mock("sonner",()=>({toast:state.toast}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:"azienda"}})}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewTesoreria:true,canViewBankBalances:true,canEditSettingsIntegrations:state.manage})}));
@@ -12,7 +12,15 @@ vi.mock("@/hooks/useDistyraReturn",()=>({useDistyraReturn:()=>false}));
 vi.mock("@/hooks/useManualTreasury",()=>({useManualTreasury:()=>({accounts:[] as unknown[],isLoading:false})}));
 vi.mock("@/hooks/useSubscriptionLimits",()=>({useSubscriptionLimits:()=>({isScopriPlan:false})}));
 vi.mock("@/lib/banking/sincronizzazione",()=>({sincronizzaBancheAzienda:(...args:unknown[])=>state.sync(...args)}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{from:()=>{const q:any={select:()=>q,eq:()=>q,neq:()=>q,then:(f:(v:unknown)=>unknown)=>Promise.resolve({count:state.count,error:state.fail?new Error("offline"):null}).then(f)};return q;}}}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({
+  select() { return this; },
+  eq() { return this; },
+  neq() { return this; },
+  limit(n: number) { state.limit(n); return this; },
+  async abortSignal() {
+    return { data: state.count ? [{ id: "bank" }] : [], error: state.fail ? new Error("offline") : null };
+  },
+}) } }));
 vi.mock("@/components/tesoreria/TreasuryOverview",()=>({default:({refreshKey}:{refreshKey:number})=><div>Panoramica aggiornata {refreshKey}</div>}));
 vi.mock("@/components/tesoreria/BankAccountsList",()=>({default:()=> <div>Conti</div>}));
 vi.mock("@/components/tesoreria/TransactionsFeed",()=>({default:()=> <div>Movimenti</div>}));
@@ -75,4 +83,12 @@ it("il collegamento alle note spese apre la scheda richiesta anche da telefono",
  state.mobile=true; mount("/azienda/tesoreria?tab=note-spese");
  await screen.findByText("Elenco note spese");
  expect(screen.queryByText("Panoramica aggiornata 0")).toBeNull();
+});
+
+it("il passaggio fra schede non ripete la verifica delle banche", async () => {
+  mount("/azienda/tesoreria?tab=riconciliazione");
+  expect(await screen.findByRole("tabpanel")).toHaveTextContent("Movimenti");
+  fireEvent.mouseDown(screen.getByRole("tab", {name: /Panoramica/}), { button: 0 });
+  await screen.findByText("Panoramica aggiornata 0");
+  expect(state.limit.mock.calls).toEqual([[1]]);
 });

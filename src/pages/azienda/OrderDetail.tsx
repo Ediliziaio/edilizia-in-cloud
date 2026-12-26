@@ -1,5 +1,11 @@
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
-import { pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { fatturataPerIntero, pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { quotaBonificoParlante } from "@/lib/orders/bonusFiscali";
+import { ritenutaCommessa, trattenutaConto } from "@/lib/orders/ritenutaCommessa";
+import { fattureConBonifico, riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
+import { calculateGrossFromNet } from "@/lib/vatUtils";
+import { useRitenuteBonificiCommessa } from "@/hooks/useRitenuteBonifici";
+import { useOrderBonusLines } from "@/hooks/useOrderBonusLines";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
@@ -28,7 +34,6 @@ import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomField
 import { LegacyWorkReview } from "@/components/orders/LegacyWorkReview";
 import {OrderTrashConfirmDialog} from '@/components/orders/OrderTrashConfirmDialog';
 import { ContractInterventions } from "@/components/orders/ContractInterventions";
-import { CommessaGeneraleDettaglio } from "@/components/orders/generali/CommessaGeneraleDettaglio";
 import { PercorsoGenerale } from "@/components/orders/generali/PercorsoGenerale";
 import { ContractCosts } from "@/components/orders/ContractCosts";
 import { useOrderContractLink } from "@/hooks/useOrderContractLink";
@@ -83,10 +88,8 @@ import {
 import { OrderItem } from "@/components/orders/OrderItemsList";
 import { OrderSerialsTrackingCard } from "@/components/orders/OrderSerialsTrackingCard";
 import { PaymentType } from "@/components/orders/FinancialSummary";
-import { ContrattoAIDialog } from "@/components/orders/ContrattoAIDialog";
 import { SilvioAcquisti } from "@/components/orders/SilvioAcquisti";
 import { AttivitaCommessa } from "@/components/orders/AttivitaCommessa";
-import { FasiUfficio } from "@/components/orders/FasiUfficio";
 import { LinkedAppointments } from "@/components/appointments/LinkedAppointments";
 import { type OrderStatus, type Installment, deleteOrderCascading, commessaTrattenutaDaiDocumenti, buildInstallmentsFromLegacy } from "@/lib/orderUtils";
 import { dataAttesaRata } from "@/lib/orders/rateEventi";
@@ -94,6 +97,9 @@ import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { useTrasmissioneFatture } from "@/hooks/billing/useTrasmissioneFatture";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
+const CommessaGeneraleDettaglio = lazy(() => import("@/components/orders/generali/CommessaGeneraleDettaglio").then(m => ({ default: m.CommessaGeneraleDettaglio })));
+const ContrattoAIDialog = lazy(() => import("@/components/orders/ContrattoAIDialog").then(m => ({ default: m.ContrattoAIDialog })));
+const FasiUfficio = lazy(() => import("@/components/orders/FasiUfficio").then(m => ({ default: m.FasiUfficio })));
 const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
 const SchedaManutenzione = lazy(() => import("@/pages/azienda/ImpiantoDetail").then(m => ({ default: m.SchedaManutenzione })));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
@@ -489,17 +495,18 @@ function OrderDetailInner() {
   const conTicket = permissions.canViewTickets;
   const schedaAbilitata = !!id && !!user && !!companyId && !permissions.isLoading;
   const scheda = useQuery({
-    queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket],
+    queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket, user?.id],
     enabled: schedaAbilitata,
     retry: false,
     staleTime: 60_000,
     // Tolta appena si esce: a ogni apertura una lettura nuova riempie di nuovo i pezzi.
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase.rpc("scheda_commessa" as never, {
         p_order_id: id, p_company_id: companyId, p_con_economia: conEconomia, p_con_ticket: conTicket,
-      } as never);
+      } as never).abortSignal(signal);
+      signal.throwIfAborted();
       if (error) throw error;
       const letta = data as unknown as SchedaCommessa | null;
       if (letta) seminaSchedaCommessa(queryClient, letta, { id: id!, companyId: companyId! });
@@ -570,7 +577,7 @@ function OrderDetailInner() {
   // Fetch order details
   const { data: storedOrder, isLoading: orderLoading } = useQuery({
     queryKey: [...queryKeys.orders.detail(id), effectiveCompany?.id, user?.id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
       const { data, error } = await supabase
         .from("orders")
@@ -578,6 +585,7 @@ function OrderDetailInner() {
         .eq("id", id!)
         .eq("company_id", effectiveCompany.id)
         .setHeader("x-azienda-scheda", effectiveCompany.id)
+        .abortSignal(signal)
         .single();
       if (error) throw error;
       return data as OrderDetail;
@@ -627,9 +635,9 @@ function OrderDetailInner() {
       if (permissions.canViewCosts) campi.push("costo_interno");
       if (permissions.canViewCosts && permissions.canViewMargins) campi.push("margine");
       type RigaConSal = RigaPerTotali & { appalto_sal?: { stato?: string | null } | null };
-      const data = await leggiTutteLeRighe((da, a) => supabase
+      const data = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
         .from("appalto_rendiconto_righe")
-        .select(campi.join(","), { count: "exact" })
+        .select(campi.join(","), opzioniPagina)
         .eq("order_id", id!).eq("company_id", companyId!)
         .order("id").range(da, a).overrideTypes<RigaConSal[], { merge: false }>());
       /* Lo stato del rendiconto arriva annidato: lo appiattiamo qui, cosi' i
@@ -886,8 +894,18 @@ function OrderDetailInner() {
   // Stessa regola di `rate_piano_da_verificare`: senza «Venduto e importi» né fatturazione il database rifiuta sempre.
   // Prima quelle persone vedevano in ogni scheda «Il piano rate è da verificare», con un «Riprova» inutile.
   const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;
-  const fattureCommessaQuery = useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined);
+  // Le fatture complete e la verifica del piano non provengono da scheda_commessa.
+  // Partono alla conferma della commessa corrente, senza aspettare gli allegati.
+  const leggiIncassi = schedaAbilitata && !permissions.loadError && !incassiRiservati &&
+    order?.id === id && order?.company_id === companyId;
+  const fattureCommessaQuery = useFattureByOrdine(leggiIncassi ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
+  // La trattenuta della banca sui bonifici parlanti: dal registro per chi può leggerlo, altrimenti si calcola. Si vede solo nel conto economico.
+  const registroBonificiLeggibile = permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota);
+  const fattureBonifico = fattureConBonifico(fattureCollegate);
+  const bonificiCommessa = useRitenuteBonificiCommessa(fattureBonifico.map(f => f.id),
+    registroBonificiLeggibile && permissions.canViewOrderAmounts && fattureBonifico.some(f => Number(f.importo_pagato) > 0));
+  const righeBonus = useOrderBonusLines(id, schedaPronta && !!order?.has_building_bonus && permissions.canViewOrderAmounts);
   const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling && schedaServe("finanza"));
   // Le finestre che leggono dati propri: si montano quando servono, non con la pagina.
   const finestraNote = useFinestraPigra(notesOpen);
@@ -901,7 +919,7 @@ function OrderDetailInner() {
   const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
   const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
-  const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati);
+  const pianoRateVerifica = usePianoRateVerificato(companyId, id, leggiIncassi);
   // Durante una rilettura vale l'ultima risposta: prima l'intera vista Margini spariva e tornava a ogni controllo.
   // Con le rate non lette niente totali né «Come si paga questa commessa?»: scegliere un piano cancellerebbe quelle vere.
   const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isPlaceholderData;
@@ -1517,7 +1535,7 @@ function OrderDetailInner() {
 
   // La commessa generale usa la vista consolidata e i moduli operativi condivisi con le commesse collegate.
   if (contractLink.data?.workflow_kind === "generale") {
-    return <div className="md:px-6 md:py-4"><CommessaGeneraleDettaglio generaleId={id!} /></div>;
+    return <div className="md:px-6 md:py-4"><Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}><CommessaGeneraleDettaglio generaleId={id!} /></Suspense></div>;
   }
 
   // Dentro una commessa «Manutenzioni»: la scheda della manutenzione, non le schede di un cantiere.
@@ -1568,6 +1586,18 @@ function OrderDetailInner() {
   const usaPiano = !aMisura && !incassiUnita.data?.cassa && !incassiUnita.data?.permute &&
     incassiAffidabili && pianoQuadrato(totaliFatture, incassiRate.incassatoLordo);
   const collectedGross = usaPiano ? incassiRate.incassatoLordo : incassi.incassatoLordo;
+  const quotaParlante = righeBonus.isSuccess ? quotaBonificoParlante(righeBonus.data) : righeBonus.isError ? 1 : null;
+  const ritenutaBanca = !permissions.canViewOrderAmounts ? null : ritenutaCommessa({
+    incassato: collectedGross,
+    conBonus: !!order.has_building_bonus,
+    quotaParlante,
+    registro: cassaIncerta ? "errore" : !registroBonificiLeggibile ? "riservato" : bonificiCommessa.isError ? "errore" : bonificiCommessa.isLoading ? "in_caricamento"
+      : riepilogoBonificiCommessa(fattureBonifico, bonificiCommessa.data ?? []),
+    rate: displayInstallments,
+  });
+  const chiusaEFatturata = order.fulfillment_status === "completed" && !aMisura && permissions.canViewOrderAmounts && fattureCommessaQuery.isSuccess && !fattureSoloNative &&
+    !!quadro && quadro.sal_cliente.length === 0 &&
+    fatturataPerIntero(totaliFatture, inputIncassi.totalePattuitoLordo ?? calculateGrossFromNet(agreedAmount, order.vat_rate ?? 22).grossAmount);
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
   const avvisoQuoteFatture = incassiRiservati ? <p role="status" className="px-1 text-sm text-muted-foreground">{t("Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».")}</p>
     : fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
@@ -1604,6 +1634,15 @@ function OrderDetailInner() {
   </div>);
 
   const cashTotalGross = Math.max(0,incassi.totaleLordo-nettoUnitaInLordo(incassiUnita.data?.permute??0,order.vat_rate??22));
+  const trattenuta = !permissions.canViewOrderAmounts ? null : trattenutaConto({
+    ritenuta: ritenutaBanca,
+    conBonus: !!order.has_building_bonus,
+    quotaParlante,
+    incassato: collectedGross,
+    totaleLordo: cashTotalGross,
+    quotaIniziale: agreedAmount > 0 ? Number(order.total_amount ?? 0) / agreedAmount : 1,
+    rate: displayInstallments,
+  });
   // Stessa base della lista. La media locale serve se il dato di commessa manca.
   const avanzamentoPct = avanzamentoDellaCommessa(order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
 
@@ -1750,6 +1789,8 @@ function OrderDetailInner() {
     aperturaConto,
     quoteId: order.quote_id,
     salConfermato: salConfermato,
+    fatturataPerIntero: chiusaEFatturata,
+    trattenuta,
     orderId: id!,
     totalAmount: order.total_amount,
     vatRate: order.vat_rate ?? 22,
@@ -1875,6 +1916,7 @@ function OrderDetailInner() {
           rateSal={quadro && permissions.canViewOrderAmounts && salDellaCommessa.data?.legami && !aMisura
             ? rateSal(quadro.sal_cliente, salDellaCommessa.data.legami, quadro.rate) : null}
           salConfermato={salConfermato}
+          fatturataPerIntero={chiusaEFatturata}
           subappaltiNonMaturati={quadro ? subappaltiNonMaturati(quadro.uscite) : null}
           quadro={pagamentiQuadro}
           fatture={permissions.canViewBilling && fattureCollegate.length ? totaliFatture : null}
@@ -2085,7 +2127,7 @@ function OrderDetailInner() {
                   <PlanimetrieAssociate companyId={companyId} tipo="commessa" schedaId={id} nascondiSeVuoto />
                 </>}
                 actions={permissions.canEditOrders && effectiveCompany?.id && id ? <>
-                  {!interna && <ContrattoAIDialog orderId={id} companyId={effectiveCompany.id} />}
+                  {!interna && <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}><ContrattoAIDialog orderId={id} companyId={effectiveCompany.id} /></Suspense>}
                   {puoImportareNellaCommessa && <LeggiContrattoCommessa orderId={id} companyId={effectiveCompany.id} perCommittente={inAppalto} etichetta={t("Leggi un contratto firmato")} />}
                 </> : undefined}
               />
@@ -2292,6 +2334,7 @@ function OrderDetailInner() {
                     paymentType={(order.payment_type as PaymentType) || "standard"}
                     installments={displayInstallments}
                     hasBuildingBonus={order.has_building_bonus}
+                    bonusLines={righeBonus.data}
                     financingCostMode={order.financing_cost_mode}
               financingCost={order.financing_cost ?? undefined}
                     collectedAmount={collectedAmount}
@@ -2353,7 +2396,7 @@ function OrderDetailInner() {
                   residuoContratto={Math.max(0, Math.round((cashTotalGross - collectedGross) * 100) / 100)}
                   incassato={collectedGross}
                   conCommerciali={permissions.canViewMargins}
-                  conRitenuteBancarie={permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota)}
+                  conRitenuteBancarie={registroBonificiLeggibile}
                   apriRegistroBancario={permissions.canViewPrimaNota}
                   vaiA={vaiAllaFinanza} />
               </ErrorBoundary>
@@ -2465,7 +2508,7 @@ function OrderDetailInner() {
               </ErrorBoundary>
             </div>}
             {vistaCantiere === "ufficio" && <div id="section-ufficio" className="space-y-4 scroll-mt-24">
-              <ErrorBoundary><FasiUfficio key={id} orderId={id!} /></ErrorBoundary>
+              <ErrorBoundary><Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}><FasiUfficio key={id} orderId={id!} /></Suspense></ErrorBoundary>
             </div>}
             {vistaCantiere === "sopralluoghi" && <div id="section-sopralluoghi" className="scroll-mt-24"><ErrorBoundary><OrderSurveysCard key={id} orderId={id!} orderCode={order.order_code} clientId={order.customer_id} clientName={order.client_name} address={order.indirizzo_lavori || order.work_address} /></ErrorBoundary></div>}
             {vistaCantiere === "squadra" && <div id="section-statistiche" className="space-y-4 scroll-mt-24">

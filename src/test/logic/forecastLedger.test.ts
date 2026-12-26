@@ -797,6 +797,13 @@ describe("source amounts and exact duplicate links", () => {
     s.rateDaIncassare = [{ id: "r", order_id: "o", amount: 1000, expected_date: today }];
     expect(buildForecastLedger(s, today, 0.91).movements[0].cents).toBe(91000);
   });
+  it("trattiene solo sulla parte pagata con bonifico parlante", () => {
+    const s = emptyForecastSources();
+    s.orders = [{ id: "o", has_building_bonus: true, quota_parlante: 0.5 }];
+    s.installments = [{ id: "r", order_id: "o", amount: 1000, expected_date: today, is_paid: false }];
+    s.rateDaIncassare = [{ id: "r", order_id: "o", amount: 1000, expected_date: today }];
+    expect(buildForecastLedger(s, today, 0.91).movements[0].cents).toBe(95500);
+  });
   it("uses the registered receipt once instead of the paid invoice or installment", () => {
     const s = emptyForecastSources();
     s.notes = [

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { SubappaltoLavorazioni } from "@/components/orders/SubappaltoLavorazioni";
@@ -11,6 +11,7 @@ import type { OperazioneSubappalto, RichiestaDaLavorazioni } from "@/lib/subappa
 const stubs = vi.hoisted(() => ({
   listino: { listino: new Map<string, number>(), stima: new Map<string, number>() },
   richieste: [] as RichiestaDaLavorazioni[],
+  annullate: [] as RichiestaDaLavorazioni[],
   aggiorna: vi.fn(),
   editor: vi.fn(),
 }));
@@ -28,6 +29,9 @@ vi.mock("@/pages/azienda/email/components/EmailComposeDialog", () => ({
       <button onClick={onSent}>Simula consegna</button>
     </section>
 }));
+vi.mock("@/components/orders/InviaRichiesteDialog", () => ({
+  InviaRichiesteDialog: ({ richieste }: { richieste: { ditta: string }[] }) => <section aria-label="Invio simulato">{richieste.map((r) => r.ditta).join(", ")}</section>,
+}));
 vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ data: [{ id: "scavo", quantita: 10, unita: "m³" }, { id: "altra-fase", quantita: 9, unita: "m" }] }) }));
 vi.mock("@/hooks/useDatiAffidaContratto", () => ({ useDatiAffidaContratto: () => ({ data: { contratti: [] as ContrattoFlusso[] } }) }));
 vi.mock("@/hooks/useListinoDittaVoci", () => ({ useListinoDittaVoci: () => ({ prezzi: stubs.listino, inCorso: false, errore: false, riprova: vi.fn() }) }));
@@ -40,7 +44,7 @@ vi.mock("@/hooks/useRegistroSubappaltoLocale", async () => {
   return { useRegistroSubappaltoLocale: () => {
     const [richieste, setRichieste] = useState(stubs.richieste);
     return {
-      disponibile: true, registro: { richieste, interne: [] as string[] },
+      disponibile: true, registro: { richieste, interne: [] as string[] }, annullate: stubs.annullate, annullabili: true,
       aggiorna: async (op: OperazioneSubappalto) => {
         stubs.aggiorna(op);
         if (op.tipo === "crea") setRichieste((precedenti) => [op.richiesta, ...precedenti]);
@@ -52,7 +56,8 @@ vi.mock("@/hooks/useRegistroSubappaltoLocale", async () => {
 vi.mock("@/components/orders/AffidaContrattoDialog", () => ({
   AffidaContrattoDaCommessa: ({ partenza, suRichiesta }: ComponentProps<typeof AffidaContrattoDaCommessa>) => {
     stubs.editor(partenza);
-    return <button onClick={() => void suRichiesta?.(richiesta)}>Salva bozza</button>;
+    return <><button onClick={() => void suRichiesta?.(richiesta)}>Salva bozza</button>
+      <button onClick={() => void suRichiesta?.(richiesta, [], true)}>Continua all’invio</button></>;
   },
 }));
 vi.mock("@/components/orders/ComputoSubappaltoAnteprima", () => ({
@@ -72,11 +77,12 @@ const richiesta: RichiestaDaLavorazioni = {
     { id: "trasporto", ambito: "v:trasporto", faseId: fase.id, fase: fase.nome, descrizione: "Trasporto", quantita: 2, unita: "viaggi", comprende: "posa" },
   ],
 };
-const disegna = (apertura?: ComponentProps<typeof SubappaltoLavorazioni>["apertura"]) =>
-  render(<SubappaltoLavorazioni companyId="azienda" orderId="commessa" ambiti={[fase]} albero={[fase, voce]} apertura={apertura} />);
+const disegna = (apertura?: ComponentProps<typeof SubappaltoLavorazioni>["apertura"], chiuse?: ReadonlySet<string>) =>
+  render(<SubappaltoLavorazioni chiuse={chiuse} companyId="azienda" orderId="commessa" ambiti={[fase]} albero={[fase, voce]} apertura={apertura} />);
 
 beforeEach(() => {
   stubs.richieste = [];
+  stubs.annullate = [];
   stubs.listino = { listino: new Map<string, number>(), stima: new Map<string, number>() };
   stubs.aggiorna.mockClear();
   stubs.editor.mockClear();
@@ -91,7 +97,7 @@ it("avvia la richiesta dalle lavorazioni selezionate e dopo il salvataggio mostr
   const scheda = await screen.findByRole("article", { name: "Richiesta per Impresa Alfa" });
   expect(screen.getByRole("tab", { name: /Richieste d’offerta/, selected: true })).toBeVisible();
   expect(within(scheda).getByRole("heading", { name: "Impresa Alfa" })).toHaveFocus();
-  expect(within(scheda).getByRole("button", { name: "Prepara email" })).toBeEnabled();
+  expect(within(scheda).getByRole("button", { name: "Invia" })).toBeEnabled();
   expect(stubs.aggiorna).toHaveBeenCalledExactlyOnceWith({ tipo: "crea", richiesta });
 });
 
@@ -230,7 +236,8 @@ it("trova la bozza per ditta e lavorazione e apre i prezzi senza preparare un in
 it("prepara PDF ed Excel per la ditta e registra l'invio solo dopo la consegna simulata", async () => {
   stubs.richieste = [richiesta];
   disegna();
-  fireEvent.click(screen.getByRole("button", {name:"Prepara email"}));
+  fireEvent.keyDown(screen.getByRole("button", {name:"Altre azioni per Impresa Alfa"}), {key:"Enter"});
+  fireEvent.click(await screen.findByRole("menuitem", {name:"Scrivi l’email a mano"}));
   const mail = within(await screen.findByRole("region", {name:"Posta simulata"}, {timeout:8000}));
   expect(mail.getByText("preventivi@example.invalid")).toBeVisible();
   expect(mail.getByText(/\.pdf$/i)).toBeVisible();
@@ -255,4 +262,44 @@ it("mantiene in sola lettura i prezzi dell’offerta collegata al contratto", ()
   expect(scheda.getByRole("button",{name:"Apri contratto"})).toBeEnabled();
   expect(scheda.queryByRole("button",{name:"Completa i prezzi"})).toBeNull();
   expect(scheda.queryByRole("button",{name:"Altre azioni per Impresa Alfa"})).toBeNull();
+});
+
+it("dal modulo passa all’invio, e più bozze si inviano con un pulsante", async () => {
+  stubs.richieste = [{ ...richiesta, id: "altra", ditta: "Ditta Beta" }];
+  disegna("nuova-richiesta");
+  fireEvent.click(screen.getByRole("button", { name: "Continua all’invio" }));
+  expect(await screen.findByRole("region", { name: "Invio simulato" })).toHaveTextContent(/^Impresa Alfa$/);
+  fireEvent.click(screen.getByRole("button", { name: "Invia a tutte" }));
+  expect(screen.getByRole("region", { name: "Invio simulato" })).toHaveTextContent("Impresa Alfa, Ditta Beta");
+});
+
+it("elimina una bozza, annulla una richiesta inviata col motivo e la riapre", async () => {
+  stubs.richieste = [richiesta, { ...richiesta, id: "altra", ditta: "Ditta Beta", inviataIl: "2026-01-03T09:00:00Z" }];
+  stubs.annullate = [{ ...richiesta, id: "vecchia", ditta: "Ditta Gamma", annullataIl: "2026-01-05T09:00:00Z", motivoAnnullo: "Lavoro rinviato" }];
+  disegna();
+  const scegli = async (ditta: string, voce: string) => {
+    fireEvent.keyDown(screen.getByRole("button", { name: `Altre azioni per ${ditta}` }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
+  };
+  await scegli("Impresa Alfa", "Elimina bozza");
+  expect(stubs.aggiorna).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Elimina bozza" }));
+  expect(stubs.aggiorna).toHaveBeenLastCalledWith({ tipo: "elimina", id: richiesta.id });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await scegli("Ditta Beta", "Annulla richiesta");
+  fireEvent.change(await screen.findByLabelText("Motivo (facoltativo)"), { target: { value: "Sbagliata" } });
+  fireEvent.click(screen.getByRole("button", { name: "Annulla richiesta" }));
+  expect(stubs.aggiorna).toHaveBeenLastCalledWith({ tipo: "annulla", id: "altra", motivo: "Sbagliata" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByText(/Lavoro rinviato/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Riapri", hidden: true }));
+  expect(stubs.aggiorna).toHaveBeenLastCalledWith({ tipo: "riapri", id: "vecchia" });
+});
+
+it("su una fase chiusa non propone preventivi, ma lascia fare il contratto", () => {
+  disegna("lavorazioni", new Set(["demolizioni"]));
+  expect(screen.getByRole("button", { name: "Nuova richiesta" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Chiedi preventivo" })).toBeNull();
+  expect(screen.getByText("Fase chiusa")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Prepara contratto" })).toBeEnabled();
 });

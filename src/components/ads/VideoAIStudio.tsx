@@ -208,7 +208,7 @@ function JobCard({ job, onClear }: { job: VideoJob; onClear: () => void }) {
 function SetupGuide({ onDismiss }: { onDismiss: () => void }) {
   const t = useT();
   return (
-    <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-50 p-6">
+    <div className="rounded-2xl border border-blue-200 bg-blue-50 p-6">
       <div className="mb-4 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600">
           <Zap className="h-5 w-5 text-white" />
@@ -631,7 +631,7 @@ export function VideoAIStudio({ companyId, libraryImages = [] }: Props) {
       {jobs.length === 0 && (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-100 to-orange-100">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100">
               <Play className="h-7 w-7 text-rose-500" />
             </div>
             <div>

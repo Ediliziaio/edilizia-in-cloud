@@ -1,3 +1,4 @@
+import { righeExport } from "@/lib/orders/analisiPrevisione";
 import { expect, it } from "vitest";
 import { Workbook } from "exceljs";
 import { libroPrevisione } from "@/lib/orders/libroPrevisione";
@@ -113,4 +114,12 @@ it("riapre Excel e verifica importi, stime mancanti e foglio scostamenti", async
   expect(letto.worksheets[1].getCell("B2").value).toBe(
     impattiMargine(p, "consuntivo")[0].cent / 100,
   );
+});
+it("con la trattenuta bancaria l'Excel aggiunge la voce e il margine che resta, sotto tutto il resto", () => {
+  const p = caso(7);
+  const colonne = { budget: 10, consuntivo: 4, aFinire: 6, finale: 10, delta: 0 };
+  const senza = righeExport(p, true), con = righeExport(p, true, { colonne, daVerificare: false });
+  expect(con.slice(0, senza.length)).toEqual(senza);
+  expect(con[senza.length].slice(0, 3)).toEqual(["Trattenuta bancaria · costo senza fattura", 10, 4]);
+  expect(con[senza.length + 1][0]).toBe("Margine dopo trattenuta");
 });

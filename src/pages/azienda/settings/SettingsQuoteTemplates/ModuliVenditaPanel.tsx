@@ -292,7 +292,7 @@ function LegacyModuliVenditaPanel({ initialModulo }: { initialModulo?: string })
             {t("per configurarne il PDF (logo, copertina, recensioni, punti di forza, cronoprogramma). Le aree spente spariscono dal menu «Nuovo preventivo»; il «Classico» c'è sempre.")}
           </p>
         </div>
-        <Card className="border-orange-200 bg-gradient-to-r from-orange-50 via-white to-amber-50/60">
+        <Card className="border-orange-200 bg-orange-50">
           <CardContent className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white">3</div>

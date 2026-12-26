@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { chiaveAffidamenti } from "@/lib/subappaltatori/affidamentiCommessa";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCachedTokens } from "@/contexts/AuthContext";
@@ -153,8 +153,12 @@ export function useRegistroSubappaltoLocale(companyId: string, orderId: string, 
     },
     onError: (e) => { if (e instanceof ErroreArchivio && e.stato === 409) void qc.invalidateQueries({ queryKey: chiave }); },
   });
+  // Una richiesta annullata non conta più da nessuna parte: né attese, né confronto, né stato delle voci.
+  const registro = useMemo<RegistroSubappalto>(() => query.data
+    ? { ...query.data, richieste: query.data.richieste.filter((r) => !r.annullataIl) } : registroVuoto, [query.data]);
+  const annullate = useMemo(() => (query.data?.richieste ?? []).filter((r) => r.annullataIl), [query.data]);
   return {
-    disponibile, registro: query.data ?? registroVuoto,
+    disponibile, registro, annullate, annullabili: query.data?.annullabili === true,
     carica: disponibile && query.isPending, errore: disponibile ? query.error : null,
     riprova: query.refetch, aggiorna: modifica.mutateAsync, salvaInCorso: modifica.isPending,
   };

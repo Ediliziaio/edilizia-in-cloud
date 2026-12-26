@@ -86,7 +86,7 @@ export function AIModelSelector({
         className="w-[340px] p-0 border-slate-200 shadow-2xl rounded-xl overflow-hidden flex flex-col"
         style={{ maxHeight: 'min(70vh, 480px)' }}
       >
-        <div className="px-3 py-2 border-b bg-gradient-to-br from-orange-50 to-amber-50 shrink-0 flex items-center justify-between">
+        <div className="px-3 py-2 border-b bg-orange-50 shrink-0 flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-800">{t("Modelli AI · Test Lab")}</p>
             <p className="text-[10px] text-slate-500">

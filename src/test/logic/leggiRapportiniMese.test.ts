@@ -114,3 +114,9 @@ describe("la lettura dei rapportini del mese", () => {
     expect((await leggiRapportiniMese("c1", "2026-09", false)).map((r) => r.id)).toEqual(["buono"]);
   });
 });
+
+it("un periodo vuoto non richiede costi o anagrafiche", async () => {
+  expect(await leggiRapportiniMese("c1", "2026-09", true)).toEqual([]);
+  expect(stato.rpc).toEqual([]);
+  expect(stato.chiavi).toEqual([]);
+});

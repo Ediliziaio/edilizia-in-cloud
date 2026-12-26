@@ -656,9 +656,9 @@ export default defineConfig(({ command, mode }) => {
           // libraries only load when the user navigates to a page that
           // actually needs them — home/marketing never trigger them.
           // (Removed: vendor-flow + vendor-charts manualChunks rules)
-          if (id.includes("leaflet")) {
-            return "vendor-maps";
-          }
+          // Lascia le mappe alle sole pagine geografiche. Raggruppare Leaflet
+          // con le sue dipendenze trascina anche ReactDOM nel pacchetto mappe.
+          if (id.includes("/fflate/")) return "vendor-fflate";
           if (id.includes("@zxing")) {
             return "vendor-qr";
           }

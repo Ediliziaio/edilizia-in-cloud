@@ -37,6 +37,8 @@ interface Props {
   fatture?: { fatturato: number | null; residuo: number | null; incassato: number | null } | null;
   rateSal?: {incassato:number; residuo:number} | null;
   salConfermato?: number | null;
+  /** Commessa chiusa senza SAL e fatturata per intero: il margine finale si calcola sul contratto. */
+  fatturataPerIntero?: boolean;
   /**
    * Contratti di subappalto firmati e non ancora maturati, senza IVA (subappaltiNonMaturati sul
    * quadro dei pagamenti che la pagina ha già caricato). null = non ancora noto.
@@ -118,11 +120,12 @@ export function OrderFinancialOverview(props: Props) {
     ? t("IVA {aliquota}%", { aliquota: vatRate.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) })
     : t("IVA mista 10% e 22%");
   // Con IVA cambiano solo gli importi del cliente: contratto e SAL. Costi e margini restano senza, come nei conti.
-  // Con l'IVA mista l'aliquota di un SAL non si sa: resta senza IVA e lo dice.
+  // Con l'IVA mista il SAL prende l'aliquota media del contratto, come in Fatture e incassi, e lo dice.
   const ivaMista = props.totalePattuitoConIvaMista != null;
   const contrattoConIva = !ivaMista ? calculateGrossFromNet(ricavo, vatRate).grossAmount : Math.abs(ricavo - totalAmount) < 0.01 ? grossAmount : null;
   const contrattoLordo = conIva && contrattoConIva != null;
-  const salLordo = conIva && !ivaMista && props.salConfermato != null;
+  const aliquotaSal = ivaMista && totalAmount > 0 ? (grossAmount / totalAmount - 1) * 100 : vatRate;
+  const salLordo = conIva && props.salConfermato != null;
   const payments = paymentOverview(props.cashTotalGross, props.collectedGross, props.installments);
   const paymentReady = !props.installmentsLoading && !props.installmentsError;
 
@@ -146,11 +149,12 @@ export function OrderFinancialOverview(props: Props) {
   const avvisoFine = fineConSubappalti && (!budgetCompleto || fineConSubappalti.oltrePrevisto) ? fineConSubappalti : null;
   const scartoFatture = canViewAmounts ? scartoDocumenti(props.fatture) : null;
   const saldo = !scartoFatture && quadro && paymentReady && canViewAmounts ? saldoCassa(props.collectedGross, quadro.pagato) : null;
+  const baseMargine = props.salConfermato ?? (props.chiusa && props.fatturataPerIntero && actual.revenue > 0 ? actual.revenue : null);
   const confronto = realeReady && canViewAmounts && canViewCosts && distinzioneDisponibile
-    ? confrontoSal(props.salConfermato ?? null, actual.costs, impegno) : null;
+    ? confrontoSal(baseMargine, actual.costs, impegno) : null;
   const finaleVerificabile = quality.status === "ready" && impegno === 0 &&
-    actual.revenue > 0 && props.salConfermato != null &&
-    Math.round(props.salConfermato * 100) === Math.round(actual.revenue * 100);
+    actual.revenue > 0 && baseMargine != null &&
+    Math.round(baseMargine * 100) === Math.round(actual.revenue * 100);
   const costiHint = !costiReady
     ? realeHint
     : numeri.reale.costi === 0 ? t("Nessun costo registrato")
@@ -248,8 +252,8 @@ export function OrderFinancialOverview(props: Props) {
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={props.chiusa ? t("Consuntivo") : t("Reale")} sotto={conIva ? t("Costi e margini senza IVA") : t("Imponibile")} />
           {canViewAmounts && <Cella icona={ClipboardCheck} label={salLordo ? t("SAL confermato con IVA") : t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
-            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato == null ? "—" : formatCurrency(salLordo ? calculateGrossFromNet(props.salConfermato, vatRate).grossAmount : props.salConfermato)}
-            hint={conIva && !salLordo && props.salConfermato != null ? t("Imponibile: con l'IVA mista l'aliquota del SAL non è nota") : props.rateSal ? t("Rate SAL · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
+            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato == null ? "—" : formatCurrency(salLordo ? calculateGrossFromNet(props.salConfermato, aliquotaSal).grossAmount : props.salConfermato)}
+            hint={props.rateSal ? t("Rate SAL IVA inclusa · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : salLordo && ivaMista ? t("IVA alla media del contratto") : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
             <Cella
               icona={ReceiptEuro}
               label={distinzioneDisponibile ? t("Costi registrati") : t("Costi e impegni")}
@@ -260,7 +264,7 @@ export function OrderFinancialOverview(props: Props) {
             />
             <Cella icona={TrendingUp} label={props.chiusa ? t("Margine finale") : t("Margine su SAL")} vuoto={senzaMargineSal} value={confronto && margineSalVisibile ? formatCurrency(confronto.margine) : "—"}
               cerchio={cerchioMargine(props.chiusa ? t("Margine finale") : t("Margine su SAL"), margineSalVisibile ? confronto?.pct : null, quality.status === "partial")}
-              hint={props.chiusa && !finaleVerificabile ? t("Verifica SAL finale e costi") : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
+              hint={props.chiusa && !finaleVerificabile ? t("Verifica SAL finale e costi") : !realeReady ? realeHint : !confronto ? t("Verifica SAL e costi") : props.salConfermato == null ? t("Contratto fatturato meno costi registrati") : quality.status === "partial" ? t("Dati parziali · SAL meno costi registrati") : t("SAL meno costi registrati, esclusi ordini aperti")}
               tone={confronto ? toneMargine(confronto.margine, quality.status === "partial") : "text-[color:var(--blu)]"}
               onClick={props.onOpenEconomics}/>
         </div>

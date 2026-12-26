@@ -5,6 +5,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeadersSync, errorResponse } from "../_shared/headers.ts";
+import { motivoDominioRifiutato } from "../_shared/dominioProprio.ts";
 import { fetchWithTimeout } from "../_shared/fetchWithTimeout.ts";
 
 const DOMAIN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
@@ -49,6 +50,9 @@ Deno.serve(async (req) => {
     if (BLOCKED_DOMAINS.some((d) => domain === d || domain.endsWith("." + d))) {
       return errorResponse("Non puoi usare un dominio della piattaforma");
     }
+
+    const rifiutato = motivoDominioRifiutato(domain);
+    if (rifiutato) return errorResponse(rifiutato);
 
     // Verifica permessi: company_owner o super_admin
     const { data: profile } = await supabase
@@ -141,6 +145,21 @@ Deno.serve(async (req) => {
     if (updateErr) {
       console.error("company_branding domain update failed:", updateErr);
       return errorResponse("Non sono riuscito a salvare il dominio. Riprova.", 500);
+    }
+
+    // Cambiato dominio: quello di prima si toglie da Cloudflare, dove ogni
+    // progetto ha un numero massimo di domini.
+    const precedente = branding?.custom_domain;
+    if (cfConfigured && precedente && precedente !== domain) {
+      try {
+        const tolto = await fetchWithTimeout(
+          `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/pages/projects/${cfProjectName}/domains/${encodeURIComponent(precedente)}`,
+          { method: "DELETE", headers: { Authorization: `Bearer ${cfToken}` }, timeoutMs: 15_000 },
+        );
+        if (!tolto.ok && tolto.status !== 404) console.error(`[provision-custom-domain] ${precedente} non tolto da Cloudflare: ${tolto.status}`);
+      } catch (err) {
+        console.error(`[provision-custom-domain] ${precedente} non tolto da Cloudflare:`, err);
+      }
     }
 
     // Audit log

@@ -8,6 +8,7 @@ import {
 } from "../../../src/lib/finance/caricaPrevisionale.ts";
 import { incrementalReads } from "./incremental.ts";
 
+// 26/12/2026: la ritenuta dei bonus conta solo sulla parte pagata con bonifico parlante (caricaPrevisionale).
 Deno.serve(async (req) => {
   const headers = {
     ...getCorsHeaders(req),

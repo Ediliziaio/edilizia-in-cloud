@@ -20,6 +20,7 @@ import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/orders/SpiegazionePrevisioneDialog";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
+import { margineDopoTrattenuta, notaTrattenuta, type TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { cn } from "@/lib/utils";
 import { OfficeSelect } from "./OfficeSelect";
 import { FiltriSezione } from "./SezioneCommessa";
@@ -55,7 +56,7 @@ function Delta({ v, costo, punti }: { v: number | null; costo?: boolean; punti?:
   );
 }
 
-type Totale = "ricavi" | "costi" | "margineDiretto" | "struttura" | "margineDopo" | "marginePct";
+type Totale = "ricavi" | "costi" | "margineDiretto" | "struttura" | "margineDopo" | "marginePct" | "trattenuta" | "margineTrattenuta";
 
 const DettaglioCostiVoceDialog = lazy(() => import("@/components/orders/DettaglioCostiVoceDialog").then((m) => ({ default: m.DettaglioCostiVoceDialog })));
 
@@ -104,6 +105,10 @@ export interface PrevisioneFineLavoriProps {
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
+  /** Commessa chiusa senza SAL e fatturata per intero: il ricavo di oggi è il contratto. */
+  maturatoDaContratto?: boolean;
+  /** Commessa con bonus: quanto trattiene la banca sui bonifici del cliente. */
+  trattenuta?: TrattenutaConto | null;
   mostraMargini: boolean;
   /** Chi guarda non ha «Venduto e importi»: nella riga dei ricavi va «—», non 0,00 €. */
   ricaviRiservati?: boolean;
@@ -232,6 +237,10 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   };
   const titoloMargine = strutturaNota ? t("Margine dopo struttura") : t("Margine diretto");
   const margine = strutturaNota ? p.margineDopoStruttura : p.margineDiretto;
+  const trattenuta = props.trattenuta ?? null;
+  const dopoTrattenuta = trattenuta ? margineDopoTrattenuta(margine, trattenuta.colonne) : margine;
+  const massimo = strutturaNota ? p.margineDopoStrutturaMassimo : p.margineDirettoMassimo;
+  const limiteTrattenuta = massimo == null || trattenuta?.colonne.finale == null ? null : massimo - trattenuta.colonne.finale;
   const percento = (m: number | null, r: number | null) => (m == null || r == null || r <= 0 ? null : Math.round((m / r) * 10000) / 100);
 
   // Colonne a larghezza fissa: ogni riga sta su una riga, e il dettaglio di
@@ -379,7 +388,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     );
   };
 
-  const totale = ({ label, c, nota, forte, costo, margineRiga, limite, perdita, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean; spiega: Totale }) => {
+  const totale = ({ label, sottotitolo, c, nota, forte, costo, margineRiga, limite, perdita, spiega }: { label: string; sottotitolo?: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean; spiega: Totale }) => {
     const mostraCause = periodo === "finale" && spiega === (strutturaNota ? "margineDopo" : "margineDiretto");
     const extra = mostraCause ? <>
           <div className="max-w-xl py-1">
@@ -411,7 +420,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           </div>
       {props.dettagliTotali?.[spiega]}
     </> : props.dettagliTotali?.[spiega];
-    const composizione = props.dettagliTotali && spiega !== "ricavi" && spiega !== "marginePct"
+    const composizione = props.dettagliTotali && spiega !== "ricavi" && spiega !== "marginePct" && spiega !== "trattenuta" && spiega !== "margineTrattenuta"
       ? <ComposizioneConto tipo={spiega} periodo={periodo} p={p} riparto={props.riparto} intervallo={props.periodoStruttura} spese={props.spese} apri={apriRiga} />
       : null;
     const contenuto = composizione || extra;
@@ -420,9 +429,10 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 dark:border-emerald-900" : "border-t-2 border-slate-200 dark:border-white/15"))} title={nota}>
       <th scope="row" className={cn("py-2.5 px-2 text-left max-md:whitespace-normal", forte ? "font-semibold" : "font-medium")}>
         {contenuto ? espandi(key, label) : (
-          <button type="button" className="pl-5 underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary"
+          <button type="button" className="pl-5 text-left underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary"
             title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
         )}
+        {sottotitolo && <span className="block pl-5 text-[11px] font-normal text-muted-foreground">{sottotitolo}</span>}
       </th>
       {valori({ c, forte, costo, margineRiga, limite, perdita })}
     </tr>
@@ -478,7 +488,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             onValueChange={v=>{setRitardo(Number(v)); setVista("fine");}}
             options={Array.from({length:13},(_,i)=>({ value:String(i), label:i===0?t("Nessun ritardo"):i===1?t("Ritardo di 1 mese"):t("Ritardo di {n} mesi",{n:i}) }))} />
         )}
-        {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} mensile={props.quotaMensile ?? null} note={[
+        {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} trattenuta={trattenuta} mensile={props.quotaMensile ?? null} note={[
           "Celle vuote = dati non disponibili",
           ...(ritardo ? ["Simulazione con ritardo di " + ritardo + " mesi"] : []),
           ...(props.maturatoStimato ? ["Ricavo ad oggi stimato da avanzamento"] : []),
@@ -537,7 +547,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 <p className="text-xs text-muted-foreground">
                   {p.ricavi.consuntivo == null
                     ? t("Ricavo maturato da confermare: senza avanzamento o SAL il margine ad oggi resta sospeso.")
-                    : props.maturatoStimato ? t("Ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ricavo maturato dall'ultimo SAL confermato.")}
+                    : props.maturatoStimato ? t("Ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : props.maturatoDaContratto ? t("Ricavo dal contratto, fatturato per intero.") : t("Ricavo maturato dall'ultimo SAL confermato.")}
                 </p>
               </>
             )}
@@ -618,7 +628,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               {strutturaNota && (
               <tr className="border-t">
                 <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium max-md:whitespace-normal">
-                  <button type="button" className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
+                  <button type="button" className="text-left underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
                     title={t("Come si arriva a questo numero")} onClick={() => setSpiegato("marginePct")}>{t("Margine dopo struttura %")}</button>
                 </th>
                 <td className={cn(cella, nasc.budget)}>{pct(p.marginePct.budget)}</td>
@@ -630,6 +640,9 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               )}
 
             </>}
+            {trattenuta && totale({ label: t("Trattenuta bancaria"), c: trattenuta.colonne, costo: true, spiega: "trattenuta",
+              sottotitolo: notaTrattenuta(trattenuta, t) })}
+            {trattenuta && props.mostraMargini && totale({ label: t("Margine dopo trattenuta"), c: dopoTrattenuta, forte: true, margineRiga: true, spiega: "margineTrattenuta", limite: limiteTrattenuta == null ? undefined : `≤ ${formatCurrency(limiteTrattenuta)}`, perdita: (limiteTrattenuta ?? 0) < 0 })}
           </tbody>
         </table>
       </div>
@@ -663,7 +676,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         const contr: ColonnePrevisione = { ...ricaviInVista, delta: null };
         const fonteMaturato = p.ricavi.consuntivo == null
           ? t("Ad oggi: il ricavo maturato manca, perché non c'è né un SAL confermato né l'avanzamento dei lavori.")
-          : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
+          : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : props.maturatoDaContratto ? t("Ricavo dal contratto, fatturato per intero.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
         const r = (key: string, label: string, c: ColonnePrevisione, extra: Partial<RigaSpiegazione> = {}): RigaSpiegazione => ({ key, label, c, ...extra });
         const pctC: ColonnePrevisione = { ...p.marginePct, delta: null };
         const spieg: Record<Totale, { titolo: string; descrizione: string; righe: RigaSpiegazione[]; note: string[] }> = {
@@ -683,6 +696,12 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             note: [t("Le spese fisse (ufficio, affitti, personale non di cantiere) si dividono tra le commesse secondo le date dei lavori."), t("Ad oggi: la parte del periodo già trascorsa. A finire: quella che manca fino a fine lavori.")] },
           margineDopo: { titolo: t("Margine dopo struttura"), descrizione: t("Margine diretto meno la quota di struttura: è un dato gestionale, non l'utile dell'azienda."),
             righe: [r("diretto", t("Margine diretto"), p.margineDiretto, { limite: limiti.diretto }), r("struttura", t("Quota struttura"), p.struttura, { segno: "−" }), r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { segno: "=", forte: true, limite: limiti.dopo })],
+            note: [fonteMaturato] },
+          trattenuta: { titolo: t("Trattenuta bancaria"), descrizione: t("L'11% che la banca trattiene sui bonifici per i bonus edilizi, calcolato sull'importo diviso 1,22."),
+            righe: [r("trattenuta", t("Trattenuta bancaria"), trattenuta?.colonne ?? margine, { forte: true })],
+            note: [t("Ad oggi: sui bonifici già incassati. A finire: su quello che il cliente deve ancora pagare."), t("Se il bonifico è già registrato vale la cifra della contabile."), t("È un anticipo di imposte: si recupera nella dichiarazione dei redditi.")] },
+          margineTrattenuta: { titolo: t("Margine dopo trattenuta"), descrizione: t("Quello che resta tolta anche la trattenuta della banca."),
+            righe: [r("margine", titoloMargine, { ...margine, delta: null }), r("trattenuta", t("Trattenuta bancaria"), trattenuta?.colonne ?? margine, { segno: "−" }), r("dopo", t("Margine dopo trattenuta"), dopoTrattenuta, { segno: "=", forte: true })],
             note: [fonteMaturato] },
           marginePct: { titolo: t("Margine %"), descrizione: t("Margine dopo struttura diviso i ricavi della stessa colonna."),
             righe: [r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { limite: limiti.dopo }), r("ricavi", t("Ricavi"), contr, { segno: "÷" }), r("pct", t("Margine %"), pctC, { segno: "=", forte: true, percentuale: true })],

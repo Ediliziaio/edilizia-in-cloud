@@ -6,6 +6,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { lazy, Suspense, useState } from "react";
 import { type ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanziaria";
 import { FinancialSummaryReadOnly, type PaymentType } from "./FinancialSummary";
+import type { BonusLine } from "@/lib/orders/bonusFiscali";
 import type { VarianteDatata } from "@/lib/commissions";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { Installment } from "@/lib/orderUtils";
@@ -26,6 +27,7 @@ interface OrdineEconomicoProps {
   paymentType: PaymentType;
   installments: Installment[];
   hasBuildingBonus: boolean;
+  bonusLines?: BonusLine[];
   financingCost?: number;
   financingCostMode?: ModalitaCostoFinanziaria | null;
   collectedAmount: number;
@@ -59,6 +61,7 @@ export function OrdineEconomico({
   paymentType,
   installments,
   hasBuildingBonus,
+  bonusLines,
   financingCost,
   financingCostMode,
   onInstallmentPaidToggle,
@@ -100,6 +103,7 @@ export function OrdineEconomico({
         paymentType={paymentType}
         installments={installments}
         hasBuildingBonus={hasBuildingBonus}
+        bonusLines={bonusLines}
         financingCost={financingCost}
         financingCostMode={financingCostMode}
         onInstallmentPaidToggle={onInstallmentPaidToggle}

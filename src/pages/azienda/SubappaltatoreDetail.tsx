@@ -958,7 +958,7 @@ export default function SubappaltatoreDetail() {
           ...(sub.telefono ? [{ etichetta: t("Chiama"), icona: Phone, href: `tel:${sub.telefono}` }] : []),
           { etichetta: t("Documenti e sicurezza"), icona: FileText, onSelect: () => setTabAttiva("documenti") },
         ]}
-        azioni={<NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} />} /> : <div className={`rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 shadow-sm sm:px-6 py-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
+        azioni={<NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} />} /> : <div className={`rounded-2xl border border-primary/15 bg-primary/[0.08] px-4 shadow-sm sm:px-6 py-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between max-sm:gap-2">
           <div className="flex min-w-0 items-start gap-3">
         {!schedaCommessa && <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => navigate('/azienda/manodopera?tab=subappaltatori')}>

@@ -1,5 +1,5 @@
 import { formatCurrency } from "@/lib/formatters";
-import { ritenutaSuLordo, IVA_SCORPORO_BANCA } from "@/lib/orders/bonusFiscali";
+import { quotaBonificoParlante, ritenutaSuLordo, IVA_SCORPORO_BANCA, type BonusLine } from "@/lib/orders/bonusFiscali";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Euro, Building2 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -14,6 +14,7 @@ interface CustomerFinancialSummaryProps {
    */
   regola: { totale: number; pagato: number; daPagare: number; finanziamento: number };
   hasBuildingBonus?: boolean;
+  bonusLines?: BonusLine[];
 }
 
 export function CustomerFinancialSummary({
@@ -22,10 +23,12 @@ export function CustomerFinancialSummary({
   paymentType,
   regola,
   hasBuildingBonus,
+  bonusLines,
 }: CustomerFinancialSummaryProps) {
   const t = useT();
   const vatAmount = totalAmount * (vatRate / 100);
   const totalWithVat = totalAmount + vatAmount;
+  const lordoParlante = hasBuildingBonus ? totalWithVat * quotaBonificoParlante(bonusLines) : 0;
   
   // Le varianti approvate cambiano il totale: si mostra quello aggiornato quando è diverso.
   const totaleAggiornato = paymentType === 'standard' && regola.totale > 0
@@ -52,11 +55,11 @@ export function CustomerFinancialSummary({
           <span>{t("Totale con IVA")}</span>
           <span>{formatCurrency(totalWithVat)}</span>
         </div>
-        {hasBuildingBonus && (() => {
+        {lordoParlante > 0 && (() => {
           // Scorporo al 22% convenzionale come fa la banca (circolare AdE
           // 40/E/2010): qui era gia' corretto, ora passa dalla funzione unica.
-          const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
-          const bankWithholding = ritenutaSuLordo(totalWithVat);
+          const bankTaxableBase = lordoParlante / (1 + IVA_SCORPORO_BANCA);
+          const bankWithholding = ritenutaSuLordo(lordoParlante);
           return (
             <div className="mt-2 p-2 rounded bg-card border border-orange-200 space-y-1">
               <p className="text-xs font-medium text-orange-800 dark:text-orange-300 flex items-center gap-1">

@@ -1,3 +1,4 @@
+import { puoPrecaricare } from "./puoPrecaricare";
 /**
  * Prefetch additivo dei chunk JS delle pagine più usate, al passaggio del mouse
  * (o focus) sui link di navigazione. È best-effort: se fallisce non rompe nulla,
@@ -13,6 +14,30 @@ type Loader = () => Promise<unknown>;
 
 const PRELOADERS: Record<string, Loader> = {
   "/azienda": () => import("@/pages/azienda/CompanyDashboard"),
+  "/azienda/attivita": () => import("@/pages/azienda/AttivitaStaff"),
+  "/azienda/analisi-acquisti": () => import("@/pages/azienda/AnalisiAcquisti"),
+  "/azienda/ordini": () => import("@/pages/azienda/OrdersList"),
+  "/azienda/magazzino": () => import("@/pages/azienda/Warehouse"),
+  "/azienda/magazzino/gestione": () => import("@/pages/azienda/WarehouseManager"),
+  "/azienda/manodopera": () => import("@/pages/azienda/manodopera/ManodoperaPage"),
+  "/azienda/calendario": () => import("@/pages/azienda/CalendarioUnico"),
+  "/azienda/assistenza": () => import("@/pages/azienda/AssistenzaPage"),
+  "/azienda/chat": () => import("@/pages/azienda/ChatHub"),
+  "/azienda/costi": () => import("@/pages/azienda/CompanyCosts"),
+  "/azienda/previsionale": () => import("@/pages/azienda/CashFlowForecast"),
+  "/azienda/tesoreria": () => import("@/pages/azienda/Tesoreria"),
+  "/azienda/scadenzario": () => import("@/pages/azienda/billing/Scadenzario"),
+  "/azienda/controllo-gestione": () => import("@/pages/azienda/ControlloGestione"),
+  "/azienda/personale": () => import("@/pages/azienda/personale/PersonalePage"),
+  "/azienda/sicurezza-cantiere": () => import("@/pages/azienda/SicurezzaCantiere"),
+  "/azienda/giornale-lavori": () => import("@/pages/azienda/GiornaleLavori"),
+  "/azienda/marketing/preventivi": () => import("@/pages/azienda/marketing/Preventivi"),
+  "/azienda/marketing/reportistica": () => import("@/pages/azienda/ReportisticaPage"),
+  "/azienda/cruscotto": () => import("@/pages/azienda/DashboardCreata"),
+  "/azienda/cruscotto/aziendale": () => import("@/pages/azienda/CruscottoAziendale"),
+  "/azienda/call-center": () => import("@/pages/azienda/CallCenterDashboard"),
+  "/azienda/impostazioni/mio-profilo": () => import("@/pages/azienda/impostazioni/MioProfilo"),
+  "/azienda/impostazioni/fornitori": () => import("@/pages/azienda/settings/SettingsSuppliers"),
   "/azienda/clienti": () => import("@/pages/azienda/CustomersList"),
   "/azienda/email": () => import("@/pages/azienda/email/EmailClientPage"),
   "/azienda/prima-nota": () => import("@/pages/azienda/PrimaNota"),
@@ -20,7 +45,14 @@ const PRELOADERS: Record<string, Loader> = {
   "/azienda/marketing": () => import("@/pages/azienda/marketing/MarketingDashboard"),
   "/azienda/marketing/contatti": () => import("@/pages/azienda/marketing/MarketingContacts"),
   "/azienda/marketing/opportunita": () => import("@/pages/azienda/marketing/MarketingOpportunities"),
-  "/azienda/marketing/calendario": () => import("@/pages/azienda/marketing/MarketingCalendar"),
+  "/azienda/marketing/calendario": () => Promise.all([
+    import("@/pages/azienda/CalendarioUnico"),
+    import("@/pages/azienda/marketing/MarketingCalendar"),
+  ]),
+  "/azienda/impostazioni": () => Promise.all([
+    import("@/components/layouts/SettingsLayout"),
+    import("@/pages/azienda/settings/SettingsIndexRoute"),
+  ]),
 };
 
 const done = new Set<string>();
@@ -47,6 +79,7 @@ function resolveKey(href: string): string | null {
  *  la rotta non è in elenco o è già stata precaricata. Non lancia mai. */
 export function preloadRoute(href: string | null | undefined): void {
   if (!href) return;
+  if (!puoPrecaricare()) return;
   const key = resolveKey(href);
   if (!key || done.has(key)) return;
   done.add(key);
