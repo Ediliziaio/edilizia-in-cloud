@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fasciaImporto, formatInsolutiEuro, giornoSospensione, nomeSollecito, paymentStatusLabel, paymentFailureLabel, plannedRecoveryAction } from "@/lib/adminInsoluti";
 describe("Importi e stati insoluti", () => {
@@ -27,5 +28,18 @@ describe("Importi e stati insoluti", () => {
     expect(nomeSollecito("dunning_day7")).toBe("Ultimo avviso");
     expect(nomeSollecito("dunning_admin_escalation_w2")).toBe("Avviso a te");
     expect(nomeSollecito("boh")).toBe("Altra email");
+  });
+  it("a interruttore spento non annuncia nessuna sospensione", () => {
+    const azione = plannedRecoveryAction("Da sentire: la sospensione automatica è spenta");
+    expect(azione).toBe("Da sentire: la sospensione automatica è spenta");
+    expect(azione.startsWith("sospensione")).toBe(false);
+  });
+  it("il lavoro notturno sospende solo a interruttore acceso (ultima definizione)", () => {
+    const dir = "supabase/migrations";
+    const ultima = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().reverse()
+      .map((f) => readFileSync(`${dir}/${f}`, "utf8"))
+      .find((sql) => /CREATE OR REPLACE FUNCTION public\.enforce_company_lifecycle/i.test(sql)) ?? "";
+    expect(ultima).toContain("v_sospendi boolean := public.sospensione_automatica_attiva()");
+    expect(ultima).toMatch(/IF v_sospendi THEN[\s\S]*SET status = 'suspended'/);
   });
 });
