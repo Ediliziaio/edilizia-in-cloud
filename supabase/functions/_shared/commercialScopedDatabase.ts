@@ -115,6 +115,11 @@ export async function createCommercialScopedDatabase<T extends Database>(db: T, 
    if(name==='automation_write_custom_field')return db.rpc('commercial_automation_write_custom_field',{p_company_id:context.companyId,p_queue_id:context.queueId,p_entity_type:args.p_entity_type,p_entity_id:args.p_entity_id,p_field_id:args.p_field_id,p_value:args.p_value});
    if(name==='automation_assign_next')return db.rpc('commercial_automation_assign_next',{p_company_id:context.companyId,p_queue_id:context.queueId,p_n:args.p_n});
    if(allocators.has(name))return db.rpc(name,{...args,p_company_id:context.companyId});
+   // Il permesso WhatsApp di chi ha creato l'automazione: solo una risposta sì/no, sempre sull'azienda della coda.
+   if(name==='authorization_whatsapp_action_check'){
+    if(args._company!==context.companyId)throw new CommercialDatabaseDenied('Azienda RPC non valida');
+    return db.rpc(name,{_company:context.companyId,_actor:args._actor,_action:args._action,_read:args._read===true});
+   }
    if(current.restricted)throw new CommercialDatabaseDenied('RPC legacy non verificata per risorse riservate');
    return db.rpc(name,args);
   };

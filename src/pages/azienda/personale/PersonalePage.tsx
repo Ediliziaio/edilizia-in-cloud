@@ -6,7 +6,6 @@ import { VisteElenco } from "@/components/orders/BarraElenco";
 import { Users, CalendarDays, FileText, MapPin, CalendarCheck, Network, Receipt, FolderOpen, LayoutDashboard, UserRoundSearch, UserRoundCheck, Building2, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { usePermissions } from "@/hooks/usePermissions";
 // 2026-05-27 (perf fix P0): tab lazy-loaded.
 // PRIMA: 12 tab import statici → chunk PersonalePage 559KB (talent-profile,
 // charts, calendari, GPS, ecc. tutti caricati anche se l'utente apre solo

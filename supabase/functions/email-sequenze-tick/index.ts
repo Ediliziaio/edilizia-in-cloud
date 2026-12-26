@@ -164,7 +164,8 @@ serveConMetriche("email-sequenze-tick", async (req) => {
         // or company supplied by an HTTP caller can select this service path.
         // email-send independently repeats the same source check before each
         // provider attempt, including a revocation after draft preparation.
-        await assertEmailSequenceExecution(supabase,e.company_id,e.id,conn.id);
+        // Senza casella non c'è niente da autorizzare: sotto la sequenza va in pausa con il suo motivo.
+        if (conn) await assertEmailSequenceExecution(supabase,e.company_id,e.id,conn.id);
         // Un solo worker acquisisce il passo. Un'interruzione lascia la riga in
         // pausa e non crea una nuova email al passaggio successivo del cron.
         const marker = conn ? "Invio in verifica" : "Seleziona una casella attiva nella sequenza";

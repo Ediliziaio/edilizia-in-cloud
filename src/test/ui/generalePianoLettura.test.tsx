@@ -22,6 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     return q;
   },
 } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, profile: { company_id: "az" }, effectiveCompany: { id: "az" } }) }));
 const wrapper = ({ children }: { children: ReactNode }) =>
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
 

@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 const mock=vi.hoisted(()=>({rpc:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc}}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=> 'c1'}));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canManagePayments: true, canViewBilling: true, canViewPrimaNota: true, canViewTesoreria: true, canViewScadenzario: true, canReconcileBankTransactions: true }) }));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
 import { useCreateMovimento, useDeleteMovimento } from '@/hooks/useMovimentiCassa';
 afterEach(()=>{cleanup();vi.resetAllMocks();});

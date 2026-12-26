@@ -4,6 +4,9 @@ import {EditorDatiDocumento} from "@/pages/azienda/fatturazione/editor/EditorDat
 import type {EditorState} from "@/pages/azienda/fatturazione/editor/useEditorState";
 vi.mock("@tanstack/react-query",()=>({useQueryClient:()=>({invalidateQueries:vi.fn()})}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:vi.fn()}}));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, effectiveCompany: { id: "az" } }) }));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewBilling: true }) }));
 const state=(extra:Record<string,unknown>={})=>({id:"draft",tipo:"fattura",stato:"bozza",numero:"Bozza TEST0001",data_emissione:"2026-10-12",data_scadenza:"",serie:"",...extra}) as EditorState;
 afterEach(cleanup);
 describe("La data della bozza non si confonde con quella definitiva",()=>{

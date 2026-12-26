@@ -23,7 +23,8 @@ describe("Fasi lavorate — rapportino mobile (CampoRapportino)", () => {
     const src = readFileSync(CAMPO_RAPPORTINO, "utf8");
     expect(src).toContain("fasi_lavorate");
     expect(src).toContain("Su cosa hai lavorato oggi?");
-    expect(src).toContain('from("order_work_phases")');
+    // Le fasi arrivano dalla lettura unica di cantiere, che applica anche l'ambito assegnato.
+    expect(src).toContain("queryFn: () => leggiFasiCommessa(orderId!)");
   });
 
   it("l'avanzamento fase si applica all'APPROVAZIONE, non all'invio", () => {

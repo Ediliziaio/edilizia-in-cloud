@@ -48,6 +48,9 @@ export function canEnterEmailDelivery(p: Permissions): boolean {
     (p.canViewMarketingEmail || rule?.decision === "allow")
   );
 }
+/** La voce nel menu compare solo a chi ha ricevuto proprio questa azione: per gli altri il menu resta com'era. */
+export const showEmailDelivery = (p: Permissions): boolean =>
+  canEnterEmailDelivery(p) && p.actionPolicy?.actions["email_caselle.6"]?.decision === "allow";
 export function canEnterEmailConfirmations(p: Permissions): boolean {
   if (p.actionPolicyInvalid) return false;
   if (p.isAdmin) return p.canViewMarketingEmail;

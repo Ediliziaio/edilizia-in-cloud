@@ -31,7 +31,7 @@ vi.mock("@/hooks/useCreateHrProfilo", () => ({ useCreateHrProfilo: () => ({ muta
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as never[] }) }));
 vi.mock("@/hooks/useDatiRichiesti", () => ({ useDatiRichiesti: () => ({ richiesti: [] as string[] }) }));
 vi.mock("@/hooks/useHrDocumenti", () => ({ deleteHrFile: vi.fn() }));
-vi.mock("@/hooks/useHrSedi", () => ({ useHrSedi: () => ({ data: [] as never[] }) }));
+vi.mock("@/hooks/useHrSedi", () => ({ useHrSedi: () => ({ data: [] as never[] }), useHrSiteAuthorization: () => ({ scoped: false, read: true, edit: true }) }));
 vi.mock("@/hooks/useHrMansioni", () => ({ useHrMansioni: () => ({ data: [] as never[] }) }));
 vi.mock("@/components/hr/scheda/FotoPersona", () => ({ caricaFotoPersona: vi.fn(), FotoPersona: (): null => null }));
 vi.mock("@/components/hr/PresenzeDaOrario", () => ({ PresenzeDaOrario: (): null => null }));

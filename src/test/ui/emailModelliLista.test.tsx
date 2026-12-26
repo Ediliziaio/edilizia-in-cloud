@@ -22,6 +22,8 @@ vi.mock("@/contexts/AuthContext", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/contexts/AuthContext")>()),
   useAuth: () => ({ effectiveCompany: { id: "az-1" }, user: { id: "u-1" } }),
 }));
+// I permessi di oggi, senza azioni configurate: le autorizzazioni vere devono dare lo stesso risultato di prima.
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewMarketingEmail: true }) }));
 
 vi.mock("@/hooks/useEmailCampaignsPaginated", () => ({
   useEmailTemplatesPaginated: () => ({ data: { data: stato.righe, total: stato.righe.length }, isLoading: false }),

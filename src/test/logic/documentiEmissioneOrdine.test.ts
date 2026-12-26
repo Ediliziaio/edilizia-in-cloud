@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({ calls: [] as unknown[][], company: "company-a" as 
 vi.mock("@/integrations/supabase/client", () => ({supabase:{from:m.from,rpc:m.rpc}}));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({useEffectiveCompanyId:()=>m.company}));
 vi.mock("@tanstack/react-query", () => ({useQuery:(x:unknown)=>x,useMutation:(x:unknown)=>x,useQueryClient:()=>({invalidateQueries:m.invalidateQueries})}));
+// Senza azioni configurate la fatturazione segue il permesso di oggi.
+vi.mock("@/hooks/useBillingAuthorization", () => ({ useBillingAuthorization: () => ({ scoped: false, pending: false, read: true, edit: true, emit: true, create: true, export: true }) }));
 vi.mock("sonner", () => ({toast:{success:vi.fn(),error:vi.fn()}}));
 import { useDocumentiFiscali, useEmittiDocumento } from "@/hooks/useDocumentiFiscali";
 

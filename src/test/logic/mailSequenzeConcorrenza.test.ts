@@ -12,6 +12,7 @@ let tick: () => Promise<Response>;
 beforeEach(async () => {
   vi.resetModules();
   env.db = new DbMinimo();
+  env.db.rpcs.authorization_email_sequence_execution_check = () => true;
   env.db.tabelle.sequenze = [{
     id: "s",
     company_id: "a",
