@@ -1,5 +1,5 @@
 -- Disposable complete-history replay ONLY. Synthetic identities. Always rollback.
--- «Non consentire» spegne davvero il modulo anche sul server (20300131040000), e toglierlo rimette tutto com'era.
+-- «Non consentire» spegne davvero il modulo anche sul server (20300131060000), e toglierlo rimette tutto com'era.
 BEGIN;
 SET LOCAL lock_timeout='5s';SET LOCAL statement_timeout='120s';
 SET LOCAL session_replication_role=replica;

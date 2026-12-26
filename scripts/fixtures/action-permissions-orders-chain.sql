@@ -586,7 +586,7 @@ BEGIN
  IF exposed THEN RAISE EXCEPTION 'Generic economic projection bypassed explicit order consultation denial';END IF;
  BEGIN bootstrap:=public.scheda_commessa(o,c,true,false);EXCEPTION WHEN insufficient_privilege THEN bootstrap:=NULL;END;
  IF bootstrap IS NOT NULL THEN RAISE EXCEPTION 'Full economic detail bootstrap bypassed consultation denial';END IF;
- -- Since 20300131040000 the denial also switches off the coarse order permission, so the shared
+ -- Since 20300131060000 the denial also switches off the coarse order permission, so the shared
  -- predicate closes too (it feeds quotes, purchase orders and SAL). What was granted separately must stay.
  IF private.office_visible_order(o) THEN RAISE EXCEPTION 'Order workspace denial left the shared order predicate open';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.prima_nota_entries WHERE id='af210000-0000-4000-a000-000000000091') THEN
