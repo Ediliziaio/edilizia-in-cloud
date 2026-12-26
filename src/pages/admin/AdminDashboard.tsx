@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { format, isValid } from "date-fns";
 import { it } from "date-fns/locale";
-import { ArrowRight, Building2, ChartNoAxesCombined, LayoutDashboard, Mail, MessageCircle, Server, Wallet } from "lucide-react";
+import { ArrowRight, Building2, ChartNoAxesCombined, LayoutDashboard, Mail, MessageCircle, Server, Sun, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -53,6 +53,8 @@ const SEZIONI = [
   { id: "Utilizzo", label: "Utilizzo", icon: ChartNoAxesCombined },
   { id: "Sistema", label: "Sistema", icon: Server },
 ];
+/** Il riepilogo del mattino è una pagina sua: la scheda ci porta. */
+const SILVIO = { id: "Silvio", label: "Riepilogo di Silvio", icon: Sun };
 
 /**
  * Home della piattaforma. Risponde a cinque domande, nell'ordine in cui il
@@ -87,13 +89,13 @@ export default function AdminDashboard() {
 
   return (
     <PaginaAzienda
-      titolo="Dashboard"
+      titolo="Oggi"
       icona={LayoutDashboard}
       schede={{
-        label: "Sezioni dashboard",
-        voci: SEZIONI,
+        label: "Sezioni di Oggi",
+        voci: permissions.super_admin ? [...SEZIONI, SILVIO] : SEZIONI,
         scelta: view,
-        onCambia: (nome) => navigate(nome === "Panoramica" ? "/admin" : `/admin?vista=${nome}`),
+        onCambia: (nome) => navigate(nome === SILVIO.id ? "/admin/silvio" : nome === "Panoramica" ? "/admin" : `/admin?vista=${nome}`),
       }}
       azioni={<BottoneAggiorna inCorso={isRefreshing} onClick={aggiorna} />}
       nuovo={permissions.super_admin ? { etichetta: "Nuova azienda", breve: "Nuova", onClick: () => navigate("/admin/aziende/nuova") } : undefined}

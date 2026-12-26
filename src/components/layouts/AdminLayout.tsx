@@ -19,10 +19,9 @@ import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useSidebarSections } from "@/hooks/useSidebarSections";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
-import { ADMIN_SETTINGS_NAV } from "@/config/adminSettingsNav";
+import { ADMIN_SETTINGS_NAV, vociImpostazioni } from "@/config/adminSettingsNav";
 import {
-  cercaNelMenu, GRUPPI_ADMIN, GRUPPI_APERTI, GRUPPI_MARKETING, haFigli, permessa, TUTTE_LE_VOCI, VOCI_ADMIN, VOCI_MARKETING, VOCI_QUOTIDIANE,
-  type GruppoAdmin, type VoceAdmin,
+  cercaNelMenu, eImpostazione, GRUPPI_ADMIN, GRUPPI_APERTI, madreDi, paginaDi, VOCI_ADMIN, VOCI_QUOTIDIANE, vociDelMenu, type VoceMenuAdmin,
 } from "@/config/adminNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +40,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavLink } from "@/components/NavLink";
+import { SchedeVoce } from "@/components/admin/SchedeVoce";
 import { QuickLoginPopover } from "@/components/admin/QuickLoginPopover";
 import { CompanyQuickEnterPopover } from "@/components/admin/CompanyQuickEnterPopover";
 import { AdminBreadcrumb } from "@/components/admin/header/AdminBreadcrumb";
@@ -79,21 +79,21 @@ function Conteggio({ badge, title }: { badge: ReturnType<typeof getBadgeForNavIt
 }
 
 /** Una voce del menu, uguale a quelle dell'area azienda. */
-function VoceMenu({ to, icona: Icona, titolo, dove, descrizione, end, badge, titoloBadge }: {
+function VoceMenu({ to, icona: Icona, titolo, dove, descrizione, accesa, badge, titoloBadge }: {
   to: string;
   icona: LucideIcon;
   titolo: string;
   /** Nei risultati della ricerca: la sezione in cui sta la voce. */
   dove?: string;
   descrizione?: string;
-  end?: boolean;
+  accesa: boolean;
   badge?: ReturnType<typeof getBadgeForNavItem>;
   titoloBadge?: string;
 }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
-        <NavLink to={to} end={end} title={descrizione} className={VOCE_MENU} activeClassName={VOCE_MENU_ATTIVA}>
+        <NavLink to={to} title={descrizione} accesa={accesa} className={VOCE_MENU} activeClassName={VOCE_MENU_ATTIVA}>
           <Icona />
           <span className="min-w-0 truncate">{titolo}</span>
           {dove && <span className="ml-auto min-w-0 max-w-[45%] shrink-0 truncate text-[11px] font-normal text-muted-foreground">{dove}</span>}
@@ -151,11 +151,8 @@ function AdminSettingsSidebar() {
   const filteredNav = ADMIN_SETTINGS_NAV
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) =>
-          canAccess(item) &&
-          matchesAdminSearch(search, item.label, item.description, group.group)
-      ),
+      items: vociImpostazioni(group.items, canAccess).filter((voce) =>
+        voce.pagine.some((p) => matchesAdminSearch(search, voce.voce, p.label, p.description, p.parole, group.group))),
     }))
     .filter((g) => g.items.length > 0);
 
@@ -195,7 +192,8 @@ function AdminSettingsSidebar() {
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {group.items.map((item) => (
-                      <VoceMenu key={item.id} to={item.url} icona={item.icon} titolo={t(item.label)} descrizione={t(item.description)} />
+                      <VoceMenu key={item.id} to={item.url} icona={item.icon} titolo={t(item.voce ?? item.label)} descrizione={t(item.spiega ?? item.description)}
+                        accesa={item.pagine.some((p) => p.url === pathname)} />
                     ))}
                   </SidebarMenu>
                 </SidebarGroupContent>
@@ -209,16 +207,19 @@ function AdminSettingsSidebar() {
   );
 }
 
+/** Ogni pagina col gruppo della sua voce: aprendola, il gruppo giusto si apre da solo. */
+const PAGINE_PER_GRUPPO = VOCI_ADMIN.map((v) => ({ url: v.url.split("?")[0], subcategory: madreDi(v).subcategory }));
+
 function AdminMainSidebar() {
   const t = useT();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { permissions } = useSuperAdminPermissions();
   const { data: sidebarBadges } = useAdminSidebarBadges();
   const { setOpenMobile } = useSidebar();
   const cerca = useRef<HTMLInputElement>(null);
   const [navSearch, setNavSearch] = useState("");
-  const { toggle, isOpen } = useSidebarSections({ navItems: TUTTE_LE_VOCI, storageKey: "admin_sidebar_sections_state", defaultState: GRUPPI_APERTI });
+  const { toggle, isOpen } = useSidebarSections({ navItems: PAGINE_PER_GRUPPO, storageKey: "admin_sidebar_sections_state", defaultState: GRUPPI_APERTI });
   useChiudiPannello();
 
   // ⌘K porta alla ricerca del menu, come nell'area azienda. Il giro di benvenuto lo prometteva già.
@@ -233,25 +234,29 @@ function AdminMainSidebar() {
     return () => window.removeEventListener("keydown", tasto);
   }, [setOpenMobile]);
 
-  const visibili = (voci: VoceAdmin[]) => voci.filter((v) => permessa(v, permissions));
-  const quotidiane = visibili(VOCI_QUOTIDIANE);
-  const marketing = visibili(VOCI_MARKETING);
+  const quotidiane = vociDelMenu(VOCI_QUOTIDIANE, permissions);
+  const voci = vociDelMenu(VOCI_ADMIN, permissions);
   const cercando = !!navSearch.trim();
   const trovate = cercando ? cercaNelMenu(navSearch, permissions, t) : [];
 
-  const badgeDi = (url: string) => getBadgeForNavItem(url, sidebarBadges);
-  // Una voce il cui indirizzo è prefisso di un'altra (es. /whatsapp-locale) si accende solo sul suo indirizzo esatto.
-  const esatta = (url: string) => url === "/admin" || haFigli(url);
-  const accesa = ({ url }: VoceAdmin) => pathname === url || (!esatta(url) && pathname.startsWith(url + "/"));
+  // Si accende la voce che raccoglie la pagina aperta, anche quando la pagina è una sua scheda o un dettaglio.
+  const pagina = paginaDi(pathname, search);
+  const aperta = pagina && madreDi(pagina).title;
+  // Il numero accanto alla voce è la somma di quelli delle sue pagine.
+  const badgeDi = (v: VoceMenuAdmin) => {
+    const suoi = v.pagine.map((p) => getBadgeForNavItem(p.url, sidebarBadges)).filter(Boolean);
+    return suoi.length ? { ...suoi[0], count: suoi.reduce((somma, b) => somma + (b.count ?? 0), 0) } : null;
+  };
   const suggerimento = (url: string) => url === "/admin/attivita" && sidebarBadges
     ? `${sidebarBadges.openTasks} task aperti${sidebarBadges.overdueTasks ? ` · ${sidebarBadges.overdueTasks} in ritardo` : ""}${sidebarBadges.dueTodayTasks ? ` · ${sidebarBadges.dueTodayTasks} oggi` : ""}`
     : undefined;
-  const voce = (item: VoceAdmin) => (
-    <VoceMenu key={item.url} to={item.url} icona={item.icon} titolo={t(item.title)} badge={badgeDi(item.url)} titoloBadge={suggerimento(item.url)} end={esatta(item.url)} />
+  const voce = (item: VoceMenuAdmin) => (
+    <VoceMenu key={item.title} to={item.url} icona={item.icon} titolo={t(item.title)} descrizione={item.spiega && t(item.spiega)}
+      accesa={item.title === aperta} badge={badgeDi(item)} titoloBadge={suggerimento(item.url)} />
   );
 
   /* Un gruppo con sotto una sola voce è rumore: la voce appare diretta, senza gruppo. */
-  const gruppi = (categorie: GruppoAdmin[], voci: VoceAdmin[]) => categorie.map((sub) => {
+  const gruppi = GRUPPI_ADMIN.map((sub) => {
     const items = voci.filter((i) => i.subcategory === sub.id);
     if (items.length === 0) return null;
     if (items.length === 1) {
@@ -266,9 +271,9 @@ function AdminMainSidebar() {
         key={sub.id}
         nome={t(sub.label)}
         icona={sub.icon}
-        badge={isOpen(sub.id) ? undefined : items.reduce((somma, i) => somma + (badgeDi(i.url)?.count ?? 0), 0)}
+        badge={isOpen(sub.id) ? undefined : items.reduce((somma, i) => somma + (badgeDi(i)?.count ?? 0), 0)}
         aperto={isOpen(sub.id)}
-        accesa={items.some(accesa)}
+        accesa={items.some((i) => i.title === aperta)}
         onToggle={() => toggle(sub.id)}
       >
         {items.map(voce)}
@@ -308,7 +313,7 @@ function AdminMainSidebar() {
               {trovate.length === 0 ? "Nessuna pagina trovata" : trovate.length === 1 ? "1 pagina trovata" : `${trovate.length} pagine trovate`}
             </p>
             <SidebarMenu>
-              {trovate.map((v) => <VoceMenu key={v.url} to={v.url} icona={v.icon} titolo={t(v.title)} dove={v.dove && t(v.dove)} end />)}
+              {trovate.map((v) => <VoceMenu key={v.url} to={v.url} icona={v.icon} titolo={t(v.title)} dove={v.dove && t(v.dove)} accesa={v.url === pathname + search} />)}
             </SidebarMenu>
           </SidebarGroup>
         ) : (
@@ -322,15 +327,7 @@ function AdminMainSidebar() {
                 <div className="mx-4 border-t border-sidebar-border/60" />
               </>
             )}
-            {gruppi(GRUPPI_ADMIN, visibili(VOCI_ADMIN))}
-            {marketing.length > 0 && (
-              <>
-                <div className="mx-4 border-t border-sidebar-border/60 pt-2">
-                  <p className="menu-sfuma px-2 text-xs text-muted-foreground">{t("Marketing")}</p>
-                </div>
-                {gruppi(GRUPPI_MARKETING, marketing)}
-              </>
-            )}
+            {gruppi}
           </>
         )}
 
@@ -354,7 +351,7 @@ export function AdminLayout() {
   // utenti, notifiche di piattaforma né l'assistente con i dati di tutte le aziende.
   const soloCrm = role === "platform_callcenter";
   const soloSuperAdmin = role === "super_admin";
-  const isSettingsRoute = location.pathname.startsWith("/admin/impostazioni");
+  const isSettingsRoute = eImpostazione(location.pathname);
   useRicordaPrimaDelleImpostazioni();
   const schermoIntero = A_TUTTO_SCHERMO.test(location.pathname);
   const altezzaBloccata = schermoIntero || ALTEZZA_BLOCCATA.test(location.pathname);
@@ -392,6 +389,7 @@ export function AdminLayout() {
         <main id="main-content" aria-label={t("Contenuto principale")} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-[calc(7rem+env(safe-area-inset-bottom))] bg-muted/30">
           <BarreTabelle />
           <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
+            <SchedeVoce />
             <Outlet />
           </ErrorBoundary>
         </main>
@@ -436,6 +434,7 @@ export function AdminLayout() {
           >
             <BarreTabelle />
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
+              <SchedeVoce />
               <Outlet />
             </ErrorBoundary>
           </main>

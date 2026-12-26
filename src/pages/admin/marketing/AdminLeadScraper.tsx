@@ -1557,7 +1557,7 @@ export default function AdminLeadScraper() {
   }
   if (!hasAccess) {
     return (
-      <PaginaAzienda titolo="Lead Scraper" icona={Target}>
+      <PaginaAzienda titolo="Trova imprese" icona={Target}>
         <p role="alert" className="py-12 text-center text-sm text-muted-foreground">Accesso negato</p>
       </PaginaAzienda>
     );
@@ -1603,7 +1603,7 @@ export default function AdminLeadScraper() {
 
   return (
     <PaginaAzienda
-      titolo="Lead Scraper"
+      titolo="Trova imprese"
       icona={Target}
       azioni={<>
         <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setAnalyticsOpen(true)}><BarChart3 aria-hidden="true" /> Analytics</Button>

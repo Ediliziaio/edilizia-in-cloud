@@ -11,14 +11,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { cercaNelMenu, GRUPPI_ADMIN, GRUPPI_MARKETING, permessa, VOCI_ADMIN, VOCI_MARKETING, VOCI_QUOTIDIANE, type VoceAdmin } from "@/config/adminNav";
+import { cercaNelMenu, GRUPPI_ADMIN, VOCI_ADMIN, VOCI_QUOTIDIANE, vociDelMenu, type VoceAdmin } from "@/config/adminNav";
 import { getBadgeForNavItem, useAdminSidebarBadges } from "@/hooks/useAdminSidebarBadges";
 
 // Un colore per area, come nell'app dell'azienda.
 const BLU = { riquadro: "border-blue-100 bg-blue-50 text-blue-600 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300", titolo: "text-blue-700 dark:text-blue-300" };
 const ARANCIO = { riquadro: "border-orange-100 bg-orange-50 text-orange-600 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300", titolo: "text-orange-700 dark:text-orange-300" };
 const VERDE = { riquadro: "border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300", titolo: "text-emerald-700 dark:text-emerald-300" };
-const VIOLA = { riquadro: "border-violet-100 bg-violet-50 text-violet-600 dark:border-violet-900 dark:bg-violet-950/50 dark:text-violet-300", titolo: "text-violet-700 dark:text-violet-300" };
 const ROSA = { riquadro: "border-rose-100 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300", titolo: "text-rose-700 dark:text-rose-300" };
 const AZZURRO = { riquadro: "border-cyan-100 bg-cyan-50 text-cyan-600 dark:border-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-300", titolo: "text-cyan-700 dark:text-cyan-300" };
 const GRIGIO = { riquadro: "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300", titolo: "text-slate-600 dark:text-slate-300" };
@@ -31,14 +30,13 @@ interface AppSection {
 }
 
 const TONI: Record<string, AppSection["tono"]> = {
-  sa_clienti: ARANCIO, sa_revenue: VERDE, sa_sistema: AZZURRO, sa_ai: VIOLA, sa_prodotto: BLU, sa_listini: GRIGIO, sa_growth: ROSA,
+  sa_clienti: ARANCIO, sa_soldi: VERDE, sa_vendite: AZZURRO, sa_marketing: ROSA, sa_piattaforma: GRIGIO,
 };
 
 // Le stesse voci del menu da computer, dalla stessa lista: una pagina nuova compare in tutti e due i posti.
 const SEZIONI: AppSection[] = [
   { id: "ogni-giorno", title: "Ogni giorno", tono: BLU, items: VOCI_QUOTIDIANE },
-  ...GRUPPI_ADMIN.map((g) => ({ id: g.id, title: g.label, tono: TONI[g.id] ?? GRIGIO, items: VOCI_ADMIN.filter((v) => v.subcategory === g.id) })),
-  ...GRUPPI_MARKETING.map((g) => ({ id: g.id, title: `Marketing · ${g.label}`, tono: ROSA, items: VOCI_MARKETING.filter((v) => v.subcategory === g.id) })),
+  ...GRUPPI_ADMIN.map((g) => ({ id: g.id, title: g.label, tono: TONI[g.id] ?? GRIGIO, items: VOCI_ADMIN.filter((v) => VOCI_ADMIN.find((m) => m.url === (v.sotto ?? v.url))?.subcategory === g.id) })),
 ];
 
 function Icona({ to, icona: Icona, nome, tono, conta }: { to: string; icona: LucideIcon; nome: string; tono: AppSection["tono"]; conta?: { count?: number; dot?: boolean; variant: string } | null }) {
@@ -69,7 +67,7 @@ export default function AdminMobileMenu() {
 
   const initials = (profile?.first_name?.[0] ?? "") + (profile?.last_name?.[0] ?? "");
 
-  const sezioni = SEZIONI.map((s) => ({ ...s, items: s.items.filter((v) => permessa(v, permissions)) })).filter((s) => s.items.length > 0);
+  const sezioni = SEZIONI.map((s) => ({ ...s, items: vociDelMenu(s.items, permissions) })).filter((s) => s.items.length > 0);
   const cercando = !!search.trim();
   const trovate = cercando ? cercaNelMenu(search, permissions) : [];
 
@@ -129,7 +127,7 @@ export default function AdminMobileMenu() {
             <section key={section.id} aria-label={section.title} className="border-t border-border/50 pt-2">
               <p className={cn("mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide", section.tono.titolo)}>{section.title}</p>
               <div className="grid grid-cols-5 gap-x-0.5 gap-y-2">
-                {section.items.map((v) => <Icona key={v.url} to={v.url} icona={v.icon} nome={v.title} tono={section.tono} conta={getBadgeForNavItem(v.url, badges)} />)}
+                {section.items.map((v) => <Icona key={v.title} to={v.url} icona={v.icon} nome={v.title} tono={section.tono} conta={v.pagine.map((p) => getBadgeForNavItem(p.url, badges)).find(Boolean)} />)}
               </div>
             </section>
           ))}

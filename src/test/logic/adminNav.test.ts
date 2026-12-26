@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cercaNelMenu, GRUPPI_ADMIN, GRUPPI_MARKETING, TUTTE_LE_VOCI } from "@/config/adminNav";
-import { ADMIN_SETTINGS_NAV } from "@/config/adminSettingsNav";
+import { cercaNelMenu, eImpostazione, GRUPPI_ADMIN, madreDi, paginaDi, TUTTE_LE_VOCI, vociDelMenu } from "@/config/adminNav";
+import { ADMIN_SETTINGS_NAV, vociImpostazioni } from "@/config/adminSettingsNav";
+import { schedeDellaVoce } from "@/config/schedeVoce";
 
 type Permessi = Parameters<typeof cercaNelMenu>[1];
 const tutti = new Proxy({}, { get: () => true }) as Permessi;
@@ -33,7 +34,9 @@ describe("menu del superadmin", () => {
   it("nessuna voce doppia e ogni voce sta in un gruppo che esiste", () => {
     const url = TUTTE_LE_VOCI.map((v) => v.url);
     expect(new Set(url).size).toBe(url.length);
-    const gruppi = new Set([...GRUPPI_ADMIN, ...GRUPPI_MARKETING].map((g) => g.id));
+    const nomi = vociDelMenu(TUTTE_LE_VOCI, tutti).map((v) => v.title);
+    expect(new Set(nomi).size).toBe(nomi.length);
+    const gruppi = new Set(GRUPPI_ADMIN.map((g) => g.id));
     expect(TUTTE_LE_VOCI.filter((v) => v.subcategory && !gruppi.has(v.subcategory))).toEqual([]);
   });
 
@@ -43,6 +46,44 @@ describe("menu del superadmin", () => {
     expect(cercaNelMenu("sicurezza", tutti)[0]).toMatchObject({ url: "/admin/impostazioni/sicurezza", dove: "Impostazioni" });
     expect(cercaNelMenu("opportunita", tutti)[0].url).toBe("/admin/marketing/opportunita");
     expect(cercaNelMenu("   ", tutti)).toEqual([]);
+  });
+
+  it("chi cerca il nome di prima trova la pagina col nome nuovo", () => {
+    const prima = { "elenco clienti": "/admin/aziende", outreach: "/admin/marketing", "sales os": "/admin/marketing/sales-os", "coorti di ricavo": "/admin/cohort", "lead scraper": "/admin/marketing/lead-scraper", "form builder": "/admin/marketing/form-builder", "email marketing": "/admin/marketing/email", "prodotti & servizi": "/admin/impostazioni/prodotti-servizi" };
+    for (const [nome, url] of Object.entries(prima)) expect(cercaNelMenu(nome, tutti).map((v) => v.url), nome).toContain(url);
+  });
+
+  it("ogni scheda sta sotto una voce del menu, e dalla sua pagina si vede la barra con tutte le altre", () => {
+    const voci = vociDelMenu(TUTTE_LE_VOCI, tutti);
+    expect(TUTTE_LE_VOCI.filter((v) => madreDi(v).sotto || (v.sotto && madreDi(v) === v))).toEqual([]);
+    for (const voce of voci) for (const p of voce.pagine) {
+      const [via, query = ""] = p.url.split("?");
+      expect(paginaDi(via, query)?.url, p.url).toBe(p.url);
+      const schede = schedeDellaVoce(via, query, tutti);
+      if (voce.pagine.length < 2 || p.schedeSue) expect(schede, p.url).toBeNull();
+      else expect(schede?.pagine.map((x) => x.url), p.url).toEqual(voce.pagine.map((x) => x.url));
+    }
+    for (const voce of vociImpostazioni(ADMIN_SETTINGS_NAV.flatMap((g) => g.items), () => true)) for (const p of voce.pagine) {
+      expect(eImpostazione(p.url), p.url).toBe(true);
+      expect(schedeDellaVoce(p.url, "", tutti)?.pagine.length ?? 1, p.url).toBe(voce.pagine.length);
+    }
+  });
+
+  it("nei dettagli si accende la voce giusta e la barra non c'è", () => {
+    const attese = { "/admin/aziende/1": "Aziende", "/admin/companies/1/pacchetto-custom": "Aziende", "/admin/piani/1": "Piani e prezzi", "/admin/marketing/contatti/1": "Contatti", "/admin/marketing/preventivi/1/modifica": "Preventivi", "/admin/marketing/whatsapp/broadcast/nuovo": "Campagne", "/admin/campagne/1/analytics": "Campagne", "/admin/marketing/whatsapp-locale/numeri": "WhatsApp dal telefono", "/admin/email/ai": "Posta" };
+    for (const [via, voce] of Object.entries(attese)) {
+      expect(madreDi(paginaDi(via)!).title, via).toBe(voce);
+      expect(schedeDellaVoce(via, "", tutti), via).toBeNull();
+    }
+    expect(paginaDi("/admin/indirizzo-che-non-esiste")).toBeUndefined();
+  });
+
+  it("una voce porta alla prima pagina che chi guarda può aprire, e sparisce se non ce ne sono", () => {
+    const voci = vociDelMenu(TUTTE_LE_VOCI, solo("can_view_platform_stats"));
+    expect(voci.find((v) => v.title === "Fatturato")?.url).toBe("/admin/cohort");
+    expect(voci.map((v) => v.title)).not.toContain("Librerie comuni");
+    expect(schedeDellaVoce("/admin/sito", "", solo("can_view_platform_stats"))?.pagine.map((p) => p.nome)).toEqual(["Traffico", "Siti e Google"]);
+    expect(vociDelMenu(TUTTE_LE_VOCI, solo("crm_operatore")).map((v) => v.title)).toEqual(["Contatti", "Trattative", "Calendario"]);
   });
 
   it("non propone pagine che chi cerca non può aprire", () => {

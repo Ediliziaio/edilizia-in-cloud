@@ -383,7 +383,7 @@ export default function ReferralDashboard() {
   const logParziali = referralClicksError || referralEventsError || referralLedgerError || referralFraudLogsError || referralConversionsError || referralCountsError;
 
   return (
-    <PaginaAzienda titolo="Programma referral" icona={Gift}
+    <PaginaAzienda titolo="Segnalatori" icona={Gift}
       schede={{
         label: "Sezioni del programma referral",
         fitta: true,
