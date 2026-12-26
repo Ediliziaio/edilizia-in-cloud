@@ -4,8 +4,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSEO } from "@/hooks/useSEO";
 import { GuscioAccesso, AttesaAccesso } from "@/components/auth/accesso/GuscioAccesso";
 import { BottoneAccesso, CampoEmail, CampoPassword, EsitoAccesso, PortaSbagliata, STILE_LINK, TestataAccesso, TornaAccesso } from "@/components/auth/accesso/pezzi";
+import { inviaRecuperoPassword } from "@/lib/auth/recuperoPassword";
 import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
-import { supabase } from "@/integrations/supabase/client";
 
 const ALLOWED = new Set(["produttore_admin", "super_admin"]);
 
@@ -57,7 +57,7 @@ export default function ProduttoreLogin() {
     setErr(null);
     setSubmitting(true);
     try {
-      await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+      await inviaRecuperoPassword(email);
       setResetSent(true);
     } catch {
       setErr("Impossibile inviare il reset password. Riprova.");

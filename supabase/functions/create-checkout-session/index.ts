@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { getCompanyBillingConfig } from "../_shared/billingConfig.ts";
+import { sitoDiRitorno } from "../_shared/dominioProprio.ts";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { createOrGetStripeCustomer } from "../_shared/stripeHelpers.ts";
 import { assertMetaCompanyAdminAccess, getErrorMessage, getErrorStatus } from "../_shared/metaAuth.ts";
@@ -105,7 +106,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       if (companyError) throw companyError;
       if (!company) return json({ error: "Azienda non trovata." }, 404);
       const customer = await createOrGetStripeCustomer(supabaseAdmin, stripeSecretKey, company);
-      const appUrl = (Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com").replace(/\/$/, "");
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
       const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
         signal: AbortSignal.timeout(15_000),
@@ -171,7 +172,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         });
       }
 
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
       const returnTo = typeof body.return_to === "string" && body.return_to.startsWith("/")
         ? body.return_to
         : "/azienda/impostazioni/abbonamento";
@@ -286,7 +287,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         });
       }
 
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
 
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -428,7 +429,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         return new Response(JSON.stringify({ already_active: true }), { headers });
       }
 
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
         headers: {
@@ -518,7 +519,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       }
 
       // Build app URL from supabaseUrl
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
 
       // Create Checkout Session (one-time payment)
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
@@ -608,7 +609,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         });
       }
 
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
 
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -697,7 +698,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         });
       }
 
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
 
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -805,7 +806,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         });
       }
 
-      const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+      const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
 
       const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -956,7 +957,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       });
     }
 
-    const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
+    const appUrl = await sitoDiRitorno(supabaseAdmin, company_id, req);
 
     // Chi paga è il cliente: dopo il pagamento torna alla sua pagina Abbonamento
     // (il link generato dall'admin riportava a /admin/aziende/…, che al cliente non si apre).
