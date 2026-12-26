@@ -347,6 +347,12 @@ export function dateInFila(
   return { passi, senzaGiorni };
 }
 
+/** La fase su cui si lavora oggi: la prima in corso o in ritardo, altrimenti la prima ancora da finire. */
+export function faseDiOggi(fasi: ReadonlyArray<Pick<FaseDistinta, "id" | "status" | "percentuale"> & { end_date?: string | null }>, oggi: string): string | null {
+  const daFinire = fasi.filter((f) => f.status !== "completata" && !(Number(f.percentuale) >= 100));
+  return (daFinire.find((f) => f.status === "in_corso" || (!!f.end_date && f.end_date < oggi)) ?? daFinire[0])?.id ?? null;
+}
+
 /** Il nuovo ordine di una fase spostando una sottofase di un posto; null se è già in cima o in fondo. */
 export function ordineSpostando(ids: ReadonlyArray<string>, id: string, verso: -1 | 1): string[] | null {
   const i = ids.indexOf(id);

@@ -33,12 +33,14 @@ function Posizione({ elenco, indice, salva, occupato }: {
   </div>;
 }
 
-export function RiordinaLavorazioni({ fasi, sottofasi, salvaFasi, salvaVoci, occupato }: {
+export function RiordinaLavorazioni({ fasi, sottofasi, salvaFasi, salvaVoci, occupato, aperto, onAperto }: {
   fasi: Lista; sottofasi: ReadonlyMap<string, Lista>; salvaFasi: (ids: string[]) => void;
   salvaVoci: (ids: string[]) => void; occupato: boolean;
+  /** Aperta da un menu: il pulsante suo non serve. */
+  aperto?: boolean; onAperto?: (v: boolean) => void;
 }) {
-  return <Dialog>
-    <DialogTrigger asChild><Button type="button" size="sm" variant="outline" className="h-8 text-xs"><ListOrdered className="size-4" />Riordina</Button></DialogTrigger>
+  return <Dialog open={aperto} onOpenChange={onAperto}>
+    {!onAperto && <DialogTrigger asChild><Button type="button" size="sm" variant="outline" className="h-8 text-xs"><ListOrdered className="size-4" />Riordina</Button></DialogTrigger>}
     <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>Riordina fasi e sottofasi</DialogTitle>

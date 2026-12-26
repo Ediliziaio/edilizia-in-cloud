@@ -54,6 +54,7 @@ import { orderDetailLocation, resolveOrderDetailDestination } from "@/lib/orders
 import { oggiIso, formatData, giornoItaliano, POSSESSI, TIPI_MEZZO, UNITA_QUANTITA, unitaBreve, formatQuantita, type MezzoTipo, type UnitaQuantita } from "@/types/mezzi";
 import { cn } from "@/lib/utils";
 import { CercaSezione, FiltriSezione } from "@/components/orders/SezioneCommessa";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { StatoPill } from "@/components/orders/TabellaCommessa";
 import { EmptyRow } from "@/components/orders/EmptyRow";
 import { MezzoFormDialog } from "./MezzoFormDialog";
@@ -64,11 +65,25 @@ import { StrumentiComputo } from "@/components/orders/materiali/StrumentiComputo
 import type { PropostaRisorsa } from "@/lib/distinta/proposteRisorseComputo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-function SchedeLogistica({ mezzi, viaggi }: { mezzi: ReactNode; viaggi: ReactNode }) {
+function SchedeLogistica({ mezzi, viaggi, riassunto }: { mezzi: ReactNode; viaggi: ReactNode; riassunto: ReactNode }) {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const mostraViaggi = resolveOrderDetailDestination(location.search, location.hash).section === "section-viaggi";
+  const richiesti = mostraViaggi || resolveOrderDetailDestination(location.search, location.hash).section === "section-mezzi";
+  // Sul telefono mezzi e viaggi stanno in una riga col riassunto: aperti erano due schermate sotto le fasi.
+  const telefono = useIsMobile();
+  const [aperto, setAperto] = useState(false);
+  const [visti, setVisti] = useState(false);
+  if (richiesti !== visti) { setVisti(richiesti); if (richiesti) setAperto(true); }
+  const testata = telefono && <button type="button" aria-expanded={aperto} onClick={() => setAperto(v => !v)}
+    className="flex min-h-14 w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Truck className="size-4" /></span>
+    <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-5">{t("Mezzi e attrezzature")}</span>
+      <span className="block text-xs text-muted-foreground">{riassunto}</span></span>
+    <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", aperto && "rotate-180")} />
+  </button>;
+  if (telefono && !aperto) return <div className="rounded-2xl border bg-card">{testata}</div>;
   return (
     <Tabs value={mostraViaggi ? "viaggi" : "mezzi"} id={mostraViaggi ? "section-viaggi" : undefined} activationMode="manual"
       className="scroll-mt-36 rounded-2xl border bg-card md:scroll-mt-24"
@@ -80,6 +95,7 @@ function SchedeLogistica({ mezzi, viaggi }: { mezzi: ReactNode; viaggi: ReactNod
           section: value === "viaggi" ? "section-viaggi" : "section-mezzi",
         }),
       }, { preventScrollReset: true })}>
+      {testata}
       <div className="px-3 pt-3 sm:px-4">
         <TabsList className="scelta-modi grid h-auto w-full grid-cols-2 gap-0.5 rounded-lg border bg-transparent p-0.5 sm:inline-grid sm:w-auto" aria-label={t("Logistica di cantiere")}>
           <TabsTrigger className="h-8 min-w-0 gap-1.5 rounded-md px-2.5 text-xs" value="mezzi"><Truck className="size-4 shrink-0" aria-hidden="true" />{t("Mezzi e attrezzature")}</TabsTrigger>
@@ -177,6 +193,7 @@ export function PianoMezziCantiere({
   const [rientroParziale, setRientroParziale] = useState<RigaMezzoCantiere | null>(null);
   const [quantoRientra, setQuantoRientra] = useState("");
   const persone = usePersonePianoMezzi(orderId, vede);
+  const telefono = useIsMobile();
   const oggi = oggiIso();
   const asset = mezzi.find((m) => m.id === draft.mezzo_id);
   const noleggio = modalita === "noleggio" || asset?.possesso.startsWith("noleggio");
@@ -412,6 +429,13 @@ export function PianoMezziCantiere({
     if (r.stato === "atteso") return { testo: r.piano!.dal < oggi ? tr("Arrivo in ritardo") : tr("Atteso oggi"), tono: "ambra" as const };
     return { testo: "Prenotato", tono: "blu" as const };
   };
+  // Con poche risorse i filtri occupano più posto dell'elenco.
+  const senzaFiltri = telefono && pertinenti.length <= 6 && !filtriAttivi;
+  const presentiOra = pertinenti.filter(r => r.stato === "sul_cantiere").length;
+  const inRitardo = pertinenti.filter(r => rientroInRitardo(r, oggi) || (r.stato !== "sul_cantiere" && !!r.piano && r.piano.dal < oggi)).length;
+  const riassunto = caricamento ? tr("Carico i mezzi del cantiere…") : erroreCaricamento ? <span className="text-destructive">{tr("Impossibile caricare i mezzi del cantiere.")}</span>
+    : pertinenti.length === 0 ? tr("Nessun mezzo su questo cantiere.")
+      : <>{tr("In cantiere")} {presentiOra} · {tr("In arrivo")} {pertinenti.length - presentiOra}{inRitardo > 0 && <span className="font-medium text-orange-800 dark:text-orange-300"> · {tr("{n} in ritardo", { n: inRitardo })}</span>}</>;
   const elencoMezzi = (
       <section
         className={cn("space-y-3 p-3 sm:p-4", !conViaggi && "!p-0")}
@@ -443,11 +467,11 @@ export function PianoMezziCantiere({
             </>}
           </div>
         </div>
-        {!caricamento && !erroreCaricamento && (pertinenti.length>0 || vista!=="tutti") &&
+        {!senzaFiltri && !caricamento && !erroreCaricamento && (pertinenti.length>0 || vista!=="tutti") &&
           <FiltriSezione modi etichetta={tr("Ambito dei mezzi")} scelto={vista} onScegli={(id) => { azzeraFiltri(); cambiaVista(id); }}
             voci={[{ valore: "tutti", nome: tr("Tutti i mezzi"), n: pertinenti.length }, { valore: "fase", nome: faseId ? tr("Assegnati alla fase") : tr("Assegnati alle fasi"), n: specifici.length },
               { valore: "comuni", nome: tr("Comuni al cantiere"), n: comuni.length }]} />}
-        {!caricamento && !erroreCaricamento && (tutte.length > 0 || filtriAttivi) && (
+        {!senzaFiltri && !caricamento && !erroreCaricamento && (tutte.length > 0 || filtriAttivi) && (
           <div className="flex flex-wrap items-center gap-2">
             {(tutte.length > 1 || termine || tipoFiltro || possessoFiltro) && <>
               <CercaSezione valore={ricerca} onCambia={setRicerca} etichetta={tr("Cerca mezzi e attrezzature")} suggerimento={tr("Cerca mezzo, targa o fornitore…")} />
@@ -571,13 +595,13 @@ export function PianoMezziCantiere({
                   )}
                   {(fuori || (costi && p)) && <div className="col-span-full space-y-1 pl-[2.875rem]">
                     {fuori && (
-                      <p className="flex flex-wrap items-center gap-x-2 text-xs font-medium text-orange-800 dark:text-orange-300">
-                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                      <p className="flex flex-wrap items-center gap-x-2 text-xs font-medium max-md:block text-orange-800 dark:text-orange-300">
+                        <AlertTriangle className="h-3.5 w-3.5 max-md:mr-1.5 max-md:inline" aria-hidden="true" />
                         {tr("Le fasi ora vanno dal {dal} al {al}.", { dal: formatData(fuori.dal), al: formatData(fuori.al) })}
                         {modifica && !r.presenza && (
                           <button
                             type="button"
-                            className="font-medium underline"
+                            className="font-medium underline max-md:ml-2"
                             disabled={occupato}
                             onClick={() => azione(() => salva.mutateAsync({ ...p!, dal: fuori.dal, al: fuori.al }))}
                           >
@@ -652,7 +676,7 @@ export function PianoMezziCantiere({
   );
   return (
     <div>
-      {conViaggi ? <SchedeLogistica mezzi={elencoMezzi} viaggi={<>
+      {conViaggi ? <SchedeLogistica riassunto={riassunto} mezzi={elencoMezzi} viaggi={<>
         {companyId && <div className="px-3 pt-3 sm:px-4"><GiroMaterialiCommessa company={companyId} ordine={orderId}
           mezzi={mezzi} modifica={modifica} acquistiVisibili={perms.canViewWarehouse || perms.canManagePurchasing || perms.isAdmin} /></div>}
         <ViaggiCommessa orderId={orderId} mezzi={mezzi} readOnly={!modifica} vedeCosti={costi} integrato />
