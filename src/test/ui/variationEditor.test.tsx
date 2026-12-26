@@ -37,7 +37,7 @@ describe("Composizione della variante",()=>{
     mock.rows=[{id:"ok",status:"approvato",titolo:"Massetto",descrizione:"Extra",impatto_economico:3200,numero_odv:1}];
     render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OdVSection orderId="order" companyId="company" context={{currentNet:undefined}}/></QueryClientProvider>);
     for(const titolo of ["Contratto iniziale","Contratto aggiornato"]){
-      const cella=screen.getByText(titolo).parentElement;
+      const cella=screen.getByText(titolo).closest(".dato");
       expect(cella).toHaveTextContent("—");expect(cella).not.toHaveTextContent("€");
     }
   });
@@ -47,7 +47,7 @@ describe("Composizione della variante",()=>{
   const SOLO_CON_IMPORTO=["Crea la fase",/PDF della variante/];
   it("con gli importi il registro li somma, prepara il PDF e crea la fase",async()=>{
     mock.rows=dueVarianti(400);draw();
-    expect(screen.getByText("Varianti approvate (1)").parentElement).toHaveTextContent("+400,00");
+    expect(screen.getByText("Varianti approvate (1)").closest(".dato")).toHaveTextContent("+400,00");
     for(const nome of SOLO_CON_IMPORTO)expect(await screen.findByRole("button",{name:nome})).toBeInTheDocument();
   });
   // Il permesso si legge dal browser, l'importo dal database: basta che uno dei due dica di no.
@@ -55,7 +55,7 @@ describe("Composizione della variante",()=>{
     mock.importi=importi;
     mock.rows=dueVarianti(null);
     render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OdVSection orderId="order" companyId="company" context={{currentNet:undefined}}/></QueryClientProvider>);
-    for(const titolo of ["Contratto iniziale","Varianti approvate (1)","In attesa di firma (1)","Contratto aggiornato"])expect(screen.getByText(titolo).parentElement).toHaveTextContent("—");
+    for(const titolo of ["Contratto iniziale","Varianti approvate (1)","In attesa di firma (1)","Contratto aggiornato"])expect(screen.getByText(titolo).closest(".dato")).toHaveTextContent("—");
     expect(document.body).not.toHaveTextContent(/€|0,00/);
     for(const titolo of ["Massetto","Bagno"])expect(screen.getAllByText(titolo).length).toBeGreaterThan(0);
     expect(document.body).toHaveTextContent("+2");

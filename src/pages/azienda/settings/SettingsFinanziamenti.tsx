@@ -15,6 +15,8 @@
  * I testi di questa pagina lo dicono.
  */
 
+import { Tabs } from "@/components/ui/tabs";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -215,7 +217,7 @@ function TabellePrestiti() {
               {tr("Calcolatore")}
             </Link>
           </Button>
-          <NuovoInTestata dati={{ etichetta: tr("Nuova tabella"), onClick: () => navigate("/azienda/impostazioni/finanziamenti/nuova"), disabled: !puoModificare, title: proprietaComandoSpento(puoModificare).title }}>
+          <NuovoInTestata sempre dati={{ etichetta: tr("Nuova tabella"), onClick: () => navigate("/azienda/impostazioni/finanziamenti/nuova"), disabled: !puoModificare, title: proprietaComandoSpento(puoModificare).title }}>
             <PulsanteNuovaTabella puoModificare={puoModificare} size="sm">
               {tr("Nuova tabella")}
             </PulsanteNuovaTabella>
@@ -226,7 +228,7 @@ function TabellePrestiti() {
       {tabelle.length > 0 && (
         <p
           className={
-            stats.scadute > 0 ? "text-sm font-medium text-amber-800 dark:text-amber-300" : "text-sm text-muted-foreground"
+            stats.scadute > 0 ? "text-sm font-medium text-orange-800 dark:text-orange-300" : "text-sm text-muted-foreground"
           }
         >
           {riepilogo}
@@ -322,7 +324,7 @@ function TabellePrestiti() {
                 {tr("Carica le tabelle delle finanziarie con cui lavori (Fiditalia, Findomestic, Compass, Agos…): il PDF che ti hanno dato oppure un file CSV con le righe. Nei preventivi rata, TAN e TAEG vengono presi da quelle righe.")}
               </p>
             </div>
-            <PulsanteNuovaTabella puoModificare={puoModificare} className="mt-2">
+            <PulsanteNuovaTabella puoModificare={puoModificare} variant="outline" className="mt-2">
               {tr("Carica la prima tabella")}
             </PulsanteNuovaTabella>
           </CardContent>
@@ -524,17 +526,20 @@ function TabellePrestiti() {
 function PulsanteNuovaTabella({
   puoModificare,
   size,
+  variant,
   className,
   children,
 }: {
   puoModificare: boolean;
   size?: "sm";
+  /** Contornato dove in testata c'è già il pulsante pieno. */
+  variant?: "outline";
   className?: string;
   children: ReactNode;
 }) {
   if (puoModificare) {
     return (
-      <Button asChild size={size} className={className}>
+      <Button asChild size={size} variant={variant} className={className}>
         <Link to="/azienda/impostazioni/finanziamenti/nuova">
           <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
           {children}
@@ -543,7 +548,7 @@ function PulsanteNuovaTabella({
     );
   }
   return (
-    <Button size={size} className={className} disabled {...proprietaComandoSpento(false)}>
+    <Button size={size} variant={variant} className={className} disabled {...proprietaComandoSpento(false)}>
       <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
       {children}
     </Button>
@@ -570,8 +575,8 @@ function ValidityBadge({
   if (stato === "scaduta") {
     return (
       <div className="space-y-1">
-        <Badge variant="outline" className="whitespace-nowrap bg-amber-50 text-amber-800 border-amber-200">{t("Scaduta il {data}", { data: String(dataItaliana(scadenza) ?? "") })}</Badge>
-        {attiva && <p className="text-xs text-amber-800 dark:text-amber-300">{t("Ancora proposta nei preventivi")}</p>}
+        <Badge variant="outline" className="whitespace-nowrap bg-orange-50 text-orange-800 border-orange-200">{t("Scaduta il {data}", { data: String(dataItaliana(scadenza) ?? "") })}</Badge>
+        {attiva && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Ancora proposta nei preventivi")}</p>}
       </div>
     );
   }
@@ -585,7 +590,7 @@ function ValidityBadge({
   }
   if (scadeEntro(scadenza, 30, oggi)) {
     return (
-      <Badge variant="outline" className="whitespace-nowrap bg-amber-50 text-amber-800 border-amber-200">{t("Scade il {data}", { data: String(dataItaliana(scadenza) ?? "") })}</Badge>
+      <Badge variant="outline" className="whitespace-nowrap bg-orange-50 text-orange-800 border-orange-200">{t("Scade il {data}", { data: String(dataItaliana(scadenza) ?? "") })}</Badge>
     );
   }
   if (stato === "valida") {
@@ -646,7 +651,7 @@ function AzioniTabella({
         title={tabella.attiva ? t("Disattiva") : t("Attiva")}
         {...proprietaComandoSpento(puoModificare)}
       >
-        <Power className={tabella.attiva ? "h-4 w-4 text-amber-600" : "h-4 w-4 text-emerald-600"} aria-hidden="true" />
+        <Power className={tabella.attiva ? "h-4 w-4 text-orange-600" : "h-4 w-4 text-emerald-600"} aria-hidden="true" />
       </Button>
       <Button
         variant="ghost"
@@ -667,5 +672,11 @@ export default function SettingsFinanziamenti(){
   const t = useT();
  const {puoVedere,puoModificare}=useAccessoFinanziamenti(),[params,setParams]=useSearchParams(),tipo=params.get("tipo")==="noleggio"?"noleggio":"prestiti";
  if(!puoVedere)return <AccessoNegato/>;
- return <><div role="tablist" aria-label={t("Prodotti finanziari")} className="eic-fin-tabs"><button type="button" role="tab" aria-selected={tipo==="prestiti"} onClick={()=>setParams({tipo:"prestiti"})}>{t("Finanziamenti")}</button><button type="button" role="tab" aria-selected={tipo==="noleggio"} onClick={()=>setParams({tipo:"noleggio"})}>{t("Noleggio operativo")}</button></div>{tipo==="noleggio"?<TabelleNoleggio modificabile={puoModificare}/>:<TabellePrestiti/>}</>;
+ const cambia = (scelta: string) => setParams({ tipo: scelta });
+ return (
+  <Tabs value={tipo} onValueChange={cambia} className="space-y-3">
+    <BarraImpostazioni schede={{ label: t("Prodotti finanziari"), scelta: tipo, onCambia: cambia, voci: [{ id: "prestiti", label: t("Finanziamenti") }, { id: "noleggio", label: t("Noleggio operativo") }] }} />
+    {tipo === "noleggio" ? <TabelleNoleggio modificabile={puoModificare} /> : <TabellePrestiti />}
+  </Tabs>
+ );
 }

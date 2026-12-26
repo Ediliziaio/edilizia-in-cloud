@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -9,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   avvisiCassa,
+  cent,
   controlloCosto,
   copertura,
   residuiPerCosto,
@@ -58,13 +60,7 @@ function Kpi({
   value: string;
   note: string;
 }) {
-  return (
-    <div>
-      <small>{label}</small>
-      <strong>{value}</strong>
-      <span>{note}</span>
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={note} spiega={note} />;
 }
 export function QuadroFinanza({
   costi,
@@ -183,6 +179,7 @@ export function QuadroFinanza({
   );
   const aperti = pagamenti?.reduce((s, m) => s + m.cents, 0);
   const economico = ce && copertura(ce, standard);
+  const daClassificare = cent(ce?.da_classificare ?? 0);
   const spese = !sezione || sezione === "spese";
   const indicazioni =
     (!sezione || sezione === "banca") && proiezione && cassa
@@ -250,7 +247,7 @@ export function QuadroFinanza({
               </div>
             </div>
           </div>
-          <div className="qf-grid">
+          <FasciaNumeri>
             <Kpi
               label="Imponibile"
               value={money(somma("netto"))}
@@ -296,7 +293,7 @@ export function QuadroFinanza({
                     ) + " di imponibile"
               }
             />
-          </div>
+          </FasciaNumeri>
           <p>
             {vista === "Competenza"
               ? "Mese di competenza, poi documento o scadenza in mancanza di dati."
@@ -464,7 +461,10 @@ export function QuadroFinanza({
           <div className="qf-parts">
             {[
               ["Margine di contribuzione", economico.margine],
-              ["Fissi classificati", economico.fissi],
+              ["Costi fissi", economico.fissi - daClassificare],
+              ...(daClassificare
+                ? ([["Costi da classificare", daClassificare]] as const)
+                : []),
               ["Quota standard", economico.assorbito],
               [
                 economico.differenza < 0 ? "Eccedenza" : "Non assorbito",
@@ -479,13 +479,27 @@ export function QuadroFinanza({
             ))}
           </div>
           <p>
-            Copertura sui costi classificati{" "}
+            Copertura dei costi fissi{" "}
             {economico.percentuale == null
               ? "n.d."
-              : economico.percentuale.toFixed(1) + "%"}{" "}
+              : economico.percentuale.toLocaleString("it-IT", {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                }) + "%"}{" "}
             · Dopo standard {money(economico.dopoStandard)} · La simulazione non
             cambia il risultato del mese.
           </p>
+          {daClassificare !== 0 && (
+            <p>
+              È una stima: {money(daClassificare)} di costi non hanno ancora una
+              voce e contano come fissi.{" "}
+              {!locale && (
+                <a href="/azienda/controllo-gestione/configurazione">
+                  Assegnali a una voce <ArrowUpRight size={14} />
+                </a>
+              )}
+            </p>
+          )}
         </div>
       )}
       {(indicazioni.length > 0 ||

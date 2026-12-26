@@ -196,6 +196,7 @@ import { AffidaContrattoDaCommessa } from "@/components/orders/AffidaContrattoDi
 import { OrderQuickActions } from "@/components/orders/OrderQuickActions";
 import { OrderOperationalPanel } from "@/components/orders/OrderOperationalPanel";
 import { OrderFilesDialog } from "@/components/orders/OrderFilesDialog";
+import { AzioniSubito } from "@/components/orders/telefono/AzioniSubito";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useVertical } from "@/hooks/useVertical";
@@ -528,7 +529,7 @@ function OrderDetailInner() {
   const isNativeBilling = (effectiveCompany as { billing_mode?: string } | null | undefined)?.billing_mode === "native";
   // Fattura, proforma, DDT e note di credito dal sistema: lo stesso stato in testata e nella sezione (15/11/2026).
   const documentiBloccati = !isNativeBilling || permissions.solaLettura;
-  const motivoDocumentiBloccati = permissions.solaLettura ? t("Accesso in sola lettura") : t("Per creare fatture, proforma, DDT e note di credito dal sistema attiva la fatturazione nativa in Impostazioni > Fatturazione.");
+  const motivoDocumentiBloccati = permissions.solaLettura ? t("Accesso in sola lettura") : t("Per creare fatture, proforma, bolla e note di credito dal sistema attiva la fatturazione nativa in Impostazioni > Fatturazione.");
 
   const { getPDFBlob, isGenerating: isGeneratingPDF } = useOrdinePDF();
   const [riepilogoAperto, setRiepilogoAperto] = useState(false);
@@ -1121,7 +1122,10 @@ function OrderDetailInner() {
       toast.success(paid ? t("{rata} segnato come pagato", { rata: installment.label }) : t("{rata} segnato come da pagare", { rata: installment.label }), {
         description: installment.documento_fiscale_id && numero && !numero.startsWith("Bozza")
           ? (paid ? t("Incasso registrato sulla fattura n. {numero}.", { numero }) : t("Incasso tolto dalla fattura n. {numero}.", { numero }))
-          : undefined,
+          // Il database non incassa una bozza: senza dirlo, la rata è pagata e i totali restano a zero.
+          : paid && installment.documento_fiscale_id && numero?.startsWith("Bozza")
+            ? t("La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.")
+            : undefined,
       });
     },
     onError: (error) => {
@@ -1315,7 +1319,7 @@ function OrderDetailInner() {
     const name = documento.file_name.toLowerCase();
     if (name.includes("collaudo") || name.includes("verbale")) return t("Collaudo");
     if (name.includes("contratto")) return t("Contratto");
-    if (name.includes("ddt")) return "DDT";
+    if (name.includes("ddt")) return t("Bolla");
     if (documento.file_type.includes("image")) return t("Foto");
     return t("Documento");
   };
@@ -1585,7 +1589,7 @@ function OrderDetailInner() {
         <DropdownMenuContent align="end">
           {!documentiBloccati && <>
             {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
-            <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />{t("Bolla")}</DropdownMenuItem>
             {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
             {altre && <DropdownMenuSeparator />}
           </>}
@@ -1829,12 +1833,14 @@ function OrderDetailInner() {
         >
           <OrderDetailNavigation selected={activeTab} operational={contractLink.data?.workflow_kind === "intervento" || interna} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
           {isMobile && <DatiCommessaTelefono orderCode={order.order_code || "—"} nomeCliente={nomeCliente} referente={referente} orderType={order.order_type} dataCreazione={order.created_at} />}
+          {isMobile && activeTab === "panoramica" && <AzioniSubito senzaCliente={interna} telefono={order.customer?.phone || order.client_phone}
+            indirizzo={order.indirizzo_lavori || order.work_address} onDocumenti={() => setFilesOpen(true)} onPreparaDocumenti={() => inAnticipo("documenti")} />}
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}
         {(!isMobile || activeTab === "panoramica" || activeTab === "finanza") && (interna ? (permissions.canViewCosts && <SpesoSuPrevisto orderId={id!}
           onApriCosti={() => navigateTo({ tab: "costi", costiView: "tutte" })}
-          onModificaBudget={permissions.canEditOrders && !permissions.solaLettura ? modificaCommessa : undefined} />) : incassiRiservati ? null : !incassiAffidabili ? (avvisoQuoteFatture === vistaInCaricamento ? numeriInCaricamento(activeTab !== "panoramica") : avvisoQuoteFatture) : inAppalto ? (
+          onModificaBudget={permissions.canEditOrders && !permissions.solaLettura ? modificaCommessa : undefined} />) : incassiRiservati ? null : !incassiAffidabili ? (avvisoQuoteFatture === vistaInCaricamento ? numeriInCaricamento(isMobile || activeTab !== "panoramica") : avvisoQuoteFatture) : inAppalto ? (
           <RiepilogoAppaltoCommessa
             totali={totaliAppalto}
             valorizzazione={order.valorizzazione ?? null}
@@ -1847,11 +1853,11 @@ function OrderDetailInner() {
             canViewMargins={!costiNegati && permissions.canViewMargins}
             caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
             onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
-            suUnaRiga={activeTab !== "panoramica"}
+            suUnaRiga={isMobile || activeTab !== "panoramica"}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
           chiusa={order.fulfillment_status === "completed"}
-          suUnaRiga={activeTab !== "panoramica"}
+          suUnaRiga={isMobile || activeTab !== "panoramica"}
           onSetAmount={puoCompletare ? () => navigate(`/azienda/ordini/${id}/modifica`) : undefined}
           puoCompletare={puoCompletare}
           salAssenti={!!quadro && permissions.canViewOrderAmounts && quadro.sal_cliente.length === 0}

@@ -129,7 +129,7 @@ export async function uploadWarehouseDDTToOrders({
       continue;
     }
 
-    const label = supplierName ? `DDT arrivo merce - ${supplierName}` : "DDT arrivo merce";
+    const label = supplierName ? `Bolla arrivo merce - ${supplierName}` : "Bolla arrivo merce";
     const { error: dbError } = await supabase.from("order_attachments").insert({
       order_id: orderId,
       file_name: `${label} - ${file.name}`,

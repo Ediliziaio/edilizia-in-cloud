@@ -30,8 +30,10 @@ afterEach(() => { cleanup(); state.role = "company_admin"; state.permissions = {
 describe("scheda Approvazioni", () => {
   it("parla in italiano semplice: doppia approvazione, avviso sui costi, margine minimo delle commesse", async () => {
     open();
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Approvazioni e avvisi" })).toBeInTheDocument());
-    expect(screen.getByText("Doppia approvazione preventivi")).toBeInTheDocument();
+    // Il titolo sta nella testata della pagina. Finché le soglie non arrivano non c'è niente da salvare.
+    await waitFor(() => expect(screen.getByText("Doppia approvazione preventivi")).toBeInTheDocument());
+    expect(screen.queryByText("Modifiche non salvate")).toBeNull();
+    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
     expect(screen.getByText(/Avviso se i costi non seguono l'avanzamento \(SAL\)/)).toBeInTheDocument();
     expect(screen.getByText("Margine minimo delle commesse")).toBeInTheDocument();
     expect(screen.queryByText(/Governance/)).toBeNull();

@@ -66,13 +66,13 @@ export function InterventiChatDisegno({ proposta, revisione, vista, contesto, co
             {e && richiesta.selezionata && !problemi.length && <Button variant="ghost" size="icon" type="button" className="size-7 shrink-0" aria-label={t("Inquadra {frase}", { frase: String(richiesta.frase ?? "") })}
               title={t("Inquadra sulla pianta")} onClick={() => onEvidenzia(e)}><Focus className="size-3.5" /></Button>}
           </div>
-          {errore && <p className="flex items-start gap-1.5 rounded bg-amber-50 p-2 text-amber-950" role="status">
+          {errore && <p className="flex items-start gap-1.5 rounded bg-orange-50 p-2 text-orange-950" role="status">
             <TriangleAlert className="size-3.5 shrink-0" />{errore}
           </p>}
           {errore && !i.ultimoSpostamento && <CorreggiRichiesta key={richiesta.frase} frase={richiesta.frase}
             onProva={frase => onModifica(modificaIntervento(revisione, vista, contesto, richiesta.id, { frase, selezionata: true }))} />}
-          {richiesta.selezionata && problemi.length > 0 && <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-amber-950">
-            {problemi.map((problema, n) => <button type="button" key={`${problema.punto.x}:${problema.punto.y}:${n}`} className="flex w-full items-start gap-1.5 text-left underline decoration-amber-600/65 underline-offset-2"
+          {richiesta.selezionata && problemi.length > 0 && <div className="space-y-1 rounded-md border border-orange-200 bg-orange-50 p-2 text-orange-950">
+            {problemi.map((problema, n) => <button type="button" key={`${problema.punto.x}:${problema.punto.y}:${n}`} className="flex w-full items-start gap-1.5 text-left underline decoration-orange-600/65 underline-offset-2"
               onClick={() => onPosizione(problema.punto)}><MapPin className="size-3.5 shrink-0" /><span>{problema.testo}<span className="sr-only"> {t("Inquadra l’interferenza")}</span></span></button>)}
           </div>}
           {richiesta.selezionata && i.ultimoSpostamento && <CorreggiSpostamento key={`${richiesta.id}:${richiesta.frase}`} intervento={i} onProva={cm => cambiaQuota(i, cm)} />}

@@ -10,6 +10,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { HubSeoSchema } from "@/components/seo/HubSeoSchema";
 import LandingNavbar from "@/components/landing/LandingNavbar";
 import PlatformMockup from "@/components/landing/PlatformMockup";
+import { SILVIO_TONDO } from "@/components/silvio/SilvioAvatar";
 import { CalendarioInPagina, type PrenotazioneFatta } from "@/components/marketing/CalendarioInPagina";
 import { trackPixel } from "@/lib/meta/fbcTracker";
 import { DOMANDE_OFFERTA, POSTI_PROMO, SETTORI } from "@/data/offerta2MesiGratis";
@@ -216,7 +217,7 @@ function SilvioInCantiere() {
             className="w-full rounded-3xl object-cover shadow-2xl"
           />
           <div className="absolute -bottom-6 left-6 flex items-center gap-3 rounded-2xl bg-white p-3 pr-5 shadow-xl sm:left-10">
-            <img src="/silvio-avatar-orange.png" alt="Silvio, l'assistente AI" loading="lazy" className="h-12 w-12 rounded-full" />
+            <img src={SILVIO_TONDO} alt="Silvio, l'assistente AI" width={48} height={48} loading="lazy" className="h-12 w-12 rounded-full bg-orange-500" />
             <div className="text-left">
               <p className="text-sm font-bold text-[#111111]">Silvio</p>
               <p className="text-xs text-[#111111]/60">l&apos;assistente AI della tua impresa</p>

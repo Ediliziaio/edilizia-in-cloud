@@ -107,7 +107,7 @@ const periodo = (preset: "last30" | "month") => {
   unmount();
 };
 const riquadro = (nome: string) => screen.getByRole("region", { name: new RegExp(`^${nome}`) });
-const numero = (nome: string) => within(riquadro("In sintesi")).getByText(nome).closest<HTMLElement>(".riquadro-numero")!;
+const numero = (nome: string) => within(riquadro("In sintesi")).getByText(nome).closest<HTMLElement>(".dato")!;
 const chiamata = (nome: string) => m.rpc.mock.calls.filter(([n]) => n === nome).map(([, a]) => a as Record<string, unknown>);
 
 beforeEach(() => {

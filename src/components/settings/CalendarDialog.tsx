@@ -1046,7 +1046,7 @@ export default function CalendarDialog({ open, onOpenChange, onSubmit, onAdvance
                       {check.ok ? (
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                       ) : (
-                        <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                        <AlertCircle className="h-3.5 w-3.5 text-orange-600" />
                       )}
                       <span className={check.ok ? "text-foreground" : "text-muted-foreground"}>{check.label}</span>
                     </div>

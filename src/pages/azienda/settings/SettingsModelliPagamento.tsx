@@ -8,9 +8,9 @@ import ModelliPagamentoConfig from "@/components/settings/ModelliPagamentoConfig
 import SalMaturaConfig from "@/components/settings/SalMaturaConfig";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import {
-  IndiceSezioni,
   type VoceIndice,
 } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
@@ -33,11 +33,11 @@ export default function SettingsModelliPagamento() {
       !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.3", false);
   const { evidenziata, vai } = useVaiASezione(true);
   return (
-    <div className="w-full min-w-0 space-y-4">
+    <div className="w-full min-w-0 space-y-3">
       {!permissions.isLoading && !puoModificare && (
         <AvvisoSolaLetturaImpostazioni permesso={t("Configurazione Ordini")} />
       )}
-      <IndiceSezioni voci={SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) }))} onVai={vai} />
+      <BarraImpostazioni sezioni={{ voci: SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) })), onVai: vai }} />
       <ModelliPagamentoConfig
         evidenziata={evidenziata === "modelli"}
         regolaSal={

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import {
-  AlertTriangle, ArrowRight, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Eye, OctagonAlert,
+  AlertTriangle, ArrowRight, Building2, CheckCircle2, ChevronDown, ExternalLink, Eye, OctagonAlert,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
+import { RigaGuasto } from "@/components/admin/RigaGuasto";
 import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Badge } from "@/components/ui/badge";
@@ -11,40 +11,23 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { dataSalute, formattaPercentuale, soloFunzioni, tempoSalute, type Salute } from "./data";
 import type { RiepilogoEmail } from "./email";
-import { contaJob, sondaFerma, testoProblema, type Destinazione, type Gravita, type Problema } from "./problemi";
+import { contaJob, giudica, sondaFerma, testoProblema, type Destinazione, type Giudizio, type Problema } from "./problemi";
 
-const aspetto: Record<Gravita, { icona: LucideIcon; colore: string; nome: string }> = {
-  urgente: { icona: OctagonAlert, colore: "text-destructive", nome: "Urgente" },
-  "da-sistemare": { icona: AlertTriangle, colore: "text-orange-600 dark:text-orange-400", nome: "Da sistemare" },
-  "da-osservare": { icona: Eye, colore: "text-muted-foreground", nome: "Da osservare" },
-};
 const quanti = (n: number, uno: string, tanti: string) => n + " " + (n === 1 ? uno : tanti);
 
+/** Il segno accanto al verdetto, uguale qui e nella Dashboard. */
+export function SegnoGiudizio({ stato }: { stato: Giudizio["stato"] }) {
+  const [Segno, colore]: [LucideIcon, string] = stato === "bene" ? [CheckCircle2, "text-emerald-600"]
+    : stato === "urgente" ? [OctagonAlert, "text-destructive"] : stato === "in-corso" ? [Eye, "text-muted-foreground"] : [AlertTriangle, "text-orange-600"];
+  return <Segno aria-hidden="true" className={cn("h-5 w-5 shrink-0", colore)} />;
+}
+
 function RigaProblema({ problema: p, riferimento, vai }: { problema: Problema; riferimento: string; vai: (dove: Destinazione) => void }) {
-  const { icona: Icona, colore, nome } = aspetto[p.gravita];
-  const copia = async () => {
-    try {
-      await navigator.clipboard.writeText(testoProblema(p));
-      toast.success("Dettagli copiati");
-    } catch {
-      toast.error("Copia non riuscita");
-    }
-  };
   return (
-    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
-      <Icona aria-hidden="true" className={cn("mt-0.5 h-5 w-5 shrink-0", colore)} />
-      <div className="min-w-0 flex-1 basis-64">
-        <h3 className="text-sm font-semibold"><span className="sr-only">{nome}: </span>{p.titolo}</h3>
-        <p className="mt-0.5 text-sm">{p.effetto}</p>
-        {p.rimedio && <p className="mt-0.5 text-sm font-medium">{p.rimedio}</p>}
-        {p.causa && <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground" title={p.causa}>{p.causa}</p>}
-        {(p.dal || p.volte) && (
-          <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-            {[p.dal && "Rilevato la prima volta " + tempoSalute(p.dal, riferimento), p.volte && quanti(p.volte, "volta", "volte")].filter(Boolean).join(" · ")}
-          </p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:pl-8">
+    <RigaGuasto peso={p.gravita} titolo={p.titolo} effetto={p.effetto} chi={p.chi} rimedio={p.rimedio} tecnico={p.causa} codice={p.id} copia={testoProblema(p)}
+      quando={[(p.dal ?? p.ultima) && dataSalute(p.dal ?? p.ultima, "d MMM · HH:mm") + " (" + tempoSalute(p.dal ?? p.ultima, riferimento) + ")", p.volte && quanti(p.volte, "volta", "volte")].filter(Boolean).join(" · ")}
+      nomeQuando={p.dal ? "Da quando" : p.ultima ? "Ultima volta" : "Quante volte"}
+      azioni={(p.link || p.vai) && <>
         {p.link && (
           <Button asChild size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:flex-auto")}>
             <a href={p.link.url} target="_blank" rel="noopener noreferrer">{p.link.testo}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>
@@ -54,10 +37,7 @@ function RigaProblema({ problema: p, riferimento, vai }: { problema: Problema; r
           <Button type="button" size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:flex-auto")} onClick={() => p.vai && vai(p.vai)}
             aria-label={"Vedi: " + p.titolo}>Vedi<ArrowRight aria-hidden="true" className="h-4 w-4" /></Button>
         )}
-        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" onClick={() => void copia()}
-          aria-label={"Copia i dettagli: " + p.titolo} title="Copia i dettagli per l’assistenza"><Copy aria-hidden="true" className="h-4 w-4" /></Button>
-      </div>
-    </li>
+      </>} />
   );
 }
 
@@ -75,18 +55,14 @@ function area(nome: string, valore: string, dettaglio: string, tono: Tono, onCli
 
 export interface LettureIncomplete { segnalazioni: boolean; schermate: boolean; ai: boolean; email: boolean }
 
-export function Panoramica({ salute, problemi, email, incomplete, inAttesa, vai }: {
-  salute: Salute; problemi: Problema[]; email?: RiepilogoEmail; incomplete: LettureIncomplete; inAttesa: boolean; vai: (dove: Destinazione) => void;
+export function Panoramica({ salute, problemi, email, incomplete, nonLette, inAttesa, vai }: {
+  salute: Salute; problemi: Problema[]; email?: RiepilogoEmail; incomplete: LettureIncomplete; nonLette: string[]; inAttesa: boolean; vai: (dove: Destinazione) => void;
 }) {
   const { riepilogo, battito } = salute;
   const interruzioni = battito?.interruzioni ?? [];
   const job = contaJob(salute);
   const funzioni = soloFunzioni(salute.funzioni);
-  const conta = (gravita: Gravita) => problemi.filter((p) => p.gravita === gravita).length;
-  const urgenti = conta("urgente");
-  const sistemare = conta("da-sistemare");
-  const osservare = conta("da-osservare");
-  const nonLette = [incomplete.segnalazioni && "segnalazioni", incomplete.schermate && "schermate", incomplete.ai && "allarmi AI", incomplete.email && "email"].filter(Boolean);
+  const giudizio = giudica(problemi, { nonLette: nonLette.length, inAttesa });
   const [tutti, mostraTutti] = useState(false);
   const visibili = tutti ? problemi : problemi.slice(0, 6);
 
@@ -103,24 +79,19 @@ export function Panoramica({ salute, problemi, email, incomplete, inAttesa, vai 
   const toniEmail = tono("email", incomplete.email || !email || email.vuoto);
   const valoreEmail = toniEmail === "guasto" ? "Non partono" : toniEmail === "attenzione" ? "Da controllare"
     : incomplete.email ? "Non letta" : !email ? "In lettura…" : email.vuoto ? "Nessun invio" : email.partite.toLocaleString("it-IT") + (email.partite === 1 ? " partita" : " partite");
-  const verde = urgenti + sistemare === 0;
-  const parziale = verde && (nonLette.length > 0 || inAttesa);
 
   return (
     <div className="space-y-3">
       <section aria-labelledby="verdetto" className="overflow-hidden rounded-xl border bg-card">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
-          {verde && !parziale ? <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-600" />
-            : urgenti ? <OctagonAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-destructive" />
-              : <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-orange-600" />}
+          <SegnoGiudizio stato={giudizio.stato} />
           <div className="min-w-0">
             <h2 id="verdetto" className="text-sm font-semibold">
-              {parziale ? (inAttesa ? "Controllo in corso…" : "Controllo incompleto") : verde ? "Nessun problema da sistemare"
-                : [urgenti && quanti(urgenti, "problema urgente", "problemi urgenti"), sistemare && sistemare + " da sistemare"].filter(Boolean).join(", ")}
+              {giudizio.titolo}
             </h2>
             {nonLette.length > 0 && !inAttesa
               ? <p className="text-xs text-muted-foreground">Non riesco a leggere: {nonLette.join(", ")}. Premi Aggiorna per riprovare.</p>
-              : verde && osservare > 0 && <p className="text-xs text-muted-foreground">{quanti(osservare, "cosa", "cose")} da tenere d’occhio.</p>}
+              : giudizio.stato === "bene" && giudizio.osservare > 0 && <p className="text-xs text-muted-foreground">{quanti(giudizio.osservare, "cosa", "cose")} da tenere d’occhio.</p>}
           </div>
         </div>
         {visibili.length > 0 && (

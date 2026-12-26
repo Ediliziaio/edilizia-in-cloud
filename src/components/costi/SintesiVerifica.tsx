@@ -115,7 +115,7 @@ export function SintesiVerifica({
   ] as const;
   return (
     <div className="space-y-3">
-      <OperationalSummary compatto fascia label="Situazione del mese" title="Riepilogo" icon={ReceiptText}>
+      <OperationalSummary label="Situazione del mese" title="Riepilogo" icon={ReceiptText}>
         <OperationalSummaryMetric label="Spese del mese" value={euro(importo)} hint={spese.length + " in scadenza · IVA esclusa"} tone="blue" />
         {cassa && (
           <>
@@ -127,7 +127,7 @@ export function SintesiVerifica({
       {piano?.firstBelow && (
         <button
           type="button"
-          className="flex w-full items-start gap-1.5 text-left text-xs text-orange-700 hover:underline dark:text-orange-300"
+          className="flex w-full items-start gap-1.5 text-left text-xs segno-avviso text-orange-700 hover:underline dark:text-orange-300"
           onClick={() => apri("banca")}
         >
           <CircleAlert size={14} className="mt-px shrink-0" />

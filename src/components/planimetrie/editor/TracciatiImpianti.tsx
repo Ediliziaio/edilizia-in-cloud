@@ -128,7 +128,7 @@ export function TracciatiImpianti({ rete, onCambiaRete, percorsi, daRicollegare,
             onClick={() => { setGeneratore(s.generatore); setClimatizzazione(true); opziona("distribuzioneClima",s.distribuzioneClima); }}>
             <strong>{tr(s.nome)}</strong><span className="block">{tr("{n} apparecchi termici e clima", {n:s.apparecchi})}
             {s.metriAria > 0 && " · " + metri.format(s.metriAria) + " m " + tr("di canali")}</span>
-            {!s.realizzato && <span className="text-amber-800">{tr("Posa parziale o configurazione esistente da verificare")}</span>}
+            {!s.realizzato && <span className="text-orange-800">{tr("Posa parziale o configurazione esistente da verificare")}</span>}
           </button>)}
         </div>}
         <label className="block space-y-1 text-xs font-medium"><span>{tr("Generatore di riscaldamento")}</span>
@@ -184,7 +184,7 @@ export function TracciatiImpianti({ rete, onCambiaRete, percorsi, daRicollegare,
         onClick={() => { onPosaCollettore(null); setSezione("tracciati"); }}>{tr("Percorsi")}</Button>
       <Button type="button" size="sm" variant={radiante ? "secondary" : "outline"} aria-pressed={radiante} onClick={() => { onScegli(""); setSezione("radiante"); }}>{tr("Pavimento radiante")}</Button>
     </div>}
-    {scalaIncerta && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{tr("Riscontra la scala prima di usare i metri nel computo.")}</p>}
+    {scalaIncerta && <p className="rounded-md bg-orange-50 p-2 text-xs text-orange-900">{tr("Riscontra la scala prima di usare i metri nel computo.")}</p>}
     {radiante ? <PavimentoRadiantePanel stato={stato} scalaIncerta={scalaIncerta} inPosa={posaCollettore} onCambia={onCambiaRadiante}
       onPosa={onPosaCollettore} onCollettore={onCambiaCollettore} /> : <>
     {rete ? <>
@@ -234,7 +234,7 @@ export function TracciatiImpianti({ rete, onCambiaRete, percorsi, daRicollegare,
         </div>
       </>}
     </div>}
-    {!!attraversamenti.length && <section aria-label={tr("Interferenze in pianta")} className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-950">
+    {!!attraversamenti.length && <section aria-label={tr("Interferenze in pianta")} className="space-y-1 rounded-md border border-orange-200 bg-orange-50 p-2.5 text-xs text-orange-950">
       <p className="font-medium">{tr(attraversamenti.length === 1 ? "{n} interferenza da verificare" : "{n} interferenze da verificare", { n: attraversamenti.length })}</p>
       <ul className="space-y-1">{attraversamenti.map((a, i) => <li key={i}>
         {a.aperturaId ? tr("Apertura {aperturaId}", { aperturaId: String(a.aperturaId ?? "") }) : a.tipoMuro === "portante" ? tr("Parete indicata come portante") : a.tipoMuro === "esterno" ? tr("Parete esterna") : tr("Tramezzo")}

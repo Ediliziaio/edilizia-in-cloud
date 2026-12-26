@@ -20,7 +20,7 @@ import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAi
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 const NativeComputoAiDialog = lazy(() => import("@/components/quotes/NativeComputoAiDialog"));
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, Settings2, Info, FileUp, Mic } from "lucide-react";
+import { Loader2, CheckCircle2, FileUp, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
@@ -208,17 +208,18 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   }, []);
 
   // Il piede del preventivo dice com'è davvero il salvataggio: gli riportiamo il nostro.
-  const stato: StatoSalvataggio | null = saveMut.isPending ? "salvando" : dirty ? "modifiche" : savedOnce ? "salvato" : null;
+  const stato: StatoSalvataggio | null = saveMut.isPending ? "salvando" : dirty && saveMut.isError ? "errore" : dirty ? "modifiche" : savedOnce ? "salvato" : null;
   useEffect(() => {
     statoRef.current?.(stato);
   }, [stato]);
 
   const statusLabel = useMemo(() => {
     if (saveMut.isPending) return { icon: "spin" as const, text: t("Salvataggio…"), cls: "text-muted-foreground" };
-    if (dirty) return { icon: "dot" as const, text: t("Modifiche non salvate"), cls: "text-amber-600" };
+    if (dirty && saveMut.isError) return { icon: "dot" as const, text: t("Salvataggio non riuscito"), cls: "text-red-600" };
+    if (dirty) return { icon: "dot" as const, text: t("Modifiche non salvate"), cls: "text-orange-600" };
     if (savedOnce) return { icon: "ok" as const, text: t("Computo salvato"), cls: "text-emerald-600" };
     return null;
-  }, [saveMut.isPending, dirty, savedOnce, t]);
+  }, [saveMut.isPending, saveMut.isError, dirty, savedOnce, t]);
 
   return (
     // Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima.
@@ -245,22 +246,12 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
       {model && <LavorazioniDelModello intervento={model} />}
       {/* Hint listino vuoto */}
       {/* Telefono no: il listino si imposta da computer, e le voci libere ci sono comunque. */}
-      {listinoVuoto && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 max-sm:hidden">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
-          <div className="flex-1 text-[11px] text-blue-900">
-            <p className="font-medium">{t("In «Manodopera e servizi» non ci sono ancora voci di quest'area.")}</p>
-            <p className="text-blue-800/80">
-              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.")}
-            </p>
-            <Link
-              to={LISTINO_SETTINGS_HREF}
-              className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline"
-            >
-              <Settings2 className="h-3 w-3" /> {t("Apri Manodopera e servizi")}
-            </Link>
-          </div>
-        </div>
+      {/* Una riga piccola, solo finché il computo è vuoto: chi scrive le voci a mano non deve impostare niente (Florin, 25/12/2026). */}
+      {listinoVuoto && computo.length === 0 && (
+        <p className="text-[11px] text-muted-foreground max-sm:hidden">
+          {t("Scrivi le voci a mano, oppure tienile pronte nel listino.")}{" "}
+          <Link to={LISTINO_SETTINGS_HREF} className="underline-offset-2 hover:underline">{t("Apri Manodopera e servizi")}</Link>
+        </p>
       )}
 
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}

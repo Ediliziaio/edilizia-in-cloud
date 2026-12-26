@@ -8,9 +8,10 @@ const permessi = vi.hoisted(() => ({ valore: {} as Record<string, boolean> }));
 const schermo = vi.hoisted(() => ({ telefono: false }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi.valore }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ visibleAreas: [] as string[], ...permessi.valore }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "company_admin" }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => schermo.telefono }));
-const create = vi.hoisted(() => ({ elenco: [] as Array<{ id: string; name: string; icon: string | null }>, attiva: true, puoCambiarla: true, salvate: [] as unknown[] }));
+const create = vi.hoisted(() => ({ elenco: [] as Array<{ id: string; name: string; icon: string | null; scope?: string; is_owner?: boolean; is_default?: boolean }>, attiva: true, puoCambiarla: true, salvate: [] as unknown[] }));
 vi.mock("@/hooks/useFeatureAccess", () => ({ useFeatureAccess: () => ({ isEnabled: create.attiva }) }));
 vi.mock("@/hooks/useBlocchiSalvati", async () => {
   const { blocchiStandard } = await import("@/lib/cruscotto/blocchi");
@@ -21,7 +22,7 @@ vi.mock("@/lib/dashboardBuilder/hooks", () => ({
   useDashboards: (attiva: boolean) => ({ data: attiva ? create.elenco : undefined }),
   useDashboard: (id: string | null) => {
     const d = create.elenco.find((x) => x.id === id);
-    return { data: d && { dashboard: { ...d, scope: "personal" }, version: { layout: { widgets: [] as unknown[] } }, can_edit: create.puoCambiarla } };
+    return { data: d && { dashboard: { scope: "personal", ...d }, version: { layout: { widgets: [] as unknown[] } }, can_edit: create.puoCambiarla } };
   },
   useSaveDashboard: () => ({ isPending: false, mutateAsync: async (x: unknown) => { create.salvate.push(x); return { dashboard_id: "nata" }; } }),
 }));
@@ -159,16 +160,36 @@ describe("la cornice comune delle quattro dashboard", () => {
     expect(nomiSchede()).toEqual([]);
   });
 
-  it("quelle create stanno nella stessa barra; oltre cinque vanno nel menu", async () => {
+  it("quelle create stanno nella stessa barra; oltre cinque si aprono dall'elenco sotto il titolo", async () => {
     create.elenco = ["Soldi", "Uno", "Due", "Tre", "Quattro", "Cinque"].map((name, i) => ({ id: `c${i}`, name, icon: i === 0 ? "tinta:oro" : null as string | null }));
     apri("/azienda/cruscotto?d=c0");
     expect(nomiSchede().slice(4)).toEqual(["Soldi", "Uno", "Due", "Tre", "Quattro"]);
     const accesa = screen.getByRole("tab", { selected: true });
     expect(accesa.textContent).toBe("Soldi");
-    fireEvent.keyDown(screen.getByRole("button", { name: "Altro" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Cinque" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tutte le dashboard" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cinque/ }));
     expect(screen.getByText("aperta ?d=c5")).toBeTruthy();
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Cinque");
+  });
+
+  it("sotto il titolo si legge chi la vede, e nell'elenco quale si apre per prima; una di un collega non si può scegliere", async () => {
+    create.elenco = [
+      { id: "c0", name: "Mia", icon: null, scope: "personal", is_owner: true, is_default: true },
+      { id: "c1", name: "Di tutti", icon: null, scope: "company", is_owner: false, is_default: true },
+      { id: "c2", name: "Altra mia", icon: null, scope: "company", is_owner: true, is_default: false },
+    ];
+    apri("/azienda/cruscotto?d=c0");
+    const comando = screen.getByRole("button", { name: "Tutte le dashboard" });
+    expect(comando.textContent).toBe("La vedi solo tu · si apre per prima");
+    fireEvent.click(comando);
+    const riga = (nome: RegExp) => within((screen.getAllByRole("button", { name: nome }).find((b) => b.closest("li")) as HTMLElement).closest("li")!);
+    await screen.findByText("Create da voi");
+    expect(riga(/^Mia/).getByRole("button", { name: "Si apre per prima" }).getAttribute("aria-pressed")).toBe("true");
+    expect(riga(/^Di tutti/).getAllByRole("button")).toHaveLength(1);
+    expect(riga(/^Di tutti/).getByText("La vede tutta l'azienda · di un collega")).toBeTruthy();
+    expect(riga(/^Altra mia/).getByRole("button", { name: "Apri per prima «Altra mia»" })).toBeTruthy();
+    // Una sola si apre per prima: finché è la «Mia», quella di partenza si può rimettere.
+    expect(screen.getAllByRole("button", { name: /^Apri per prima/ })).toHaveLength(2);
   });
 
   it("«Nuova» parte da una già pronta, col nome che si vuole, e la apre", async () => {

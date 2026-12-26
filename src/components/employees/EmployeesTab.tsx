@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { Plus, Pencil, Trash2, Phone, Mail, FileText, UserPlus } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { costoOrarioDipendente } from "@/lib/costoOrarioDipendente";
@@ -70,10 +71,12 @@ export function EmployeesTab({
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <div className="text-sm text-muted-foreground">{t("{n} attivi, {n2} inattivi", { n: activeEmployees.length, n2: inactiveEmployees.length })}</div>
-        <Button onClick={onNew} disabled={soloLettura}>
-          <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-          {t("Nuovo dipendente")}
-        </Button>
+        <NuovoInTestata sempre dati={!soloLettura && { etichetta: t("Nuovo dipendente"), onClick: onNew }}>
+          <Button onClick={onNew} disabled={soloLettura}>
+            <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+            {t("Nuovo dipendente")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       <Card>

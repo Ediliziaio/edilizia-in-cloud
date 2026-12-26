@@ -361,7 +361,7 @@ export function RequisitiAddettiCommessa({
               <>
                 <p className="text-sm">{t("{n} addetti collegati · {n2} revisioni correnti delle qualifiche · {n3} collegamenti da sistemare", { n: quadro.persone.length, n2: quadro.qualifiche.length, n3: quadro.da_collegare.length })}</p>
                 {quadro.da_collegare.length > 0 && (
-                  <div className="rounded border border-amber-300 p-3">
+                  <div className="rounded border border-orange-300 dark:border-orange-500/30 p-3">
                     <p className="font-medium text-sm">
                       {t("Copertura nominativa parziale")}
                     </p>
@@ -479,7 +479,7 @@ export function RequisitiAddettiCommessa({
           {invioDaRitentare && (
             <div
               role="status"
-              className="rounded border border-amber-300 p-3 text-sm"
+              className="rounded border border-orange-300 dark:border-orange-500/30 p-3 text-sm"
             >
               <p>{t("L’ultimo invio non è stato confermato: {attivita}, {dal}–{al}. Il ritentativo usa gli stessi dati e lo stesso identificatore, senza le modifiche successive.", { attivita: String(invioDaRitentare.dati.attivita ?? ""), dal: String(invioDaRitentare.dal ?? ""), al: String(invioDaRitentare.al ?? "") })}</p>
               <Button
@@ -502,17 +502,17 @@ export function RequisitiAddettiCommessa({
                 · {t("{n} riscontri", { n: bozza.dati.righe.length })}
               </p>
               {!coerente && (
-                <p role="alert" className="text-sm text-amber-900">
+                <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
                   {t("Fonti o contesto cambiati: copia gli appunti che vuoi conservare, rileggi e ricostruisci i riscontri da zero. Le vecchie conferme non sono riutilizzabili.")}
                 </p>
               )}
               {!requisitiDisponibili && (
-                <p role="alert" className="text-sm text-amber-900">
+                <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
                   {t("Una versione dei requisiti non è disponibile: controlla la selezione prima di ricostruire il riesame.")}
                 </p>
               )}
               {attrezzaturaCambiata && (
-                <p role="alert" className="text-sm text-amber-900">
+                <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
                   {t("La fonte dell’attrezzatura è cambiata. Scegli la fonte corrente della stessa macchina; le conferme devono essere rinnovate.")}
                 </p>
               )}

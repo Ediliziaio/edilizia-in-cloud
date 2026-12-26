@@ -29,34 +29,41 @@ export function RiquadroUnita({ riepilogo }: PropsScheda) {
     return { search: p.toString() };
   };
 
+  const conStato = vendite ? STATI_VENDITA.filter(s => vendite.conteggi[s] > 0) : [];
+  const riquadri = vendite ? [
+    ...conStato.map(s => ({ id: s as StatoVendita | "affitto", nome: t(NOMI_STATO[s].tante), n: vendite.conteggi[s], stile: STILE_STATO[s], nota: null as string | null })),
+    ...(vendite.affittate > 0 ? [{ id: "affitto" as const, nome: t("In affitto"), n: vendite.affittate, stile: STILE_AFFITTO, nota: vendite.canoni ? t("{importo} al mese", { importo: euro(vendite.canoni) }) : null }] : []),
+  ] : [];
+
   return (
-    <section aria-labelledby="riquadro-unita-titolo" className="generale-panel flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4">
-      <h2 id="riquadro-unita-titolo" className="flex items-center gap-2 text-sm font-semibold">
-        <span className="generale-section-icon"><Building2 aria-hidden="true" /></span>
-        {t("Unità e vendite")} <span className="generale-count">{quante}</span>
-      </h2>
-      {/* Tutte nello stesso stato (07/12/2026): «26 · Libere 26» ripeteva il numero. */}
-      {vendite && STATI_VENDITA.filter(s => vendite.conteggi[s] > 0).length === 1 && vendite.conteggi.libera === quante ? (
-        <span className="text-xs text-muted-foreground">{t("nessuna ancora venduta")}</span>
-      ) : vendite && <ul aria-label={t("Stati di vendita")} className="flex flex-wrap gap-1.5">
-        {STATI_VENDITA.filter(s => vendite.conteggi[s] > 0).map(s => (
-          <li key={s}>
-            <Link to={destinazione(s)} className="inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted">
-              <span className={cn("size-2 rounded-full", STILE_STATO[s].punto)} aria-hidden="true" />
-              {t(NOMI_STATO[s].tante)} <strong className="tabular-nums">{vendite.conteggi[s]}</strong>
-            </Link>
-          </li>
-        ))}
-        {vendite.affittate > 0 && <li>
-          <Link to={destinazione("affitto")} className="inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted">
-            <span className={cn("size-2 rounded-full", STILE_AFFITTO.punto)} aria-hidden="true" />
-            {t("In affitto")} <strong className="tabular-nums">{vendite.affittate}</strong>{!!vendite.canoni && <span className="text-muted-foreground">{t("{importo} al mese", { importo: euro(vendite.canoni) })}</span>}
-          </Link>
-        </li>}
-      </ul>}
-      <Button asChild variant="ghost" size="sm" className="ml-auto">
-        <Link to={destinazione()}>{t("Apri le unità")} <ArrowRight className="size-4" aria-hidden="true" /></Link>
-      </Button>
+    <section aria-labelledby="riquadro-unita-titolo" className="generale-panel generale-tinta generale-tinta--verde">
+      <header className="generale-tinta-testa">
+        <h2 id="riquadro-unita-titolo" className="flex items-center gap-2 text-sm font-semibold">
+          <span className="generale-section-icon"><Building2 aria-hidden="true" /></span>
+          {t("Unità e vendite")} <span className="generale-count">{quante}</span>
+        </h2>
+        <Button asChild variant="ghost" size="sm" className="ml-auto h-8 px-2 text-xs">
+          <Link to={destinazione()}>{t("Apri le unità")} <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+        </Button>
+      </header>
+      {vendite && <div className="space-y-2 px-3 py-2.5 sm:px-4">
+        {/* La barra: quanta parte delle unità è in ogni stato, coi colori del tabellone. */}
+        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+          {riquadri.map(r => <span key={r.id} className={r.stile.punto} style={{ flexGrow: r.n }} />)}
+        </div>
+        <ul aria-label={t("Stati di vendita")} className="grid grid-cols-2 gap-2">
+          {riquadri.map(r => (
+            <li key={r.id}>
+              <Link to={destinazione(r.id)} aria-label={`${r.nome} ${r.n}`} className={cn("flex h-full flex-col rounded-lg border px-2.5 py-1.5 transition-colors", r.stile.casella)}>
+                <span className="flex items-center gap-1.5 text-xs font-medium"><span className={cn("size-2 rounded-full", r.stile.punto)} aria-hidden="true" />{r.nome}</span>
+                <strong className="text-xl font-bold leading-tight tabular-nums">{r.n}</strong>
+                {r.nota && <span className="text-[11px] opacity-80">{r.nota}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {vendite.conteggi.libera === quante && <p className="text-xs text-muted-foreground">{t("nessuna ancora venduta")}</p>}
+      </div>}
     </section>
   );
 }

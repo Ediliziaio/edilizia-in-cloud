@@ -123,7 +123,7 @@ function Voce({ riga, scelta, presente, conFocus, mostraCampi, onFocusPreso, onC
           <span className="text-sm font-medium text-slate-800 line-clamp-2" title={riga.descrizione}>{riga.descrizione}</span>
           <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
             {riga.meta && <span className="truncate">{riga.meta}</span>}
-            {riga.blocco && <span className="text-amber-700">{riga.blocco}</span>}
+            {riga.blocco && <span className="text-orange-700">{riga.blocco}</span>}
             {presente && <span className="inline-flex items-center gap-0.5 font-medium text-emerald-700"><Check className="h-3 w-3" />{tr("Già nel computo")}</span>}
             {scelta?.dalPasso2 && scelta.quantita === prezzoInCampo(scelta.dalPasso2.valore) && (
               <span className="font-medium text-emerald-700">{tr("quantità dal passo 2: {misura}", { misura: nomeGrandezza(scelta.dalPasso2.grandezza) })}{scelta.dalPasso2.stima ? ` · ${tr("stima")}` : ""}</span>
@@ -171,10 +171,10 @@ function Voce({ riga, scelta, presente, conFocus, mostraCampi, onFocusPreso, onC
       {/* Il prezzario non dice l'unità: si sceglie leggendo come la misura il prezzario. */}
       {scelta && riga.unitaDaScegliere && (
         <span className="flex w-full flex-wrap items-center justify-end gap-2 text-xs">
-          {riga.comeSiMisura && <span className="min-w-0 flex-1 basis-60 text-amber-700 dark:text-amber-400">{tr("Come si misura: «{comeSiMisura}»", { comeSiMisura: String(riga.comeSiMisura ?? "") })}</span>}
+          {riga.comeSiMisura && <span className="min-w-0 flex-1 basis-60 text-orange-700 dark:text-orange-400">{tr("Come si misura: «{comeSiMisura}»", { comeSiMisura: String(riga.comeSiMisura ?? "") })}</span>}
           <UniformSelect
             aria-label={tr("Unità: {unita}", { unita: String(riga.descrizione ?? "") })} value={scelta.unita ?? ""} onChange={(e) => onUnita(e.target.value)}
-            className={cn("h-8 rounded-md border bg-background px-2", !scelta.unita && "border-amber-400")}
+            className={cn("h-8 rounded-md border bg-background px-2", !scelta.unita && "border-orange-400")}
           >
             <option value="" disabled>{tr("Scegli l'unità")}</option>
             {UNITA_A_MANO.map((u) => <option key={u} value={u}>{u}</option>)}
@@ -487,7 +487,7 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
             {nScelte > 0 && (
               <button type="button" className="text-left text-sm hover:underline" title={tr("Vedi le voci che hai scelto")} onClick={() => { setFonte("listino"); setTermine(""); setScheda({ tipo: "scelte" }); }}>
                 <strong>{nScelte} {nScelte === 1 ? tr("voce") : tr("voci")}</strong> · {formatCurrency(conto.totale)}
-                {conto.mancanti > 0 && <Badge variant="outline" className="ml-2 border-amber-300 text-amber-700">{conto.unitaDaScegliere > 0 ? tr("scegli l'unità") : conto.prezziDaCorreggere > 0 ? tr("controlla il prezzo") : tr("scrivi la quantità")}</Badge>}
+                {conto.mancanti > 0 && <Badge variant="outline" className="ml-2 border-orange-300 text-orange-700">{conto.unitaDaScegliere > 0 ? tr("scegli l'unità") : conto.prezziDaCorreggere > 0 ? tr("controlla il prezzo") : tr("scrivi la quantità")}</Badge>}
               </button>
             )}
             <Button type="button" onClick={conferma} disabled={!conto.voci.length || conto.mancanti > 0}>{unitaPrezzo ? tr("Usa questo prezzo") : tr("Aggiungi al computo")}</Button>

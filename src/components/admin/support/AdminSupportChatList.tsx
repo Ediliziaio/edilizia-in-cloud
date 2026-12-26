@@ -1,6 +1,7 @@
 import { ThreadDesk } from "./ThreadDesk";
 import { useAuth } from "@/contexts/AuthContext";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
+import { useTaskAssignees } from "@/components/admin/tasks/NewTaskDialog";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistance } from "date-fns";
@@ -206,6 +207,9 @@ export function AdminSupportChatList() {
       };
     });
   }, [companies, lastActivities, messages, observedAt, savedConversations, ticketsByCompany]);
+
+  const { data: colleghi } = useTaskAssignees(true);
+  const nomi = new Map((colleghi ?? []).map((p) => [p.id, p.first_name || p.email]));
 
   const conversations = allConversations.filter(c => isDemoCompanyId(c.companyId) === demo);
   const counts = {
@@ -424,13 +428,14 @@ export function AdminSupportChatList() {
               const selectedRow = selected?.companyId === companyId;
               const age = historicalMatch ? "Storico" : waiting ? formatSupportHours(agingHours) : lastMessageDate ? format(new Date(lastMessageDate), "dd/MM") : "—";
               const label = historicalMatch ? "Nello storico" : waiting ? priorityLabel : status === "open" ? "Attesa cliente" : stateLabel;
+              const segue = !conversation.assignedTo ? "libera" : conversation.assignedTo === user?.id ? "tua" : nomi.get(conversation.assignedTo) ?? "assegnata";
               const Icon = preview.code ? Ticket : MessageCircle;
               return (
                 <div key={companyId} className={cn("flex items-center border-l-[3px]", selectedRow ? "border-l-primary bg-primary/10" : "border-l-transparent hover:bg-muted/40")}>
                   <button type="button"
                     aria-label={"Apri ticket di " + companyName + " · " + preview.title + " · " + label + (waiting ? " · Da rispondere" : "")}
                     aria-pressed={selectedRow}
-                    title={[companyName, preview.code, preview.title, label, waiting ? age + " di attesa" : updated].filter(Boolean).join(" · ")}
+                    title={[companyName, preview.code, preview.title, label, "Chi la segue: " + segue, waiting ? age + " di attesa" : updated].filter(Boolean).join(" · ")}
                     onClick={() => setSelected(conversation)}
                     className={cn("flex min-w-0 flex-1 items-center gap-2 pl-2 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", compact ? "h-11" : "h-16")}>
                     <span className={cn("relative shrink-0 text-primary", !compact && "grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold")}>
@@ -443,7 +448,7 @@ export function AdminSupportChatList() {
                         {age}{waiting && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">{preview.title}</span>
-                      {!compact && <span className={cn("justify-self-end text-[11px] font-medium", waiting && ["urgent","high"].includes(priority) ? "text-orange-700 dark:text-orange-300" : !isSupportActive(status) ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>}
+                      {!compact && <span className={cn("justify-self-end text-[11px] font-medium", waiting && ["urgent","high"].includes(priority) ? "text-orange-700 dark:text-orange-300" : !isSupportActive(status) ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>{label}{!historicalMatch && isSupportActive(status) && <span className="font-normal text-muted-foreground"> · {segue}</span>}</span>}
                     </span>
                   </button>
                     {!historicalMatch && <DropdownMenu>

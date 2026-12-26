@@ -74,6 +74,8 @@ import {
   Package, Plus, CheckCircle2, Trash2, Edit3, Save, X, ExternalLink,
   Camera, User, Phone, Clock, MapPin, AlertTriangle, ShieldCheck,
   FilePlus2, Calendar, PenLine, ArrowLeftRight, MoreHorizontal,
+  Maximize2,
+  PackageCheck,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -137,7 +139,9 @@ function ContenutoDDTRicezioneDetail() {
   const aspettoGenerale = useAspettoOperativo();
   const { ddt, isLoading, isError: erroreDDT, refetch: rileggiDDT, receipts, isReceiptsLoading, isReceiptsError } = useDDTRicezioneDetail(ddtId);
   const fileDocumento = useFileDDT(ddt);
-  const originaliDocumento = useOriginaliConfronto(ddt?.company_id ?? "", originaleAperto && ddt ? {
+  // Si decide dalla scheda già letta, non dalla lettura del file: le colonne non si spostano mentre arriva.
+  const conOriginale = !!ddt?.ddt_file_url;
+  const originaliDocumento = useOriginaliConfronto(ddt?.company_id ?? "", (originaleAperto || (conOriginale && !telefono)) && ddt ? {
     id: ddt.id, tipo: "ddt", numero: ddt.numero_ddt, data: ddt.data_ricezione,
     fornitore: "", collegato: true, righe: [], bolle: [], avviso: null, dati: { ...ddt },
   } : undefined);
@@ -193,7 +197,7 @@ function ContenutoDDTRicezioneDetail() {
   const saveEditHeader = () => {
     if (!ddt || !editHeader) return;
     if (!editHeader.numero_ddt.trim()) {
-      toast.error(t("Numero DDT obbligatorio"));
+      toast.error(t("Numero bolla obbligatorio"));
       return;
     }
     const quantitaScritta = numeroScritto(editHeader.quantita_ricevuta) ?? 0;
@@ -224,7 +228,7 @@ function ContenutoDDTRicezioneDetail() {
 
   const handleDelete = () => {
     if (!ddt) return;
-    if (!confirm(t("Eliminare il DDT {numero_ddt}? L'operazione non è reversibile.", { numero_ddt: String(ddt.numero_ddt ?? "") }))) return;
+    if (!confirm(t("Eliminare la bolla {numero_ddt}? L'operazione non è reversibile.", { numero_ddt: String(ddt.numero_ddt ?? "") }))) return;
     deleteDDT.mutate(ddt.id, {
       onSuccess: () => {
         if (po?.id) navigate(`/azienda/ordini-acquisto/${po.id}`);
@@ -344,7 +348,7 @@ function ContenutoDDTRicezioneDetail() {
   const markVerified = async () => {
     if (!ddt || ddt.stato === "verificato" || updateDDT.isPending) return;
     if (!(await confermaVerifica({
-      title: t("Segnare il DDT come verificato?"),
+      title: t("Segnare la bolla come verificata?"),
       description: t("Conferma che hai controllato la bolla e che la merce è conforme."),
       confirmLabel: t("Segna verificato"),
     }))) return;
@@ -533,10 +537,10 @@ function ContenutoDDTRicezioneDetail() {
     return (
       <div className="text-center py-12 space-y-3">
         <FileCheck className="h-12 w-12 mx-auto text-muted-foreground/40" />
-        <p role={erroreDDT ? "alert" : undefined} className="text-muted-foreground">{erroreDDT ? t("Non riesco a caricare il DDT. Riprova; il documento non è stato eliminato.") : t("DDT non trovato")}</p>
+        <p role={erroreDDT ? "alert" : undefined} className="text-muted-foreground">{erroreDDT ? t("Non riesco a caricare la bolla. Riprova; il documento non è stato eliminato.") : t("Bolla non trovata")}</p>
         {erroreDDT && <Button variant="outline" onClick={() => rileggiDDT()}>{t("Riprova")}</Button>}
         <Button variant="outline" onClick={() => navigate("/azienda/ordini?tab=ddt")}>
-          <ArrowLeft className="h-4 w-4" /> {t("Torna ai DDT")}
+          <ArrowLeft className="h-4 w-4" /> {t("Torna alle bolle")}
         </Button>
       </div>
     );
@@ -548,6 +552,7 @@ function ContenutoDDTRicezioneDetail() {
     0
   );
   const odaConQuantitaRicevute = poItems.some((item) => Number(item.quantity_received) > 0);
+  const trasportoVuoto = !(ddt.corriere || ddt.targa_mezzo || ddt.autista_nome || ddt.autista_telefono || ddt.ora_arrivo || ddt.ora_partenza);
   const canVerify = ddt.stato !== "verificato" && ddt.stato !== "non_conforme";
   // Ritiro: non l'ha portata nessuno, siamo andati a prenderla noi. Cambia che
   // cosa la pagina chiede e che cosa mostra.
@@ -590,9 +595,28 @@ function ContenutoDDTRicezioneDetail() {
                 </p>
               )}
   </>;
+  const originaleBolla = originaliDocumento.isLoading ? <p role="status" className="text-sm">{t("Caricamento originale…")}</p>
+    : originaliDocumento.isError ? <p role="alert" className="text-sm text-destructive">
+      {t("Originale non disponibile.")}{" "}
+      <button type="button" className="underline" onClick={() => void originaliDocumento.refetch()}>{t("Riprova")}</button>
+    </p>
+    : <OriginaliConfronto companyId={ddt.company_id} files={originaliDocumento.data ?? []} adatta />;
+  // Un'azione sola in evidenza: prima si dice che cosa è arrivato, poi si chiude il controllo.
+  const daConfermare = canVerify && righeMerce.length > 0 && arrivo !== "tutta" && arrivo !== "non_letto";
+  const confermaArrivo = () => apriConsegne();
   const azioniDdt = <>
           {/* 26/11/2026: comandi tutti da 32px come le altre testate; «Confronta» non più azzurro. */}
-          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setOriginaleAperto(true)}>
+          {!isEditingHeader && daConfermare && (
+            <Button size="sm" onClick={confermaArrivo} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}>
+              <PackageCheck className="h-4 w-4" />{t("Conferma l'arrivo")}
+            </Button>
+          )}
+          {!isEditingHeader && canVerify && !daConfermare && (
+            <Button size="sm" onClick={markVerified} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")} disabled={updateDDT.isPending}>
+              <ShieldCheck className="h-4 w-4" />{t("Segna come verificata")}
+            </Button>
+          )}
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, conOriginale && "lg:hidden")} onClick={() => setOriginaleAperto(true)}>
             <FileText className="size-4 max-sm:hidden" aria-hidden="true" /> {t("Originale")}
           </Button>
           <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Confronta con ordini")}
@@ -600,58 +624,22 @@ function ContenutoDDTRicezioneDetail() {
             <ArrowLeftRight className="size-4 max-sm:hidden" aria-hidden="true" />
             <span className="max-sm:hidden">{t("Confronta con ordini")}</span><span className="sm:hidden">{t("Confronta")}</span>
           </Button>
-          {canVerify && (
-            <Button
-              size="sm"
-              onClick={markVerified}
-              // È il passo che resta quando la merce è confermata; prima viene la conferma delle consegne, qui sotto.
-              variant={arrivo === "tutta" ? "default" : "outline"}
-              className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
-              disabled={updateDDT.isPending}
-            >
-              <ShieldCheck className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("Marca verificato")}</span>
-              <span className="sm:hidden">{t("Verifica")}</span>
-            </Button>
-          )}
           {!isEditingHeader && <NuovaAttivitaCollegata kind="ddt_ricezione" id={ddt.id} className={BOTTONE_SECONDARIO} />}
-          {ddt.stato !== "non_conforme" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={markNonConforme}
-              className={cn(BOTTONE_SECONDARIO, "max-lg:hidden")}
-              disabled={updateDDT.isPending}
-            >
-              <AlertTriangle className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("Non conforme")}</span>
-            </Button>
-          )}
           {!isEditingHeader ? (
             <>
-              <Button variant="outline" size="sm" onClick={startEditHeader} className={cn(BOTTONE_SECONDARIO, "max-lg:hidden")}>
-                <Edit3 className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("Modifica")}</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDelete}
-                aria-label={t("Elimina il DDT")}
-                title={t("Elimina il DDT")}
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive max-lg:hidden"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-              {/* Telefono: un'azione in vista (Verifica), le altre nel menu. Prima: quattro
-                  bottoni in fila con il cestino rosso a portata di pollice. */}
+              {/* Le azioni rare (correzioni, non conforme, elimina) stanno qui anche al computer: erano sette pulsanti pari grado. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8 lg:hidden" aria-label={t("Altre azioni sul DDT")}>
+                  <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni sulla bolla")}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
+                  {daConfermare && (
+                    <DropdownMenuItem onSelect={() => void markVerified()} disabled={updateDDT.isPending}>
+                      <ShieldCheck className="mr-2 h-4 w-4" />{t("Segna come verificata")}
+                    </DropdownMenuItem>
+                  )}
                   {ddt.stato !== "non_conforme" && (
                     <DropdownMenuItem onSelect={() => void markNonConforme()} disabled={updateDDT.isPending}>
                       <AlertTriangle className="mr-2 h-4 w-4 text-rose-600" />{t("Segna non conforme")}
@@ -662,7 +650,7 @@ function ContenutoDDTRicezioneDetail() {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => void handleDelete()} className="text-destructive focus:text-destructive">
-                    <Trash2 className="mr-2 h-4 w-4" />{t("Elimina il DDT")}
+                    <Trash2 className="mr-2 h-4 w-4" />{t("Elimina la bolla")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -693,10 +681,11 @@ function ContenutoDDTRicezioneDetail() {
           HEADER — back + title + status + azioni rapide
           ═══════════════════════════════════════════════════════════ */}
       {telefono ? (
-        <TestataScheda titolo={conSigla("DDT", ddt.numero_ddt)} icona={FileCheck} azioni={azioniDdt} sotto={<>{statoDdt}{dettagliDdt}</>}
+        <TestataScheda titolo={conSigla(t("Bolla"), ddt.numero_ddt)} icona={FileCheck} azioni={azioniDdt} sotto={<>{statoDdt}{dettagliDdt}</>}
           indietro={inPopup || aspettoGenerale ? undefined : { etichetta: t("Indietro"), onClick: indietroDdt }}
           nuovo={isEditingHeader ? { etichetta: t("Salva"), icona: Save, disabled: updateDDT.isPending, onClick: () => void saveEditHeader() }
-            : canVerify ? { etichetta: t("Marca verificato"), icona: ShieldCheck, disabled: updateDDT.isPending, onClick: () => void markVerified() } : undefined} />
+            : daConfermare ? { etichetta: t("Conferma l'arrivo"), icona: PackageCheck, onClick: confermaArrivo }
+            : canVerify ? { etichetta: t("Segna come verificata"), icona: ShieldCheck, disabled: updateDDT.isPending, onClick: () => void markVerified() } : undefined} />
       ) : (
       <div className={cn("commessa-document-header flex items-start justify-between gap-3 flex-wrap", inPopup && isEditingHeader && "sticky top-0 z-20 rounded-lg bg-background p-3 shadow-sm")}>
         {/* Il numero della bolla tiene tutto lo spazio che gli serve (con sei bottoni accanto si leggeva «DDT TES…», 25/11/2026):
@@ -715,7 +704,7 @@ function ContenutoDDTRicezioneDetail() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold truncate">
-                {conSigla("DDT", ddt.numero_ddt)}
+                {conSigla(t("Bolla"), ddt.numero_ddt)}
               </h1>
               {statoDdt}
             </div>
@@ -743,7 +732,7 @@ function ContenutoDDTRicezioneDetail() {
           ) : editHeader ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="ddt-edit-numero" className="text-xs">{t("Numero DDT *")}</Label>
+                <Label htmlFor="ddt-edit-numero" className="text-xs">{t("Numero bolla *")}</Label>
                 <Input
                   id="ddt-edit-numero"
                   value={editHeader.numero_ddt}
@@ -775,10 +764,10 @@ function ContenutoDDTRicezioneDetail() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="atteso">{t("Atteso (pre-avviso)")}</SelectItem>
+                    <SelectItem value="atteso">{t("In arrivo (preavviso)")}</SelectItem>
                     <SelectItem value="ricevuto">{t("Ricevuto completo")}</SelectItem>
                     <SelectItem value="parziale">{t("Parziale")}</SelectItem>
-                    <SelectItem value="verificato">{t("Verificato")}</SelectItem>
+                    <SelectItem value="verificato">{t("Verificata")}</SelectItem>
                     <SelectItem value="non_conforme">{t("Non conforme")}</SelectItem>
                     <SelectItem value="attesa">{t("In attesa (legacy)")}</SelectItem>
                   </SelectContent>
@@ -827,9 +816,9 @@ function ContenutoDDTRicezioneDetail() {
       {/* ═══════════════════════════════════════════════════════════
           GRID: Colonna sx (documenti / consegna / QC / items) + sidebar
           ═══════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
+      <div className={cn("grid grid-cols-1 gap-3 items-start", conOriginale ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : "lg:grid-cols-3")}>
         {/* ─── MAIN COLUMN ─────────────────────────────────── */}
-        <div className="lg:col-span-2 space-y-3 min-w-0">
+        <div className={cn("space-y-3 min-w-0", !conOriginale && "lg:col-span-2")}>
 
           {/* ─── 1. LA MERCE: che cosa è arrivato ───
               Che cosa c'è scritto sul documento, prezzi compresi. Sotto, le
@@ -867,15 +856,10 @@ function ContenutoDDTRicezioneDetail() {
             <DialogContent className={`${CLASSE_DIALOG_CONFRONTO} max-w-5xl`}>
               <DialogHeader className="border-b px-4 py-3 pr-12">
                 <DialogTitle>{t("Bolla originale")}</DialogTitle>
-                <DialogDescription>{conSigla("DDT", ddt.numero_ddt)}</DialogDescription>
+                <DialogDescription>{conSigla(t("Bolla"), ddt.numero_ddt)}</DialogDescription>
               </DialogHeader>
               <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
-                {originaliDocumento.isLoading ? <p role="status" className="text-sm">{t("Caricamento originale…")}</p>
-                  : originaliDocumento.isError ? <p role="alert" className="text-sm text-destructive">
-                    {t("Originale non disponibile.")}{" "}
-                    <button type="button" className="underline" onClick={() => void originaliDocumento.refetch()}>{t("Riprova")}</button>
-                  </p>
-                  : <OriginaliConfronto companyId={ddt.company_id} files={originaliDocumento.data ?? []} adatta />}
+                {originaleBolla}
               </div>
             </DialogContent>
           </Dialog>
@@ -894,7 +878,7 @@ function ContenutoDDTRicezioneDetail() {
               </span>
             </div>
           )}
-          <div id="consegne-ddt" className="scroll-mt-5" tabIndex={-1} aria-label="Consegne del DDT">
+          <div id="consegne-ddt" className="scroll-mt-5" tabIndex={-1} aria-label="Consegne della bolla">
             <div ref={(el) => {
               // Dal caricamento (?conferma=1) si arriva qui, una volta sola.
               if (el && daCaricamento && !portatoAlleConsegne.current) {
@@ -944,7 +928,7 @@ function ContenutoDDTRicezioneDetail() {
           {!ddt.ddt_file_bucket && !!ddt.ddt_file_url && <RileggiOriginaleBolla ddt={ddt} fileUrl={fileDocumento.data} />}
 
           {/* ─── 3. TORNA CON L'ORDINE? ricezioni per articolo e articoli dell'ODA ─── */}
-          {(!(ddt.ricezione_esplicita || consegneDocumento.data?.length) || receipts.length > 0) && <Card>
+          {((!!ddt.purchase_order_id && !(ddt.ricezione_esplicita || consegneDocumento.data?.length)) || receipts.length > 0) && <Card>
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base flex items-center gap-2">
@@ -1237,6 +1221,20 @@ function ContenutoDDTRicezioneDetail() {
             collegamenti per primi. Non sticky: la colonna è più alta dello
             schermo e la parte bassa diventerebbe irraggiungibile. */}
         <div className="space-y-3 min-w-0">
+          {/* L'originale accanto alle righe: si controlla la merce senza aprire una finestra sopra. */}
+          {conOriginale && !telefono && (
+            <Card className="max-lg:hidden">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4" />{t("Bolla originale")}</CardTitle>
+                  <Button size="sm" variant="ghost" className="-mr-3" onClick={() => setOriginaleAperto(true)}>
+                    <Maximize2 className="h-3.5 w-3.5" />{t("Ingrandisci")}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="flex h-[min(65dvh,42rem)] min-h-0 flex-col pt-0">{!originaleAperto && originaleBolla}</CardContent>
+            </Card>
+          )}
           <div className="hidden lg:block">
             <CollegamentiDDTCard ddt={ddt} ricezioni={receipts.length} onApriConsegne={apriConsegne} />
           </div>
@@ -1289,12 +1287,14 @@ function ContenutoDDTRicezioneDetail() {
                   {[ddt.trasporto_a_cura_di ? t(TRASPORTO_ETICHETTA[ddt.trasporto_a_cura_di]) : null, ddt.porto ? t("porto {porto}", { porto: ddt.porto }) : null].filter(Boolean).join(" · ")}
                 </p>
               )}
-              {!isEditingConsegna ? (
+              {!isEditingConsegna && trasportoVuoto ? (
+                <p className="text-sm text-muted-foreground">{t("Corriere, targa, autista e orari non sono stati indicati.")}</p>
+              ) : !isEditingConsegna ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3">
                   {/* Su un ritiro non c'è nessun corriere: c'è il nostro
                       furgone e il nostro uomo. Le celle vuote del corriere
                       erano il 99,6% delle bolle. */}
-                  {!ritiro && (
+                  {!ritiro && ddt.corriere && (
                     <MetaCell
                       icon={Truck}
                       label={ddt.trasporto_a_cura_di === "terzi" ? t("Corriere") : t("Chi l'ha portata")}
@@ -1302,7 +1302,7 @@ function ContenutoDDTRicezioneDetail() {
                       muted={!ddt.corriere}
                     />
                   )}
-                  <MetaCell
+                  {ddt.targa_mezzo && <MetaCell
                     icon={MapPin}
                     label={ritiro ? t("Il nostro mezzo") : t("Targa mezzo")}
                     value={
@@ -1313,14 +1313,14 @@ function ContenutoDDTRicezioneDetail() {
                       )
                     }
                     muted={!ddt.targa_mezzo}
-                  />
-                  <MetaCell
+                  />}
+                  {ddt.autista_nome && <MetaCell
                     icon={User}
                     label={ritiro ? t("Chi è andato a ritirarla") : t("Autista")}
                     value={ddt.autista_nome || "—"}
                     muted={!ddt.autista_nome}
-                  />
-                  {!ritiro && (
+                  />}
+                  {!ritiro && ddt.autista_telefono && (
                     <MetaCell
                       icon={Phone}
                       label={t("Telefono")}
@@ -1339,7 +1339,7 @@ function ContenutoDDTRicezioneDetail() {
                       muted={!ddt.autista_telefono}
                     />
                   )}
-                  <MetaCell
+                  {ddt.ora_arrivo && <MetaCell
                     icon={Clock}
                     label={t("Ora arrivo")}
                     value={
@@ -1348,8 +1348,8 @@ function ContenutoDDTRicezioneDetail() {
                         : "—"
                     }
                     muted={!ddt.ora_arrivo}
-                  />
-                  <MetaCell
+                  />}
+                  {ddt.ora_partenza && <MetaCell
                     icon={Clock}
                     label={t("Ora partenza")}
                     value={
@@ -1358,7 +1358,7 @@ function ContenutoDDTRicezioneDetail() {
                         : "—"
                     }
                     muted={!ddt.ora_partenza}
-                  />
+                  />}
                 </div>
               ) : editConsegna ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1620,10 +1620,8 @@ function ContenutoDDTRicezioneDetail() {
               {/* Danni + non conformità */}
               <div
                 className={cn(
-                  "rounded-lg border p-3",
-                  (isEditingQC ? editHasDamages : ddt.has_damages)
-                    ? "border-rose-200 bg-rose-50/50"
-                    : "bg-muted/20"
+                  (isEditingQC || ddt.has_damages || ddt.non_conformita) && "rounded-lg border p-3",
+                  (isEditingQC ? editHasDamages : ddt.has_damages) && "border-rose-200 bg-rose-50/50",
                 )}
               >
                 <div className="flex items-center justify-between gap-3">

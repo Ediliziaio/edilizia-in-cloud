@@ -11,13 +11,15 @@ import { Copy, Gauge, LayoutDashboard, MoreHorizontal, Pencil, Plus, Printer, Re
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { ElencoDashboard, type VoceDashboard } from "@/components/dashboard/ElencoDashboard";
 import { iconaColorata } from "@/components/dashboard/iconaColorata";
 import { PostoFiltri } from "@/components/dashboard/PostoFiltri";
 import { SceltaPeriodo } from "@/components/dashboard/SceltaPeriodo";
+import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useBlocchiSalvati } from "@/hooks/useBlocchiSalvati";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
@@ -28,15 +30,16 @@ import { leggiBlocchi, seguonoIlPeriodo } from "@/lib/cruscotto/blocchi";
 import { tintaDashboard } from "@/lib/cruscotto/modelli";
 import { areeVisibili, SCHEDE } from "@/lib/cruscotto/schede";
 import { TINTA_SCHEDA } from "@/lib/cruscotto/tinte";
+import { setDefaultDashboard } from "@/lib/dashboardBuilder/api";
 import { useDashboard, useDashboards, useSaveDashboard } from "@/lib/dashboardBuilder/hooks";
-import { cn } from "@/lib/utils";
-import type { GetDashboardResult } from "@/lib/dashboardBuilder/types";
+import type { DashboardListItem, GetDashboardResult } from "@/lib/dashboardBuilder/types";
+import { dashboardPredefinita, getSmartCruscottoPath } from "@/lib/dashboardRouting";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import "@/styles/cruscotti.css";
 
 const NuovaDashboard = lazy(() => import("@/components/dashboard/NuovaDashboard").then((m) => ({ default: m.NuovaDashboard })));
 
-/** Quelle create stanno nella barra accanto alle quattro; oltre queste, nel menu «⋯». */
+/** Quelle create stanno nella barra accanto alle quattro; tutte insieme, nell'elenco sotto il titolo. */
 const CREATE_IN_BARRA = { computer: 5, telefono: 2 };
 const urlCreata = (id: string) => `/azienda/cruscotto?d=${id}`;
 
@@ -54,6 +57,8 @@ export function AttesaCruscotto() {
   );
 }
 
+const ELENCO = ["dashboard-builder", "list"];
+
 /** Duplica ed elimina: valgono solo per una dashboard creata. */
 function useAzioniCreata(aperta: GetDashboardResult | undefined) {
   const t = useT();
@@ -67,9 +72,11 @@ function useAzioniCreata(aperta: GetDashboardResult | undefined) {
       if (error) throw error;
       if (!data?.length) throw new Error("non eliminata");
     },
-    onSuccess: () => {
+    onSuccess: (_esito, id) => {
+      // Via subito dall'elenco: se era quella che si apre per prima, il Cruscotto la cercherebbe ancora.
+      queryClient.setQueryData<DashboardListItem[]>(ELENCO, (prima) => prima?.filter((d) => d.id !== id));
       navigate("/azienda/cruscotto", { replace: true });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard-builder", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ELENCO });
       toast.success(t("Dashboard eliminata."));
     },
     onError: () => toast.error(t("Non eliminata: riprova.")),
@@ -83,6 +90,21 @@ function useAzioniCreata(aperta: GetDashboardResult | undefined) {
     } catch { toast.error(t("Non duplicata: riprova.")); }
   };
   return { duplica, elimina };
+}
+
+/** Quale si apre entrando nel Cruscotto. `null` = di nuovo quella di partenza. */
+function useApriPerPrima(attuale: string | undefined) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string | null) => {
+      if (id) return setDefaultDashboard(id);
+      const { error } = await supabase.from("dashboards" as never).update({ is_default: false } as never).eq("id", attuale!);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ELENCO }),
+    onError: () => toast.error(t("Non salvata: riprova.")),
+  });
 }
 
 export default function CorniceCruscotti() {
@@ -104,11 +126,23 @@ export default function CorniceCruscotti() {
   const visibili = SCHEDE.filter((s) => aree.has(s.id) && !(s.soloComputer && isMobile));
 
   const puoCreare = useFeatureAccess("dashboard_builder_v1").isEnabled && aree.size > 0;
-  const { data: create = [] } = useDashboards(puoCreare);
+  const elenco = useDashboards(puoCreare);
+  const create = useMemo(() => elenco.data ?? [], [elenco.data]);
   const { data: aperta } = useDashboard(idCreata);
   const inBarra = create.filter((d, i) => i < CREATE_IN_BARRA[isMobile ? "telefono" : "computer"] || d.id === idCreata);
   const altre = create.filter((d) => !inBarra.includes(d));
   const { duplica, elimina } = useAzioniCreata(aperta);
+
+  // ── Chi vede ognuna, e quale si apre per prima ──
+  const { role } = useAuth();
+  const mia = dashboardPredefinita(create);
+  const apriPerPrima = useApriPerPrima(mia?.id);
+  const diPartenza = SCHEDE.find((s) => s.url === getSmartCruscottoPath(permessi, role))?.id;
+  const cambiaPrima = (id: string | null) => (permessi.solaLettura ? undefined : () => apriPerPrima.mutate(id));
+  const chiVede = (d: { scope: string; is_owner?: boolean }) => [
+    d.scope === "personal" ? t("La vedi solo tu") : d.scope === "company" ? t("La vede tutta l'azienda") : t("La vede chi ha un certo ruolo"),
+    d.is_owner === false && t("di un collega"),
+  ].filter(Boolean).join(" · ");
 
   const standard = useBlocchiSalvati(scheda.id);
   const blocchi = useMemo(() => (idCreata ? leggiBlocchi(aperta?.version?.layout?.widgets) : standard), [idCreata, aperta, standard]);
@@ -123,6 +157,15 @@ export default function CorniceCruscotti() {
     ...schedeCreate.map((d) => ({ id: d.id, label: d.name, icon: iconaColorata(LayoutDashboard, tintaDashboard(d.icon)) })),
   ];
   const corrente = idCreata ?? scheda.id;
+  const vociPronte: VoceDashboard[] = visibili.map((s) => ({
+    id: s.id, nome: t(s.label), chi: t("La vede chi ha il permesso"), prima: !mia && s.id === diPartenza,
+    onPrima: mia && s.id === diPartenza ? cambiaPrima(null) : undefined,
+  }));
+  const nonInElenco = idCreata && aperta?.dashboard && !create.some((d) => d.id === idCreata) ? [aperta.dashboard] : [];
+  const vociCreate: VoceDashboard[] = [
+    ...create.map((d) => ({ id: d.id, nome: d.name, chi: chiVede(d), prima: d.id === mia?.id, onPrima: d.is_owner ? cambiaPrima(d.id === mia?.id ? null : d.id) : undefined })),
+    ...nonInElenco.map((d) => ({ id: d.id, nome: d.name, chi: chiVede(d), prima: false })),
+  ];
   // Dal telefono la barra scorre: la scheda aperta si deve vedere.
   const barra = useRef<HTMLDivElement>(null);
   useEffect(() => { barra.current?.querySelector('[role="tab"][data-state="active"]')?.scrollIntoView?.({ inline: "center", block: "nearest" }); }, [corrente, schede.length]);
@@ -141,7 +184,12 @@ export default function CorniceCruscotti() {
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="eic-workspace-icon eic-icona-pagina"><Gauge aria-hidden="true" className="size-5" /></span>
-            <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{t("Cruscotto")}</h1>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{t("Cruscotto")}</h1>
+              {!inModifica && aree.size > 0 && (
+                <ElencoDashboard pronte={vociPronte} create={vociCreate} corrente={corrente} apri={vaiA} attesa={elenco.isLoading} errore={elenco.isError && !elenco.data} onRiprova={() => void elenco.refetch()} />
+              )}
+            </div>
           </div>
           {!inModifica && aree.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -159,14 +207,11 @@ export default function CorniceCruscotti() {
               )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className={cn("h-8 w-8", altre.length === 0 && "max-sm:hidden")} aria-label={t("Altro")}>
+                  <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altro")}>
                     <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  {altre.length > 0 && <DropdownMenuLabel className="text-xs">{t("Altre dashboard")}</DropdownMenuLabel>}
-                  {altre.map((d) => <DropdownMenuItem key={d.id} onSelect={() => vaiA(d.id)}><span className="truncate">{d.name}</span></DropdownMenuItem>)}
-                  {altre.length > 0 && <DropdownMenuSeparator />}
                   <DropdownMenuItem onSelect={() => void queryClient.refetchQueries({ type: "active" })}>
                     <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />{t("Aggiorna i dati")}
                   </DropdownMenuItem>

@@ -67,13 +67,10 @@ export function SSOButtons({ disabled = false, onError }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t" />
-        </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="bg-background px-2 text-muted-foreground">{t("oppure continua con")}</span>
-        </div>
+      <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+        <span>{t("oppure continua con")}</span>
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
       </div>
 
       <Button
@@ -81,7 +78,7 @@ export function SSOButtons({ disabled = false, onError }: Props) {
         variant="outline"
         disabled={disabled || pending}
         onClick={handleGoogleOAuth}
-        className="w-full h-10"
+        className="h-12 w-full rounded-lg text-[15px]"
       >
         {pending ? (
           <Loader2 className="h-4 w-4 animate-spin" />

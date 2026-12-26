@@ -472,7 +472,7 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
       <ElencoModuli tipo={tipo} moduli={moduli} assegnazioni={assegnazioni} companyId={companyId} apertoId={aperto?.id ?? null}
         puoModificare={puoModificare} bloccato={bloccato} preset={modelli}
         onApri={id => { if (!puoSostituire()) return; setBozza(null); setApertoId(id); }} onNuovo={nuovoDaPreset} onDuplica={duplica} />
-      {bozza?.id === null && <p className="text-xs text-amber-700 dark:text-amber-400">{t("Modulo nuovo, non ancora salvato.")}</p>}
+      {bozza?.id === null && <p className="text-xs text-orange-700 dark:text-orange-400">{t("Modulo nuovo, non ancora salvato.")}</p>}
     </>
   );
 
@@ -596,7 +596,7 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
                     <Switch aria-label={t(PARTI[b].nome)} checked={corrente.schema.blocchi[b]} disabled={bloccato}
                       onCheckedChange={v => { evidenzia("parte-" + b); cambiaSchema({ blocchi: { ...corrente.schema.blocchi, [b]: v } }); }} />
                   </label>
-                  {!corrente.schema.blocchi[b] && PARTI[b].conseguenza && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t(PARTI[b].conseguenza)}</p>}
+                  {!corrente.schema.blocchi[b] && PARTI[b].conseguenza && <p className="mt-1 text-xs text-orange-700 dark:text-orange-400">{t(PARTI[b].conseguenza)}</p>}
                 </li>
               ))}
             </ul>

@@ -8,7 +8,6 @@ import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import { FornitoreCombobox } from "@/components/orders/FornitoreCombobox";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import {
   useOperationalArchive,
@@ -21,6 +20,7 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { usePipelineTransition } from "@/hooks/usePipelineTransition";
@@ -34,18 +34,7 @@ import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { NuovoOdaCommessaDialog } from "@/components/orders/NuovoOdaCommessaDialog";
-import { CampoNumeroNuovoOda } from "@/components/orders/CampoNumeroNuovoOda";
-import { messaggioErroreNumeroOda, numeroManualeOda } from "@/lib/acquisti/numerazioneOda";
 import {
   Select,
   SelectContent,
@@ -78,26 +67,17 @@ import {
   ArrowRight,
   AlertTriangle,
   Send,
-  Check,
   CalendarClock,
 } from "lucide-react";
 import {
   usePurchaseOrders,
   type PurchaseOrder,
 } from "@/hooks/usePurchaseOrders";
-import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { formatCurrency } from "@/lib/formatters";
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { useToast } from "@/hooks/use-toast";
-import { toast as sonnerToast } from "sonner";
 import { cn } from "@/lib/utils";
-import {
-  ODA_ORIGINI,
-  ODA_ORIGINE_INFO,
-  type OdaOrigine,
-} from "@/lib/odaOrigine";
-import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
@@ -254,7 +234,7 @@ function Arrivato({ o }: { o: PurchaseOrder }) {
           className="text-[11px] text-muted-foreground"
           title={ddt === 1 ? t("{n} bolla registrata", { n: 1 }) : t("{n} bolle registrate", { n: ddt })}
         >
-          · {ddt} DDT
+          · {ddt} {ddt === 1 ? t("bolla") : t("bolle")}
         </span>
       )}
     </div>
@@ -305,8 +285,8 @@ export default function PurchaseOrdersList() {
   const tTesto = useT();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { orders, isLoading, isError, create } = usePurchaseOrders();
-  const { suppliers, isLoading: suppliersLoading, isError: suppliersError, refetch: refetchSuppliers } = useOperationalSuppliers();
+  const { orders, isLoading, isError } = usePurchaseOrders();
+  const { suppliers } = useOperationalSuppliers();
   const { effectiveCompany } = useAuth();
   const perm = usePermissions();
   const { rfqs, contatori, isLoading: rfqInCaricamento } = useSupplierRfqs();
@@ -428,19 +408,6 @@ export default function PurchaseOrdersList() {
   const ricercaAttiva = !!search.trim();
   const setSearch = (v: string) => imposta("cerca", v);
   const [newOpen, setNewOpen] = useState(false);
-  const [newSupplierId, setNewSupplierId] = useState("");
-  const [newDelivery, setNewDelivery] = useState("");
-  const [newWarehouseId, setNewWarehouseId] = useState<string | null>(null);
-  // Come si sta ordinando: e' la prima domanda del dialog, perche' decide i
-  // passaggi successivi (chi compra al banco non deve "inviare" niente).
-  const [newOrigine, setNewOrigine] = useState<OdaOrigine | null>(null);
-  const [newRiferimento, setNewRiferimento] = useState("");
-  // Numero scritto a mano (null = quello proposto) e il proposto, per capire se è stato cambiato.
-  const [newNumero, setNewNumero] = useState<{ scritto: string | null; anteprima: string | null }>({ scritto: null, anteprima: null });
-  // Null e' una scelta legittima: scorte di magazzino e attrezzatura non
-  // hanno una commessa, e non devono fingerne una.
-  const [importDocumentOpen, setImportDocumentOpen] = useState(false);
-  const [newOrderId, setNewOrderId] = useState<string | null>(null);
 
   // Filtri, tutti in vista: commessa, fornitore, periodo. Prima stavano in
   // un menu a parte (con gli importi min/max, che nessuno usava) e la commessa
@@ -913,40 +880,6 @@ export default function PurchaseOrdersList() {
     };
   }, [ordiniRicercati, materiali, filtri]);
 
-  const handleCreate = () => {
-    if (!newSupplierId || !newOrigine) return;
-    create.mutate(
-      {
-        supplier_id: newSupplierId,
-        expected_delivery_date: newOrigine === "negozio" ? undefined : newDelivery || undefined,
-        delivery_warehouse_id: newWarehouseId,
-        origine: newOrigine,
-        supplier_reference: newRiferimento.trim() || null,
-        order_id: newOrderId,
-        oda_number: numeroManualeOda(newNumero.scritto, newNumero.anteprima),
-      },
-      {
-        onSuccess: (data: { id: string }) => {
-          setNewOpen(false);
-          setNewSupplierId("");
-          setNewDelivery("");
-          setNewWarehouseId(null);
-          setNewOrigine(null);
-          setNewRiferimento("");
-          setNewOrderId(null);
-          setNewNumero({ scritto: null, anteprima: null });
-          navigate(`/azienda/ordini-acquisto/${data.id}`);
-        },
-        onError: (errore: unknown) => {
-          const manuale = numeroManualeOda(newNumero.scritto, newNumero.anteprima);
-          sonnerToast.error(manuale && (errore as { code?: string } | null)?.code === "23505"
-            ? messaggioErroreNumeroOda(errore, manuale)
-            : "Errore nella creazione dell'ordine. Riprova.");
-        },
-      },
-    );
-  };
-
   const hubTabs: HubTab[] = [
     {
       key: "tutti",
@@ -1029,7 +962,7 @@ export default function PurchaseOrdersList() {
                 <DropdownMenuItem
                   onSelect={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
                 >
-                  {tTesto("Ricezioni e DDT")}
+                  {tTesto("Ricezioni e bolle")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1131,7 +1064,7 @@ export default function PurchaseOrdersList() {
       {/* Riepilogo comune a pipeline ed elenco; segue i filtri di ricerca e di emissione. */}
       {(vistaPrincipale === "elenco" ||
         ["tutte", "ordini"].includes(fonte)) && (
-        <OperationalSummary compatto fascia label={tTesto("Riepilogo acquisti")} title={tTesto("Materiali e consegne")} icon={ShoppingCart} error={isError} note={tTesto("Segue i filtri di ricerca e di emissione degli ordini.")}>
+        <OperationalSummary label={tTesto("Riepilogo acquisti")} title={tTesto("Materiali e consegne")} icon={ShoppingCart} error={isError} note={tTesto("Segue i filtri di ricerca e di emissione degli ordini.")}>
           <OperationalSummaryMetric
             isLoading={isLoading}
             label={tTesto("In ritardo")}
@@ -1554,29 +1487,22 @@ export default function PurchaseOrdersList() {
             {tTesto("Errore nel caricamento degli ordini. Riprova.")}
           </AlertDescription>
         </Alert>
+      ) : filtered.length === 0 && !activeFiltersCount ? (
+        <PaginaVuota icona={Package} azione={puoCreareOda && <Button variant="outline" size="sm" onClick={() => setNewOpen(true)}><Plus className="mr-1.5 h-4 w-4" />{tTesto("Crea il primo ordine")}</Button>}>
+          {tTesto("Qui ordini la merce ai fornitori e controlli cosa è arrivato e cosa manca.")}
+        </PaginaVuota>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 space-y-3">
           <Package className="h-12 w-12 mx-auto text-muted-foreground/40" />
           <p className="text-muted-foreground font-medium">
-            {activeFiltersCount
-              ? tTesto("Nessun OdA per i filtri selezionati")
-              : tTesto("Nessun ordine d'acquisto")}
+            {tTesto("Nessun OdA per i filtri selezionati")}
           </p>
           <p className="text-sm text-muted-foreground">
-            {activeFiltersCount
-              ? tTesto("Modifica o azzera i filtri per rivedere gli ordini.")
-              : tTesto("Crea il primo ordine d'acquisto per gestire i tuoi fornitori.")}
+            {tTesto("Modifica o azzera i filtri per rivedere gli ordini.")}
           </p>
-          {activeFiltersCount > 0 && (
-            <Button variant="outline" size="sm" onClick={clearFilters}>
-              {tTesto("Azzera filtri")}
-            </Button>
-          )}
-          {!activeFiltersCount && puoCreareOda && (
-            <Button onClick={() => setNewOpen(true)} className="mt-2">
-              <Plus className="h-4 w-4" /> {tTesto("Crea il primo OdA")}
-            </Button>
-          )}
+          <Button variant="outline" size="sm" onClick={clearFilters}>
+            {tTesto("Azzera filtri")}
+          </Button>
         </div>
       ) : (
         <>
@@ -1733,157 +1659,7 @@ export default function PurchaseOrdersList() {
         </>
       )}
 
-      {importDocumentOpen && <NuovoOdaCommessaDialog open onOpenChange={setImportDocumentOpen} orderId={newOrderId} items={[]} initialOrigine="documento" />}
-      {/* New OdA Dialog */}
-      <Dialog open={newOpen} onOpenChange={(open) => { if (!create.isPending) setNewOpen(open); }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{tTesto("Nuovo ordine d’acquisto")}</DialogTitle>
-            <DialogDescription>{tTesto("Scegli come acquisti e il fornitore. Nel passaggio successivo aggiungi articoli, quantità e prezzi.")}</DialogDescription>
-          </DialogHeader>
-          <Button type="button" variant="outline" className="justify-start" onClick={() => { setNewOpen(false); setImportDocumentOpen(true); }}>
-            <FileSpreadsheet className="h-4 w-4" />{tTesto("Importa da PDF, foto o Excel / CSV")}
-          </Button>
-          <div className="space-y-4">
-            {/* Prima domanda: come stai ordinando. Decide i passaggi che
-                l'ordine dovra' fare — chi compra al banco ha gia' la merce e
-                non deve passare per "inviato" e "confermato".
-                Riquadri con icona invece di cinque paragrafi in colonna: la
-                spiegazione lunga compare solo per quello scelto, cosi' la
-                scelta si legge in un colpo d'occhio e il resto del form non
-                finisce sotto la piega. */}
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900">{tTesto("1. Come acquisti?")}</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {ODA_ORIGINI.map((o) => {
-                  const info = ODA_ORIGINE_INFO[o];
-                  const Icona = info.icona;
-                  const scelta = newOrigine === o;
-                  return (
-                    <button
-                      key={o}
-                      type="button"
-                      onClick={() => { setNewOrigine(o); setNewRiferimento(""); if (o === "negozio") setNewDelivery(""); }}
-                      aria-pressed={scelta}
-                      className={cn(
-                        "relative flex items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2",
-                        // L'acquisto al banco e' l'unico che chiude tutto in un
-                        // passaggio: sta su una riga sua, non spaiato in fondo.
-                        o === "negozio" && "col-span-2",
-                        scelta
-                          ? "border-orange-400 bg-orange-50 ring-2 ring-orange-200 shadow-sm"
-                          : "border-slate-200 hover:border-slate-300 hover:bg-slate-50",
-                      )}
-                    >
-                      <Icona
-                        className={cn(
-                          "mt-0.5 h-4 w-4 shrink-0",
-                          scelta ? "text-orange-600" : "text-slate-400",
-                        )}
-                      />
-                      <span className="min-w-0 flex-1">
-                      <span
-                        className={cn(
-                          "block text-sm font-semibold leading-tight",
-                          scelta ? "text-orange-900" : "text-slate-700",
-                        )}
-                      >
-                        {tTesto(info.titoloBreve)}
-                      </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-slate-500">{tTesto(({ email: "Da inviare via email al fornitore", telefono: "Già concordato a voce o per messaggio", portale: "Già acquistato sul sito del fornitore", documento: "Da registrare da PDF o modulo firmato", negozio: "Già acquistato e ritirato in negozio" })[o])}</span>
-                      </span>
-                      {scelta && (
-                        <Check className="h-3.5 w-3.5 ml-auto shrink-0 text-orange-600" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              {newOrigine && (
-                <p className="text-xs text-slate-500 leading-snug pt-0.5">
-                  {ODA_ORIGINE_INFO[newOrigine].descrizione}
-                </p>
-              )}
-            </div>
-            <div className="space-y-4 border-t border-slate-100 pt-4">
-              <h3 className="text-sm font-semibold text-slate-900">{tTesto("2. Fornitore e commessa")}</h3>
-            <div className="space-y-2">
-              <Label>{tTesto("Commessa")} <span className="font-normal text-slate-400">{tTesto("· facoltativa")}</span></Label>
-              <CommessaCombobox value={newOrderId} onChange={setNewOrderId} />
-              <p className="text-[11px] text-slate-500">
-                {tTesto("Collega il cantiere per attribuirgli il costo, oppure lascia «Acquisto generico».")}
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="nuovo-oda-fornitore">{tTesto("Fornitore")} <span className="font-normal text-slate-400">{tTesto("· obbligatorio")}</span></Label>
-              <FornitoreCombobox fornitori={suppliers} value={newSupplierId} onChange={setNewSupplierId} isLoading={suppliersLoading} isError={suppliersError} onRetry={() => void refetchSuppliers()}/>
-
-            </div>
-            </div>
-            <div className="space-y-4 border-t border-slate-100 pt-4">
-              <h3 className="text-sm font-semibold text-slate-900">3. {newOrigine === "negozio" ? tTesto("Riferimento e magazzino") : tTesto("Consegna e riferimenti")} <span className="font-normal text-slate-400">{tTesto("· facoltativi")}</span></h3>
-            <CampoNumeroNuovoOda
-              supplierId={newSupplierId || null}
-              value={newNumero.scritto}
-              onChange={(scritto, anteprima) => setNewNumero({ scritto, anteprima })}
-            />
-            {/* Chi ha comprato online o al banco ha gia' un numero d'ordine o
-                uno scontrino: chiederlo qui evita di doverlo cercare dopo. */}
-            {newOrigine && ODA_ORIGINE_INFO[newOrigine].riferimentoLabel && (
-              <div className="space-y-2">
-                <Label>{tTesto("{riferimentoLabel} (opzionale)", { riferimentoLabel: String(ODA_ORIGINE_INFO[newOrigine].riferimentoLabel ?? "") })}</Label>
-                <Input
-                  value={newRiferimento}
-                  onChange={(e) => setNewRiferimento(e.target.value)}
-                  placeholder={tTesto("Es. 2026-A-4471")}
-                />
-              </div>
-            )}
-            {/* Al banco la merce e' gia' arrivata: chiedere quando la
-                consegneranno non ha senso. */}
-            {newOrigine !== "negozio" && (
-              <div className="space-y-2">
-                <Label htmlFor="nuovo-oda-consegna">{tTesto("Data di consegna prevista")}</Label>
-                <Input
-                  id="nuovo-oda-consegna"
-                  type="date"
-                  value={newDelivery}
-                  onChange={(e) => setNewDelivery(e.target.value)}
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label>
-                {newOrigine === "negozio"
-                  ? tTesto("Magazzino in cui scaricare")
-                  : tTesto("Magazzino di destinazione (opzionale)")}
-              </Label>
-              <WarehouseSelect
-                value={newWarehouseId}
-                onChange={setNewWarehouseId}
-                nullable
-                placeholder={tTesto("Magazzino predefinito")}
-              />
-            </div>
-            </div>
-            {newOrigine && (
-              <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600" aria-live="polite">{tTesto("Prossimo passo: aggiungi gli articoli, poi «{azione}».", { azione: String(ODA_ORIGINE_INFO[newOrigine].azione ?? "") })}</p>
-            )}
-          </div>
-          <DialogFooter className="border-t border-slate-100 pt-4 sm:items-center">
-            {(!newSupplierId || !newOrigine) && <p className="mr-auto text-xs text-slate-500" role="status">{!newOrigine ? tTesto("Scegli come acquisti per continuare.") : tTesto("Seleziona il fornitore per continuare.")}</p>}
-            <Button variant="outline" disabled={create.isPending} onClick={() => setNewOpen(false)}>
-              {tTesto("Annulla")}
-            </Button>
-            <Button
-              onClick={handleCreate}
-              disabled={!newSupplierId || !newOrigine || create.isPending}
-            >
-              {create.isPending ? tTesto("Creazione…") : tTesto("Crea e aggiungi articoli")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {newOpen && <NuovoOdaCommessaDialog open onOpenChange={setNewOpen} sceglieCommessa orderId={null} items={[]} />}
     </div>
   );
 }

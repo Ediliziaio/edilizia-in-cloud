@@ -377,7 +377,7 @@ export function ServiziSection({ progettoId, detail }: Props) {
                             defaultValue={r.prezzo_unitario_vendita ?? ""}
                             onBlur={(e) => onPatch(r.id, { prezzo_unitario_vendita: e.target.value ? Number(e.target.value) : null })}
                             placeholder={tr("es. 850")}
-                            className={`h-8 text-xs w-24 ${isLinked ? "pr-6 bg-slate-50 cursor-not-allowed" : r.prezzo_unitario_vendita == null ? "border-amber-400 bg-amber-50/60" : ""}`}
+                            className={`h-8 text-xs w-24 ${isLinked ? "pr-6 bg-slate-50 cursor-not-allowed" : r.prezzo_unitario_vendita == null ? "border-orange-400 bg-orange-50/60" : ""}`}
                             readOnly={isLinked}
                             title={isLinked ? tr("Prezzo gestito dal listino tariffe. Sgancia per modificare.") : undefined}
                           />
@@ -581,7 +581,7 @@ function TariffaPickerDialog({
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{t.categoria_prodotto}</span>
                           )}
                           {t.unita && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">{tr("per {data}", { data: String(t.unita ?? "") })}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">{tr("per {data}", { data: String(t.unita ?? "") })}</span>
                           )}
                           {quante(t.id) > 0 && (
                             <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">
@@ -596,7 +596,7 @@ function TariffaPickerDialog({
                             € {Number(t.prezzo_vendita).toLocaleString(intlCampo(), { minimumFractionDigits: 2, useGrouping: true })}
                           </p>
                         ) : (
-                          <p className="text-[11px] font-medium text-amber-700">{tr("prezzo da scrivere")}</p>
+                          <p className="text-[11px] font-medium text-orange-700">{tr("prezzo da scrivere")}</p>
                         )}
                         <p className="mt-1 text-[11px] font-semibold text-orange-700">+ {tr("Aggiungi")}</p>
                       </div>

@@ -193,7 +193,7 @@ export function InviaLinkFirmaSal({ richiesta, onClose, orderId, companyId, onEm
           ) : (
             <div className="space-y-3 border-t pt-3">
               {contatto.isError && (
-                <p className="text-xs text-amber-700">{tr("Non riesco a leggere i contatti del committente: scrivili tu.")}</p>
+                <p className="text-xs text-orange-700">{tr("Non riesco a leggere i contatti del committente: scrivili tu.")}</p>
               )}
               {inviata && (
                 <p className="flex items-center gap-1.5 text-xs text-emerald-700" role="status">

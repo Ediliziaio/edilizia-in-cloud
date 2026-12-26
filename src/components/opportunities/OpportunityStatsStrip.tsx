@@ -1,6 +1,6 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo } from "react";
 import { Layers, AlertTriangle, CircleDot, Percent, Trophy, XCircle, Ban, Euro, TrendingUp, BellRing } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { formatCount } from "@/lib/formatters";
 import type { OpportunityStage } from "@/types/opportunities";
 import type { RiepilogoOpportunita } from "@/hooks/useOpportunitiesData";
@@ -20,16 +20,16 @@ interface Props {
 }
 
 const STATS_CONFIG = [
-  { key: "all", label: "Tutte", icon: Layers, colorClass: "border-l-orange-500 text-orange-600" },
-  { key: "open", label: "Aperte", icon: CircleDot, colorClass: "border-l-blue-500 text-blue-600 dark:text-blue-400" },
-  { key: "won", label: "Vinte", icon: Trophy, colorClass: "border-l-green-500 text-green-600 dark:text-green-400" },
-  { key: "lost", label: "Perse", icon: XCircle, colorClass: "border-l-red-500 text-red-600 dark:text-red-400" },
-  { key: "abandoned", label: "Abbandonate", icon: Ban, colorClass: "border-l-muted-foreground/50 text-muted-foreground" },
-  { key: "pipeline_value", label: "Pipeline", icon: Euro, colorClass: "border-l-blue-500 text-blue-600 dark:text-blue-400" },
-  { key: "weighted_value", label: "Ponderato", icon: Percent, colorClass: "border-l-violet-500 text-violet-600 dark:text-violet-400" },
-  { key: "won_value", label: "Fatturato Vinto", icon: TrendingUp, colorClass: "border-l-green-500 text-green-600 dark:text-green-400" },
-  { key: "azioni_scadute", label: "Da fare", icon: BellRing, colorClass: "border-l-red-500 text-red-600 dark:text-red-400" },
-  { key: "stale", label: "In stallo", icon: AlertTriangle, colorClass: "border-l-amber-500 text-amber-600 dark:text-amber-400" },
+  { key: "all", label: "Tutte", icon: Layers },
+  { key: "open", label: "Aperte", icon: CircleDot },
+  { key: "won", label: "Vinte", icon: Trophy },
+  { key: "lost", label: "Perse", icon: XCircle },
+  { key: "abandoned", label: "Abbandonate", icon: Ban },
+  { key: "pipeline_value", label: "Pipeline", icon: Euro },
+  { key: "weighted_value", label: "Ponderato", icon: Percent },
+  { key: "won_value", label: "Fatturato Vinto", icon: TrendingUp },
+  { key: "azioni_scadute", label: "Da fare", icon: BellRing },
+  { key: "stale", label: "In stallo", icon: AlertTriangle },
 ] as const;
 
 export const SOGLIA_STALLO_DEFAULT_GG = 14;
@@ -103,78 +103,30 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
   const riquadri = senzaImporti ? STATS_CONFIG.filter(({ key }) => !IMPORTI.has(key)) : STATS_CONFIG;
 
   return (
-    <div className={cn("grid grid-cols-5 gap-1.5", senzaImporti ? "lg:grid-cols-7" : "xl:grid-cols-10")}>
-      {riquadri.map(({ key, label, icon: Icon, colorClass }) => {
-        const isCurrency = key === "pipeline_value" || key === "weighted_value" || key === "won_value";
+    <FasciaNumeri label={t("Riepilogo")}>
+      {riquadri.map(({ key, label, icon }) => {
+        const importo = IMPORTI.has(key);
         const value = stats[key];
-        // Trasparenza forecast: il "Ponderato" assume 50% per le opportunità senza
-        // probabilità impostata → lo segnaliamo per non mostrare un dato finto-preciso.
-        const weightedHint =
-          key === "weighted_value" && stats.unscored > 0
-            ? `${stats.unscored} opportunità senza probabilità: stimate al 50% nel ponderato`
-            : undefined;
-        // Percentuale accanto a "Vinte": vinte/(vinte+perse) — prima il tasso di
-        // conversione esisteva solo nella Reportistica separata.
-        const winRateHint =
-          key === "won" && stats.winRate != null ? `${stats.winRate}%` : undefined;
-        // "Da fare" e "In stallo" sono FILTRI, non solo numeri: un click
+        // Trasparenza forecast: il «Ponderato» assume 50% per le opportunità senza probabilità impostata.
+        const senzaStima = key === "weighted_value" && stats.unscored > 0;
+        // Percentuale accanto a «Vinte»: vinte/(vinte+perse).
+        const vinte = key === "won" && stats.winRate != null ? `${stats.winRate}%` : undefined;
+        // «Da fare» e «In stallo» sono FILTRI, non solo numeri: un click
         // restringe la pipeline alle opportunità da lavorare adesso.
         const filtro: FiltroStrip = key === "stale" ? "stallo" : key === "azioni_scadute" ? "azioni_scadute" : null;
         const stato = STATI.has(key);
         const cliccabile = stato ? !!onStato : !!filtro && !!onFiltro;
-        const attivo = stato
-          ? (key === "all" ? stati.length === 0 : stati.includes(key))
-          : !!filtro && filtroAttivo === filtro;
-
-        const contenuto = (
-          <>
-            <Icon className={`hidden sm:block h-3.5 w-3.5 shrink-0 ${colorClass.split(" ").slice(1).join(" ")}`} />
-            <div className="min-w-0 text-left">
-              <p className="text-sm font-bold leading-tight text-foreground truncate">
-                {fmt(value, isCurrency)}
-                {winRateHint && <span className="ml-1 text-[10px] font-medium text-green-700 sm:hidden dark:text-green-400">{winRateHint}</span>}
-              </p>
-              {/* Le note («senza stima», percentuale di vinte) sulla riga dell'etichetta: prima erano una
-                  terza riga e alzavano tutti i riquadri a 49px (25/11/2026). */}
-              <p className="text-[10px] text-muted-foreground leading-tight truncate max-sm:text-[9px]">
-                {key === "abandoned" ? <><span className="sm:hidden">{t("Abband.")}</span><span className="hidden sm:inline">{t(label)}</span></> : t(label)}
-                {weightedHint && (
-                  <span className="text-amber-600 dark:text-amber-400"> · {t("{n} senza stima", { n: stats.unscored ?? 0 })}</span>
-                )}
-                {winRateHint && (
-                  <span className="text-green-600 max-sm:hidden dark:text-green-400"> · {winRateHint}</span>
-                )}
-              </p>
-            </div>
-          </>
-        );
-
-        const classi = cn(
-          "flex items-center gap-2 rounded-md border-l-2 bg-muted/30 px-2 py-1 min-w-0 max-sm:gap-1.5 max-sm:px-1.5",
-          !stato && "max-lg:hidden",
-          colorClass.split(" ")[0],
-          cliccabile && "cursor-pointer transition-colors hover:bg-muted/60",
-          attivo && "ring-1 ring-primary bg-primary/5",
-        );
-
-        return cliccabile ? (
-          <button
-            key={key}
-            type="button"
-            title={winRateHint ? t("{n}% delle trattative chiuse", { n: stats.winRate ?? 0 }) : stato ? t(label) : attivo ? t("Togli il filtro") : t("Mostra solo: {label}", { label: t(label) })}
-            aria-label={stato ? `${fmt(value, false)} ${t(label)}` : undefined}
-            aria-pressed={attivo}
-            className={classi}
-            onClick={() => stato ? onStato!(key) : onFiltro!(attivo ? null : filtro)}
-          >
-            {contenuto}
-          </button>
-        ) : (
-          <div key={key} title={weightedHint} className={classi}>
-            {contenuto}
-          </div>
+        const attivo = stato ? (key === "all" ? stati.length === 0 : stati.includes(key)) : !!filtro && filtroAttivo === filtro;
+        return (
+          <Dato key={key} nome={t(label)} valore={fmt(value, importo)} icona={icon} extra={vinte}
+            dettaglio={senzaStima ? t("{n} senza stima", { n: stats.unscored }) : undefined}
+            spiega={vinte ? t("{n}% delle trattative chiuse", { n: stats.winRate ?? 0 })
+              : senzaStima ? `${stats.unscored} opportunità senza probabilità: stimate al 50% nel ponderato`
+              : filtro && cliccabile ? (attivo ? t("Togli il filtro") : t("Mostra solo: {label}", { label: t(label) })) : undefined}
+            tono={filtro ? "fare" : undefined} className={stato ? undefined : "max-lg:hidden"}
+            attivo={cliccabile ? attivo : undefined} onClick={cliccabile ? () => stato ? onStato!(key) : onFiltro!(attivo ? null : filtro) : undefined} />
         );
       })}
-    </div>
+    </FasciaNumeri>
   );
 }

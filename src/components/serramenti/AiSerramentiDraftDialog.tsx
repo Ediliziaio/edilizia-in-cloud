@@ -372,7 +372,7 @@ export function AiSerramentiDraftDialog({
             </div>
 
             {(result.warnings.length > 0 || result.questions.length > 0) && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <div className="rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
                 <p className="font-semibold">{t("Da verificare")}</p>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
                   {[...result.warnings, ...result.questions].map((warning, index) => (
@@ -389,11 +389,11 @@ export function AiSerramentiDraftDialog({
                 const isComplete = issues.length === 0;
                 const confidenceTone =
                   item.confidence >= 0.82 ? "text-emerald-700 bg-emerald-50 border-emerald-200" :
-                  item.confidence >= 0.55 ? "text-amber-700 bg-amber-50 border-amber-200" :
+                  item.confidence >= 0.55 ? "text-orange-700 bg-orange-50 border-orange-200" :
                   "text-rose-700 bg-rose-50 border-rose-200";
 
                 return (
-                  <Card key={item.id} className={isComplete ? "border-emerald-100" : "border-amber-200"}>
+                  <Card key={item.id} className={isComplete ? "border-emerald-100" : "border-orange-200"}>
                     <CardContent className="space-y-3 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -421,7 +421,7 @@ export function AiSerramentiDraftDialog({
                       </div>
 
                       {(issues.length > 0 || item.warnings.length > 0) && (
-                        <div className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+                        <div className="rounded-md bg-orange-50 p-2 text-xs text-orange-900">
                           <p className="font-semibold">{t("Controllo richiesto")}</p>
                           <ul className="mt-1 list-disc pl-4">
                             {[...issues.map((f) => t("Da completare: {campo}", { campo: String(f) })), ...item.warnings].map((msg, index) => (

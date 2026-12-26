@@ -39,7 +39,7 @@ export function ComputoVerificaPlanimetria({ fonte, righe, variante, scalaIncert
         {t("Apri la variante")} <ExternalLink className="h-3 w-3" />
       </a>
     </div>
-    {avviso && <p role="status" className="px-3 pb-2.5 text-xs text-amber-800">{avviso}</p>}
+    {avviso && <p role="status" className="px-3 pb-2.5 text-xs text-allerta-800">{avviso}</p>}
     {righe && <>
       <div className="flex flex-wrap gap-x-3 gap-y-1 border-t px-3 py-2 text-xs tabular-nums">
         {conteggi.pianta > 0 && <span><strong>{conteggi.pianta}</strong> {t("da misure della pianta")}</span>}
@@ -49,7 +49,7 @@ export function ComputoVerificaPlanimetria({ fonte, righe, variante, scalaIncert
       </div>
       <details className="border-t px-3 py-2">
         <summary className="cursor-pointer text-xs font-medium text-primary">{t("Confronta le quantità voce per voce")}</summary>
-        {scalaIncerta && <p className="mt-2 text-xs text-amber-800">{t("La variante contiene misure stimate. Verificale sul posto prima di usare il computo.")}</p>}
+        {scalaIncerta && <p className="mt-2 text-xs text-allerta-800">{t("La variante contiene misure stimate. Verificale sul posto prima di usare il computo.")}</p>}
         <div className="mt-2 max-h-72 overflow-auto">
           <table className="w-full min-w-[450px] text-left text-xs" aria-label={t("Confronto delle quantità")}>
             <thead className="sticky top-0 bg-muted text-muted-foreground">
@@ -68,7 +68,7 @@ export function ComputoVerificaPlanimetria({ fonte, righe, variante, scalaIncert
                 </th>
                 <td className="p-2 text-right align-top tabular-nums">{mostraQuantita(riga?.quantita, riga?.unita ?? "")}</td>
                 <td className="p-2 text-right align-top tabular-nums">{mostraQuantita(quantita, voce.unita)}</td>
-                <td className={`p-2 align-top ${stato === "pianta" ? "text-muted-foreground" : "text-amber-800"}`}>
+                <td className={`p-2 align-top ${stato === "pianta" ? "text-muted-foreground" : "text-allerta-800"}`}>
                   {riga?.quantificazioneSospesa ? t("Misura sospesa sulla pianta") : stati[stato]}
                   {riga && riga.quantita !== null && !voce.detrazione && (stato === "manuale" || stato === "daMisurare") &&
                     <button type="button" className="mt-1 block font-medium text-primary underline underline-offset-2"

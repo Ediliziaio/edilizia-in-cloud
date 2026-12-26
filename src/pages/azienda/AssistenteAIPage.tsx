@@ -237,7 +237,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
 
   // ─── EFFECTS: scroll auto in fondo + reset draft on session change ────
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages?.length) messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
 
   // 🆕 GAP 1 (Discoverability): deep-link autosend + resume
@@ -367,7 +367,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
   return (
     <div className={cn(
       "flex flex-col gap-4",
-      embedded ? "xl:h-[calc(100dvh-12rem)] xl:min-h-[34rem]" : "h-[calc(100vh-4rem)]",
+      embedded ? "xl:h-[calc(100dvh-18rem)] xl:min-h-[30rem]" : "h-[calc(100vh-4rem)]",
     )}>
       {!embedded && (
         <>

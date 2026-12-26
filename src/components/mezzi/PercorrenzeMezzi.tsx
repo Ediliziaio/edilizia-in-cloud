@@ -33,7 +33,7 @@ export function PercorrenzeMezzi({ ordine, mezzo, dal, al, costi, distanza = tru
   const visibili = filtraMezzo ? mezzi.filter(m => m.mezzo_id === filtraMezzo) : mezzi;
   const t = filtraMezzo ? visibili[0] : query.data?.totali;
   if (query.isPending) return <p role="status" className="text-xs text-muted-foreground">{tr("Caricamento percorrenze…")}</p>;
-  if (query.isError) return <p role="alert" className="text-xs text-amber-800">{tr("Percorrenze non disponibili.")} <button type="button" onClick={() => void query.refetch()} className="underline">{tr("Riprova")}</button></p>;
+  if (query.isError) return <p role="alert" className="text-xs text-orange-800">{tr("Percorrenze non disponibili.")} <button type="button" onClick={() => void query.refetch()} className="underline">{tr("Riprova")}</button></p>;
   if (!t?.viaggi) return null;
   if (compatto) return <section aria-label={tr("Percorrenze e carburante")} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
     <div className="flex flex-wrap items-center gap-2"><Fuel className="size-4 text-primary" aria-hidden="true" />
@@ -46,8 +46,8 @@ export function PercorrenzeMezzi({ ordine, mezzo, dal, al, costi, distanza = tru
     {t.km_stimati > 0 && <p className="text-muted-foreground">{tr("{km_stimati} km stimati", { km_stimati: String(fmt.format(t.km_stimati) ?? "") })}</p>}
     {costi && <p><strong className="tabular-nums">{euro(t.costo_carburante)}</strong> {tr("stima carburante")}{t.litri == null ? "" : ` · ${fmt.format(t.litri)} L`}</p>}
     {costi && t.costo_tariffa != null && <p>{tr("{costo_tariffa} a tariffa km", { costo_tariffa: euro(t.costo_tariffa) })}</p>}
-    {t.tratte_senza_km > 0 && <p className="text-xs text-amber-800 dark:text-amber-300">{tr("{tratte_senza_km} tratte senza km", { tratte_senza_km: String(t.tratte_senza_km ?? "") })}</p>}
-    {costi && (t.km_senza_parametri ?? 0) > 0 && <p className="text-xs text-amber-800 dark:text-amber-300">{tr("{fmt} km con consumo o prezzo da definire", { fmt: String(fmt.format(t.km_senza_parametri!) ?? "") })}</p>}
+    {t.tratte_senza_km > 0 && <p className="text-xs text-orange-800 dark:text-orange-300">{tr("{tratte_senza_km} tratte senza km", { tratte_senza_km: String(t.tratte_senza_km ?? "") })}</p>}
+    {costi && (t.km_senza_parametri ?? 0) > 0 && <p className="text-xs text-orange-800 dark:text-orange-300">{tr("{fmt} km con consumo o prezzo da definire", { fmt: String(fmt.format(t.km_senza_parametri!) ?? "") })}</p>}
     {costi && ordine && !dal && visibili.length > 0 && <details className="basis-full text-xs">
       <summary className="cursor-pointer font-medium text-primary">{tr("Fatture per mezzo")}</summary>
       <ul className="mt-1 divide-y">
@@ -91,7 +91,7 @@ export function PercorrenzeMezzi({ ordine, mezzo, dal, al, costi, distanza = tru
         </span>
       </li>)}
     </ul> : null}
-    {(t.tratte_senza_km > 0 || (costi && (t.km_senza_parametri ?? 0) > 0)) && <p className="text-xs text-amber-800">
+    {(t.tratte_senza_km > 0 || (costi && (t.km_senza_parametri ?? 0) > 0)) && <p className="text-xs text-orange-800">
       {t.tratte_senza_km > 0 && `${t.tratte_senza_km} ${t.tratte_senza_km === 1 ? "tratta senza km" : "tratte senza km"}.`}
       {costi && (t.km_senza_parametri ?? 0) > 0 && tr(" {fmt} km con consumo o prezzo al litro da impostare.", { fmt: String(fmt.format(t.km_senza_parametri!) ?? "") })}
     </p>}

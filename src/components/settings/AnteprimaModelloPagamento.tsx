@@ -80,11 +80,11 @@ export default function AnteprimaModelloPagamento({
         </div>
       </div>
       {importo === null ? (
-        <p role="status" className="text-xs text-amber-800">
+        <p role="status" className="text-xs text-orange-800">
           {t("Inserisci un importo positivo, con al massimo due decimali.")}
         </p>
       ) : !pianoValido ? (
-        <p role="status" className="text-xs text-amber-800">
+        <p role="status" className="text-xs text-orange-800">
           {t("Completa il piano (percentuali, importi e saldo) per vedere gli importi.")}
         </p>
       ) : (
@@ -127,7 +127,7 @@ export default function AnteprimaModelloPagamento({
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {quantoSiPaga(modello.righe[i], t)} · {quandoSiPaga(modello.righe[i], t)}
                     {r.importo_da_misurare && (
-                      <span className="ml-1 text-amber-700">· {t("previsione")}</span>
+                      <span className="ml-1 text-orange-700">· {t("previsione")}</span>
                     )}
                     {" · "}
                     {r.giorni_preavviso === 0
@@ -139,7 +139,7 @@ export default function AnteprimaModelloPagamento({
             ))}
           </ol>
           {sforato && (
-            <p role="status" className="text-xs text-amber-800">
+            <p role="status" className="text-xs text-orange-800">
               {t("Con questo totale gli importi fissi superano il totale: il saldo resta a zero.")}
             </p>
           )}

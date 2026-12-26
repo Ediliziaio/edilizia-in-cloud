@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PeriodoCalendario, schedeCalendario } from "@/components/calendar/CalendarViewNavigation";
+import { PeriodoCalendario, VistaCalendario, schedeCalendario } from "@/components/calendar/CalendarViewNavigation";
 import { CalendarGanttView } from "@/components/calendar/CalendarGanttView";
 import { CalendarHeatmapView } from "@/components/calendar/CalendarHeatmapView";
 import type { CalendarOrder } from "@/types/calendar";
@@ -162,17 +162,31 @@ describe("Modalità distinte, dati e dettagli condivisi", () => {
     expect(nomi({ isMobile: true, canViewTeam: true, conMappa: true })).toEqual(["Calendario", "Mappa"]);
   });
   it("nella pianificazione resta solo «Oggi», senza il periodo", () => {
-    const onToday = vi.fn();
-    page(<PeriodoCalendario view="gantt" onViewChange={vi.fn()} onToday={onToday} isMobile={false} senzaPeriodo />);
-    expect(screen.queryByRole("combobox")).toBeNull();
+    const onGiorno = vi.fn();
+    page(<PeriodoCalendario view="gantt" giorno={new Date(2026, 9, 14)} onGiorno={onGiorno} senzaPeriodo />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Oggi" }));
-    expect(onToday).toHaveBeenCalledOnce();
+    expect(onGiorno).toHaveBeenCalledOnce();
   });
-  it("il calendario ha il periodo e il ritorno a oggi, anche da telefono", () => {
-    for (const isMobile of [false, true]) {
-      page(<PeriodoCalendario view="agenda" onViewChange={vi.fn()} onToday={vi.fn()} isMobile={isMobile} />);
-      expect(screen.getByRole("combobox", { name: "Periodo del calendario" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Oggi" })).toBeTruthy();
+  it("il periodo si legge, si sposta avanti e indietro e torna a oggi", () => {
+    const onGiorno = vi.fn();
+    page(<PeriodoCalendario view="week" giorno={new Date(2026, 9, 14)} onGiorno={onGiorno} />);
+    expect(screen.getByText("12 – 18 ott 2026")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Periodo successivo" }));
+    expect(onGiorno.mock.calls[0][0].toDateString()).toBe(new Date(2026, 9, 21).toDateString());
+    fireEvent.click(screen.getByRole("button", { name: "Periodo precedente" }));
+    expect(onGiorno.mock.calls[1][0].toDateString()).toBe(new Date(2026, 9, 7).toDateString());
+    fireEvent.click(screen.getByRole("button", { name: "Oggi" }));
+    expect(onGiorno.mock.calls[2][0].toDateString()).toBe(new Date().toDateString());
+  });
+  it("le viste sono nello stesso selettore; da telefono elenco e mese", () => {
+    const onViewChange = vi.fn();
+    for (const [isMobile, nomi] of [[false, ["Giorno", "Settimana", "Mese", "Elenco"]], [true, ["Mese", "Elenco"]]] as const) {
+      page(<VistaCalendario view="agenda" onViewChange={onViewChange} isMobile={isMobile} />);
+      const gruppo = screen.getByRole("group", { name: "Periodo del calendario" });
+      expect([...gruppo.querySelectorAll("button")].map((b) => b.textContent)).toEqual(nomi);
+      fireEvent.click(screen.getByRole("button", { name: "Mese" }));
+      expect(onViewChange).toHaveBeenLastCalledWith("month");
       cleanup();
     }
   });

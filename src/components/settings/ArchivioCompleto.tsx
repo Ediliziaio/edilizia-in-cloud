@@ -118,7 +118,7 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="max-w-3xl space-y-2 text-sm">
+      <div className="space-y-1 text-sm">
         <p>{tr("Tutti gli elenchi in CSV, più foto, PDF e allegati in cartelle: per commessa quelli dei cantieri, per argomento gli altri.")}</p>
         <p className="text-muted-foreground">{tr("Non ci sono password e codici dei servizi collegati, caselle email e chat personali, WhatsApp collegato dal computer.")}</p>
         <p className="text-muted-foreground">{tr("La richiesta resta nel registro e gli altri amministratori ricevono un avviso.")}</p>
@@ -127,7 +127,7 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
       {stato.isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={tr("Caricamento…")} />}
       {stato.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />{tr((stato.error as Error).message)}</span>
+          <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />{tr((stato.error as Error).message)}</span>
           <Button variant="outline" size="sm" onClick={() => stato.refetch()} disabled={stato.isFetching}>{tr("Riprova")}</Button>
         </div>
       )}
@@ -158,7 +158,7 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
           <p className="flex items-start gap-2 text-sm">
             {a.mancanti_totali + a.elenchi_incompleti === 0
               ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-              : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />}
+              : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />}
             <span>
               {tr("Archivio del {data}: {righe} righe e {file} file. Si può scaricare fino al {scade}.", {
                 data: new Date(a.creata_il).toLocaleDateString("it-IT"), righe: numero(a.righe), file: numero(a.file_fatti),

@@ -15,7 +15,7 @@ export function FvMisureFaldeMappa({ piano }: { piano: DisegnoCommercialeFv }) {
         <thead><tr><th>{t("Falda")}</th><th>{t("Area in pianta")}</th><th>{t("Superficie inclinata")}</th><th>{t("Pendenza")}</th><th>{t("Esposizione")}</th><th>{t("Lati sulla falda")}</th></tr></thead>
         <tbody>{misure.map((f) => <tr key={f.id}>
           <th scope="row">{f.nome}</th><td>{numero(f.pianta)} m²</td><td>{numero(f.superficie)} m²</td>
-          <td className={f.stimata ? "text-amber-800" : undefined}>{numero(f.inclinazione)}°{f.stimata ? ` ${t("· da verificare")}` : ""}</td>
+          <td className={f.stimata ? "text-orange-800" : undefined}>{numero(f.inclinazione)}°{f.stimata ? ` ${t("· da verificare")}` : ""}</td>
           <td>{numero(f.azimut)}°</td><td>{f.lati.map(numero).join(" · ")} m</td>
         </tr>)}</tbody>
       </table>

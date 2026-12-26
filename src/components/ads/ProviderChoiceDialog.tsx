@@ -107,13 +107,13 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
               className={cn(
                 "flex items-start gap-3 rounded-xl border p-3 text-left",
                 mode === "quick"
-                  ? "border-yellow-400 bg-yellow-50 ring-2 ring-yellow-200"
+                  ? "border-orange-400 bg-orange-50 ring-2 ring-orange-200"
                   : "border-slate-200 bg-white hover:border-slate-300",
               )}
             >
               <div className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                mode === "quick" ? "bg-yellow-500 text-white" : "bg-slate-100 text-slate-600",
+                mode === "quick" ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600",
               )}>
                 <Zap className="h-4 w-4" />
               </div>
@@ -210,13 +210,13 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
             className={cn(
               "rounded-2xl border p-5 text-left transition",
               selected === "google"
-                ? "border-amber-300 bg-amber-50 ring-2 ring-amber-200"
+                ? "border-orange-300 bg-orange-50 ring-2 ring-orange-200"
                 : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50",
             )}
           >
             <div className="mb-3 flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
                   <Globe className="h-5 w-5" />
                 </div>
                 <div>
@@ -225,7 +225,7 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
                 </div>
               </div>
               {selected === "google" && (
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-600 text-white">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-600 text-white">
                   <Check className="h-3.5 w-3.5" />
                 </span>
               )}
@@ -245,7 +245,7 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
               Developer Token di Google). Scoprirlo dopo un'ora di lavoro nel
               wizard è il modo più sicuro per far arrabbiare qualcuno.
             */}
-            <p className="mt-3 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+            <p className="mt-3 rounded-lg bg-orange-50 px-2.5 py-1.5 text-[11px] font-medium text-orange-900">
               {t("Per ora la prepari qui e la carichi a mano su Google: la pubblicazione automatica non è ancora attiva.")}
             </p>
           </button>
@@ -253,8 +253,8 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
 
         {/* Sotto-selettore canale Google (visibile solo se Google scelto) */}
         {selected === "google" && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-            <p className="mb-3 text-sm font-semibold text-amber-900">{t("Quale canale Google vuoi usare?")}</p>
+          <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4">
+            <p className="mb-3 text-sm font-semibold text-orange-900">{t("Quale canale Google vuoi usare?")}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {GOOGLE_CHANNELS.map((channel) => {
                 const Icon = channel.icon;
@@ -267,12 +267,12 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
                     aria-pressed={active}
                     className={cn(
                       "flex items-start gap-3 rounded-lg border p-3 text-left transition",
-                      active ? "border-amber-400 bg-white shadow-sm" : "border-slate-200 bg-white/60 hover:bg-white",
+                      active ? "border-orange-400 bg-white shadow-sm" : "border-slate-200 bg-white/60 hover:bg-white",
                     )}
                   >
                     <div className={cn(
                       "flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
-                      active ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-600",
+                      active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600",
                     )}>
                       <Icon className="h-4 w-4" />
                     </div>
@@ -281,7 +281,7 @@ export function ProviderChoiceDialog({ open, onOpenChange, onConfirm }: Props) {
                       <p className="text-[11px] leading-snug text-slate-500">{t(channel.description)}</p>
                     </div>
                     {active && (
-                      <span className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">
+                      <span className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white">
                         <Check className="h-3 w-3" />
                       </span>
                     )}

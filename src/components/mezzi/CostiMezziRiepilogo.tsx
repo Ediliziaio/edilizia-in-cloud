@@ -136,7 +136,7 @@ export function CostiMezziRiepilogo({ orderId }: { orderId: string }) {
             </ul>
           </details>)}
           {e.invalidi > 0 && (
-            <p role="alert" className="text-xs text-amber-800">
+            <p role="alert" className="text-xs text-orange-800">
               {t("Un costo è stato modificato, spostato o annullato: ricontrolla le quote collegate prima di confrontare il consuntivo.")}
             </p>
           )}

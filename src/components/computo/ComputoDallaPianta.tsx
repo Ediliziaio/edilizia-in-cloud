@@ -333,7 +333,7 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
           <DialogDescription>{lavoroInBozza ? t("Con un salvataggio aggiorni il disegno e le quantità della stessa bozza.")
             : `Versione ${dati?.numero ?? origine.versione} di ${origine.titolo}. Gli importi seguono i prezzi già inseriti.`}</DialogDescription>
         </DialogHeader>
-        {cambiaVersione && <p role="alert" className="text-sm text-amber-800">{t("Il disegno o le voci sono cambiati. Chiudi e riapri il confronto.")}</p>}
+        {cambiaVersione && <p role="alert" className="text-sm text-allerta-800">{t("Il disegno o le voci sono cambiati. Chiudi e riapri il confronto.")}</p>}
         {erroreSalvataggio && <p role="alert" className="text-sm text-red-800">{erroreSalvataggio}</p>}
         {confronto && <>
           {!!confronto.variazioni.length && <ul aria-label={t("Quantità e importi prima e dopo")} className="divide-y rounded-md border">
@@ -366,7 +366,7 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
             })}
           </ul>}
           {!confronto.variazioni.length && daAggiornare && <p className="text-sm text-muted-foreground">{t("Le quantità coincidono. Puoi aggiornare il riferimento alla nuova versione.")}</p>}
-          {!!confronto.daVerificare.length && <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-950">
+          {!!confronto.daVerificare.length && <div className="rounded-md border border-allerta-300 bg-allerta-50 p-2.5 text-sm text-allerta-950">
             <p className="font-medium">{t("Controlla queste misure nel computo")}</p>
             <ul className="mt-1 space-y-1">{confronto.daVerificare.map(({ voce, misura, motivo }) => <li key={`${voce.id}:${misura.id}`}>{voce.descrizione} · {motivo}</li>)}</ul>
           </div>}

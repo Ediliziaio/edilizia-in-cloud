@@ -422,7 +422,7 @@ function ImportRenderDialog({
             <p className="text-sm text-muted-foreground mb-3">
               {t("Non hai ancora generato nessun render. Vai al modulo Render Infissi per crearne uno.")}
             </p>
-            <Button asChild className="bg-orange-500 hover:bg-orange-600">
+            <Button variant="outline" asChild className="border-orange-300 text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:border-orange-500/40 dark:text-orange-300">
               <a href="/azienda/render/infissi/new" target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4 mr-1" />
                 {t("Apri modulo Render")}

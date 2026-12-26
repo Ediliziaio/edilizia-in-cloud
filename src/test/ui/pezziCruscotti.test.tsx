@@ -29,8 +29,8 @@ describe("il riquadro di un numero", () => {
 
   it("uno zero non è mai rosso né verde", () => {
     nel(<><NumeroChiave icona={Wallet} nome="Scaduto" valore="0 €" tono="male" /><NumeroChiave icona={Wallet} nome="Altro" valore="90 €" tono="male" /></>);
-    expect(screen.getByText("0 €").className).not.toMatch(/red|emerald/);
-    expect(screen.getByText("90 €").className).toMatch(/red/);
+    expect(screen.getByText("0 €").closest(".dato")).not.toHaveAttribute("data-tono");
+    expect(screen.getByText("90 €").closest(".dato")).toHaveAttribute("data-tono", "urgente");
   });
 
   it("mentre carica non mostra una cifra finta", () => {
@@ -56,7 +56,7 @@ describe("il colore di un argomento", () => {
       </Pannello>,
     );
     expect(screen.getByRole("region", { name: "Lead" })).toHaveAttribute("data-tinta", "cielo");
-    expect(screen.getByText("Lead nuovi").closest(".riquadro-numero")).toHaveAttribute("data-tinta", "cielo");
+    expect(screen.getByText("Lead nuovi").closest(".dato")).toHaveClass("tinta-di-cielo");
     const barra = (nome: string) => screen.getByText(nome).closest("li")!.querySelector<HTMLElement>("[style]")!.style.background;
     expect(barra("Sito")).toContain("var(--tinta");
     expect(barra("Fiera")).toBe("var(--tinta-oro)");

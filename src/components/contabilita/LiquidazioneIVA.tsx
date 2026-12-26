@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import type { LiquidazioneIVAResult } from "@/hooks/useLiquidazioneIVA";
 import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
 import { formatCurrency } from "@/lib/formatters";
@@ -41,13 +42,13 @@ export function LiquidazioneIVA({
             : t("Calcola prospetto")}
       </Button>
       {error && (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">
+        <p role="alert" className="rounded-lg bg-orange-50 p-3 text-sm">
           {error}
         </p>
       )}
       {r && (
         <>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+          <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm">
             <strong>
               {t("Da verificare con il commercialista, non è un importo da versare.")}
             </strong>
@@ -60,7 +61,7 @@ export function LiquidazioneIVA({
               {r.motivo || t("Dati insufficienti per confermare un saldo.")}
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <FasciaNumeri>
               {[
                 [t("IVA vendite (calcolo server)"), r.iva_vendite],
                 [t("IVA acquisti (ipotesi server)"), r.iva_acquisti],
@@ -74,7 +75,7 @@ export function LiquidazioneIVA({
                   }
                 />
               ))}
-            </div>
+            </FasciaNumeri>
           )}
           {r.calcolabile && documental && (
             <div className="rounded-xl border p-4 text-sm">

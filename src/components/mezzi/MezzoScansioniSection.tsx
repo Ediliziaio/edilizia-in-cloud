@@ -25,26 +25,34 @@ export function MezzoScansioniSection({ mezzoId, unita }: { mezzoId: string; uni
   }
   if (!righe.length) {
     return (
-      <p className="rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">
+      <p className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
         {t("Nessuna lettura del QR ancora. Stampa l'etichetta e attaccala: ogni volta che qualcuno la inquadra, qui si vede chi e dove.")}
       </p>
     );
   }
+  // Chi inquadra dieci volte lo stesso attrezzo in un giorno è una notizia sola: una riga, con quante volte.
+  const gruppi: { riga: (typeof righe)[number]; volte: number }[] = [];
+  for (const r of righe) {
+    const u = gruppi[gruppi.length - 1]?.riga;
+    if (u && u.azione === "vista" && r.azione === "vista" && u.chi === r.chi && u.cantiere === r.cantiere && !u.nota && !r.nota && giornoItaliano(u.created_at) === giornoItaliano(r.created_at)) gruppi[gruppi.length - 1].volte++;
+    else gruppi.push({ riga: r, volte: 1 });
+  }
   return (
-    <ul className="divide-y rounded-xl border">
-      {righe.map((r) => (
-        <li key={r.id} className="flex items-start gap-3 px-3 py-2.5">
-          <ScanLine className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm">
+    <ul className="divide-y rounded-xl border bg-card">
+      {gruppi.map(({ riga: r, volte }) => (
+        <li key={r.id} className="flex min-h-10 items-center gap-2.5 px-3 py-1.5 text-sm">
+          <ScanLine className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+            <p className="min-w-0">
               <span className="font-medium">{AZIONI_SCANSIONE[r.azione] ? t(AZIONI_SCANSIONE[r.azione]) : r.azione}</span>
+              {volte > 1 && <span className="text-muted-foreground"> {t("{n} volte", { n: volte })}</span>}
               {r.quantita != null && <> · {formatQuantita(r.quantita, unita)}</>}
               {r.cantiere && <span className="text-muted-foreground"> · {r.cantiere}</span>}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs tabular-nums text-muted-foreground">
               {r.chi ?? t("Qualcuno dell'azienda")} · {formatData(giornoItaliano(r.created_at))} {t("alle")} {ORA.format(new Date(r.created_at))}
-              {r.nota ? ` · ${r.nota}` : ""}
             </p>
+            {r.nota && <p className="w-full text-xs text-muted-foreground">{r.nota}</p>}
           </div>
         </li>
       ))}

@@ -57,7 +57,7 @@ describe("Aziende: viste e recupero paginazione", () => {
     expect(screen.getByText("Filtra le aziende")).toBeInTheDocument();
     expect(table).toBeInTheDocument();
     const headers = within(table).getAllByRole("columnheader").map(header => header.textContent);
-    expect(headers).toContain("Piano");
+    expect(headers).toContain("Da fare");
     expect(headers).toContain("Canone");
     expect(headers).toContain("Accesso");
     expect(headers.some(header => header?.includes("Staff"))).toBe(false);

@@ -44,7 +44,12 @@ describe('Fatture e incassi in colonna', () => {
     const tabella = screen.getByRole('table', { name: 'Rate e fatture del cliente' });
     const teste = within(tabella).getAllByRole('columnheader').map((th) => th.textContent);
     expect(teste.slice(0, 5)).toEqual(['Data fattura', 'Voce', 'N. fattura', 'Stato fattura', 'Incasso']);
-    const righe = within(tabella).getAllByRole('row').slice(1);
+    const tutte = within(tabella).getAllByRole('row').slice(1);
+    // L'ultima è il totale delle righe mostrate: importo, incassato e quanto resta.
+    const totale = tutte.pop()!;
+    expect(totale).toHaveTextContent('Totale (3)');
+    expect([...totale.querySelectorAll('td')].map((c) => c.textContent).filter(Boolean)).toEqual(['1.000,00\u00a0€', '400,00\u00a0€', '600,00\u00a0€']);
+    const righe = tutte;
     expect(righe.map((r) => r.querySelector('td')?.textContent)).toEqual(['02/05/2026', '10/03/2026', '—']);
     expect(righe[0]).toHaveTextContent('Incassata in parte');
     expect(righe[0]).toHaveTextContent('100,00');

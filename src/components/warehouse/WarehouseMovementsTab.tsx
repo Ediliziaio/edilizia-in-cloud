@@ -139,7 +139,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
   return (
     <div className="space-y-3">
       {/* Il periodo vale per i numeri, quindi sta con loro. */}
-      <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={History} destra={<Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+      <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={History} destra={<Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
           <SelectTrigger className="h-8 w-full text-xs sm:w-[160px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (

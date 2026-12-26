@@ -253,7 +253,7 @@ function FvBolletteConsumiDettaglio(
             } as Partial<DatiBollettaFv>)}
         />
         {doc.estratti[k] !== doc.dati[k] && (
-          <span className="mt-1 block text-amber-700">{t("Corretto dall’operatore · estratto: {valore}", { valore: String(doc.estratti[k] ?? t("assente")) })}</span>
+          <span className="mt-1 block text-orange-700">{t("Corretto dall’operatore · estratto: {valore}", { valore: String(doc.estratti[k] ?? t("assente")) })}</span>
         )}
         {doc.dati[k] == null && (
           <span className="mt-1 block text-slate-500">
@@ -467,7 +467,7 @@ function FvBolletteConsumiDettaglio(
           {t("Carico i documenti. La lettura continua anche se chiudi questa schermata.")}
         </p>
       )}
-      {letture.errore && <div role="status" className="mt-3 text-sm text-amber-800">{letture.errore} <Button variant="outline" onClick={letture.ricarica}>{t("Ricarica stato")}</Button></div>}
+      {letture.errore && <div role="status" className="mt-3 text-sm text-orange-800">{letture.errore} <Button variant="outline" onClick={letture.ricarica}>{t("Ricarica stato")}</Button></div>}
       {letture.jobs.filter(job => job.stato !== "completata" || (leggiAnalisiConsumi({ ...analisiConsumiIniziale(), documenti: job.documenti })?.documenti.some(d => d.pagine_non_lette.length > 0) ?? false)).map(job => {
         const inCorso = job.stato === "in_corso" && Date.parse(job.scade_il) > letture.ora;
         const confermata = a.documenti.some(d => d.path === job.path && d.confermato);
@@ -540,7 +540,7 @@ function FvBolletteConsumiDettaglio(
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div>
                     {anteprimaErrore && (
-                      <p role="alert" className="text-sm text-amber-800">
+                      <p role="alert" className="text-sm text-orange-800">
                         {anteprimaErrore}{" "}
                         <button
                           type="button"
@@ -680,7 +680,7 @@ function FvBolletteConsumiDettaglio(
                       />{t("Questo documento rettifica consumi già fatturati: escludilo dalla somma dei periodi")}
                     </label>
                     {doc.dati.avvisi.length > 0 && (
-                      <ul className="mt-3 list-disc pl-4 text-xs text-amber-800">
+                      <ul className="mt-3 list-disc pl-4 text-xs text-orange-800">
                         {doc.dati.avvisi.map((v, i) => (
                           <li key={`${i}-${v}`}>{v}</li>
                         ))}
@@ -872,7 +872,7 @@ function FvBolletteConsumiDettaglio(
         <div
           key={d.id}
           role="status"
-          className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900"
+          className="mt-3 rounded-lg bg-orange-50 p-3 text-xs text-orange-900"
         >
           <strong>{t("{nome} · da verificare", { nome: String(d.nome ?? "") })}</strong>
           {d.pagine_non_lette.length > 0 && (
@@ -895,7 +895,7 @@ function FvBolletteConsumiDettaglio(
         <p
           key={`${i}-${v}`}
           role="status"
-          className="mt-2 text-xs text-amber-800"
+          className="mt-2 text-xs text-orange-800"
         >
           {v}
         </p>

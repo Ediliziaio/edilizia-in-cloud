@@ -233,7 +233,7 @@ export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, 
                   const on = idee.includes(idea.id);
                   return (
                     <button key={idea.id} type="button" aria-pressed={on} onClick={() => scegliIdea(idea.id)}
-                      className={`rounded-lg border p-2.5 text-left transition-all ${on ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/60"}`}>
+                      className={`rounded-lg border p-2.5 text-left transition-all ${on ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500 dark:bg-orange-500/10" : "hover:border-orange-300"}`}>
                       <div className="mb-1.5 flex h-5 overflow-hidden rounded">{idea.tavolozza.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
                       <p className="text-xs font-semibold">{idea.nome}</p>
                       <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{idea.descrizione}</p>
@@ -250,7 +250,7 @@ export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, 
               {tr("Limite crediti per questa serie")}
               <input type="number" min="1" step="1" placeholder={tr("Facoltativo")} className="w-32 rounded-md border p-2" value={limite} onChange={e=>setLimite(e.target.value)}/>
             </label>
-            <div aria-live="polite" className={`rounded-lg border p-3 text-sm ${bastano ? "bg-muted/40" : "border-amber-300 bg-amber-50"}`}>
+            <div aria-live="polite" className={`rounded-lg border p-3 text-sm ${bastano ? "bg-muted/40" : "border-orange-300 bg-orange-50"}`}>
               <strong>{tr("{costo} render", { costo: String(costo ?? "") })}</strong> = {tr(costo === 1 ? "{n} credito" : "{n} crediti", { n: costo })}
               {crediti.data && !crediti.data.unlimited && <>{" "}{tr("· ne hai {balance}", { balance: String(crediti.data.balance ?? "") })}</>}
               {pronte > 0 && <p>{tr("Stanze già renderizzate in questa versione")} · {pronte}. {tr("Le nuove immagini consumano altri crediti.")}</p>}
@@ -263,11 +263,11 @@ export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">{tr("{fatti} di {n} pronti. Puoi chiudere questa finestra: i render vanno avanti e finiscono tra i render della pianta.", { fatti: String(fatti ?? ""), n: righe.length })}</p>
             <progress aria-label="Render terminati" className="w-full accent-primary" max={righe.length} value={righe.filter(r=>r.stato==="pronto"||r.stato==="fallito"||r.stato==="fermato").length}/>
-            {pausa && <div role="status" className="space-y-2 text-sm text-amber-800">
+            {pausa && <div role="status" className="space-y-2 text-sm text-orange-800">
               <p>{tr("Esito ancora incerto dopo 10 minuti. Puoi controllare le stesse sessioni senza richiedere nuovi render.")}</p>
               <Button variant="outline" onClick={()=>{setRighe(rs=>rs?.map(r=>r.stato==="in_corso"?{...r,avvio:Date.now()}:r)??null); setPausa(false);}}>{tr("Riprendi controllo")}</Button>
             </div>}
-            {!pausa && erroreStato&&<p role="status" className="text-sm text-amber-800">Aggiornamento non disponibile. Riprovo automaticamente senza avviare altri render.</p>}
+            {!pausa && erroreStato&&<p role="status" className="text-sm text-orange-800">Aggiornamento non disponibile. Riprovo automaticamente senza avviare altri render.</p>}
             <ul className="divide-y rounded-lg border">
               {righe.map((r) => (
                 <li key={r.lavoro.chiave} className="flex items-center gap-3 p-2 text-sm">

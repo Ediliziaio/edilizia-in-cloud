@@ -20,10 +20,10 @@ interface StatoProps {
 }
 
 const PUNTO: Record<Exclude<StatoSalvataggio, "salvando">, string> = {
-  modifiche: "bg-amber-500",
+  modifiche: "bg-orange-500",
   salvato: "bg-emerald-500",
   errore: "bg-red-500",
-  locale: "bg-amber-500",
+  locale: "bg-orange-500",
   nuovo: "bg-slate-300",
 };
 
@@ -75,7 +75,7 @@ export function PiedePreventivatore({ stato, avviso, children, telefono, classNa
     >
       {avviso && <p role="status" className="border-b bg-blue-50 px-3 py-1.5 text-xs text-blue-900">{avviso}</p>}
       <div className="flex min-w-0 items-center gap-2 px-3 py-2 sm:px-4 lg:gap-3 lg:px-6">
-        {stato && <div className="min-w-0 flex-1 max-lg:hidden">{stato}</div>}
+        {stato && <div className="flex min-w-0 flex-1 items-center gap-3 max-lg:hidden">{stato}</div>}
         {telefono && <div className="min-w-0 shrink-0 lg:hidden">{telefono}</div>}
         <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">{children}</div>
       </div>

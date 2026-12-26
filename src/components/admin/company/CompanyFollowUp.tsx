@@ -1,4 +1,4 @@
-import { followUpDate } from "@/lib/admin/followUpDate";
+import { followUpDate, scadutaDa } from "@/lib/admin/followUpDate";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -63,10 +63,9 @@ export function CompanyFollowUp({ companyId, email, phone }: { companyId: string
       <p className="min-w-0 flex-1 basis-56 truncate font-medium" title={task.title}>{index === 0 && <span className="mr-2 text-xs text-orange-700 dark:text-orange-300">Prossima</span>}{task.title}</p>
       <p className="text-muted-foreground">Responsabile attività: {task.assigned_to ? people.isPending ? "Caricamento…" : people.isError ? "Non disponibile" : people.data?.get(task.assigned_to) ?? "Nome non disponibile" : "Non assegnato"}</p>
       <p className="text-muted-foreground">{normalizeAdminTaskStatus(task.status) === "in_progress" ? "In corso" : "Da fare"}</p>
-      <p className="tabular-nums">{followUpDate(task.due_date)}</p>
+      <p className="tabular-nums">{scadutaDa(task.due_date) ? <>{followUpDate(task.due_date)}<span className="font-medium text-destructive"> · {scadutaDa(task.due_date)?.toLowerCase()}</span></> : followUpDate(task.due_date)}</p>
     </li>)}</ul>}
     {(tasks.data?.length ?? 0) > 5 && <p className="text-xs text-muted-foreground">Prime 5 attività per scadenza. Apri l’elenco per vedere le altre.</p>}
-    <p className="text-xs text-muted-foreground">Le attività sono le stesse della pagina Attività. Il responsabile indicato segue la singola attività.</p>
     {creating && <NewTaskDialog open onOpenChange={setCreating} prefill={prefill} />}
   </section>;
 }

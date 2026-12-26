@@ -163,9 +163,9 @@ function OrganigrammaContent({ rivediResponsabili }: { rivediResponsabili: boole
           etichetta: syncMutation.isPending ? t("Sincronizzazione…") : t("Importa dipendenti mancanti"), icona: RefreshCw,
           onSelect: () => syncMutation.mutate(), disabled: syncMutation.isPending,
         }] : undefined}
-        nuovo={{ etichetta: t("Nuovo profilo"), breve: t("Nuovo"), onClick: newProfile, disabled: !canEdit }}
+        nuovo={{ etichetta: t("Nuova persona"), breve: t("Nuova"), onClick: newProfile, disabled: !canEdit }}
       />
-      <OperationalSummary compatto fascia label={t("Persone e responsabilità")} title={t("Riepilogo")} icon={Network}
+      <OperationalSummary label={t("Persone e responsabilità")} title={t("Riepilogo")} icon={Network}
         destra={linksToReview.length > 0 ? (
           <ResponsabiliDaRivedere aperta={rivediResponsabili} persone={linksToReview} onScegli={canEdit ? (p) => openProfile(p, true) : undefined} />
         ) : undefined}>

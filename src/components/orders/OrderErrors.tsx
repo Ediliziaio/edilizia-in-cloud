@@ -153,7 +153,7 @@ const DESCRIPTION_TEMPLATES: Record<string, string[]> = {
   ],
   danno_materiale: [
     "Materiale danneggiato in trasporto, deposito o cantiere.",
-    "Danno materiale da documentare con foto/DDT.",
+    "Danno materiale da documentare con foto/bolla.",
   ],
   ritardo: [
     "Ritardo fornitura/consegna con impatto su pianificazione lavori.",
@@ -250,7 +250,7 @@ function suggestAnomalyFromText(text: string) {
       rootCause: "danno_trasporto",
       origin: "logistica",
       owner: "fornitore",
-      action: "Raccogli foto, verifica DDT e apri reclamo al fornitore/logistica.",
+      action: "Raccogli foto, verifica bolla e apri reclamo al fornitore/logistica.",
     };
   }
   if (/(ritard|non arriv|consegna in ritardo|slitt)/.test(value)) {

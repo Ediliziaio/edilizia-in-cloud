@@ -100,4 +100,27 @@ describe("Ricerca commessa", () => {
     expect(filtro).toContain("work_address.ilike.");
     expect(filtro).not.toContain("(lotto)");
   });
+  it("la rotella nell'elenco non arriva al blocco dello scorrimento della finestra", async () => {
+    apri();
+    fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
+    const voce = await screen.findByText("Cliente demo");
+    const bloccoFinestra = vi.fn();
+    document.addEventListener("wheel", bloccoFinestra);
+    fireEvent.wheel(voce, { deltaY: 100 });
+    document.removeEventListener("wheel", bloccoFinestra);
+    expect(bloccoFinestra).not.toHaveBeenCalled();
+  });
+  it("se la commessa va scelta non propone «nessuna» e poi ne mostra i dettagli", async () => {
+    const vista = (value: string | null) => <QueryClientProvider client={qc}>
+      <CommessaCombobox obbligatoria conDettagli value={value} onChange={vi.fn()} nessunaLabel="Scegli la commessa" />
+    </QueryClientProvider>;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(vista(null));
+    fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
+    await screen.findByText("Cliente demo");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Cliente demo"));
+    rerender(vista("cantiere"));
+    expect(await screen.findByText("Ristrutturazione · Via del Cantiere 42")).toBeInTheDocument();
+  });
 });

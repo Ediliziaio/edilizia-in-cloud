@@ -113,7 +113,7 @@ describe("una rata «alla firma» in una commessa nuova", () => {
 
   it("cade oggi, ma in creazione non è «Scaduta»", () => {
     monta(true);
-    expect(screen.getByText("Stato Acconto alla firma")).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Stato pagamento Acconto alla firma" })).toBeInTheDocument();
     expect(screen.queryByText("Scaduta")).not.toBeInTheDocument();
   });
 

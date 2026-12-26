@@ -117,7 +117,7 @@ export default function SettingsMotiviPerdita() {
   };
 
   return (
-    <div className="space-y-4 max-w-2xl">
+    <div className="space-y-3">
       <Card>
         <CardHeader className="pb-3">
           <CardDescription>
@@ -133,6 +133,7 @@ export default function SettingsMotiviPerdita() {
           {isError && <Alert variant="destructive"><AlertDescription>{t("Motivi aziendali non disponibili. Restano visibili solo gli standard.")}<Button size="sm" variant="outline" onClick={() => refetch()} className="max-md:h-11">{t("Riprova motivi")}</Button></AlertDescription></Alert>}
           {usageError && <Alert><AlertDescription>{t("Conteggi non disponibili.")}<Button size="sm" variant="ghost" onClick={() => refetchUsage()} className="max-md:h-11">{t("Ricalcola utilizzi")}</Button></AlertDescription></Alert>}
 
+          <div className="grid items-start gap-5 lg:grid-cols-2">
           <section aria-labelledby="motivi-azienda-titolo">
             <div className="flex items-center gap-2 mb-1">
               <h2 id="motivi-azienda-titolo" className="text-sm font-semibold">{t("Della tua azienda")}</h2>
@@ -181,6 +182,7 @@ export default function SettingsMotiviPerdita() {
               <ul className="divide-y">{standard.map(riga)}</ul>
             </div>
           </details>
+          </div>
         </CardContent>
       </Card>
 

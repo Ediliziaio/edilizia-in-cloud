@@ -71,18 +71,18 @@ export function TabellaCronoprogramma({ righe, vediCosti, vediVenduto, onEsporta
         </Button>
         </>}
       </div>
-      <div className="overflow-x-auto rounded-lg border">
-        <table aria-label={t("Tabella del cronoprogramma")} className="w-full min-w-[860px] text-xs">
-          <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+      <div className="max-h-[max(24rem,calc(100dvh-20rem))] overflow-auto rounded-xl border">
+        <table aria-label={t("Tabella del cronoprogramma")} className="w-full min-w-[860px] whitespace-nowrap text-xs">
+          <thead className="sticky top-0 z-10 bg-card text-left text-[11px] text-muted-foreground shadow-[0_1px_0_hsl(var(--border))] [&_th]:bg-muted">
             <tr>{tab.teste("px-2 py-2")}</tr>
           </thead>
           <tbody>
             {ordinate.map((r) => (
-              <tr key={r.id} data-testid={`riga-${r.numero}`} className={cn("border-t", r.livello === 0 ? "bg-white font-semibold" : "bg-slate-50/40")}>{tab.celle({
+              <tr key={r.id} data-testid={`riga-${r.numero}`} className={cn("border-t", r.livello === 0 ? "font-semibold" : "bg-muted/30 text-muted-foreground")}>{tab.celle({
                 numero: <td className="px-2 py-1.5 tabular-nums text-muted-foreground">{r.numero}</td>,
                 attivita: <td className={cn("px-2 py-1.5", r.livello === 1 && "pl-6 font-normal")}>
                   {r.nome}{r.stimata && <span className="ml-1 text-[10px] font-normal text-sky-700">{t("stimata")}</span>}
-                  {r.ritardo > 0 && <span className="ml-1 text-[10px] font-medium text-rose-700">+{r.ritardo} gg</span>}
+                  {r.ritardo > 0 && <span className="ml-1 text-[10px] font-medium text-orange-800 dark:text-orange-300">+{r.ritardo} gg</span>}
                 </td>,
                 inizio: <td className="px-2 py-1.5 tabular-nums">{data(r.inizio)}</td>,
                 fine: <td className="px-2 py-1.5 tabular-nums">{data(r.fine)}</td>,

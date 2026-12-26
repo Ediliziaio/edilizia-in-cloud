@@ -35,7 +35,7 @@ export function CalendariStandardTab({ canManage }: { canManage: boolean }) {
                 <div className="flex flex-wrap items-center gap-2 font-medium">
                   {t(std.label)}
                   {collegato ? (
-                    <Badge className={link?.enabled ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>
+                    <Badge className={link?.enabled ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-800"}>
                       {link?.enabled ? t("Attivo") : t("Collegato, spento")}
                     </Badge>
                   ) : (

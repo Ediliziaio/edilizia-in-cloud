@@ -218,22 +218,23 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   const ibanValid = !ibanValue || validateIBAN(ibanValue);
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3">
-      <Label className="text-[11px] font-bold uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400/80">{t("Metodo di pagamento")}</Label>
+    <div className="rounded-xl border bg-card p-4 space-y-3">
+      <Label className="text-sm font-semibold text-foreground">{t("Metodo di pagamento")}</Label>
 
       {/* Metodo pagamento */}
+      <div className="flex flex-wrap items-center gap-2">
       <Select
         value={metodoEffettivo}
         onValueChange={cambiaMetodo}
         disabled={disabled}
       >
-        <SelectTrigger aria-label={t("Metodo di pagamento")} className="h-7 text-xs">
+        <SelectTrigger aria-label={t("Metodo di pagamento")} className="h-9 text-sm sm:h-8 sm:w-64 sm:text-xs">
           <SelectValue placeholder={t("Scegli il metodo di pagamento")} />
         </SelectTrigger>
         <SelectContent>
           {Object.entries(PAYMENT_GROUPS).map(([group, codes]) => (
             <SelectGroup key={group}>
-              <SelectLabel className="text-[10px] font-semibold">{group}</SelectLabel>
+              <SelectLabel className="text-[11px] font-semibold">{group}</SelectLabel>
               {codes.map((code) => (
                 <SelectItem key={code} value={code} className="text-xs">
                   {code} – {METODI_PAGAMENTO_SDI[code as keyof typeof METODI_PAGAMENTO_SDI]}
@@ -244,16 +245,15 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
         </SelectContent>
       </Select>
 
-      {pagamentoDdtDaDefinire && <p className="text-xs text-muted-foreground">{t("Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.")}</p>}
       {/* Scadenze preset chips */}
       {!disabled && (
         <div className="flex gap-1 flex-wrap">
           {PRESET_DAYS.map((p) => (
-            <Button type="button" key={p.label} variant="outline" size="sm" className="h-7 text-xs px-2" disabled={pagamentoDdtDaDefinire} onClick={() => applyPreset(p.days)}>
+            <Button type="button" key={p.label} variant="outline" size="sm" className="h-8 px-2.5 text-xs" disabled={pagamentoDdtDaDefinire} onClick={() => applyPreset(p.days)}>
               {t(p.label)}
             </Button>
           ))}
-          <Button type="button" variant="outline" size="sm" className="h-5 text-[9px] px-1.5" disabled={pagamentoDdtDaDefinire} onClick={() => dispatch({
+          <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" disabled={pagamentoDdtDaDefinire} onClick={() => dispatch({
             type: "SET_SCADENZE",
             scadenze: scadenze30_30_40(
               state.totale_da_pagare ?? 0,
@@ -263,6 +263,8 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
           })}>30% / 30% / 40%</Button>
         </div>
       )}
+      </div>
+      {pagamentoDdtDaDefinire && <p className="text-xs text-muted-foreground">{t("Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.")}</p>}
 
       {!disabled && state.data_emissione && <p className="text-xs text-muted-foreground">
         {t("Scadenze calcolate dalla data fattura: {data}", { data: format(parseISO(state.data_emissione), "dd/MM/yyyy") })}
@@ -278,7 +280,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
               <Popover>
                 <PopoverTrigger asChild>
                   <Button type="button" aria-label={t("Data scadenza rata {numero}", { numero: i + 1 })} variant="outline" className="h-8 w-32 justify-start text-left text-xs font-normal px-2" disabled={disabled}>
-                    <CalendarIcon className="mr-0.5 h-2.5 w-2.5" />
+                    <CalendarIcon className="mr-0.5 h-3.5 w-3.5" />
                     {isMatch(sc.data_scadenza || "", "yyyy-MM-dd") ? format(parseISO(sc.data_scadenza), "dd/MM/yyyy", { locale: dateFnsCampo() }) : t("Data")}
                   </Button>
                 </PopoverTrigger>
@@ -303,10 +305,10 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
               </div>
               {!disabled && (
                 <Button type="button" variant="ghost" size="icon" aria-label={t("Rimuovi la scadenza")} className="h-7 w-7" onClick={() => dispatch({ type: "REMOVE_SCADENZA", index: i })}>
-                  <Trash2 className="h-2.5 w-2.5 text-destructive" />
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
                 </Button>
               )}
-              <div className="flex w-full items-center gap-2 pb-1">
+              <div className="flex w-full items-center gap-2 pb-1 md:w-auto md:min-w-[14rem] md:flex-1 md:pb-0">
                 <select className="h-8 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs"
                   aria-label={t("Metodo di pagamento") + " · " + (i + 1)}
                   disabled={disabled} value={sc.metodo_pagamento || metodoEffettivo}
@@ -328,11 +330,11 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
             </div>
           ))}
           {mismatch && (
-            <div className="flex items-center gap-1 text-[9px] text-amber-600 bg-amber-50 dark:bg-amber-950/20 rounded px-1.5 py-1">
-              <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
+            <div className="flex items-center gap-1 text-xs text-orange-700 bg-orange-50 dark:text-orange-300 dark:bg-orange-500/10 rounded px-1.5 py-1">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>{rataZero ? t("Rata a zero. Verifica gli importi.") : t("Somma ≠ totale")}</span>
               {!disabled && nettoCents >= scadenze.length && (
-                <button type="button" className="ml-auto underline text-[9px]" onClick={distribuisciAutomaticamente}>{t("Ripartisci in parti uguali")}</button>
+                <button type="button" className="ml-auto underline text-xs" onClick={distribuisciAutomaticamente}>{t("Ripartisci in parti uguali")}</button>
               )}
             </div>
           )}
@@ -341,7 +343,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
 
       {!disabled && (
         <Button type="button" variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={addScadenza}>
-          <Plus className="h-2.5 w-2.5 mr-0.5" />
+          <Plus className="h-3.5 w-3.5 mr-0.5" />
           {t("Scadenza")}
         </Button>
       )}
@@ -368,23 +370,23 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       {isBonifico && (
         <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen}>
           <CollapsibleTrigger asChild>
-            <button className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground w-full justify-center transition-colors">
-              <ChevronDown className={`h-2.5 w-2.5 transition-transform ${detailsOpen ? "rotate-180" : ""}`} />
+            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${detailsOpen ? "rotate-180" : ""}`} />
               {t("Dettagli bancari")}
             </button>
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-1.5 pt-1">
             {azienda?.iban_principale && !disabled && (
-              <Button variant="ghost" size="sm" className="h-5 text-[9px] w-full" onClick={autoFillBanca}>
+              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={autoFillBanca}>
                 {t("Auto-compila da azienda")}
               </Button>
             )}
             {conti.length > 1 && (
               <div>
-                <Label className="text-[10px] text-muted-foreground" htmlFor="conto-fattura">{t("Conto su cui incassare")}</Label>
+                <Label className="text-[11px] text-muted-foreground" htmlFor="conto-fattura">{t("Conto su cui incassare")}</Label>
                 <select
                   id="conto-fattura"
-                  className="h-6 w-full rounded-md border bg-background px-2 text-[10px]"
+                  className="h-8 w-full rounded-md border bg-background px-2 text-xs"
                   value={contoScelto?.iban ?? ""}
                   onChange={(e) => scegliConto(e.target.value)}
                   disabled={disabled}
@@ -399,32 +401,32 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
               </div>
             )}
             <div>
-              <Label className="text-[10px] text-muted-foreground">IBAN</Label>
+              <Label className="text-[11px] text-muted-foreground">IBAN</Label>
               <Input
                 value={ibanValue}
                 onChange={(e) => setField("iban_pagamento", pulisciIban(e.target.value))}
-                className={cn("h-6 text-[10px] font-mono", !ibanValid && "border-destructive")}
+                className={cn("h-8 text-xs font-mono", !ibanValid && "border-destructive")}
                 placeholder={t("IT60X0542811101...")}
                 disabled={disabled}
               />
-              {!ibanValid && <p className="mt-0.5 text-[9px] text-destructive">{t("IBAN non valido: 27 caratteri, IT + 2 cifre + lettera + 22 tra cifre e lettere.")}</p>}
+              {!ibanValid && <p className="mt-0.5 text-[11px] text-destructive">{t("IBAN non valido: 27 caratteri, IT + 2 cifre + lettera + 22 tra cifre e lettere.")}</p>}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <div>
-                <Label className="text-[10px] text-muted-foreground">BIC</Label>
+                <Label className="text-[11px] text-muted-foreground">BIC</Label>
                 <Input
                   value={state.bic_pagamento ?? ""}
                   onChange={(e) => setField("bic_pagamento", e.target.value.toUpperCase())}
-                  className="h-6 text-[10px] font-mono"
+                  className="h-8 text-xs font-mono"
                   disabled={disabled}
                 />
               </div>
               <div>
-                <Label className="text-[10px] text-muted-foreground">{t("Banca")}</Label>
+                <Label className="text-[11px] text-muted-foreground">{t("Banca")}</Label>
                 <Input
                   value={state.nome_banca ?? ""}
                   onChange={(e) => setField("nome_banca", e.target.value)}
-                  className="h-6 text-[10px]"
+                  className="h-8 text-xs"
                   disabled={disabled}
                 />
               </div>

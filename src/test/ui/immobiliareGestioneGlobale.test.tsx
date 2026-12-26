@@ -156,7 +156,7 @@ describe("Gestione dell'intera operazione", () => {
     );
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Ordini" }), { button: 0, ctrlKey: false });
     await waitFor(() => expect(screen.getByText("Ordini e DDT di operazione-globale")).toBeVisible());
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /^DDT$/ }), { button: 0, ctrlKey: false });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Bolle \/ DDT$/ }), { button: 0, ctrlKey: false });
     await waitFor(() => expect(screen.getByText("Bolle ricevute di operazione-globale")).toBeVisible());
   });
   it.each([
@@ -199,7 +199,7 @@ describe("Navigazione del cantiere", () => {
     );
     expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual([
       "Da seguire", "Rapportini", "Lavorazioni", "Cronoprogramma", "Materiali", "Offerte",
-      "Ordini", "DDT", "Costi", "Squadre",
+      "Ordini", "Bolle / DDT", "Costi", "Squadre",
     ]);
     expect(screen.getByRole("tab", { name: "Costi" })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(screen.getByText("Pagamenti di operazione-globale")).toBeVisible());

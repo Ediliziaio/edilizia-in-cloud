@@ -156,11 +156,7 @@ export function VisteLavoro({
   const elenco = (quali: GruppoProgetto[]) => <ProgettiElenco gruppi={quali} riga={riga} aggiungi={id => createFor(id)} apriUfficio={setOffice} colonne={colonne} chiuseRipiegate={filtro === "tutte" && !needle}
     prima={spunta} scelta={row => scelte.has(row.id)}
     testata={{ ordine, ordina: setOrdine, fine: !telefono && <SceltaColonne colonne={pannello} compatto />, prima: spunta && <span aria-hidden className="riga-attivita-prima flex shrink-0 items-center"><span className="w-4" /></span> }} />;
-  return <div className="min-w-0 space-y-3">
-    <h2 className="sr-only">{team ? t("Attività del team") : t("Mie e delle mie aree")}</h2>
-    <NuovaAttivita crea={() => createFor(project)} spento={!puoCreare} azioni={nuovoProgetto ? <NewProject companyId={companyId}
-      onCreated={id => { setWho(""); setSearch(""); setFiltro("tutte"); setProject("internal:" + id); }} /> : undefined} />
-    <BarraAttivita ricerca={<RicercaAttivita intera valore={search} cambia={setSearch} />}>
+  const tendine = <>
       {projects.length > 1 && <select aria-label={t("Progetto")} className={scelta(!!project)} value={project} onChange={e => setProject(e.target.value)}>
         <option value="">{t(telefono ? "Progetti" : "Tutti i progetti")}</option>
         {projects.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -169,8 +165,19 @@ export function VisteLavoro({
         <option value="">{t(telefono ? "Persone" : "Tutte le persone")}</option>
         {people.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select>}
+  </>;
+  // Da telefono un filtro da solo non si prende una riga: sta davanti alle pillole.
+  const accantoAllePillole = telefono && (projects.length > 1) !== (people.length > 1);
+  return <div className="min-w-0 space-y-3">
+    <h2 className="sr-only">{team ? t("Attività del team") : t("Mie e delle mie aree")}</h2>
+    <NuovaAttivita crea={() => createFor(project)} spento={!puoCreare} azioni={nuovoProgetto ? <NewProject companyId={companyId}
+      onCreated={id => { setWho(""); setSearch(""); setFiltro("tutte"); setProject("internal:" + id); }} /> : undefined} />
+    <BarraAttivita filtriSotto ricerca={<RicercaAttivita valore={search} cambia={setSearch} />}>
+      {!accantoAllePillole && tendine}
     </BarraAttivita>
-    <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />
+    {accantoAllePillole ? <div className="flex min-w-0 items-center gap-2"><div className="flex w-28 shrink-0">{tendine}</div><div className="min-w-0 flex-1">
+      <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />
+    </div></div> : <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />}
     <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", (attesa || guasto || (!filtrato && !suspendedScope)) && "sr-only !mt-0")}>
       <span>{t(visible.length === 1 ? "{n} risultato su {totale}" : "{n} risultati su {totale}", { n: visible.length, totale: rows.length })}</span>
       {filtrato && <button type="button" className="font-medium text-primary hover:underline" onClick={() => { setSearch(""); setProject(""); setWho(""); }}>{t("Togli i filtri")}</button>}

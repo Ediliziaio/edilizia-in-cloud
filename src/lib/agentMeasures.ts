@@ -105,7 +105,7 @@ export function humanTaskLabel(taskKind: string): string {
     bot_operativo_operaio: "Bot operaio",
     assistenza_clienti: "Assistenza clienti",
     lead_qualificazione: "Qualifica lead",
-    vision_ddt: "Analisi DDT",
+    vision_ddt: "Analisi bolle",
     vision_cantiere: "Foto cantiere",
     parse_rapportino: "Rapportini",
     computo_metrico: "Computo metrico",

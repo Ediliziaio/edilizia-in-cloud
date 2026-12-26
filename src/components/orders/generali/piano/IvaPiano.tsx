@@ -13,14 +13,15 @@ import { ALIQUOTE_IVA, aliquotaProposta } from "@/lib/orders/generali/pianoIva";
 import type { RigaConfronto } from "@/lib/orders/generali/pianoConti";
 import { cn } from "@/lib/utils";
 import { euro } from "./formato";
+import "./piano-lettura.css";
 
 export const NESSUNA_ALIQUOTA = "__nessuna";
 
 /** «Senza IVA / Con IVA»: due pulsanti, uno premuto. */
-export function InterruttoreIva({ conIva, onCambia, className }: { conIva: boolean; onCambia: (v: boolean) => void; className?: string }) {
+export function InterruttoreIva({ conIva, onCambia, className, etichetta }: { conIva: boolean; onCambia: (v: boolean) => void; className?: string; etichetta?: string }) {
   const tr = useT();
   return (
-    <div className={cn("generale-iva-interruttore", className)} role="group" aria-label={tr("Importi del piano: senza o con IVA")}>
+    <div className={cn("generale-iva-interruttore", className)} role="group" aria-label={etichetta ?? tr("Importi del piano: senza o con IVA")}>
       <button type="button" aria-pressed={conIva} onClick={() => onCambia(true)}>{tr("Con IVA")}</button>
       <button type="button" aria-pressed={!conIva} onClick={() => onCambia(false)}>{tr("Senza IVA")}</button>
     </div>

@@ -8,6 +8,7 @@
  * sconto, fase e fornitore. Le commesse cancellate non contano.
  * Calcoli in `@/lib/controlloGestione/prodottiMargine`.
  */
+import { Dato, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import type { Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { useMemo, useState, type ReactNode } from "react";
@@ -17,10 +18,9 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { formatCurrency } from "@/lib/formatters";
 import { percIt } from "@/lib/controlloGestione/formatoCG";
 import {
@@ -165,11 +165,17 @@ export function TabProdotti({ anno }: Props) {
   const colonna = DIMENSIONI.find((d) => d.value === dim)!.colonna;
   const baselinePerc = totali.righe > 0 ? Math.round((totali.con_baseline / totali.righe) * 100) : 0;
   const scostTot = totali.scostamento;
-  const overColor = scostTot > 0.005 ? "text-amber-700" : "text-muted-foreground";
-  const margTotColor = totali.margine >= 0 ? "" : "text-amber-700";
+  const overColor = scostTot > 0.005 ? "text-orange-700" : "text-muted-foreground";
+  const margTotColor = totali.margine >= 0 ? "" : "text-red-700 dark:text-red-400";
 
   return (
     <div className="space-y-4">
+      <Risposta
+        tono={totali.ricavo <= 0 ? "manca" : totali.margine < 0 ? "male" : "bene"}
+        frase={totali.ricavo <= 0 ? t("Non si può dire: sugli articoli manca il prezzo di vendita.")
+          : totali.margine < 0 ? t("Niente: i materiali costano {importo} più di quanto li vendi.", { importo: formatCurrency(-totali.margine) })
+          : t("Sui materiali ti restano {importo}.", { importo: formatCurrency(totali.margine) })}
+        perche={totali.ricavo > 0 && totali.margine < 0 ? t("Se ti sembra troppo, controlla i costi unitari degli articoli.") : undefined} />
       <p className="text-xs text-muted-foreground">{t("Articoli delle commesse aperte nel {anno} ({righe} righe; commesse cancellate escluse).", { anno: String(anno ?? ""), righe: String(totali.righe ?? "") })}</p>
       {/* Switch vista: Marginalità (dove guadagno/perdo) vs Controllo costi */}
       <ToggleGroup
@@ -185,7 +191,7 @@ export function TabProdotti({ anno }: Props) {
 
       {vista === "marginalita" && (
         <>
-          <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
+          <StrisciaNumeri>
             <KPI label={t("Venduto (dai preventivi)")} value={formatCurrency(totali.ricavo)} sub={t("Prezzo di vendita delle righe, sconti tolti")} />
             <KPI label={t("Costo materiali")} value={formatCurrency(totali.costo_con_ricavo)} sub={t("Delle stesse righe")} />
             <KPI
@@ -199,7 +205,7 @@ export function TabProdotti({ anno }: Props) {
               value={peggiore ? peggiore.label : "—"}
               title={peggiore?.label}
               valueClass="truncate"
-              sub={peggiore?.margine_perc != null ? `${percIt(peggiore.margine_perc)} di margine` : undefined}
+              sub={peggiore?.margine_perc != null ? t("{valore} di margine", { valore: percIt(peggiore.margine_perc) }) : undefined}
               alert={!!peggiore && (peggiore.margine_perc ?? 0) < 15}
             />
           </StrisciaNumeri>
@@ -213,7 +219,7 @@ export function TabProdotti({ anno }: Props) {
       )}
 
       {vista === "costi" && (
-        <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
+        <StrisciaNumeri>
           <KPI label={t("Costo reale")} value={formatCurrency(totali.costo_reale)} sub={t("Tutte le righe")} />
           <KPI label={t("Costo di listino")} value={formatCurrency(totali.costo_standard)} sub={t("Sulle {n} righe che lo hanno", { n: totali.con_baseline })} />
           <KPI
@@ -262,45 +268,6 @@ export function TabProdotti({ anno }: Props) {
                   colonne: [colonna, "N. righe", "Righe con listino", "Costo listino (€)", "Costo reale (€)", "Differenza (€)", "Differenza %"],
                   righe: aggregati.map((a) => [a.label, a.n_righe, a.con_baseline, a.costo_standard, a.costo_reale, a.scostamento, a.scostamento_perc ?? null]),
                 }]} />
-          <ExportButton
-            onExport={async () => {
-              const isMarg = vista === "marginalita";
-              await exportXlsx({
-                filename: `prodotti_${isMarg ? "margine" : "costi"}_${dim}_${anno}.xlsx`,
-                brand: {
-                  title: isMarg ? "Margine sui materiali" : "Costo di listino e costo reale",
-                  subtitle: `Esercizio ${anno} · ${colonna}`,
-                },
-                sheets: [{
-                  name: `${isMarg ? "Margine" : "Costi"} ${anno}`,
-                  columns: isMarg
-                    ? [
-                        { header: colonna, key: "label", width: 32 },
-                        { header: "N. righe", key: "n_righe", width: 10, type: "number" },
-                        { header: "Venduto", key: "ricavo", width: 14, type: "number" },
-                        { header: "Costo materiali", key: "costo_con_ricavo", width: 14, type: "number" },
-                        { header: "Margine €", key: "margine", width: 14, type: "number" },
-                        { header: "Margine %", key: "marg_perc", width: 12 },
-                        { header: "Costi senza prezzo di vendita", key: "costo_senza_ricavo", width: 18, type: "number" },
-                      ]
-                    : [
-                        { header: colonna, key: "label", width: 32 },
-                        { header: "N. righe", key: "n_righe", width: 10, type: "number" },
-                        { header: "Righe con listino", key: "con_baseline", width: 12, type: "number" },
-                        { header: "Costo listino", key: "costo_standard", width: 14, type: "number" },
-                        { header: "Costo reale", key: "costo_reale", width: 14, type: "number" },
-                        { header: "Differenza €", key: "scostamento", width: 14, type: "number" },
-                        { header: "Differenza %", key: "scost_perc", width: 12 },
-                      ],
-                  rows: aggregati.map((a) => ({
-                    ...a,
-                    marg_perc: percIt(a.margine_perc),
-                    scost_perc: a.scostamento_perc != null ? `${a.scostamento_perc > 0 ? "+" : ""}${percIt(a.scostamento_perc)}` : "—",
-                  })),
-                }],
-              });
-            }}
-          />
         </div>
       </div>
 
@@ -334,7 +301,7 @@ export function TabProdotti({ anno }: Props) {
                 const under = a.scostamento < -0.005;
                 // Una sola soglia, la stessa del riquadro in alto: sotto il 15% si nota.
                 const mp = a.margine_perc;
-                const margColor = mp == null ? "text-muted-foreground" : mp < 15 ? "font-semibold text-amber-700" : "";
+                const margColor = mp == null ? "text-muted-foreground" : mp < 15 ? "font-semibold text-orange-700" : "";
                 return (
                   <tr key={a.key} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="px-3 py-2">
@@ -345,7 +312,7 @@ export function TabProdotti({ anno }: Props) {
                         </div>
                       )}
                       {vista === "marginalita" && a.righe_senza_ricavo > 0 && (
-                        <div className="text-[10px] font-medium text-amber-700">
+                        <div className="text-[10px] font-medium text-orange-700">
                           {(a.righe_senza_ricavo === 1 ? t("{importo} di costi senza prezzo di vendita ({n} riga)", { importo: formatCurrency(a.costo_senza_ricavo), n: a.righe_senza_ricavo }) : t("{importo} di costi senza prezzo di vendita ({n} righe)", { importo: formatCurrency(a.costo_senza_ricavo), n: a.righe_senza_ricavo }))}
                         </div>
                       )}
@@ -362,7 +329,7 @@ export function TabProdotti({ anno }: Props) {
                               {mp != null && <span className={cn("ml-1 text-[11px]", margColor)}>({percIt(mp, 0)})</span>}
                             </>
                           ) : (
-                            <span className="text-xs font-medium text-amber-700">{t("Costo senza preventivo")}</span>
+                            <span className="text-xs font-medium text-orange-700">{t("Costo senza preventivo")}</span>
                           )}
                         </td>
                       </>
@@ -374,7 +341,7 @@ export function TabProdotti({ anno }: Props) {
                           {a.scostamento_perc == null ? (
                             <span className="text-muted-foreground">—</span>
                           ) : (
-                            <span className={cn("font-medium", over ? "text-amber-700" : under ? "" : "text-muted-foreground")}>
+                            <span className={cn("font-medium", over ? "text-orange-700" : under ? "" : "text-muted-foreground")}>
                               {over ? "▲" : under ? "▼" : ""} {a.scostamento > 0 ? "+" : ""}{formatCurrency(a.scostamento)}
                               <span className="ml-1 text-[11px]">({a.scostamento_perc > 0 ? "+" : ""}{percIt(a.scostamento_perc, 0)})</span>
                             </span>
@@ -402,15 +369,7 @@ function KPI({ label, value, sub, valueClass, title, alert = false, icon }: {
   alert?: boolean;
   icon?: ReactNode;
 }) {
-  return (
-    <div className="px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 flex items-center gap-1 break-words text-lg font-semibold leading-tight tabular-nums", valueClass)} title={title}>
-        {icon}{value}
-      </p>
-      {sub && <p className={cn("mt-0.5 text-[11px]", alert ? "font-medium text-amber-700" : "text-muted-foreground")}>{sub}</p>}
-    </div>
-  );
+  return <Dato nome={label} valore={<>{icon}{value}</>} nota={sub} spiega={title} tono={tonoDaClasse(valueClass) ?? (alert ? "fare" : undefined)} />;
 }
 
 export default TabProdotti;

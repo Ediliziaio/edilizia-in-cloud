@@ -75,7 +75,7 @@ function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, cont
   const divisibile = gestisci && !u.divisaIl && u.stato === "libera" && !u.affitto && u.movimenti.length === 0;
   const conMargine = permessi.margini && (conti.perUnita.get(u.orderId)?.margine ?? null) !== null;
   const vendita = <>
-    {garanzia && <p className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+    {garanzia && <p className="mb-4 flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-xs text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
       <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       {t("Immobile da costruire con somme versate prima del rogito: serve la fideiussione (D.Lgs. 122/2005), e al rogito la polizza decennale.")}
     </p>}

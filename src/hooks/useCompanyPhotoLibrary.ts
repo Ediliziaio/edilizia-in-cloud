@@ -17,6 +17,7 @@
  *  2. DELETE row in tabella
  *  3. Invalidate cache
  */
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSelector } from "@/contexts/AuthContext";
@@ -99,24 +100,26 @@ export function useUploadCompanyPhoto() {
     mutationFn: async (input: UploadCompanyPhotoInput) => {
       if (!companyId) throw new Error("Azienda non disponibile");
 
+      // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+      const { file } = await riduciFoto(input.file);
       // Pre-validation client-side: feedback immediato senza chiamare DB.
-      if (!ALLOWED_MIMES.has(input.file.type)) {
+      if (!ALLOWED_MIMES.has(file.type)) {
         throw new Error("Formato non supportato. Usa PNG, JPG o WEBP.");
       }
-      if (input.file.size > MAX_FILE_BYTES) {
+      if (file.size > MAX_FILE_BYTES) {
         throw new Error("File troppo grande (max 3 MB).");
       }
       const nome = input.nome.trim();
       if (!nome) throw new Error("Nome foto obbligatorio.");
 
       // Genera path univoco {company_id}/{uuid}.{ext}
-      const ext = input.file.name.split(".").pop()?.toLowerCase() || "png";
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
       const storagePath = `${companyId}/${crypto.randomUUID()}.${ext}`;
 
       // Upload nel bucket
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .upload(storagePath, input.file, {
+        .upload(storagePath, file, {
           cacheControl: "31536000",
           upsert: false,
         });

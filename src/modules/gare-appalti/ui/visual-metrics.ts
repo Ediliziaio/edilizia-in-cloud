@@ -1,7 +1,7 @@
 import { requirementOpen, requestComplete, activeTenderDocuments } from '../tender-ux';
 import type { DocumentRequest, GareDocument, Requirement } from '../types';
 
-export const chartColors = { blue: '#314e86', teal: '#287b68', sky: '#3a99cf', amber: '#c78315', rose: '#c83b58', gray: '#9aa9bb' };
+export const chartColors = { blue: '#314e86', teal: '#287b68', sky: '#3a99cf', amber: '#ea7317', rose: '#c83b58', gray: '#9aa9bb' };
 
 // Categories are mutually exclusive and preserve the existing definition of an open check.
 export function requirementBreakdown(requirements: Requirement[]) {

@@ -90,6 +90,8 @@ vi.mock("@/lib/orders/creaOdaDocumentoAtomica", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/orders/creaOdaDocumentoAtomica")>(),
   improntaFileOda: () => Promise.resolve("a".repeat(64)),
 }));
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+Element.prototype.scrollIntoView ??= () => {};
 import { NuovoOdaCommessaDialog } from "@/components/orders/NuovoOdaCommessaDialog";
 
 const items = [
@@ -125,9 +127,9 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
 
   it("scelti come e a chi, spunta gli articoli di quel fornitore e crea la bozza con righe libere", async () => {
     const onOpenChange = disegna();
-    fireEvent.click(screen.getByRole("button", { name: /A voce/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Già ordinato a voce/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Fornitore" }));
-    fireEvent.click(screen.getByRole("option", { name: "Edil Forniture" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Edil Forniture/ }));
 
     expect(screen.getByRole("checkbox", { name: "Ordina Mattoni forati" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Ordina Pittura lavabile" })).not.toBeChecked();
@@ -169,7 +171,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
 
   it("«Su documento»: carica l'ordine firmato, lo legge, precompila e lo allega alla bozza", async () => {
     const onOpenChange = disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     const file = new File(["%PDF-1.4"], "ordine firmato.pdf", { type: "application/pdf" });
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [file] } });
 
@@ -209,7 +211,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
 
   it("dice se le righe tornano col totale del documento, mentre si correggono", async () => {
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [new File(["%PDF"], "o.pdf", { type: "application/pdf" })] } });
     // 180 × 0,75 + 45 = 180: torna.
     await waitFor(() => expect(screen.getByText(/L'imponibile torna con il documento/)).toBeInTheDocument());
@@ -224,7 +226,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
   it("un fornitore che non è in rubrica si aggiunge dal documento e si sceglie da solo", async () => {
     state.fornitoreLetto = { nome: "Ferramenta Nuova S.r.l.", partita_iva: "IT05555555555", codice_fiscale: null };
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [new File(["%PDF"], "o.pdf", { type: "application/pdf" })] } });
     await waitFor(() => expect(screen.getByText(/Fornitore sul documento: Ferramenta Nuova/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Aggiungi ai fornitori/ }));
@@ -236,7 +238,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
   it("risposta fornitore persa e recupero temporaneamente indisponibile: retry riusa senza un altro INSERT", async () => {
     state.fornitoreLetto = { nome: "Ferramenta Nuova S.r.l.", partita_iva: "IT05555555555", codice_fiscale: null };
     state.perditaRispostaFornitore = true; state.lettureFornitoriFallite = [2];
-    disegna(); fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    disegna(); fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [new File(["%PDF"], "o.pdf", { type: "application/pdf" })] } });
     const aggiungi = await screen.findByRole("button", { name: /Aggiungi ai fornitori/ });
     fireEvent.click(aggiungi);
@@ -254,7 +256,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
   ])("omonimi o PIVA in conflitto non creano un'altra anagrafica: %j", async (...args) => {
     state.fornitoreLetto = { nome: "Ferramenta Nuova S.r.l.", partita_iva: "IT05555555555", codice_fiscale: null };
     state.fornitoriFreschi = args as typeof state.fornitoriFreschi;
-    disegna(); fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    disegna(); fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [new File(["%PDF"], "o.pdf", { type: "application/pdf" })] } });
     fireEvent.click(await screen.findByRole("button", { name: /Aggiungi ai fornitori/ }));
     await waitFor(() => expect(state.lettureFornitori).toBe(1));
@@ -263,7 +265,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
   it("lettura fresca fallita impedisce la creazione senza supporre rubrica vuota", async () => {
     state.fornitoreLetto = { nome: "Ferramenta Nuova S.r.l.", partita_iva: "IT05555555555", codice_fiscale: null };
     state.lettureFornitoriFallite = [1];
-    disegna(); fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    disegna(); fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"), { target: { files: [new File(["%PDF"], "o.pdf", { type: "application/pdf" })] } });
     fireEvent.click(await screen.findByRole("button", { name: /Aggiungi ai fornitori/ }));
     await waitFor(() => expect(state.lettureFornitori).toBe(1));
@@ -272,9 +274,9 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
   it("esito di rete incerto conserva e recupera lo stesso request senza creare un altro ordine", async () => {
     state.erroreRpc = { message: "Failed to fetch" };
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: /A voce/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Già ordinato a voce/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Fornitore" }));
-    fireEvent.click(screen.getByRole("option", { name: "Edil Forniture" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Edil Forniture/ }));
     fireEvent.click(screen.getByRole("button", { name: "Crea la bozza" }));
     await waitFor(() => expect(screen.getByRole("button", {name: "Recupera esito"})).toBeEnabled());
     expect(screen.getByRole("button", {name:"Crea la bozza"})).toBeDisabled();
@@ -289,9 +291,9 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
 
   it("due clic ravvicinati producono una sola richiesta atomica", async () => {
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: /A voce/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Già ordinato a voce/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Fornitore" }));
-    fireEvent.click(screen.getByRole("option", { name: "Edil Forniture" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Edil Forniture/ }));
     const button = screen.getByRole("button", {name: "Crea la bozza"});
     fireEvent.click(button); fireEvent.click(button);
     await waitFor(() => expect(state.richieste).toHaveLength(1));
@@ -308,7 +310,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
 
   it("acquisto generico importa documento tramite staging personale e richiesta senza commessa", async () => {
     const closed=vi.fn();disegna(closed,null);
-    fireEvent.click(screen.getByRole("button", {name:/Su documento/}));
+    fireEvent.click(screen.getByRole("button", {name:/Ho già il documento d'ordine/}));
     const file=new File(['%PDF'],'generico.pdf',{type:'application/pdf'});
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"),{target:{files:[file]}});
     await waitFor(()=>expect(screen.getByText(/Letto: 2 righe/)).toBeInTheDocument());
@@ -324,7 +326,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
 
   it("applica una correzione testuale del fornitore solo su richiesta, lasciando intatte quantità e prezzi", async () => {
     state.regoleCorrezioni=[{id:'m1',company_id:'co',supplier_id:'s1',campo:'unita_misura',originale:'pz',corretto:'pezzi',chiave:'unita_misura:pz'}];
-    disegna();fireEvent.click(screen.getByRole("button",{name:/Su documento/}));
+    disegna();fireEvent.click(screen.getByRole("button",{name:/Ho già il documento d'ordine/}));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"),{target:{files:[new File(['%PDF'],'o.pdf',{type:'application/pdf'})]}});
     await waitFor(()=>expect(screen.getByText(/Letto: 2 righe/)).toBeInTheDocument());
     expect(screen.getByRole('textbox',{name:'Unità di Mattoni forati'})).toHaveValue('pz');
@@ -336,7 +338,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
     expect(state.memorieSalvate).toHaveLength(0);expect(state.richieste).toHaveLength(0);
   });
   it("ricorda una correzione ODA confermata nello stesso registro DDT senza salvare valori economici", async () => {
-    disegna();fireEvent.click(screen.getByRole("button",{name:/Su documento/}));
+    disegna();fireEvent.click(screen.getByRole("button",{name:/Ho già il documento d'ordine/}));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"),{target:{files:[new File(['%PDF'],'o.pdf',{type:'application/pdf'})]}});
     await waitFor(()=>expect(screen.getByText(/Letto: 2 righe/)).toBeInTheDocument());
     fireEvent.change(screen.getByRole('textbox',{name:'Unità di Mattoni forati'}),{target:{value:'sacchi'}});
@@ -349,7 +351,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
   });
 
   it("CSV con sconto percentuale e fisso mantiene gli importi esatti e richiede nuova conferma dopo la modifica", async () => {
-    disegna();fireEvent.click(screen.getByRole("button",{name:/Su documento/}));
+    disegna();fireEvent.click(screen.getByRole("button",{name:/Ho già il documento d'ordine/}));
     const source='Descrizione;Quantità;Prezzo;IVA;Sconto %;Sconto €;Fornitore;Partita IVA;Codice\nVite;3;1,01;22;10;0,01;Edil Forniture;01234567890;V1';
     const file=new File([source],'ordine.csv',{type:'text/csv'});
     Object.defineProperty(file,'arrayBuffer',{value:async()=>new TextEncoder().encode(source).buffer});
@@ -385,7 +387,7 @@ it("l'originale resta accanto ai campi dopo un errore di lettura; resize e chius
   try {
     state.erroreLetturaDocumento=true;
     const chiudi=disegna();
-    fireEvent.click(screen.getByRole("button",{name:/Su documento/}));
+    fireEvent.click(screen.getByRole("button",{name:/Ho già il documento d'ordine/}));
     fireEvent.change(screen.getByLabelText("File del documento d'ordine"),{target:{files:[new File([new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])],"originale.png",{type:"image/png"})]}});
     await screen.findByText(/Lettura temporaneamente non disponibile/);
     const frame=await screen.findByAltText("Anteprima del documento originale");
@@ -406,12 +408,12 @@ it("l'originale resta accanto ai campi dopo un errore di lettura; resize e chius
 describe("I numeri della riga scritti a mano", () => {
   const aVoce = async () => {
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: /A voce/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Già ordinato a voce/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Fornitore" }));
-    fireEvent.click(screen.getByRole("option", { name: "Edil Forniture" }));
+    fireEvent.click(screen.getByRole("option", { name: /^Edil Forniture/ }));
   };
   const conGliSconti = async () => {
-    disegna(); fireEvent.click(screen.getByRole("button", { name: /Su documento/ }));
+    disegna(); fireEvent.click(screen.getByRole("button", { name: /Ho già il documento d'ordine/ }));
     const source = "Descrizione;Quantità;Prezzo;IVA;Sconto %;Sconto €;Fornitore;Partita IVA;Codice\nVite;300;1,01;22;10;0,01;Edil Forniture;01234567890;V1";
     const file = new File([source], "ordine.csv", { type: "text/csv" });
     Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode(source).buffer });

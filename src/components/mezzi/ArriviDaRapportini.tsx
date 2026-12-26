@@ -40,7 +40,7 @@ function ArrivoRiga({ arrivo, readOnly, onCompleta, onCollega, occupato }: {
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Button>}
     </div>
-    {arrivo.datiDiscordanti && <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t("I rapportini indicano dati diversi. Verifica il tragitto prima di completarlo.")}</p>}
+    {arrivo.datiDiscordanti && <p className="rounded-md bg-orange-50 px-2.5 py-1.5 text-xs text-orange-900 dark:bg-orange-950/40 dark:text-orange-200">{t("I rapportini indicano dati diversi. Verifica il tragitto prima di completarlo.")}</p>}
     {arrivo.richiedeCollegamento && !arrivo.viaggiCompatibili.length && <p className="text-xs text-muted-foreground">{t("Per completare questo arrivo, registra un viaggio nella stessa data e collegalo qui.")}</p>}
     {collega && !arrivo.viaggioId && <div className="space-y-2 rounded-lg bg-muted/50 p-2.5 text-xs">
       <p>{t("Ci sono viaggi dello stesso mezzo in questa data. Collega quello che corrisponde all’arrivo.")}</p>
@@ -69,12 +69,12 @@ export function ArriviDaRapportini({ companyId, orderId, dal, al, readOnly, onCo
   return <section className="rounded-xl border bg-background" aria-label={t("Arrivi dai rapportini")}>
     <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b bg-muted/30 px-3 py-2.5">
       <h4 className="flex items-center gap-2 text-sm font-semibold"><CarFront className="size-4 text-primary" aria-hidden="true" />{t("Arrivi dai rapportini")}</h4>
-      {query.isSuccess && daCompletare.length > 0 && <Badge variant="outline" className="rounded-md border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      {query.isSuccess && daCompletare.length > 0 && <Badge variant="outline" className="rounded-md border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
         {daCompletare.length} {t("da completare")}{(offset > 0 || query.data?.has_more) && ` ${t("in questa pagina")}`}
       </Badge>}
     </header>
     {query.isPending && <p role="status" className="p-3 text-sm text-muted-foreground">{t("Carico gli arrivi…")}</p>}
-    {query.isError && <p role="alert" className="p-3 text-sm text-amber-900 dark:text-amber-200">{query.error.message}
+    {query.isError && <p role="alert" className="p-3 text-sm text-orange-900 dark:text-orange-200">{query.error.message}
       {query.error.cause !== "PGRST202" && <> <button type="button" className="underline" onClick={() => void query.refetch()}>{t("Riprova")}</button></>}
     </p>}
     {collega.isError && <p role="alert" className="p-3 text-sm text-destructive">{collega.error.message}</p>}

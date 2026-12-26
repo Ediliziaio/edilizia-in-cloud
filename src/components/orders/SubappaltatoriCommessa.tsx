@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { useQuadroPagamenti } from "./QuadroPagamentiCommessa";
-import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, sommaColonna, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { contoDiUscita } from "@/lib/orders/contoCostoUscita";
 import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
@@ -62,6 +62,7 @@ const STATO_SAL: Record<string, { testo: string; tono: TonoStato }> = {
   contestato: { testo: "contestato", tono: "rosso" },
 };
 
+const euro = (n: number | null) => (n == null ? "—" : formatCurrency(n));
 const statoDi = (r: RigaSubappalto) => statoRigaSubappalto({ ...r, residuo: r.uscita.residuo });
 
 function useSchedaImpresa(orderId: string, companyId: string | undefined) {
@@ -129,7 +130,7 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
       cella: (r) => <Troncato testo={r.uscita.controparte ?? t("Senza nome")} className="max-w-[11rem] font-medium 2xl:max-w-[16rem]" /> },
     { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, spenta: stretto, valore: (r) => r.uscita.categoria, cella: (r) => <ChipConto conto={contoDiUscita(r.uscita)} /> },
     { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, spenta: stretto, cella: (r) => <VoceCantiereDelConto conto={contoDiUscita(r.uscita)} /> },
-    { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (r) => r.uscita.descrizione,
+    { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, spenta: stretto, valore: (r) => r.uscita.descrizione,
       cella: (r) => <Troncato testo={[r.uscita.riferimento, r.uscita.descrizione].filter(Boolean).join(" · ")} className="max-w-[12rem] text-xs text-muted-foreground 2xl:max-w-[20rem]" /> },
     { titolo: t("Avanzamento"), chiave: "avanzamento", soloComputer: true, valore: (r) => percentualeMaturato(r.uscita), cella: (r) => {
       const pct = percentualeMaturato(r.uscita);
@@ -151,11 +152,11 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
     ) : <span className="text-muted-foreground">—</span> },
     ...(puoConfrontare ? [{ titolo: t("Analisi"), chiave: "confronto", cella: (r: RigaSubappalto) => r.contrattoId ?
       <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" onClick={e=>{ e.stopPropagation(); setConfronto(r.contrattoId); }}>{t("Confronta")}</Button> : "—" }] : []),
-    { titolo: t("Contratto"), chiave: "contratto", destra: true, valore: (r) => r.uscita.contratto, cella: (r) => (r.uscita.contratto != null ? formatCurrency(r.uscita.contratto) : "—") },
-    { titolo: t("Maturato"), chiave: "maturato", destra: true, valore: (r) => r.uscita.maturato_lordo, cella: (r) => (r.uscita.maturato_lordo != null ? formatCurrency(r.uscita.maturato_lordo) : "—") },
-    { titolo: t("Ritenute"), chiave: "ritenute", destra: true, valore: (r) => r.uscita.ritenute, cella: (r) => (r.uscita.ritenute ? formatCurrency(r.uscita.ritenute) : "—") },
-    { titolo: t("Pagato"), chiave: "pagato", destra: true, valore: (r) => r.uscita.pagato, cella: (r) => formatCurrency(r.uscita.pagato) },
-    { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (r) => r.uscita.residuo, cella: (r) => <span className="font-medium">{formatCurrency(r.uscita.residuo)}</span> },
+    { titolo: t("Contratto"), chiave: "contratto", destra: true, totale: (v) => euro(sommaColonna(v, (r) => r.uscita.contratto)), valore: (r) => r.uscita.contratto, cella: (r) => (r.uscita.contratto != null ? formatCurrency(r.uscita.contratto) : "—") },
+    { titolo: t("Maturato"), chiave: "maturato", destra: true, totale: (v) => euro(sommaColonna(v, (r) => r.uscita.maturato_lordo)), valore: (r) => r.uscita.maturato_lordo, cella: (r) => (r.uscita.maturato_lordo != null ? formatCurrency(r.uscita.maturato_lordo) : "—") },
+    { titolo: t("Ritenute"), chiave: "ritenute", destra: true, spenta: stretto, totale: (v) => euro(sommaColonna(v, (r) => r.uscita.ritenute)), valore: (r) => r.uscita.ritenute, cella: (r) => (r.uscita.ritenute ? formatCurrency(r.uscita.ritenute) : "—") },
+    { titolo: t("Pagato"), chiave: "pagato", destra: true, totale: (v) => euro(sommaColonna(v, (r) => r.uscita.pagato)), valore: (r) => r.uscita.pagato, cella: (r) => formatCurrency(r.uscita.pagato) },
+    { titolo: t("Da pagare"), chiave: "residuo", destra: true, totale: (v) => euro(sommaColonna(v, (r) => r.uscita.residuo)), valore: (r) => r.uscita.residuo, cella: (r) => <span className="font-medium">{formatCurrency(r.uscita.residuo)}</span> },
     { titolo: t("Stato"), chiave: "stato", valore: (r) => statoDi(r).chiave, cella: (r) => { const s = statoDi(r); return <StatoPill tono={TONO[s.chiave]}>{testoStato(r)}</StatoPill>; } },
     { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (r) => r.subappaltatoreId ? (
       permessi.canViewSubappaltatori ? <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" onClick={() => apri(r)}>{t("SAL e pagamenti")}</Button> : null

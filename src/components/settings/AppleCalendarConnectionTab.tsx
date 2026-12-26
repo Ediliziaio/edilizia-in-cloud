@@ -282,12 +282,12 @@ export default function AppleCalendarConnectionTab() {
             </>
           )
           : !moduloAperto && (
-            <Button onClick={() => setModuloRichiesto(true)}>{daRicollegare ? t("Ricollega") : t("Collega")}</Button>
+            <Button variant="outline" onClick={() => setModuloRichiesto(true)}>{daRicollegare ? t("Ricollega") : t("Collega")}</Button>
           )}
     >
       {moduloAperto && !connectionError && (
         <form
-          className="grid gap-6 lg:grid-cols-2"
+          className="grid gap-6 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]"
           onSubmit={(e) => { e.preventDefault(); void handleConnect(); }}
         >
           <div className="text-sm">

@@ -7,6 +7,7 @@ import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
 import { canEnterBilling } from "@/lib/authorization/billingAccess";
 import { canEnterSms } from "@/lib/authorization/smsAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
+import { PiantaDalTelefono } from "@/components/planimetrie/PiantaDalTelefono";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { type ReactNode } from "react";
@@ -476,6 +477,7 @@ const ReportFatturazione = lazy(() => import("@/pages/azienda/fatturazione/Repor
 const PrimaNota = lazy(() => import("@/pages/azienda/PrimaNota"));
 const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/ContabilitaGeneralePagina"));
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
+const PersonaPage = lazy(() => import("@/pages/azienda/personale/PersonaPage"));
 const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
@@ -535,7 +537,7 @@ const Preventivi = lazy(() => import("@/pages/azienda/marketing/Preventivi"));
 
 const ComputoPreventivo = lazy(() => import("@/pages/azienda/marketing/ComputoPreventivo"));
 const QuoteAiSimulationPage = import.meta.env.DEV ? lazy(() => import("@/pages/azienda/marketing/QuoteAiSimulationPage")) : null;
-const QuoteDetail = lazy(() => import("@/pages/azienda/marketing/QuoteDetail"));
+const ApriPreventivo = lazy(() => import("./company/ApriPreventivo"));
 const QuoteMargini = lazy(() => import("@/pages/azienda/marketing/QuoteMargini"));
 // AnalisiPreventivi now rendered as tab inside Preventivi — lazy import removed
 // QuoteApprovals now rendered as tab inside Preventivi — deep-link /approvazioni redirect sotto
@@ -844,6 +846,7 @@ export default function CompanyRoutesContainer() {
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
         <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>, canEnterHrSites)} />
+        <Route path="personale/persone/:id" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><ErrorBoundary title="Errore nella pagina della persona"><PersonaPage /></ErrorBoundary></FeatureRoute>)} />
         {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
         <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
         {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}
@@ -916,7 +919,7 @@ export default function CompanyRoutesContainer() {
         <Route path="acquisti-da-fare" element={<AcquistiDaFareRedirect />} />
         <Route path="scomposizioni" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nelle scomposizioni"><ScomposizioniVoce /></ErrorBoundary>, canEnterBomLibrary)} />
         <Route path="ddt" element={<Navigate to="/azienda/ordini?tab=ddt" replace />} />
-        <Route path="ddt/:ddtId" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio DDT"><DDTRicezioneDetail /></ErrorBoundary>)} />
+        <Route path="ddt/:ddtId" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio della bolla"><DDTRicezioneDetail /></ErrorBoundary>)} />
         {/* Cantieri avanzati — gated: cantieri_avanzati (core, default su tutti i piani) */}
         <Route path="sicurezza-cantiere" element={withCompanyPermission("canViewSicurezzaCantiere", <FeatureRoute featureKey="cantieri_avanzati"><SicurezzaCantiere /></FeatureRoute>)} />
         <Route path="sicurezza-cantiere/pos/:id" element={withCompanyPermission("canViewSicurezzaCantiere", <FeatureRoute featureKey="cantieri_avanzati"><ErrorBoundary title="Errore nel POS"><PosEditor /></ErrorBoundary></FeatureRoute>)} />
@@ -994,7 +997,7 @@ export default function CompanyRoutesContainer() {
         {/* Planimetrie autonome; stessi permessi e collegamenti alle generazioni delle stanze. */}
         <Route path="planimetrie" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetrieHub /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
         <Route path="planimetrie/nuova" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPlanimetriaNuova /></RenderAiAzione></FeatureRoute>)} />
-        <Route path="planimetrie/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaScheda /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><PiantaDalTelefono><RenderPlanimetriaScheda /></PiantaDalTelefono></RenderAiAzione></FeatureRoute>)} />
         <Route path="planimetrie/:id/modifica" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPlanimetriaModifica /></RenderAiAzione></FeatureRoute>)} />
         <Route path="planimetrie/:id/stanza/:localeId" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaStanza /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
         <Route path="render/planimetrie/*" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><LegacyPlanimetrieRedirect /></RenderAiAzione></FeatureRoute>)} />
@@ -1313,7 +1316,7 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/preventivi/classico/nuovo" element={withCompanyPermission("canEditPreventivi", <NuovoPreventivoUnificato />)} />
         {ComputoPreventivo && <Route path="marketing/preventivi/computo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />}
         {QuoteAiSimulationPage && <Route path="marketing/preventivi/simulazione-ai" element={withCompanyPermission("canEditPreventivi", <QuoteAiSimulationPage />)} />}
-        <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteDetail /></FeatureRoute>)} />
+        <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><ApriPreventivo /></FeatureRoute>)} />
         <Route path="marketing/preventivi/:id/modifica" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ModificaPreventivoStorico /></FeatureRoute>)} />
         {/* Il Simulatore contratti è stato tolto il 25/11/2026 (9 simulazioni in tutto, tutte bozze, nessuna trasformata in
             preventivo): i vecchi link portano alle Opportunità. */}

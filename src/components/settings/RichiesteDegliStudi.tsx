@@ -76,7 +76,7 @@ export function RichiesteDegliStudi({ onCambio }: { onCambio?: () => void }) {
   );
 
   return (
-    <Card className="border-amber-300 dark:border-amber-800">
+    <Card className="border-orange-300 dark:border-orange-800">
       <CardHeader className="pb-2"><CardTitle className="text-base">{t("Studi che aspettano una tua decisione")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         {daConfermare.map((d) => (
@@ -104,7 +104,7 @@ export function RichiesteDegliStudi({ onCambio }: { onCambio?: () => void }) {
               <span className="text-xs text-muted-foreground">{t("Scade il {giorno}", { giorno: giorno(r.scade_il) })}</span>
             </div>
             {daConfermareAccetta === r.id && (
-              <div role="group" aria-label={t("Conferma l’accesso di {studio}", { studio: r.studio })} className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+              <div role="group" aria-label={t("Conferma l’accesso di {studio}", { studio: r.studio })} className="space-y-2 rounded-md border border-orange-300 bg-orange-50 p-2 text-orange-950 dark:bg-orange-950/30 dark:text-orange-100">
                 <p>{t("Con il livello «{livello}» {studio}:", { livello: etichetta(sceltaDi(`r-${r.id}`, "approval_required")), studio: r.studio })} {cosaVedra(sceltaDi(`r-${r.id}`, "approval_required"))}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={rispondi.isPending}

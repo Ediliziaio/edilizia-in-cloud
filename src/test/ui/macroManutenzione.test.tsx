@@ -81,11 +81,12 @@ it("il tipo si accende come gli altri ma non nasce dalla finestra delle generali
 
 it("la pagina: numeri, righe che aprono la sottocommessa e lavori fuori contratto a parte", async () => {
   vedi(<MacroManutenzione riepilogo={riepilogo()} />);
-  expect(await screen.findByText("1 in ritardo")).toBeInTheDocument();
-  expect(screen.getByText("2 manutenzioni")).toBeInTheDocument();
-  expect(screen.getByText(/360.*di canoni all'anno/)).toBeInTheDocument();
+  const numeri = await screen.findByRole("region", { name: "I numeri delle manutenzioni" });
+  expect(numeri).toHaveTextContent(/Manutenzioni\s*2/);
+  expect(numeri).toHaveTextContent(/In ritardo\s*1/);
+  expect(numeri).toHaveTextContent(/Canoni all'anno\s*360/);
   const link = screen.getAllByRole("link");
-  expect(link.map((l) => l.getAttribute("href"))).toEqual(["/azienda/ordini/s2", "/azienda/ordini/s1", "/azienda/ordini/s3"]);
+  expect(link.map((l) => l.getAttribute("href"))).toEqual(["/azienda/ordini", "/azienda/ordini/s2", "/azienda/ordini/s1", "/azienda/ordini/s3"]);
   expect(screen.getByRole("region", { name: "Lavori fuori contratto" })).toHaveTextContent("Sostituzione motore");
 });
 
@@ -99,7 +100,7 @@ it("nella macro di tutti si legge il cliente e una nuova manutenzione sceglie da
 it("chi legge soltanto non può aggiungere né togliere, e senza costi non vede soldi", async () => {
   m.permessi = { canEditOrders: false, canEditTickets: false, canViewCosts: false, solaLettura: true };
   vedi(<MacroManutenzione riepilogo={{ ...riepilogo(), figlie: riepilogo().figlie.map((f) => ({ ...f, importo: null as number | null, costo: null as number | null })), permessi: { importi: false, costi: false, margini: false } }} />);
-  await screen.findByText("1 in ritardo");
+  expect(await screen.findByRole("region", { name: "I numeri delle manutenzioni" })).toHaveTextContent(/In ritardo\s*1/);
   expect(screen.queryByRole("button", { name: /Aggiungi|Nuova manutenzione|Altre azioni/ })).toBeNull();
   expect(screen.queryByText(/€/)).toBeNull();
 });

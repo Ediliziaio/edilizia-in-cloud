@@ -16,7 +16,7 @@ export function CircuitiRadiantiElenco({ circuiti }: { circuiti: CircuitoRadiant
           <div><dt className="text-muted-foreground">{t("Serpentina")}</dt><dd>{metri().format(c.tuboAttivoM)} m</dd></div>
           <div><dt className="text-blue-700">{t("Ritorno")}</dt><dd>{metri().format(c.ritornoM)} m</dd></div>
         </dl>
-        {(c.superaObiettivo || c.attraversamenti.length > 0) && <p className="mt-1 text-amber-800">
+        {(c.superaObiettivo || c.attraversamenti.length > 0) && <p className="mt-1 text-orange-800">
           {[c.superaObiettivo && t("Supera la lunghezza obiettivo"), c.attraversamenti.length > 0 &&
             t(c.attraversamenti.length === 1 ? "{n} attraversamento da verificare" : "{n} attraversamenti da verificare", { n: c.attraversamenti.length })].filter(Boolean).join(" · ")}
         </p>}

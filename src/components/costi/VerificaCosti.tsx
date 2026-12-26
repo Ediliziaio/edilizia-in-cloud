@@ -7,6 +7,7 @@ import {
   useCEMensile,
   useCEriclassificato,
 } from "@/hooks/controlloGestione/useCEriclassificato";
+import { meseCompleto } from "@/lib/controlloGestione/serieMensile";
 import { lazy, Suspense, useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, addMonths } from "date-fns";
@@ -302,6 +303,16 @@ export default function VerificaCosti({
     month.getFullYear(),
     puoCE && ufficiale && annuale,
   );
+  // I costi vengono dal conto economico del mese, già letto: la serie annuale somma solo quelli
+  // con una voce assegnata e lasciava fuori stipendi e costi da classificare.
+  const classificatoMese =
+    puoCE && ufficiale && annuale && !completo.isError
+      ? completo.data?.find((r) => r.mese === numeroMese)
+      : undefined;
+  const copertura =
+    classificatoMese && valido && !classificato.isError
+      ? meseCompleto(classificatoMese.costi_var, risultatoMese.voci)
+      : undefined;
   const [filtroBanca, filtra] = useState("");
   const [movimento, apriMovimento] = useState<string | null>(null);
   const movimenti = (banca.data?.movimenti ?? [])
@@ -618,11 +629,7 @@ export default function VerificaCosti({
         (pagina === "margine" && annuale)) && (
         <QuadroFinanza
           sezione={pagina}
-          ce={
-            puoCE && ufficiale && annuale && !completo.isError
-              ? completo.data?.find((r) => r.mese === month.getMonth() + 1)
-              : undefined
-          }
+          ce={copertura}
           costi={costi as CostoVerifica[]}
           oggi={dati?.today ?? dayKey(new Date())}
           mese={mese}

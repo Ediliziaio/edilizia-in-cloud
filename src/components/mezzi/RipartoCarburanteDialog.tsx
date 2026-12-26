@@ -107,7 +107,7 @@ export default function RipartoCarburanteDialog({ companyId, mezzoId, numero, da
           </li>)}
         </ul> : <p className="text-sm">{t("{valore} da attribuire. Il mezzo non ha km verificati in questo periodo.", { valore: formatCurrency(riparto.daRipartire / 100) })}</p>}
         <p className="text-xs text-muted-foreground">{t("Quota = imponibile carburante × km verificati della destinazione ÷ km verificati del mezzo nel periodo.")}</p>
-        {(riparto.viaggiDaVerificare > 0 || riparto.tratteSenzaKm > 0) && <p role="status" className="text-xs text-amber-800 dark:text-amber-300">{t("Da controllare prima di imputare il costo. Viaggi in attesa di verifica: {viaggiDaVerificare}. Tratte senza km confermati: {tratteSenzaKm}.", { viaggiDaVerificare: String(riparto.viaggiDaVerificare ?? ""), tratteSenzaKm: String(riparto.tratteSenzaKm ?? "") })}</p>}
+        {(riparto.viaggiDaVerificare > 0 || riparto.tratteSenzaKm > 0) && <p role="status" className="text-xs text-orange-800 dark:text-orange-300">{t("Da controllare prima di imputare il costo. Viaggi in attesa di verifica: {viaggiDaVerificare}. Tratte senza km confermati: {tratteSenzaKm}.", { viaggiDaVerificare: String(riparto.viaggiDaVerificare ?? ""), tratteSenzaKm: String(riparto.tratteSenzaKm ?? "") })}</p>}
       </section>}
       <DialogFooter>
         <Button variant="outline" size="sm" onClick={onClose}>{t("Chiudi")}</Button>

@@ -32,6 +32,6 @@ export function erroreVerificaDDT({
       return `Riga ${i + 1}: indica una quantità maggiore di zero.`;
   }
   if (stato !== "atteso" && !haDocumento && !righe.length && qty === 0)
-    return "Aggiungi il documento, almeno una riga o una quantità ricevuta prima di registrare il DDT.";
+    return "Aggiungi il documento, almeno una riga o una quantità ricevuta prima di registrare la bolla.";
   return null;
 }

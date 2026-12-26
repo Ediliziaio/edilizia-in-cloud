@@ -109,7 +109,7 @@ export function ConfrontoDocumentoPianta({ documento, verificaIniziale, livelloI
         {quante > 1 && <Button type="button" size="sm" variant={elenco ? "secondary" : "ghost"} className="h-8 px-2 text-xs" aria-expanded={elenco} onClick={() => setElenco(!elenco)}><List className="mr-1 h-3.5 w-3.5" />{t("Vedi tutte")}</Button>}
       </div>
       {!conFoto && <p className="text-xs text-muted-foreground">{t("La foto originale non è allegata a questa versione. Confronta le quote con il documento in tuo possesso.")}</p>}
-      {altreCorrezioni.length > 0 && <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">{altreCorrezioni.map((c, i) => <li key={i}>{c.descrizione}</li>)}</ul>}
+      {altreCorrezioni.length > 0 && <ul className="space-y-1 rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-orange-950">{altreCorrezioni.map((c, i) => <li key={i}>{c.descrizione}</li>)}</ul>}
       {elenco && <div className="rounded-md border bg-white text-xs">
         {verifiche.length > 8 && <Input type="search" className="h-8 rounded-b-none border-0 border-b text-xs" aria-label={t("Cerca controllo")} placeholder={t("Cerca piano o misura…")} value={ricerca} onChange={e => setRicerca(e.target.value)} />}
         <ul aria-label={t("Tutte le verifiche")} className="max-h-64 divide-y overflow-auto">
@@ -161,14 +161,14 @@ function VoceVerifica({ verifica: v, documento, onAggiorna, onConferma, onSelezi
       onConferma(nuova, v.id);
     } catch (e) { setErrore(e instanceof Error ? e.message : t("Verifica non registrata.")); }
   };
-  return <section aria-label={v.descrizione} className={`space-y-2 rounded-lg border bg-white p-3 ${evidenziata ? "border-orange-500 ring-2 ring-orange-200" : confermata ? "border-emerald-200" : "border-amber-200"}`}>
+  return <section aria-label={v.descrizione} className={`space-y-2 rounded-lg border bg-white p-3 ${evidenziata ? "border-orange-500 ring-2 ring-orange-200" : confermata ? "border-emerald-200" : "border-orange-200"}`}>
     <p className="text-sm font-semibold leading-snug">{confermata && <Check className="mr-1 inline h-3.5 w-3.5 text-emerald-700" />}{domanda.titolo}</p>
     {domanda.dettaglio && !sigla && <p className="text-xs text-muted-foreground">{domanda.dettaglio}</p>}
     {conLegenda && superficie}
     {confermata ? <><p className="text-xs text-emerald-800">{t("Verificata")}{v.conferma?.valoreCm !== undefined ? `: ${num(v.conferma.valoreCm)} cm` : ""}{v.conferma?.nota ? ` · ${v.conferma.nota}` : ""}</p>{!solaLettura && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => onAggiorna(revocaVerifica(documento, v.id))}><RotateCcw className="mr-1 h-3 w-3" />{t("Riapri controllo")}</Button>}</> : <>
       {sigla && <><div data-risposta><RispostaSigla verifica={v} documento={documento} disabilitata={solaLettura} onRisposta={d => onConferma(d, v.id)} /></div>
         {domanda.dettaglio && <p className="text-[11px] text-muted-foreground">{domanda.dettaglio}</p>}</>}
-      {v.conferma && <p className="text-xs text-amber-800">{t("Il disegno è cambiato: verifica di nuovo questa voce.")}</p>}
+      {v.conferma && <p className="text-xs text-orange-800">{t("Il disegno è cambiato: verifica di nuovo questa voce.")}</p>}
       {(attuale !== null || !!lette.length) && <div className="flex flex-wrap items-center gap-1">
         {attuale !== null && <span className="text-[11px] text-muted-foreground">{t("Sul disegno ora: {attuale} cm", { attuale: num(attuale) })}</span>}
         {lette.map((n) => attuale === null ? <Button type="button" size="sm" key={n} aria-pressed={nota === t("Misura giusta: {n} cm", { n: num(n) })} variant={nota === t("Misura giusta: {n} cm", { n: num(n) }) ? "secondary" : "outline"} disabled={solaLettura} className="h-8 px-2 text-xs" onClick={() => setNota(t("Misura giusta: {n} cm", { n: num(n) }))}>{num(n)} cm</Button> : <Button type="button" size="sm" aria-pressed={valore === String(n).replace(".", ",")} variant={valore === String(n).replace(".", ",") ? "secondary" : "outline"} disabled={solaLettura} className="h-7 px-2 text-xs" key={n} onClick={() => setValore(String(n).replace(".", ","))}>{num(n)} cm</Button>)}

@@ -224,7 +224,7 @@ export function PianiDaDwg({ riferimento, ritaglio, occupato, onAggiunto, onRico
         </>}
         {riferimento.unita !== null && <p className="text-xs text-muted-foreground">{t("Unità dichiarata dal file · {unita}", { unita: t(UNITA_DWG[riferimento.unita]) })}</p>}
         {quoteNonValide ? <p role="alert" className="text-xs text-destructive">{t("Inserisci le quote in metri, per esempio 3,50.")}</p>
-          : discordanza || suggerita ? <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+          : discordanza || suggerita ? <div role="alert" className="rounded-md border border-orange-200 bg-orange-50 p-2 text-xs text-orange-950">
             <p>{suggerita ? t("Unità compatibile con le quote inserite · {unita}", { unita: t(UNITA_DWG[suggerita]) }) : t("Le quote indicano scale diverse. Controlla i valori in metri sulla tavola.")}</p>
             {suggerita && <Button type="button" size="sm" variant="outline" className="mt-2 h-8" onClick={() => setUnita(String(suggerita))}>{t("Usa {unita}", { unita: t(UNITA_DWG[suggerita]).toLowerCase() })}</Button>}
           </div> : quoteConfermate.length ? <p role="status" className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("Scala coerente su due quote")}</p>

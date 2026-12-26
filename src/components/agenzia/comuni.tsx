@@ -53,9 +53,9 @@ export function ConVariazione({ valore, adesso, prima, suScuro = false, neutra =
   return <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:flex-nowrap"><span>{valore}</span>{delta !== null && <PillolaVariazione pct={delta} suScuro={suScuro} neutra={neutra} piuEMeglio={piuEMeglio} titolo="Sul periodo prima" />}</span>;
 }
 
-/** Il riepilogo blu del gestionale. Lì su telefono le note sotto le cifre spariscono; qui dicono cose che non stanno altrove, e restano. */
+/** I numeri in cima: la stessa fascia del gestionale. */
 export function Fascia(props: Omit<Parameters<typeof OperationalSummary>[0], "compatto">) {
-  return <div className="[&_span.leading-4]:max-sm:block"><OperationalSummary compatto {...props} /></div>;
+  return <OperationalSummary {...props} />;
 }
 
 /** Riquadro bianco con titolo, conto e filtri a destra. */

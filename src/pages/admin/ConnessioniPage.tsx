@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
-import { KeyRound, Mail, Plug, Webhook, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCircle2, KeyRound, Mail, Plug, Webhook, type LucideIcon } from "lucide-react";
 import { Stato } from "@/components/admin/ai-shared/Pezzi";
 import { ElencoTabella, type ColonnaElenco } from "@/components/admin/ai-shared/ElencoTabella";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
@@ -10,6 +11,11 @@ import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { RigaGuasto } from "@/components/admin/RigaGuasto";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Button } from "@/components/ui/button";
+import { dataSalute } from "@/components/admin/platform-health/data";
+import { guastiConnessioni, isSana, nomeStato, servizio, spiegaErrore } from "@/lib/admin/connessioniProblemi";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -94,9 +100,8 @@ interface Connessioni {
   calcolato_il: string;
 }
 
-// Raggruppamento per tipo di canale: le integrazioni arrivano come nomi
-// tecnici (stripe, telnyx, meta_whatsapp…) in un elenco unico ordinato per
-// errori. Divise per tipo si legge subito «i pagamenti vanno, la telefonia no».
+// Divise per tipo si legge subito «i pagamenti vanno, la telefonia no». Il gruppo lo dice il servizio;
+// per uno che non conosciamo si prova dal nome tecnico.
 const GRUPPI_CANALE = [
   { id: "pagamenti", etichetta: "Pagamenti", match: /stripe|paypal|sdi|fattur|openapi|zucchetti/ },
   { id: "banche", etichetta: "Banche", match: /banc|bank|fabrick|salt|tink|nordigen|gocardless|psd2/ },
@@ -108,12 +113,8 @@ const GRUPPI_CANALE = [
 ] as const;
 
 function gruppoCanale(nome: string): (typeof GRUPPI_CANALE)[number] {
-  const n = nome.toLowerCase();
-  return GRUPPI_CANALE.find((g) => g.match.test(n)) ?? GRUPPI_CANALE[GRUPPI_CANALE.length - 1];
-}
-
-function isSana(stato: string | null): boolean {
-  return stato === "healthy" || stato === "ok";
+  const noto = servizio(nome).gruppo;
+  return GRUPPI_CANALE.find((g) => g.id === noto) ?? GRUPPI_CANALE.find((g) => g.match.test(nome.toLowerCase())) ?? GRUPPI_CANALE[GRUPPI_CANALE.length - 1];
 }
 
 function quando(iso: string | null): string {
@@ -136,12 +137,13 @@ const funzionanti = (righe: Integrazione[]) => `${righe.filter((i) => isSana(i.s
 const ferma = (c: CasellaEmail) => c.giorni_ferma !== null;
 
 const COLONNE_INTEGRAZIONI: ColonnaElenco<Integrazione>[] = [
-  { titolo: "Servizio", cella: (i) => i.integrazione },
-  { titolo: "Stato", telefono: "destra", cella: (i) => <Stato tono={isSana(i.stato_attuale) ? "buono" : "critico"}>{i.stato_attuale ?? "sconosciuto"}</Stato> },
-  { titolo: "Errori 7g", numero: true, cella: (i) => <span className={i.errori_7g > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{i.errori_7g}</span> },
-  { titolo: "Latenza", numero: true, cella: (i) => (i.latenza_media_ms ? `${i.latenza_media_ms} ms` : "—") },
+  { titolo: "Servizio", suggerimento: (i) => i.integrazione, cella: (i) => servizio(i.integrazione).nome },
+  { titolo: "A chi serve", soloLargo: true, cella: (i) => <span className="text-muted-foreground">{servizio(i.integrazione).serve}</span> },
+  { titolo: "Stato", telefono: "destra", cella: (i) => <Stato tono={isSana(i.stato_attuale) ? "buono" : i.stato_attuale === "degraded" ? "attenzione" : "critico"}>{nomeStato(i.stato_attuale)}</Stato> },
+  { titolo: "Errori in 7 giorni", numero: true, cella: (i) => <span className={i.errori_7g > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{i.errori_7g}</span> },
+  { titolo: "Risponde in", numero: true, cella: (i) => (i.latenza_media_ms ? `${i.latenza_media_ms} ms` : "—") },
   { titolo: "Ultimo controllo", cella: (i) => <span className={i.controllo_fermo ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground"}>{quando(i.ultimo_controllo)}</span> },
-  { titolo: "Errore", classe: "max-w-xs truncate", suggerimento: (i) => i.ultimo_errore, cella: (i) => i.ultimo_errore ?? "—" },
+  { titolo: "Ultimo errore", classe: "max-w-xs truncate", suggerimento: (i) => i.ultimo_errore, cella: (i) => spiegaErrore(i.ultimo_errore)?.motivo ?? i.ultimo_errore ?? "—" },
 ];
 
 const COLONNE_CASELLE: ColonnaElenco<CasellaEmail>[] = [
@@ -159,8 +161,8 @@ const COLONNE_CHIAVI: ColonnaElenco<ChiaveApi>[] = [
   { titolo: "Prefisso", classe: "font-mono text-xs", cella: (k) => k.prefisso ?? "—" },
   { titolo: "Azienda", cella: (k) => k.azienda ?? "piattaforma" },
   { titolo: "Stato", telefono: "destra", cella: (k) => k.revocata_il ? <Stato tono="spento">revocata</Stato> : k.attiva ? <Stato tono="buono">attiva</Stato> : <Stato tono="spento">disattivata</Stato> },
-  { titolo: "Chiamate 7g", numero: true, cella: (k) => k.chiamate_7g },
-  { titolo: "Errori 7g", numero: true, cella: (k) => <span className={k.errori_7g > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{k.errori_7g}</span> },
+  { titolo: "Chiamate in 7 giorni", numero: true, cella: (k) => k.chiamate_7g },
+  { titolo: "Errori in 7 giorni", numero: true, cella: (k) => <span className={k.errori_7g > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{k.errori_7g}</span> },
   { titolo: "Ultimo uso", cella: (k) => quando(k.ultimo_uso) },
   { titolo: "Scadenza", cella: (k) => (k.scade_il ? quando(k.scade_il) : "nessuna") },
 ];
@@ -170,7 +172,7 @@ const COLONNE_WEBHOOK: ColonnaElenco<WebhookRiga>[] = [
   { titolo: "Indirizzo", telefono: "intera", classe: "max-w-xs truncate font-mono text-xs", suggerimento: (w) => w.url, cella: (w) => <span className="font-mono text-xs text-muted-foreground">{w.url}</span> },
   { titolo: "Ambito", cella: (w) => (w.ambito === "azienda" ? (w.azienda ?? "azienda") : "piattaforma") },
   { titolo: "Stato", telefono: "destra", cella: (w) => w.in_pausa_dal ? <Stato tono="critico">in pausa</Stato> : w.attivo ? <Stato tono="buono">attivo</Stato> : <Stato tono="spento">disattivato</Stato> },
-  { titolo: "Consegne fallite 7g", numero: true, cella: (w) => <span className={w.fallite_7g > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{w.fallite_7g}</span> },
+  { titolo: "Fallite in 7 giorni", numero: true, cella: (w) => <span className={w.fallite_7g > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{w.fallite_7g}</span> },
   { titolo: "Di fila", numero: true, cella: (w) => w.fallimenti_consecutivi || "—" },
   { titolo: "Ultimo invio", cella: (w) => quando(w.ultimo_invio) },
 ];
@@ -208,15 +210,15 @@ export default function ConnessioniPage() {
   // semplicemente non compare invece di mostrare «NaN/undefined».
   const casellePresenti = typeof r?.caselle_email_totali === "number";
   const caselleFerme = r?.caselle_email_ferme ?? 0;
+  const guasti = guastiConnessioni({ integrazioni, caselle, webhook });
 
   return (
     <PaginaAzienda titolo="Connessioni" icona={Plug} azioni={<BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />}>
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>
-            {String((error as Error).message).includes("admin_stato_connessioni")
-              ? "Questa pagina richiede la migrazione 20280904101900_connessioni_e_limiti.sql."
-              : (error as Error).message}
+          <AlertDescription className="space-y-1">
+            <p>{data ? "Aggiornamento non riuscito: sotto ci sono gli ultimi dati letti." : "Non riesco a leggere lo stato delle connessioni. Premi Aggiorna per riprovare."}</p>
+            <details className="text-xs"><summary className="w-fit cursor-pointer underline">Dettagli tecnici</summary><p className="mt-1 break-words">{(error as Error).message}</p></details>
           </AlertDescription>
         </Alert>
       )}
@@ -225,6 +227,30 @@ export default function ConnessioniPage() {
 
       {r && (
         <>
+          {/* Prima quello che non va, poi gli elenchi completi. */}
+          <section aria-labelledby="connessioni-guasti" className="overflow-hidden rounded-xl border bg-card">
+            <h2 id="connessioni-guasti" className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold sm:px-4">
+              {guasti.length || !integrazioni.length ? <Plug aria-hidden="true" className={cn("h-5 w-5 shrink-0", guasti.some((g) => g.grave) ? "text-destructive" : "text-orange-600")} />
+                : <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-600" />}
+              {guasti.length ? (guasti.length === 1 ? "1 collegamento da sistemare" : `${guasti.length} collegamenti da sistemare`)
+                : integrazioni.length ? "Tutti i collegamenti funzionano" : "I servizi non vengono controllati da 7 giorni"}
+            </h2>
+            {guasti.length > 0 && (
+              <ul className="divide-y border-t" aria-label="Collegamenti da sistemare">
+                {guasti.map((g) => (
+                  <RigaGuasto key={g.id} peso={g.grave ? "urgente" : "da-sistemare"} titolo={g.titolo} chi={g.chi} rimedio={g.rimedio} tecnico={g.tecnico} codice={g.id.split("-")[0]}
+                    nomeQuando={g.quando?.testo} quando={g.quando && `${dataSalute(g.quando.data, "d MMM · HH:mm")} (${quando(g.quando.data)})`}
+                    copia={[g.titolo, `Chi ne risente: ${g.chi}`, g.quando && `${g.quando.testo}: ${dataSalute(g.quando.data)}`, g.tecnico].filter(Boolean).join("\n")}
+                    azioni={g.vai && (
+                      <Button asChild size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:flex-auto")}>
+                        <Link to={g.vai.to}>{g.vai.testo}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+                      </Button>
+                    )} />
+                ))}
+              </ul>
+            )}
+          </section>
+
           <NumeriPagina
             destra={r.integrazioni_senza_controlli > 0 && (
               <AvvisoInRiga testo={`${r.integrazioni_senza_controlli} integrazioni non controllate`}>
@@ -233,7 +259,7 @@ export default function ConnessioniPage() {
               </AvvisoInRiga>
             )}
             numeri={[
-              { nome: "Integrazioni in errore", valore: `${r.integrazioni_in_errore}/${r.integrazioni_monitorate}`, spiega: "Negli ultimi 7 giorni", tono: r.integrazioni_in_errore > 0 ? "attenzione" : undefined },
+              { nome: "Integrazioni in errore", valore: r.integrazioni_monitorate ? `${r.integrazioni_in_errore}/${r.integrazioni_monitorate}` : "—", spiega: "Negli ultimi 7 giorni", tono: r.integrazioni_in_errore > 0 ? "attenzione" : undefined },
               ...(casellePresenti ? [{ nome: "Caselle email", valore: `${r.caselle_email_totali - caselleFerme}/${r.caselle_email_totali}`, dettaglio: caselleFerme > 0 ? `${caselleFerme} da ricollegare` : "tutte collegate", tono: caselleFerme > 0 ? "attenzione" as const : undefined }] : []),
               { nome: "Chiavi API attive", valore: `${r.chiavi_attive}/${r.chiavi_totali}`, dettaglio: `${r.chiamate_api_7g} chiamate in 7 giorni` },
               { nome: "Chiavi dormienti", valore: r.chiavi_dormienti, spiega: "Vive ma inutilizzate da 90 giorni", tono: r.chiavi_dormienti > 0 ? "attenzione" : undefined },
@@ -243,7 +269,7 @@ export default function ConnessioniPage() {
 
           <Sezione titolo="Integrazioni" icona={Plug}>
             {gruppiIntegrazioni.length === 0
-              ? <Vuoto>Nessun controllo negli ultimi 7 giorni: il giro che verifica le integrazioni non sta scrivendo.</Vuoto>
+              ? <Vuoto>Nessun controllo negli ultimi 7 giorni: il lavoro automatico che verifica i servizi non sta scrivendo.</Vuoto>
               : telefono ? gruppiIntegrazioni.map((g) => (
                 <section key={g.id}>
                   <h3 className="border-b bg-muted/40 px-3 py-1.5 text-xs font-semibold">{g.etichetta} <span className="font-normal text-muted-foreground">{funzionanti(g.righe)}</span></h3>
@@ -252,7 +278,7 @@ export default function ConnessioniPage() {
               )) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>{COLONNE_INTEGRAZIONI.map((c) => <TableHead key={c.titolo} className={c.numero ? "text-right" : undefined}>{c.titolo}</TableHead>)}</TableRow>
+                    <TableRow>{COLONNE_INTEGRAZIONI.map((c) => <TableHead key={c.titolo} className={cn(c.numero && "text-right", c.soloLargo && "max-xl:hidden")}>{c.titolo}</TableHead>)}</TableRow>
                   </TableHeader>
                   {gruppiIntegrazioni.map((g) => (
                     <TableBody key={g.id}>
@@ -261,7 +287,7 @@ export default function ConnessioniPage() {
                       </TableRow>
                       {g.righe.map((i) => (
                         <TableRow key={i.integrazione} className="whitespace-nowrap">
-                          {COLONNE_INTEGRAZIONI.map((c) => <TableCell key={c.titolo} title={c.suggerimento?.(i) ?? undefined} className={cn("py-2 first:font-medium", c.numero && "text-right tabular-nums", c.classe)}>{c.cella(i)}</TableCell>)}
+                          {COLONNE_INTEGRAZIONI.map((c) => <TableCell key={c.titolo} title={c.suggerimento?.(i) ?? undefined} className={cn("py-2 first:font-medium", c.numero && "text-right tabular-nums", c.classe, c.soloLargo && "max-xl:hidden")}>{c.cella(i)}</TableCell>)}
                         </TableRow>
                       ))}
                     </TableBody>
@@ -272,13 +298,6 @@ export default function ConnessioniPage() {
 
           {caselle.length > 0 && (
             <Sezione titolo="Caselle email collegate" icona={Mail}>
-              {caselleFerme > 0 && (
-                <p className="border-b border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800 dark:bg-orange-950/40 dark:text-orange-200 sm:px-4">
-                  <strong>{caselleFerme} caselle email collegate non funzionano più.</strong>{" "}
-                  Per quelle persone la posta non arriva in Edilizia in Cloud e non si può inviare dal
-                  loro indirizzo. Chi le ha collegate riceve un avviso e le ricollega dal suo profilo.
-                </p>
-              )}
               <ElencoTabella nome="Caselle email collegate" colonne={COLONNE_CASELLE} righe={caselle} chiave={(c) => c.id} />
             </Sezione>
           )}

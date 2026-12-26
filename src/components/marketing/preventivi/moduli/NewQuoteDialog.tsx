@@ -150,7 +150,7 @@ function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; para
       {!area && !searching && permissions.canEditPreventivi && <Link onClick={onSelect} to={ai ? hrefComputoAi : hrefComputo}
         className="mb-3 flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2.5 transition-colors hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-orange-600 shadow-sm"><FileText aria-hidden="true" className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t("Preventivo / computo metrico")}</span><span className="block text-xs text-muted-foreground max-sm:hidden">{ai ? t("Descrivi il lavoro in chat. Le voci si costruiscono nel preventivo e restano modificabili nell’editor.") : t("Inserisci le lavorazioni con quantità e prezzi.")}</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t("Preventivo / computo metrico")}</span><span className="block text-xs text-muted-foreground">{ai ? t("Descrivi il lavoro in chat. Le voci si costruiscono nel preventivo e restano modificabili nell’editor.") : t("Per qualsiasi lavoro: scrivi le voci con quantità e prezzi, anche senza listino.")}</span></span>
         <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-orange-600" />
       </Link>}
 
@@ -160,7 +160,7 @@ function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; para
           ? t("Scegli il modello e apri Silvio AI nel preventivatore Serramenti. Immagini, varianti e schede restano quelle del modello e dei prodotti selezionati; le proposte entrano solo dopo la conferma.")
           : t("Scegli il modello e compila il wizard. Nel passo Computo apri Silvio AI: chat e PDF usano quel modello. Le modifiche entrano nel computo solo dopo la conferma.")}</p>}
       {waiting ? <p role="status" className="py-8 text-center text-sm text-muted-foreground">{t("Verifico le aree abilitate…")}</p>
-        : isError ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{t("Non è stato possibile verificare i moduli aziendali. Chiudi e riprova: nessun accesso viene dato per confermato.")}</p>
+        : isError ? <p role="alert" className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm">{t("Non è stato possibile verificare i moduli aziendali. Chiudi e riprova: nessun accesso viene dato per confermato.")}</p>
         : !area && !searching ? <>
           {ultime.length > 0 && <div className="mb-3 flex items-center gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 sm:flex-wrap">
             <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"><History aria-hidden="true" className="h-3.5 w-3.5" />{t("Usati di recente")}</span>
@@ -210,7 +210,7 @@ function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; para
                 {sopra && <span className="block truncate text-[11px] text-muted-foreground">{sopra}</span>}
                 <span className="block break-words font-semibold leading-snug">{intervention.title}</span>
                 <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground max-sm:hidden">{intervention.summary}</span>
-                {avviso && <span className="mt-1 block text-xs text-amber-800">{avviso}</span>}
+                {avviso && <span className="mt-1 block text-xs text-orange-800 dark:text-orange-300">{avviso}</span>}
               </span>
               {href && <ArrowRight className="mr-3 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-orange-600" aria-hidden="true" />}
             </>;

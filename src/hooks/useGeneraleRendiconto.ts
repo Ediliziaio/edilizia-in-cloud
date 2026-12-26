@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { useChecklistGenerale } from "@/hooks/useGeneraleDocumenti";
+import { useIvaPiano } from "@/hooks/useIvaPiano";
+import { usePreferenzeQuadro } from "@/hooks/usePreferenzeQuadro";
 import { useGeneraleInvestitori } from "@/hooks/useGeneraleInvestitori";
 import { useFotografieGenerale, useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { useUnitaGenerale as useElencoUnita } from "@/hooks/useGeneraleUnita";
@@ -159,6 +161,9 @@ export function useDatiDossier(r: RiepilogoGenerale, opzioni: { versioneId?: str
   const contratto = useDatiContratto(id, moduli.includes("contratto") && r.permessi.importi);
   const documenti = useChecklistGenerale(r);
   const azienda = useAziendaDossier();
+  // L'IVA dei documenti e la scelta «Con IVA» già fatta nei numeri della commessa.
+  const iva = useIvaPiano(id, conPiano);
+  const { iva: conIvaDiSolito, simulazione } = usePreferenzeQuadro(r.generale.modello, id).scelte;
 
   const input = useMemo((): Omit<InputDossier, "periodo" | "modello" | "sezioni" | "foto" | "note"> | null => {
     if (!azienda.data) return null;
@@ -173,17 +178,19 @@ export function useDatiDossier(r: RiepilogoGenerale, opzioni: { versioneId?: str
       unita: unita.data ?? null,
       contratto: contratto.data ?? null,
       checklist: moduli.includes("documenti") ? documenti.checklist : null,
+      ivaRighe: conPiano && Array.isArray(iva.data) ? iva.data : null,
+      ivaSimulata: simulazione ?? null,
     };
-  }, [azienda.data, r, conPiano, piano.piano, piano.inVista, fotografie.data, conInvestitori, investitori.fonti.length, investitori.conti, unita.data, contratto.data, moduli, documenti.checklist]);
+  }, [azienda.data, r, conPiano, piano.piano, piano.inVista, fotografie.data, conInvestitori, investitori.fonti.length, investitori.conti, unita.data, contratto.data, moduli, documenti.checklist, iva.data, simulazione]);
 
   const isLoading = azienda.isLoading
-    || (conPiano && (piano.isLoading || fotografie.isLoading))
+    || (conPiano && (piano.isLoading || fotografie.isLoading || iva.isLoading))
     || (conInvestitori && investitori.isLoading)
     || (moduli.includes("unita") && unita.isLoading)
     || (moduli.includes("contratto") && r.permessi.importi && contratto.isLoading)
     || documenti.isLoading;
 
-  return { input, isLoading, versioni: conPiano ? piano.versioni : [], versionePiano: conPiano ? piano.inVista : null };
+  return { input, isLoading, versioni: conPiano ? piano.versioni : [], versionePiano: conPiano ? piano.inVista : null, conIvaDiSolito };
 }
 
 // ── Storico ────────────────────────────────────────────────────────────────

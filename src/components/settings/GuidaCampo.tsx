@@ -99,7 +99,7 @@ export function GuidaCampo({ regole, applica, riepilogo, disabled, modulo, avanz
                   t("Puoi aggiungere i campi del tuo settore senza sostituire quelli già configurati.")}</p>
               </>}
               {!base && <p className="text-sm text-muted-foreground">{t("Modulo non disponibile. Puoi comunque impostare chi compila e come registrare le ore.")}</p>}
-              {base && !base.attivo && <p className="text-sm text-amber-700">{t("Il modulo è spento: accendilo in «Cosa si scrive».")}</p>}
+              {base && !base.attivo && <p className="text-sm text-orange-700">{t("Il modulo è spento: accendilo in «Cosa si scrive».")}</p>}
               {passo === 2 ? <>
                 <div className="rounded-lg border p-3 text-sm">
                   <strong>{t(ruoli[scelte.chiCompila])}</strong>

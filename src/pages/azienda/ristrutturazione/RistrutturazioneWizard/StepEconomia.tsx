@@ -121,9 +121,9 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
       </div>
 
       {!hasComputo && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2.5">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-          <p className="flex-1 text-[11px] text-amber-900">
+        <div className="flex items-start gap-2.5 rounded-xl border border-orange-100 bg-orange-50/60 px-3 py-2.5">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
+          <p className="flex-1 text-[11px] text-orange-900">
             <span className="max-sm:hidden">{t("Il computo è ancora vuoto: torna allo step Computo per aggiungere le lavorazioni.")}</span>
             <span className="sm:hidden">{t("Computo vuoto: le lavorazioni si aggiungono nel passo Computo.")}</span>
           </p>
@@ -132,7 +132,7 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 shrink-0 self-center border-amber-200 bg-white px-2.5 text-[11px] text-amber-900 hover:bg-amber-50"
+              className="h-7 shrink-0 self-center border-orange-200 bg-white px-2.5 text-[11px] text-orange-900 hover:bg-orange-50"
               onClick={() => onVaiAlPasso("computo")}
             >
               {t("Vai al Computo")}

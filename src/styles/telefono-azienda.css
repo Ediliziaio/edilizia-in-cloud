@@ -199,7 +199,7 @@
   .cerchio-numero-testo[data-lungo="1"] { font-size: max(0.6875rem, 19.6cqw); letter-spacing: -0.03em; }
 
   /* Sotto-sezioni, periodo e filtri della pagina: sotto la barra, sempre nello stesso punto; se non ci stanno scorrono. */
-  .eic-azienda :is(.riga-accanto, .eic-riepilogo) [role="combobox"] { flex: none; }
+  .eic-azienda :is(.riga-accanto, .eic-riepilogo, .fascia-dati) [role="combobox"] { flex: none; }
   .eic-azienda .riga-accanto { flex-wrap: nowrap; gap: 0.5rem; margin-block: -0.25rem; padding-block: 0.25rem; overflow-x: auto; scrollbar-width: none; }
   .riga-accanto::-webkit-scrollbar { display: none; }
 }

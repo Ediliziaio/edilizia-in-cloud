@@ -23,11 +23,12 @@
  */
 import { useSearchParams } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Activity, Brain, MessageSquare, History, Network } from "lucide-react";
+import { Brain } from "lucide-react";
 import { useAttivitaAi } from "@/hooks/useAttivitaAi";
 import { raggruppaAttivita, statoAttivita } from "@/lib/ai/attivita";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const AssistenteAIPage = lazy(() => import("@/pages/azienda/AssistenteAIPage"));
@@ -81,62 +82,51 @@ export default function AIPersonasHub() {
 
   return (
     <div className="space-y-4">
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList aria-label={tr("Assistente AI")} className="flex h-auto min-h-11 max-w-full flex-wrap justify-start gap-1 rounded-xl border bg-muted/45">
-          <TabsTrigger value="chat" className="gap-2">
-            <MessageSquare className="h-4 w-4" />
-            {tr("Chat")}
-          </TabsTrigger>
-          <TabsTrigger value="memoria" className="gap-2">
-            <Brain className="h-4 w-4" />
-            {tr("Memoria")}
-          </TabsTrigger>
-          <TabsTrigger value="cervello" className="gap-2">
-            <Network className="h-4 w-4" />
-            {tr("Mappa")}<span className="sr-only sm:not-sr-only"> {tr("della memoria")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="sessioni" className="gap-2">
-            <History className="h-4 w-4" />
-            {tr("Conversazioni")}<span className="sr-only sm:not-sr-only"> {tr("precedenti")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="attivita" className="gap-2 sm:ml-auto">
-            <Activity className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-            {tr("Attività AI")}
-            {inCorso > 0 && (
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-3">
+        <BarraImpostazioni schede={{
+          label: tr("Assistente AI"),
+          voci: [
+            { id: "chat", label: tr("Chat") },
+            { id: "memoria", label: tr("Memoria") },
+            { id: "cervello", label: tr("Mappa della memoria") },
+            { id: "sessioni", label: tr("Conversazioni precedenti") },
+            { id: "attivita", label: tr("Attività AI"), badge: inCorso > 0 ? (
               <span className="rounded-full bg-sky-100 px-1.5 text-[11px] font-semibold tabular-nums text-sky-800 dark:bg-sky-950 dark:text-sky-300"
                 aria-label={tr("{inCorso} in corso", { inCorso: String(inCorso ?? "") })}>
                 {inCorso}
               </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
+            ) : undefined },
+          ],
+          scelta: activeTab,
+          onCambia: handleTabChange,
+        }} />
 
         <TabsContent value="chat" forceMount={chatVisitata ? true : undefined}
-          className={activeTab === "chat" ? "mt-4" : "hidden"}>
+          className={activeTab === "chat" ? "mt-0" : "hidden"}>
           <Suspense fallback={<TabSkeleton />}>
             <AssistenteAIPage key={attivita.ambito} embedded />
           </Suspense>
         </TabsContent>
 
-        <TabsContent value="memoria" className="mt-4">
+        <TabsContent value="memoria" className="mt-0">
           <Suspense fallback={<TabSkeleton />}>
             <AIMemoryPage key={attivita.ambito} />
           </Suspense>
         </TabsContent>
 
-        <TabsContent value="cervello" className="mt-4">
+        <TabsContent value="cervello" className="mt-0">
           <Suspense fallback={<CervelloSkeleton />}>
             <AIBrainGraph key={attivita.ambito} />
           </Suspense>
         </TabsContent>
 
-        <TabsContent value="sessioni" className="mt-4">
+        <TabsContent value="sessioni" className="mt-0">
           <Suspense fallback={<TabSkeleton />}>
             <AIPersonasSessionsTab key={attivita.ambito} />
           </Suspense>
         </TabsContent>
 
-        <TabsContent value="attivita" className="mt-4">
+        <TabsContent value="attivita" className="mt-0">
           <Suspense fallback={<TabSkeleton />}>
             <AttivitaAiTab key={attivita.ambito} dati={attivita} apriChat={() => handleTabChange("chat")} />
           </Suspense>

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileText, Euro } from "lucide-react";
 import { format } from "date-fns";
@@ -23,36 +24,34 @@ const STATUS_MAP: Record<string, { label: string; variant: "default" | "secondar
 
 export function ContactInvoicesPanel({ contactId, companyId }: Props) {
   const t = useT();
-  const { data: invoices = [], isLoading } = useQuery({
-    queryKey: ["contact-invoices", contactId],
+  const { data: invoices = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["contact-invoices", contactId, companyId],
     queryFn: async () => {
-      // Find invoices linked to this contact via client_email or contact_id
-      const { data, error } = await (supabase as any)
+      // client_id delle fatture è il contatto (chiave esterna su marketing_contacts).
+      const { data, error } = await supabase
         .from("invoices")
-        .select("id, invoice_number, issue_date, due_date, total, paid_amount, status, client_company_name, type, document_type, credited_invoice_id")
+        .select("id, invoice_number, issue_date, due_date, total, paid_amount, status, client_company_name, document_type, credited_invoice_id")
         .eq("company_id", companyId)
-        .eq("contact_id", contactId)
+        .eq("client_id", contactId)
+        .is("deleted_at", null)
         .order("issue_date", { ascending: false })
         .limit(50);
       if (error) throw error;
-      return data as {
-        id: string;
-        invoice_number: string | null;
-        issue_date: string | null;
-        due_date: string | null;
-        total: number;
-        paid_amount: number | null;
-        status: string;
-        client_company_name: string | null;
-        type: string;
-        document_type: string | null;
-        credited_invoice_id: string | null;
-      }[];
+      return data;
     },
     enabled: !!contactId && !!companyId,
   });
 
   if (isLoading) return <Skeleton className="h-20 w-full" />;
+
+  // Una lettura fallita non è «nessuna fattura».
+  if (isError)
+    return (
+      <div className="flex flex-col items-center gap-2 py-4 text-center" role="alert">
+        <p className="text-xs text-destructive">{t("Le fatture non sono state lette. Controlla la connessione e riprova.")}</p>
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+      </div>
+    );
 
   // Note di credito collegate → riducono il dovuto della fattura.
   const creditedByInvoice = new Map<string, number>();
@@ -60,8 +59,10 @@ export function ContactInvoicesPanel({ contactId, companyId }: Props) {
     if (nc.document_type === "credit_note" && nc.credited_invoice_id && nc.status !== "cancelled")
       creditedByInvoice.set(nc.credited_invoice_id, (creditedByInvoice.get(nc.credited_invoice_id) ?? 0) + (nc.total || 0));
 
-  const totalInvoiced = invoices.reduce((s, i) => s + (i.total || 0), 0);
-  const totalPaid = invoices.reduce((s, i) => s + (i.paid_amount || 0), 0);
+  // Nei totali contano le fatture vere: la nota di credito toglie, proforma, bozze e annullate non contano.
+  const contate = invoices.filter((i) => !["draft", "cancelled"].includes(i.status) && i.document_type !== "proforma");
+  const totalInvoiced = contate.reduce((s, i) => s + (i.document_type === "credit_note" ? -Math.abs(i.total || 0) : i.total || 0), 0);
+  const totalPaid = contate.reduce((s, i) => s + (i.document_type === "credit_note" ? 0 : i.paid_amount || 0), 0);
   const totalOutstanding = totalInvoiced - totalPaid;
 
   return (

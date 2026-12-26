@@ -526,7 +526,7 @@ export function DistintaDocumentiArea({
 
       {/* Cosa non si è incontrato: detto in chiaro, con gli importi */}
       {!!c?.documenti?.length && manca.qualcosaManca && (
-        <div role="status" className="shrink-0 space-y-0.5 border-b bg-amber-50/60 px-4 py-1.5 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+        <div role="status" className="shrink-0 space-y-0.5 border-b bg-orange-50/60 px-4 py-1.5 text-[11px] text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
           {manca.soloLoro.length > 0 && (
             <p>
               {t("Nel documento senza una nostra rata: {n} per {importo}. È già pagata, è di un'altra distinta o manca.", {
@@ -577,7 +577,7 @@ export function DistintaDocumentiArea({
             })} />
           {daDecidere.length > 0 && (
             <>
-              <p className="flex items-center gap-1.5 bg-amber-50/60 px-4 py-1 text-[11px] font-medium text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="flex items-center gap-1.5 bg-orange-50/60 px-4 py-1 text-[11px] font-medium text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
                 <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
                 {t("Da decidere ({n})", { n: String(daDecidere.length) })}
               </p>

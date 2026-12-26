@@ -102,8 +102,8 @@ export function AnnullaCostoDialog({ costId, nome, open, onOpenChange, motivoIni
         ) : a ? (
           <div className="space-y-3 text-sm">
             {a.ostacoli.length > 0 ? (
-              <div role="alert" className="space-y-2 rounded-md border border-amber-300 bg-amber-50/70 p-3 dark:bg-amber-950/20">
-                <p className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 text-amber-600" />{t("Non si può annullare ancora")}</p>
+              <div role="alert" className="space-y-2 rounded-md border border-orange-300 bg-orange-50/70 p-3 dark:bg-orange-950/20">
+                <p className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 text-orange-600" />{t("Non si può annullare ancora")}</p>
                 <ul className="list-disc space-y-1 pl-5">
                   {a.ostacoli.map((o) => <li key={o.codice}>{o.testo}</li>)}
                 </ul>

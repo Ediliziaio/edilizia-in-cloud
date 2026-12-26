@@ -50,8 +50,8 @@ export function SezioneImpostazione({
       data-evidenziata={evidenziata ? "true" : undefined}
       className={cn("scroll-mt-28 rounded-lg border bg-card transition-shadow duration-500", evidenziata && "ring-2 ring-primary/50")}
     >
-      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b px-4 py-3 sm:flex-nowrap">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b px-4 py-3">
+        <div className="min-w-0 flex-[1_1_16rem]">
           <h2 id={`${id}-titolo`} className="text-base font-semibold leading-tight">
             {titolo}
           </h2>
@@ -156,16 +156,21 @@ export interface VoceIndice {
   etichetta: string;
 }
 
-export function IndiceSezioni({ voci, onVai }: { voci: VoceIndice[]; onVai: (id: string) => void }) {
+/** Una voce della barra di vetro che è un collegamento: stesso aspetto delle schede (`WorkspaceTabs`). */
+export const VOCE_BARRA = "eic-workspace-tab relative isolate inline-flex shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:px-3.5 sm:py-2";
+
+/** Sta nella barra (`BarraImpostazioni sezioni`). `scelta`: la pagina mostra una sezione alla volta e dice lei quale. */
+export function IndiceSezioni({ voci, onVai, label, scelta }: { voci: VoceIndice[]; onVai: (id: string) => void; label?: string; scelta?: string }) {
   const t = useT();
-  const attiva = useSezioneAttiva(voci);
+  const inVista = useSezioneAttiva(voci);
+  const attiva = scelta ?? inVista;
 
   if (voci.length < 2) return null;
 
   return (
     <nav
-      aria-label={t("Vai a una sezione")}
-      className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      aria-label={label ?? t("Vai a una sezione")}
+      className="flex min-w-0 max-w-full items-center gap-1 max-md:overflow-x-auto max-md:[scrollbar-width:none] md:flex-wrap"
     >
       {voci.map((voce) => {
         const corrente = voce.id === attiva;
@@ -174,17 +179,16 @@ export function IndiceSezioni({ voci, onVai }: { voci: VoceIndice[]; onVai: (id:
             key={voce.id}
             href={`#${voce.id}`}
             data-voce={voce.id}
-            aria-current={corrente ? "true" : undefined}
+            aria-current={corrente ? (scelta ? "page" : "true") : undefined}
             onClick={(evento) => {
               evento.preventDefault();
               onVai(voce.id);
             }}
-            className={cn(
-              "shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              corrente ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
+            data-state={corrente ? "active" : "inactive"}
+            className={VOCE_BARRA}
           >
-            {voce.etichetta}
+            {corrente && <span aria-hidden="true" className="eic-workspace-tab-marker" />}
+            <span className="eic-scheda-testo" data-testo={voce.etichetta}>{voce.etichetta}</span>
           </a>
         );
       })}

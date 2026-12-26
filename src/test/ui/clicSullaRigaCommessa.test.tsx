@@ -92,7 +92,7 @@ describe("uscite di magazzino della commessa", () => {
     m.permessi = permessi;
     dentro(<OrderUsciteCard orderId="o1" />);
     expect(screen.queryAllByRole("button", { name: "Uscita merce" }).length > 0).toBe(registra);
-    expect(screen.queryAllByRole("button", { name: "Crea DDT" }).length > 0).toBe(ddt);
+    expect(screen.queryAllByRole("button", { name: "Crea bolla" }).length > 0).toBe(ddt);
   });
 });
 

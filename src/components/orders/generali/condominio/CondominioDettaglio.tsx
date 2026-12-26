@@ -4,10 +4,12 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { ArrowLeft, Building, DoorOpen, FileDown, FolderInput, Loader2, MoreHorizontal, Pencil, Plus, Users } from "lucide-react";
+import { Building, DoorOpen, Euro, FileDown, FolderInput, HandCoins, Loader2, MoreHorizontal, Pencil, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { TestataScheda } from "@/components/orders/TestataScheda";
+import { TestataMacro } from "@/components/orders/generali/design/TestataMacro";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,7 +33,7 @@ const AmministratoreDialog = lazy(() => import("@/components/orders/generali/con
 const ProprietariDialog = lazy(() => import("@/components/orders/generali/condominio/ProprietariDialog").then((m) => ({ default: m.ProprietariDialog })));
 const VersamentiDialog = lazy(() => import("@/components/orders/generali/condominio/VersamentiDialog").then((m) => ({ default: m.VersamentiDialog })));
 
-const SCHEDA = "overflow-hidden rounded-2xl border bg-card shadow-sm max-sm:rounded-xl";
+const SCHEDA = "generale-panel generale-tinta overflow-hidden";
 const RIGHE = 30;
 
 export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGenerale }) {
@@ -118,22 +120,27 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  const datiInRiga = (
-    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums max-md:text-xs md:border-t md:pt-2">
-      <span>{comuni.length === 1 ? t("1 lavoro comune") : t("{n} lavori comuni", { n: comuni.length })}{importi && totaleComuni > 0 && <>: <b className="font-semibold">{formatCurrency(totaleComuni)}</b> {t("con IVA")}</>}</span>
-      {privati.length > 0 && <span>{privati.length === 1 ? t("1 in un appartamento") : t("{n} negli appartamenti", { n: privati.length })}</span>}
-      {a && (
-        <span className="min-w-0 text-muted-foreground">
-          {t("lo amministra {nome}", { nome: a.nome })}
-          {a.telefono && <> · <a className="hover:underline" href={`tel:${a.telefono.replace(/[^+\d]/g, "")}`}>{a.telefono}</a></>}
-          {a.email && <span className="max-sm:hidden"> · <a className="hover:underline" href={`mailto:${a.email}`}>{a.email}</a></span>}
-        </span>
-      )}
-    </p>
+  const contatti = a && (
+    <>
+      {t("lo amministra {nome}", { nome: a.nome })}
+      {a.telefono && <> · <a className="hover:underline" href={`tel:${a.telefono.replace(/[^+\d]/g, "")}`}>{a.telefono}</a></>}
+      {a.email && <span className="max-sm:hidden"> · <a className="hover:underline" href={`mailto:${a.email}`}>{a.email}</a></span>}
+    </>
+  );
+  const imponibileComuni = comuni.reduce((s, f) => s + (lavori.get(f.id)?.imponibile ?? 0), 0);
+  const numeri = c && (
+    <FasciaNumeri label={t("I numeri del condominio")}>
+      <Dato icona={Building} nome={t("Lavori comuni")} valore={comuni.length} />
+      {importi && totaleComuni > 0 && <Dato icona={Euro} nome={t("Totale con IVA")} valore={formatCurrency(totaleComuni)} nota={t("{importo} senza IVA", { importo: formatCurrency(imponibileComuni) })} />}
+      {privati.length > 0 && <Dato icona={DoorOpen} nome={t("Negli appartamenti")} valore={privati.length} />}
+      {conQuote && riparto && riparto.righe.length > 0 && <Dato icona={HandCoins} nome={t("Versato")} valore={formatCurrency(riparto.versato)} />}
+      {conQuote && riparto && riparto.righe.length > 0 && <Dato icona={Users} nome={t("Manca")} tono="fare" valore={formatCurrency(riparto.righe.reduce((s, x) => s + Math.max(0, x.manca), 0))}
+        nota={riparto.inRitardo > 0 ? t("{n} proprietari su {totale}", { n: riparto.inRitardo, totale: riparto.righe.length }) : undefined} />}
+    </FasciaNumeri>
   );
 
   return (
-    <div className="space-y-4 max-md:space-y-3">
+    <div className="commessa-workspace generale-design space-y-3">
       {telefono ? <div>
         <TestataScheda titolo={g.nome} icona={Building} nuovo={puo ? aggiungi : undefined}
           sotto={[g.codice, g.cliente !== g.nome && g.cliente].filter(Boolean).join(" · ") || undefined}
@@ -141,33 +148,24 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
             { etichetta: t("Modifica nome e codice"), icona: Pencil, onSelect: () => setFinestra("modifica") },
             { etichetta: a ? t("Cambia amministratore") : t("Aggiungi l'amministratore"), icona: Users, disabled: !c, onSelect: () => setFinestra("amministratore") },
           ] : undefined} />
-        {datiInRiga}
-      </div> : <header className="rounded-2xl border bg-card px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="-ml-2 h-8 w-8 shrink-0" aria-label={t("Torna alle commesse")} onClick={() => navigate("/azienda/ordini")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold max-sm:text-base" title={g.nome}>{g.nome}</h1>
-            <p className="truncate text-xs text-muted-foreground">{[g.codice, g.cliente !== g.nome && g.cliente].filter(Boolean).join(" · ")}</p>
-          </div>
-          {puo && (
-            <>
-              {aggiungi}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={t("Altre azioni")}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setFinestra("modifica")}>{t("Modifica nome e codice")}</DropdownMenuItem>
-                  <DropdownMenuItem disabled={!c} onSelect={() => setFinestra("amministratore")}>{a ? t("Cambia amministratore") : t("Aggiungi l'amministratore")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-        </div>
-        {datiInRiga}
-      </header>}
+        {a && <p className="mt-1 text-xs text-muted-foreground">{contatti}</p>}
+      </div> : <TestataMacro tipo={t("Condominio")} codice={g.codice} nome={g.nome}
+        dettagli={<>{g.cliente !== g.nome && g.cliente}{g.cliente !== g.nome && g.cliente && a && " · "}{contatti}</>}
+        azioni={puo && (
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm"><MoreHorizontal aria-hidden="true" /> {t("Altre azioni")}</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setFinestra("modifica")}>{t("Modifica nome e codice")}</DropdownMenuItem>
+                <DropdownMenuItem disabled={!c} onSelect={() => setFinestra("amministratore")}>{a ? t("Cambia amministratore") : t("Aggiungi l'amministratore")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {aggiungi}
+          </>
+        )} />}
+      {numeri}
 
       {isError && !c ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm">
@@ -177,9 +175,10 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
       ) : !c ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : (
-        <>
-          <section aria-labelledby="parti-comuni" className={SCHEDA}>
-            <h2 id="parti-comuni" className="border-b px-4 py-2 text-sm font-semibold max-sm:px-3">{t("Parti comuni")}</h2>
+        <div className={cn("generale-panoramica", riparto && (c.proprieta.length > 0 || puo) ? "generale-panoramica--pari" : "generale-panoramica--una")}>
+          <div className="generale-panoramica-lato">
+          <section aria-labelledby="parti-comuni" className={cn(SCHEDA, "generale-tinta--azzurro")}>
+            <h2 id="parti-comuni" className="generale-tinta-testa text-sm font-semibold"><span className="generale-section-icon"><Building aria-hidden="true" /></span>{t("Parti comuni")}</h2>
             {comuni.length > 0 ? <ul className="divide-y">{comuni.map((f) => riga(f, lavori.get(f.id), false))}</ul>
               : <p className="px-4 py-5 text-center text-sm text-muted-foreground">{t("Qui non c'è ancora nessun lavoro.")}</p>}
             {fuori > 0 && (
@@ -191,16 +190,18 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
           </section>
 
           {privati.length > 0 && (
-            <section aria-labelledby="appartamenti" className={SCHEDA}>
-              <h2 id="appartamenti" className="border-b px-4 py-2 text-sm font-semibold max-sm:px-3">{t("Negli appartamenti")} <span className="font-normal text-muted-foreground">{t("li paga il singolo proprietario")}</span></h2>
+            <section aria-labelledby="appartamenti" className={cn(SCHEDA, "generale-tinta--blu")}>
+              <h2 id="appartamenti" className="generale-tinta-testa flex-wrap text-sm font-semibold"><span className="generale-section-icon"><DoorOpen aria-hidden="true" /></span>{t("Negli appartamenti")} <span className="font-normal text-muted-foreground">{t("li paga il singolo proprietario")}</span></h2>
               <ul className="divide-y">{privati.map((f) => riga(f, lavori.get(f.id), true))}</ul>
             </section>
           )}
+          </div>
 
           {riparto && (c.proprieta.length > 0 || puo) && (
-            <section aria-labelledby="proprietari" className={SCHEDA}>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-1.5 max-sm:px-3">
-                <h2 id="proprietari" className="min-w-0 flex-1 text-sm font-semibold">{t("Proprietari")}{c.proprieta.length > 0 && <span className="font-normal text-muted-foreground max-sm:hidden"> ({c.proprieta.length})</span>}</h2>
+            <section aria-labelledby="proprietari" className={cn(SCHEDA, "generale-tinta--verde")}>
+              <div className="generale-tinta-testa flex-wrap">
+                <span className="generale-section-icon"><Users aria-hidden="true" /></span>
+                <h2 id="proprietari" className="min-w-0 flex-1 text-sm font-semibold max-sm:basis-3/4">{t("Proprietari")}{c.proprieta.length > 0 && <span className="font-normal text-muted-foreground max-sm:hidden"> ({c.proprieta.length})</span>}</h2>
                 {c.proprieta.length > 0 && (
                   <>
                     {puo && (
@@ -232,7 +233,7 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
                     </div>
                   )}
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="condominio-proprietari w-full text-sm">
                       <thead className="text-xs text-muted-foreground">
                         <tr className="border-b">
                           <th scope="col" className="px-4 py-1.5 text-left font-medium max-sm:px-3">{t("Proprietario")}</th>
@@ -278,7 +279,7 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
               )}
             </section>
           )}
-        </>
+        </div>
       )}
 
       {finestra === "collega" && <CollegaCommesseDialog open onOpenChange={(o) => !o && chiudi()} riepilogo={r} />}

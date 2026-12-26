@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { memo, useId } from "react";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { COLORI_GRAFICO, TESTO_ASSE, TooltipScheda, defsGrafico, idSvg } from "@/components/charts/grafici/comune";
@@ -7,7 +8,6 @@ import { BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip as RechartsTooltip,
 import type { FinanceData } from "@/hooks/useCruscottoData";
 import { safeNumber } from "@/lib/numberUtils";
 import { fmtCur } from "@/components/marketing/dashboard/utils";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props { finance: FinanceData; isLoading: boolean; dataError?: unknown }
@@ -43,11 +43,11 @@ export const FinanzaCashFlow = memo(function FinanzaCashFlow({ finance, isLoadin
         <CardHeader className="p-3 pb-2"><CardTitle className="text-base">{t("Previsione sulle scadenze del mese")}</CardTitle></CardHeader>
         <CardContent className="p-3 pt-0 space-y-3">
           {isLoading ? <Skeleton className="h-28 w-full" /> : <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <FasciaNumeri>
               <Metric label={t("Rate commesse da incassare")} value={fmtCur(finance.thisMonthIncome)} />
               <Metric label={t("Costi da pagare")} value={fmtCur(finance.thisMonthOutflow)} />
               <Metric label={t("Differenza prevista")} value={fmtCur(finance.cashFlowNet)} tone={finance.cashFlowNet < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"} />
-            </div>
+            </FasciaNumeri>
             {!!finance.costsMissingVatCount && <p className="text-xs text-amber-700">{t("{costsMissingVatCount} costi aperti senza aliquota IVA: è incluso l’importo registrato, da verificare.", { costsMissingVatCount: String(finance.costsMissingVatCount ?? "") })}</p>}
           </>}
         </CardContent>
@@ -80,5 +80,5 @@ export const FinanzaCashFlow = memo(function FinanzaCashFlow({ finance, isLoadin
 });
 
 function Metric({label,value,tone}:{label:string;value:string;tone?:string}) {
-  return <div className="min-w-0"><p className="text-xs leading-snug text-muted-foreground">{label}</p><p className={cn("mt-0.5 break-words text-sm font-semibold tabular-nums sm:text-base",tone)}>{value}</p></div>;
+  return <Dato nome={label} valore={value} tono={tonoDaClasse(tone)} />;
 }

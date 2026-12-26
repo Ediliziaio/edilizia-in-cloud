@@ -119,10 +119,10 @@ it("mostra i DDT dell'intervento selezionato nella manutenzione", async () => {
   state.canViewOrders = true;
   state.data["interventi-impianto"] = [{ id: "intervento-test", subject: "Visita impianto", status: "aperto", created_at: "2026-11-30T10:00:00Z" }];
   render(<MemoryRouter initialEntries={["/azienda/manutenzione/impianto/impianto-test?scheda=materiali"]}><Routes><Route path="/azienda/manutenzione/impianto/:id" element={<ImpiantoDetail />} /></Routes></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button", { name: "Bolle e DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Bolle / DDT" }));
   expect(await screen.findByText("DDT intervento-test")).toBeVisible();
   expect(screen.getByRole("combobox", { name: "Intervento" })).toHaveValue("intervento-test");
-  expect(screen.getByRole("button", { name: "Bolle e DDT" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("button", { name: "Bolle / DDT" })).toHaveAttribute("aria-current", "page");
 });
 
 it("non mostra la descrizione sotto le schede dei materiali", () => {

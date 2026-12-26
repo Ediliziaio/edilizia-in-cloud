@@ -71,7 +71,7 @@ export function RistrutturazioneLivePreviewPanel({
       renderBlobUrl={renderBlobUrl}
       depsKey={depsKey}
       enabled={!!companyId && !!template}
-      accentClass="text-amber-600"
+      accentClass="text-orange-600"
     />
   );
 }

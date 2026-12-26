@@ -82,7 +82,7 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fon
           </div>
         </div>
       </div>
-      {lavori.includes("murature") && scelte.length<stanze.length && <p className="text-xs text-amber-700">{t("Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.")}</p>}
+      {lavori.includes("murature") && scelte.length<stanze.length && <p className="text-xs text-orange-700">{t("Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.")}</p>}
       {!righe.length && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("Scegli almeno un lavoro e una stanza per vedere i materiali.")}</p>}
       <div className="flex flex-wrap gap-3 text-xs">
         <label className="flex items-center gap-1.5">{t("Mani di pittura")}

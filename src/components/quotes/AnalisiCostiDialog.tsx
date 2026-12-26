@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import {
-  analizzaPreventivo, categorieCosto, centesimiCosto, costoCompletoVoce, dettaglioRisorse, euroAnalisi, numeroCosto, prezzoDaCosto, quoteCostiComuni, risorsaVuota, soldi, type AnalisiCosti, type PianoTrasferta, type QuotaCostiComuni, type StimaTempiSalvata, type RisorsaCosto, type TipoRisorsaCosto, type VoceAnalisi, costoDalRicarico, costiDalRicarico, FONTE_RICARICO, numeroScritto, senzaPuntiMigliaia,
+  analizzaPreventivo, categorieCosto, centesimiCosto, costoCompletoVoce, dettaglioRisorse, euroAnalisi, numeroCosto, prezzoDaCosto, quoteCostiComuni, voceInPerdita, risorsaVuota, soldi, type AnalisiCosti, type PianoTrasferta, type QuotaCostiComuni, type StimaTempiSalvata, type RisorsaCosto, type TipoRisorsaCosto, type VoceAnalisi, costoDalRicarico, costiDalRicarico, FONTE_RICARICO, numeroScritto, senzaPuntiMigliaia,
 } from "@/lib/preventivi/analisiCosti";
 import StimaCostiPanel, { type ContestoStima, type VistaStima } from "./StimaCostiPanel";
 import ProposteCostiMultiple, { type RichiestaProposteCosti } from "./ProposteCostiMultiple";
@@ -241,10 +241,7 @@ function ContenutoAnalisi(props: Props & {
   const filtro = ricerca.trim().toLocaleLowerCase("it");
   const analizzate = calcolo.righe.filter(r => r.voce.inclusa && !r.incompleto).length;
   const nDaCompletare = calcolo.righe.filter(r => r.incompleto || quote.get(r.voce.id)?.parziale).length;
-  const inPerdita = new Set(calcolo.righe.filter(r => {
-    const costo = costoCompletoVoce(r, quote.get(r.voce.id));
-    return r.voce.inclusa && costo !== null && r.voce.vendita !== null && centesimiCosto(r.voce.vendita) < costo;
-  }).map(r => r.voce.id));
+  const inPerdita = new Set(calcolo.righe.filter(r => r.voce.inclusa && voceInPerdita(r, quote.get(r.voce.id))).map(r => r.voce.id));
   // Un filtro senza più niente da mostrare si spegne da solo: completato l'ultimo costo si rivede tutto l'elenco.
   const soloMancanti = filtroMancanti && nDaCompletare > 0;
   const soloPerdita = filtroPerdita && inPerdita.size > 0;
@@ -512,11 +509,12 @@ function ContenutoAnalisi(props: Props & {
       : perUnita ? `${tariffa(numeroCosto(righe[0].prezzo))}/${conteso.unita.trim() || tr("unità")}` : euro(dettaglioRisorse(righe, conteso.quantita).costo);
     return { salvato: importo(salvato), mio: importo(mio) };
   })();
-  const costoVivo = (() => {
-    if (selezione?.tipo !== "voce" || (!modifiche && !sospese && !trasfertaModificata)) return costoCorrente;
+  const { costo: costoVivo, perdita: perditaViva } = (() => {
+    if (selezione?.tipo !== "voce" || (!modifiche && !sospese && !trasfertaModificata)) return { costo: costoCorrente, perdita: !!corrente && voceInPerdita(corrente, quotaCorrente) };
     const prova = analizzaPreventivo({ ...analisi, generali: trasfertaModificata ?? analisi.generali, voci: { ...analisi.voci, [selezione.id]: risorse } }, voci, imponibile);
     const riga = prova.righe.find(r => r.voce.id === selezione.id);
-    return riga ? costoCompletoVoce(riga, quoteCostiComuni(prova).get(selezione.id)) : null;
+    const quota = riga && quoteCostiComuni(prova).get(selezione.id);
+    return riga ? { costo: costoCompletoVoce(riga, quota), perdita: voceInPerdita(riga, quota) } : { costo: null, perdita: false };
   })();
   const margineVivo = !corrente || costoVivo === null || corrente.voce.vendita === null ? null : centesimiCosto(corrente.voce.vendita) - costoVivo;
   const costoPannello = corrente ? costoVivo : modifiche ? dettaglio.costo : selezione?.tipo === "fase"
@@ -638,7 +636,7 @@ function ContenutoAnalisi(props: Props & {
                       disabled={righeBloccate} onCheckedChange={attivo => selezionaGruppo(risultati, attivo === true)} />}{tr("Lavorazione")}</span>
                   </th>
                   <th scope="col" className={`px-2 py-2 text-right font-medium max-lg:hidden ${ridotta}`}>{tr("Quantità")}</th>
-                  <th scope="col" className="px-2 py-2 font-medium max-sm:hidden">{tr("Costo")}</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium max-sm:hidden">{tr("Costo")}</th>
                   <th scope="col" className={`px-2 py-2 text-right font-medium max-sm:hidden ${ridotta}`}>{tr("Vendita netta")}</th>
                   <th scope="col" className="px-2 py-2 pr-4 text-right font-medium max-sm:hidden">{tr("Margine")}</th>
                   <th scope="col" className={`px-2 py-2 font-medium max-lg:hidden ${ridotta}`}>{tr("Stato")}</th>
@@ -675,7 +673,7 @@ function ContenutoAnalisi(props: Props & {
                         title={r.voce.descrizione} aria-expanded={attiva} disabled={righeBloccate}
                         onClick={e => apri({ tipo: "voce", id: r.voce.id }, e.currentTarget)}>
                         <span className="line-clamp-2 break-words">
-                          {r.voce.codice && <><span className={`mr-1 inline-block max-w-full sm:max-w-[6.5rem] md:max-w-[11rem] lg:max-w-full truncate rounded bg-slate-100 px-1.5 align-bottom text-[10px] leading-5 ${ridotta} font-semibold tracking-wide text-slate-700`} title={r.voce.codice}>{r.voce.codice}</span>{" "}</>}
+                          {r.voce.codice && <><span className={`mr-1 inline-block max-w-full sm:max-w-[6.5rem] md:max-w-[11rem] lg:max-w-full truncate rounded bg-slate-100 text-center lg:min-w-[3.5rem] px-1.5 align-bottom text-[10px] leading-5 ${ridotta} font-semibold tracking-wide text-slate-700`} title={r.voce.codice}>{r.voce.codice}</span>{" "}</>}
                           {nomeDistinto(r.voce)}
                         </span>
                       </button>
@@ -702,7 +700,7 @@ function ContenutoAnalisi(props: Props & {
                       </div>
                     </td>
                     <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums max-lg:hidden ${ridotta}`}>{r.voce.quantita?.toLocaleString(intlCampo()) ?? "—"} {r.voce.unita}</td>
-                    <td className="whitespace-nowrap py-1.5 tabular-nums max-sm:col-span-2 max-sm:flex max-sm:min-h-10 max-sm:items-center max-sm:justify-between max-sm:pb-0 sm:px-2"><span className="text-xs text-slate-600 sm:hidden">{tr("Costo")}</span>{(() => {
+                    <td className="whitespace-nowrap py-1.5 tabular-nums max-sm:col-span-2 max-sm:flex max-sm:min-h-10 max-sm:items-center max-sm:justify-between max-sm:pb-0 sm:px-2 sm:text-right"><span className="text-xs text-slate-600 sm:hidden">{tr("Costo")}</span>{(() => {
                       const aMano = proprie.length === 1 && proprie[0].fonte === FONTE_A_MANO ? proprie[0] : null;
                       // Il costo della riga resta quello scritto; la parte di costi comuni si legge a fianco, così i conti tornano.
                       const comuniRiga = (quota?.fase ?? 0) + (quota?.preventivo ?? 0);
@@ -720,7 +718,7 @@ function ContenutoAnalisi(props: Props & {
                       const inSospeso = sospeso?.valore;
                       // Se la riga era uscita dalla ricerca, al ritorno riparte da quello che si era scritto.
                       const scritto = !inSospeso ? null : !inSospeso.length ? "" : inSospeso[0].fonte === FONTE_A_MANO ? costoDaScrivere(numeroCosto(inSospeso[0].prezzo), 4) : null;
-                      return <span className="flex items-center gap-1.5">
+                      return <span className="flex items-center gap-1.5 sm:justify-end">
                         <CostoInRiga iniziale={costoDaScrivere(valore, aMano ? 4 : 2)} scritto={scritto} inAttesa={!!sospeso} nonSalvato={fallito} onInizio={() => costi.inizia(r.voce.id)} disabled={righeBloccate}
                           etichetta={tr("Costo di {voce}", { voce: nomeDistinto(r.voce) })} segnaposto={aMisura && unita ? `€/${unita}` : "€"} onSalva={(t, comePrima) => salvaCostoInRiga(r.voce, t, aMisura, comePrima)} />
                         {!fallito && pieno !== null && ((aMisura && q !== 1) || nota) && <span className="flex flex-col text-xs text-slate-600 max-sm:order-first max-sm:items-end">
@@ -728,7 +726,7 @@ function ContenutoAnalisi(props: Props & {
                       </span>;
                     })()}</td>
                     <td className={`whitespace-nowrap py-1.5 tabular-nums max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-1.5 max-sm:pb-0 max-sm:pt-1 sm:px-2 sm:text-right ${ridotta}`}><span className="text-xs text-slate-600 sm:hidden">{tr("Vendita")}</span>{formato(r.voce.vendita)}</td>
-                    <td className={`whitespace-nowrap py-1.5 tabular-nums max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-1.5 max-sm:pb-0 max-sm:pt-1 sm:px-2 sm:pr-4 sm:text-right ${(margine ?? 0) < 0 ? "font-semibold text-red-700" : ""}`}><span className="text-xs font-normal text-slate-600 sm:hidden">{tr("Margine")}</span><span>{euro(margine)}{margine !== null && r.voce.vendita ? <span className={`ml-1.5 text-xs max-md:hidden ${margine < 0 ? "" : "text-slate-600"}`}>{pct1(soldi(margine) / r.voce.vendita * 100)}</span> : null}</span></td>
+                    <td className={`whitespace-nowrap py-1.5 tabular-nums max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-1.5 max-sm:pb-0 max-sm:pt-1 sm:px-2 sm:pr-4 sm:text-right ${voceInPerdita(r, quota) ? "font-semibold text-red-700" : ""}`}><span className="text-xs font-normal text-slate-600 sm:hidden">{tr("Margine")}</span><span>{euro(margine)}{margine !== null && r.voce.vendita ? <span className={`ml-1.5 text-xs max-md:hidden ${margine < 0 ? "" : "text-slate-600"}`}>{pct1(soldi(margine) / r.voce.vendita * 100)}</span> : null}</span></td>
                     <td className={`whitespace-nowrap px-2 py-1.5 max-lg:hidden ${ridotta}`}>{r.voce.inclusa && (r.incompleto || quota?.parziale)
                       ? <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-900">{r.incompleto ? tr("Da completare") : tr("Costi parziali")}</Badge>
                       : <span className="text-xs text-slate-600">{!r.voce.inclusa ? tr("Fuori dal totale") : daRicarico ? tr("Dal ricarico") : tr("Analizzata")}</span>}</td>
@@ -737,7 +735,7 @@ function ContenutoAnalisi(props: Props & {
                 <tfoot className="sticky -bottom-px z-[1] bg-slate-50 text-sm font-semibold shadow-[0_-1px_0_0_#cbd5e1] max-sm:hidden [&_td]:bg-slate-50"><tr>
                   <td className="py-2 pl-5 pr-2">{tr("Totale preventivo")}</td>
                   <td className={`max-lg:hidden ${ridotta}`} />
-                  <td className="whitespace-nowrap px-2 py-2 tabular-nums">{riepilogo[1][1]}{riepilogo[1][3] && <span className="ml-1.5 text-xs font-normal text-slate-600">{riepilogo[1][3]}</span>}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{riepilogo[1][1]}{riepilogo[1][3] && <span className="ml-1.5 text-xs font-normal text-slate-600">{riepilogo[1][3]}</span>}</td>
                   <td className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${ridotta}`}>{riepilogo[0][1]}</td>
                   <td className={`whitespace-nowrap py-2 pl-2 pr-4 text-right tabular-nums ${tonoMargine}`}>{riepilogo[2][1]}{riepilogo[2][3] && <span className="ml-1.5 text-xs font-normal max-md:hidden">{riepilogo[2][3]}</span>}</td>
                   <td className={`max-lg:hidden ${ridotta}`} />
@@ -778,7 +776,7 @@ function ContenutoAnalisi(props: Props & {
                   {!!quotaCorrente?.preventivo && <DatoCosto nome={tr("Quota del preventivo")} valore={euro(quotaCorrente.preventivo)} />}
                   <DatoCosto nome={corrente ? tr("Costo completo") : tr("Costo comune")} valore={euro(costoPannello)} />
                   {corrente && <DatoCosto nome={tr("Vendita netta")} valore={formato(corrente.voce.vendita)} />}
-                  {corrente && <div><dt className="text-xs text-slate-600">{tr("Margine")}</dt><dd className={`font-semibold tabular-nums ${(margineVivo ?? 0) < 0 ? "text-red-700" : ""}`}>{euro(margineVivo)}
+                  {corrente && <div><dt className="text-xs text-slate-600">{tr("Margine")}</dt><dd className={`font-semibold tabular-nums ${perditaViva ? "text-red-700" : ""}`}>{euro(margineVivo)}
                     {margineVivo !== null && !!corrente.voce.vendita && <span className="ml-1.5 text-xs font-normal text-slate-600">{pct1(soldi(margineVivo) / corrente.voce.vendita * 100)}</span>}</dd></div>}
                 </dl>
                 {trasfertaModificata && <p role="status" className="rounded-md bg-blue-50 px-2.5 py-2 text-xs text-blue-900">

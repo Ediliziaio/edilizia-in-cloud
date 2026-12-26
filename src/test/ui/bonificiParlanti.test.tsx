@@ -96,7 +96,7 @@ it("does not turn an unavailable backend into zero taxes or an empty register", 
     "Registro non disponibile",
   );
   expect(
-    screen.queryByRole("group", { name: "Ritenute verificate nel periodo" }),
+    screen.queryByText("Ritenute verificate nel periodo"),
   ).not.toBeInTheDocument();
 });
 it("chi non le può leggere lo legge scritto, invece di uno zero o di un guasto", () => {
@@ -105,12 +105,12 @@ it("chi non le può leggere lo legge scritto, invece di uno zero o di un guasto"
   panel();
   expect(screen.getByRole("alert")).toHaveTextContent("Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.");
   expect(screen.queryByRole("button", { name: "Riprova" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("group", { name: "Ritenute verificate nel periodo" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Ritenute verificate nel periodo")).not.toBeInTheDocument();
 });
 it("requires reference and confirmation before certification or reversal", () => {
   panel();
   expect(
-    screen.getByRole("group", { name: "Ritenute verificate nel periodo" }),
+    screen.getByText("Ritenute verificate nel periodo").closest(".dato"),
   ).toHaveTextContent("991,80");
   fireEvent.click(
     screen.getByRole("button", { name: "Riscontra certificazione" }),
@@ -132,7 +132,7 @@ it("excludes reversed receipts from totals and never offers write controls read-
   state.canEdit = false;
   panel();
   expect(
-    screen.getByRole("group", { name: "Ritenute verificate nel periodo" }),
+    screen.getByText("Ritenute verificate nel periodo").closest(".dato"),
   ).toHaveTextContent("0,00");
   expect(screen.queryByRole("button", { name: "Storna" })).toBeNull();
   expect(

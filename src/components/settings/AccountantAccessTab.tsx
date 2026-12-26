@@ -20,6 +20,7 @@
  *  - update-accountant-company-access
  */
 
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -327,7 +328,7 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
 
   if (!companyId) {
     return (
-      <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-900">
+      <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
         {t("Scegli prima un'azienda per gestire l'accesso del commercialista.")}
       </div>
     );
@@ -345,10 +346,12 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
             {t("Dai al tuo commercialista l'accesso ai dati dell'azienda. Scegli cosa può fare e revocalo quando vuoi.")}
           </p>
         </div>
-        <Button onClick={() => setInviteOpen(true)} className="gap-2" disabled={soloLettura}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          {t("Invita il commercialista")}
-        </Button>
+        <NuovoInTestata sempre dati={!soloLettura && { etichetta: t("Invita il commercialista"), onClick: () => setInviteOpen(true) }}>
+          <Button onClick={() => setInviteOpen(true)} className="gap-2" disabled={soloLettura}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t("Invita il commercialista")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {/* KPI cards */}
@@ -375,7 +378,7 @@ export function AccountantAccessTab({ soloLettura = false }: { soloLettura?: boo
                 </p>
                 <p className="mt-1 text-2xl font-bold">{invitedCount}</p>
               </div>
-              <Clock className="h-6 w-6 text-amber-500" />
+              <Clock className="h-6 w-6 text-orange-500" />
             </div>
           </CardContent>
         </Card>

@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import type { NavigateFunction } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  format, addDays, startOfWeek, startOfMonth, endOfMonth, isSameDay, addWeeks, subWeeks, addMonths, subMonths,
+  format, addDays, startOfWeek, startOfMonth, endOfMonth, isSameDay, isSameMonth, addWeeks, addMonths,
   parseISO, isToday, isTomorrow, isYesterday,
   differenceInCalendarDays, eachDayOfInterval, getDay,
 } from "date-fns";
@@ -111,23 +111,23 @@ function statusBadge(status: string, t: FnT) {
     in_corso:       { label: t("In corso"),    cls: "bg-green-100 text-green-700" },
     in_lavorazione: { label: t("In corso"),    cls: "bg-green-100 text-green-700" },
     completato:     { label: t("Completato"),  cls: "bg-slate-100 text-slate-600" },
-    sospeso:        { label: t("Sospeso"),     cls: "bg-amber-100 text-amber-700" },
+    sospeso:        { label: t("Sospeso"),     cls: "bg-orange-100 text-orange-800" },
   };
   return map[status?.toLowerCase()] ?? { label: status ?? "—", cls: "bg-muted text-muted-foreground" };
 }
 
 function appointmentTypeLabel(type: string, t: FnT) {
-  const map: Record<string, { label: string; cls: string; emoji: string }> = {
-    sopralluogo:      { label: t("Sopralluogo"),       cls: "bg-sky-100 text-sky-800",  emoji: "🔍" },
-    sopralluogo_tecnico: { label: t("Sopralluogo Tecnico"), cls: "bg-sky-100 text-sky-800", emoji: "🔍" },
-    consegna:         { label: t("Consegna"),           cls: "bg-teal-100 text-teal-700",     emoji: "📦" },
-    riunione:         { label: t("Riunione"),           cls: "bg-slate-100 text-slate-700", emoji: "👥" },
-    misura:           { label: t("Presa misure"),       cls: "bg-cyan-100 text-cyan-700",     emoji: "📏" },
-    installazione:    { label: t("Installazione"),      cls: "bg-emerald-100 text-emerald-700", emoji: "🔧" },
-    manutenzione:     { label: t("Manutenzione"),       cls: "bg-amber-100 text-amber-700",   emoji: "🛠" },
-    generico:         { label: t("Appuntamento"),       cls: "bg-slate-100 text-slate-600",    emoji: "📅" },
+  const map: Record<string, { label: string; cls: string}> = {
+    sopralluogo:      { label: t("Sopralluogo"),       cls: "bg-sky-100 text-sky-800" },
+    sopralluogo_tecnico: { label: t("Sopralluogo Tecnico"), cls: "bg-sky-100 text-sky-800" },
+    consegna:         { label: t("Consegna"),           cls: "bg-teal-100 text-teal-700" },
+    riunione:         { label: t("Riunione"),           cls: "bg-slate-100 text-slate-700" },
+    misura:           { label: t("Presa misure"),       cls: "bg-cyan-100 text-cyan-700" },
+    installazione:    { label: t("Installazione"),      cls: "bg-emerald-100 text-emerald-700" },
+    manutenzione:     { label: t("Manutenzione"),       cls: "bg-orange-100 text-orange-800" },
+    generico:         { label: t("Appuntamento"),       cls: "bg-slate-100 text-slate-600" },
   };
-  return map[type?.toLowerCase()] ?? { label: type ?? t("Evento"), cls: "bg-slate-100 text-slate-600", emoji: "📅" };
+  return map[type?.toLowerCase()] ?? { label: type ?? t("Evento"), cls: "bg-slate-100 text-slate-600" };
 }
 
 const formatKm = distanzaCampo;
@@ -235,6 +235,16 @@ export default function CampoCalendario() {
     },
   });
 
+  const vaiAlGiorno = (giorno: Date) => {
+    setSelectedDay(giorno);
+    setWeekStart(startOfWeek(giorno, { weekStartsOn: 1 }));
+    setCurrentMonth(giorno);
+  };
+  const vaiAOggi = () => vaiAlGiorno(new Date());
+  // Avanti e indietro portano anche l'agenda: prima restava su un giorno che non si vedeva più.
+  const spostaPeriodo = (verso: 1 | -1) => vaiAlGiorno(viewMode === "week" ? addWeeks(selectedDay, verso) : addMonths(selectedDay, verso));
+  const cambiaVista = (vista: "week" | "month") => { vaiAlGiorno(selectedDay); setViewMode(vista); };
+
   const isLoading = loadingCantieri || loadingApp;
 
   // Filtra items per giorno
@@ -335,27 +345,11 @@ export default function CampoCalendario() {
       )}
       {/* Telefono (collaudo 23/11, «più semplice»): solo il titolo. I 4 contatori (Oggi, Settimana, Cantieri,
           «Appunt.») ripetevano la barra dei giorni e l'agenda subito sotto. */}
-      <div className="rounded-2xl border bg-background p-4 shadow-sm max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none md:p-5">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0">
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary max-md:hidden">
-              <HardHat className="h-3.5 w-3.5" />
-              {t("Area campo")}
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("I miei lavori")}</h1>
-            {/* Su mobile lo spazio è dei dati, non del sottotitolo */}
-            <p className="mt-1 hidden max-w-2xl text-sm text-muted-foreground md:block">
-              {t("Calendario operativo con cantieri, sopralluoghi, indirizzi e avanzamento lavori in una vista unica.")}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-4 gap-1.5 max-md:hidden sm:gap-2 xl:min-w-[560px]">
-            <SummaryTile icon={CalendarDays} label={t("Oggi")} value={todayItems.length} tone="blue" />
-            <SummaryTile icon={CalendarRange} label={t("Settimana")} value={weekItemsCount} tone="indigo" />
-            <SummaryTile icon={Building2} label={t("Cantieri")} value={allCantieri.length} tone="emerald" />
-            <SummaryTile icon={Clock} label={t("Appunt.")} value={allAppuntamenti.length} tone="amber" />
-          </div>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{t("I miei lavori")}</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground max-md:hidden">
+          {[[t("Oggi"), todayItems.length], [t("Settimana"), weekItemsCount], [t("Cantieri"), allCantieri.length], [t("Appuntamenti"), allAppuntamenti.length]].map(([nome, n]) => `${nome}: ${n}`).join(" · ")}
+        </p>
       </div>
 
       <div role="group" aria-label={t("Vista operativa")} className="flex gap-1">
@@ -395,55 +389,28 @@ export default function CampoCalendario() {
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-[430px_minmax(0,1fr)]">
         <aside className="space-y-3 xl:sticky xl:top-20 xl:self-start">
           <div className="rounded-2xl border bg-background p-3 shadow-sm md:p-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground max-md:hidden">{t("Vista calendario")}</p>
-                <p className="text-sm font-semibold capitalize">
-                  {viewMode === "week" ? format(weekStart, "MMMM yyyy", { locale: dateFnsCampo() }) : format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
-                </p>
-              </div>
-              <div className="flex rounded-xl bg-muted p-0.5">
-                <button
-                  onClick={() => setViewMode("week")}
-                  className={cn(
-                    "flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition-all",
-                    viewMode === "week" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
-                  )}
-                >
-                  <CalendarRange className="h-3.5 w-3.5" />
-                  {t("Settimana")}
-                </button>
-                <button
-                  onClick={() => setViewMode("month")}
-                  className={cn(
-                    "flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition-all",
-                    viewMode === "month" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
-                  )}
-                >
-                  <CalendarDays className="h-3.5 w-3.5" />
-                  {t("Mese")}
-                </button>
+            <div className="mb-3 flex items-center gap-1">
+              <Button variant="outline" size="icon" className="size-10 shrink-0" aria-label={t("Periodo precedente")} onClick={() => spostaPeriodo(-1)}><ChevronLeft className="size-5" /></Button>
+              <p className="min-w-0 flex-1 truncate text-center text-sm font-bold first-letter:uppercase" aria-live="polite">
+                {viewMode === "week"
+                  ? `${format(weekStart, isSameMonth(weekStart, addDays(weekStart, 6)) ? "d" : "d MMM", { locale: dateFnsCampo() })} – ${format(addDays(weekStart, 6), "d MMM", { locale: dateFnsCampo() })}`
+                  : format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
+              </p>
+              <Button variant="outline" size="icon" className="size-10 shrink-0" aria-label={t("Periodo successivo")} onClick={() => spostaPeriodo(1)}><ChevronRight className="size-5" /></Button>
+              <Button variant="outline" className="h-10 shrink-0 px-3" onClick={vaiAOggi}>{t("Oggi")}</Button>
+              <div role="group" aria-label={t("Periodo del calendario")} className="flex shrink-0 rounded-lg bg-muted p-0.5">
+                {(["week", "month"] as const).map((v) => (
+                  <button key={v} type="button" aria-pressed={viewMode === v} aria-label={v === "week" ? t("Settimana") : t("Mese")} title={v === "week" ? t("Settimana") : t("Mese")}
+                    onClick={() => cambiaVista(v)}
+                    className={cn("flex size-9 items-center justify-center rounded-md", viewMode === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>
+                    {v === "week" ? <CalendarRange className="size-4" /> : <CalendarDays className="size-4" />}
+                  </button>
+                ))}
               </div>
             </div>
 
             {viewMode === "week" && (
               <>
-                <div className="mb-3 flex items-center justify-between">
-                  <button onClick={() => setWeekStart(w => subWeeks(w, 1))}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border bg-background transition-all active:scale-95">
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <div className="text-center">
-                    <p className="text-sm font-bold">{t("Settimana")}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {format(weekStart, "d MMM", { locale: dateFnsCampo() })} - {format(addDays(weekStart, 6), "d MMM", { locale: dateFnsCampo() })}
-                    </p>
-                  </div>
-                  <button onClick={() => setWeekStart(w => addWeeks(w, 1))}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border bg-background transition-all active:scale-95">
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
                 <div className="grid grid-cols-7 gap-1">
                   {weekDays.map((day) => {
                     const isSelected = isSameDay(day, selectedDay);
@@ -474,19 +441,6 @@ export default function CampoCalendario() {
 
             {viewMode === "month" && (
               <>
-                <div className="mb-3 flex items-center justify-between">
-                  <button onClick={() => setCurrentMonth(m => subMonths(m, 1))}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border bg-background transition-all active:scale-95">
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <span className="text-sm font-bold capitalize">
-                    {format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
-                  </span>
-                  <button onClick={() => setCurrentMonth(m => addMonths(m, 1))}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border bg-background transition-all active:scale-95">
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
                 <div className="grid grid-cols-7 gap-1 mb-1">
                   {["Lu", "Ma", "Me", "Gi", "Ve", "Sa", "Do"].map(d => (
                     <div key={d} className="py-1 text-center text-[10px] font-bold text-muted-foreground">{t(d)}</div>
@@ -552,16 +506,6 @@ export default function CampoCalendario() {
               <div className="flex flex-wrap items-center gap-2">
                 {selectedAppointments > 0 && <AgendaPill icon={ClipboardList} label={selectedAppointments === 1 ? t("1 appuntamento") : t("{n} appuntamenti", { n: selectedAppointments })} />}
                 {selectedSites > 0 && <AgendaPill icon={HardHat} label={selectedSites === 1 ? t("1 cantiere") : t("{n} cantieri", { n: selectedSites })} />}
-                {!isToday(selectedDay) && (
-                  <button onClick={() => {
-                    setSelectedDay(new Date());
-                    setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }));
-                    setCurrentMonth(new Date());
-                  }}
-                    className="h-9 rounded-lg bg-primary/10 px-3 text-xs font-semibold text-primary transition-all active:bg-primary/20">
-                    {t("Torna a oggi")}
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -648,7 +592,6 @@ export default function CampoCalendario() {
               <div className="space-y-5">
                 <SheetHeader className="text-left">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-lg">{typeInfo.emoji}</span>
                     <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full", typeInfo.cls)}>
                       {typeInfo.label}
                     </span>
@@ -754,36 +697,6 @@ export default function CampoCalendario() {
   );
 }
 
-function SummaryTile({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: number;
-  tone: "blue" | "indigo" | "emerald" | "amber";
-}) {
-  const tones = {
-    blue: "bg-blue-50 text-blue-700 border-blue-100",
-    indigo: "bg-slate-50 text-slate-700 border-slate-200",
-    emerald: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    amber: "bg-amber-50 text-amber-700 border-amber-100",
-  };
-
-  return (
-    <div className={cn("rounded-xl border p-2.5 md:p-3", tones[tone])}>
-      <div className="mb-1.5 flex items-center justify-between gap-1 md:mb-2">
-        <Icon className="h-3.5 w-3.5 md:h-4 md:w-4" />
-        <span className="text-lg font-black tabular-nums leading-none md:text-xl">{value}</span>
-      </div>
-      {/* niente truncate: "SETTIMANA/APPUNTAMENTI" diventavano "SETTI…" su 375px */}
-      <p className="text-[10px] font-bold uppercase leading-tight opacity-80 md:text-[11px] md:tracking-wide">{label}</p>
-    </div>
-  );
-}
-
 function AgendaPill({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <div className="inline-flex h-9 items-center gap-2 rounded-lg border bg-muted/40 px-3 text-xs font-semibold text-muted-foreground">
@@ -837,7 +750,6 @@ function AppuntamentoCard({
       <div className="flex items-start justify-between gap-2 mb-1.5">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className="text-sm">{typeInfo.emoji}</span>
             <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", typeInfo.cls)}>
               {typeInfo.label}
             </span>
@@ -870,26 +782,10 @@ function AppuntamentoCard({
         )}
       </div>
 
-      {(item.formatted_address || distanceFromSede != null) && (
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {item.formatted_address && (
-            <div className="rounded-xl bg-muted/60 px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{t("Dove andare")}</p>
-              <p className="mt-0.5 truncate text-xs font-semibold text-foreground">{item.formatted_address}</p>
-            </div>
-          )}
-          {distanceFromSede != null && (
-            <>
-              <div className="rounded-xl bg-blue-50 px-3 py-2 text-blue-700">
-                <p className="text-[10px] font-bold uppercase tracking-wide opacity-75">{t("Distanza")}</p>
-                <p className="mt-0.5 text-xs font-black">{formatKm(distanceFromSede)}</p>
-              </div>
-              <div className="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-700">
-                <p className="text-[10px] font-bold uppercase tracking-wide opacity-75">{t("Tempo stimato")}</p>
-                <p className="mt-0.5 text-xs font-black">{formatDriveTime(distanceFromSede)}</p>
-              </div>
-            </>
-          )}
+      {distanceFromSede != null && (
+        <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
+          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">{t("Distanza")}: {formatKm(distanceFromSede)}</span>
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{t("Tempo stimato")}: {formatDriveTime(distanceFromSede)}</span>
         </div>
       )}
     </button>

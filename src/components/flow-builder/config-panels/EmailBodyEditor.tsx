@@ -8,8 +8,8 @@
  * RICERCA su tutto. Le variabili sono quelle reali del catalogo trigger +
  * eventuali campi personalizzati (marketing_custom_fields).
  */
-import { useMemo, useRef, useState } from "react";
-import { Variable, ChevronRight, ChevronDown } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Plus, ChevronRight, ChevronDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { buildVariableCategories, type PickerVariable, type PickerCategory } from "./emailVariableCatalog";
 import { emailCustomFieldKey } from "../../../../supabase/functions/_shared/automationEmail";
+import { nomeCampo } from "@/lib/automations/fraseAutomazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface EmailVariable {
@@ -93,7 +94,10 @@ export function EmailBodyEditor({
     return out;
   }, [q, categories]);
 
-  const insertVariable = (key: string) => { editorRef.current?.insertContent(`{{${key}}}`); setVariablesOpen(false); setSearch(""); };
+  const nomeDato = useCallback((tag: string) => t(nomeCampo(tag)), [t]);
+  /** Scelto un dato, il cursore torna nel testo e non sul bottone. */
+  const inserito = useRef(false);
+  const insertVariable = (key: string) => { inserito.current = true; editorRef.current?.insertContent(`{{${key}}}`); setVariablesOpen(false); setSearch(""); };
 
   return (
     <div className="space-y-1.5">
@@ -101,14 +105,14 @@ export function EmailBodyEditor({
         <Popover open={variablesOpen} onOpenChange={setVariablesOpen}>
           <PopoverTrigger asChild>
             <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs">
-              <Variable className="h-3.5 w-3.5" />
-              {t("Variabile")}
+              <Plus className="h-3.5 w-3.5" />
+              {t("Dati da inserire")}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-72 p-2" align="end">
+          <PopoverContent className="w-72 p-2" align="end" onCloseAutoFocus={(e) => { if (inserito.current) { e.preventDefault(); inserito.current = false; } }}>
             <Input
               autoFocus
-              placeholder={t("Cerca variabile o campo…")}
+              placeholder={t("Cerca un dato: nome, città, importo…")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 text-xs mb-2"
@@ -125,7 +129,6 @@ export function EmailBodyEditor({
                       className="w-full text-left px-2 py-1.5 rounded hover:bg-muted text-xs">
                       <span className="font-medium">{t(v.label)}</span>
                       <span className="ml-1 text-[10px] text-muted-foreground">· {t(cat)}</span>
-                      <span className="block text-[10px] text-muted-foreground font-mono">{`{{${v.key}}}`}</span>
                     </button>
                   ))}
                 </div>
@@ -149,7 +152,6 @@ export function EmailBodyEditor({
                               <button key={v.key} type="button" onClick={() => insertVariable(v.key)}
                                 className="w-full text-left px-2 py-1 rounded hover:bg-muted text-xs">
                                 <span>{t(v.label)}</span>
-                                <span className="block text-[10px] text-muted-foreground font-mono">{`{{${v.key}}}`}</span>
                               </button>
                             ))}
                           </div>
@@ -167,8 +169,9 @@ export function EmailBodyEditor({
         ref={editorRef}
         value={value}
         onChange={onChange}
-        placeholder={placeholder ?? t("Scrivi l'email… usa la barra per formattare e il bottone Variabile per personalizzare.")}
+        placeholder={placeholder ?? t("Scrivi l'email. Con «Dati da inserire» metti il nome del cliente e gli altri dati.")}
         minHeight={minHeight}
+        campi={nomeDato}
       />
     </div>
   );

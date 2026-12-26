@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 /** Le stesse parole arancioni della commessa: chi le riusa non inventa un'altra misura. */
 export const PAROLE_AVVISO =
-  "min-h-6 rounded text-left text-xs font-semibold text-orange-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300";
+  "min-h-6 rounded text-left text-xs font-semibold segno-avviso text-orange-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300";
 
 export function AvvisoInRiga({ testo, largo, className, children }: {
   /** Poche parole: il resto va nel dettaglio. */

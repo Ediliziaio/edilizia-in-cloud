@@ -47,7 +47,7 @@ export function StrumentiComputo({ companyId, orderId, nomeFase, fase, voceIds =
     <Button type="button" size="sm" variant="outline" className={fase ? "tap-compact h-7 px-1.5 text-xs" : "tap-compact h-8 px-2.5 text-xs"}
       title={fase ? t("Acquisti, abaco e servizi della fase") : t("Acquisti, abaco, servizi e documento")}
       aria-label={fase ? t("Acquisti, abaco e servizi di {fase}", { fase: fase.nome }) : t("Strumenti del computo")}
-      onClick={() => setAperto(true)}><FileText className="h-3.5 w-3.5" aria-hidden /><span className={fase ? "ml-1 max-lg:sr-only" : "ml-1"}>{etichetta ?? t("Computo")}</span></Button>
+      onClick={() => setAperto(true)}><FileText className="h-3.5 w-3.5" aria-hidden /><span className={fase ? "sr-only" : "ml-1"}>{etichetta ?? t("Computo")}</span></Button>
     <Dialog open={aperto} onOpenChange={setAperto}>
       <DialogContent className="flex max-h-[92dvh] max-w-6xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b px-5 pb-3 pt-4 text-left">

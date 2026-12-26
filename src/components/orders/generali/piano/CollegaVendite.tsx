@@ -80,7 +80,7 @@ export function Anteprima({ modello, conferma, chiudi, occupato }: {
               </option>)}
             </select>}
           {r && <div className="tabular-nums md:text-right">{t("Listino")} {valuta.format(r.listino)}<br/>
-            <strong className={scarto(r) ? "text-amber-700" : ""}>Δ {valuta.format(scarto(r)/100)}</strong></div>}
+            <strong className={scarto(r) ? "text-orange-700" : ""}>Δ {valuta.format(scarto(r)/100)}</strong></div>}
         </div>;
       })}
     </div>

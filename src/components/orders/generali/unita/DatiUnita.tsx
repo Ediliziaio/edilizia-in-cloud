@@ -108,7 +108,7 @@ export function DatiUnita({ generaleId, unita: u, vedeImporti }: { generaleId: s
           </div>
           <fieldset disabled={salva.isPending}>
             {!dettaglio && u.superfici && commerciale(u.superfici) !== leggiCampo(v.mq) &&
-              <p className="px-4 text-xs text-amber-700">{tr("I m² manuali differiscono dal dettaglio salvato. Riapplica il calcolo per riallinearli.")}</p>}
+              <p className="px-4 text-xs text-orange-700">{tr("I m² manuali differiscono dal dettaglio salvato. Riapplica il calcolo per riallinearli.")}</p>}
             <SuperficiUnita key={u.orderId + "-" + reset} iniziali={u.superfici} listino={vedeImporti ? v.listino : undefined}
               applica={(s, mq, prezzo) => {
                 applica(s);

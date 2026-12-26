@@ -73,7 +73,7 @@ describe("RenderBagnoNew", () => {
 
     expect(container.textContent).toContain("Stesso bagno, nuove finiture");
     expect(container.textContent).toContain("Foto del bagno attuale");
-    expect(container.textContent).toContain("Analizza con AI");
+    expect(container.textContent).toContain("Vai alle scelte");
 
     act(() => root.unmount());
     container.remove();

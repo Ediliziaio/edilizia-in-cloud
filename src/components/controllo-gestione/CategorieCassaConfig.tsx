@@ -220,7 +220,7 @@ export function CategorieCassaConfig() {
                 <p className="font-semibold">{g.label}</p>
                 <ul className="mt-1 space-y-0.5">
                   {VOCI_CASSA.filter((v) => v.gruppo === g.key && !RIGHE_MANUALI.has(v.key)).map((v) => (
-                    <li key={v.key} className={cn("flex justify-between gap-2", v.daClassificare && "text-amber-800 dark:text-amber-300")}>
+                    <li key={v.key} className={cn("flex justify-between gap-2", v.daClassificare && "text-orange-800 dark:text-orange-300")}>
                       <span className="truncate">{v.label}</span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">{anteprima.get(v.key) ?? 0}</span>
                     </li>

@@ -116,8 +116,8 @@ describe("Company WhatsApp administration and monitoring", () => {
       .toBeInTheDocument();
     expect(screen.getByText("Non rilevata")).toBeInTheDocument();
     expect(screen.getByText("RAM").parentElement).toHaveTextContent("RAMNon rilevato");
-    expect(screen.getByText("Messaggi elaborati").parentElement).toHaveTextContent("10");
-    expect(screen.getByText("In coda").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("Messaggi elaborati").closest(".dato")).toHaveTextContent("10");
+    expect(screen.getByText("In coda").closest(".dato")).toHaveTextContent("2");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Una sessione richiede attenzione",
     );

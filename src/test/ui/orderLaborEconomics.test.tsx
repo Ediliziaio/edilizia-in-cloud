@@ -122,4 +122,4 @@ describe("Manodopera in Fatture e costi", () => {
   });
 });
 
-it("rapportini in attesa non mostrano uno scostamento completo",()=>{const s=state();s.pendingReports.data=1;mocks.read.mockReturnValue(s);view();expect(screen.getByText(/Rapportini in attesa: 1/)).toBeInTheDocument();expect(screen.getByText("Scostamento dal budget").parentElement).toHaveTextContent("—");});
+it("rapportini in attesa non mostrano uno scostamento completo",()=>{const s=state();s.pendingReports.data=1;mocks.read.mockReturnValue(s);view();expect(screen.getByText(/Rapportini in attesa: 1/)).toBeInTheDocument();expect(screen.getByText("Scostamento dal budget").closest(".dato")).toHaveTextContent("—");});

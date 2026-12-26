@@ -111,7 +111,7 @@ export default function CampoMezzi() {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         {header}
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+        <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-orange-900">
           <p className="text-sm font-bold">{tr("Mezzi non caricati")}</p>
           <p className="mt-1 text-xs">{error instanceof Error ? error.message : tr("La richiesta non ha risposto.")} {tr("Riprova quando la rete è stabile.")}</p>
           <button

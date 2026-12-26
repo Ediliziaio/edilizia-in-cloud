@@ -86,6 +86,7 @@ beforeEach(() => {
   state.submit.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
+const schede = () => screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/campo/"));
 describe("Sopralluoghi nell’app operai", () => {
   it("il comando compatto conserva un nome accessibile esplicito", () => {
     show(<SurveyFieldHandoff detail={makeSurveyDetail()} compact />);
@@ -122,7 +123,7 @@ describe("Sopralluoghi nell’app operai", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "In ufficio" }),
     );
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(schede()).toHaveLength(1);
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
       "/campo/sopralluoghi/s2",
@@ -136,7 +137,9 @@ describe("Sopralluoghi nell’app operai", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Azzera" }),
     );
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(schede()).toHaveLength(2);
+    // Il navigatore è un collegamento a parte: solo su ciò che è ancora da fare e ha un indirizzo.
+    expect(screen.getByRole("link", { name: "Portami lì" })).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("searchbox")).toHaveValue("");
   });
   it("consegna solo dopo conferma esplicita", async () => {

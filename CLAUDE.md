@@ -420,9 +420,6 @@ Quindi:
 
 ## I totali dell'azienda
 
-**A che punto è (25/12/2026).** La migrazione `totali_azienda_protetti` aspetta in `supabase/migrations-pending/`: si applica
-quando l'app che scrive «—» è online, perché quella di prima al posto di un numero vuoto scrive 0. Chi la applica toglie questo paragrafo.
-
 Chi non ha «Venduto e importi» non riceve nemmeno le somme: venduto, incassato, da incassare, valore dei clienti. Incassi, costi e
 margini seguono ognuno il proprio permesso. Lo decide una funzione sola, `private.vede_totali(azienda, cosa)`, che legge
 `private.diritti_economici_azienda`.

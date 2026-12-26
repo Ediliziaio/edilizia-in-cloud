@@ -269,7 +269,7 @@ export default function ProduttoriDashboard() {
 
       {isLoading ? <Skeleton className="h-40 w-full" />
         : produttori.length === 0 ? !isError && <Card><StatoVuoto icona={Factory} titolo="Nessun produttore ancora"
-          testo="I produttori sono fabbriche white-label che gestiscono i propri rivenditori, col proprio brand e dominio. Crea il primo per iniziare." /></Card>
+          testo="I produttori sono fabbriche che gestiscono i propri rivenditori, col proprio brand e dominio. Crea il primo per iniziare." /></Card>
         : filtered.length === 0 ? <Card><p className="p-6 text-center text-sm text-muted-foreground">Nessun produttore corrisponde ai filtri.</p></Card>
         : (
           <Card className={SCHEDA_ELENCO}>
@@ -288,10 +288,10 @@ function DettaglioProduttore({ p, onChanged }: { p: Produttore; onChanged: () =>
     <DettaglioRiga>
       <Valori voci={[
         { nome: "Cliente da", valore: p.created_at ? new Date(p.created_at).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "—" },
-        { nome: "MRR rivenditori", valore: `${formatEuro(p.rivenditori.reduce((s, r) => s + (r.plan_price || 0), 0))}/mese` },
+        { nome: "Rivenditori, a listino", valore: `${formatEuro(p.rivenditori.reduce((s, r) => s + (r.plan_price || 0), 0))}/mese` },
         { nome: "Rivenditori attivi", valore: p.rivenditori.filter((r) => r.status === "active").length },
         { nome: "Rivenditori sospesi", valore: p.rivenditori.filter((r) => r.status === "suspended").length },
-        { nome: "Sconto wholesale", valore: `${p.wholesale_pct}%` },
+        { nome: "Sconto", valore: `${p.wholesale_pct}%` },
         { nome: "Tetto rivenditori", valore: p.reseller_limit > 0 ? p.reseller_limit : "illimitato" },
       ]} />
       <div className="grid items-start gap-3 xl:grid-cols-2">
@@ -378,7 +378,7 @@ function ProduttoreActions({ p, onChanged }: { p: Produttore; onChanged: () => v
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm">Tetto rivenditori</span>
-        <span className="text-xs text-muted-foreground">(0 = illimitato)</span>
+        <span className="text-xs text-muted-foreground">vale per i prossimi: chi c'è già resta. 0 = illimitato</span>
         <div className="ml-auto flex items-center gap-1.5">
           <Input type="number" min={0} value={limit} onChange={(e) => setLimit(e.target.value)} className="h-8 w-20" aria-label="Tetto rivenditori" />
           <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!limitDirty || setConfig.isPending} onClick={() => {
@@ -450,7 +450,7 @@ function WholesaleControl({ produttoreId, initialPct, onSaved }: { produttoreId:
       const r = res as { success?: boolean; error?: string } | null;
       if (r && r.success === false) throw new Error(r.error ?? "Salvataggio fallito");
     },
-    onSuccess: () => { toast.success("Sconto wholesale aggiornato"); onSaved(); },
+    onSuccess: () => { toast.success("Sconto aggiornato"); onSaved(); },
     onError: (e) => toast.error("Salvataggio fallito", { description: (e as Error).message }),
   });
   const dirty = String(initialPct ?? 0) !== pct.trim();
@@ -458,15 +458,15 @@ function WholesaleControl({ produttoreId, initialPct, onSaved }: { produttoreId:
     <div className="flex flex-wrap items-center gap-2">
       <Percent className="h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0">
-        <span className="text-sm font-medium">Sconto wholesale</span>
-        <span className="ml-1 text-xs text-muted-foreground">sul listino dei rivenditori comped</span>
+        <span className="text-sm font-medium">Sconto</span>
+        <span className="ml-1 text-xs text-muted-foreground">sui rivenditori che paga lui, dal prossimo conto</span>
       </div>
       <div className="ml-auto flex items-center gap-1.5">
         <Input
           type="number" min={0} max={100} value={pct}
           onChange={(e) => setPct(e.target.value)}
           className="h-8 w-20"
-          aria-label="Percentuale sconto wholesale"
+          aria-label="Percentuale di sconto"
         />
         <span className="text-sm text-muted-foreground">%</span>
         <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
@@ -529,8 +529,8 @@ function ChargeControl({ produttoreId, produttoreName }: { produttoreId: string;
       <div className="flex flex-wrap items-center gap-2">
         <BadgeEuro className="h-4 w-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
-          <span className="text-sm font-medium">Conto wholesale</span>
-          <span className="ml-1 text-xs text-muted-foreground">addebito sulla carta del produttore</span>
+          <span className="text-sm font-medium">Conto del mese</span>
+          <span className="ml-1 text-xs text-muted-foreground">si addebita sulla sua carta</span>
         </div>
         <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} ml-auto`} disabled={preview.isPending || charge.isPending} onClick={() => preview.mutate()}>
           {preview.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeEuro className="h-3.5 w-3.5" />}
@@ -543,7 +543,7 @@ function ChargeControl({ produttoreId, produttoreName }: { produttoreId: string;
           <AlertDialogHeader>
             <AlertDialogTitle>Addebitare {formatEuro(confirm?.amount ?? 0)}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Verrà addebitato il conto wholesale di <strong>{produttoreName}</strong> ({confirm?.period}) sulla sua carta.
+              Verrà addebitato il conto di <strong>{produttoreName}</strong> ({confirm?.period}) sulla sua carta.
               È un pagamento <strong>reale</strong> e immediato.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -566,7 +566,7 @@ function ProduttorePiani({ produttoreId }: { produttoreId: string }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
 
-  const { data: plans = [] } = useQuery({
+  const { data: plans = [], isError: pianiNonLetti, refetch: rileggiPiani } = useQuery({
     queryKey: ["admin-produttore-plans", produttoreId],
     staleTime: 60_000,
     queryFn: async (): Promise<CustomPlan[]> => {
@@ -621,6 +621,8 @@ function ProduttorePiani({ produttoreId }: { produttoreId: string }) {
             colonne={[{ titolo: "Piano", cella: (pl) => pl.name }, { titolo: "Prezzo al mese", numero: true, cella: (pl) => formatEuro(pl.price_monthly) }]}
             comandi={(pl) => <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={deactivate.isPending} onClick={() => deactivate.mutate(pl.id)}>Disattiva</Button>} />
         </div>
+      ) : pianiNonLetti ? (
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void rileggiPiani()}>Riprova</Button>}>I piani non sono stati letti.</Avviso>
       ) : (
         <p className="text-xs text-muted-foreground">Nessun piano personalizzato. Creane uno per offrirlo ai rivenditori di questo produttore.</p>
       )}

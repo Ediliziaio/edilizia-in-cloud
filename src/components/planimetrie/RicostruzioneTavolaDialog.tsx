@@ -56,8 +56,8 @@ export function RicostruzioneTavolaDialog({ documento, livelloId, scalaIndicativ
     </div>
     {risultato && ("errore" in risultato ? <p role="alert">{t(risultato.errore)}</p> : <div className="space-y-1 text-sm" role="status">
       <p>{t("Anteprima: {n} elementi applicabili, {s} sospesi, {l} nuovi ambienti chiusi.",{n:risultato.applicati.length,s:risultato.sospesi.length,l:risultato.stanzeChiuse})}</p>
-      {risultato.scalaIndicativa && <p className="text-amber-800">{t("Scala indicativa: il disegno resta una bozza da misurare.")}</p>}
-      {risultato.avvisi.map(m=><p className="text-amber-800" key={m}>{t(m)}</p>)}
+      {risultato.scalaIndicativa && <p className="text-orange-800">{t("Scala indicativa: il disegno resta una bozza da misurare.")}</p>}
+      {risultato.avvisi.map(m=><p className="text-orange-800" key={m}>{t(m)}</p>)}
       {risultato.criticita.map(m=><p role="alert" className="text-destructive" key={m}>{t(m)}</p>)}
       {risultato.sospesi.length>0 && <details><summary>{t("Mostra elementi sospesi")}</summary><ul className="max-h-28 overflow-auto list-disc pl-4 text-xs">{risultato.sospesi.map(e=><li key={e.id}>{nomi.get(e.id)} · {t(e.motivo)}</li>)}</ul></details>}
     </div>)}

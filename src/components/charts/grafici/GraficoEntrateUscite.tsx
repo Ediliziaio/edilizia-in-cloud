@@ -3,6 +3,7 @@
  * fondo a puntini, tooltip a scheda con il saldo del mese, e sopra la riga dei totali del
  * periodo (entrate, uscite, saldo). Stessa veste degli altri grafici di questa cartella.
  */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatCurrency } from "@/lib/formatters";
@@ -63,7 +64,7 @@ export function GraficoEntrateUscite({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <FasciaNumeri className="mt-3">
         <StatGrafico etichetta={t(nomeEntrate)} valore={formatEuroRiquadro(tot.entrate)} nota={t(notaPeriodo)} tono="buono" />
         <StatGrafico etichetta={t(nomeUscite)} valore={formatEuroRiquadro(tot.uscite)} nota={t(notaPeriodo)} />
         <StatGrafico
@@ -72,7 +73,7 @@ export function GraficoEntrateUscite({
           nota={tot.saldo === null ? t("Importi non visibili con i tuoi permessi") : t("entrate meno uscite")}
           tono={tot.saldo === null ? "neutro" : tot.saldo >= 0 ? "buono" : "cattivo"}
         />
-      </div>
+      </FasciaNumeri>
 
       <div className="mt-3" style={{ height: altezza }}>
         <ResponsiveContainer width="100%" height="100%">

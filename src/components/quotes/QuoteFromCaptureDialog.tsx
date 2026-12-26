@@ -12,6 +12,7 @@ import { stageCommercialUpload } from "@/lib/commercial/storage";
  *  - Testo libero
  *  - Vertical key auto-rilevato da company.vertical_key con override UI
  */
+import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { Camera, Mic, FileText, Loader2, X, Upload, Sparkles, RefreshCw, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -327,10 +328,12 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
   }, [recordingSeconds, isRecording, t]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
+    const scelti = Array.from(e.target.files ?? []);
     e.target.value = "";
 
-    if (files.length === 0) return;
+    if (scelti.length === 0) return;
+    // Le foto del telefono si alleggeriscono prima di controllare il peso.
+    const files = await alleggerisciFoto(scelti);
 
     // Suddividi in immagini valide e PDF
     const isImage = (f: File) =>

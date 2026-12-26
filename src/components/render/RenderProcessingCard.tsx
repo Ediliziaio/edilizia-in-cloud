@@ -54,7 +54,7 @@ const ACCENT: Record<NonNullable<RenderProcessingCardProps["accent"]>, {
   border: string; bgSoft: string; text: string; ring: string; bar: string;
 }> = {
   red:     { border: "border-red-100",     bgSoft: "bg-red-50",     text: "text-red-600",     ring: "border-red-300",     bar: "via-red-400" },
-  orange:  { border: "border-orange-100",  bgSoft: "bg-orange-50",  text: "text-orange-600",  ring: "border-orange-300",  bar: "via-orange-400" },
+  orange:  { border: "border-orange-100",  bgSoft: "bg-orange-50 dark:bg-orange-500/15",  text: "text-orange-600",  ring: "border-orange-300",  bar: "via-orange-400" },
   blue:    { border: "border-blue-100",    bgSoft: "bg-blue-50",    text: "text-blue-600",    ring: "border-blue-300",    bar: "via-blue-400" },
   amber:   { border: "border-amber-100",   bgSoft: "bg-amber-50",   text: "text-amber-600",   ring: "border-amber-300",   bar: "via-amber-400" },
   emerald: { border: "border-emerald-100", bgSoft: "bg-emerald-50", text: "text-emerald-600", ring: "border-emerald-300", bar: "via-emerald-400" },
@@ -133,13 +133,13 @@ export function RenderProcessingCard({
                 <Zap className={`h-5 w-5 ${a.text} animate-pulse max-md:h-4 max-md:w-4`} />
               </div>
               <div className="min-w-0">
-                <p className="font-semibold text-slate-900 truncate max-md:text-[13px]">
+                <p className="font-semibold truncate max-md:text-[13px]">
                   {t(stages[stageIdx].label)}{".".repeat(dots)}
                 </p>
                 {/* v8.6.33 — Messaggio dinamico: dopo 90s il "stima 1-2 min"
                     rassicura mentre la barra resta al 96%. Dopo 150s avviso che
                     è più del solito. */}
-                <p className="text-xs text-slate-500 max-md:text-[11px]">
+                <p className="text-xs text-muted-foreground max-md:text-[11px]">
                   {elapsedSec < 90
                     ? t("{n}s trascorsi · stima 1-2 min", { n: elapsedSec })
                     : elapsedSec < 150
@@ -165,20 +165,20 @@ export function RenderProcessingCard({
                   key={s.id}
                   className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-center transition-all ${
                     done
-                      ? "border-green-200 bg-green-50"
+                      ? "border-border bg-card"
                       : active
                       ? `${a.ring} ${a.bgSoft} shadow-sm`
-                      : "border-slate-200 bg-slate-50 opacity-60"
+                      : "border-border bg-muted opacity-60"
                   }`}
                 >
                   {done ? (
                     <CheckCircle2 className="h-4 w-4 text-green-600" />
                   ) : (
-                    <Icon className={`h-4 w-4 ${active ? `${a.text} animate-pulse` : "text-slate-400"}`} />
+                    <Icon className={`h-4 w-4 ${active ? `${a.text} animate-pulse` : "text-muted-foreground"}`} />
                   )}
                   <span
                     className={`text-[10px] font-medium leading-tight ${
-                      done ? "text-green-700" : active ? a.text : "text-slate-500"
+                      done ? "text-foreground" : active ? a.text : "text-muted-foreground"
                     }`}
                   >
                     {t(s.label).split(" ")[0]}
@@ -188,15 +188,15 @@ export function RenderProcessingCard({
             })}
           </div>
 
-          <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 flex gap-2.5 max-md:hidden">
-            <Sparkles className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-            <p className="text-xs text-blue-900 leading-relaxed">
+          <div className="rounded-lg bg-muted p-3 flex gap-2.5 max-md:hidden">
+            <Sparkles className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+            <p className="text-xs text-muted-foreground leading-relaxed">
               <span className="font-semibold">{t("Lo sapevi?")} </span>
               {t(tipsList[tipIdx])}
             </p>
           </div>
 
-          <p className="text-[11px] text-center text-slate-400">
+          <p className="text-[11px] text-center text-muted-foreground">
             {t("Puoi lasciare aperta questa pagina · ti avviseremo quando il render è pronto")}
           </p>
         </div>

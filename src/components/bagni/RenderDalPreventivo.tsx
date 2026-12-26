@@ -49,7 +49,7 @@ export function RenderNelPreventivo({ progettoId, companyId, sessioneId, url }: 
   }, [companyId, progettoId, sessioneId, url, giro, qc]);
 
   return (
-    <div role="status" className={`flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm ${stato === "errore" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
+    <div role="status" className={`flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm ${stato === "errore" ? "border-orange-300 bg-orange-50 text-orange-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
       {stato === "copio" && <><Loader2 className="h-4 w-4 animate-spin" />{t("Aggiungo il render al preventivo bagno…")}</>}
       {stato === "fatto" && <><CheckCircle2 className="h-4 w-4" />{t("Render aggiunto alle foto del preventivo bagno.")}</>}
       {stato === "errore" && <><span>{t("Render non aggiunto al preventivo: {errore}", { errore })}</span>

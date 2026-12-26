@@ -50,21 +50,20 @@ export function MezzoCostoOrario({ mezzoId, puoModificare }: { mezzoId: string; 
     onError: (e: Error) => toast.error(e.message),
   });
   if (isLoading) return <p role="status" className="text-sm text-muted-foreground">{t("Carico il costo orario…")}</p>;
-  if (isError || !data) return <p role="alert" className="mb-3 rounded border p-3 text-sm">{t("Costo orario non disponibile.")} <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova")}</Button></p>;
+  if (isError || !data) return <p role="alert" className="rounded border p-3 text-sm">{t("Costo orario non disponibile.")} <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova")}</Button></p>;
   if (data.noleggio) {
-    return <p className="mb-3 rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">{t("Mezzo a noleggio: il costo arriva dalla fattura, non ha un costo orario interno.")}</p>;
+    return <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">{t("Mezzo a noleggio: il costo arriva dalla fattura, non ha un costo orario interno.")}</p>;
   }
   const valido = [numero(manuale), numero(previste)].every((n) => n === null || (Number.isFinite(n) && n >= 0)) && numero(previste) !== 0;
   return (
-    <section aria-label={t("Costo orario del mezzo")} className="mb-3 rounded-lg border bg-card p-3 text-sm">
+    <section aria-label={t("Costo orario del mezzo")} className="rounded-xl border bg-card p-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">{t("Costo orario")}</h3>
         <p className="text-lg font-bold tabular-nums">{data.effettivo != null ? `${formatCurrency(Number(data.effettivo))}/h` : t("Da completare")}</p>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{t("Questo è il costo interno ripartito sulle ore dei rapportini approvati. Il prezzo addebitato al cliente si collega invece alla voce di nolo del listino, nel quadro economico del rapportino.")}</p>
       <ul className="mt-2 divide-y">
         {VOCI.filter(([k]) => Number(data[k] ?? 0) !== 0).map(([k, nome]) => (
-          <li key={k} className="flex justify-between py-1"><span className="text-muted-foreground">{nome}</span><span className="tabular-nums">{formatCurrency(Number(data[k]))}</span></li>
+          <li key={k} className="flex justify-between py-1"><span className="text-muted-foreground">{t(nome)}</span><span className="tabular-nums">{formatCurrency(Number(data[k]))}</span></li>
         ))}
         <li className="flex justify-between py-1 font-medium"><span>{t("Spese degli ultimi 12 mesi")}</span><span className="tabular-nums">{formatCurrency(Number(data.totale ?? 0))}</span></li>
       </ul>
@@ -73,11 +72,12 @@ export function MezzoCostoOrario({ mezzoId, puoModificare }: { mezzoId: string; 
         {Number(data.ore_lavorate ?? 0) < Number(data.ore_usate ?? 0) ? t(" previste (dai rapportini ne risultano {valore})", { valore: Number(data.ore_lavorate ?? 0).toLocaleString(intlCampo()) }) : ` ${t("lavorate")}`}.
         {" "}{t("Il gasolio viene dalle fatture collegate con la targa. L’acquisto del mezzo non è contato.")}
       </p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("Questo è il costo interno ripartito sulle ore dei rapportini approvati. Il prezzo addebitato al cliente si collega invece alla voce di nolo del listino, nel quadro economico del rapportino.")}</p>
       {puoModificare && (
-        <div className="mt-3 grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="mt-3 grid items-end gap-2 border-t pt-3 sm:grid-cols-2">
           <div className="grid gap-1"><Label htmlFor="mezzo-manuale" className="text-xs">{t("Costo orario scritto a mano")}</Label><Input id="mezzo-manuale" className="h-9" inputMode="decimal" placeholder={data.calcolato != null ? t("Calcolato: {valore}", { valore: String(data.calcolato).replace(".", ",") }) : "€/h"} value={manuale} onChange={(e) => setManuale(e.target.value)} /></div>
           <div className="grid gap-1"><Label htmlFor="mezzo-previste" className="text-xs">{t("Ore previste all’anno")}</Label><Input id="mezzo-previste" className="h-9" inputMode="numeric" placeholder="800" value={previste} onChange={(e) => setPreviste(e.target.value)} /></div>
-          <Button size="sm" className="h-9" disabled={!valido || salva.isPending} onClick={() => salva.mutate()}>{salva.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Salva")}</Button>
+          <Button size="sm" variant="outline" className="h-9 sm:col-span-2 sm:justify-self-end" disabled={!valido || salva.isPending} onClick={() => salva.mutate()}>{salva.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Salva")}</Button>
         </div>
       )}
     </section>

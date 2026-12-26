@@ -1,7 +1,9 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { DATI_CONSIGLIATI } from "@/lib/personale/datiMancanti";
+import { conDocumenti, DOCUMENTI_SCELTI } from "@/lib/personale/documentiRichiesti";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /**
@@ -31,11 +33,14 @@ export function useDatiRichiesti(companyId: string | null | undefined) {
     mutationFn: async (scelti: string[]) => {
       const { error } = await supabase
         .from("hr_scheda_regole" as never)
-        .upsert({ company_id: companyId, dati_richiesti: scelti } as never, { onConflict: "company_id" });
+        .upsert({ company_id: companyId, dati_richiesti: [...new Set([...scelti, DOCUMENTI_SCELTI])] } as never, { onConflict: "company_id" });
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: chiave }),
     onError: (e) => toast.error(messaggioErrore(e, "Scelta non salvata. Riprova.")),
   });
-  return { richiesti: q.data?.scelti ?? DATI_CONSIGLIATI, disponibile: !!q.data?.disponibile, salva };
+  const scelti = q.data?.scelti;
+  // Dati e documenti nella stessa lista: chi ha scelto prima che ci fossero i documenti riceve quelli consigliati.
+  const richiesti = useMemo(() => conDocumenti(scelti ?? DATI_CONSIGLIATI), [scelti]);
+  return { richiesti, disponibile: !!q.data?.disponibile, salva };
 }

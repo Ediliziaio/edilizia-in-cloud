@@ -187,6 +187,28 @@ describe("creaCommessa, completaCommessa, allegaFonti", () => {
     expect([...db.file.keys()].filter((k) => k.startsWith("order-attachments/"))).toEqual([]);
   });
 
+  it("ogni documento dice chi lo può leggere; un «riservato» rifiutato non trascina gli altri", async () => {
+    const carica = (nome: string, tipo?: string) => {
+      db.file.set(`silvio-uploads/az-1/u/${nome}`, { bytes: new Uint8Array([1]), contentType: "application/pdf" });
+      return { path: `az-1/u/${nome}`, nome, tipo };
+    };
+    const c = client(), chiamate: { nome: string; ambito: string }[][] = [];
+    c.rpc = async (_nome, args) => {
+      const elenco = args.p_allegati as { nome: string; ambito: string }[];
+      chiamate.push(elenco.map(({ nome, ambito }) => ({ nome, ambito })));
+      return elenco.some((x) => x.ambito === "riservato")
+        ? { data: null, error: { message: "Lo può aggiungere solo chi vede i costi.", code: "42501" } }
+        : { data: elenco.length, error: null };
+    };
+    const r = await allegaFonti({ id: "b-1", company_id: AZ, fonti: [carica("scan1.pdf", "contratto"), carica("business plan.pdf"), carica("foto.jpg", "foto")] }, "ord-9", c);
+    expect(chiamate).toEqual([
+      [{ nome: "scan1.pdf", ambito: "vendita" }, { nome: "foto.jpg", ambito: "operativo" }],
+      [{ nome: "business plan.pdf", ambito: "riservato" }],
+    ]);
+    expect(r).toEqual({ allegati: 2, nonRiusciti: [{ nome: "business plan.pdf", motivo: "Lo può aggiungere solo chi vede i costi." }] });
+    expect([...db.file.keys()].filter((k) => k.startsWith("order-attachments/"))).toHaveLength(2);
+  });
+
   it("senza azienda non autorizza né copia la fonte", async () => {
     await expect(allegaFonti({ id: "b-1", fonti: [fonti[0]] }, "ord-9", client())).rejects.toThrow("Modifica non consentita");
     expect(staging.rpc).not.toHaveBeenCalled();

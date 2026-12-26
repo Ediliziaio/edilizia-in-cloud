@@ -170,7 +170,7 @@ export function CampagneTab() {
         </Button>
       </div>
       {solaLettura && <p className="text-sm text-muted-foreground">{t("Accesso in sola lettura: non puoi creare o modificare campagne.")}</p>}
-      <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+      <div role="status" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm">
         {dispatchEnabled ? t("Avvio su conferma, una chiamata alla volta per azienda, negli orari previsti. Consenso, esclusioni e saldo vengono ricontrollati prima di ogni chiamata. Nessun richiamo automatico dopo un esito incerto.")
           : t("Qui puoi preparare bozze e selezionare destinatari CRM. L'esecutore massivo non è ancora attivo: nessuna chiamata parte da questa scheda.")}
       </div>
@@ -249,12 +249,12 @@ export function CampagneTab() {
                   {c.descrizione && (
                     <p className="text-xs text-muted-foreground line-clamp-2">{c.descrizione}</p>
                   )}
-                  {c.metadata?.errore_esecuzione && <p role="alert" className="text-xs text-amber-700">{c.metadata.errore_esecuzione}</p>}
+                  {c.metadata?.errore_esecuzione && <p role="alert" className="text-xs text-orange-700">{c.metadata.errore_esecuzione}</p>}
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {["bozza","pausa"].includes(c.stato) && !pronto(c.agent_id) && <p className="text-xs text-amber-700">{t("Prima dell’avvio verifica che l’agente sia attivo e la linea collegata.")}</p>}
+                  {["bozza","pausa"].includes(c.stato) && !pronto(c.agent_id) && <p className="text-xs text-orange-700">{t("Prima dell’avvio verifica che l’agente sia attivo e la linea collegata.")}</p>}
                   {c.stato === "bozza" && <div className="text-xs text-muted-foreground">{t("{n} destinatari preparati · nessun invio", { n: prepared?.recipients.length || 0 })}
-                    {!!prepared?.excluded.length && <span className="block text-amber-700">{t("{n} esclusi dall'ultima selezione", { n: prepared.excluded.length })}</span>}</div>}
+                    {!!prepared?.excluded.length && <span className="block text-orange-700">{t("{n} esclusi dall'ultima selezione", { n: prepared.excluded.length })}</span>}</div>}
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
                     <div>
                       <p className="font-mono font-bold text-foreground">{c.totale_contatti}</p>

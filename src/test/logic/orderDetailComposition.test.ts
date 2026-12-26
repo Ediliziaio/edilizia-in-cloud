@@ -76,7 +76,7 @@ describe("contratto di composizione del dettaglio commessa", () => {
     // 23/12/2026: la barra delle schede sta sopra i numeri. Fuori dalla Panoramica i numeri sono una riga
     // sola, e con la barra sotto ogni cambio di scheda l'avrebbe fatta saltare via da sotto il mouse.
     expect(named("OrderDetailNavigation")[0].pos).toBeLessThan(named("OrderFinancialOverview")[0].pos);
-    expect(value(named("OrderFinancialOverview")[0], "suUnaRiga")).toBe('{activeTab !== "panoramica"}');
+    expect(value(named("OrderFinancialOverview")[0], "suUnaRiga")).toBe('{isMobile || activeTab !== "panoramica"}');
     expect(named("CassaVerdettoBand")).toHaveLength(0);
     expect(named("EsposizioneCommessa")).toHaveLength(1);
     expect(area(named("EsposizioneCommessa")[0])).toBe("finanza");

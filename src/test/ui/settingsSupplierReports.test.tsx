@@ -16,9 +16,9 @@ afterEach(cleanup);
 describe("Report fornitori", () => {
   it("mostra acquisti, scadenze e valore medio separati", () => {
     render(<SupplierReportsPanel />);
-    expect(screen.getByText("Acquisti OdA").parentElement).toHaveTextContent("1.000");
-    expect(screen.getByText("Valore medio OdA").parentElement).toHaveTextContent("500");
-    expect(screen.getAllByText("Scadenze aperte")[0].parentElement).toHaveTextContent("250");
+    expect(screen.getByText("Acquisti OdA").closest(".dato")).toHaveTextContent("1.000");
+    expect(screen.getByText("Valore medio OdA").closest(".dato")).toHaveTextContent("500");
+    expect(screen.getAllByText("Scadenze aperte")[0].closest(".dato")).toHaveTextContent("250");
   });
   it("vincola i nomi lunghi senza allargare la griglia mobile", () => {
     const { container } = render(<SupplierReportsPanel />);
@@ -30,7 +30,7 @@ describe("Report fornitori", () => {
     render(<SupplierReportsPanel />);
     expect(screen.getByText("Caricamento report fornitori...")).toBeInTheDocument();
     // I riquadri ci sono già (la pagina non salta), ma senza numeri né righe.
-    expect(screen.getByText("Acquisti OdA").parentElement).toHaveTextContent("…");
+    expect(screen.getByText("Acquisti OdA").closest(".dato")).toHaveTextContent("…");
     expect(screen.queryByText(/€/)).toBeNull();
     expect(screen.queryByText("Fornitore materiali edili con nome molto lungo")).toBeNull();
   });

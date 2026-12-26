@@ -101,7 +101,9 @@ export function AutomazioniCheParteDaSole({ companyId, canEdit }: { companyId: s
       titolo={t("Cosa parte da solo")}
       descrizione={<>
         {t("Niente parte se non lo accendi tu. Il report del mattino e i messaggi agli operai su WhatsApp si accendono nelle")}{" "}
-        <Link to="/azienda/whatsapp?tab=automazioni" className="underline">{t("Automazioni del bot WhatsApp")}</Link>.
+        <Link to="/azienda/whatsapp?tab=automazioni" className="underline">{t("Automazioni del bot WhatsApp")}</Link>.{" "}
+        {t("Per non scrivere due volte allo stesso cliente, prima di accendere un promemoria o un sollecito guarda anche le tue")}{" "}
+        <Link to="/azienda/automazioni" className="underline">{t("Automazioni")}</Link>.
       </>}
     >
       {isError ? (

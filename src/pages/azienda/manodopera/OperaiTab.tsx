@@ -138,7 +138,7 @@ export default function OperaiTab() {
         ]}
       />
       <div className="max-sm:hidden">
-        <OperationalSummary compatto fascia label={t("Operai")} title={t("Manodopera")} icon={Users}>
+        <OperationalSummary label={t("Operai")} title={t("Manodopera")} icon={Users}>
           <OperationalSummaryMetric label={t("Operai")} value={numeri.attivi} hint={t("che lavorano in cantiere")} isLoading={isLoading} active={acceso("tutti")} onClick={() => alterna("tutti")} />
           <OperationalSummaryMetric label={t("Con l'app di cantiere")} value={numeri.conApp} hint={t("timbrano dal telefono")} isLoading={isLoading} active={acceso("app")} onClick={() => alterna("app")} />
           <OperationalSummaryMetric label={t("Documenti da rifare")} value={numeri.documenti} hint={t("scaduti o in scadenza")} tone="orange" isLoading={isLoading} active={acceso("documenti")} onClick={() => alterna("documenti")} />

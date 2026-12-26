@@ -90,7 +90,7 @@ export function NuovoPosDialog({ commessa, commesseConPos, onClose, onCreato }: 
                   placeholder={t("Cerca per codice, cliente o indirizzo")} />
               )}
               {orderId && commesseConPos.has(orderId) && (
-                <p className="text-xs text-amber-800">{t("C’è già un POS su questa commessa. Per aggiornare quello esistente, aprilo e crea una revisione.")}</p>
+                <p className="text-xs text-orange-800 dark:text-orange-300">{t("C’è già un POS su questa commessa. Per aggiornare quello esistente, aprilo e crea una revisione.")}</p>
               )}
             </div>
             <fieldset className="space-y-1.5">

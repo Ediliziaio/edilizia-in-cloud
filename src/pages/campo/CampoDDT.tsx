@@ -302,7 +302,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
       [...files, ...nuovi].reduce((s, f) => s + f.size, 0) > MAX_DOCUMENTO_BYTE
     ) {
       toast.error(
-        t("Un DDT può avere fino a 12 foto e pesare complessivamente 18 MB. Dividi i documenti più grandi dall’ufficio."),
+        t("Una bolla può avere fino a 12 foto e pesare complessivamente 18 MB. Dividi i documenti più grandi dall’ufficio."),
       );
       return;
     }
@@ -479,7 +479,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Receipt className="size-5" aria-hidden="true" />
         </span>
-        <h1 className="min-w-0 text-xl font-bold">{t("Bolle e DDT")}</h1>
+        <h1 className="min-w-0 text-xl font-bold">{t("Bolle / DDT")}</h1>
       </header>}
       <section
         className="space-y-3 rounded-2xl border bg-card p-3 shadow-sm sm:space-y-4 sm:p-4"
@@ -587,7 +587,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
           accept="image/*,.heic,.heif"
           capture="environment"
           hidden
-          aria-label={t("Fotografa il DDT")}
+          aria-label={t("Fotografa la bolla")}
           onChange={(e) => {
             const input = e.currentTarget;
             void aggiungi(Array.from(input.files ?? [])).finally(() => { input.value = ""; });
@@ -599,7 +599,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
           accept={ACCEPT_DOCUMENTI_DDT}
           multiple
           hidden
-          aria-label={t("Scegli le pagine del DDT")}
+          aria-label={t("Scegli le pagine della bolla")}
           onChange={(e) => {
             const input = e.currentTarget;
             void aggiungi(Array.from(input.files ?? [])).finally(() => { input.value = ""; });
@@ -638,7 +638,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
         {!!files.length && (
           <>
             <p className="text-sm font-semibold">
-              {t("Pagine dello stesso DDT ({n})", { n: files.length })}
+              {t("Pagine della stessa bolla ({n})", { n: files.length })}
             </p>
             <ul className="space-y-2">
               {pagine.map(({ file: f, id }, i) => (
@@ -698,17 +698,17 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
         {haScansione && invioInCoda && (
           <div className="rounded-xl border">
             <button ref={comandoDati} type="button" aria-expanded={mostraDati} aria-controls={idDati}
-              aria-label={t("Dati DDT")} aria-describedby={`${idDati}-stato`}
+              aria-label={t("Dati della bolla")} aria-describedby={`${idDati}-stato`}
               onClick={() => setMostraDati(prima => !prima)}
               className="flex min-h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary">
-              <span className="flex-1">{t("Dati DDT")}</span>
+              <span className="flex-1">{t("Dati della bolla")}</span>
               <span id={`${idDati}-stato`} className={cn("flex items-center gap-1 text-xs", riferimentiConfermati ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>
                 {riferimentiConfermati && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
                 {statoDati}
               </span>
               <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground", mostraDati && "rotate-180")} aria-hidden="true" />
             </button>
-            <fieldset id={idDati} hidden={!mostraDati} disabled={occupato} aria-label={t("Dati facoltativi del DDT")}
+            <fieldset id={idDati} hidden={!mostraDati} disabled={occupato} aria-label={t("Dati facoltativi della bolla")}
               className="min-w-0 space-y-2 border-t p-2.5">
               <p className="text-xs text-muted-foreground">
                 {t("Letti dal telefono: correggili se sbagliano. Servono all'ufficio a riconoscere la bolla prima dell'AI.")}
@@ -850,7 +850,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
           <p className="text-sm text-muted-foreground">{t("Caricamento…")}</p>
         ) : !documenti.data?.length ? (
           <p className="text-sm text-muted-foreground">
-            {t("I DDT salvati compariranno qui, anche dopo aver chiuso l’app.")}
+            {t("Le bolle salvate compariranno qui, anche dopo aver chiuso l’app.")}
           </p>
         ) : (
           documenti.data.map((j) => (
@@ -895,8 +895,8 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
             {documenti.isFetchingNextPage
               ? t("Caricamento…")
               : documenti.isFetchNextPageError
-                ? t("Riprova a caricare altri DDT")
-                : t("Carica altri DDT")}
+                ? t("Riprova a caricare altre bolle")
+                : t("Carica altre bolle")}
           </button>
         )}
       </section>

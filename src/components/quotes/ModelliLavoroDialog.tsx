@@ -51,6 +51,7 @@ import {
 import type { QuoteItemPro } from "@/types/quoteItem";
 
 const valuta = new Intl.NumberFormat("it-IT", {
+  useGrouping: "always",
   style: "currency",
   currency: "EUR",
 });
@@ -390,7 +391,7 @@ export default function ModelliLavoroDialog({
           className="min-h-0 space-y-3 overflow-y-auto pr-2"
           onChangeCapture={() => setOk(false)}
         >
-          <div className="grid gap-2 rounded-xl bg-muted/50 p-2 sm:grid-cols-[1fr_2fr]">
+          <div className="grid gap-2 p-0.5 sm:grid-cols-[1fr_2fr]">
             <input
               type="search"
               aria-label="Cerca modello"
@@ -426,6 +427,7 @@ export default function ModelliLavoroDialog({
             <Button
               type="button"
               size="sm"
+              variant="outline"
               aria-expanded={pannello === "analisi"}
               onClick={() => mostra(pannello === "analisi" ? "" : "analisi")}
             >
@@ -587,69 +589,6 @@ export default function ModelliLavoroDialog({
                 giorni lavorativi
               </p>
             )}
-          {erroreStruttura && (
-            <p role="alert">
-              Dati della struttura non disponibili. Verifica le spese in
-              Controllo di gestione.
-            </p>
-          )}
-          {struttura && (
-            <div className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm">
-              <strong>Quanto copre il preventivo?</strong>
-              <p>
-                Costi fissi {euro(struttura.fixedCostsMonthly)} + personale
-                d’ufficio {euro(struttura.officeSalariesMonthly)} ={" "}
-                {euro(struttura.monthlyStructure)} al mese ·{" "}
-                {struttura.activeOrders} cantieri attivi
-              </p>
-              {struttura.monthlyPerActiveOrder !== null ? (
-                <div className="flex flex-wrap items-end gap-3">
-                  <Numero
-                    nome="Durata prevista in mesi"
-                    n={mesi}
-                    cambia={durata}
-                  />
-                  {perDurata !== null &&
-                    scelte.length > 0 &&
-                    !incomplete &&
-                    Number.isFinite(p.struttura) && (
-                      <div aria-live="polite">
-                        <p>
-                          Quota per durata {euro(perDurata)} · nel modello (
-                          {p.struttura}%){" "}
-                          {euro(
-                            soldi(centesimiCosto((costo * p.struttura) / 100)),
-                          )}
-                        </p>
-                        <strong>
-                          {perDurata >
-                          soldi(centesimiCosto((costo * p.struttura) / 100))
-                            ? "Da coprire"
-                            : "Copertura in eccesso"}{" "}
-                          {euro(
-                            Math.abs(
-                              perDurata -
-                                soldi(
-                                  centesimiCosto((costo * p.struttura) / 100),
-                                ),
-                            ),
-                          )}
-                        </strong>
-                      </div>
-                    )}
-                </div>
-              ) : (
-                <p>
-                  Servono costi mensili e cantieri attivi per stimare la quota.
-                </p>
-              )}
-              <p className="text-xs">
-                Confronto a parità di cantieri attivi, per un modello che copre
-                l’intero cantiere. La quota per durata non viene aggiunta al
-                prezzo.
-              </p>
-            </div>
-          )}
           <details>
             <summary className="cursor-pointer text-sm font-medium">
               Struttura {p.struttura}% · imprevisti {p.riserva}% · margine{" "}
@@ -711,6 +650,7 @@ export default function ModelliLavoroDialog({
               a ribasso.
             </p>
           </details>
+          {mod.righe.length > 0 && <div className="divide-y rounded-lg border bg-card">
           {mod.righe.map((r, i) => {
             const a = risultati[i];
             function patch(delta: Partial<Riga>) {
@@ -737,7 +677,7 @@ export default function ModelliLavoroDialog({
             return (
               <div
                 key={mod.nome + i}
-                className="space-y-2 rounded-lg border p-3 text-sm"
+                className="space-y-1.5 px-3 py-2 text-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2 font-medium">
@@ -758,7 +698,7 @@ export default function ModelliLavoroDialog({
                     {aperta === i ? "Chiudi" : "Misure e costi"}
                   </Button>
                 </div>
-                <p>
+                <p className="pl-6 text-xs tabular-nums text-muted-foreground">
                   {r.fonte ?? "Indicativo"} · {regole[r.regola]} ·{" "}
                   {Number.isFinite(a.q) ? a.q : "—"} {r.um}{" "}
                   {a.consumo !== a.q &&
@@ -1032,8 +972,72 @@ export default function ModelliLavoroDialog({
               </div>
             );
           })}
+          </div>}
+          {erroreStruttura && (
+            <p role="alert">
+              Dati della struttura non disponibili. Verifica le spese in
+              Controllo di gestione.
+            </p>
+          )}
+          {struttura && (
+            <div className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm">
+              <strong>Quanto copre il preventivo?</strong>
+              <p>
+                Costi fissi {euro(struttura.fixedCostsMonthly)} + personale
+                d’ufficio {euro(struttura.officeSalariesMonthly)} ={" "}
+                {euro(struttura.monthlyStructure)} al mese ·{" "}
+                {struttura.activeOrders} cantieri attivi
+              </p>
+              {struttura.monthlyPerActiveOrder !== null ? (
+                <div className="flex flex-wrap items-end gap-3">
+                  <Numero
+                    nome="Durata prevista in mesi"
+                    n={mesi}
+                    cambia={durata}
+                  />
+                  {perDurata !== null &&
+                    scelte.length > 0 &&
+                    !incomplete &&
+                    Number.isFinite(p.struttura) && (
+                      <div aria-live="polite">
+                        <p>
+                          Quota per durata {euro(perDurata)} · nel modello (
+                          {p.struttura}%){" "}
+                          {euro(
+                            soldi(centesimiCosto((costo * p.struttura) / 100)),
+                          )}
+                        </p>
+                        <strong>
+                          {perDurata >
+                          soldi(centesimiCosto((costo * p.struttura) / 100))
+                            ? "Da coprire"
+                            : "Copertura in eccesso"}{" "}
+                          {euro(
+                            Math.abs(
+                              perDurata -
+                                soldi(
+                                  centesimiCosto((costo * p.struttura) / 100),
+                                ),
+                            ),
+                          )}
+                        </strong>
+                      </div>
+                    )}
+                </div>
+              ) : (
+                <p>
+                  Servono costi mensili e cantieri attivi per stimare la quota.
+                </p>
+              )}
+              <p className="text-xs">
+                Confronto a parità di cantieri attivi, per un modello che copre
+                l’intero cantiere. La quota per durata non viene aggiunta al
+                prezzo.
+              </p>
+            </div>
+          )}
         </div>
-        <footer className="max-h-[34dvh] space-y-2 overflow-auto rounded-lg border bg-muted/40 p-3 text-sm tabular-nums">
+        <footer className="shrink-0 max-h-[34dvh] space-y-2 overflow-auto rounded-lg border bg-muted/40 p-3 text-sm tabular-nums">
           {globale.errore && <p role="alert">{globale.errore}</p>}
           {quota > 0 && <p>Quota sconto del computo {euro(quota)}</p>}
           {sottoMinimo && !incomplete && scelte.length > 0 && (

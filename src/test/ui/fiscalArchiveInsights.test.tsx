@@ -112,12 +112,12 @@ it("filters missing references from its KPI without declaring files absent or co
   setup();
   expect(
     within(
-      screen.getByRole("group", { name: "Riferimento XML da verificare" }),
+      screen.getByRole("button", { name: /^Riferimento XML da verificare / }),
     ).getByText("1"),
   ).toBeVisible();
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Filtra: Riferimento XML da verificare",
+      name: /^Riferimento XML da verificare /,
     }),
   );
   expect(screen.queryByRole("button", { name: "V-1" })).toBeNull();
@@ -130,7 +130,7 @@ it("filters missing references from its KPI without declaring files absent or co
 it("opens and searches the manual list independently of fiscal originals", () => {
   setup();
   fireEvent.click(
-    screen.getByRole("button", { name: "Filtra: Allegati manuali" }),
+    screen.getByRole("button", { name: /^Allegati manuali / }),
   );
   expect(screen.getByText("Ricevuta da controllare")).toBeVisible();
   expect(screen.queryByRole("button", { name: "V-1" })).toBeNull();
@@ -144,10 +144,10 @@ it("does not expose fiscal source KPIs without billing permission", () => {
   state.read = false;
   setup();
   expect(
-    screen.queryByRole("button", { name: "Filtra: Documenti presenti" }),
+    screen.queryByRole("button", { name: /^Documenti presenti / }),
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "V-1" })).toBeNull();
   expect(
-    screen.getByRole("button", { name: "Filtra: Allegati manuali" }),
+    screen.getByRole("button", { name: /^Allegati manuali / }),
   ).toBeVisible();
 });

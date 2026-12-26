@@ -168,15 +168,15 @@ describe("Salvataggio e bozza", () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   }, TIMEOUT);
 
-  it("il pulsante dice «Salva permessi» e c'è solo con modifiche", () => {
+  it("il pulsante dice «Salva permessi» e si accende solo con modifiche", () => {
     render(<UserRolesPermissionsTab user={persona()} onSave={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Salva permessi" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salva permessi" })).toBeDisabled();
     apriTuttiIGruppi();
     fireEvent.click(screen.getByRole("switch", { name: "Magazzino" }));
     expect(screen.getByRole("button", { name: "Salva permessi" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Salva Permessi/ })).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Magazzino" }));
-    expect(screen.queryByRole("button", { name: "Salva permessi" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salva permessi" })).toBeDisabled();
   }, TIMEOUT);
 });
 

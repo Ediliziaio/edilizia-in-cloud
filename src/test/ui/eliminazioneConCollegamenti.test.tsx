@@ -52,7 +52,7 @@ describe("Eliminare un documento collegato", () => {
     await apri();
     expect(screen.getByText("Ordine già inviato o confermato al fornitore")).toBeVisible();
     expect(screen.getByText("Si cancellano con lui: 2 righe dell'ordine.")).toBeVisible();
-    expect(screen.getByText("Restano, ma scollegati: 1 DDT, 1 costi.")).toBeVisible();
+    expect(screen.getByText("Restano, ma scollegati: 1 bolle, 1 costi.")).toBeVisible();
     const elimina = screen.getByRole("button", { name: "Elimina definitivamente 1 documento" });
     expect(elimina).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Per confermare scrivi/), { target: { value: "cancel" } });
@@ -74,7 +74,7 @@ describe("Eliminare un documento collegato", () => {
   });
 
   it("i nomi delle tabelle diventano parole", () => {
-    expect(descriviTabelle({ ddt_righe: 3, ddt_consegne: 2, zero: 0 })).toBe("3 righe di DDT, 2 consegne della merce");
+    expect(descriviTabelle({ ddt_righe: 3, ddt_consegne: 2, zero: 0 })).toBe("3 righe di bolle, 2 consegne della merce");
     expect(descriviTabelle({ tabella_nuova: 1 })).toBe("1 tabella nuova");
     expect(descriviTabelle(undefined)).toBe("");
   });

@@ -2,9 +2,8 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Clock, RotateCcw } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -27,7 +26,7 @@ export function WorkflowVersionsPanel({ flowId, onRestored, isSaving }: Props) {
   const qc = useQueryClient();
   const [restoreTarget, setRestoreTarget] = useState<any | null>(null);
 
-  const { data: versioni = [] } = useQuery({
+  const { data: versioni = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["flow-versions", flowId],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -78,97 +77,24 @@ export function WorkflowVersionsPanel({ flowId, onRestored, isSaving }: Props) {
     },
   });
 
-  const corrente = versioni[0] ?? null;
-  const precedenti = versioni.slice(1);
-
   return (
     <>
-      <ScrollArea className="flex-1">
-        <div className="p-4 space-y-4">
-          <p className="text-[11px] text-muted-foreground">
-            {t("La cronologia è disponibile per le ultime 10 versioni.")}
-          </p>
-
-          {/* Current version */}
-          {corrente && (
-            <div>
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-                {t("Versione attuale")}
-              </p>
-              <div className="border border-border rounded-xl p-3 bg-muted/30">
-                <div className="flex items-center gap-2 mb-1">
-                  <Badge variant="secondary" className="text-[10px]">
-                    v{corrente.version}
-                  </Badge>
-                  <Badge
-                    variant={corrente.status === "published" ? "default" : "outline"}
-                    className="text-[10px]"
-                  >
-                    {corrente.status === "published" ? t("Pubblicato") : t("Bozza")}
-                  </Badge>
-                </div>
-                {corrente.created_by_name && (
-                  <p className="text-xs text-foreground">{corrente.created_by_name}</p>
-                )}
-                <p className="text-[11px] text-muted-foreground">
-                  {formatDistanceToNow(new Date(corrente.created_at), {
-                    addSuffix: true,
-                    locale: dateFnsCampo(),
-                  })}
-                </p>
+      <div className="flex-1 overflow-y-auto">
+        <p className="px-4 pb-1 pt-3 text-xs text-muted-foreground">{t("Ogni salvataggio tiene una copia: qui ci sono le ultime 10.")}</p>
+        {isError && <div role="alert" className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-destructive">{t("Le versioni non sono state lette.")}<Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => refetch()}>{t("Riprova")}</Button></div>}
+        <ul className="divide-y">
+          {versioni.map((v: any, i: number) => (
+            <li key={v.id} className="flex items-center gap-2 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{t("Versione {n}", { n: v.version })}{i === 0 && <span className="font-normal text-muted-foreground"> · {t("quella di adesso")}</span>}</p>
+                <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(v.created_at), { addSuffix: true, locale: dateFnsCampo() })}{v.created_by_name ? ` · ${v.created_by_name}` : ""}</p>
               </div>
-            </div>
-          )}
-
-          {/* Previous versions */}
-          {precedenti.length > 0 && (
-            <div>
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-                {t("Versioni precedenti")}
-              </p>
-              <div className="space-y-2">
-                {precedenti.map((v: any) => (
-                  <div
-                    key={v.id}
-                    className="border border-border rounded-xl p-3 bg-background hover:bg-muted/20 transition-colors"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Badge variant="outline" className="text-[10px]">
-                          v{v.version}
-                        </Badge>
-                        {v.created_by_name && (
-                          <p className="text-xs text-foreground mt-1">{v.created_by_name}</p>
-                        )}
-                        <p className="text-[11px] text-muted-foreground">
-                          {formatDistanceToNow(new Date(v.created_at), {
-                            addSuffix: true,
-                            locale: dateFnsCampo(),
-                          })}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => setRestoreTarget(v)}
-                        disabled={restoreMutation.isPending || isSaving}
-                        className="text-xs text-primary hover:text-primary/80 font-medium flex items-center gap-1 disabled:opacity-50"
-                      >
-                        <RotateCcw className="h-3 w-3" aria-hidden="true" /> {t("Ripristina")}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {versioni.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
-              <Clock className="h-8 w-8 opacity-30 mb-2" aria-hidden="true" />
-              <p className="text-xs">{t("Nessuna versione salvata")}</p>
-            </div>
-          )}
-        </div>
-      </ScrollArea>
+              {i > 0 && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setRestoreTarget(v)} disabled={restoreMutation.isPending || isSaving}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />{t("Ripristina")}</Button>}
+            </li>
+          ))}
+        </ul>
+        {!isLoading && !isError && versioni.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{t("Nessuna versione salvata")}</p>}
+      </div>
 
       {/* Restore version confirmation */}
       <AlertDialog open={!!restoreTarget} onOpenChange={(open) => !open && setRestoreTarget(null)}>

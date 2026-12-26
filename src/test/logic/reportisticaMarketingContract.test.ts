@@ -120,10 +120,9 @@ describe("reportistica marketing contract", () => {
   });
 
   it("keeps CRM sales reporting decision-first instead of a wall of metrics", () => {
-    expect(crmSalesReport).toContain("Cosa guardare");
     expect(crmSalesReport).toContain("Da fare adesso");
-    expect(crmSalesReport).toContain("Funnel commerciale");
-    expect(crmSalesReport).toContain("Canali paid che generano vendite");
+    expect(crmSalesReport).toContain("Dal contatto alla vendita");
+    expect(crmSalesReport).toContain("Campagne che portano vendite");
     expect(crmSalesReport).toContain("Dettaglio operativo");
     expect(crmSalesReport).toContain("buildPriorityActions");
     expect(crmSalesReport).toContain("compact");
@@ -174,20 +173,15 @@ describe("reportistica marketing contract", () => {
 
   it("shows an operational call-center diagnosis before charts", () => {
     expect(callCenterReport).toContain("CallCenterOperationalDiagnosis");
-    expect(callCenterDiagnosis).toContain("Diagnosi operativa chiamate");
-    expect(callCenterDiagnosis).toContain("Lead da lavorare");
-    expect(callCenterDiagnosis).toContain("Lavorati senza risposta");
-    expect(callCenterDiagnosis).toContain("Azioni consigliate");
+    expect(callCenterDiagnosis).toContain("Da fare adesso");
+    expect(callCenterDiagnosis).toContain("buildCallCenterOperationalDiagnosis");
   });
 
   it("shows a vendor operational diagnosis integrated with CRM and calendar data", () => {
     expect(vendorReport).toContain("VendorOperationalDiagnosis");
     expect(vendorReport).toContain("useVendorIntegrationHealth");
-    expect(vendorDiagnosis).toContain("Diagnosi operativa venditori");
-    expect(vendorDiagnosis).toContain("Opportunità senza prossimo step");
-    expect(vendorDiagnosis).toContain("Appuntamenti senza esito");
-    expect(vendorDiagnosis).toContain("Controllo integrazione CRM");
-    expect(vendorDiagnosis).toContain("Azioni consigliate");
+    expect(vendorDiagnosis).toContain("Da fare adesso");
+    expect(vendorDiagnosis).toContain("buildVendorOperationalDiagnosis");
     expect(vendorHook).toContain("pastUncompletedAppointments");
     expect(vendorHook).toContain("staleOpenOpportunities");
   });
@@ -226,8 +220,8 @@ describe("reportistica marketing contract", () => {
         { id: "opp-google", contact_id: "lead-google", status: "won", value: 9000 },
       ],
       appointments: [
-        { id: "app-meta", contact_id: "lead-meta", status: "scheduled" },
-        { id: "app-google", contact_id: "lead-google", status: "scheduled" },
+        { id: "app-meta", contact_id: "lead-meta", status: "scheduled", calendar_id: "cal" },
+        { id: "app-google", contact_id: "lead-google", status: "scheduled", calendar_id: "cal" },
       ],
       costs: [
         { source: "facebook", campaign_name: "Serramenti Meta", spend_amount: 300 },

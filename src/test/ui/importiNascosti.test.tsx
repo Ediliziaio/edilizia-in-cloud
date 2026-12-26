@@ -150,7 +150,7 @@ describe("Scadenzario", () => {
   };
 
   it("i riquadri: da incassare e saldo «—», da pagare con la cifra; si filtrano lo stesso", () => {
-    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo={null} conArretrato onScegli={niente} settimana={{ incassare: s(1, null), pagare: s(1, 70), troncato: false }} />);
+    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo={null} conArretrato onScegli={niente} settimana={{ incassare: s(1, null), pagare: s(1, 70), troncato: false, oggi: 0 }} />);
     const bottone = (nome: RegExp) => screen.getByRole("button", { name: nome });
     expect(bottone(/^Da incassare/)).toHaveTextContent(new RegExp(`—.*${MOTIVO}`));
     expect(bottone(/^Da pagare/)).toHaveTextContent("400 €");

@@ -315,7 +315,7 @@ export function VerificaItpImpresa({
             {ultima.responsabile} · {ultima.ruolo_responsabile}
           </p>
           {!faseId && ultima.fase_id && (
-            <p className="text-amber-700">
+            <p className="text-orange-800 dark:text-orange-300">
               {t("Esito relativo alla sola fase indicata; le altre fasi richiedono una valutazione propria.")}
             </p>
           )}
@@ -343,7 +343,7 @@ export function VerificaItpImpresa({
               </p>
             )}
           {avvisi.length > 0 && (
-            <ul className="list-disc pl-4 text-amber-700">
+            <ul className="list-disc pl-4 text-orange-800 dark:text-orange-300">
               {avvisi.map((a) => (
                 <li key={a}>{a}</li>
               ))}
@@ -364,7 +364,7 @@ export function VerificaItpImpresa({
             )}
         </div>
       ) : (
-        <p className="text-sm text-amber-700">
+        <p className="text-sm text-orange-800 dark:text-orange-300">
           {t("Nessuna valutazione registrata per questa data e fase.")}
         </p>
       )}

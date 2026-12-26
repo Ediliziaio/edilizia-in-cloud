@@ -100,9 +100,6 @@ export default function RenderTettoGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Tetto")}
-      badgeLabel={t("Galleria tetti")}
-      title={t("Render tetto salvati, con lettura tecnica e CRM.")}
-      description={t("Filtra per manto, fotovoltaico, autore, contatto, opportunita o data e apri il dettaglio commerciale del tetto generato.")}
       backPath="/azienda/render/tetto"
       newPath="/azienda/render/tetto/new"
       items={items}
@@ -114,7 +111,6 @@ export default function RenderTettoGallery() {
       emptyDescription={t("I render del tetto completati appariranno qui.")}
       searchPlaceholder={t("Cerca tetto, manto, fotovoltaico, autore...")}
       emptyIcon={Home}
-      accentClassName="text-red-600"
     />
   );
 }

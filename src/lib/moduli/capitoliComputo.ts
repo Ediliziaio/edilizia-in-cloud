@@ -65,3 +65,34 @@ export function passaChiave(
   aggiornate.set(nuovo, chiave);
   return aggiornate;
 }
+
+/** Il capitolo di una voce, con lo stesso nome di riserva della tabella. */
+export const CAPITOLO_DI_SERIE = "Generale";
+export const capitoloDellaVoce = (voce: { capitolo_nome?: string | null }): string => voce.capitolo_nome?.trim() || CAPITOLO_DI_SERIE;
+
+/** `ordine` è ciò che si salva: dopo ogni spostamento segue la posizione, altrimenti riaprendo torna com'era. */
+const rinumera = <V extends { ordine: number }>(voci: readonly V[]): V[] => voci.map((v, i) => (v.ordine === i ? v : { ...v, ordine: i }));
+
+/** Sposta una voce di un posto dentro il suo capitolo; ai bordi non cambia niente. */
+export function spostaVoceNelCapitolo<V extends { id: string; capitolo_nome?: string | null; ordine: number }>(voci: readonly V[], id: string, delta: -1 | 1): V[] {
+  const da = voci.findIndex((v) => v.id === id);
+  if (da < 0) return [...voci];
+  const capitolo = capitoloDellaVoce(voci[da]);
+  let a = da + delta;
+  while (a >= 0 && a < voci.length && capitoloDellaVoce(voci[a]) !== capitolo) a += delta;
+  if (a < 0 || a >= voci.length) return [...voci];
+  const prossime = [...voci];
+  [prossime[da], prossime[a]] = [prossime[a], prossime[da]];
+  return rinumera(prossime);
+}
+
+/** Sposta un capitolo intero, con le sue voci, prima o dopo quello vicino. */
+export function spostaCapitolo<V extends { capitolo_nome?: string | null; ordine: number }>(voci: readonly V[], nome: string, delta: -1 | 1): V[] {
+  const gruppi = new Map<string, V[]>();
+  for (const v of voci) { const k = capitoloDellaVoce(v); gruppi.set(k, [...(gruppi.get(k) ?? []), v]); }
+  const nomi = [...gruppi.keys()];
+  const da = nomi.indexOf(nome), a = da + delta;
+  if (da < 0 || a < 0 || a >= nomi.length) return [...voci];
+  [nomi[da], nomi[a]] = [nomi[a], nomi[da]];
+  return rinumera(nomi.flatMap((n) => gruppi.get(n)!));
+}

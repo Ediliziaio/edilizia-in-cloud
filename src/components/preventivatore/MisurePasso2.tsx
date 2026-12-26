@@ -226,14 +226,14 @@ export function VociConsigliatePasso2<V extends Voce, P>({ dati, voci, listino, 
   };
   const motivi = [...new Set(consigli.map((c) => c.perche))];
   return (
-    <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-950">
+    <div className="space-y-1.5 rounded-lg border border-orange-200 bg-orange-50/60 px-3 py-2 text-xs text-orange-950">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{t("Nel computo mancano ancora")}</span>
         <Button type="button" size="icon" variant="ghost" className="h-6 w-6" aria-label={t("Nascondi")} title={t("Nascondi")} onClick={() => setNascoste(true)}><X className="h-3.5 w-3.5" /></Button>
       </div>
       {motivi.map((m) => (
         <div key={m} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-amber-800">{nomi[m]}:</span>
+          <span className="text-orange-800">{nomi[m]}:</span>
           {consigli.filter((c) => c.perche === m).map((c) => {
             const l = nelListino(c, listino);
             return (

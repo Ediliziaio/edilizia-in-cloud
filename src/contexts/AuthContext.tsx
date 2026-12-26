@@ -26,6 +26,7 @@ import { erroreImpersonazione } from "@/lib/auth/erroreImpersonazione";
 import { registraContattoSenzaAzienda, segnalaAccountSenzaAzienda } from "@/lib/auth/accountSenzaAzienda";
 import { APERTURA_PAGINA_MS, aperturaSulServer, ripresoDaPrima } from "@/lib/aperturaPagina";
 import { avvisaAltreSchede, sceltaFermaDaPrima } from "@/lib/auth/aziendaServer";
+import { verificaSuEvento } from "@/lib/auth/verificaInSospeso";
 import { avviaIntervalloVisibile } from "@/lib/intervalloVisibile";
 import { isNative } from "@/lib/mobile/platform";
 
@@ -1280,6 +1281,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (_cachedAccessToken && !sessioneCondivisaRevocata(_cachedAccessToken)) return;
         event = "SIGNED_OUT";
         session = null;
+      }
+      // Pagina ricaricata prima di dare il codice d'accesso: quella sessione non è mai entrata, si chiude.
+      if (verificaSuEvento(event, session?.access_token)) {
+        event = "SIGNED_OUT";
+        session = null;
+        // Fuori dal lock di supabase-js, che qui è ancora preso.
+        setTimeout(() => { void supabase.auth.signOut({ scope: "local" }).catch(() => {}); }, 0);
       }
       const nextIdentity = session?.user?.id ?? null;
       if (event === "SIGNED_OUT" || (nextIdentity && nextIdentity !== queryIdentityRef.current)) {

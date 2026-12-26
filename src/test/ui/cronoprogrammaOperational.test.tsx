@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {CronoprogrammaCommessa} from "@/components/orders/CronoprogrammaCommessa";
 const m = vi.hoisted(() => ({salva:vi.fn(), edit: false, mobile: false, costs: false, amounts: false, loading: false, phaseError: false, reportError: false, phases: [] as object[], reports: [] as object[], refetchPhases: vi.fn(), refetchReports: vi.fn()}));
@@ -41,13 +41,14 @@ describe("cronoprogramma utilizzabile senza alterare dati", () => {
   it("da telefono mostra il Gantt, senza selettori di scala né storico", () => {
     m.mobile = true; draw();
     expect(screen.getByRole("region", {name: /Grafico delle fasi/})).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", {name: "Scala del cronoprogramma"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", {name: "Scala del cronoprogramma"})).not.toBeInTheDocument();
     expect(screen.queryByText(/Storico e dati da verificare/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", {name: /Allestimento e demolizioni:/})).toBeInTheDocument();
   });
   it("permette tabella e cambio scala senza cambiare commessa o inviare mutation", () => {
-    draw(); fireEvent.change(screen.getByRole("combobox", {name: "Scala del cronoprogramma"}), {target: {value: "settimane"}});
-    expect(screen.getByRole("combobox", {name: "Scala del cronoprogramma"})).toHaveValue("settimane");
+    draw(); const scala = within(screen.getByRole("group", {name: "Scala del cronoprogramma"}));
+    fireEvent.click(scala.getByRole("button", {name: "Mesi"}));
+    expect(scala.getByRole("button", {name: "Mesi"})).toHaveAttribute("aria-pressed", "true");
     // «Elenco fasi» non c'è più (31/10/2026): si passa dal grafico alla tabella.
     expect(screen.queryByRole("button", {name: "Elenco fasi"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", {name: "Tabella"}));
@@ -69,7 +70,7 @@ describe("cronoprogramma utilizzabile senza alterare dati", () => {
   });
   it("segnala le fasi senza date e manda la pianificazione all'editor esistente", () => {
     m.phases = [phase({start_date: null, end_date: null, completata_il: null})]; const open = vi.fn(); draw(open);
-    expect(screen.getByText("Senza date")).toBeInTheDocument();
+    expect(screen.getByRole("region", {name: /Grafico delle fasi/})).toHaveTextContent("Senza date");
     fireEvent.click(screen.getByRole("button", {name: "Gestisci fasi e date"})); expect(open).toHaveBeenCalledOnce();
   });
   it("un rapportino inviato porta l'inizio reale senza completare la fase", () => {
@@ -122,4 +123,53 @@ it("presenta prima il grafico e permette di pianificare le fasi mancanti", async
   fireEvent.click(salva);
   expect(m.salva).toHaveBeenCalledWith([expect.objectContaining({id:"f",prima:null,fine:null,dal:"2026-12-21",al:"2026-12-22"})]);
   await screen.findByRole("button",{name:/Pianifica Allestimento/});
+});
+
+/** Un computo lungo (25/12/2026): si cerca, si filtra e si allunga una barra senza salvare per sbaglio. */
+describe("cronoprogramma di un computo lungo", () => {
+  const giorno = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const nomi = ["Scavi", "Fondazioni", "Solai", "Tetto", "Intonaci", "Massetti", "Pavimenti", "Serramenti", "Tinteggiature", "Giardino"];
+  const lungo = () => nomi.map((name, i) => phase({id: `p${i}`, name, status: i ? "da_iniziare" : "in_corso", completata_il: null,
+    start_date: giorno(i ? 30 + i * 5 : -20), end_date: giorno(i ? 33 + i * 5 : -10)}));
+  const grafico = () => screen.getByRole("region", {name: /Grafico delle fasi/});
+  const riga = (nome: string) => within(grafico()).queryByRole("button", {name: new RegExp(`^${nome}:`)});
+
+  it("la ricerca lascia solo le fasi trovate, e se non trova nulla si torna a tutte", () => {
+    m.phases = lungo(); draw();
+    const cerca = screen.getByRole("searchbox", {name: "Cerca una fase"});
+    fireEvent.change(cerca, {target: {value: "tetto"}});
+    expect(riga("Tetto")).toBeInTheDocument(); expect(riga("Scavi")).toBeNull();
+    fireEvent.change(cerca, {target: {value: "piscina"}});
+    expect(screen.getByText("Nessuna fase con questo nome.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name: "Mostra tutte le fasi"}));
+    expect(cerca).toHaveValue(""); expect(riga("Scavi")).toBeInTheDocument();
+  });
+  it("«In ritardo» mostra solo i ritardi aperti, anche nella tabella", () => {
+    m.phases = lungo(); draw();
+    fireEvent.click(screen.getByRole("button", {name: /^In ritardo/}));
+    expect(riga("Scavi")).toBeInTheDocument(); expect(riga("Tetto")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: "Tabella"}));
+    const tabella = screen.getByRole("table", {name: "Tabella del cronoprogramma"});
+    expect(tabella).toHaveTextContent("Scavi"); expect(tabella).not.toHaveTextContent("Tetto");
+  });
+  it("con poche fasi la ricerca non occupa spazio", () => {
+    draw(); expect(screen.queryByRole("searchbox", {name: "Cerca una fase"})).toBeNull();
+  });
+  it("il bordo della barra propone la fine nuova; Esc annulla e niente si salva senza conferma", async () => {
+    m.edit = true; m.phases = lungo(); draw();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({width: 10_000, height: 30, top: 0, left: 0, right: 10_000, bottom: 30, x: 0, y: 0, toJSON: () => ({})});
+    Object.assign(HTMLElement.prototype, {setPointerCapture: vi.fn()});
+    const evento = (tipo: string, x: number) => Object.assign(new MouseEvent(tipo, {bubbles: true, cancelable: true, clientX: x, button: 0}), {pointerId: 1});
+    try {
+      const bordo = screen.getByRole("button", {name: "Allunga Tetto"});
+      fireEvent(bordo, evento("pointerdown", 100)); fireEvent(bordo, evento("pointermove", 900));
+      expect(within(grafico()).getByRole("status")).toHaveTextContent(/\d{2}\/\d{2}\/\d{4} → .* \+\d+ gg/);
+      fireEvent.keyDown(bordo, {key: "Escape"}); fireEvent(bordo, evento("pointerup", 900));
+      expect(within(grafico()).queryByRole("status")).toBeNull(); expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.keyDown(bordo, {key: "ArrowRight"});
+      expect(await screen.findByLabelText("Fine prevista")).toHaveValue(giorno(49));
+      expect(screen.getByLabelText("Inizio previsto")).toHaveValue(giorno(45));
+      expect(m.salva).not.toHaveBeenCalled();
+    } finally { vi.restoreAllMocks(); delete (HTMLElement.prototype as {setPointerCapture?: unknown}).setPointerCapture; }
+  });
 });

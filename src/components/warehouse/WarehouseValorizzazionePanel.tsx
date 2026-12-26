@@ -63,14 +63,14 @@ export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }:
   const avvisi = [
     articoli.some((a) => a.copertura_lotti_incompleta) && t("Valore stimato per gli articoli con lotti incompleti: la quota senza lotto usa il costo medio registrato in magazzino."),
     articoli.some((a) => a.prezzo_da_definire) && t("Valore parziale: alcuni articoli hanno prezzi ancora da confermare."),
-    kpi.n_articoli > 0 && kpi.n_articoli_con_lotti === 0 && t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi via DDT ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico."),
+    kpi.n_articoli > 0 && kpi.n_articoli_con_lotti === 0 && t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi con bolle di ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico."),
   ].filter((avviso): avviso is string => !!avviso);
 
   return (
     <div className="space-y-3">
       {/* 23/12/2026: numeri nella fascia comune, metodo a sinistra e viste a destra nella barra; gli avvisi
           (prima fino a tre strisce gialle) stanno in «Da sistemare». */}
-      <OperationalSummary compatto fascia label={t("Valorizzazione Magazzino")} title={t("Riepilogo")} icon={Calculator}
+      <OperationalSummary label={t("Valorizzazione Magazzino")} title={t("Riepilogo")} icon={Calculator}
         note={t("Costo dei materiali in giacenza secondo il metodo selezionato. Confluisce nella voce \"Rimanenze\" dello Stato Patrimoniale.")}>
         <OperationalSummaryMetric label={t("Valore totale magazzino")} value={formatCurrency(kpi.valore_totale)} hint={`${t("Metodo:")} ${method}`} />
         <OperationalSummaryMetric label={t("Articoli a stock")} value={summary.articoli} hint={t("{conLotti} con tracciamento lotti", { conLotti: String(summary.conLotti ?? "") })} />

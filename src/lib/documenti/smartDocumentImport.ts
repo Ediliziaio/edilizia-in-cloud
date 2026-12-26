@@ -10,7 +10,7 @@ export const SMART_ACCEPTED_EXT = [...ESTENSIONI_DOCUMENTO_OCR, ...ESTENSIONI_CO
 
 export const SMART_DOC_TYPE_LABEL: Record<string, string> = {
   computo_metrico: "Computo metrico",
-  ddt: "Documento di Trasporto (DDT)",
+  ddt: "Bolla / DDT",
   fattura: "Fattura",
   ricevuta: "Ricevuta",
   contratto: "Contratto",

@@ -58,10 +58,12 @@ export function PersoneCorso({ companyId, userId, corso }: { companyId: string; 
     return !p.dueAt ? quanto : `${quanto} · ${p.punto === "in_ritardo" ? t("era da finire entro il {data}", { data: giorno(p.dueAt) }) : t("entro il {data}", { data: giorno(p.dueAt) })}`;
   };
 
+  const finiti = persone.filter((p) => p.punto === "finito").length;
   return <div className="space-y-3">
-    <div className="flex flex-wrap items-center justify-end gap-3">
-      {!pubblicato(corso) && <p className="mr-auto text-sm text-muted-foreground">{t("Il corso è in bozza: chi lo riceve lo vedrà quando lo pubblichi.")}</p>}
-      <Button type="button" size="sm" onClick={() => setAssegna(true)} disabled={!data}><UserPlus className="mr-1.5 h-4 w-4" />{t("Assegna")}</Button>
+    <div className="flex flex-wrap items-center gap-3">
+      {persone.length > 0 && <p className="text-sm font-medium">{t("Finito da {finiti} su {tutti}", { finiti, tutti: persone.length })}</p>}
+      {!pubblicato(corso) && <p className="text-sm text-muted-foreground">{t("Il corso è in bozza: chi lo riceve lo vedrà quando lo pubblichi.")}</p>}
+      <Button type="button" size="sm" className="ml-auto" variant={pubblicato(corso) ? "default" : "outline"} onClick={() => setAssegna(true)} disabled={!data}><UserPlus className="mr-1.5 h-4 w-4" />{t("Assegna")}</Button>
     </div>
     {isError ? <HrQueryError label={t("Elenco delle persone non disponibile")} onRetry={refetch} />
       : isLoading ? <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Carico…")}</p>
@@ -69,7 +71,7 @@ export function PersoneCorso({ companyId, userId, corso }: { companyId: string; 
       : <ul className="divide-y rounded-lg border">{persone.map((p) => <li key={p.userId} className="flex items-center gap-3 px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{p.name}</p>
-          <p className={cn("text-xs text-muted-foreground", p.punto === "in_ritardo" && "text-destructive", p.punto === "finito" && "text-emerald-700")}>{dice(p)}</p>
+          <p className={cn("text-xs text-muted-foreground", p.punto === "in_ritardo" && "text-destructive", p.punto === "finito" && "text-emerald-700 dark:text-emerald-400")}>{dice(p)}</p>
         </div>
         {p.punto !== "finito" && <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setScadenza(p)} aria-label={t("Scadenza per {name}", { name: p.name })}>{t("Scadenza")}</Button>}
         {/* Si toglie solo a chi non ha cominciato: quello che uno ha già fatto resta. */}

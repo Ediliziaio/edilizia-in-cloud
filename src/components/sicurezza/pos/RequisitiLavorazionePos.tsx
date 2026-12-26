@@ -233,7 +233,7 @@ export function RequisitiLavorazionePos({
             (fonte.isLoading ? (
               <p role="status">{t("Verifica della fonte propria…")}</p>
             ) : fonte.isError ? (
-              <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+              <p role="alert" className="text-sm text-orange-800 dark:text-orange-200">
                 {fonte.error.message}
               </p>
             ) : (
@@ -380,7 +380,7 @@ export function RequisitiLavorazionePos({
         {t("Ho verificato identità, periodo e pertinenza dei riscontri rispetto alla lavorazione attuale. Non è un’attestazione di idoneità o accesso.")}
       </label>
       {errori.length > 0 && !ro && (
-        <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-200">
+        <ul className="space-y-1 text-xs text-orange-800 dark:text-orange-200">
           {errori.map((e) => (
             <li key={e}>{e}</li>
           ))}

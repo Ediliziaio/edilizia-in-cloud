@@ -13,6 +13,12 @@ import {
   type Option,
 } from "./careDeskApi";
 import { CaseTools, Library } from "./CustomerCareTools";
+import { AlertTriangle, Clock, RefreshCw, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { attesaDa } from "@/lib/whatsapp/attesa";
+import { cn } from "@/lib/utils";
 
 type Desk = {
   admin: boolean;
@@ -50,22 +56,20 @@ export function CareInbox() {
       </p>
     );
   return (
-    <div className="space-y-4">
-      <label className="block text-sm font-medium">
-        Numero di assistenza
-        <select
-          className={field}
-          value={line.id}
-          onChange={(e) => setChosen(e.target.value)}
-        >
-          {lines.map((n) => (
-            <option key={n.id} value={n.id}>
-              {[n.display_name, n.numero].filter(Boolean).join(" · ") ||
-                n.id.slice(0, 8)}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className="space-y-3">
+      {/* Con un numero solo non c'è niente da scegliere: si dice quale. */}
+      {lines.length > 1 ? (
+        <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          Numero di assistenza
+          <select className={cn(field, "mt-0 w-auto max-md:w-full")} value={line.id} onChange={(e) => setChosen(e.target.value)}>
+            {lines.map((n) => (
+              <option key={n.id} value={n.id}>
+                {[n.display_name, n.numero].filter(Boolean).join(" · ") || n.id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : <p className="text-sm text-muted-foreground">{[line.display_name, line.numero].filter(Boolean).join(" · ")}</p>}
       <CustomerCareQueue key={line.id} line={line.id} />
     </div>
   );
@@ -109,115 +113,58 @@ export function CustomerCareQueue({ line }: { line: string }) {
     onSuccess: () => setOpen(""),
     onSettled: () => q.refetch(),
   });
+  const confirm = useConfirm();
   const d = q.data;
+  const scegli = (id: string) => { setFilter(id === filter ? "all" : id); setPage(0); };
   return (
-    <section className="rounded-xl border bg-card p-4 sm:p-5 space-y-4 text-sm min-w-0">
-      <div className="flex flex-wrap gap-2 items-center justify-between">
-        <h2 className="font-semibold text-lg">Richieste da verificare</h2>
-        <button
-          type="button"
-          className={action}
-          disabled={q.isFetching}
-          onClick={() => q.refetch()}
-        >
-          Aggiorna
-        </button>
-      </div>
+    <section aria-labelledby={`assistenza-${line}`} className="min-w-0 space-y-3 text-sm">
+      {/* I numeri sono anche filtri: toccarli mostra solo quelle richieste. */}
       {d && (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              [d.total, "Risultati"],
-              [d.urgent, "Priorità alta"],
-              [d.late, "In ritardo"],
-            ].map(([value, label]) => (
-              <div key={label} className="rounded-lg bg-muted/60 p-3">
-                <strong className="block text-xl">{value}</strong>
-                <span className="text-xs">{label}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {d.admin
-              ? "Priorità e ritardi su tutta la linea."
-              : "Vedi le richieste assegnate a te."}{" "}
-            Obiettivo interno dalla ricezione · 30 minuti per le priorità alte,
-            24 ore per le altre.
-          </p>
-          {d.issues > 0 && (
-            <p role="alert" className="rounded-lg border border-amber-400 p-3">
-              {d.issues} messaggi in recupero. Controlla la scheda CRM e il
-              collegamento al contatto.
-            </p>
-          )}
-        </>
+        <FasciaNumeri label="Richieste di assistenza">
+          <Dato nome="Richieste" valore={d.total} attivo={filter === "all"} onClick={() => scegli("all")} />
+          <Dato nome="Priorità alta" valore={d.urgent} tono="urgente" spiega="Da rispondere entro 30 minuti" attivo={filter === "urgent"} onClick={() => scegli("urgent")} />
+          <Dato nome="In ritardo" valore={d.late} tono="fare" spiega="Oltre 30 minuti le priorità alte, oltre 24 ore le altre" attivo={filter === "late"} onClick={() => scegli("late")} />
+        </FasciaNumeri>
       )}
-      {d?.alerts?.map((a, i) => (
-        <div key={i} className="rounded-lg border p-3">
-          {stamp(a.received)} ·{" "}
-          {a.stop
-            ? "STOP registrato, controllare il CRM"
-            : "Richiesta da recuperare"}{" "}
-          ·{" "}
-          {a.issue === "contact"
-            ? "Verificare il contatto"
-            : "Errore di salvataggio"}
-          {a.contact && (
-            <Link
-              className="ml-2 underline"
-              to={"/azienda/marketing/contatti/" + a.contact}
-            >
-              Apri contatto
-            </Link>
-          )}
-        </div>
-      ))}
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex-1 min-w-40">
-          Cerca per cliente, operatore o motivo
-          <input
-            className={field}
-            type="search"
-            maxLength={100}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                setSearch(draft.trim());
-                setPage(0);
-              }
-            }}
-          />
-        </label>
-        <button
-          className={action}
-          onClick={() => {
-            setSearch(draft.trim());
-            setPage(0);
-          }}
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={`assistenza-${line}`} className="mr-auto text-base font-semibold">Richieste da verificare</h2>
+        <form
+          className="relative w-64 max-md:order-last max-md:w-full"
+          onSubmit={(e) => { e.preventDefault(); setSearch(draft.trim()); setPage(0); }}
         >
-          Cerca
-        </button>
-        <label>
-          Mostra
-          <select
-            className={field}
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value);
-              setPage(0);
-            }}
-          >
-            {filters.map(([id, title]) => (
-              <option key={id} value={id}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Search aria-hidden="true" className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            className={cn(field, "mt-0 pl-8")}
+            type="search"
+            enterKeyHint="search"
+            maxLength={100}
+            aria-label="Cerca per cliente, operatore o motivo"
+            placeholder="Cerca e premi Invio"
+            value={draft}
+            onChange={(e) => { setDraft(e.target.value); if (!e.target.value) { setSearch(""); setPage(0); } }}
+          />
+        </form>
+        <select className={cn(field, "mt-0 w-auto max-md:w-28")} aria-label="Mostra" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0); }}>
+          {filters.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        </select>
+        <Button variant="ghost" size="icon" className="size-9 max-md:size-11" aria-label="Aggiorna" disabled={q.isFetching} onClick={() => q.refetch()}>
+          <RefreshCw className={cn("size-4", q.isFetching && "animate-spin")} />
+        </Button>
       </div>
+      {d && !d.admin && <p className="text-xs text-muted-foreground">Vedi le richieste assegnate a te.</p>}
+      {d && (d.issues > 0 || !!d.alerts?.length) && (
+        <div role="alert" className="space-y-1 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
+          {d.issues > 0 && <p className="flex items-start gap-2 font-medium"><AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{d.issues === 1 ? "1 messaggio non è finito in una richiesta: controlla la scheda del contatto." : `${d.issues} messaggi non sono finiti in una richiesta: controlla le schede dei contatti.`}</p>}
+          {d.alerts?.map((a, i) => (
+            <p key={i} className="pl-6">
+              {stamp(a.received)} · {a.stop ? "Ha chiesto di non ricevere più messaggi" : "Richiesta da recuperare"} · {a.issue === "contact" ? "Verificare il contatto" : "Errore di salvataggio"}
+              {a.contact && <Link className="ml-2 font-medium underline underline-offset-2" to={"/azienda/marketing/contatti/" + a.contact}>Apri contatto</Link>}
+            </p>
+          ))}
+        </div>
+      )}
       {update.isError && (
-        <p role="alert">
+        <p role="alert" className="text-destructive">
           Operazione non riuscita. Controlla gli ultimi messaggi e il
           responsabile prima di riprovare.
         </p>
@@ -229,57 +176,35 @@ export function CustomerCareQueue({ line }: { line: string }) {
           Coda non disponibile. Controlla i permessi o riprova.
         </p>
       ) : !d?.rows.length ? (
-        <p>Nessuna richiesta per questa selezione.</p>
+        <p className="rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground">Nessuna richiesta per questa selezione.</p>
       ) : (
-        d.rows.map((r) => (
+        <div className="divide-y overflow-hidden rounded-xl border bg-card">
+        {d.rows.map((r) => (
           <article
             key={r.ticket}
-            className="border-t py-4 space-y-3 break-words"
+            className="space-y-2 break-words px-3 py-2.5"
           >
-            <div className="flex gap-2 flex-wrap items-center">
-              <strong>{r.person || "Contatto CRM"}</strong>
-              {r.urgent && (
-                <span className="font-medium text-destructive">
-                  Priorità alta
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="min-w-0 flex-1 basis-72 space-y-0.5">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Link className="inline-flex items-center font-semibold hover:underline" to={"/azienda/marketing/contatti/" + r.contact}>{r.person || "Contatto CRM"}</Link>
+                <strong className="font-medium first-letter:uppercase">{r.subject}</strong>
+                {r.urgent && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-500/20 dark:text-red-200">Priorità alta</span>}
+              </p>
+              <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <span className={cn("inline-flex items-center gap-1 font-medium", Date.parse(r.due) < q.dataUpdatedAt ? "text-destructive" : "text-orange-700 dark:text-orange-300")}>
+                  <Clock aria-hidden="true" className="size-3" />Aspetta da {attesaDa(r.received)}{r.due && <> · {Date.parse(r.due) < q.dataUpdatedAt ? "scaduta" : "entro"} {stamp(r.due)}</>}
                 </span>
-              )}
-              <strong className="capitalize">{r.subject}</strong>
-              <span className="rounded-full bg-muted px-2 py-1 text-xs">
+                <span>
                 {r.ownership === "mine"
                   ? "In carico a te"
                   : r.ownership === "other"
                     ? "In carico a " + (r.operator || "un collega")
-                    : "Da prendere in carico"}
-              </span>
+                    : "Nessuno se ne occupa"}
+                </span>
+              </p>
             </div>
-            <p className="text-xs">
-              Ultimo messaggio · {stamp(r.received)} · {delivery(r)}{" "}
-              <span
-                className={
-                  Date.parse(r.due) < q.dataUpdatedAt ? "text-destructive" : ""
-                }
-              >
-                · Scadenza {stamp(r.due)}
-              </span>
-            </p>
-            <p className="rounded-lg bg-muted/40 p-3">
-              <strong className="capitalize">{r.topic}</strong> ·{" "}
-              {r.response_text || replies[r.topic as Topic]}
-            </p>
-            <div className="flex flex-wrap gap-2 items-center">
-              <Link
-                className="inline-flex items-center min-h-11 text-primary underline"
-                to={"/azienda/marketing/contatti/" + r.contact}
-              >
-                Apri contatto
-              </Link>
-              <button
-                className={action}
-                aria-expanded={open === r.ticket}
-                onClick={() => setOpen(open === r.ticket ? "" : r.ticket)}
-              >
-                Gestisci
-              </button>
+            <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5">
               {r.ownership !== "other" && (
                 <>
                   <button
@@ -299,11 +224,13 @@ export function CustomerCareQueue({ line }: { line: string }) {
                   <button
                     className={action}
                     disabled={update.isPending}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          "Segnare la richiesta come risolta? Nessun messaggio verrà inviato.",
-                        )
+                        await confirm({
+                          title: "Segnare la richiesta come risolta?",
+                          description: "Esce dall'elenco. Al cliente non viene inviato nessun messaggio.",
+                          confirmLabel: "Segna come risolta",
+                        })
                       )
                         update.mutate({ r, op: "close" });
                     }}
@@ -312,7 +239,19 @@ export function CustomerCareQueue({ line }: { line: string }) {
                   </button>
                 </>
               )}
+              <button
+                className={action}
+                aria-expanded={open === r.ticket}
+                onClick={() => setOpen(open === r.ticket ? "" : r.ticket)}
+              >
+                {open === r.ticket ? "Chiudi" : "Gestisci"}
+              </button>
             </div>
+            </div>
+            <p className="text-muted-foreground">
+              <span className="font-medium text-foreground">Risposta ({delivery(r).toLowerCase()}):</span>{" "}
+              {r.response_text || replies[r.topic as Topic] || "testo non disponibile"}
+            </p>
             {open === r.ticket && (
               <div className="space-y-3">
                 {d.admin && (
@@ -322,13 +261,12 @@ export function CustomerCareQueue({ line }: { line: string }) {
                       className={field}
                       value={r.owner ?? ""}
                       disabled={update.isPending}
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const owner = e.target.value;
+                        const nome = d.operators?.find((o) => o.id === owner)?.name;
                         if (
                           owner &&
-                          window.confirm(
-                            "Assegnare la richiesta alla persona selezionata?",
-                          )
+                          (await confirm({ title: `Assegnare la richiesta a ${nome ?? "questa persona"}?`, confirmLabel: "Assegna" }))
                         )
                           update.mutate({ r, op: "assign", owner });
                       }}
@@ -354,7 +292,8 @@ export function CustomerCareQueue({ line }: { line: string }) {
               </div>
             )}
           </article>
-        ))
+        ))}
+        </div>
       )}
       {(page > 0 || (d?.total ?? 0) > 25) && (
         <div className="flex gap-2 items-center flex-wrap">
@@ -375,7 +314,7 @@ export function CustomerCareQueue({ line }: { line: string }) {
           </button>
         </div>
       )}
-      {d && <Library line={line} admin={d.admin} />}
+      {d && <div className="rounded-xl border bg-card"><Library line={line} admin={d.admin} /></div>}
     </section>
   );
 }

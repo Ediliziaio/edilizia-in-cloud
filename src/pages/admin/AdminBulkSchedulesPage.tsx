@@ -68,6 +68,15 @@ const ESITI = {
 
 const dataOra = (quando: string) => new Date(quando).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
 
+const GIORNI = ["Ogni domenica", "Ogni lunedì", "Ogni martedì", "Ogni mercoledì", "Ogni giovedì", "Ogni venerdì", "Ogni sabato"];
+/** «0 8 * * 1» → «Ogni lunedì alle 08:00». Gli orari particolari restano come sono scritti. */
+function orarioInParole(cron: string): string {
+  const m = /^(\d{1,2}) (\d{1,2}) (\*|\d{1,2}) \* (\*|1-5|[0-6])$/.exec(cron.trim());
+  if (!m || (m[3] !== "*" && m[4] !== "*")) return cron;
+  const quando = m[3] !== "*" ? `Il ${m[3]} del mese` : m[4] === "*" ? "Ogni giorno" : m[4] === "1-5" ? "Dal lunedì al venerdì" : GIORNI[Number(m[4])];
+  return `${quando} alle ${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}`;
+}
+
 export default function AdminBulkSchedulesPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -183,10 +192,20 @@ export default function AdminBulkSchedulesPage() {
     return n > 0 && tono !== "neutro" ? <Stato tono={tono}>{n}</Stato> : n;
   };
 
+  const cambiaStato = async (f: BulkFlow) => {
+    const attivo = f.status === "published";
+    const azienda = companyNameById.get(f.company_id) ?? "questa azienda";
+    if (await confirm({
+      title: `${attivo ? "Fermare" : "Riattivare"} «${f.name}»?`,
+      description: attivo ? `Vale solo per ${azienda}: il messaggio non parte più finché non lo riattivi.` : `Vale solo per ${azienda}: il messaggio riprende a partire da solo, ai destinatari scelti.`,
+      confirmLabel: attivo ? "Ferma" : "Riattiva",
+    })) toggleMut.mutate({ id: f.id, newStatus: attivo ? "draft" : "published" });
+  };
+
   const elimina = async (f: BulkFlow) => {
     if (await confirm({
       title: `Eliminare "${f.name}"?`,
-      description: "L'azione è irreversibile.",
+      description: "Non parte più. Va nel cestino dell'azienda e si ripristina da Automazioni → Cestino.",
       confirmLabel: "Elimina",
       variant: "destructive",
     })) {
@@ -251,14 +270,14 @@ export default function AdminBulkSchedulesPage() {
                   { titolo: "Canali", cella: (f) => f.bulk_trigger_config.channels.map((c) => c.type).join(", ") || "—" },
                   { titolo: "Destinatari", cella: (f) => { const { type, value } = f.bulk_trigger_config.target; return type === "role" ? `Ruolo: ${value}` : type; } },
                   { titolo: "Testo", cella: (f) => f.bulk_trigger_config.template.mode === "ai_generated" ? "AI" : "Fisso" },
-                  { titolo: "Orario", classe: "font-mono text-xs", cella: (f) => f.bulk_trigger_config.cron },
+                  { titolo: "Orario", suggerimento: (f) => f.bulk_trigger_config.cron, cella: (f) => orarioInParole(f.bulk_trigger_config.cron) },
                 ]}
                 comandi={(f) => {
                   const attivo = f.status === "published";
                   return (
                     <>
                       <Button size="icon" variant="ghost" className="h-8 w-8" title={attivo ? "Disabilita" : "Riabilita"} aria-label={`${attivo ? "Disabilita" : "Riabilita"} ${f.name}`}
-                        onClick={() => toggleMut.mutate({ id: f.id, newStatus: attivo ? "draft" : "published" })}>
+                        onClick={() => void cambiaStato(f)}>
                         {attivo ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </Button>
                       <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" title="Elimina" aria-label={`Elimina ${f.name}`} onClick={() => void elimina(f)}>

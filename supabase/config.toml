@@ -595,6 +595,9 @@ verify_jwt = false
 [functions.admin-change-plan]
 verify_jwt = false
 
+[functions.admin-codici-promo]
+verify_jwt = false
+
 [functions.parse-matrix-image]
 verify_jwt = false
 
@@ -971,6 +974,9 @@ verify_jwt = false
 
 # Chiamate dal cron con il solo segreto.
 [functions.ai-proactive-proposals-daily]
+verify_jwt = false
+
+[functions.process-scheduled-broadcasts]
 verify_jwt = false
 
 [functions.appuntamenti-promemoria]

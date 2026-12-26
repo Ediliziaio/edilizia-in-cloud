@@ -113,7 +113,7 @@ export function OffertaVariante(p:Props) {
           <span>{r.stanza} · {r.nome}{r.stimata && " · "+t("Quantità stimata")}{r.fonte && <span className="block text-muted-foreground">{r.fonte}</span>}</span>
           <span className="tabular-nums">{r.quantita.toLocaleString(intlCampo())} {r.unita} · {r.inclusa ? euro(r.prezzo)+" = "+euro(r.prezzo*r.quantita) : t("Da quotare")}</span>
         </li>)}
-        {escluse.map(({voce,motivo},i)=><li className="py-2 text-amber-700" key={i}>{voce.piano} · {voce.descrizione} — {t(motivo)}</li>)}
+        {escluse.map(({voce,motivo},i)=><li className="py-2 text-orange-700" key={i}>{voce.piano} · {voce.descrizione} — {t(motivo)}</li>)}
       </ul>
     </details>}
     {dati.varianti.size>1 && <details onToggle={e=>confronta(e.currentTarget.open)}>

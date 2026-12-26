@@ -25,6 +25,7 @@ import {
   Paperclip, Pencil, Plus, RotateCw, Search, Trash2, Upload, X,
 } from 'lucide-react';
 
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { apriDocumentoDopoAttesa } from '@/lib/campo/apriDocumento';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
@@ -123,7 +124,7 @@ function quantoManca(giorni: number | null, t: (testo: string, valori?: Record<s
 /** L'etichetta c'è solo quando c'è da fare qualcosa: stessi colori degli stati delle fatture. */
 const ETICHETTA_STATO: Partial<Record<StatoDocumento, string>> = {
   scaduto: 'border-destructive/30 bg-destructive/10 text-destructive',
-  in_scadenza: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  in_scadenza: 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-300',
 };
 
 function mesiLeggibili(mesi: number | null, t: (testo: string, valori?: Record<string, string | number>) => string = sostituisci): string {
@@ -223,6 +224,7 @@ function aPosto(d: DocumentoAzienda): boolean {
 export default function SettingsDocumentiAzienda() {
   const t = useT();
   const permissions = usePermissions();
+  const telefono = useIsMobile();
   const puoModificare = permissions.isAdmin || permissions.canEditSettingsProfile;
 
   const { data: documenti = [], isLoading, isError, refetch } = useDocumentiAzienda();
@@ -340,7 +342,7 @@ export default function SettingsDocumentiAzienda() {
 
   return (
     <div
-      className="relative max-w-6xl space-y-4"
+      className="relative space-y-3"
       onDragEnter={entraTrascinamento}
       onDragLeave={esceTrascinamento}
       onDragOver={sopraTrascinamento}
@@ -433,7 +435,7 @@ export default function SettingsDocumentiAzienda() {
             </Button>
           </>
         )}
-        <NuovoInTestata dati={puoModificare && { etichetta: t("Aggiungi documento"), onClick: () => setNuovo(true) }} altre={[
+        <NuovoInTestata sempre dati={puoModificare && { etichetta: t("Aggiungi documento"), onClick: () => setNuovo(true) }} altre={!telefono ? undefined : [
           ...(puoModificare ? [{ etichetta: t("Carica più file"), icona: FolderUp, onSelect: () => bulkInputRef.current?.click() }] : []),
           ...(conUnFile ? [{ etichetta: t("Cartella per la gara"), icona: FolderDown, onSelect: () => setCartella(true) }] : []),
         ]}>
@@ -980,7 +982,7 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
                           {pesoLeggibile(f.size)}
                           {proposto && ` ${t("· riconosciuto dal nome")}`}
                           {bersaglio?.file_path && !eRinnovo(i, bersaglio) && (
-                            <span className="text-amber-700 dark:text-amber-400">{` ${t("· sostituisce il file che c’è adesso")}`}</span>
+                            <span className="text-orange-700 dark:text-orange-400">{` ${t("· sostituisce il file che c’è adesso")}`}</span>
                           )}
                         </p>
                       </div>
@@ -1181,7 +1183,7 @@ function NotaScadenza({ dataDocumento, dataScadenza, siRinnova, siLegge }: {
   dataDocumento: string; dataScadenza: string; siRinnova: boolean; siLegge: boolean;
 }) {
   const t = useT();
-  const attenzione = 'text-xs text-amber-700 dark:text-amber-400';
+  const attenzione = 'text-xs text-orange-700 dark:text-orange-400';
   if (dataScadenza && dataDocumento && dataScadenza < dataDocumento) {
     return <p className={attenzione}>{t("Scade prima della data del documento: controlla.")}</p>;
   }
@@ -1479,7 +1481,7 @@ function EsitoLettura({ stato, lettura }: Pick<ReturnType<typeof useFileDaLegger
   if (stato === 'nonLeggibile') return <p className={grigio}>{t("Questo non so leggerlo: la data va messa a mano.")}</p>;
   if (stato === 'errore') return <p className={grigio}>{t("Non sono riuscito a leggerlo: controlla tu le date.")}</p>;
   return (
-    <p className={lettura?.data_scadenza ? grigio : 'text-xs text-amber-700 dark:text-amber-400'} role="status">
+    <p className={lettura?.data_scadenza ? grigio : 'text-xs text-orange-700 dark:text-orange-400'} role="status">
       {lettura?.data_scadenza
         ? t("Scadenza letta dal file: controllala prima di registrare.")
         : t("Sul documento non ho trovato una scadenza.")}
@@ -1591,7 +1593,7 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
                 }}
               />
               {lettura && !lettura.data_documento && !toccati.data && (
-                <p className="text-xs text-amber-700 dark:text-amber-400">{t("Non letta: ho messo oggi.")}</p>
+                <p className="text-xs text-orange-700 dark:text-orange-400">{t("Non letta: ho messo oggi.")}</p>
               )}
             </div>
             <div className="space-y-2">
@@ -1603,9 +1605,9 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
             </div>
           </div>
           {dataScadenza && dataDocumento && dataScadenza < dataDocumento ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400">{t("Scade prima della data del documento: controlla.")}</p>
+            <p className="text-xs text-orange-700 dark:text-orange-400">{t("Scade prima della data del documento: controlla.")}</p>
           ) : dataFinita(dataScadenza) && documento.data_scadenza && dataScadenza <= documento.data_scadenza ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400">{t("Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.")}</p>
+            <p className="text-xs text-orange-700 dark:text-orange-400">{t("Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.")}</p>
           ) : !!documento.rinnovo_mesi && origine === 'calcolo' && (
             <p className="text-xs text-muted-foreground">{t("Calcolata da sola: {valore}. Puoi cambiarla.", { valore: mesiLeggibili(documento.rinnovo_mesi, t).toLowerCase() })}</p>
           )}
@@ -1616,7 +1618,7 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
               onChange={(e) => { setNumero(e.target.value); setToccati((prima) => ({ ...prima, numero: true })); }}
             />
             {lettura && !lettura.numero && !toccati.numero && numero && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">{t("Non letto: è quello di prima.")}</p>
+              <p className="text-xs text-orange-700 dark:text-orange-400">{t("Non letto: è quello di prima.")}</p>
             )}
           </div>
           <div className="space-y-2">

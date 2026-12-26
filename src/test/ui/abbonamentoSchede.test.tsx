@@ -67,7 +67,8 @@ describe("Crediti ha una sola pagina, senza perdere accessi", () => {
   it.each(["", "?tab=abbonamenti", "?tab=pagamenti", "?tab=portafoglio"])("chi ha solo Fatturazione vede solo Crediti anche con %s", async query => {
     accesso.isAdmin = false;
     apri(`/azienda/impostazioni/abbonamento${query}`);
-    expect(schede()).toEqual(["Crediti"]);
+    // Una scheda sola non si disegna: resta il suo contenuto.
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(await screen.findByText("CONTENUTO DELLA SCHEDA CREDITI")).toBeInTheDocument();
     expect(screen.queryByText("Cronologia dei pagamenti")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cambia o annulla/ })).not.toBeInTheDocument();

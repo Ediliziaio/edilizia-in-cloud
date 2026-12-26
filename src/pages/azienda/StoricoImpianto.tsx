@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
@@ -87,17 +88,6 @@ function getStatoBadge(stato: string | null, t: ReturnType<typeof useT>) {
 
 // ─── KPI Card ───────────────────────────────────────────────────────────────
 
-function KpiCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <Card className="flex-1 min-w-0">
-      <CardContent className="pt-4 pb-4">
-        <p className="text-2xl font-bold text-gray-900 leading-none">{value}</p>
-        <p className="text-xs text-gray-500 mt-1">{label}</p>
-        {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 // ─── Timeline item ──────────────────────────────────────────────────────────
 
@@ -421,19 +411,19 @@ export default function StoricoImpianto() {
       </Card>
 
       {/* KPI row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiCard label={tr("Interventi totali")} value={totaleInterventi} />
-        <KpiCard
-          label={tr("Ore lavorate")}
-          value={oreTotali > 0 ? `${oreTotali.toFixed(1)}h` : "—"}
+      <FasciaNumeri>
+        <Dato nome={tr("Interventi totali")} valore={totaleInterventi} />
+        <Dato
+          nome={tr("Ore lavorate")}
+          valore={oreTotali > 0 ? `${oreTotali.toFixed(1)}h` : "—"}
         />
-        <KpiCard
-          label={tr("% Firmati")}
-          value={documenti.length > 0 ? `${percentualeFirmati}%` : "—"}
-          sub={`${firmati} su ${documenti.length} rapportini`}
+        <Dato
+          nome={tr("% Firmati")}
+          valore={documenti.length > 0 ? `${percentualeFirmati}%` : "—"}
+          spiega={`${firmati} su ${documenti.length} rapportini`}
         />
-        <KpiCard label={tr("Ultima attività")} value={ultimoIntervento} />
-      </div>
+        <Dato nome={tr("Ultima attività")} valore={ultimoIntervento} />
+      </FasciaNumeri>
 
       {/* Timeline */}
       <div className="space-y-3">

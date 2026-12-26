@@ -257,7 +257,7 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
           ))}
         </div>
       )}
-      {!controllo.ok && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-950">
+      {!controllo.ok && <p className="rounded-md bg-orange-50 p-2 text-xs text-orange-950">
         {tr(controllo.prontoPerRender ? "Completa i controlli tecnici prima del preventivo. Il PDF è una bozza." : "Completa le verifiche sulla pianta prima del render e del preventivo. Il PDF è una bozza.")}
       </p>}
       <p className="text-xs text-muted-foreground">{mostraOpere ? tr("In giallo ciò che si demolisce, in rosso ciò che si costruisce.") : tr("Confronta lo stato di fatto con il progetto finito.")}</p>
@@ -315,7 +315,7 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
               ))}
             </ul>
           )}
-          {prezzi && lavori.daCompletare > 0 && <p className="text-xs text-amber-800 dark:text-amber-200">{tr(lavori.daCompletare === 1 ? "1 lavoro non ha ancora un prezzo o una misura certa: il totale non lo comprende." : "{n} lavori non hanno ancora un prezzo o una misura certa: il totale non li comprende.", { n: lavori.daCompletare })}</p>}
+          {prezzi && lavori.daCompletare > 0 && <p className="text-xs text-orange-800 dark:text-orange-200">{tr(lavori.daCompletare === 1 ? "1 lavoro non ha ancora un prezzo o una misura certa: il totale non lo comprende." : "{n} lavori non hanno ancora un prezzo o una misura certa: il totale non li comprende.", { n: lavori.daCompletare })}</p>}
           {prezzi && <p className="text-[11px] text-muted-foreground">{tr("Quantità e prezzi sono gli stessi dell’editor e del computo. I prezzi indicativi vanno confermati prima dell’offerta.")}</p>}
         </CardContent>
       </Card>

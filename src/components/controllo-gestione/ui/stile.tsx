@@ -5,7 +5,7 @@
  * - Riquadro: bordo sottile, niente ombra, margine interno 16px, titolo da 14px.
  * - Selettore: una sola forma, quella delle schede in alto; la scelta attiva è bianca.
  * - Bottone piccolo: 32px, come «Scarica» nella testata.
- * - StrisciaNumeri: i numeri principali su una riga divisa da filetti, non tante schede staccate.
+ * - StrisciaNumeri: i numeri principali nella fascia comune (FasciaNumeri).
  * - RIGA_TOTALE: la doppia riga contabile, solo sotto i totali finali.
  *
  * I nomi sono quelli dei componenti di base, così le schede cambiano solo l'import.
@@ -14,6 +14,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactN
 import * as card from "@/components/ui/card";
 import * as gruppo from "@/components/ui/toggle-group";
 import { Button as BottoneBase, type ButtonProps } from "@/components/ui/button";
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { cn } from "@/lib/utils";
 
 type Div = ComponentPropsWithoutRef<"div">;
@@ -87,19 +88,9 @@ export function BarraScheda({ children, azioni, className }: { children?: ReactN
   );
 }
 
-/**
- * I numeri principali su un'unica striscia divisa da filetti. Le caselle sono KPIBox (o figli
- * qualsiasi): qui perdono bordo e angoli propri. Il filetto è l'ombra di un pixel di ogni casella,
- * così le righe non piene non lasciano rettangoli grigi.
- */
-export function StrisciaNumeri({ children, className, fuori }: { children: ReactNode; className?: string; fuori?: string }) {
-  return (
-    <div className={cn("overflow-hidden rounded-xl border bg-card", fuori)}>
-      <div className={cn("grid [&>*]:min-w-0 [&>*]:rounded-none [&>*]:border-0 [&>*]:bg-transparent [&>*]:shadow-[1px_0_0_0_hsl(var(--border)),0_1px_0_0_hsl(var(--border))]", className)}>
-        {children}
-      </div>
-    </div>
-  );
+/** I numeri principali della scheda: la fascia comune. Le voci sono `Dato` o KPIBox. */
+export function StrisciaNumeri({ children, className }: { children: ReactNode; className?: string }) {
+  return <FasciaNumeri className={className}>{children}</FasciaNumeri>;
 }
 
 /** Contenitore di una tabella dentro un riquadro. */
@@ -117,7 +108,7 @@ export const FISSA = "bg-card";
 export const FISSA_FORTE = "bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))]";
 export const FISSA_TESTATA = "bg-card bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))]";
 
-export const AVVISO = "rounded-lg border bg-muted/40 px-3 py-2 text-xs text-foreground [&_svg]:text-amber-600 dark:[&_svg]:text-amber-400";
+export const AVVISO = "rounded-lg border bg-muted/40 px-3 py-2 text-xs text-foreground [&_svg]:text-orange-600 dark:[&_svg]:text-orange-400";
 
 /** La doppia riga contabile: solo per il totale che chiude una tabella. */
 export const RIGA_TOTALE = "border-b-0 bg-muted/60 font-semibold [&>td]:border-b-[3px] [&>td]:border-double [&>td]:border-foreground/40";
@@ -126,7 +117,7 @@ export type TonoStato = "buono" | "attenzione" | "critico" | "neutro";
 
 const PUNTO: Record<TonoStato, string> = {
   buono: "bg-emerald-600 dark:bg-emerald-400",
-  attenzione: "bg-amber-500",
+  attenzione: "bg-orange-500",
   critico: "bg-red-600 dark:bg-red-400",
   neutro: "bg-muted-foreground/40",
 };

@@ -43,6 +43,7 @@ import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibi
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
 import { Plus, Package, Trash2, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, Search } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // 🆕 Sprint S3: Sopralluoghi come tab dentro Commesse
@@ -61,6 +62,7 @@ import { format } from "date-fns";
 import { annualComparisonPeriod, comparableOrderMonths, orderChartMonthFilter, orderCreatedMonth } from "@/lib/orders/monthlyChart";
 import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
+import { StrisciaRiepilogo, numeriStriscia } from "@/components/orders/telefono/StrisciaRiepilogo";
 import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
 const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart"));
@@ -325,6 +327,8 @@ function OrdersListInner() {
   // Il riepilogo blu è sempre aperto, anche da telefono (decisione del founder, 23/11/2026):
   // prima da telefono stava dietro un bottone «Riepilogo» chiuso.
   const riepilogoVisibile = true;
+  // Telefono: il riepilogo parte chiuso in una riga, così le commesse cominciano subito sotto la ricerca.
+  const [riepilogoAperto, setRiepilogoAperto] = useState(false);
   const riepilogoRef = useRef<HTMLElement>(null);
   useEffect(() => seguiLuce(riepilogoRef.current), []);
   // Visibile al primo accesso; conserva la scelta esplicita di nasconderlo.
@@ -1561,6 +1565,11 @@ function OrdersListInner() {
   const lordoIncassato = riepilogoPeriodo?.gross.collected;
   const lordoResiduo = riepilogoPeriodo?.gross.pending;
   const quotaIncassata = lordoIncassato != null && lordoResiduo != null && lordoIncassato + lordoResiduo > 0 ? Math.max(0, lordoIncassato) / (Math.max(0, lordoIncassato) + Math.max(0, lordoResiduo)) * 100 : null;
+  const attesaRiquadro = (id: RiquadroRiepilogo) => {
+    const voce = CATALOGO_RIQUADRI.find((c) => c.id === id);
+    return voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
+      : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
+  };
   const valoriRiepilogo = useMemo(() => {
     const euro = (n: number) => n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
     const periodo = selectedMonthLabel ?? (isYearCorrente ? String(currentYear) : t("del periodo"));
@@ -1757,7 +1766,7 @@ function OrdersListInner() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t(bloccateDaDocumenti.length === 1 ? "{n} commessa ha documenti collegati" : "{n} commesse hanno documenti collegati", { n: bloccateDaDocumenti.length })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Fatture, DDT, costi, acquisti e movimenti non vengono eliminati: perdono solo il collegamento a queste commesse e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.")}
+              {t("Fatture, bolle, costi, acquisti e movimenti non vengono eliminati: perdono solo il collegamento a queste commesse e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1930,7 +1939,10 @@ function OrdersListInner() {
       </PannelloFiltri>
 
       <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} ref={riepilogoRef} className="eic-workspace">
-        {riepilogoVisibile && <div className={`grid gap-3 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
+        {isMobile && <StrisciaRiepilogo aperto={riepilogoAperto} onCambia={() => setRiepilogoAperto((a) => !a)} errore={isGlobalStatsError || isStatusesError}
+          voci={numeriStriscia(riquadriRiepilogo).map((id) => ({ id, nome: valoriRiepilogo[id].titolo, inAttesa: attesaRiquadro(id),
+            valore: id === "da_incassare" && riepilogoPeriodo?.gross.pending == null ? "—" : valoriRiepilogo[id].valore }))} />}
+        {riepilogoVisibile && (!isMobile || riepilogoAperto) && <div className={`grid gap-3 max-md:mt-2 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
           {/* Due pannelli staccati, riepilogo e grafico, col filo di luce delle pagine «vetro» (scelta dell'utente, 23/12/2026). */}
           <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3 lg:p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1963,9 +1975,7 @@ function OrdersListInner() {
             {!isGlobalStatsError && !isStatusesError && <div className={`numeri-riepilogo mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 md:max-lg:grid-cols-4 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
               {riquadriRiepilogo.map((id) => {
                 const v = valoriRiepilogo[id];
-                const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
-                const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
-                  : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
+                const inAttesa = attesaRiquadro(id);
                 const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "arancio" as const, didascalia: t("incassato"),
                     spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
                   // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
@@ -2115,17 +2125,24 @@ function OrdersListInner() {
                 ))}
               </CardContent>
             </Card>
+          ) : visibleOrders.length === 0 && viewMode !== "pipeline" && controlFocus === "all" && !hasAnyFilter && globalStats && scopeOrders.length === 0 ? (
+            <PaginaVuota
+              icona={Package}
+              azione={!isCommercialistaMode && canCreateOrders && !nienteDaCreare && (conBivio
+                ? <Button variant="outline" size="sm" onClick={() => setShowOrderTypeDialog(true)}><Plus className="mr-1.5 h-4 w-4" />{t("Crea la prima commessa")}</Button>
+                : <Button asChild variant="outline" size="sm"><Link to="/azienda/ordini/nuovo"><Plus className="mr-1.5 h-4 w-4" />{t("Crea la prima commessa")}</Link></Button>)}
+            >
+              {t("Una commessa è un lavoro per un cliente: qui ne segui materiali, squadra, documenti e incassi.")}
+            </PaginaVuota>
           ) : visibleOrders.length === 0 && viewMode !== "pipeline" ? (
             <Card>
               <CardContent className="p-12 text-center">
                 <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-medium mb-2">{t("Nessuna commessa trovata")}</h3>
                 <p className="text-muted-foreground mb-4">
-                  {globalStats && scopeOrders.length === 0
-                    ? t("Non hai ancora creato nessuna commessa.")
-                    : controlFocus !== "all"
-                      ? t("Nessuna commessa corrisponde al focus operativo selezionato in questa pagina.")
-                      : t("Nessuna commessa corrisponde ai filtri selezionati.")}
+                  {controlFocus !== "all"
+                    ? t("Nessuna commessa corrisponde al focus operativo selezionato in questa pagina.")
+                    : t("Nessuna commessa corrisponde ai filtri selezionati.")}
                 </p>
                 {/* 2026-05-26 (audit fix P1): aggiunto bottone "Pulisci filtri"
                     quando ci sono commesse in DB ma i filtri attivi le nascondono.
@@ -2139,21 +2156,7 @@ function OrdersListInner() {
                   <Button variant="outline" onClick={clearAllFilters} className="gap-2">
                     {t("Pulisci tutti i filtri")}
                   </Button>
-                ) : globalStats && scopeOrders.length === 0 && !isCommercialistaMode && canCreateOrders && !nienteDaCreare && (
-                  conBivio ? (
-                    <Button onClick={() => setShowOrderTypeDialog(true)}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t("Crea la prima commessa")}
-                    </Button>
-                  ) : (
-                    <Button asChild>
-                      <Link to="/azienda/ordini/nuovo" aria-label={t("Nuova commessa")}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        {t("Crea la prima commessa")}
-                      </Link>
-                    </Button>
-                  )
-                )}
+                ) : null}
               </CardContent>
             </Card>
           ) : viewMode === "pipeline" && archivioTabella.errore ? (<div role="alert">{archivioTabella.errore} <Button variant="outline" onClick={() => void archivioTabella.riprova()}>{t("Riprova")}</Button></div>) : viewMode === "pipeline" && pipelineError ? (<div role="alert" className="rounded-xl border border-amber-200 p-4">{t("Impossibile caricare la pipeline.")} <Button onClick={() => void retryPipeline()}>{t("Riprova")}</Button></div>) : viewMode === "pipeline" && pipelinePending ? (<p role="status">{t("Caricamento pipeline…")}</p>) : viewMode === "pipeline" ? (
@@ -2247,13 +2250,13 @@ function OrdersListInner() {
         commessaInterna={commessaInterna}
         onScegliInterna={() => setNuovaInterna(true)}
       />
-      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} />}
+      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} onCambiaTipo={() => { setNuovoCondominio(false); setShowOrderTypeDialog(true); }} />}
       {nuovaInterna && <CommessaInternaDialog onClose={() => setNuovaInterna(false)} onSalvata={(id) => navigate(`/azienda/ordini/${id}`)} />}
       <NuovaGeneraleDialog
         open={nuovaGenerale !== null}
         onOpenChange={(aperta) => { if (!aperta) setNuovaGenerale(null); }}
-        modelli={modelliAMano(modelliGenerali)}
         iniziale={nuovaGenerale}
+        onCambiaTipo={() => { setNuovaGenerale(null); setShowOrderTypeDialog(true); }}
       />
       {nuovaManutenzione && effectiveCompany?.id && (
         <NuovoImpiantoWizard
@@ -2261,6 +2264,7 @@ function OrdersListInner() {
           nelleCommesse
           companyId={effectiveCompany.id}
           onClose={() => setNuovaManutenzione(false)}
+          onCambiaTipo={() => { setNuovaManutenzione(false); setShowOrderTypeDialog(true); }}
           onSuccess={(macroId) => { aggiornaManutenzioni(); if (macroId) navigate(`/azienda/ordini/${macroId}`); }}
         />
       )}
@@ -2310,7 +2314,7 @@ export default function OrdersList() {
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
     { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: (permissions.canViewOrders && orderAccess.read) || permissions.canManagePurchasing },
-    { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
+    { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
     { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !azioneNegata(permissions, "trasversale.9.2", false) },
@@ -2393,7 +2397,7 @@ export default function OrdersList() {
       )}
 
       {activeTab === "ddt" && (
-        <ErrorBoundary title={tr("Errore nel caricamento DDT")}>
+        <ErrorBoundary title={tr("Errore nel caricamento delle bolle")}>
           <DDTRicezioneList />
         </ErrorBoundary>
       )}

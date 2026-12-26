@@ -92,7 +92,7 @@ export function CalcolatoreOutput({
             {t("Importo presente in tabella")}
           </Badge>
         ) : (
-          <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
+          <Badge variant="outline" className="bg-orange-50 text-orange-800 border-orange-200">
             <TrendingUp className="h-3 w-3 mr-1" />
             {t("Calcolato tra le righe di € {sotto} e € {sopra}", { sotto: formatEur(risultato.righe_interpolazione?.sotto.importo_erogato ?? 0), sopra: formatEur(risultato.righe_interpolazione?.sopra.importo_erogato ?? 0) })}
           </Badge>

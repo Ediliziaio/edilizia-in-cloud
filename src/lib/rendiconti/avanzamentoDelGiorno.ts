@@ -247,6 +247,26 @@ export function eseguitoAllaPercentuale(contrattuale: number | null | undefined,
   return Number(((contrattuale * Math.max(0, Math.min(100, percentuale))) / 100).toFixed(2));
 }
 
+/**
+ * Le quantità che l'approvazione di un rapportino ha già aggiunto alle lavorazioni, per sottofase.
+ * Vuota finché non è approvato, e per la conferma del cliente, che non muove l'avanzamento
+ * (stesse condizioni di `campo_rapportino_avanzamento_approvato` nel database).
+ */
+export function quantitaContateConApprovazione(r: {
+  stato?: string | null; lavoro_completato?: boolean | null; firma_cliente_url?: string | null; fasi_lavorate?: unknown;
+}): Map<string, number> {
+  const per = new Map<string, number>();
+  if (r.stato !== "approvato" || r.lavoro_completato || r.firma_cliente_url?.trim() || !Array.isArray(r.fasi_lavorate)) return per;
+  for (const f of r.fasi_lavorate as Array<{ sottofasi_avanzate?: unknown } | null>) {
+    if (!Array.isArray(f?.sottofasi_avanzate)) continue;
+    for (const a of f.sottofasi_avanzate as Array<{ id?: string; quantita?: number | string | null }>) {
+      const q = Number(a?.quantita);
+      if (a?.id && q > 0) per.set(a.id, (per.get(a.id) ?? 0) + q);
+    }
+  }
+  return per;
+}
+
 /** Un altro documento ha già dichiarato questo lavoro, oggi: il numero e da dove. */
 export function dichiaratoAltrove(l: LavorazioneDelGiorno): { quanto: number; unita: string | null; da: OrigineAvanzamento } | null {
   if (!l.altrove_da) return null;

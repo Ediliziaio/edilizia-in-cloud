@@ -24,7 +24,7 @@ export function VerificaDatiMateriale({ m }: { m: MaterialeFase }) {
   const [aperto, setAperto] = useState(false);
   if (verificaDelMateriale(m)?.stato !== "da_verificare") return null;
   return <>
-    <Button size="sm" variant="ghost" aria-label={t("Completa dati tecnici")} className="h-7 gap-1 rounded-md px-2 text-[11px] font-medium text-orange-800 hover:bg-orange-100 hover:text-orange-800" onClick={() => setAperto(true)}>{t("Verifica dati")}<ArrowUpRight className="h-3 w-3" aria-hidden /></Button>
+    <Button size="sm" variant="ghost" aria-label={t("Completa dati tecnici")} className="h-7 gap-1 rounded-md px-2 text-[11px] font-medium segno-avviso text-orange-800 hover:bg-orange-100 hover:text-orange-800" onClick={() => setAperto(true)}>{t("Verifica dati")}<ArrowUpRight className="h-3 w-3" aria-hidden /></Button>
     {aperto && <VerificaDatiMaterialeDialog m={m} aperto={aperto} onAperto={setAperto} />}
   </>;
 }

@@ -12,6 +12,7 @@ import type { AmbitoScheda } from "@/hooks/useBlocchiSalvati";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { scriviBlocchi } from "@/lib/cruscotto/blocchi";
+import { DOMANDE } from "@/lib/cruscotto/domande";
 import { blocchiDelModello, iconaTinta, modelliPer } from "@/lib/cruscotto/modelli";
 import { areeVisibili } from "@/lib/cruscotto/schede";
 import { useSaveDashboard } from "@/lib/dashboardBuilder/hooks";
@@ -31,8 +32,10 @@ export function NuovaDashboard({ aperta, chiudi }: { aperta: boolean; chiudi: ()
   const modello = modelli.find((m) => m.id === scelto) ?? modelli[0];
   const nome = scritto ?? (modello.id === "vuota" ? "" : t(modello.nome));
 
+  const blocchi = blocchiDelModello(modello, aree);
+  const contenuto = blocchi.flatMap((b) => (b.tipo === "numeri" ? b.voci.map((v) => v.id) : [b.id])).map((id) => DOMANDE[id]).filter(Boolean);
+
   const crea = async () => {
-    const blocchi = blocchiDelModello(modello, aree);
     try {
       const { dashboard_id } = await salva.mutateAsync({ name: nome.trim(), scope: ambito, icon: iconaTinta(modello.tinta), layout: { widgets: scriviBlocchi(blocchi) } });
       chiudi();
@@ -67,12 +70,15 @@ export function NuovaDashboard({ aperta, chiudi }: { aperta: boolean; chiudi: ()
               </button>
             ))}
           </div>
+          {contenuto.length > 0 && (
+            <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-semibold text-foreground">{t("Risponde a")}</span>{" "}{contenuto.map((d) => t(d)).join(" ")}</p>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="nome-dashboard">{t("Nome")}</Label>
             <Input id="nome-dashboard" value={nome} maxLength={60} onChange={(e) => setScritto(e.target.value)} />
           </div>
           <DialogFooter className="items-center gap-2 sm:justify-between">
-            {permessi.isAdmin ? <ChiLaVede ambito={ambito} scegli={setAmbito} /> : <span />}
+            {permessi.isAdmin ? <ChiLaVede<AmbitoScheda> ambito={ambito} scegli={setAmbito} /> : <span />}
             <Button type="submit" disabled={!nome.trim() || salva.isPending}>{salva.isPending && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}{t("Crea")}</Button>
           </DialogFooter>
         </form>

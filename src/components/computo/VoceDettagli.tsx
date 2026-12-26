@@ -123,7 +123,7 @@ export function VoceDettagli({ voce, onChange, idBase, defaultOpen = false, embe
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                   <span>{tr("Dalle misure:")} <strong className="tabular-nums">{daMisure === null ? "—" : `${it(daMisure)} ${voce.unita_misura}`}</strong>
-                    {diversa && <span className="ml-2 text-amber-700">{tr("La quantità della voce è {quantita}: diversa.", { quantita: it(Number(voce.quantita) || 0) })}</span>}
+                    {diversa && <span className="ml-2 text-allerta-700">{tr("La quantità della voce è {quantita}: diversa.", { quantita: it(Number(voce.quantita) || 0) })}</span>}
                     {daMisure !== null && !diversa && <span className="ml-2 text-emerald-700">{tr("Coincide con la quantità.")}</span>}
                   </span>
                   {diversa && daMisure !== null && (
@@ -163,7 +163,7 @@ export function VoceDettagli({ voce, onChange, idBase, defaultOpen = false, embe
         <button type="button" className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-9 max-sm:text-xs">
           <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", aperto && "rotate-180")} aria-hidden />
           <span className="font-medium">{tr("Dettagli")}</span>
-          {voce.opzionale === true && <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-medium text-amber-900">{tr("Opzionale · non nel totale")}</span>}
+          {voce.opzionale === true && <span className="rounded bg-allerta-100 px-1.5 py-px text-[10px] font-medium text-allerta-900">{tr("Opzionale · non nel totale")}</span>}
           {voce.oneri_sicurezza === true && <span className="rounded bg-slate-200 px-1.5 py-px text-[10px] font-medium text-slate-700">{tr("Oneri sicurezza")}</span>}
           {!aperto && sintesi && <span className="truncate">· {sintesi}</span>}
         </button>

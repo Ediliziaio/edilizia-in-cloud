@@ -103,24 +103,24 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
       <button type="button" className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium hover:bg-muted disabled:opacity-50"
         disabled={!sim.risultati} onClick={esporta}><Download size={14}/> {tr("Esporta CSV")}</button>
     </div>
-    {(mq > 0 || minimi > 0) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+    {(mq > 0 || minimi > 0) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-950 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-200">
       <span className="inline-flex items-center gap-1.5 font-medium"><AlertTriangle size={14} className="shrink-0"/> {tr("Dati mancanti: la simulazione si regge su stime")}</span>
       {mq > 0 && <span>{tr("Superfici mancanti")} · <b>{mq}</b> di {righe.length}</span>}
       {minimi > 0 && <span>{tr("Prezzi minimi mancanti")} · <b>{minimi}</b> di {righe.length}</span>}
-      <span className="text-amber-900/80 dark:text-amber-200/80">{tr("Vendite confermate con prezzo")} · {conPrezzo} di {righe.length}</span>
+      <span className="text-orange-900/80 dark:text-orange-200/80">{tr("Vendite confermate con prezzo")} · {conPrezzo} di {righe.length}</span>
     </div>}
     {!verifica.coerente && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-destructive">
       <strong>{tr("Quadratura da verificare")}</strong> · {tr("Differenze tra unità e piano")}
       {Object.entries(verifica.differenze).map(([k,v]) => <p key={k}>{k} · {euro(v)}</p>)}
       {verifica.incoerenti.map(r => r.u.sigla).join(", ")}
     </div>}
-    {stime.length > 0 && <details className="rounded-md border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+    {stime.length > 0 && <details className="rounded-md border border-orange-200 bg-orange-50 text-orange-950 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-200">
       <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium">
         <AlertTriangle size={15} className="shrink-0"/> {tr("Stima provvisoria")} · {stime.length === 1 ? "1 costo da verificare" : stime.length + " costi da verificare"}
         <ChevronDown size={15} className="ml-auto shrink-0"/>
       </summary>
       <div className="px-3 pb-2">{stime.map(r => <Link key={r.chiave}
-        className="flex items-center justify-between gap-2 border-t border-amber-500/20 py-2 text-sm hover:underline"
+        className="flex items-center justify-between gap-2 border-t border-orange-500/20 py-2 text-sm hover:underline"
         to={`/azienda/ordini/${generaleId}?scheda=piano&vista-piano=voci&categorie-costo=${encodeURIComponent(r.categoria)}`}>{r.etichetta}<ArrowUpRight size={14}/></Link>)}</div>
     </details>}
     {residuo !== null && <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">

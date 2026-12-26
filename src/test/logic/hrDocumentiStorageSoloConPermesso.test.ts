@@ -202,12 +202,19 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
       .filter((p) => /\b(uploadHrFile|getHrFileUrl)\b/.test(leggi(p)) && !p.endsWith("useHrDocumenti.ts"))
       .sort();
     expect(usano).toEqual([
+      "src/components/hr/AvatarPersona.tsx", // solo lettura della foto, nell'elenco: la policy del bucket decide comunque
       "src/components/hr/HrAssenzeSection.tsx",
       "src/components/hr/HrDocumentiSection.tsx",
       "src/components/hr/scheda/FotoPersona.tsx", // foto in testa alla scheda: solo chi modifica il Personale
+      "src/lib/personale/documentiNuovaPersona.ts", // «Nuova persona»: la finestra si apre solo a chi modifica il Personale
+      "src/pages/azienda/personale/PersonaPage.tsx", // apre il file solo con puoModificare: vedi sotto
       "src/pages/azienda/personale/tabs/ImportaContrattiDialog.tsx",
       "src/pages/azienda/personale/tabs/TabCandidati.tsx",
     ]);
+    const pagina = leggi("src/pages/azienda/personale/PersonaPage.tsx");
+    expect(pagina).toContain('onCarica={puoModificare ? () => setFinestra({ carica: null }) : undefined}');
+    expect(pagina).toContain("onApriFile={onCarica ? (id) => void apriFile(id) : undefined}");
+    expect(pagina.match(/getHrFileUrl\(/g)).toHaveLength(1);
     // L'importatore dei contratti si apre solo a chi può modificare le persone, e il database lo chiede comunque.
     const profili = leggi("src/pages/azienda/personale/tabs/TabProfili.tsx");
     expect(profili).toMatch(/const importa = canEdit && permissions\.isAdmin && !!companyId;/);
@@ -225,6 +232,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     ]);
     expect(montano("HrAssenzeSection")).toEqual(["src/components/hr/HrProfiloSheet.tsx"]);
     expect(montano("HrProfiloSheet")).toEqual([
+      "src/pages/azienda/personale/PersonaPage.tsx", // montata solo se puoModificare
       "src/pages/azienda/personale/tabs/TabOrganigramma.tsx",
       "src/pages/azienda/personale/tabs/TabProfili.tsx",
     ]);

@@ -1,7 +1,7 @@
 import { changeFormControl } from "@/test/helpers/changeFormControl";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { GalleriaImmaginiCatalogo } from "@/components/listino/GalleriaImmaginiCatalogo";
 import { leggiImmaginiCatalogo, type BozzaImmagineCatalogo } from "@/lib/listino/immaginiCatalogo";
 
@@ -19,11 +19,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("Galleria linee", () => {
-  it("carica piu foto, cambia ruolo e ordine, modifica didascalie", () => {
+  it("carica piu foto, cambia ruolo e ordine, modifica didascalie", async () => {
     render(<Harness />);
     const files = [new File(["a"], "a.jpg", { type: "image/jpeg" }), new File(["b"], "b.png", { type: "image/png" })];
     changeFormControl(screen.getByLabelText("Seleziona immagini della linea"), { target: { files } });
-    expect(screen.getAllByRole("img")).toHaveLength(3);
+    await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(3));
     changeFormControl(screen.getAllByLabelText("Uso nel preventivo")[1], { target: { value: "principale" } });
     expect((screen.getAllByRole("combobox")[0] as HTMLSelectElement).value).toBe("dettaglio");
     changeFormControl(screen.getAllByLabelText("Didascalia")[1], { target: { value: "Sezione vera" } });
@@ -31,12 +31,13 @@ describe("Galleria linee", () => {
     expect((screen.getAllByLabelText("Didascalia")[0] as HTMLInputElement).value).toBe("Sezione vera");
     expect((screen.getAllByRole("combobox")[0] as HTMLSelectElement).value).toBe("principale");
   });
-  it("non accetta file non validi e libera le anteprime alla chiusura", () => {
+  it("non accetta file non validi e libera le anteprime alla chiusura", async () => {
     const view = render(<Harness />);
     changeFormControl(screen.getByLabelText("Seleziona immagini della linea"), { target: { files: [new File(["pdf"], "file.pdf", { type: "application/pdf" })] } });
-    expect(mocks.error).toHaveBeenCalled();
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled());
     expect(screen.getAllByRole("img")).toHaveLength(1);
     changeFormControl(screen.getByLabelText("Seleziona immagini della linea"), { target: { files: [new File(["a"], "a.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(2));
     view.unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
   });

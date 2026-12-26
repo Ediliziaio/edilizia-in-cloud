@@ -64,7 +64,7 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
   /** Scelte fatte a mano nel menu, che vincono sulla proposta. */
   const [scelte, setScelte] = useState<Record<string, string>>({});
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["fatture-da-abbinare", companyId],
     enabled: open && !!companyId,
     queryFn: async () => {
@@ -73,14 +73,14 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
       const [fattRes, ordRes, rateRes] = await Promise.all([
         supabase
           .from("invoices")
-          .select("id, number, notes, total, issue_date, client_id, client_email, client_vat_number, client_fiscal_code, client_company_name")
+          .select("id, invoice_number, notes, total, issue_date, client_id, client_email, client_vat_number, client_fiscal_code, client_company_name")
           .eq("company_id", companyId)
           .is("order_id", null)
           .order("issue_date", { ascending: false })
           .limit(200),
         supabase
           .from("orders")
-          .select("id, order_code, description, customer_id, start_date, end_date")
+          .select("id, order_code, description, customer_id, work_start_date, work_end_date")
           .eq("company_id", companyId)
           .is("deleted_at", null)
           .limit(500),
@@ -90,10 +90,11 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
       ]);
       if (fattRes.error) throw fattRes.error;
       if (ordRes.error) throw ordRes.error;
+      if (rateRes.error) throw rateRes.error;
 
       type OrdRow = {
         id: string; order_code: string | null; description: string | null;
-        customer_id: string | null; start_date: string | null; end_date: string | null;
+        customer_id: string | null; work_start_date: string | null; work_end_date: string | null;
       };
       const ordini = (ordRes.data ?? []) as unknown as OrdRow[];
 
@@ -102,10 +103,11 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
       const idClienti = Array.from(new Set(ordini.map((o) => o.customer_id).filter((v): v is string => !!v)));
       const anagrafica = new Map<string, { email: string | null; cf: string | null; piva: string | null; nome: string | null }>();
       if (idClienti.length > 0) {
-        const { data: prof } = await supabase
+        const { data: prof, error: errProf } = await supabase
           .from("profiles")
           .select("id, email, fiscal_code, vat_number, first_name, last_name")
           .in("id", idClienti);
+        if (errProf) throw errProf;
         ((prof ?? []) as unknown as Array<Record<string, string | null>>).forEach((p) => {
           anagrafica.set(p.id as string, {
             email: p.email ?? null,
@@ -135,8 +137,8 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
           clientePiva: a?.piva ?? null,
           clienteCodiceFiscale: a?.cf ?? null,
           clienteRagioneSociale: a?.nome ?? null,
-          dataInizio: o.start_date,
-          dataFine: o.end_date,
+          dataInizio: o.work_start_date,
+          dataFine: o.work_end_date,
           rate: ratePerOrdine.get(o.id) ?? [],
         };
       });
@@ -144,8 +146,8 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
       const fatture: RigaFattura[] = ((fattRes.data ?? []) as unknown as Array<Record<string, unknown>>)
         .map((f) => ({
           id: f.id as string,
-          numeroVisibile: (f.number as string) || "senza numero",
-          numero: f.number as string | null,
+          numeroVisibile: (f.invoice_number as string) || "senza numero",
+          numero: f.invoice_number as string | null,
           testo: (f.notes as string | null) ?? null,
           totale: Number(f.total ?? 0),
           data: (f.issue_date as string | null) ?? null,
@@ -245,6 +247,11 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
 
         {isLoading ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("Caricamento…")}</p>
+        ) : isError ? (
+          <div className="flex flex-col items-center gap-3 py-8 text-center text-sm" role="alert">
+            <p className="text-destructive">{t("Le fatture non sono state lette. Controlla la connessione e riprova.")}</p>
+            <Button size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+          </div>
         ) : proposte.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t("Tutte le fatture hanno già la loro commessa.")}

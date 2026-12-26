@@ -184,7 +184,7 @@ export function ImportaBusinessPlan({
       )}
       {caricamento && <p role="status" className="text-sm text-muted-foreground">{t("Lettura del file in corso. Per PDF e immagini l’AI può impiegare qualche istante.")}</p>}
       {destinazione === "piano" && fogli[indice]?.ai && Object.keys(fogli[indice].ai!.simulazione).length > 0 && <p className="rounded-lg border bg-muted/30 p-3 text-sm">{t("Qui importi le voci del budget. Per preparare anche le unità e le fonti previste dal documento, usa lo stesso import dal simulatore «Valuta un’operazione».")}</p>}
-      {destinazione === "simulatore" && analisi && daImportare.some(r => r.importo === null || r.importo < 0 || !r.mese) && <p role="alert" className="rounded-lg border border-amber-300 p-3 text-sm">{t("Per trasferire il piano al simulatore completa gli importi e il mese di ogni voce selezionata. Non vengono inventate scadenze o stime.")}</p>}
+      {destinazione === "simulatore" && analisi && daImportare.some(r => r.importo === null || r.importo < 0 || !r.mese) && <p role="alert" className="rounded-lg border border-orange-300 p-3 text-sm">{t("Per trasferire il piano al simulatore completa gli importi e il mese di ogni voce selezionata. Non vengono inventate scadenze o stime.")}</p>}
       {destinazione === "simulatore" && analisi && daImportare.some(r => !r.mese) && <MesiInBlocco key={indice} righe={daImportare} periodo={analisi.periodo ?? null} disabled={occupato} onApplica={(tipo, mese, durata) => {
         const senza = daImportare.filter(r => !r.mese && r.tipo === tipo);
         setMesi(s => ({ ...s, ...Object.fromEntries(senza.map(r => [r.riga, mese])) }));
@@ -235,7 +235,7 @@ export function ImportaBusinessPlan({
             <Indicatore nome={t("Ricavi selezionati, IVA esclusa")} valore={euro(totale("ricavo"))} />
             <Indicatore nome={t("Voci ancora da completare")} valore={String(mancanti)} />
           </div>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-orange-950 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-100">
             <p className="mb-1 flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4" />
               {t("Controlli prima dell'importazione")}
@@ -272,7 +272,7 @@ export function ImportaBusinessPlan({
                 {righe.map((r) => (
                   <tr
                     key={r.riga}
-                    className={r.importo === null ? "bg-amber-50/40 dark:bg-amber-950/10" : ""}
+                    className={r.importo === null ? "bg-orange-50/40 dark:bg-orange-950/10" : ""}
                   >
                     <td className="p-2">
                       <input
@@ -292,12 +292,12 @@ export function ImportaBusinessPlan({
                     <td className="min-w-44 p-2" dir="auto">
                       {r.descrizione}
                       {r.giaPresenti.length > 0 && (
-                        <span className="block text-xs text-amber-800 dark:text-amber-300">
+                        <span className="block text-xs text-orange-800 dark:text-orange-300">
                           {r.giaPresenti.length === 1 ? t("Già in bozza · {importo}", { importo: euro(r.giaPresenti[0].importo) }) : t("Già in bozza · {n} voci con lo stesso nome", { n: r.giaPresenti.length })}
                         </span>
                       )}
                       {r.problema && (
-                        <span className="block text-xs text-amber-800 dark:text-amber-300">{t(r.problema)}</span>
+                        <span className="block text-xs text-orange-800 dark:text-orange-300">{t(r.problema)}</span>
                       )}
                     </td>
                     <td className="p-2">

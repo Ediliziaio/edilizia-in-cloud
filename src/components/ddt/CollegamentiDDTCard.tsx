@@ -44,6 +44,7 @@ import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { bloccoCollegamento, commesseDellaBolla, nomePersona, statoCaricoMagazzino, type StatoBolla } from "@/lib/ddt/collegamentiBolla";
 import { messaggioPrezzoBolla, salvaCollegamentoDdt } from "@/lib/fatturazione/collegaDdt";
 import { cn } from "@/lib/utils";
+import { ODA_STATUS_LABELS } from "@/lib/odaStatus";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const NESSUNO = "__nessuno__";
@@ -268,7 +269,7 @@ export function CollegamentiDDTCard({
                       <Link to={`/azienda/ordini-acquisto/${o.id}`} className="inline-flex items-center font-medium text-primary hover:underline">
                         {o.oda_number}
                       </Link>
-                      <span className="text-xs text-muted-foreground">{o.status}</span>
+                      <span className="text-xs text-muted-foreground">{t(ODA_STATUS_LABELS[o.status] ?? o.status)}</span>
                       {ordini.length > 1 && o.id === ordinePrincipale && (
                         <Badge variant="secondary" className="px-1.5 text-[10px] font-normal">{t("principale")}</Badge>
                       )}
@@ -314,7 +315,7 @@ export function CollegamentiDDTCard({
                 </ul>
               )}
               {modificabile && onApriConsegne && righeAperte > 0 && (
-                <button type="button" onClick={onApriConsegne} className="mt-1 text-xs text-primary hover:underline">
+                <button type="button" onClick={onApriConsegne} className="mt-1 block text-xs not-italic text-primary hover:underline">
                   {t("Dividi le righe su più commesse")}
                 </button>
               )}
@@ -490,7 +491,7 @@ function FormCollegamenti({
             >
               <option value={NESSUNO}>{t("Nessun ordine")}</option>
               {opzioniOrdine.map((o) => (
-                <option key={o.id} value={o.id}>{o.oda_number} · {o.status}</option>
+                <option key={o.id} value={o.id}>{o.oda_number} · {t(ODA_STATUS_LABELS[o.status] ?? o.status)}</option>
               ))}
             </UniformSelect>
             <p className="text-xs text-muted-foreground">{t("Se la bolla porta più ordini, aggiungili con «Collega ordine» nel controllo ordini.")}</p>

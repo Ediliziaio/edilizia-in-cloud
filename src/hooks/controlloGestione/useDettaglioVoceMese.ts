@@ -48,7 +48,8 @@ export interface DettaglioVoceMeseResult {
 
 /** Codici CE per i quali NON ha senso fare drill-down (subtotali / voci stub). */
 const CODICI_NO_DRILL = new Set([
-  "02", "04", "15",
+  // 08b: il database non ne elenca i movimenti. Si apre la classificazione.
+  "02", "04", "08b", "15",
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "L",
 ]);
 
@@ -148,6 +149,7 @@ async function getOrderRevenueFallback(
 
 export function useDettaglioVoceMese(
   anno: number,
+  /** null = anno intero. */
   mese: number | null,
   codice: string | null,
 ) {
@@ -155,7 +157,6 @@ export function useDettaglioVoceMese(
   const enabled =
     !!companyId &&
     codice !== null &&
-    mese !== null &&
     isDrillDownEnabled(codice);
 
   return useQuery({

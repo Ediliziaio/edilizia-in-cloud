@@ -32,6 +32,7 @@ import {
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TestataConSezioni } from "@/components/orders/TestataScheda";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SettingsSuppliers from "@/pages/azienda/settings/SettingsSuppliers";
 import { SuppliersConfig } from "@/components/settings/SuppliersConfig";
@@ -327,7 +328,8 @@ function montaPagina() {
   return render(
     <QueryClientProvider client={client()}>
       <MemoryRouter>
-        <SettingsSuppliers />
+        {/* «Nuovo fornitore» sta nella testata del layout, come in pagina. */}
+        <TestataConSezioni titolo="Fornitori" pagina><SettingsSuppliers /></TestataConSezioni>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -622,11 +624,11 @@ describe("Fornitori: sola lettura onesta", () => {
 });
 
 describe("Fornitori: un solo titolo di primo livello", () => {
-  it("nessun h1 nella pagina, in nessuna scheda, nemmeno aprendo un fornitore", async () => {
+  it("solo l'h1 della testata, in nessuna scheda, nemmeno aprendo un fornitore", async () => {
     state.ordini = [{ supplier_id: "f1", total: 1000 }];
     montaPagina();
     await screen.findByText("Rossi Serramenti Srl");
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(1);
     // Il titolo e la frase della scheda che ripetevano «Fornitori» sul telefono non ci sono più.
     expect(
       screen.queryByText(
@@ -641,23 +643,23 @@ describe("Fornitori: un solo titolo di primo livello", () => {
 
     apriScheda("Ordini e pagamenti");
     await screen.findByText("Fornitori attivi");
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(1);
     fireEvent.click(await screen.findByText("Rossi Serramenti Srl"));
     await screen.findByRole("heading", {
       level: 2,
       name: "Rossi Serramenti Srl",
     });
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(1);
 
     apriScheda("Acquisti");
     await screen.findByText("Chi compriamo di più");
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(1);
 
     apriScheda("Cosa è cambiato");
     await screen.findByText(
       /Creazioni, modifiche, eliminazioni e unioni dei fornitori/,
     );
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
   it("fuori dalle impostazioni la scheda «Ordini e pagamenti» ha ancora il suo titolo e la modifica rapida", async () => {
     render(
@@ -933,7 +935,7 @@ describe("Fornitori: parole", () => {
       const pannello = screen.getByRole("tabpanel");
       expect(barra.compareDocumentPosition(pannello) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // Niente numeri o avvisi sopra la barra: sono loro che la spostavano.
-      expect(document.querySelectorAll(".eic-numero").length).toBe(pannello.querySelectorAll(".eic-numero").length);
+      expect(document.querySelectorAll(".dato").length).toBe(pannello.querySelectorAll(".dato").length);
       expect(screen.getAllByRole("button", { name: /Nuovo fornitore/ })).toHaveLength(1);
     }
   });
@@ -980,10 +982,10 @@ describe("Fornitori: parole", () => {
     state.scadenze = [rata("viva", "da_pagare"), rata("morta", "annullata")];
     montaPagina();
     fireEvent.click(await screen.findByRole("button", { name: "Rossi Serramenti Srl" }));
-    const totale = (await screen.findByText(/Totale OdA/)).closest(".eic-numero")!;
-    expect(totale).toHaveTextContent(/^100\s€/);
+    const totale = (await screen.findByText(/Totale OdA/)).closest<HTMLElement>(".dato")!;
+    expect(totale.querySelector(".dato-cifra")).toHaveTextContent(/^100\s€/);
     expect(totale).toHaveTextContent("1 ordine");
-    expect(screen.getByText("Scadute").closest(".eic-numero")).toHaveTextContent(/^1\s/);
+    expect(screen.getByText("Scadute").closest(".dato")!.querySelector(".dato-cifra")).toHaveTextContent(/^1$/);
     apriScheda(/^Scadenze/);
     expect((await screen.findAllByText("Annullata")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Aperta")).toBeNull();

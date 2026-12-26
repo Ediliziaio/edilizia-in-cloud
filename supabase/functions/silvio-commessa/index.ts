@@ -35,7 +35,7 @@
  * - `modo: "apri"` { company_id, documento }: un indirizzo firmato per 5 minuti, per la ⓘ
  *   che apre il documento alla pagina citata (gli allegati delle email il browser non li
  *   scarica da sé). Stessi controlli della lettura, nessuna AI.
- * - `modo: "allega"` { company_id, bozza_id, documenti: [{ documento, nome? }] } (fase 4, lotto
+ * - `modo: "allega"` { company_id, bozza_id, documenti: [{ documento, nome?, tipo? }] } (fase 4, lotto
  *   4.3): dopo «Crea» o «Completa», gli allegati delle email letti dal popup diventano documenti
  *   della commessa. Il browser non li può copiare (stanno in email-attachments): li trova
  *   `trovaDocumento` col client di chi chiama, li copia qui in order-attachments e li registra
@@ -90,6 +90,8 @@ import {
 import { AiTurnControl, AiTurnLimitError } from "../_shared/aiTurnControl.ts";
 import { creaConSilvioAcceso } from "../_shared/creaConSilvio.ts";
 import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
+import { ambitoFonte } from "../../../shared/silvio-commessa/ambitoFonte.ts";
+import type { AmbitoDocumento } from "../../../src/lib/commesse/ambitoDocumento.ts";
 import { rifDocumento, trovaDocumento, type DocumentoTrovato } from "./documenti.ts";
 
 const BUCKET = "silvio-uploads";
@@ -419,7 +421,7 @@ async function allega(req: Request, body: any, companyId: string, userId: string
   if (!b || b.company_id !== companyId) return errorResponse("Bozza non trovata", 404, cors);
   if (b.stato === "bozza" || !b.order_id) return errorResponse("La commessa non è ancora nata: crea prima la commessa", 409, cors);
 
-  const copiati: { path: string; nome: string; mime: string; dimensione: number }[] = [];
+  const copiati: { path: string; nome: string; mime: string; dimensione: number; ambito: AmbitoDocumento }[] = [];
   const nonRiusciti: { nome: string; motivo: string }[] = [];
   for (const voce of elenco) {
     const rif = rifDocumento(voce?.documento);
@@ -450,21 +452,23 @@ async function allega(req: Request, body: any, companyId: string, userId: string
       nonRiusciti.push({ nome: file.nome, motivo: "non si è potuto copiare tra i documenti della commessa" });
       continue;
     }
-    copiati.push({ path: destinazione, nome: file.nome, mime, dimensione: blob.size });
+    // Chi lo può leggere: il nome e il tipo che il popup ha riconosciuto. I diritti li controlla la RPC.
+    copiati.push({ path: destinazione, nome: file.nome, mime, dimensione: blob.size, ambito: ambitoFonte(file.nome, typeof voce?.tipo === "string" ? voce.tipo : null) });
   }
-  if (!copiati.length) return jsonResponse({ ok: true, allegati: 0, non_riusciti: nonRiusciti }, 200, cors);
 
   // La registrazione col client di chi chiama: la RPC controlla bozza, autore e permesso.
-  const { error } = await utente.rpc("commessa_bozza_allega", { p_bozza_id: bozzaId, p_allegati: copiati });
-  if (error) {
-    // Senza la riga i file copiati sarebbero orfani: si tolgono.
-    await admin.storage.from(BUCKET_COMMESSA).remove(copiati.map((c) => c.path));
-    return jsonResponse({
-      ok: true, allegati: 0,
-      non_riusciti: [...nonRiusciti, ...copiati.map((c) => ({ nome: c.nome, motivo: error.message }))],
-    }, 200, cors);
+  // I «riservati» a parte, come nel popup (allegaFonti): a chi non vede i costi li rifiuta, e gli altri devono entrare.
+  let registrati = 0;
+  for (const gruppo of [copiati.filter((c) => c.ambito !== "riservato"), copiati.filter((c) => c.ambito === "riservato")]) {
+    if (!gruppo.length) continue;
+    const { error } = await utente.rpc("commessa_bozza_allega", { p_bozza_id: bozzaId, p_allegati: gruppo });
+    if (error) {
+      // Senza la riga i file copiati sarebbero orfani: si tolgono.
+      await admin.storage.from(BUCKET_COMMESSA).remove(gruppo.map((c) => c.path));
+      nonRiusciti.push(...gruppo.map((c) => ({ nome: c.nome, motivo: error.message })));
+    } else registrati += gruppo.length;
   }
-  return jsonResponse({ ok: true, allegati: copiati.length, non_riusciti: nonRiusciti }, 200, cors);
+  return jsonResponse({ ok: true, allegati: registrati, non_riusciti: nonRiusciti }, 200, cors);
 }
 
 /**

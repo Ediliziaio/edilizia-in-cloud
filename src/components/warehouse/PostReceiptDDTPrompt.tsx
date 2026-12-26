@@ -200,10 +200,10 @@ export function PostReceiptDDTPrompt({
           {/* Body */}
           <div className="px-5 py-4 space-y-3">
             <p className="text-sm font-medium">
-              {t("Vuoi registrare il DDT di consegna?")}
+              {t("Vuoi registrare la bolla di consegna?")}
             </p>
             <p className="text-xs text-muted-foreground">
-              {t("Completare il DDT formale permette tracciabilità piena (corriere, autista, verifica qualità, firma, allegati).")}
+              {t("Completare la bolla formale permette tracciabilità piena (corriere, autista, verifica qualità, firma, allegati).")}
             </p>
 
             {/* Preview foto catturata */}
@@ -244,7 +244,7 @@ export function PostReceiptDDTPrompt({
                 <div className="text-xs text-orange-800">
                   <p className="font-medium">{t("Nessun ODA collegato")}</p>
                   <p className="text-orange-800">
-                    {t("L'articolo non risulta su un Ordine d'Acquisto. Puoi chiudere e gestire il DDT più tardi dal menu DDT.")}
+                    {t("L'articolo non risulta su un Ordine d'Acquisto. Puoi chiudere e gestire la bolla più tardi dal menu Bolle.")}
                   </p>
                 </div>
               </div>
@@ -255,7 +255,7 @@ export function PostReceiptDDTPrompt({
               <div className="space-y-1.5 rounded-md border bg-sky-50/50 p-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-medium text-sky-900">
                   <Paperclip className="h-3.5 w-3.5" />
-                  {existingDdts.length === 1 ? t("{n} DDT esistente per questo ODA", { n: 1 }) : t("{n} DDT esistenti per questo ODA", { n: existingDdts.length })}
+                  {existingDdts.length === 1 ? t("{n} bolla esistente per questo ODA", { n: 1 }) : t("{n} bolle esistenti per questo ODA", { n: existingDdts.length })}
                 </div>
                 {capturedPhoto ? (
                   <Select
@@ -263,7 +263,7 @@ export function PostReceiptDDTPrompt({
                     onValueChange={setSelectedDdtId}
                   >
                     <SelectTrigger className="h-8 text-xs bg-background">
-                      <SelectValue placeholder={t("Seleziona DDT…")} />
+                      <SelectValue placeholder={t("Seleziona la bolla…")} />
                     </SelectTrigger>
                     <SelectContent>
                       {existingDdts.map((d) => (
@@ -285,7 +285,7 @@ export function PostReceiptDDTPrompt({
                   </Select>
                 ) : (
                   <p className="text-[11px] text-sky-800">
-                    {t("Scatta una foto in fase di ricezione per allegarla a un DDT esistente.")}
+                    {t("Scatta una foto in fase di ricezione per allegarla a una bolla esistente.")}
                   </p>
                 )}
               </div>
@@ -293,7 +293,7 @@ export function PostReceiptDDTPrompt({
 
             {!poQuery.isLoading && poId && !hasExisting && !ddtsLoading && (
               <p className="text-[11px] text-muted-foreground italic">
-                {t("Nessun DDT registrato per questo ODA. Crealo qui.")}
+                {t("Nessuna bolla registrata per questo ODA. Creala qui.")}
               </p>
             )}
           </div>
@@ -307,7 +307,7 @@ export function PostReceiptDDTPrompt({
                 disabled={isAttaching}
               >
                 <FileCheck className="h-4 w-4" />
-                {t("Crea DDT formale (wizard)")}
+                {t("Crea bolla formale (wizard)")}
               </Button>
             )}
             {canShowAttachButton && (
@@ -322,7 +322,7 @@ export function PostReceiptDDTPrompt({
                 ) : (
                   <Paperclip className="h-4 w-4" />
                 )}
-                {t("Allega foto al DDT selezionato")}
+                {t("Allega foto alla bolla selezionata")}
               </Button>
             )}
             <Button

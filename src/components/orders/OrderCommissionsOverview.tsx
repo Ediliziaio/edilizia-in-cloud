@@ -1342,7 +1342,7 @@ export function OrderCommissionsOverview() {
         {t("Non è stato possibile caricare tutti i compensi. Gli importi potrebbero essere incompleti.")}
         <Button variant="outline" size="sm" className="ml-3" onClick={() => { queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview"] }); queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations"] }); queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview-ledger"] }); }}>{t("Riprova")}</Button>
       </div>}
-      <OperationalSummary compatto fascia label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} columns={3} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}
+      <OperationalSummary label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}
         destra={<>
             <Select value={dateBasis} onValueChange={(value) => { setDateBasis(value as typeof dateBasis); setPage(1); }}>
               <SelectTrigger aria-label={t("Data di riferimento del periodo")} className="h-8 w-auto text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>

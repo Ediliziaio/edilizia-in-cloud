@@ -98,7 +98,7 @@ describe("Contabilità del subappalto", () => {
         ]}
       />,
     );
-    const riepilogo = screen.getByText("Lordo SAL").parentElement!;
+    const riepilogo = screen.getByText("Lordo SAL").closest<HTMLElement>(".fascia-dati")!;
     expect(riepilogo.textContent).toContain("2.000,00");
     changeFormControl(
       screen.getByRole("combobox", { name: "Filtra per stato" }),

@@ -1,6 +1,7 @@
 import { regole, verifica, valoriCompilati, type Campo } from "@/lib/custom-fields/anagrafica";
 import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
 import { useState, useId, useRef } from "react";
+import { Plus } from "lucide-react";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -16,6 +17,7 @@ import { toast } from "sonner";
 import { cleanPhone } from "@/lib/contactUtils";
 import { avvisiDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export interface ContactFormData {
   valoriExtra?: Record<string, string>;
@@ -83,6 +85,8 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
   const t = useT();
   const formId = useId();
   const savingRef = useRef(false);
+  const telefono = useIsMobile();
+  const [altriDati, setAltriDati] = useState(false);
   const rapidi = isEditing ? [] : campi.filter(c => c.field_type !== "file" && (c.is_required || regole(c).rapido !== false));
   const [extra, setExtra] = useState<Record<string, unknown>>({});
   const [form, setForm] = useState<ContactFormData>(() => ({...emptyForm, ...initialData}));
@@ -101,6 +105,7 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
     setExtra({});
     setForm({ ...emptyForm, ...initialData });
     setErrors({});
+    setAltriDati(false);
   }
 
   const hasEmailOrPhone = form.email.trim() !== "" || form.phone.trim() !== "";
@@ -194,13 +199,16 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
     }
   };
 
+  // Sul telefono un contatto nuovo chiede nome e recapito; il resto è a un tocco.
+  const breve = telefono && !isEditing && !altriDati;
+
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) onOpenChange(next); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEditing ? t("Modifica Contatto") : t("Nuovo Contatto")}</DialogTitle>
         </DialogHeader>
-        <fieldset disabled={saving} aria-busy={saving} className="space-y-4 max-sm:space-y-3">
+        <fieldset disabled={saving} aria-busy={saving} className="space-y-4 max-md:space-y-3 max-md:[&_input]:h-12 max-md:[&_input]:text-base">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor={`${formId}-first_name`}>{t("Nome *")}</Label>
@@ -211,10 +219,11 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
               <Input id={`${formId}-last_name`} value={form.last_name} onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-phone`}>{t("Telefono")} {!form.email.trim() ? "*" : ""}</Label>
+              <Label htmlFor={`${formId}-phone`}>{t("Telefono")} {!breve && !form.email.trim() ? "*" : ""}</Label>
               <Input
+                type="tel"
                 id={`${formId}-phone`}
                 aria-invalid={!!errors.phone}
                 aria-describedby={errors.phone ? `${formId}-phone-error` : undefined}
@@ -225,7 +234,7 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
               {errors.phone && <p id={`${formId}-phone-error`} role="alert" className="text-xs text-destructive">{errors.phone}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-email`}>Email {!form.phone.trim() ? "*" : ""}</Label>
+              <Label htmlFor={`${formId}-email`}>Email {!breve && !form.phone.trim() ? "*" : ""}</Label>
               <Input
                 type="email"
                 id={`${formId}-email`}
@@ -237,7 +246,11 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
               {errors.email && <p id={`${formId}-email-error`} role="alert" className="text-xs text-destructive">{errors.email}</p>}
             </div>
           </div>
+          {/* Due asterischi facevano credere che servissero tutti e due. */}
+          {breve && !errors.general && !form.phone.trim() && !form.email.trim() && <p className="text-sm text-muted-foreground">{t("Inserisci almeno un'email o un telefono")}</p>}
           {errors.general && <p role="alert" className="text-sm text-destructive">{errors.general}</p>}
+          {breve && <Button type="button" variant="ghost" className="h-11 max-md:h-11 w-full justify-start px-2 text-[15px] text-primary" onClick={() => setAltriDati(true)}><Plus className="mr-1.5 size-4" aria-hidden="true" />{t("Altri dati")}</Button>}
+          {!breve && <>
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-company_name`}>{t("Azienda")}</Label>
             <Input id={`${formId}-company_name`} value={form.company_name} onChange={(e) => setForm((f) => ({ ...f, company_name: e.target.value }))} />
@@ -290,10 +303,11 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
             <Label htmlFor={`${formId}-notes`}>{t("Note")}</Label>
             <Textarea id={`${formId}-notes`} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} rows={3} className="max-sm:min-h-[60px]" />
           </div>
+          </>}
           {!isEditing && riprova && <div role="alert">Campi non disponibili <Button type="button" onClick={riprova}>Riprova</Button></div>}
           {rapidi.map(c => <CustomFieldInput key={c.id} fieldId={formId + c.id} label={c.name} type={c.field_type} required={c.is_required} helpText={c.help_text} options={c.options} value={extra[c.id]} onChange={v => setExtra(prev => ({...prev, [c.id]: v}))} />)}
         </fieldset>
-        <DialogFooter>
+        <DialogFooter className="max-md:flex-row max-md:gap-2 max-md:[&>button]:h-12 max-md:[&>button]:flex-1 max-md:[&>button]:text-base">
           <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
           <Button onClick={handleSubmit} disabled={saving || (!isEditing && !!(caricamento || riprova)) || !form.first_name.trim() || !hasEmailOrPhone}>
             {saving ? t("Salvataggio...") : isEditing ? t("Salva") : t("Aggiungi")}

@@ -104,10 +104,12 @@ const etichettaOrdine = (o: RigaOrdine, conNumero: boolean) =>
   `${conNumero && o.oda_number ? `${o.oda_number} · ` : ""}${o.description || "Riga senza descrizione"} · ${numero(o.quantity)} ${o.unit_of_measure || "pz"}`;
 
 /** Sotto la descrizione: con che riga dell'ordine è abbinata, o la scelta da fare. */
-function AbbinamentoRiga({ riga, ordine, piuOrdini, modificabile, inCorso, onScegli }: {
+function AbbinamentoRiga({ senzaOrdine, riga, ordine, piuOrdini, modificabile, inCorso, onScegli }: {
   piuOrdini: boolean;
   riga: DDTRiga;
   ordine: RigaOrdine[];
+  /** La bolla non è collegata a nessun ordine: è un caso normale, si può abbinare ma non manca niente. */
+  senzaOrdine: boolean;
   modificabile: boolean;
   inCorso: boolean;
   onScegli: (poi: string | null) => void;
@@ -123,7 +125,7 @@ function AbbinamentoRiga({ riga, ordine, piuOrdini, modificabile, inCorso, onSce
       {scarto && <span className="text-orange-800">{t("ordinati {quantity}, in bolla {quantita}", { quantity: String(numero(abbinata.quantity) ?? ""), quantita: String(numero(riga.quantita) ?? "") })}</span>}
       {esclusa && <span className="text-muted-foreground">{t("Non è di questo ordine")}</span>}
       {riga.arrivo_registrato_il && <span className="rounded-full bg-emerald-50 px-1.5 font-medium text-emerald-800">{t("Arrivo registrato")}</span>}
-      {!abbinata && !esclusa && <span className="font-medium text-orange-800">{t("Non trovata nell'ordine")}</span>}
+      {!abbinata && !esclusa && !senzaOrdine && <span className="font-medium text-orange-800">{t("Non trovata nell'ordine")}</span>}
       {modificabile && (
         <Select value="" disabled={inCorso} onValueChange={(v) => onScegli(v === NON_DI_QUESTO_ORDINE ? null : v)}>
           <SelectTrigger aria-label={t("Abbina {descrizione} a una riga dell'ordine", { descrizione: String(riga.descrizione ?? "") })} className="h-6 w-auto gap-1 border-dashed px-2 text-[11px]">
@@ -186,6 +188,7 @@ export function DDTRigheCard({
   };
   const piuOrdini = new Set(ordine.map((o) => o.purchase_order_id)).size > 1;
   const abbinate = righe.filter((r) => r.purchase_order_item_id).length;
+  const senzaOrdine = !odaId && abbinate === 0;
   const daScegliere = righe.filter((r) => !r.purchase_order_item_id && r.abbinamento !== "manuale").length;
 
   const [inModifica, setInModifica] = useState<string | null>(null);
@@ -281,7 +284,7 @@ export function DDTRigheCard({
                 {t("letta dall'AI · {pct}%", { pct: Math.round(aiConfidenza * 100) })}
               </Badge>
             )}
-            {ordine.length > 0 && righe.length > 0 && (
+            {ordine.length > 0 && righe.length > 0 && !senzaOrdine && (
               <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-medium", daScegliere > 0 ? "border-orange-200 bg-orange-50 text-orange-800" : "border-emerald-300 bg-emerald-50 text-emerald-800")}>
                 {daScegliere > 0 ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                 {abbinate === righe.length ? (righe.length === 1 ? t("Riga trovata nell'ordine") : t("Tutte le {n} righe trovate nell'ordine", { n: righe.length })) : t("{abbinate} righe su {n} trovate nell'ordine", { abbinate: String(abbinate ?? ""), n: righe.length })}{ordiniToccati.length > 1 ? ` ${t("· {n} ordini", { n: ordiniToccati.length })}` : ""}
@@ -445,7 +448,7 @@ export function DDTRigheCard({
                           <span className="block truncate text-[10px] text-muted-foreground">{t("l'AI aveva letto: {r}", { r: String(lettoDallAI(r) ?? "") })}</span>
                         )}
                         {ordine.length > 0 && (
-                          <AbbinamentoRiga riga={r} ordine={ordine} piuOrdini={piuOrdini} modificabile={modificabile} inCorso={abbina.isPending}
+                          <AbbinamentoRiga senzaOrdine={senzaOrdine} riga={r} ordine={ordine} piuOrdini={piuOrdini} modificabile={modificabile} inCorso={abbina.isPending}
                             onScegli={(poi) => abbina.mutate({ riga: r.id, poi })} />
                         )}
                       </td>

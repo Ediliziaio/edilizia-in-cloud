@@ -28,9 +28,11 @@ describe("ads manager route contract", () => {
   });
 
   it("explains Meta audiences and Google intent targeting separately", () => {
-    expect(source).toContain("Meta e Google: pubblici diversi");
-    expect(source).toContain("Google: intento, keyword e segnali");
-    expect(source).toContain("Advantage+ Audience con zona");
-    expect(source).toContain("importa appuntamento fissato, vendita vinta e valore commessa dal CRM");
+    // Dal 25/12/2026 la spiegazione sta in un componente suo, in parole semplici.
+    expect(source).toContain("<GuidaPubblici");
+    const guida = readFileSync(resolve(process.cwd(), "src/components/ads/GuidaPubblici.tsx"), "utf8");
+    expect(guida).toContain('t("Su Facebook e Instagram")');
+    expect(guida).toContain('t("Su Google")');
+    expect(guida).toContain("Qui ti trova chi sta già cercando");
   });
 });

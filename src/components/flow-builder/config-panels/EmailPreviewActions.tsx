@@ -115,7 +115,7 @@ export function EmailPreviewActions({ oggetto, corpo, mittenteNome, vars, compan
           <p className="text-[11px] text-muted-foreground">
             {t("Dati di esempio, non dati del destinatario. La prova arriva solo a te e non avvia il flusso; non verifica mittente, CC, allegati o recapito al cliente.")}
           </p>
-          {missingVariables.length > 0 && <p role="alert" className="text-xs text-amber-700">{t("Variabili senza esempio: {missingVariables}. Verifica che siano disponibili prima di attivare il flusso.", { missingVariables: missingVariables.join(", ") })}</p>}
+          {missingVariables.length > 0 && <p role="alert" className="text-xs text-orange-700">{t("Variabili senza esempio: {missingVariables}. Verifica che siano disponibili prima di attivare il flusso.", { missingVariables: missingVariables.join(", ") })}</p>}
         </DialogContent>
       </Dialog>
     </>

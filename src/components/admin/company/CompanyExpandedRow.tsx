@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { CanoneCliente } from "@/components/admin/company/ClientCells";
 import { CompanyTagsCell } from "@/components/admin/company/CompanyTagsCell";
 import { NotaRapida } from "@/components/admin/company/NotaRapida";
-import { getNextActions } from "@/components/admin/company/CompanyNextActions";
 import { Riquadro, UltimoAccesso } from "@/components/admin/users/UserBadges";
 import { useAdminUsers } from "@/hooks/superadmin/useAdminUsers";
 import { useAnagraficaCliente } from "@/hooks/superadmin/useAnagraficaCliente";
 import type { ServerHealthScore } from "@/hooks/useHealthScores";
 import { clientDetailHref } from "@/lib/admin/clientNavigation";
+import { cosaFareAzienda } from "@/lib/admin/cosaFareAzienda";
 import { nomePersona, nomeRuolo } from "@/lib/admin/userDirectory";
 import type { AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 import { companyHealthFactors } from "@/lib/companyHealthConsistency";
@@ -33,6 +33,8 @@ interface Props {
   healthData?: { score: number; order_count: number; user_count: number; has_customers: boolean; has_staff: boolean; serverHealth?: ServerHealthScore };
   planLimits?: { max_orders: number | null; max_users: number | null };
   planInfo?: { name: string; price_monthly: number; monthly_revenue?: number; counts_as_revenue?: boolean };
+  /** null = nessuno è mai entrato, undefined = non si sa. */
+  lastAccess?: string | null;
   latestNote?: { content: string; created_at: string; authorName: string };
   tags: Array<{ id: string; tag: string; color: string }>;
 }
@@ -109,7 +111,7 @@ function Persone({ azienda, staff, clienti }: { azienda: string; staff?: number 
  * riga dice già (stato, salute, date): mostra cosa fare, chi c'è dentro e i contatti.
  */
 export const CompanyExpandedRow = memo(function CompanyExpandedRow({
-  company, lista = "", orderStats, healthData, planLimits, planInfo, latestNote, tags, ordersAvailable = true, activityAvailable = true, staffCount, portalCount,
+  company, lista = "", orderStats, healthData, planLimits, planInfo, latestNote, tags, ordersAvailable = true, activityAvailable = true, staffCount, portalCount, lastAccess,
 }: Props) {
   const anagrafica = useAnagraficaCliente(company.id);
   const scheda = (tab?: string) => clientDetailHref(company.id, lista, tab);
@@ -120,12 +122,15 @@ export const CompanyExpandedRow = memo(function CompanyExpandedRow({
   const voci = companyHealthFactors(healthData?.serverHealth);
   // Un punteggio con tutte le voci a zero vuol dire voci non salvate, non zero attività.
   const fattori = healthData?.score && voci.every(v => !v.score) ? [] : voci;
-  const azioni = getNextActions({
+  const azioni = cosaFareAzienda({
+    id: company.id,
     status: company.status || "trial",
     trialEndsAt: company.trial_ends_at ?? null,
     onboardingPct: avvio,
     daysSinceLastOrder: ultimaCommessa ? differenceInDays(new Date(), ultimaCommessa) : null,
     paymentMethod: metodo,
+    stripeStatus: company.stripe_subscription_status,
+    lastAccess,
   });
   const a = anagrafica.data;
   const sede = a && [a.legal_address, [a.legal_postal_code, a.legal_city, a.legal_province && `(${a.legal_province})`].filter(Boolean).join(" ")].filter(Boolean).join(", ");

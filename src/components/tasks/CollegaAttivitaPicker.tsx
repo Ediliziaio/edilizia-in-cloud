@@ -35,7 +35,13 @@ export function CollegaAttivitaPicker({
   allowContacts = true,
   allowOpportunities = true,
   id,
+  vuoto,
+  icona,
 }: {
+  /** Davanti al nome, quando il campo non ha un'etichetta a fianco. */
+  icona?: boolean;
+  /** Cosa si legge finché non si è scelto niente. */
+  vuoto?: string;
   companyId?: string | null;
   valore: CollegamentoAttivita | null;
   onChange: (v: CollegamentoAttivita | null) => void;
@@ -115,8 +121,9 @@ export function CollegaAttivitaPicker({
             disabled={locked}
             className="h-9 w-full justify-between gap-2 px-3 font-normal"
           >
-            <span dir="auto" className={cn("truncate", !valore && "text-muted-foreground")}>
-              {valore ? valore.etichetta : t("Cerca cliente o opportunità…")}
+            {icona && <User size={15} aria-hidden className="shrink-0 text-muted-foreground" />}
+            <span dir="auto" className={cn("truncate", icona && "flex-1 text-start", !valore && "text-muted-foreground")}>
+              {valore ? valore.etichetta : vuoto ?? t("Cerca cliente o opportunità…")}
             </span>
             <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
           </Button>

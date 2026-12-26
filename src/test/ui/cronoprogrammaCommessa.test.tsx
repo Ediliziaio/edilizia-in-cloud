@@ -10,7 +10,7 @@ import { CronoprogrammaCommessa } from "@/components/orders/CronoprogrammaCommes
  */
 
 /** Il riepilogo in cima (i traguardi si ripetono anche nell'elenco in fondo). */
-const riepilogo = () => within(screen.getByRole("region", { name: "Cronoprogramma della commessa" })).getByRole("group", { name: "Riepilogo" });
+const riepilogo = () => within(screen.getByRole("region", { name: "Cronoprogramma della commessa" })).getByRole("region", { name: "Riepilogo" });
 
 const stato = vi.hoisted(() => ({
   permessi: { canViewOrderAmounts: true, canViewCosts: true, canViewMargins: true },
@@ -76,8 +76,8 @@ afterEach(() => {
 describe("Cronoprogramma", () => {
   it("in cima: contratto firmato, lavori previsti, fasi in ritardo", () => {
     render(<CronoprogrammaCommessa orderId="o" order={ordine} />);
-    expect(within(riepilogo()).getByText("Contratto firmato").nextSibling).toHaveTextContent("12/07/2026");
-    expect(within(riepilogo()).getByText("Lavori previsti").nextSibling).toHaveTextContent("03/08/2026 → 05/09/2026");
+    expect(within(riepilogo()).getByText("Contratto firmato").closest(".dato")).toHaveTextContent("12/07/2026");
+    expect(within(riepilogo()).getByText("Lavori previsti").closest(".dato")).toHaveTextContent("03/08/2026 → 05/09/2026");
     // Demolizioni è chiusa (scostamento storico): in ritardo resta solo Impianti.
     expect(screen.getByText("1 fase in ritardo, fino a 2 giorni")).toBeInTheDocument();
     // la media delle fasi, come la testata della commessa: (100 + 40 + 0 + 0) / 4
@@ -87,7 +87,7 @@ describe("Cronoprogramma", () => {
   it("senza firma del preventivo dice quando è stata aperta la commessa", () => {
     stato.firma = null;
     render(<CronoprogrammaCommessa orderId="o" order={ordine} />);
-    expect(within(riepilogo()).getByText("Commessa aperta").nextSibling).toHaveTextContent("14/07/2026");
+    expect(within(riepilogo()).getByText("Commessa aperta").closest(".dato")).toHaveTextContent("14/07/2026");
     // Fuori dal grafico (che dal 14/10 segue i lavori, non le date amministrative):
     // l'apertura sta tra i traguardi della commessa.
     const traguardi = screen.getByText(/^Traguardi della commessa/).closest("details")!;

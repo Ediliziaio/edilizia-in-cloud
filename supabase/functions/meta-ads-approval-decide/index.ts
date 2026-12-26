@@ -60,9 +60,13 @@ Deno.serve(async (req) => {
 
     // AUTHZ — solo admin
     const [profile, roles] = await Promise.all([
-      admin.from("profiles").select("company_id, full_name").eq("id", user.id).maybeSingle(),
+      admin.from("profiles").select("company_id").eq("id", user.id).maybeSingle(),
       admin.from("user_roles").select("role").eq("user_id", user.id),
     ]);
+    if (profile.error || roles.error) {
+      console.error("[meta-ads-approval-decide] permessi non leggibili:", profile.error?.message ?? roles.error?.message);
+      return json({ error: "permissions_unavailable" }, 503, corsHeaders);
+    }
     const r = (roles.data ?? []).map((x) => x.role);
     const isSA = r.includes("super_admin");
     const isAdmin = r.includes("company_admin");
@@ -80,7 +84,11 @@ Deno.serve(async (req) => {
       .eq("id", body.campaign_id)
       .eq("company_id", body.company_id)
       .maybeSingle();
-    if (campErr || !campaign) {
+    if (campErr) {
+      console.error("[meta-ads-approval-decide] campagna non leggibile:", campErr.message);
+      return json({ error: "campaign_unavailable" }, 503, corsHeaders);
+    }
+    if (!campaign) {
       return json({ error: "campaign_not_found" }, 404, corsHeaders);
     }
 

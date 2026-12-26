@@ -39,7 +39,7 @@ export function ContiPerRuolo({ companyId, ruoli, chiuso }: { companyId: string;
   });
   if (ruoli.length === 0) return null;
   return (
-    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+    <div className="space-y-2 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
       <p className="font-medium">{t("Indica quali conti del tuo piano usare (una volta sola):")}</p>
       {ruoli.map((r) => (
         <div key={r.ruolo} className="grid items-center gap-2 sm:grid-cols-2">

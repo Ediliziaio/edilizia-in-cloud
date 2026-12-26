@@ -145,7 +145,7 @@ export function RiepilogoFatture({
   // I sei numeri su una riga (25/11/2026), come in tutte le pagine (23/12/2026). La cifra intera e la nota
   // («senza IVA», «22% dell'imponibile»…) stanno nel titolo di ogni voce.
   return (
-    <OperationalSummary compatto fascia label={t("Numeri delle fatture")} title={t("Riepilogo")} icon={FileText} destra={destra}>
+    <OperationalSummary label={t("Numeri delle fatture")} title={t("Riepilogo")} icon={FileText} destra={destra}>
       <OperationalSummaryMetric
         isLoading={attesa} tone="blue" label={`${t(testi.totale)} ${nomePeriodo}`} hint={nota(s.totale, `${s.doc} ${t(etichettaDocumenti)}`)}
         value={cifra(s.totale, variazione == null ? undefined : (

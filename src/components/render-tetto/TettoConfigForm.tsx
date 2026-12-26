@@ -26,56 +26,12 @@ import type {
   MaterialeLattoneria,
   TipoLucernario,
   TipoInterventoTetto,
-  TargetFaldeTetto,
 } from "@/modules/render-tetto/lib/types";
+import { FINITURE, INTERVENTI_TETTO, MANTI, MATERIALI_GRONDAIA, MATERIALI_LATTONERIA, TARGET_FALDE } from "./opzioniTetto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-// ── Roof type dictionary ─────────────────────────────────────────────────────
-interface MantoOption {
-  value: TipoManto;
-  label: string;
-  desc: string;
-  defaultColor: string;
-}
-
-const MANTI: MantoOption[] = [
-  { value: "tegole_coppi", label: "Coppi", desc: "Tegole tradizionali a coppo", defaultColor: "#b5651d" },
-  { value: "tegole_marsigliesi", label: "Marsigliesi", desc: "Tegole con nervatura centrale", defaultColor: "#a0522d" },
-  { value: "tegole_portoghesi", label: "Portoghesi", desc: "Profilo a S ondulato", defaultColor: "#8b4513" },
-  { value: "tegole_piane", label: "Piane", desc: "Tegole piatte moderne", defaultColor: "#696969" },
-  { value: "ardesia_naturale", label: "Ardesia naturale", desc: "Lastre di pietra naturale", defaultColor: "#2f4f4f" },
-  { value: "ardesia_sintetica", label: "Ardesia sintetica", desc: "Fibrocemento effetto ardesia", defaultColor: "#3c3c3c" },
-  { value: "lamiera_grecata", label: "Lamiera grecata", desc: "Profilo trapezoidale in metallo", defaultColor: "#708090" },
-  { value: "lamiera_aggraffata", label: "Aggraffatura", desc: "Giunti verticali a standing seam", defaultColor: "#505050" },
-  { value: "lamiera_zinco_titanio", label: "Zinco-titanio", desc: "Lega zinco con patina naturale", defaultColor: "#7a8b8b" },
-  { value: "guaina_bituminosa", label: "Guaina bituminosa", desc: "Membrana impermeabile granigliata", defaultColor: "#3b3b3b" },
-  { value: "guaina_tpo", label: "Guaina TPO", desc: "Membrana termoplastica bianca", defaultColor: "#e8e8e8" },
-  { value: "tegole_fotovoltaiche", label: "Tegole solari", desc: "Tegole con celle fotovoltaiche", defaultColor: "#1a1a2e" },
-];
-
-const FINITURE: { value: FinituraMantoTetto; label: string }[] = [
-  { value: "opaco", label: "Opaco" },
-  { value: "semi_lucido", label: "Semi-lucido" },
-  { value: "lucido", label: "Lucido" },
-];
-
-const MATERIALI_GRONDAIA: { value: MaterialeGrondaia; label: string }[] = [
-  { value: "alluminio", label: "Alluminio" },
-  { value: "rame", label: "Rame" },
-  { value: "acciaio_zincato", label: "Acciaio zincato" },
-  { value: "pvc", label: "PVC" },
-  { value: "zinco_titanio", label: "Zinco-titanio" },
-];
 
 /** Rame, zinco-titanio e acciaio zincato restano al naturale: il prompt non usa il colore. */
 const METALLI_NATURALI: readonly string[] = ["rame", "zinco_titanio", "acciaio_zincato"];
-
-const MATERIALI_LATTONERIA: { value: MaterialeLattoneria; label: string }[] = [
-  { value: "alluminio", label: "Alluminio preverniciato" },
-  { value: "rame", label: "Rame" },
-  { value: "zinco_titanio", label: "Zinco-titanio" },
-  { value: "acciaio_zincato", label: "Acciaio zincato" },
-];
 
 const FINITURE_COMIGNOLO: { value: NonNullable<ConfigComignoli["finitura"]>; label: string }[] = [
   { value: "intonaco", label: "Intonaco tinteggiato" },
@@ -92,22 +48,6 @@ const TIPI_LUCERNARIO: { value: TipoLucernario; label: string }[] = [
   { value: "piatto", label: "Piatto (Velux)" },
   { value: "sporgente", label: "Sporgente (cupola)" },
   { value: "abbaino", label: "Abbaino" },
-];
-
-const INTERVENTI_TETTO: { value: TipoInterventoTetto; label: string; desc: string }[] = [
-  { value: "sostituzione_manto", label: "Sostituzione manto", desc: "Cambia tegole, coppi, lamiera o membrana mantenendo la geometria del tetto" },
-  { value: "solo_colore", label: "Solo colore", desc: "Mantiene moduli, colmi e accessori: cambia solo finitura e colore" },
-  { value: "lattonerie_accessori", label: "Solo accessori", desc: "Interviene su gronde, pluviali, lucernari o fotovoltaico senza rifare il manto" },
-  { value: "sovracopertura_coibentata", label: "Sovracopertura", desc: "Aggiunge pacchetto isolato con spessori, bordi e lattonerie coerenti" },
-  { value: "rifacimento_completo", label: "Rifacimento completo", desc: "Coordina manto, isolamento, lattonerie e accessori come unico intervento" },
-];
-
-const TARGET_FALDE: { value: TargetFaldeTetto; label: string; desc: string }[] = [
-  { value: "tutto_tetto", label: "Tutto il tetto", desc: "Applica l'intervento a tutte le falde visibili" },
-  { value: "falda_principale", label: "Falda principale", desc: "Modifica solo la falda piu evidente nella foto" },
-  { value: "falda_frontale", label: "Falda frontale", desc: "Interviene sulla falda rivolta verso la camera" },
-  { value: "falda_laterale", label: "Falda laterale", desc: "Mantiene intatte le altre falde visibili" },
-  { value: "zona_specifica", label: "Zona specifica", desc: "Usa le note per indicare esattamente la porzione" },
 ];
 
 const ISOLAMENTI = [
@@ -167,11 +107,14 @@ interface Props {
   value: ConfigurazioneTetto;
   onChange: (v: ConfigurazioneTetto) => void;
   disabled?: boolean;
+  /** Una sezione sola del percorso guidato. Senza, il modulo intero. */
+  sezione?: string;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export function TettoConfigForm({ value, onChange, disabled }: Props) {
+export function TettoConfigForm({ value, onChange, disabled, sezione }: Props) {
   const tr = useT();
+  const mostra = (id: string) => !sezione || sezione === id;
   const setIntervento = (tipo_intervento: TipoInterventoTetto) => {
     onChange({
       ...value,
@@ -248,9 +191,12 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
 
   return (
     <div className="space-y-6 max-md:space-y-4">
+      {mostra("riepilogo") && <>
       <QualitaRender value={value.qualita_render} onChange={(qualita_render) => onChange({ ...value, qualita_render })} />
+      </>}
+
       {/* Telefono: i controlli tecnici del render (etichette del prompt) restano al computer. */}
-      <div className="rounded-lg border bg-muted/30 p-4 max-md:hidden">
+      {!sezione && <div className="rounded-lg border bg-muted/30 p-4 max-md:hidden">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <Label className="text-sm font-semibold max-md:text-[13px]">{tr("Controlli tecnici del render")}</Label>
@@ -267,8 +213,9 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
             </Badge>
           ))}
         </div>
-      </div>
+      </div>}
 
+      {mostra("intervento") && <>
       {/* ── Tipo intervento ────────────────────────────────────────────── */}
       <div className="space-y-3">
         <div>
@@ -335,7 +282,9 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
           </div>
         )}
       </div>
+      </>}
 
+      {mostra("copertura") && <>
       {/* ── Tipo manto (card grid) ──────────────────────────────────────── */}
       <div className="space-y-2">
         <Label className="text-sm font-semibold max-md:text-[13px]">{tr("Tipo copertura *")}</Label>
@@ -365,7 +314,7 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
                       className="w-5 h-5 shrink-0 rounded-full border"
                       style={{ backgroundColor: m.defaultColor }}
                     />
-                    <span className="text-xs font-semibold truncate max-md:text-[13px]">{tr(m.label)}</span>
+                    <span className="min-w-0 text-xs font-semibold leading-tight max-md:text-[13px]">{tr(m.label)}</span>
                   </div>
                   <p className="text-[10px] text-muted-foreground leading-tight max-md:hidden">{tr(m.desc)}</p>
                   {selected && (
@@ -467,7 +416,9 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
           </div>
         )}
       </div>
+      </>}
 
+      {mostra("lattonerie") && <>
       {/* ── Grondaie ────────────────────────────────────────────────────── */}
       <div className="space-y-3 border rounded-lg p-4 max-md:p-3">
         <div className="flex items-center justify-between">
@@ -539,7 +490,9 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
           </div>
         )}
       </div>
+      </>}
 
+      {mostra("sole") && <>
       {/* ── Lucernari ───────────────────────────────────────────────────── */}
       <div className="space-y-3 border rounded-lg p-4 max-md:p-3">
         <div className="flex items-center justify-between">
@@ -714,7 +667,9 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
           </div>
         )}
       </div>
+      </>}
 
+      {mostra("lattonerie") && <>
       {/* ── Lattonerie e dettagli del tetto ──────────────────────────────── */}
       {/* Voci da preventivo che prima si potevano solo scrivere nelle note: ognuna parte spenta. */}
       <div className="space-y-3 border rounded-lg p-4 max-md:p-3">
@@ -836,7 +791,9 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
           )}
         </div>
       </div>
+      </>}
 
+      {mostra("riepilogo") && <>
       {/* ── Note libere ─────────────────────────────────────────────────── */}
       <div className="space-y-1.5">
         <Label className="max-md:text-[13px] max-md:font-semibold">{tr("Note aggiuntive")}</Label>
@@ -849,6 +806,8 @@ export function TettoConfigForm({ value, onChange, disabled }: Props) {
           className="max-md:placeholder:text-[13px]"
         />
       </div>
+      </>}
+
     </div>
   );
 }

@@ -32,7 +32,7 @@ function apri() {
 it("conferma la ricezione senza creare un DDT e filtra gli articoli per deposito", async () => {
  state.rpc.mockResolvedValue({ data: { shipped_items: 1, oda_now_complete: true }, error: null });
  apri();
- const conferma = await screen.findByRole("button", { name: "Conferma ricezione senza DDT" });
+ const conferma = await screen.findByRole("button", { name: "Conferma ricezione senza bolla" });
  await waitFor(() => expect(conferma).toBeEnabled());
  fireEvent.click(conferma);
  await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
@@ -53,8 +53,8 @@ it("apre il percorso DDT o i documenti collegati senza registrare la ricezione",
  const registraDdt = vi.fn(), mostraDdt = vi.fn();
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
  render(<MemoryRouter><QueryClientProvider client={client}><OdaArrivoMerceSheet open inline onOpenChange={vi.fn()} odaId="oda" companyId="company" warehouseId="warehouse" mostraDocumento={false} onOpenDdt={registraDdt} onShowDdt={mostraDdt} /></QueryClientProvider></MemoryRouter>);
- fireEvent.click(await screen.findByRole("button", { name: "Registra DDT" }));
- fireEvent.click(screen.getByRole("button", { name: "Vedi DDT collegati" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Registra bolla" }));
+ fireEvent.click(screen.getByRole("button", { name: "Vedi bolle collegate" }));
  expect(registraDdt).toHaveBeenCalledOnce();
  expect(mostraDdt).toHaveBeenCalledOnce();
  expect(state.rpc).not.toHaveBeenCalled();
@@ -64,19 +64,19 @@ it("nel popup avvia il DDT senza registrare un arrivo e mantiene il percorso sen
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
  render(<MemoryRouter><QueryClientProvider client={client}><OdaArrivoMerceSheet open inline popup onOpenChange={vi.fn()} odaId="oda" companyId="company" warehouseId="warehouse" mostraDocumento={false} onOpenDdt={registraDdt} /></QueryClientProvider></MemoryRouter>);
  expect(await screen.findByRole("dialog", { name: "Registra arrivo merce" })).toBeVisible();
- fireEvent.click(await screen.findByRole("button", { name: "Carica o compila DDT" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Carica o compila bolla" }));
  expect(registraDdt).not.toHaveBeenCalled();
  expect(screen.getAllByRole("dialog")).toHaveLength(1);
  expect(screen.getByRole("region", { name: "DDT integrato" })).toHaveTextContent("Ordine oda");
- expect(screen.queryByRole("button", { name: "Conferma ricezione senza DDT" })).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Conferma ricezione senza bolla" })).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button", { name: "Torna alla ricezione" }));
- expect(screen.getByRole("button", { name: "Conferma ricezione senza DDT" })).toBeInTheDocument();
+ expect(screen.getByRole("button", { name: "Conferma ricezione senza bolla" })).toBeInTheDocument();
  expect(state.rpc).not.toHaveBeenCalled();
 });
 it("dopo risposta interrotta riprende la stessa richiesta senza generarne un'altra", async () => {
  state.rpc.mockResolvedValueOnce({ data: null, error: { code: "NETWORK", message: "timeout" } }).mockResolvedValueOnce({ data: { shipped_items: 1, oda_now_complete: true }, error: null });
  apri();
- fireEvent.click(await screen.findByRole("button", { name: "Conferma ricezione senza DDT" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Conferma ricezione senza bolla" }));
  const riprendi = await screen.findByRole("button", { name: "Verifica la ricezione precedente" });
  fireEvent.click(riprendi);
  await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
@@ -85,20 +85,20 @@ it("dopo risposta interrotta riprende la stessa richiesta senza generarne un'alt
 });
 it("impedisce il comando a un ruolo senza permesso di magazzino", async () => {
  state.canEdit = false; apri();
- expect(await screen.findByRole("button", { name: "Conferma ricezione senza DDT" })).toBeDisabled();
+ expect(await screen.findByRole("button", { name: "Conferma ricezione senza bolla" })).toBeDisabled();
  expect(state.rpc).not.toHaveBeenCalled();
 });
 it("non usa il vecchio ingresso non idempotente quando viene indicato un DDT", async () => {
  apri();
  fireEvent.change(await screen.findByLabelText("Numero bolla"), { target: { value: "DDT-42" } });
  expect(await screen.findByRole("alert")).toHaveTextContent("Documenti in ingresso");
- expect(screen.getByRole("button", { name: "Conferma ricezione senza DDT" })).toBeDisabled();
+ expect(screen.getByRole("button", { name: "Conferma ricezione senza bolla" })).toBeDisabled();
  expect(state.rpc).not.toHaveBeenCalled();
 });
 it("isola le richieste incerte per utente senza cancellare quelle dell'altro profilo", async () => {
  sessionStorage.setItem("eic:ricezione-oda:company:oda:altro", JSON.stringify({ id: "vecchia", contenuto: "{}" }));
  apri();
- const pulsante = await screen.findByRole("button", { name: "Conferma ricezione senza DDT" });
+ const pulsante = await screen.findByRole("button", { name: "Conferma ricezione senza bolla" });
  await waitFor(() => expect(pulsante).toBeEnabled());
  expect(sessionStorage.getItem("eic:ricezione-oda:company:oda:altro")).not.toBeNull();
 });
@@ -110,7 +110,7 @@ it("nel popup, se nessun articolo è collegato al magazzino, si apre subito la b
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
  render(<MemoryRouter><QueryClientProvider client={client}><OdaArrivoMerceSheet open inline popup onOpenChange={chiudi} odaId="oda" companyId="company" warehouseId="warehouse" mostraDocumento={false} onOpenDdt={registraDdt} /></QueryClientProvider></MemoryRouter>);
  expect(await screen.findByRole("region", { name: "DDT integrato" })).toHaveTextContent("Ordine oda");
- expect(screen.queryByRole("button", { name: "Conferma ricezione senza DDT" })).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Conferma ricezione senza bolla" })).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button", { name: "Torna alla ricezione" }));
  expect(chiudi).toHaveBeenCalledWith(false);
  expect(state.rpc).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ it("senza magazzini dice cosa manca e porta alla bolla, senza il modulo che non 
  expect(registraDdt).toHaveBeenCalledOnce();
  expect(screen.getByRole("listitem")).toHaveTextContent("Cemento");
  expect(screen.queryByLabelText(/Quantità arrivata/)).not.toBeInTheDocument();
- expect(screen.queryByRole("button", { name: "Conferma ricezione senza DDT" })).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Conferma ricezione senza bolla" })).not.toBeInTheDocument();
 });
 it("dal magazzino, senza articoli collegati, rimanda all'ordine già aperto sull'arrivo", async () => {
  state.articolo = null; apri();

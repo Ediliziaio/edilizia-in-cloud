@@ -18,9 +18,11 @@ export interface SectionRendererProps {
   values: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
   showErrors?: boolean;
+  /** Avvisi già tradotti per campo: misure improbabili. */
+  avvisi?: Record<string, string>;
 }
 
-export function SectionRenderer({ section, values, onChange, showErrors }: SectionRendererProps) {
+export function SectionRenderer({ section, values, onChange, showErrors, avvisi }: SectionRendererProps) {
   const visible = useMemo(() => isVisible(section.show_if, values), [section.show_if, values]);
   const [open, setOpen] = useState(section.default_open !== false);
   const collapsible = section.collapsible !== false;
@@ -63,6 +65,7 @@ export function SectionRenderer({ section, values, onChange, showErrors }: Secti
                 allValues={values}
                 onChange={onChange}
                 showErrors={showErrors}
+                avviso={avvisi?.[f.key]}
               />
             ))}
           </div>

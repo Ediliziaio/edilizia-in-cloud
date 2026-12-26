@@ -44,6 +44,7 @@ import {
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
 import { usePermissions } from "@/hooks/usePermissions";
 import { silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess";
+import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 // Lazy load: il SmartDocumentImportModal e il SilvioChatSheet sono pesanti
@@ -70,31 +71,31 @@ const KNOW_HOW_TIPS: Array<{
   cta?: { label: string; action: string };
 }> = [
   {
-    title: "🧠 Documento intelligente",
-    body: "Carica QUALSIASI documento (PDF, foto, Excel). L'AI capisce se è un computo, DDT, fattura o contratto e lo smista al modulo giusto. Per i DDT, lo allega da sola all'OdA aperto.",
+    title: "Documento intelligente",
+    body: "Carica QUALSIASI documento (PDF, foto, Excel). L'AI capisce se è un computo, una bolla, fattura o contratto e lo smista al modulo giusto. Le bolle le allega da sola all'OdA aperto.",
     cta: { label: "Prova ora", action: "smart_doc" },
   },
   {
-    title: "💬 Chat con Silvio",
+    title: "Chat con Silvio",
     body: "Silvio è il tuo CFO/PM/Capocantiere AI. Puoi chiedere qualsiasi cosa: cashflow, margini, stato cantieri, allerta crediti. Risponde con i dati reali della tua azienda.",
     cta: { label: "Apri chat", action: "open_chat" },
   },
   {
-    title: "📐 Computo → Preventivo in 3 click",
+    title: "Computo → Preventivo in 3 click",
     body: "Carica un computo metrico estimativo (anche scansionato): l'AI estrae le voci, ti fa rivedere i prezzi e genera il preventivo cliente automaticamente.",
     cta: { label: "Prova", action: "import_computo" },
   },
   {
-    title: "🚚 DDT al volo dalla foto",
-    body: "Fai la foto a un DDT cartaceo dal cantiere. L'AI riconosce mittente, merce e quantità, poi lo collega da sola all'Ordine d'Acquisto giusto.",
+    title: "Bolla al volo dalla foto",
+    body: "Fai la foto a una bolla cartacea dal cantiere. L'AI riconosce mittente, merce e quantità, poi la collega da sola all'Ordine d'Acquisto giusto.",
     cta: { label: "Prova", action: "smart_doc" },
   },
   {
-    title: "🛡️ Auto + Conferma differenziati",
-    body: "Per DDT, foto cantiere e biglietti da visita l'AI agisce autonomamente (con annulla rapido). Per fatture, contratti e polizze ti chiede sempre conferma — sicurezza prima di tutto.",
+    title: "Auto + Conferma differenziati",
+    body: "Per bolle, foto cantiere e biglietti da visita l'AI agisce autonomamente (con annulla rapido). Per fatture, contratti e polizze ti chiede sempre conferma — sicurezza prima di tutto.",
   },
   {
-    title: "📊 Decision Log automatico",
+    title: "Decision Log automatico",
     body: "Ogni decisione AI viene tracciata. Puoi vedere perché Silvio ha proposto X, quali alternative ha valutato e l'esito reale. Trasparenza totale per audit AI Act.",
   },
 ];
@@ -137,8 +138,8 @@ const MODE_CONTENT: Record<"azienda" | "admin", ModeContent> = {
     uploadCard: {
       visible: true,
       title: "Carica documento",
-      description: "Silvio classifica PDF, foto, computi, fatture, DDT e contratti.",
-      chips: ["Computo", "Foto/voce", "DDT", "Fatture"],
+      description: "Silvio classifica PDF, foto, computi, fatture, bolle e contratti.",
+      chips: ["Computo", "Foto/voce", "Bolle", "Fatture"],
     },
     // 2026-06-11 (richiesta utente): niente griglia "Hub AI" nel popover
     // azienda — le stesse destinazioni restano in sidebar e ⌘K.
@@ -207,6 +208,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   const { user } = useAuth();
   const silvioInterno = silvioInternoAuthorization(usePermissions());
   const [open, setOpen] = useState(false);
+  const [sopra, setSopra] = useState(false);
   // Audit UX 2026-09: il FAB (105×56 col testo) copriva la colonna Azioni
   // delle tabelle e l'ultima card di ogni pagina. Ora: sola icona 56×56 e
   // auto-hide quando si scrolla in giù (torna scrollando in su) — così in
@@ -415,16 +417,23 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   // bottone: il componente resta montato perché ascolta «silvio:open-chat».
   const senzaTondo = mode === "azienda" && (rottaDelGuscio(location.pathname) || /^\/azienda\/(chat|email|scadenzario|prima-nota)\/?$/.test(location.pathname) || /^\/azienda\/marketing\/preventivi\/(nuovo|[^/]+\/modifica)\/?$/.test(location.pathname));
 
+  // Contabilità generale: la colonna a destra sono importi e la riga dei totali sta ferma in fondo, proprio dove
+  // starebbe Silvio. Anche sul computer diventa la linguetta attaccata al bordo, che sta nel margine.
+  const alBordo = mode === "azienda" && /^\/azienda\/contabilita-generale\/?$/.test(location.pathname);
+
   const fabButton = (
 	          <motion.button
 	            type="button"
 	            aria-label={tr("Apri assistente Silvio")}
               aria-expanded={open}
 	            className={cn(
-                "fixed bottom-4 right-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 via-orange-500 to-eic-amber text-white shadow-xl shadow-orange-300/40 transition-all hover:scale-105 hover:shadow-2xl md:bottom-6 md:right-6 md:flex",
+                "fixed bottom-4 right-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full text-white transition-all hover:scale-105 md:bottom-6 md:right-6 md:flex",
+                // Chiuso c'è Silvio in persona, senza cerchio; aperto torna il tondo con la X.
+                open && "bg-gradient-to-br from-orange-500 via-orange-500 to-eic-amber shadow-xl shadow-orange-300/40 hover:shadow-2xl",
                 // Tablet (24/12/2026): il tondo copriva gli importi a destra delle prime righe. Diventa una linguetta
                 // larga 28px attaccata al bordo, che sta nel margine della pagina e non sopra i numeri.
-                "md:max-lg:right-0 md:max-lg:w-7 md:max-lg:rounded-r-none md:max-lg:rounded-l-2xl md:max-lg:shadow-md md:max-lg:hover:scale-100",
+                "md:max-lg:right-0 md:max-lg:w-7 md:max-lg:bg-gradient-to-br md:max-lg:from-orange-500 md:max-lg:via-orange-500 md:max-lg:to-eic-amber md:max-lg:rounded-r-none md:max-lg:rounded-l-2xl md:max-lg:shadow-md md:max-lg:hover:scale-100",
+                alBordo && "md:max-lg:w-6 lg:right-0 lg:w-7 lg:bg-gradient-to-br lg:from-orange-500 lg:via-orange-500 lg:to-eic-amber lg:rounded-r-none lg:rounded-l-2xl lg:shadow-md lg:hover:scale-100",
                 senzaTondo && "md:hidden",
               )}
               style={{
@@ -435,17 +444,10 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                 y: scrollHidden && !open ? 110 : 0,
                 opacity: scrollHidden && !open ? 0 : 1,
               }}
-	            whileHover={{ rotate: [0, -5, 5, 0] }}
+              onMouseEnter={() => setSopra(true)}
+              onMouseLeave={() => setSopra(false)}
 	            transition={{ duration: 0.35 }}
 	          >
-            {/* Glow pulsante quando chiuso */}
-            {!open && (
-              <motion.span
-                className="absolute inset-0 rounded-full bg-orange-400 md:max-lg:hidden"
-                animate={{ scale: [1, 1.4], opacity: [0.5, 0] }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
-              />
-            )}
             <AnimatePresence mode="wait">
               {open ? (
                 <motion.span
@@ -463,9 +465,10 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                   initial={{ scale: 0.5, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.5, opacity: 0 }}
-                  className="relative z-10 flex items-center justify-center"
+                  className="relative z-10 flex h-14 items-center justify-center"
                 >
-                  <span className="md:max-lg:scale-[0.7]"><SilvioAvatar size={30} bg="orange" /></span>
+                  <span title="Silvio AI" className={cn("silvio-stacco absolute bottom-0 left-1/2 -translate-x-1/2 md:max-lg:hidden", alBordo && "lg:hidden")}><SilvioVivo altezza={76} benvenuto="saluto" richiamo={sopra} /></span>
+                  <SilvioAvatar size={24} className={cn("hidden md:max-lg:block", alBordo && "lg:block")} />
                 </motion.span>
 	              )}
             </AnimatePresence>
@@ -486,14 +489,14 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
              per evitare che il popover fuoriesca dal bordo destro quando
              aperto su trigger nascosti (es. da bell popover o link Silvio
              in bottom-nav). Era w-[340px] fisso = overflow su iPhone SE. */
-          className="w-[min(340px,calc(100vw-1.5rem))] sm:w-[380px] max-h-[calc(100vh-120px)] p-0 border-orange-100 shadow-2xl rounded-2xl overflow-hidden flex flex-col"
+          className="w-[min(340px,calc(100vw-1.5rem))] sm:w-[380px] max-h-[calc(100vh-120px)] p-0 border-slate-200 rounded-xl overflow-hidden flex flex-col"
         >
           {/* Testata, casella e domande rapide in alto: scrivere a Silvio è la
               cosa più usata e non deve stare in fondo, dopo uno scorrimento. */}
-          <div className="shrink-0 border-b border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 px-3 py-2.5">
+          <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2.5">
             <div className="flex items-center gap-2">
-              <SilvioAvatar size={28} className="rounded-xl shadow shadow-orange-200" />
-              <p className="shrink-0 text-sm font-black leading-tight text-slate-950">{tr("Regia Silvio")}</p>
+              <SilvioAvatar size={28} className="rounded-full" />
+              <p className="shrink-0 text-sm font-semibold leading-tight text-slate-900">{tr("Regia Silvio")}</p>
               <p className="min-w-0 flex-1 truncate text-[11px] leading-tight text-slate-500" title={tr("Contesto pagina")}>
                 · {tr(pageContextLabel)}
               </p>
@@ -512,8 +515,8 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
               )}
             </div>
             <form onSubmit={handleQuickPrompt} className="mt-2">
-              <div className="flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-2.5 py-1 shadow-sm focus-within:border-orange-400 focus-within:ring-2 focus-within:ring-orange-100 transition-all">
-                <MessageSquare className="h-4 w-4 text-orange-500 shrink-0" />
+              <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1 focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600">
+                <MessageSquare aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
                 <input
                   value={quickPrompt}
                   onChange={(event) => setQuickPrompt(event.target.value)}
@@ -538,7 +541,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                   type="button"
                   onClick={() => openChat(domanda)}
                   title={domanda}
-                  className="rounded-full border border-orange-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-orange-400 hover:bg-orange-50 hover:text-orange-700"
+                  className="tap-compact min-h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 >
                   {etichetta}
                 </button>
@@ -551,18 +554,18 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
               <section
                 data-testid="silvio-priorita"
                 className={cn(
-                  "rounded-lg border-l-4 py-2 pl-2.5 pr-2",
+                  "rounded-lg border px-2.5 py-2",
                   morningBrief.severity === "urgent"
-                    ? "border-l-rose-500 bg-rose-50"
+                    ? "border-rose-200 bg-rose-50"
                     : morningBrief.severity === "attention"
-                      ? "border-l-amber-500 bg-amber-50"
-                      : "border-l-sky-500 bg-sky-50",
+                      ? "border-orange-200 bg-orange-50"
+                      : "border-slate-200 bg-slate-50",
                 )}
               >
-                <p className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide text-slate-600">
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                   {morningBrief.severity === "urgent"
                     ? <AlertTriangle className="h-3 w-3 text-rose-600" />
-                    : <Sparkles className="h-3 w-3 text-sky-600" />}
+                    : <Sparkles className="h-3 w-3 text-blue-700" />}
                   {tr("Priorità di oggi · {data}", { data: new Date(morningBrief.brief_date).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" }) })}
                 </p>
                 <div className="space-y-0.5">
@@ -576,9 +579,9 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                     >
                       <span className={cn(
                         "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
-                        punto.severity === "urgent" ? "bg-rose-500" : punto.severity === "attention" ? "bg-amber-500" : "bg-sky-500",
+                        punto.severity === "urgent" ? "bg-rose-500" : punto.severity === "attention" ? "bg-orange-500" : "bg-blue-600",
                       )} />
-                      <span className="min-w-0 flex-1 text-[12px] leading-snug text-slate-800">{punto.text}</span>
+                      <span className="min-w-0 flex-1 text-[13px] leading-snug text-slate-800">{punto.text}</span>
                       <ArrowRight className="mt-0.5 h-3 w-3 shrink-0 text-orange-500 opacity-0 transition-opacity group-hover:opacity-100" />
                     </button>
                   ))}
@@ -594,7 +597,6 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                     icon={item.icon}
                     title={item.title}
                     subtitle={item.subtitle}
-                    tone={item.tone}
                     compact
                     onClick={() => handleAction(item.action)}
                   />
@@ -608,11 +610,11 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                 type="button"
                 onClick={() => handleAction("smart_doc")}
                 title={tr(content.uploadCard.description)}
-                className="flex w-full items-center gap-2 rounded-lg border border-dashed border-orange-300 bg-orange-50/60 px-2.5 py-1.5 text-left transition-colors hover:bg-orange-50"
+                className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-left transition-colors hover:bg-slate-50"
               >
-                <UploadCloud className="h-4 w-4 shrink-0 text-orange-600" />
-                <span className="shrink-0 text-[12px] font-black text-slate-900">{tr(content.uploadCard.title)}</span>
-                <span className="min-w-0 flex-1 truncate text-right text-[10px] font-semibold text-slate-500">
+                <UploadCloud className="h-4 w-4 shrink-0 text-slate-500" />
+                <span className="shrink-0 text-[13px] font-medium text-slate-800">{tr(content.uploadCard.title)}</span>
+                <span className="min-w-0 flex-1 truncate text-right text-xs text-slate-500">
                   {content.uploadCard.chips.map((c) => tr(c)).join(" · ")}
                 </span>
               </button>
@@ -627,7 +629,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                   className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-left transition-colors hover:bg-slate-50"
                 >
                   <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                  <span className="truncate text-xs text-slate-700">{tr("Strumenti PDF")}</span>
+                  <span className="truncate text-[13px] text-slate-700">{tr("Strumenti PDF")}</span>
                 </button>
               )}
               <button
@@ -637,7 +639,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                 className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-left transition-colors hover:bg-slate-50"
               >
                 <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                <span className="min-w-0 flex-1 truncate text-xs text-slate-700">
+                <span className="min-w-0 flex-1 truncate text-[13px] text-slate-700">
                   {content.uploadCard.visible ? tr("Cerca") : tr(content.searchPlaceholder)}
                 </span>
                 <kbd className="shrink-0 rounded border bg-white px-1.5 py-0.5 font-mono text-[9px]">⌘K</kbd>
@@ -648,12 +650,12 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
               <button
                 type="button"
                 onClick={() => setTipsExpanded((v) => !v)}
-                className="w-full flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-500 px-1 hover:text-slate-700 transition-colors py-1"
+                className="w-full flex items-center justify-between text-[13px] font-medium text-slate-600 px-1 hover:text-slate-700 transition-colors py-1"
               >
                 <span className="flex items-center gap-1.5">
-                  <Lightbulb className="h-3 w-3 text-amber-500" />
+                  <Lightbulb className="h-3 w-3 text-slate-500" />
                   {tr("Cose da sapere")}
-                  <span className="text-[9px] font-normal text-slate-400 normal-case">{tr("({n} suggerimenti)", { n: KNOW_HOW_TIPS.length })}</span>
+                  <span className="text-xs font-normal text-slate-500">{tr("({n} suggerimenti)", { n: KNOW_HOW_TIPS.length })}</span>
                 </span>
                 <motion.span animate={{ rotate: tipsExpanded ? 90 : 0 }} transition={{ duration: 0.2 }}>
                   <ArrowRight className="h-3 w-3" />
@@ -676,12 +678,12 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: -10 }}
                           transition={{ duration: 0.2 }}
-                          className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100 rounded-lg p-3"
+                          className="rounded-lg border border-slate-200 bg-slate-50 p-3"
                         >
-                          <p className="text-[12px] font-semibold text-slate-800 mb-1 leading-snug">
+                          <p className="text-[13px] font-semibold text-slate-800 mb-1 leading-snug">
                             {tr(currentTip.title)}
                           </p>
-                          <p className="text-[11px] leading-relaxed text-slate-600">{tr(currentTip.body)}</p>
+                          <p className="text-xs leading-relaxed text-slate-600">{tr(currentTip.body)}</p>
                           {currentTip.cta && (
                             <button
                               type="button"
@@ -697,7 +699,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                         <button
                           type="button"
                           onClick={() => setTipIdx((i) => (i - 1 + KNOW_HOW_TIPS.length) % KNOW_HOW_TIPS.length)}
-                          className="text-[10px] text-slate-400 hover:text-slate-700"
+                          className="text-xs text-slate-500 hover:text-slate-800"
                           aria-label={tr("Tip precedente")}
                         >{tr("‹ prec")}</button>
                         <div className="flex gap-1">
@@ -716,7 +718,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                         <button
                           type="button"
                           onClick={() => setTipIdx((i) => (i + 1) % KNOW_HOW_TIPS.length)}
-                          className="text-[10px] text-slate-400 hover:text-slate-700"
+                          className="text-xs text-slate-500 hover:text-slate-800"
                           aria-label={tr("Tip successivo")}
                         >{tr("succ ›")}</button>
                       </div>
@@ -760,27 +762,16 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
 // ─────────────────────────────────────────────────────────────────────────
 // Sub-componente ActionCard
 // ─────────────────────────────────────────────────────────────────────────
-const TONE_STYLES: Record<string, string> = {
-  orange:  "from-orange-50  to-orange-100  border-orange-200  hover:border-orange-300  text-orange-700",
-  blue:    "from-blue-50    to-blue-100    border-blue-200    hover:border-blue-300    text-blue-700",
-  green:   "from-green-50   to-green-100   border-green-200   hover:border-green-300   text-green-700",
-  rose:    "from-rose-50    to-rose-100    border-rose-200    hover:border-rose-300    text-rose-700",
-  amber:   "from-amber-50   to-amber-100   border-amber-200   hover:border-amber-300   text-amber-700",
-  emerald: "from-emerald-50 to-emerald-100 border-emerald-200 hover:border-emerald-300 text-emerald-700",
-};
-
 function ActionCard({
   icon: Icon,
   title,
   subtitle,
-  tone,
   compact = false,
   onClick,
 }: {
   icon: typeof MessageSquare;
   title: string;
   subtitle: string;
-  tone: keyof typeof TONE_STYLES;
   compact?: boolean;
   onClick: () => void;
 }) {
@@ -788,9 +779,7 @@ function ActionCard({
     <motion.button
       type="button"
       onClick={onClick}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      className={`bg-gradient-to-br ${TONE_STYLES[tone]} border rounded-lg ${compact ? "p-2" : "p-2.5"} text-left transition-colors`}
+      className={`rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 ${compact ? "p-2" : "p-2.5"} text-left transition-colors`}
     >
       <Icon className={compact ? "h-3.5 w-3.5 mb-0.5" : "h-4 w-4 mb-1"} />
       <p className={`${compact ? "text-[11px]" : "text-xs"} font-semibold leading-tight text-slate-800`}>

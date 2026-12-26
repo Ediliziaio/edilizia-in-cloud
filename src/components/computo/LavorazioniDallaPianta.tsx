@@ -155,7 +155,7 @@ export default function LavorazioniDallaPianta({ confronto, voci, selezione, boz
                         : <span className="font-medium">{r.nome}</span>}
                       <p className="break-words text-xs text-muted-foreground">{[luoghi, r.fase].filter(Boolean).join(" · ")}</p>
                       {r.misure.length === 1 && r.misure[0].calcolo && <p className="text-xs text-muted-foreground">{r.misure[0].calcolo}</p>}
-                      {r.motivo ? <p className="text-xs text-amber-900">{r.motivo}</p>
+                      {r.motivo ? <p className="text-xs text-allerta-900">{r.motivo}</p>
                         : nuova(r) ? <p className="text-xs text-blue-800">{r.misure.some(m => m.origine === "stimata") ? t("Da aggiungere · misura stimata") : t("Da aggiungere")}{r.fonte && ` · ${r.fonte}`}</p>
                           : cambiata(r) && !inSilvio && <p className="text-xs text-blue-800">{t("Quantità variata")}</p>}
                     </div>

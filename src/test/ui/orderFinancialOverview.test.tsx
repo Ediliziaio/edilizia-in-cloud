@@ -119,6 +119,23 @@ describe("La commessa in numeri: previsto e reale", () => {
     expect(screen.queryByText(/A fine lavori/)).toBeNull();
   });
 
+  it("«Con IVA» cambia contratto e SAL, non costi e margini, e resta scelto", () => {
+    localStorage.removeItem("commessa-numeri-con-iva");
+    mount();
+    const costi = cella("Costi registrati").textContent;
+    const margine = cella("Margine previsto").textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Con IVA" }));
+    expect(screen.getByRole("button", { name: "Con IVA" })).toHaveAttribute("aria-pressed", "true");
+    expect(cella("Contratto con IVA")).toHaveTextContent("1.220,00");
+    expect(cella("Contratto con IVA")).toHaveTextContent("Imponibile 1.000,00");
+    expect(cella("Costi registrati").textContent).toBe(costi);
+    expect(cella("Margine previsto").textContent).toBe(margine);
+    expect(screen.getAllByText("Costi e margini senza IVA")).toHaveLength(2);
+    expect(localStorage.getItem("commessa-numeri-con-iva")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Senza IVA" }));
+    expect(cella("Contratto")).toHaveTextContent("IVA inclusa 1.220,00");
+  });
+
   it("di cosa sono fatti i costi sostenuti", () => {
     mount();
     expect(cella("Costi sostenuti")).toHaveTextContent("400,00");

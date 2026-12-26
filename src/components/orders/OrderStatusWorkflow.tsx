@@ -64,10 +64,10 @@ export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipeli
           <DropdownMenuTrigger
             aria-label={t("Stato commessa: {nome}. Cambia stato", { nome })}
             title={t("Cambia stato")}
-            className={cn("flex max-w-full items-start gap-2 rounded text-[color:var(--blu)] hover:bg-white dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", inFascia ? "items-center text-xs font-bold leading-4" : "-mx-1 px-1 text-sm font-extrabold xl:text-base")}
+            className={cn("flex max-w-full items-start gap-2 rounded text-[color:var(--blu)] max-md:min-h-11 max-md:!items-center hover:bg-white dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", inFascia ? "items-center text-xs font-bold leading-4" : "-mx-1 px-1 text-sm font-extrabold xl:text-base")}
           >
             {etichetta}
-            <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-500", !inFascia && "mt-1")} aria-hidden="true" />
+            <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-500", !inFascia && "md:mt-1")} aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[min(70vh,30rem)] w-72 overflow-y-auto">
             {pipelineName && <>

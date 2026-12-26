@@ -22,8 +22,8 @@ it("parte chiuso, mostra soltanto tre metriche abbinate e ordina gli scarti per 
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   apri();
   const metriche = screen.getByLabelText("Ore sulle giornate abbinate");
-  expect(within(metriche).getAllByRole("term").map(n => n.textContent)).toEqual(["Ore HR", "Ore di cantiere", "Differenza"]);
-  expect(within(metriche).getAllByRole("definition").map(n => n.textContent)).toEqual(["16 h", "14 h", "-2 h"]);
+  expect(within(metriche).getAllByText(/./, { selector: ".dato-nome > span" }).map(n => n.textContent!.trim())).toEqual(["Ore HR", "Ore di cantiere", "Differenza"]);
+  expect(within(metriche).getAllByText(/./, { selector: ".dato-cifra > span" }).map(n => n.textContent)).toEqual(["16 h", "14 h", "-2 h"]);
   const tabella = screen.getByRole("table", { name: /Differenze HR e cantiere/ });
   expect(within(tabella).getAllByRole("rowheader").map(th => th.textContent)).toEqual(["Bruno", "Anna"]);
   expect(screen.getByText("Previste sui giorni registrati")).not.toBeVisible();

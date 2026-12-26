@@ -62,8 +62,8 @@ export interface EsitoMovimentoDati {
 
 export const ETICHETTA_ESITO: Record<EsitoCodice, { label: string; className: string }> = {
   automatico: { label: "Pronto da confermare", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-  proposta: { label: "Proposta", className: "border-amber-200 bg-amber-50 text-amber-700" },
-  scelta: { label: "Da scegliere", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  proposta: { label: "Proposta", className: "border-orange-200 bg-orange-50 text-orange-700" },
+  scelta: { label: "Da scegliere", className: "border-orange-200 bg-orange-50 text-orange-700" },
   conflitto: { label: "Conflitto", className: "border-red-200 bg-red-50 text-red-700" },
   da_gestire: { label: "Da gestire", className: "text-muted-foreground" },
 };
@@ -249,7 +249,7 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
         {e && <Badge variant="outline" className={e.className}>{t(e.label)}</Badge>}
         <span className="font-medium">{NATURA[esito.natura] ? t(NATURA[esito.natura]) : esito.natura}</span>
         {(esito.motivi ?? []).length > 0 && <span className="text-xs text-muted-foreground">· {importi(esito.motivi!.join(" · "))}</span>}
-        {Number(esito.differenza) > 0 && <span className="text-xs text-amber-700">{t(esito.natura === "riba_distinta" ? "Residuo se confermi la proposta · {valore}" : "· differenza {valore}", { valore: String(money(Number(esito.differenza), "—", m.currency) ?? "") })}</span>}
+        {Number(esito.differenza) > 0 && <span className="text-xs text-orange-700">{t(esito.natura === "riba_distinta" ? "Residuo se confermi la proposta · {valore}" : "· differenza {valore}", { valore: String(money(Number(esito.differenza), "—", m.currency) ?? "") })}</span>}
       </div>
       {esito.nota && <p className="text-xs text-muted-foreground">{esito.nota}</p>}
       {conflitti.map((c, i) => {
@@ -270,7 +270,7 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
         <p key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground"><CircleHelp className="mt-0.5 h-3 w-3 shrink-0" />{importi(c)}</p>
       ))}
       {puoScrivere && !esito.scartato_at && mostraTributiF24(esito.natura, esito.esito, m) && <TributiF24 company={company} movement={m} onFatto={onCambiato} />}
-      {esito.ripartizione_da_completare && <p className="text-xs text-amber-700">{t("La ripartizione automatica di questo movimento tra più commesse non è disponibile.")}</p>}
+      {esito.ripartizione_da_completare && <p className="text-xs text-orange-700">{t("La ripartizione automatica di questo movimento tra più commesse non è disponibile.")}</p>}
       {esito.scartato_at && (
         <p className="text-xs text-muted-foreground">{t("Proposta scartata il {scartato_at}{valore}", { scartato_at: formatDateIt(esito.scartato_at), valore: String(esito.scartato_motivo ? `: ` : "") })}</p>
       )}
@@ -368,7 +368,7 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
                 <p className="truncate text-xs text-muted-foreground" title={c.motivi.join(" · ")}>{c.motivi.join(" · ")}</p>
                 {(c.conflitti ?? []).length > 0 && <p className="truncate text-xs text-red-700">{c.conflitti!.join(" · ")}</p>}
               </div>
-              <Badge variant="outline" className={c.forza === "forte" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : c.forza === "media" ? "border-amber-200 bg-amber-50 text-amber-700" : "text-muted-foreground"}
+              <Badge variant="outline" className={c.forza === "forte" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : c.forza === "media" ? "border-orange-200 bg-orange-50 text-orange-700" : "text-muted-foreground"}
                 title={t("Quanto è sicura l'alternativa")}>
                 {c.forza === "forte" ? <CheckCircle2 className="mr-1 h-3 w-3" /> : null}{c.forza}
               </Badge>

@@ -23,11 +23,15 @@ export interface Problema {
   titolo: string;
   /** Che cosa comporta, in parole semplici. */
   effetto: string;
+  /** Chi se ne accorge: tutte le aziende, una sola, nessuno. */
+  chi?: string;
   /** Il motivo registrato dal sistema, se c'è. */
   causa?: string;
   /** Che cosa fare adesso. */
   rimedio?: string;
   dal?: string | null;
+  /** Dell’inizio non c’è traccia: l’ultima volta che è partito. */
+  ultima?: string | null;
   volte?: number;
   vai?: Destinazione;
   link?: { url: string; testo: string };
@@ -59,9 +63,44 @@ export function sondaFerma(salute: Salute) {
 }
 
 const elenco = (nomi: string[]) => nomi.slice(0, 3).join(", ") + (nomi.length > 3 ? " e altri " + (nomi.length - 3) : "");
+const TUTTI = "Tutte le aziende";
+/** Chi usa le funzioni di cui sappiamo a che cosa servono. */
+const chiUsa: Record<string, string> = {
+  "elastic-email-esiti": "Chi manda campagne email",
+  "email-poll-inbox": "Chi legge la posta nell’app",
+  "whatsapp-send": "Chi scrive su WhatsApp",
+  "sdi-stato-tick": "Chi emette fatture elettroniche",
+  "company-backup": "Nessuno adesso: manca la copia di sicurezza",
+  "process-automation": "Chi usa le automazioni",
+};
+/** A chi serve un lavoro automatico, dal suo nome. Se nessuna regola lo riconosce non si indovina. */
+const LAVORI: Array<[RegExp, string]> = [
+  [/backup/, "nessuno adesso, manca la copia di sicurezza"], [/battito|canarino|sentinelle|cron-job|integrazioni-avviso|monitoraggio/, "nessuno, sono controlli interni"],
+  [/email|outreach|imap/, "chi usa la posta e le campagne"], [/whatsapp|wa-|conversazioni/, "chi scrive su WhatsApp"], [/sdi|fattur|ddt/, "chi lavora con fatture e bolle"],
+  [/bank|billing|riba|rate-|uscite|cassa|tesoreria/, "chi segue banca e scadenze"], [/automa|appuntament|promemoria|avvisi|task|digest/, "chi aspetta promemoria e automazioni"],
+];
+function chiJob(nomi: string[]) {
+  const chi = [...new Set(nomi.map((nome) => LAVORI.find(([regola]) => regola.test(nome))?.[1]).filter((v): v is string => !!v))];
+  if (!chi.length) return undefined;
+  const testo = chi.slice(0, 3).join("; ");
+  return testo.charAt(0).toUpperCase() + testo.slice(1);
+}
+/** L'ultima partenza fra i lavori indicati, anche se è più vecchia delle 24 ore del giro. */
+function ultimaDi(salute: Salute, nomi: string[]) {
+  return [...salute.job, ...salute.job_falliti].filter((riga) => nomi.includes(riga.job) && riga.ultima).map((riga) => riga.ultima!).sort().at(-1);
+}
+const conAziende = (nomi: Array<string | null>) => elenco([...new Set(nomi.filter((nome): nome is string => !!nome))]);
 const paginaAperta = (testo: string) => /dynamically imported module|Importing a module script|ChunkLoadError|preload CSS/i.test(testo);
 
 const quante = (n: number) => n === 1 ? "1 email" : n.toLocaleString("it-IT") + " email";
+/** «12 persone di 3 aziende»: le righe senza azienda sono invii della piattaforma. */
+function chiEmail(righe: LetturaEmail["falliti"]) {
+  const n = persone(righe);
+  if (!n) return undefined;
+  const aziende = new Set(righe.map((r) => r.company_id).filter(Boolean)).size;
+  return (n === 1 ? "1 persona" : n.toLocaleString("it-IT") + " persone")
+    + (aziende ? " di " + (aziende === 1 ? "un’azienda" : aziende + " aziende") : ", invii della piattaforma");
+}
 const primaVolta = (flussi: Flusso[]) => flussi.flatMap((f) => f.guasti)
   .reduce<string | undefined>((prima, riga) => !prima || Date.parse(riga.sent_at) < Date.parse(prima) ? riga.sent_at : prima, undefined);
 
@@ -80,7 +119,7 @@ function problemiEmail(email: LetturaEmail): Problema[] {
       const conta = quante(righe.length) + " a " + persone(righe) + (persone(righe) === 1 ? " persona" : " persone");
       const ultimoOk = suoi.map((f) => f.ultimoOk).filter((v): v is string => !!v).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
       const comune = {
-        id: "email-" + stato + "-" + (provider ?? "ignoto"), area: "email" as const, volte: righe.length || undefined, vai: { tab: "email" as const },
+        id: "email-" + stato + "-" + (provider ?? "ignoto"), chi: chiEmail(righe), area: "email" as const, volte: righe.length || undefined, vai: { tab: "email" as const },
         // Se è cominciato prima del periodo, «da quando» lo dice l'ultimo invio riuscito.
         dal: suoi.some((f) => f.daPrima) ? undefined : primaVolta(suoi),
       };
@@ -120,7 +159,7 @@ function problemiEmail(email: LetturaEmail): Problema[] {
   if (senzaCredito.length) {
     const aziende = new Set(senzaCredito.map((r) => r.company_id)).size;
     problemi.push({
-      id: "email-azienda-credito", gravita: "da-osservare", area: "email", volte: senzaCredito.length, vai: { tab: "email" },
+      id: "email-azienda-credito", gravita: "da-osservare", area: "email", volte: senzaCredito.length, vai: { tab: "email" }, chi: aziende === 1 ? "Un’azienda" : aziende + " aziende",
       titolo: aziende === 1 ? "Un’azienda non ha credito per le email" : aziende + " aziende non hanno credito per le email",
       effetto: "Non sono partite " + quante(senzaCredito.length) + ". Il servizio di invio non c’entra.",
       rimedio: CAUSE["azienda-credito"].rimedio,
@@ -145,13 +184,14 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
   if (sonda?.ultimo_esito === "fallito") {
     problemi.push({
       id: "sonda", gravita: "urgente", area: "app", titolo: "L’app non risponde al controllo esterno", dal: battito?.interruzioni[0]?.inizio,
-      volte: sonda.falliti_di_fila, effetto: "Gli utenti potrebbero non riuscire a entrare o vedere pagine lente.",
+      volte: sonda.falliti_di_fila, chi: TUTTI, effetto: "Gli utenti potrebbero non riuscire a entrare o vedere pagine lente.",
       rimedio: "Prova ad aprire l’app da un altro dispositivo e controlla lo stato del database.",
     });
   } else if (sondaFerma(salute)) {
     problemi.push({
       id: "sonda-ferma", gravita: "da-sistemare", area: "app", titolo: "Il controllo esterno è fermo", dal: sonda?.ultimo_controllo,
       effetto: "Se l’app smettesse di rispondere, qui non si vedrebbe e non partirebbe l’avviso.",
+      chi: "Nessuno adesso", rimedio: "Fra i lavori automatici controlla «battito-esterno-2min»: deve girare ogni due minuti.", vai: { tab: "job" },
     });
   }
 
@@ -174,6 +214,7 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
       causa: vere.length ? "Coinvolte: " + elenco(vere.map(([funzione]) => funzione.replaceAll("_", " "))) : undefined,
       rimedio: allarme.motivo === "chiave_non_valida" ? "Sostituisci la chiave nelle impostazioni."
         : allarme.motivo === "limite_chiave" ? "Alza il tetto di spesa della chiave." : "Ricarica il credito: l’allarme si chiude da solo.",
+      chi: "Chi usa render, assistente e lettura dei documenti",
       dal: allarme.aperto_il, volte: allarme.conteggio, vai: { tab: "diagnostica" },
       link: allarme.provider === "openrouter" ? {
         url: allarme.motivo.startsWith("credito") ? "https://openrouter.ai/settings/credits" : "https://openrouter.ai/settings/keys", testo: "Apri OpenRouter",
@@ -188,13 +229,14 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
     problemi.push({
       id: "job-tutti-fermi", gravita: "urgente", area: "lavori", titolo: "I lavori automatici sono tutti fermi",
       effetto: "Nelle ultime 24 ore non è partito niente: email, promemoria, sincronizzazioni e backup.",
-      rimedio: "Controlla che pg_cron sia attivo nel database.", vai: { tab: "job", filtro: "fermi" },
+      chi: TUTTI, rimedio: "Controlla che pg_cron sia attivo nel database.", vai: { tab: "job", filtro: "fermi" },
     });
   } else if (job.fermi.length > 0) {
     problemi.push({
       id: "job-fermi", gravita: "da-sistemare", area: "lavori", volte: undefined,
       titolo: job.fermi.length === 1 ? "Un lavoro automatico non è partito" : job.fermi.length + " lavori automatici non sono partiti",
       effetto: elenco(job.fermi) + ". Dovevano partire e non risulta. Se sono stati appena aggiunti, è normale fino alla prima partenza.",
+      ultima: ultimaDi(salute, job.fermi), chi: chiJob(job.fermi), rimedio: "Aprili e guarda quando dovevano partire: se l’orario è passato, vanno rilanciati.",
       vai: { tab: "job", filtro: "fermi" },
     });
   }
@@ -202,7 +244,8 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
     problemi.push({
       id: "job-guasti", gravita: "da-sistemare", area: "lavori",
       titolo: job.guasti.length === 1 ? "Un lavoro automatico fallisce" : job.guasti.length + " lavori automatici falliscono",
-      effetto: elenco(job.guasti) + ".", vai: { tab: "job", filtro: "guasti" },
+      effetto: elenco(job.guasti) + ".", ultima: ultimaDi(salute, job.guasti), chi: chiJob(job.guasti),
+      rimedio: "Apri l’elenco: accanto a ogni lavoro c’è l’errore dell’ultima volta.", vai: { tab: "job", filtro: "guasti" },
     });
   }
 
@@ -222,6 +265,8 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
       titolo: (nomeFunzione(funzione.funzione) ?? funzione.funzione) + ": non funziona",
       effetto: (effetti[funzione.funzione] ?? "Questa funzione non porta a termine il lavoro.")
         + (funzione.errori === funzione.chiamate ? " Falliscono tutte le chiamate." : " Fallisce " + Math.round(funzione.errori / funzione.chiamate * 100) + "% delle chiamate."),
+      chi: conAziende(righe.map((riga) => riga.azienda_nome)) || (funzione.funzione === SONDA_AI ? TUTTI + " che usano l’AI" : chiUsa[funzione.funzione]),
+      rimedio: "Guarda gli errori e, se continuano, copia i dettagli per l’assistenza tecnica.",
       causa: principale ? messaggioLeggibile(principale.messaggio, principale.codice) : undefined,
       dal: righe.length ? righe.reduce((prima, riga) => riga.primo_evento < prima ? riga.primo_evento : prima, righe[0].primo_evento) : undefined,
       volte: funzione.errori, vai: { tab: "segnalazioni", cerca: funzione.funzione },
@@ -250,6 +295,8 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
       id: "cron-http-" + codice, gravita: adesso - ultimo < 3_600_000 ? "da-sistemare" : "da-osservare", area: "lavori",
       titolo: codice === 503 || codice === 504 ? "Collegamenti caduti durante i lavori automatici" : "Lavori automatici con risposta d’errore" + (codice ? " " + codice : ""),
       effetto: "Alcune chiamate non sono andate a buon fine. Ultima volta: " + dataSalute(new Date(ultimo).toISOString(), "d MMM · HH:mm") + ".",
+      chi: conAziende(righe.map((riga) => riga.azienda_nome)) || undefined,
+      rimedio: adesso - ultimo < 3_600_000 ? "Sta ancora succedendo: guarda gli errori e copia i dettagli per l’assistenza tecnica." : "Non succede da più di un’ora: controlla solo se si ripete.",
       causa: messaggioLeggibile(principale.messaggio, principale.codice), volte,
       dal: righe.reduce((prima, riga) => riga.primo_evento < prima ? riga.primo_evento : prima, righe[0].primo_evento),
       vai: { tab: "segnalazioni", cerca: codice ? "HTTP " + codice : "cron" },
@@ -262,6 +309,7 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
     problemi.push({
       id: "schermata-" + riga.id, gravita: "da-sistemare", area: "schermate", titolo: "Una schermata si è bloccata a un utente",
       effetto: "Pagina: " + (riga.componente ?? "non registrata") + ".", causa: riga.messaggio ?? undefined, dal: riga.primo_evento,
+      chi: riga.azienda_nome ?? "Chi apre quella pagina", rimedio: "Copia i dettagli e mandali all’assistenza tecnica: il codice dell’errore basta a trovarlo.",
       volte: riga.numero_eventi, vai: { tab: "segnalazioni", cerca: riga.componente ?? "" },
     });
   }
@@ -276,7 +324,7 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
   if (riepilogo.segreti_cron_in_chiaro > 0) {
     problemi.push({
       id: "segreti", gravita: "da-sistemare", area: "sicurezza", titolo: "Password scritte in chiaro nei lavori automatici",
-      effetto: "Chi legge il database le può vedere.", rimedio: "Spostale nel Vault.", volte: riepilogo.segreti_cron_in_chiaro,
+      chi: "Nessuno adesso: è un rischio di sicurezza", effetto: "Chi legge il database le può vedere.", rimedio: "Spostale nel Vault.", volte: riepilogo.segreti_cron_in_chiaro,
     });
   }
   return problemi.sort((a, b) => ordine[a.gravita] - ordine[b.gravita]);
@@ -284,6 +332,32 @@ export function trovaProblemi({ salute, segnalazioni = [], allarmi = [], scherma
 
 /** Testo da incollare in una richiesta di assistenza. */
 export function testoProblema(p: Problema) {
-  return [p.titolo, p.effetto, p.causa && "Motivo: " + p.causa.replace(/^Causa: /, ""), p.dal && "Dal: " + dataSalute(p.dal), p.volte && "Volte: " + p.volte, "Codice: " + p.id]
+  return [p.titolo, p.effetto, p.chi && "Chi ne risente: " + p.chi, p.causa && "Motivo: " + p.causa.replace(/^Causa: /, ""), p.dal && "Dal: " + dataSalute(p.dal), p.ultima && "Ultima partenza: " + dataSalute(p.ultima), p.volte && "Volte: " + p.volte, "Codice: " + p.id]
     .filter(Boolean).join("\n");
+}
+
+const quanti = (n: number, uno: string, tanti: string) => n + " " + (n === 1 ? uno : tanti);
+
+export interface Giudizio { stato: "bene" | "urgente" | "da-sistemare" | "incompleto" | "in-corso"; titolo: string; osservare: number }
+
+/** Come sta la piattaforma in una riga. Con una lettura mancata non si dice mai «tutto bene». */
+export function giudica(problemi: Problema[], { nonLette, inAttesa }: { nonLette: number; inAttesa: boolean }): Giudizio {
+  const conta = (gravita: Gravita) => problemi.filter((p) => p.gravita === gravita).length;
+  const urgenti = conta("urgente"), sistemare = conta("da-sistemare"), osservare = conta("da-osservare");
+  if (urgenti + sistemare > 0) {
+    return {
+      stato: urgenti ? "urgente" : "da-sistemare", osservare,
+      titolo: [urgenti && quanti(urgenti, "problema urgente", "problemi urgenti"), sistemare && sistemare + " da sistemare"].filter(Boolean).join(", "),
+    };
+  }
+  if (inAttesa) return { stato: "in-corso", osservare, titolo: "Controllo in corso…" };
+  if (nonLette) return { stato: "incompleto", osservare, titolo: "Controllo incompleto" };
+  return { stato: "bene", osservare, titolo: "Nessun problema da sistemare" };
+}
+
+/** L'indirizzo della scheda della salute dove si vede il problema. */
+export function indirizzoSalute(dove?: Destinazione) {
+  const q = new URLSearchParams();
+  for (const [nome, valore] of Object.entries(dove ?? {})) if (valore) q.set(nome, valore);
+  return "/admin/salute" + (q.size ? "?" + q : "");
 }

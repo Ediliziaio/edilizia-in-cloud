@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { InterruttoreConferma } from "@/components/admin/InterruttoreConferma";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
@@ -255,8 +256,17 @@ export default function Announcements() {
     </Stato>
   );
   const interruttore = (a: Announcement) => puoScrivere && !scaduto(a) && (
-    <Switch checked={a.is_active} aria-label={`In onda ${a.title}`} disabled={updateMutation.isPending}
-      onCheckedChange={(is_active) => updateMutation.mutate({ id: a.id, is_active })} />
+    <InterruttoreConferma acceso={a.is_active} nome={`In onda ${a.title}`} disabled={updateMutation.isPending}
+      onConferma={(is_active) => updateMutation.mutate({ id: a.id, is_active })}
+      testo={(acceso) => {
+        const quante = destinatari(a.target_status);
+        return {
+          titolo: acceso ? `Mettere in onda «${a.title}»?` : `Spegnere «${a.title}»?`,
+          chi: `${(targetLabels[a.target_status] || a.target_status).toLocaleLowerCase("it-IT")}${quante == null ? "" : `, ${quanteAziende(quante)}`}.`,
+          effetto: acceso ? "l’annuncio compare subito in alto nel loro gestionale." : "l’annuncio sparisce dal loro gestionale. Resta qui e si può riaccendere.",
+          conferma: acceso ? "Metti in onda" : "Spegni",
+        };
+      }} />
   );
   const azioni = (a: Announcement) => puoScrivere && (
     <div className="flex items-center justify-end gap-1">

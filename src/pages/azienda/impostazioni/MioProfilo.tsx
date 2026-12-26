@@ -46,6 +46,7 @@ import { TwoFactorSetup } from "@/components/auth/TwoFactorSetup";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { CompanySecuritySettings } from "@/components/settings/CompanySecuritySettings";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { AvvisiPerEvento } from "@/components/notifications/AvvisiPerEvento";
 import { useUserCalendarPrefs } from "@/hooks/useUserCalendarPrefs";
 import { useCalendariDiCasella } from "@/hooks/useCalendariEsterni";
@@ -92,6 +93,8 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
   const inUfficio = pathname.startsWith("/azienda");
   const nelCampo = pathname.startsWith("/campo");
   const schedaNotifiche = !inUfficio;
+  // Nell'ufficio, da tablet e computer: schede, stato e «Salva» nella barra di tutte le Impostazioni, la foto in un riquadro.
+  const conBarra = inUfficio && !isMobile;
   const notificheAltrove = inUfficio && tabParam === "notifiche";
   const navigate = useNavigate();
   useEffect(() => {
@@ -471,7 +474,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
 
   if (isLoading) {
     return (
-      <div className="max-w-[1600px] space-y-5">
+      <div className="space-y-5">
         <div className="flex items-center gap-4">
           <Skeleton className="h-16 w-16 shrink-0 rounded-full" />
           <div className="space-y-2">
@@ -487,65 +490,82 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
     );
   }
 
+  const chiSei = (
+    <div className={conBarra ? "flex items-center gap-4" : "flex items-center gap-4 mb-6 sm:gap-5 max-sm:mb-3 max-sm:gap-3"}>
+      <div className="relative group">
+        <Avatar className="h-20 w-20 ring-4 ring-primary/10 max-sm:h-14 max-sm:w-14 max-sm:ring-2">
+          <AvatarImage src={avatarUrl ?? undefined} />
+          <AvatarFallback className="text-2xl bg-primary/10 text-primary font-bold">
+            {initials || <User className="h-8 w-8" />}
+          </AvatarFallback>
+        </Avatar>
+        {/* Il cerchietto resta piccolo; l'area di tocco la allarga il ::after fino a 44 px. */}
+        <button
+          type="button"
+          aria-label={t("Cambia foto")}
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isUploading}
+          className="tap-compact absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary text-white flex items-center justify-center shadow-lg hover:bg-primary/90 transition-colors after:absolute after:-inset-2 after:content-[''] max-sm:h-6 max-sm:w-6 max-sm:after:-inset-2.5"
+        >
+          {isUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+        </button>
+        {isUploading && (
+          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-background/80">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        )}
+      </div>
+      <div className="min-w-0">
+        <h2 className="break-words text-lg font-semibold max-sm:text-base max-sm:leading-tight">{profile?.first_name} {profile?.last_name}</h2>
+        <p className="break-all text-sm text-muted-foreground max-sm:text-xs">{user?.email}</p>
+        <div className="flex items-center gap-2 mt-1">
+          <Badge variant="secondary" className="text-[10px] h-5">
+            {ROLE_LABELS[role ?? ""] ? t(ROLE_LABELS[role ?? ""]) : role}
+          </Badge>
+          {profile?.avatar_url && (
+            <button
+              type="button"
+              onClick={() => { if (window.confirm(t("Togliere la foto dal profilo?"))) void removeAvatar(); }}
+              disabled={isRemovingAvatar}
+              className="tap-compact relative text-xs text-muted-foreground underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isRemovingAvatar ? t("Rimozione…") : t("Rimuovi foto")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="max-w-[1600px]">
+    <div>
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
 
       {/* ── Header con avatar ── */}
-      {(!schedeInTestata || activeTab === "profilo") && <div className="flex items-center gap-4 mb-6 sm:gap-5 max-sm:mb-3 max-sm:gap-3">
-        <div className="relative group">
-          <Avatar className="h-20 w-20 ring-4 ring-primary/10 max-sm:h-14 max-sm:w-14 max-sm:ring-2">
-            <AvatarImage src={avatarUrl ?? undefined} />
-            <AvatarFallback className="text-2xl bg-primary/10 text-primary font-bold">
-              {initials || <User className="h-8 w-8" />}
-            </AvatarFallback>
-          </Avatar>
-          {/* Il cerchietto resta piccolo; l'area di tocco la allarga il ::after fino a 44 px. */}
-          <button
-            type="button"
-            aria-label={t("Cambia foto")}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading}
-            className="tap-compact absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary text-white flex items-center justify-center shadow-lg hover:bg-primary/90 transition-colors after:absolute after:-inset-2 after:content-[''] max-sm:h-6 max-sm:w-6 max-sm:after:-inset-2.5"
-          >
-            {isUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-          </button>
-          {isUploading && (
-            <div className="absolute inset-0 flex items-center justify-center rounded-full bg-background/80">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            </div>
-          )}
-        </div>
-        <div className="min-w-0">
-          <h2 className="break-words text-lg font-semibold max-sm:text-base max-sm:leading-tight">{profile?.first_name} {profile?.last_name}</h2>
-          <p className="break-all text-sm text-muted-foreground max-sm:text-xs">{user?.email}</p>
-          <div className="flex items-center gap-2 mt-1">
-            <Badge variant="secondary" className="text-[10px] h-5">
-              {ROLE_LABELS[role ?? ""] ? t(ROLE_LABELS[role ?? ""]) : role}
-            </Badge>
-            {profile?.avatar_url && (
-              <button
-                type="button"
-                onClick={() => { if (window.confirm(t("Togliere la foto dal profilo?"))) void removeAvatar(); }}
-                disabled={isRemovingAvatar}
-                className="tap-compact relative text-xs text-muted-foreground underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isRemovingAvatar ? t("Rimozione…") : t("Rimuovi foto")}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>}
+      {!conBarra && (!schedeInTestata || activeTab === "profilo") && chiSei}
 
       {/* ── Tabs ── */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className={conBarra ? "w-full space-y-3" : "w-full"}>
+        {conBarra && (
+          <BarraImpostazioni schede={{
+            label: t("Il mio profilo"),
+            voci: [
+              { id: "profilo", label: t("Profilo") }, { id: "sicurezza", label: t("Sicurezza") }, { id: "calendari", label: t("Calendari") },
+              { id: "email", label: t("Email") }, { id: "lingua", label: t("Lingua") },
+            ],
+            scelta: activeTab,
+            onCambia: handleTabChange,
+          }}>
+            {activeTab === "profilo" && <SalvaImpostazioni form="dati-personali" modificato={profileDirty} inCorso={updateProfile.isPending} onAnnulla={() => setDraft(null)} />}
+          </BarraImpostazioni>
+        )}
         {/* v8.6.75 — Mobile-friendly scrolling tabs con fade gradient a destra
             che indica "scroll possibile". Padding ridotto px-2 sm:px-3 +
             gap-0.5 sm:gap-1 per far stare più tab a vista su 375px. */}
         {/* Mobile: le schede visibili riempiono la riga. Calendari ed Email si collegano dal computer (sotto i
             768 px sono nascoste, come il contenuto); Notifiche c'è solo fuori dall'ufficio (campo e team della
             piattaforma), dove non esiste la pagina Notifiche. */}
-        {!schedeInTestata && <div className="relative mb-6 max-sm:mb-3">
+        {!schedeInTestata && !conBarra && <div className="relative mb-6 max-sm:mb-3">
           <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:mx-0 max-sm:px-0">
             <TabsList className={`inline-flex h-auto min-w-max w-max justify-start gap-0.5 sm:gap-1 bg-muted/50 text-foreground/75 p-1 max-sm:grid max-sm:w-full max-sm:min-w-0 ${nelCampo || schedaNotifiche ? "max-sm:grid-cols-4" : "max-sm:grid-cols-3"}`}>
               <TabsTrigger value="profilo" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
@@ -577,8 +597,9 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
         {/* ════════════ TAB PROFILO ════════════ */}
         {/* Gli assistenti AI (Claude, ChatGPT) si collegano solo da Integrazioni: qui non ci sono (22/12/2026). */}
         <TabsContent value="profilo" className="mt-0">
-          <div className="grid items-start gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
+          <div className={conBarra ? "grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]" : "grid items-start gap-5 lg:grid-cols-3"}>
+          {conBarra && <Card className="flex items-center p-5">{chiSei}</Card>}
+          <Card className={conBarra ? "md:max-xl:order-last md:max-xl:col-span-2" : "lg:col-span-2"}>
             <CardHeader className="pb-3 max-sm:p-4 max-sm:pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <User className="h-4 w-4" /> {t("Dati personali")}
@@ -587,10 +608,11 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
             </CardHeader>
             <CardContent className="max-sm:p-4 max-sm:pt-0">
               <form
-                className="space-y-4 max-sm:space-y-3"
+                id="dati-personali"
+                className={conBarra ? "grid gap-4 lg:grid-cols-3" : "space-y-4 max-sm:space-y-3"}
                 onSubmit={(e) => { e.preventDefault(); if (profileDirty && !updateProfile.isPending) updateProfile.mutate(); }}
               >
-              <div className="grid grid-cols-2 gap-4 max-sm:gap-3">
+              <div className={conBarra ? "contents" : "grid grid-cols-2 gap-4 max-sm:gap-3"}>
                 <div className="space-y-1.5">
                   <Label htmlFor="fn">{t("Nome")}</Label>
                   <Input id="fn" autoComplete="given-name" value={firstName} onChange={(e) => editProfile("first_name", e.target.value)} />
@@ -605,9 +627,9 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
                 <Input id="phone" type="tel" autoComplete="tel" value={phone} onChange={(e) => editProfile("phone", e.target.value)} placeholder="+39 333 1234567" />
               </div>
               {/* I pulsanti compaiono quando c'è qualcosa da salvare: prima «Salva modifiche» stava lì, spento, per sempre. */}
-              {(profileDirty || updateProfile.isPending) && (
+              {!conBarra && (profileDirty || updateProfile.isPending) && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                  <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("Modifiche non salvate")}</p>
+                  <p role="status" className="text-sm text-orange-800 dark:text-orange-300">{t("Modifiche non salvate")}</p>
                   <div className="flex gap-2">
                     <Button type="button" variant="ghost" onClick={() => setDraft(null)} disabled={updateProfile.isPending}>{t("Annulla")}</Button>
                     <Button type="submit" disabled={updateProfile.isPending}>
@@ -672,7 +694,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
         {/* ════════════ TAB SICUREZZA ════════════ */}
         {/* v8.6.37 — Grid 2 colonne su lg+: cambio password + privacy GDPR */}
         <TabsContent value="sicurezza" className="mt-0">
-          <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className={conBarra ? "grid items-start gap-3 lg:grid-cols-2" : "grid items-start gap-5 lg:grid-cols-2"}>
           <Card>
             <CardHeader className="pb-3 max-sm:p-4 max-sm:pb-2">
               <CardTitle className="text-base flex items-center gap-2">
@@ -712,7 +734,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
                       <p className="text-xs text-muted-foreground">
                         {t("Sicurezza:")} <span className="font-medium">{t(labels[Math.max(0, pwStrength - 1)] ?? "Troppo debole")}</span>
                         {pwStrength < 3 && newPw.length >= 8 && (
-                          <span className="ml-2 text-amber-800 dark:text-amber-300">· {t("aggiungi maiuscole, numeri o simboli")}</span>
+                          <span className="ml-2 text-orange-800 dark:text-orange-300">· {t("aggiungi maiuscole, numeri o simboli")}</span>
                         )}
                       </p>
                     </div>
@@ -777,11 +799,12 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
         {/* ════════════ TAB CALENDARI ════════════ */}
         {/* Tre schede uguali (SchedaCollegamento). Outlook e Apple sono gli stessi componenti di
             Impostazioni → Calendari → Collegamenti. */}
-        <TabsContent value="calendari" className="mt-0 space-y-4">
+        <TabsContent value="calendari" className="mt-0 space-y-3">
           <p className="text-sm text-muted-foreground">
             {t("Collega il calendario che usi già: gli appuntamenti si aggiornano da soli e nessuno ti prenota quando sei occupato.")}
           </p>
 
+          <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
           <SchedaCollegamento
             icona={<CalendarBrand provider="google" />}
             titolo="Google Calendar"
@@ -804,7 +827,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
                         <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} /> {t("Aggiorna ora")}
                       </Button>
                     ) : (
-                      <Button onClick={connectGoogle} disabled={connectingGoogle}>
+                      <Button variant="outline" onClick={connectGoogle} disabled={connectingGoogle}>
                         {connectingGoogle && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("Ricollega")}
                       </Button>
                     )}
@@ -812,7 +835,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
                   </>
                 )
                 : (
-                  <Button onClick={connectGoogle} disabled={connectingGoogle}>
+                  <Button variant="outline" onClick={connectGoogle} disabled={connectingGoogle}>
                     {connectingGoogle && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("Collega")}
                   </Button>
                 )}
@@ -865,6 +888,7 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
 
           <OutlookCalendarConnectionTab />
           <AppleCalendarConnectionTab />
+          </div>
 
           <AlertDialog open={scollegaGoogle} onOpenChange={setScollegaGoogle}>
             <AlertDialogContent>

@@ -75,7 +75,7 @@ export function RenderDetailViewer({
       aria-label={t("Visualizzatore del render")}
       className="overflow-hidden rounded-xl border bg-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b p-2 sm:p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b p-2 max-md:[&_button]:h-11 sm:p-3">
         <div
           role="group"
           aria-label={t("Modalità di confronto")}
@@ -101,6 +101,7 @@ export function RenderDetailViewer({
             {t("Confronto")}
           </Button>
           <Button
+            className="max-md:hidden"
             variant={currentMode === "split" ? "secondary" : "ghost"}
             size="sm"
             disabled={!beforeUrl}

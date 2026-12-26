@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
-import { Save, RotateCcw, Wallet, TrendingUp, Truck, Hash, FileText, ArrowUpRight, Check, type LucideIcon } from "lucide-react";
+import { Wallet, TrendingUp, Truck, Hash, FileText, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,16 +14,15 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import {
   AmbitoImpostazione,
-  IndiceSezioni,
   RigaImpostazione,
   RigaInterruttore,
   SezioneImpostazione,
   type VoceIndice,
 } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { EsempioMargini, SchemaPdfPreventivo } from "@/components/impostazioni/AnteprimeRegolePreventivo";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { useImpostaPrezzoFinaleAMano, usePrezzoFinaleAMano } from "@/hooks/usePrezzoFinaleAMano";
-import { useSettingsFloatingBar } from "@/hooks/useSettingsFloatingBar";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { campiMarginiModificati, percentualeImpostazione } from "@/lib/impostazioni/salvataggioMargini";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -157,7 +156,6 @@ function PrezzoEMarginiForm({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const { contenitore: contenitoreBarra, barra: elementoBarra, stile: stileBarra, altezza: altezzaBarra } = useSettingsFloatingBar();
   const [filtroCategorie, setFiltroCategorie] = useState("");
   const { data: imp, isError, isLoading, refetch } = useQuery({
     queryKey: ["preventivo-impostazioni", companyId],
@@ -305,14 +303,22 @@ function PrezzoEMarginiForm({
   };
 
   return (
-    <div className="w-full min-w-0 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xl font-semibold tracking-tight">{t("Le regole del tuo preventivo")}</p>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("Definisci il prezzo, controlla la redditività e scegli cosa presentare al cliente.")}</p>
-        </div>
-        <span className="hidden items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground sm:flex"><Check className="h-3.5 w-3.5" aria-hidden="true" />{t("Le soglie non riscrivono i preventivi salvati")}</span>
-      </div>
+    <div className="w-full min-w-0 space-y-3">
+      <BarraImpostazioni sezioni={{ voci: SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) })), onVai: vai }}>
+        <SalvaImpostazioni
+          modificato={dirty}
+          inCorso={saveMutation.isPending}
+          descrizione={isLoading ? t("Caricamento…") : undefined}
+          onSalva={handleManualSave}
+          onAnnulla={!isLoading && !isError && puoModificareListino ? () => ripristinaValori(imp) : undefined}
+          annulla={t("Annulla modifiche")}
+          disabled={!puoModificareListino || isLoading || isError || saveMutation.isPending || !dirty}
+        />
+      </BarraImpostazioni>
+      <p className="text-xs text-muted-foreground">
+        {t("Definisci il prezzo, controlla la redditività e scegli cosa presentare al cliente.")}
+        <span className="max-sm:hidden"> {t("Le soglie non riscrivono i preventivi salvati")}.</span>
+      </p>
       {isError && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center gap-3">{t("Non riesco a leggere le impostazioni. Nessuna modifica verrà salvata.")}<Button size="sm" variant="outline" onClick={() => refetch()}>{t("Riprova")}</Button></AlertDescription>
@@ -325,24 +331,8 @@ function PrezzoEMarginiForm({
           </AlertDescription>
         </Alert>
       )}
-      <div ref={contenitoreBarra} className="sticky top-2 z-20" style={{ height: altezzaBarra }}>
-      <div ref={elementoBarra} style={stileBarra} className="z-20 rounded-xl border bg-background/95 p-2.5 shadow-sm backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <IndiceSezioni voci={SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) }))} onVai={vai} />
-          <div className="ml-auto flex items-center gap-2">
-            <Button type="button" size="sm" variant="ghost" aria-label={t("Annulla modifiche")} onClick={() => ripristinaValori(imp)} disabled={!dirty || saveMutation.isPending || isLoading || isError || !puoModificareListino}>
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /><span className="hidden sm:inline">{t("Annulla modifiche")}</span><span className="sm:hidden" aria-hidden="true">{t("Annulla")}</span>
-            </Button>
-            <Button type="button" size="sm" onClick={handleManualSave} disabled={!puoModificareListino || isLoading || isError || saveMutation.isPending || !dirty}>
-              <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />{saveMutation.isPending ? t("Salvataggio…") : t("Salva modifiche")}
-            </Button>
-          </div>
-        </div>
-        <p role="status" className={cn("mt-2 border-t px-1 pt-2 text-xs", !dirty && !isLoading && !saveMutation.isPending && "max-sm:sr-only", dirty ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{isLoading ? t("Caricamento…") : saveMutation.isPending ? t("Salvataggio…") : dirty ? t("Modifiche non salvate: salva per applicare le regole.") : t("Nessuna modifica da salvare")}</p>
-      </div>
-      </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <fieldset disabled={!puoModificareListino || isLoading || isError || saveMutation.isPending} className="m-0 min-w-0 space-y-6 border-0 p-0">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <fieldset disabled={!puoModificareListino || isLoading || isError || saveMutation.isPending} className="m-0 min-w-0 space-y-3 border-0 p-0">
       {/* Prezzo: quello che si cerca di più sta per primo */}
       <SezioneRegola
         id="prezzo"
@@ -408,7 +398,7 @@ function PrezzoEMarginiForm({
 
         <div className="flex flex-wrap gap-x-4 gap-y-2 px-5 py-3 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-red-500" aria-hidden="true" />{t("Sotto il minimo")}</span>
-          <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />{t("Tra minimo e obiettivo")}</span>
+          <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" aria-hidden="true" />{t("Tra minimo e obiettivo")}</span>
           <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />{t("Obiettivo raggiunto")}</span>
         </div>
         {(margineMin.trim() ? Number(margineMin.replace(",", ".")) : 15) > (margineTarget.trim() ? Number(margineTarget.replace(",", ".")) : 25) && <p role="alert" className="px-5 py-3 text-xs text-destructive">{t("Il margine minimo non può superare il margine obiettivo.")}</p>}
@@ -496,7 +486,7 @@ function PrezzoEMarginiForm({
           <p className="mt-2">{t("Ogni sezione indica il proprio ambito. Posa, numerazione e opzioni PDF sono del preventivo generico; i moduli specializzati hanno i loro modelli.")}</p>
         </div>
       </aside>
-      <fieldset disabled={!puoModificareListino || isLoading || isError || saveMutation.isPending} className="m-0 grid min-w-0 items-start gap-6 border-0 p-0 xl:col-span-2 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <fieldset disabled={!puoModificareListino || isLoading || isError || saveMutation.isPending} className="m-0 grid min-w-0 items-start gap-3 border-0 p-0 xl:col-span-2 xl:grid-cols-[minmax(0,1fr)_360px]">
       {/* Posa, trasporto, smaltimento */}
       <SezioneRegola
         id="posa-e-trasporto"

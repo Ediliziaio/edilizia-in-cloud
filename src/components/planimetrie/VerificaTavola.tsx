@@ -288,14 +288,14 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
             superficieDaLocalizzare: superficieSelezionata ? {punto: superficieSelezionata.punto, etichetta: `${fmtSuperficie.format(superficieSelezionata.tavola)} m²`} : undefined}}/>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-2.5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 bg-amber-700" aria-hidden="true"/>{tr("Aperture con misure stimate")}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 bg-orange-700" aria-hidden="true"/>{tr("Aperture con misure stimate")}</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 bg-teal-700" aria-hidden="true"/>{tr("Aperture con misure documentate")}</span>
         {tavola && <a href={tavola} target="_blank" rel="noreferrer" className="ml-auto font-medium text-primary hover:underline">{tr("Apri la tavola originale")}</a>}
       </div>
       {(superfici.length > 0 || superficiSenzaContorno.length > 0) && <section aria-labelledby="superfici-tavola" className="space-y-2 border-t p-4 sm:px-5">
         <h3 id="superfici-tavola" className="text-sm font-semibold">{tr("Riscontro delle superfici")}</h3>
         <p className="text-xs text-muted-foreground">{tr("Confronta i m² scritti sulla tavola con il contorno del modello. Seleziona una riga per localizzarla sul disegno.")}</p>
-        {scalaModelloDaVerificare(livello) && <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{tr("Scala del modello da verificare.")}</p>}
+        {scalaModelloDaVerificare(livello) && <p className="text-xs font-medium text-orange-800 dark:text-orange-300">{tr("Scala del modello da verificare.")}</p>}
         <div className="overflow-x-auto rounded-lg border">
           <table aria-label={tr("Superfici della tavola e del modello")} className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground"><tr>
@@ -352,7 +352,7 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
       {modifica && <form className="space-y-3 border-b bg-muted/20 p-4" onSubmit={e=>{e.preventDefault();applica();}}>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{modifica.tipo==="apertura" ? aperture.find(({a})=>a.id===modifica.oggetto.id)?.nome ?? NOMI_APERTURE[modifica.oggetto.tipo] : tr("Quota selezionata")}</h3>
-          {modifica.tipo==="apertura" && aperturaDaVerificare(modifica.oggetto) && <span className="text-xs text-amber-800 dark:text-amber-200">{tr("Misure stimate")}</span>}
+          {modifica.tipo==="apertura" && aperturaDaVerificare(modifica.oggetto) && <span className="text-xs text-orange-800 dark:text-orange-200">{tr("Misure stimate")}</span>}
         </div>
         <fieldset disabled={!puoScrivere || pendente} className="space-y-3">
           {modifica.tipo==="apertura" ? <>
@@ -420,7 +420,7 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
           </li>)}
         </ul>
         {sezione==="apertura" && stimate>0 && <p className="mt-2 px-1 text-xs text-muted-foreground">{tr("{stimate} aperture con misure da verificare", { stimate: String(stimate ?? "") })}</p>}
-        {prossima && sezione==="apertura" && <div className="mt-2 space-y-1 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">
+        {prossima && sezione==="apertura" && <div className="mt-2 space-y-1 rounded-lg bg-orange-50 p-3 text-xs text-orange-950">
           <p>{tr("Confronta le misure con il rilievo prima di confermarle.")}</p>
           <Button size="sm" type="button" className="h-auto max-w-full whitespace-normal" variant="outline"
             disabled={pendente || !!gesto || !!modifica}

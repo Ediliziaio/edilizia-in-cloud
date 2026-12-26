@@ -6,6 +6,7 @@ const m=vi.hoisted(()=>({rpc:vi.fn(),settings:vi.fn(),economics:vi.fn()}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=> 'company-a'}));
 vi.mock('@/hooks/controlloGestione/cgRpc',()=>({cgRpc:m.rpc}));
 vi.mock('@/lib/economiaCommesse',()=>({leggiEconomiaCommesse:m.economics}));
+vi.mock('@/lib/orders/rateEOre',()=>({oreCommesse:async():Promise<Map<string,number>>=>new Map()}));
 vi.mock('@/hooks/useSupplierPayments',()=>({allPaymentRows:async():Promise<never[]>=>[]}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>{
  const builder:Record<string,unknown>={};for(const method of ['select','eq','abortSignal'])builder[method]=()=>builder;

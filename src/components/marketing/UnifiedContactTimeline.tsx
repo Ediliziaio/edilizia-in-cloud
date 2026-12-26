@@ -18,6 +18,7 @@ import {
 import { getMarketingAppointmentStatusMeta } from "@/lib/marketingAppointmentStatus";
 import { autoreNota, dataOraNota } from "@/lib/marketing/autoreNota";
 import { useConversazioneDettagli } from "@/hooks/useConversazioni";
+import { messaggiWhatsAppContatto } from "@/lib/whatsapp/messaggiContatto";
 import {
   chiaveDettaglio, percorsoMessaggio, rigaPercorsoWhatsApp,
 } from "@/lib/conversazioni/presentazione";
@@ -178,25 +179,10 @@ export function UnifiedContactTimeline({
   const phoneDigits = digits(contactPhone);
   const { data: waMessaggi = [], isError: errWa } = useQuery({
     queryKey: ["unified_wa", companyId, contactId, phoneDigits],
-    queryFn: async () => {
-      const last9 = phoneDigits.slice(-9);
-      const filtri = [`contact_id.eq.${contactId}`];
-      if (last9.length >= 8) {
-        filtri.push(
-          `and(contact_id.is.null,direction.eq.inbound,from_phone.ilike.%${last9}%)`,
-          `and(contact_id.is.null,direction.eq.outbound,to_phone.ilike.%${last9}%)`,
-        );
-      }
-      const { data, error } = await supabase
-        .from("whatsapp_messages")
-        .select("id, content_text, direction, created_at, message_type, media_url, media_storage_path, contact_id, metadata, delivery_status, delivery_error")
-        .eq("company_id", companyId)
-        .or(filtri.join(","))
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => messaggiWhatsAppContatto({
+      companyId, contattoId: contactId, telefono: contactPhone, limite: 200,
+      colonne: ["id", "content_text", "direction", "created_at", "message_type", "media_url", "media_storage_path", "contact_id", "metadata", "delivery_status", "delivery_error"],
+    }),
     enabled: !!companyId && !!contactId,
     refetchInterval: 30000,
     refetchIntervalInBackground: false,

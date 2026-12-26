@@ -333,7 +333,7 @@ describe("le funzioni chiamano la regola prima di toccare lo storage", () => {
     const posizioni = cerca.map((c) => testo.indexOf(c)).filter((i) => i >= 0);
     return posizioni.length ? Math.min(...posizioni) : -1;
   };
-  const LETTURE = [".download(", "hashStorageFile(", "buildParserInvocation(", ".createSignedUrl(", "downloadPdfBase64("];
+  const LETTURE = [".download(", "hashStorageFile(", "buildParserInvocation(", ".createSignedUrl(", "downloadPdfBase64(", "downloadPdf(", "scarica("];
 
   const CON_ELENCO: Array<[string, string]> = [
     ["ai-importa-condizioni", "BUCKET_IMPORT_CONDIZIONI"],

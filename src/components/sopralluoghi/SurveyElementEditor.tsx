@@ -26,6 +26,8 @@ import {
   Camera,
   ClipboardCheck,
   ChevronDown,
+  ShieldCheck,
+  WifiOff,
 } from "lucide-react";
 import { saveSurveyElement } from "@/lib/surveys/saveElement";
 import type { SurveyElementDraft } from "@/lib/surveys/workspace";
@@ -45,6 +47,8 @@ import {
 } from "@/lib/surveys/elementDraft";
 import { useSurveyElementDraft } from "@/hooks/useSurveyElementDraft";
 import { SurveyDraftRecovery } from "./SurveyDraftRecovery";
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import {
   SurveyElementPhotos,
@@ -57,6 +61,9 @@ import {
   surveyElementReview,
   visibleSurveySections,
 } from "@/lib/surveys/elementWorkflow";
+import { misureImprobabili } from "@/lib/surveys/misureImprobabili";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { AvanzamentoElementi } from "./AvanzamentoElementi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type SurveyEditState = { dirty: boolean; saving: boolean };
@@ -103,6 +110,8 @@ export const SurveyElementEditor = forwardRef<
       useState<PendingSurveyAnnotation | null>(null),
     [visualEpoch, setVisualEpoch] = useState(0);
   const compact = useSottoLarghezza(1024);
+  const telefono = useIsMobile();
+  const inLinea = useOnlineStatus();
   const [mobileStep, setMobileStep] = useState(0),
     [previewOpen, setPreviewOpen] = useState(false);
 
@@ -208,6 +217,8 @@ export const SurveyElementEditor = forwardRef<
         ),
       )
     : null;
+  const improbabili = misureImprobabili(type, draft.values);
+  const avvisi = Object.fromEntries(improbabili.map((m) => [m.key, t(m.frase, m.dati)]));
   useEffect(() => {
     onStateChange({ dirty, saving: busy });
   }, [dirty, busy, onStateChange]);
@@ -275,6 +286,9 @@ export const SurveyElementEditor = forwardRef<
       setSaving(false);
     }
   }
+  const aPassi = compact && (isWindowSurvey(type) || isEnergySurvey(type));
+  const altroPasso = aPassi && mobileStep < 3;
+  const nonSalvabile = busy || photoState.pending > 0 || pendingNote || !!local.recovery || !local.contextValid || locked || solaLettura || !canViewSopralluoghi;
   if (!local.contextValid)
     return (
       <p
@@ -295,18 +309,27 @@ export const SurveyElementEditor = forwardRef<
       className="space-y-4 max-lg:[&_input:not([type=radio]):not([type=checkbox]):not([type=hidden])]:min-h-11 max-lg:[&_input]:text-base max-lg:[&_textarea]:text-base max-lg:[&_button:not([role=radio]):not([role=checkbox]):not([role=switch])]:min-h-11"
       aria-label={t("Modifica elemento del sopralluogo")}
     >
+      <AvanzamentoElementi detail={detail} elementId={element.id} />
+      {!inLinea && !solaLettura && !locked && (
+        <p role="status" className="flex items-start gap-2 rounded-xl bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-500/15 dark:text-orange-200">
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{telefono
+            ? t("Sei senza linea. Misure e foto restano su questo telefono: le foto partono da sole, le misure le salvi quando torna la linea.")
+            : t("Sei senza linea. Le misure che scrivi restano su questo dispositivo: salvale quando la linea torna. Le foto invece non sono protette, tienile anche nella galleria.")}</span>
+        </p>
+      )}
       <div
-        className={`rounded-2xl bg-slate-50 px-4 py-3 ${compact ? "hidden" : ""}`}
+        className={`rounded-2xl bg-muted/40 px-4 py-3 ${compact ? "hidden" : ""}`}
       >
-        <p className="text-sm font-semibold text-slate-900">
+        <p className="text-sm font-semibold text-foreground">
           {type?.label ? t(type.label) : t("Scheda elemento")}
         </p>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           {type
             ? t(surveyProductGuide(type))
             : t("Verifica i dati prima di salvare.")}
         </p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           {t("Misure in bozza fino a Salva · nessun ordine automatico")}
         </p>
       </div>
@@ -447,14 +470,14 @@ export const SurveyElementEditor = forwardRef<
         </p>
       )}
       {locked && (
-        <p role="alert" className="text-sm text-amber-900">
+        <p role="alert" className="text-sm text-orange-900">
           {t("Il rilievo contiene una firma: la modifica non è disponibile.")}
         </p>
       )}
       {compact && (isWindowSurvey(type) || isEnergySurvey(type)) && (
         <nav
           aria-label={t("Passi della scheda rilievo")}
-          className="sticky top-0 z-20 grid grid-cols-4 gap-1 rounded-xl border bg-white/95 p-1 shadow-sm backdrop-blur"
+          className="sticky top-0 z-20 grid grid-cols-4 content-center gap-1 rounded-xl border bg-background/95 p-1 shadow-sm backdrop-blur"
         >
           {MOBILE_STEPS.map((label, i) => (
             <Button
@@ -501,6 +524,7 @@ export const SurveyElementEditor = forwardRef<
             <Input
               id="survey-element-quantity"
               type="number"
+              inputMode="numeric"
               min={1}
               step={1}
               value={Number.isNaN(draft.quantity) ? "" : draft.quantity}
@@ -534,7 +558,7 @@ export const SurveyElementEditor = forwardRef<
             >
               <summary
                 hidden={!compact}
-                className="mb-3 cursor-pointer rounded-xl border bg-blue-50 px-4 py-3 text-sm font-medium text-blue-950"
+                className="mb-3 cursor-pointer rounded-xl border bg-muted/40 px-4 py-3 text-sm font-medium"
               >
                 {previewOpen
                   ? t("Disegno, aperture e note · riduci")
@@ -593,6 +617,7 @@ export const SurveyElementEditor = forwardRef<
                       : true,
                 }}
                 values={draft.values}
+                avvisi={avvisi}
                 onChange={(key, value) =>
                   setDraft((d) => ({
                     ...d,
@@ -612,7 +637,7 @@ export const SurveyElementEditor = forwardRef<
               type &&
               isWindowSurvey(type) &&
               activeSections.length === 0 && (
-                <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">
                   {t(
                     "Nessun dettaglio aggiuntivo per questo tipo di elemento. Puoi proseguire al passo successivo.",
                   )}
@@ -638,7 +663,7 @@ export const SurveyElementEditor = forwardRef<
         className="space-y-4"
       >
         <details
-          className="rounded-2xl border bg-white"
+          className="rounded-2xl border bg-card"
           open={compact ? true : undefined}
         >
           <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium">
@@ -673,6 +698,11 @@ export const SurveyElementEditor = forwardRef<
               effectiveCompany?.id !== detail.survey.company_id
             }
             onStateChange={setPhotoState}
+            onDeleted={(tolta) => {
+              setUploadedMedia((old) => old.filter((m) => m.id !== tolta));
+              qc.setQueriesData<SurveyDetail>({ queryKey: ["sopralluogo", detail.survey.id] }, (old) => old && { ...old, media: old.media.filter((m) => m.id !== tolta) });
+              void qc.invalidateQueries({ queryKey: ["sopralluogo", detail.survey.id] });
+            }}
             onAdded={(added) => {
               setUploadedMedia((old) => [...old, added]);
               qc.setQueriesData<SurveyDetail>(
@@ -696,7 +726,7 @@ export const SurveyElementEditor = forwardRef<
         </details>
         {review && (
           <div
-            className="space-y-2 rounded-2xl border bg-slate-50 p-4"
+            className="space-y-2 rounded-2xl border bg-muted/40 p-4"
             aria-label={t("Verifica dell’elemento")}
           >
             <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -705,10 +735,11 @@ export const SurveyElementEditor = forwardRef<
             </h3>
             {review.missing.length +
               review.photos.length +
-              review.checks.length >
+              review.checks.length +
+              improbabili.length >
             0 ? (
               <>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-muted-foreground">
                   {t("Puoi salvare la bozza. Questi dati restano da completare:")}
                 </p>
                 <ul className="list-disc space-y-1 pl-5 text-sm text-orange-900">
@@ -719,6 +750,9 @@ export const SurveyElementEditor = forwardRef<
                     <li key={`photo:${p.key}`}>
                       {t("Foto · {nome}", { nome: t(p.label) })}
                     </li>
+                  ))}
+                  {improbabili.map((m) => (
+                    <li key={`misura:${m.key}`}>{t(m.label)}: {avvisi[m.key]}</li>
                   ))}
                   {review.checks.map((message) => (
                     <li key={message}>{t(message)}</li>
@@ -733,7 +767,7 @@ export const SurveyElementEditor = forwardRef<
               </p>
             )}
             {isWindowSurvey(type) && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 {t(
                   "La completezza del rilievo non certifica le misure per la produzione. La verifica d’ordine è separata.",
                 )}
@@ -742,7 +776,7 @@ export const SurveyElementEditor = forwardRef<
           </div>
         )}
       </div>
-      {compact && (isWindowSurvey(type) || isEnergySurvey(type)) && mobileStep < 3 && (
+      {!telefono && aPassi && mobileStep < 3 && (
         <Button
           type="button"
           variant="outline"
@@ -764,29 +798,55 @@ export const SurveyElementEditor = forwardRef<
         </p>
       )}
       {pendingNote && (
-        <p role="status" className="text-xs text-amber-800">
+        <p role="status" className="text-xs text-orange-800">
           {t(
             "Aggiungi la nota alla bozza oppure annulla il posizionamento prima di salvare.",
           )}
         </p>
       )}
       {solaLettura && (
-        <p role="alert" className="text-sm text-amber-900">
+        <p role="alert" className="text-sm text-orange-900">
           {t("Il profilo è in sola lettura. Nessuna modifica verrà salvata.")}
         </p>
       )}
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-white/95 py-3 backdrop-blur">
+      {telefono ? (
+        <div className="sticky -bottom-4 z-10 -mx-4 space-y-1 border-t bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
+          <div className="flex min-h-11 items-center gap-2 text-[13px]">
+            <span role="status" className={cn("inline-flex min-w-0 flex-1 items-center gap-1.5", modified && !busy ? "font-medium text-orange-800 dark:text-orange-200" : "text-muted-foreground")}>
+              {modified && !busy && local.savedAt && !local.error && <ShieldCheck className="h-4 w-4 shrink-0" />}
+              {busy ? t("Salvataggio in corso…") : modified ? (local.savedAt && !local.error ? t("Al sicuro su questo telefono, da salvare") : t("Modifiche non salvate")) : t("Misure salvate")}
+            </span>
+            {/* Il pulsante pieno porta avanti; salvare e chiudere prima della fine resta a un tocco. */}
+            {needsSave && (altroPasso || onNext) && (
+              <button type="submit" disabled={nonSalvabile} className="shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-50">{t("Salva e chiudi")}</button>
+            )}
+          </div>
+          <Button
+            type={altroPasso || onNext ? "button" : "submit"}
+            className="min-h-12 w-full gap-2 rounded-xl text-base"
+            disabled={altroPasso ? pendingNote || busy : onNext ? nonSalvabile : nonSalvabile || !needsSave}
+            onClick={altroPasso
+              ? (e) => { setMobileStep((s) => s + 1); e.currentTarget.closest("form")?.scrollIntoView({ block: "start" }); }
+              : onNext ? () => void save(true) : undefined}
+          >
+            {saving && <Loader2 className="h-5 w-5 animate-spin" />}
+            {altroPasso ? t("Avanti: {passo}", { passo: t(MOBILE_STEPS[mobileStep + 1]) }) : onNext ? (needsSave ? t("Salva e prossimo") : t("Prossimo elemento")) : t("Salva")}
+            {(altroPasso || onNext) && <ArrowRight className="h-5 w-5" />}
+          </Button>
+        </div>
+      ) : <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-background">
         <span
-          className="mr-auto text-xs text-slate-500 max-lg:w-full"
+          className="mr-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground max-lg:w-full"
           role="status"
         >
+          {!busy && dirty && local.savedAt && !local.error && <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
           {busy
             ? photoState.busy
               ? t("Caricamento foto in corso…")
               : t("Salvataggio in corso…")
             : dirty
               ? local.savedAt && !local.error
-                ? t("Bozza locale protetta · da salvare")
+                ? t("Al sicuro su questo dispositivo · manca «Salva»")
                 : t("Modifiche non salvate")
               : uploadedMedia.length
                 ? t("Foto caricate · conferma la verifica con Salva")
@@ -803,6 +863,7 @@ export const SurveyElementEditor = forwardRef<
         </Button>
         <Button
           type="submit"
+          variant={onNext ? "outline" : "default"}
           disabled={
             busy ||
             (!dirty && !needsSave) ||
@@ -814,7 +875,7 @@ export const SurveyElementEditor = forwardRef<
             solaLettura ||
             !canViewSopralluoghi
           }
-          className="gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 max-lg:flex-1"
+          className="gap-2 rounded-xl max-lg:flex-1"
         >
           {saving ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -826,7 +887,6 @@ export const SurveyElementEditor = forwardRef<
         {onNext && (
           <Button
             type="button"
-            variant="outline"
             className="gap-2 rounded-xl max-lg:w-full"
             disabled={
               busy ||
@@ -845,7 +905,7 @@ export const SurveyElementEditor = forwardRef<
             <ArrowRight className="h-4 w-4" />
           </Button>
         )}
-      </div>
+      </div>}
     </form>
   );
 });

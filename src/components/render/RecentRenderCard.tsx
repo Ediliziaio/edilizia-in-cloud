@@ -45,7 +45,7 @@ function RenderPreview({
   const active = status === "pending" || status === "processing";
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-slate-100 ${list ? "h-24 w-28 rounded-lg sm:h-28 sm:w-44" : "aspect-[16/10] w-full border-b"}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-muted ${list ? "h-24 w-28 rounded-lg sm:h-28 sm:w-44" : "aspect-[16/10] w-full border-b"}`}
     >
       {url && unavailable !== url ? (
         <img
@@ -57,7 +57,7 @@ function RenderPreview({
           onError={() => setUnavailable(url)}
         />
       ) : (
-        <div className="flex flex-col items-center gap-2 px-2 text-center text-slate-500">
+        <div className="flex flex-col items-center gap-2 px-2 text-center text-muted-foreground">
           {active ? (
             <Loader2
               className="h-7 w-7 animate-spin motion-reduce:animate-none"
@@ -112,12 +112,12 @@ export function RecentRenderCard({
           : Clock;
   const statusClass =
     status === "completed"
-      ? "bg-emerald-50 text-emerald-700"
+      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
       : status === "failed"
-        ? "bg-rose-50 text-rose-700"
+        ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
         : status === "draft"
-          ? "bg-slate-100 text-slate-600"
-          : "bg-amber-50 text-amber-800";
+          ? "bg-muted text-muted-foreground"
+          : "bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300";
   const person = item.meta.contactName || item.meta.opportunityName;
   const Heading = grouped ? "h4" : "h3";
   return (
@@ -154,10 +154,10 @@ export function RecentRenderCard({
         className={`min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${list ? "flex items-center gap-3 p-3 sm:gap-5" : "block"}`}
       >
         <RenderPreview item={item} title={t("Render {title}", { title: String(title ?? "") })} list={list} />
-        <div className={`min-w-0 space-y-2 ${list ? "flex-1 py-1" : "p-4"}`}>
+        <div className={`min-w-0 space-y-2 ${list ? "flex-1 py-1" : "p-3"}`}>
           <div className="flex items-start justify-between gap-2">
             <Heading
-              className="line-clamp-2 text-sm font-semibold leading-snug text-foreground sm:text-base"
+              className="line-clamp-2 text-sm font-semibold leading-snug text-foreground"
               title={title}
             >
               {title}

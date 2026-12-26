@@ -125,7 +125,7 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
         <div className="space-y-1.5 rounded-md border p-2">
           <p className="text-xs font-medium">{mostra.lettura.titolo ?? t("Prospetto letto")} · {t("parete")} {parete.lettera}</p>
           {scarto !== null && Math.abs(scarto) > 2 && (
-            <p className="text-xs text-amber-700">{t("Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.", { a: numero(parete.lunghezza + scarto), b: numero(parete.lunghezza) })}</p>
+            <p className="text-xs text-orange-700">{t("Sul foglio la parete è larga {a} cm, in pianta {b} cm: controlla di aver scelto la parete giusta.", { a: numero(parete.lunghezza + scarto), b: numero(parete.lunghezza) })}</p>
           )}
           {pareteGiusta && onScegliParete && (
             <Button size="sm" variant="outline" className="h-9" onClick={() => onScegliParete(pareteGiusta.lettera)}>
@@ -133,7 +133,7 @@ export function LeggiFotoProspetto({ companyId, parete, localeId, esistenti, riv
             </Button>
           )}
           {rivestimento !== null && rivestimentoInPianta !== undefined && Math.abs(rivestimento - rivestimentoInPianta) > 0.5 && (
-            <p className="text-xs text-amber-700">{t("Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.", { a: numero(rivestimento), b: numero(rivestimentoInPianta) })}</p>
+            <p className="text-xs text-orange-700">{t("Sul foglio il rivestimento arriva a H {a}, in pianta a H {b}.", { a: numero(rivestimento), b: numero(rivestimentoInPianta) })}</p>
           )}
           {rivestimento !== null && onUsaRivestimento && (rivestimentoInPianta === undefined || Math.abs(rivestimento - rivestimentoInPianta) > 0.5) && (
             <Button size="sm" variant="outline" className="h-9" onClick={() => onUsaRivestimento(rivestimento)}>

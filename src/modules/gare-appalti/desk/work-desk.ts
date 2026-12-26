@@ -85,7 +85,9 @@ export function buildWorkDesk(data: Workspace, p: Participation, tender: Tender,
   }
  }
  const submissions = data.submissions.filter(s => s.participation_id === p.id);
- const missingReceipts = submissions.filter(s => !s.receipt_id);
+ // La ricevuta arrivata dopo sta sul lotto, non sulla consegna.
+ const senzaRicevuta = (id: string) => { const lots = (data.submissionLots || []).filter(l => l.submission_id === id); return !lots.length || lots.some(l => l.state === 'dichiarata' && !l.receipt_id); };
+ const missingReceipts = submissions.filter(s => !s.receipt_id && senzaRicevuta(s.id));
  for (const s of missingReceipts) add({ id: `receipt:${s.id}`, title: 'Collega la ricevuta della presentazione', detail: `Protocollo ${s.protocol || 'da registrare'} · controlla l’esito effettivo sul portale`, phase: 'presenta', area: 'Ricevute', blocking: false, priority: 1, target: { phase: 'presenta', label: 'Apri presentazione' } });
  for (const c of (data.communications || []).filter(c => c.participation_id === p.id && c.status !== 'chiusa')) add({ id: `communication:${c.id}`, title: c.title, detail: c.status === 'in_attesa' ? 'In attesa di risposta o terzi' : 'Comunicazione da gestire', phase: 'esito', area: 'Comunicazioni', blocking: c.blocking, priority: c.blocking ? 0 : 8, owner: c.responsible || p.responsible || 'Da assegnare', due: c.due_date, target: { url: tenderFollowUpHref(p.id,c.id), label: 'Gestisci comunicazione' } });
  const list = [...items.values()].sort((a, b) => a.priority - b.priority || (a.due || '9999').localeCompare(b.due || '9999') || a.id.localeCompare(b.id));

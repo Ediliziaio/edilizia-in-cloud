@@ -127,7 +127,7 @@ function getTipoMeta(tipo: string) {
 
 function margineColor(pct: number) {
   if (pct >= 25) return 'text-emerald-600'
-  if (pct >= 10) return 'text-amber-600'
+  if (pct >= 10) return 'text-orange-600'
   return 'text-red-600'
 }
 
@@ -409,7 +409,7 @@ export default function SettingsSedi() {
   }
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-3">
       {/* Niente titolo qui: il titolo della pagina (un solo h1) lo mette il layout delle impostazioni. */}
       {!canManageSedi && (
         <Alert>
@@ -423,7 +423,7 @@ export default function SettingsSedi() {
           {t("Showroom, magazzini e uffici dell'azienda. Servono a dividere lead, preventivi e costi per sede e a scegliere il luogo di timbratura. Il controllo GPS delle timbrature si imposta in")}{" "}
           <Link to="/azienda/personale?tab=sedi" className="font-medium underline">{t("Personale → Sedi")}</Link>.
         </p>
-        <NuovoInTestata dati={{ etichetta: t("Nuova sede"), onClick: openCreate, disabled: !canEditSedi }}>
+        <NuovoInTestata sempre dati={{ etichetta: t("Nuova sede"), onClick: openCreate, disabled: !canCreateSedi }}>
           <Button onClick={openCreate} size="sm" className="shrink-0" disabled={!canCreateSedi}>
             <Plus className="h-4 w-4 mr-1.5" />
             {t("Nuova sede")}
@@ -615,7 +615,7 @@ export default function SettingsSedi() {
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         {sede.principale && (
-                          <Badge className="bg-amber-100 text-amber-700 text-[10px] hover:bg-amber-100 gap-1 h-5">
+                          <Badge className="bg-orange-100 text-orange-700 text-[10px] hover:bg-orange-100 gap-1 h-5">
                             <Star className="h-2.5 w-2.5" /> {t("Principale")}
                           </Badge>
                         )}
@@ -682,7 +682,7 @@ export default function SettingsSedi() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2 text-[11px] text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                            className="h-7 px-2 text-[11px] text-orange-600 hover:text-orange-700 hover:bg-orange-50"
                             aria-label={t("Imposta {nome} come sede principale", { nome: String(sede.nome ?? "") })}
                             onClick={() => setPrincipaleMutation.mutate(sede.id)}
                             disabled={!canSetPrimary || setPrincipaleMutation.isPending}
@@ -731,7 +731,7 @@ export default function SettingsSedi() {
                           {t(TIPO_LABELS[sede.tipo] ?? sede.tipo)}
                         </Badge>
                         {sede.principale && (
-                          <Badge className="bg-amber-100 text-amber-700 text-xs hover:bg-amber-100 gap-1">
+                          <Badge className="bg-orange-100 text-orange-700 text-xs hover:bg-orange-100 gap-1">
                             <Star className="h-3 w-3" /> {t("Principale")}
                           </Badge>
                         )}
@@ -795,7 +795,7 @@ export default function SettingsSedi() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                        className="h-7 text-xs text-orange-600 hover:text-orange-700 hover:bg-orange-50"
                         aria-label={t("Imposta {nome} come sede principale", { nome: String(sede.nome ?? "") })}
                         onClick={() => setPrincipaleMutation.mutate(sede.id)}
                         disabled={!canSetPrimary || setPrincipaleMutation.isPending}

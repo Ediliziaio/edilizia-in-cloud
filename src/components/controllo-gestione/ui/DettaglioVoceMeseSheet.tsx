@@ -86,7 +86,7 @@ export function DettaglioVoceMeseSheet({
           {q.isError && <ErrorBlock onRetry={() => q.refetch()} />}
 
           {q.data && q.data.righe.length === 0 && (
-            <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("Nessun movimento registrato per questa voce nel mese di {sottotitolo}.", { sottotitolo })}</div>
+            <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{mese === null ? t("Nessun movimento registrato per questa voce nel {anno}.", { anno }) : t("Nessun movimento registrato per questa voce nel mese di {sottotitolo}.", { sottotitolo })}</div>
           )}
 
           {q.data && q.data.raggruppamento.length > 0 && (

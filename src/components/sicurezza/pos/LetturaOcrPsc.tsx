@@ -41,7 +41,7 @@ function RisultatiOcrPsc({ companyId, posId, fonte, totale, attiva, apri }: Cont
     </div>
     {stato ? <p role="status" className="text-xs text-muted-foreground">{stato}</p> : <>
       <p className="text-xs text-muted-foreground">{risultato?.metodo === "ocr" ? t("Trascrizione OCR da confrontare con l’originale") : t("Testo presente nel PDF")}</p>
-      {risultato?.da_guardare && <p className="text-xs text-amber-800">{t("Questa pagina contiene soprattutto un disegno: guardala sull’originale.")}</p>}
+      {risultato?.da_guardare && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Questa pagina contiene soprattutto un disegno: guardala sull’originale.")}</p>}
       <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2.5 text-sm">{risultato?.testo}</div>
     </>}
   </div>;

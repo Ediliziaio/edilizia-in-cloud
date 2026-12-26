@@ -9,7 +9,7 @@ import { calcolaDimensionamentoCasa, FONTI_DIMENSIONAMENTO, verificaDatiDimensio
 
 const etichette = { incompleto:"Dati da completare",calcolato:"Calcolo pronto",da_rivedere:"Valori o scelte da rivedere" };
 /** Il bordo dei campi che mancano ancora: si vede cosa scrivere senza leggere un elenco di nomi. */
-const DA_SCRIVERE="border-amber-400";
+const DA_SCRIVERE="border-orange-400";
 const numero=(n:number)=>n.toLocaleString("it-IT",{maximumFractionDigits:3});
 
 /** Un numero dentro un campo si legge come lo si scrive: con la virgola. */
@@ -51,13 +51,13 @@ export function DimensionamentoCasaDialog({ dati, solaLettura=false, firmaAttual
     <DialogHeader><DialogTitle>Calcoli impianti della casa</DialogTitle>
       <DialogDescription>Apri la domanda che ti serve e scrivi i dati che hai: la risposta compare subito. Sono calcoli di massima, da far confermare al tecnico dell’impianto.</DialogDescription></DialogHeader>
     <fieldset disabled={solaLettura||salvando} className="max-h-[65dvh] space-y-4 overflow-y-auto pr-1">
-      {scaduto&&<p role="alert" className="rounded border border-amber-400 p-2 text-sm">Il modello è cambiato dall’ultimo salvataggio. Ricontrolla superfici, carichi e dati collegati prima di salvare nuovamente.</p>}
+      {scaduto&&<p role="alert" className="rounded border border-orange-400 p-2 text-sm">Il modello è cambiato dall’ultimo salvataggio. Ricontrolla superfici, carichi e dati collegati prima di salvare nuovamente.</p>}
       {sezioni.map(s=>{const risposta=rispostaInParole(s);return <details key={s.id} open={s.id==="termico"?true:undefined} className="rounded border p-3">
         <summary className="cursor-pointer text-sm font-semibold">{s.nome} · {etichette[s.stato]}
           <span className="block pl-4 font-normal text-muted-foreground">{risposta??DOMANDE_CALCOLI[s.id].domanda}</span></summary>
         <div className="my-2 space-y-1">
           {!risposta&&<p className="text-xs text-muted-foreground">{DOMANDE_CALCOLI[s.id].dati}</p>}
-          {s.problemi.map(p=><p className="text-xs font-medium text-amber-800" role="alert" key={p}>{p}</p>)}
+          {s.problemi.map(p=><p className="text-xs font-medium text-orange-800" role="alert" key={p}>{p}</p>)}
         </div>
         {s.id==="termico"&&<label className="mb-2 block text-xs">Metodo del carico termico<select className="mt-1 block h-9 rounded border bg-background px-2" value={bozza.termico?.metodo??"specifico"} onChange={e=>cambia("termico","metodo",e.target.value)}><option value="specifico">Carico specifico dichiarato</option><option value="involucro">Superfici e trasmittanze dell’involucro</option></select></label>}
         {s.id==="elettrico"&&<label className="mb-2 block text-xs">Fasi della linea<select className={"mt-1 block h-9 rounded border bg-background px-2 "+(bozza.elettrico?.fasi===undefined?DA_SCRIVERE:"")} value={bozza.elettrico?.fasi??""} onChange={e=>cambia("elettrico","fasi",e.target.value?Number(e.target.value):undefined)}><option value="">Da indicare</option><option value="1">Monofase</option><option value="3">Trifase equilibrata</option></select></label>}

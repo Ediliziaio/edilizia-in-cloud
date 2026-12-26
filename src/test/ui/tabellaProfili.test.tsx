@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
 
 const m = vi.hoisted(() => ({
@@ -20,15 +20,21 @@ vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.p }));
 vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: PROFILI, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
-vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeCounts: () => ({ data: new Map([["a", { scaduti: 2, inScadenza: 0 }]]), isError: false }) }));
+vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeCounts: () => ({ data: new Map([["a", { scaduti: 2, inScadenza: 0 }]]), isError: false }), useHrTipiDocumento: () => ({ data: new Map([["a", new Set(["documento_identita"])]]) }) }));
 vi.mock("@/components/hr/HrProfiloSheet", () => ({ HrProfiloSheet: (props: Record<string, unknown>): null => { m.scheda(props); return null; } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc, functions: { invoke: m.invoke } } }));
 
-const monta = () => {
-  const albero = () => <MemoryRouter><QueryClientProvider client={qc}><TabProfili /></QueryClientProvider></MemoryRouter>;
+const Dove = () => { const l = useLocation(); return <span data-testid="dove" data-fila={(l.state as { fila?: string[] } | null)?.fila?.join()}>{l.pathname}</span>; };
+const monta = (filtro?: string) => {
+  const albero = () => <MemoryRouter><QueryClientProvider client={qc}><TabProfili filtroIniziale={filtro} /><Dove /></QueryClientProvider></MemoryRouter>;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const vista = render(albero());
   return { ridisegna: () => vista.rerender(albero()) };
+};
+const accendi = async (...nomi: string[]) => {
+  fireEvent.click(screen.getByRole("button", { name: /colonne/i }));
+  for (const c of nomi) fireEvent.click(await screen.findByRole("checkbox", { name: c }));
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 };
 const riga = (nome: string) => screen.getByRole("button", { name: `Apri profilo di ${nome}` }).closest("tr")!;
 
@@ -54,18 +60,22 @@ describe("Personale → Profili a tabella", () => {
     monta();
     const r = within(riga("Anna Bianchi"));
     await waitFor(() => expect(r.getByText(/24,50/)).toBeTruthy());
-    expect(await r.findByText("Riconosciuto")).toBeTruthy();
     for (const testo of ["Muratore", "2 scaduti"]) expect(r.getByText(testo)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Apri profilo di Carlo Neri" })).toBeNull();
+  });
+
+  it("la colonna WhatsApp si accende e dice lo stato", async () => {
+    monta(); await accendi("WhatsApp");
+    expect(await within(riga("Anna Bianchi")).findByText("Riconosciuto")).toBeTruthy();
   });
 
   it("di serie solo le colonne che servono; le altre si accendono da «Colonne»", async () => {
     monta();
     const teste = () => screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(teste()).toEqual(["Persona", "Costo orario", "Accesso", "WhatsApp", "Documenti", "Dati mancanti", "Telefono"]);
+    expect(teste()).toEqual(["Persona", "Mansione", "Squadra", "Oggi", "Scadenze", "Dati mancanti", "Costo orario", "Accesso", "Telefono"]);
     expect(within(riga("Anna Bianchi")).queryByText("Squadra A")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /colonne/i }));
-    for (const c of ["Reparto", "Mansione", "Data Assunzione", "Responsabile"]) fireEvent.click(await screen.findByRole("checkbox", { name: c }));
+    for (const c of ["Reparto", "Data Assunzione", "Responsabile"]) fireEvent.click(await screen.findByRole("checkbox", { name: c }));
     for (const testo of ["Muratore", "Squadra A", "01/03/2024", "Luca Verdi"]) expect(within(riga("Anna Bianchi")).getAllByText(testo)).toHaveLength(1);
   });
 
@@ -79,16 +89,16 @@ describe("Personale → Profili a tabella", () => {
     expect(errori.mock.calls.filter((c) => /same key|unique "key"/.test(String(c[0])))).toEqual([]);
   });
 
-  it("«Da scrivere» apre la scheda già sul costo; il nome la apre dall'anagrafica", async () => {
+  it("«Da scrivere» apre la scheda già sul costo; il nome porta alla sua pagina", async () => {
     monta();
     fireEvent.click(await within(riga("Luca Verdi")).findByText("Da scrivere"));
     expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, apriSuCosto: true, profilo: PROFILI[1] }));
     fireEvent.click(screen.getByRole("button", { name: "Apri profilo di Anna Bianchi" }));
-    expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, apriSuCosto: false, profilo: PROFILI[0] }));
+    expect(screen.getByTestId("dove").textContent).toBe("/azienda/personale/persone/a");
   });
 
   it("dalla cella WhatsApp si aprono i permessi di quella persona, senza aprire la scheda", async () => {
-    monta();
+    monta(); await accendi("WhatsApp");
     fireEvent.click(await within(riga("Anna Bianchi")).findByText("Riconosciuto"));
     expect(await screen.findByLabelText("Permessi di Anna Bianchi")).toBeTruthy();
     expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: false }));
@@ -137,6 +147,15 @@ describe("Personale → Profili a tabella", () => {
     monta();
     expect(await screen.findByText(/24,50/)).toBeTruthy();
     expect(m.rpc.mock.calls.map((c) => c[0])).not.toContain("personale_senza_costo");
+  });
+
+  it("«Senza documenti obbligatori» mostra solo chi non li ha, e le frecce della pagina seguono quell'elenco", async () => {
+    monta("senzaDocumenti");
+    // Ad Anna basta il documento d'identità (non è di cantiere); Carlo non è più attivo.
+    expect(screen.getByText("Senza documenti obbligatori (1)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apri profilo di Anna Bianchi" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Apri profilo di Luca Verdi" }));
+    expect(screen.getByTestId("dove")).toHaveAttribute("data-fila", "b");
   });
 
   it("cliccando la testa si ordina", async () => {

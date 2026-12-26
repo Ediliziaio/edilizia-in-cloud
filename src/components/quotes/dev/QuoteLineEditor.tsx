@@ -168,7 +168,7 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
         const reference = shown.reference?.id === shown.referenceId ? shown.reference : null;
         const origine = origineVoce(t, shown);
         const calcolata = fonteCalcolata(shown);
-        const fonte = reference ? `${reference.code} · ${reference.sourceName}` : calcolata ?? [origine?.tipo === 'storico' && origine.testo, meta?.codice, conCapitoli && !previous && capitolo, kind && !confermato && shown.quantityBasis].filter(Boolean).join(' · ');
+        const fonte = reference ? `${reference.code} · ${reference.sourceName}` : calcolata ?? [origine?.tipo === 'storico' && origine.testo, meta?.codice, meta?.detrazione && t("Detrazione"), conCapitoli && !previous && capitolo, kind && !confermato && shown.quantityBasis].filter(Boolean).join(' · ');
         const open = voceAperta === row.id;
         const fields = !row.archived ? quoteLineFields(t, row, number, actions) : null;
         const amount = importoVoceComputo(shown, meta);

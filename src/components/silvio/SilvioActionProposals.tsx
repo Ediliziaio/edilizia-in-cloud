@@ -73,6 +73,10 @@ const ACTION_LABEL: Record<string, string> = {
   create_quote_draft: "Crea bozza preventivo",
   create_invoice_draft: "Crea bozza fattura",
   generic_email: "Invia email",
+  update_purchase_order_delay: "Sposta la consegna di un ordine",
+  create_logistics_task: "Crea attività",
+  make_voice_call_lead: "Telefona al lead con la voce AI",
+  registra_rapportino: "Registra rapportino",
   // Aliases italiani
   preventivo_bozza: "Crea bozza preventivo",
   bozza_preventivo: "Crea bozza preventivo",
@@ -85,6 +89,13 @@ const ACTION_LABEL: Record<string, string> = {
   bozza_fattura: "Crea bozza fattura",
   fattura_bozza: "Crea bozza fattura",
 };
+
+/** Un tipo senza etichetta si legge comunque in parole, non come chiave tecnica. */
+function etichettaAzione(tipo: string, t: ReturnType<typeof useT>): string {
+  if (ACTION_LABEL[tipo]) return t(ACTION_LABEL[tipo]);
+  const parole = tipo.replace(/[_-]+/g, " ").trim();
+  return parole.charAt(0).toUpperCase() + parole.slice(1);
+}
 
 const STRONG_CONFIRM_ACTIONS = new Set(["mark_payment_received", "generic_email"]);
 
@@ -268,6 +279,8 @@ export function SilvioActionProposals({ compact = false }: { compact?: boolean }
   // Proposte approvabili in blocco: escluse quelle a conferma forte (red / mark_payment / generic_email)
   const isExecutable = (p: Proposal) => p.status === "pending" && !reviews[reviewKey(p.id)] && new Date(p.expires_at).getTime() > now;
   const batchEligible = (proposals ?? []).filter((p) => isExecutable(p) && !requiresStrongConfirmation(p));
+  // Un solo bottone pieno: quello della prima azione che si può davvero confermare.
+  const primaEseguibile = (proposals ?? []).find(isExecutable)?.id;
   const bulkRunning = approveAllMut.isPending;
   const anyRunning = bulkRunning || executeMut.isPending || dismissMut.isPending;
 
@@ -290,10 +303,10 @@ export function SilvioActionProposals({ compact = false }: { compact?: boolean }
 
   return (
     <>
-      <Card className={cn("border-orange-200 bg-orange-50/35", compact && "shadow-none")}>
+      <Card className="rounded-xl border-slate-200 bg-white shadow-none">
         <CardHeader className={cn("pb-3", compact && "px-3 py-3")}>
           <CardTitle className={cn("flex items-center gap-2", compact ? "text-sm" : "text-base")}>
-            <Sparkles className="h-4 w-4 text-orange-500" />
+            <Sparkles aria-hidden="true" className="h-4 w-4 text-blue-700" />
             {t("Azioni proposte da Silvio")}
           </CardTitle>
           <CardDescription className="text-xs">
@@ -303,7 +316,7 @@ export function SilvioActionProposals({ compact = false }: { compact?: boolean }
             <Button
               size="sm"
               variant="outline"
-              className="mt-2 h-8 w-full gap-1.5 border-orange-300 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+              className="mt-2 h-9 w-full gap-1.5 text-xs font-semibold"
               onClick={() => approveAllMut.mutate(batchEligible)}
               disabled={anyRunning}
             >
@@ -313,7 +326,7 @@ export function SilvioActionProposals({ compact = false }: { compact?: boolean }
             </Button>
           )}
         </CardHeader>
-        <CardContent className={cn("space-y-2", compact && "px-3 pb-3")}>
+        <CardContent className={cn("divide-y divide-slate-200", compact && "px-3 pb-3")}>
           {companyId && userId && [...checks].map(([id, warning]) => <SilvioActionVerification
             key={reviewKey(id)} companyId={companyId} userId={userId} proposalId={id}
             summary={(proposals ?? []).find(p => p.id === id)?.summary ?? t("Verifica azione {codice}", { codice: id.slice(0, 8) })}
@@ -337,6 +350,7 @@ export function SilvioActionProposals({ compact = false }: { compact?: boolean }
               isDismissing={dismissMut.isPending && dismissMut.variables === p.id}
               disabled={anyRunning || p.status !== "pending" || !!reviews[reviewKey(p.id)]}
               compact={compact}
+              principale={p.id === primaEseguibile}
             />
           ))}
         </CardContent>
@@ -375,7 +389,7 @@ export function SilvioActionProposals({ compact = false }: { compact?: boolean }
 // ════════════════════════════════════════════════════════════════════════════
 
 function ProposalRow({
-  proposal, now, onConfirm, onEdit, onDismiss, isApplying, isDismissing, disabled = false, compact,
+  proposal, now, onConfirm, onEdit, onDismiss, isApplying, isDismissing, disabled = false, compact, principale = false,
 }: {
   proposal: Proposal;
   now: number;
@@ -386,53 +400,37 @@ function ProposalRow({
   isDismissing: boolean;
   disabled?: boolean;
   compact: boolean;
+  principale?: boolean;
 }) {
   const t = useT();
   const Icon = ACTION_ICON[proposal.action_type] ?? Send;
-  const label = ACTION_LABEL[proposal.action_type] ? t(ACTION_LABEL[proposal.action_type]) : proposal.action_type;
+  const label = etichettaAzione(proposal.action_type, t);
   const isHighRisk = proposal.risk_level === "red";
   const needsStrongConfirmation = requiresStrongConfirmation(proposal);
   const expiry = new Date(proposal.expires_at).getTime();
   const expired = !Number.isFinite(expiry) || expiry <= now;
   const expiresIn = Math.max(0, Math.ceil((expiry - now) / (1000 * 60 * 60)));
-  const actionPayload = getActionPayload(proposal.payload);
-
-  const recipient =
-    (actionPayload as { client_name?: string; client_email?: string; to?: string }).client_name ??
-    (actionPayload as { client_email?: string }).client_email ??
-    (actionPayload as { to?: string }).to;
 
   return (
-    <div className={cn("rounded-lg border border-orange-200 bg-white shadow-sm", compact ? "p-2.5 space-y-2" : "p-3 space-y-2")}>
+    <div className="space-y-2.5 py-3 first:pt-0 last:pb-0">
       <div className="flex items-start gap-2.5">
-        <div className="rounded-md ring-1 ring-orange-200 bg-orange-50 p-1.5 shrink-0">
-          <Icon className="h-3.5 w-3.5 text-orange-600" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-sm font-medium leading-tight">{label}</div>
-            {isHighRisk && <Badge variant="destructive" className="text-[10px]">{t("RISCHIO ALTO")}</Badge>}
+        <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-sm font-semibold leading-5 text-slate-900">{label}</span>
+            {isHighRisk && <Badge variant="destructive" className="text-[11px]">{t("RISCHIO ALTO")}</Badge>}
+            <span className="ml-auto inline-flex items-center gap-1 text-xs text-slate-500">
+              <Clock aria-hidden="true" className="h-3 w-3" />{proposal.status === "confirmed" ? t("Azione già avviata. Verifica il risultato prima di ripeterla.") : expired ? t("Proposta scaduta") : t("Scade in {expiresIn}h", { expiresIn: String(expiresIn ?? "") })}
+            </span>
           </div>
-          <p className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">{proposal.summary}</p>
-          {needsStrongConfirmation && (
-            <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-800">
-              {t("Richiede conferma forte prima dell'esecuzione.")}
-            </p>
-          )}
-          {recipient && (
-            <p className="text-[10px] text-muted-foreground mt-1">
-              <span className="font-medium">→</span> {recipient}
-            </p>
-          )}
-          <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
-            <Clock className="h-2.5 w-2.5" /> {proposal.status === "confirmed" ? t("Azione già avviata. Verifica il risultato prima di ripeterla.") : expired ? t("Proposta scaduta") : t("Scade in {expiresIn}h", { expiresIn: String(expiresIn ?? "") })}
-          </p>
+          <p className="mt-0.5 break-words text-[13px] leading-5 text-slate-600">{proposal.summary}</p>
         </div>
       </div>
       <SilvioActionSummary payload={proposal.payload} actionType={proposal.action_type} />
-      <div className={cn("gap-1.5 pt-1", compact ? "grid grid-cols-[1fr_auto_auto]" : "flex flex-wrap")}>
+      {needsStrongConfirmation && <p className="text-xs font-medium text-orange-700">{t("Richiede conferma forte prima dell'esecuzione.")}</p>}
+      <div className={cn("gap-1.5", compact ? "grid grid-cols-[minmax(0,1fr)_auto_auto] sm:flex" : "flex flex-wrap")}>
         <Button
-          size="sm" className={cn("min-h-9 h-auto whitespace-normal px-2 py-1.5 text-xs gap-1", compact && "min-w-0")}
+          size="sm" variant={principale ? "default" : "outline"} className={cn("min-h-9 h-auto whitespace-normal px-2 py-1.5 text-xs gap-1", compact && "min-w-0")}
           onClick={onConfirm}
           disabled={isApplying || isDismissing || disabled || expired}
         >
@@ -442,18 +440,18 @@ function ProposalRow({
           }
         </Button>
         <Button
-          size="sm" variant={compact ? "ghost" : "outline"} className="min-h-9 px-2 text-xs gap-1"
+          size="sm" variant="ghost" className="min-h-9 px-2 text-xs gap-1"
           onClick={onEdit}
           disabled={isApplying || isDismissing || disabled || expired}
         >
-          <Pencil className="h-3 w-3" /> <span className={cn(compact && "sr-only")}>{t("Modifica")}</span>
+          <Pencil className="h-3 w-3" /> {t("Modifica")}
         </Button>
         <Button
           size="sm" variant="ghost" className="min-h-9 px-2 text-xs gap-1 text-rose-600 hover:bg-rose-50"
           onClick={onDismiss}
           disabled={isApplying || isDismissing || disabled}
         >
-          <X className="h-3 w-3" /> <span className={cn(compact && "sr-only")}>{t("Annulla")}</span>
+          <X className="h-3 w-3" /> {t("Annulla")}
         </Button>
       </div>
     </div>
@@ -507,7 +505,7 @@ function ProposalEditDialog({
         <DialogHeader>
           <DialogTitle>{t("Modifica proposta")}</DialogTitle>
           <DialogDescription>
-            {ACTION_LABEL[proposal.action_type] ? t(ACTION_LABEL[proposal.action_type]) : proposal.action_type}: {proposal.summary}
+            {etichettaAzione(proposal.action_type, t)}: {proposal.summary}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -543,9 +541,9 @@ function ProposalEditDialog({
             </div>
           )}
           {needsStrongConfirmation && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
+            <div className="rounded-md border border-orange-200 bg-orange-50 p-3">
               <Label>{t("Conferma forte")}</Label>
-              <p className="mb-2 text-xs text-amber-800">
+              <p className="mb-2 text-xs text-orange-800">
                 {t("Per applicare questa azione scrivi:")} <strong>{expectedConfirmation}</strong>
               </p>
               <Input
@@ -587,7 +585,7 @@ function StrongConfirmDialog({
   const t = useT();
   const [confirmation, setConfirmation] = useState("");
   const expected = confirmationPhrase(proposal);
-  const label = ACTION_LABEL[proposal.action_type] ? t(ACTION_LABEL[proposal.action_type]) : proposal.action_type;
+  const label = etichettaAzione(proposal.action_type, t);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -599,7 +597,7 @@ function StrongConfirmDialog({
           </DialogDescription>
         </DialogHeader>
         <SilvioActionSummary payload={proposal.payload} actionType={proposal.action_type} />
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
           {t("Questa azione modifica dati economici o invia comunicazioni esterne. Scrivi esattamente:")}
           <div className="mt-2 rounded bg-white px-2 py-1 font-mono text-xs">{expected}</div>
         </div>

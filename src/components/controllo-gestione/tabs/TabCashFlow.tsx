@@ -11,21 +11,22 @@
  * (lo standard dell'Excel, modificabile in Configurazione e in Tesoreria):
  * area → categoria → voce. La vista «Riassunto» mostra le righe di prima.
  */
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
-import type { Tabella } from "@/lib/controlloGestione/esportaTutto";
+import { tabellaCassa, type Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Plus, Tags } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal, Tags } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
+import { Risposta, type DatiRisposta } from "@/components/controllo-gestione/ui/Risposta";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CashFlowManualiEditor } from "@/components/controllo-gestione/CashFlowManualiEditor";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { euroIntero } from "@/lib/controlloGestione/formatoCG";
 import { useRendicontoCassa } from "@/hooks/controlloGestione/useRendicontoCassa";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -36,9 +37,9 @@ import { GraficiCassa } from "@/components/controllo-gestione/cashflow/GraficiCa
 import { cn } from "@/lib/utils";
 import {
   costruisciRendiconto,
+  IPOTESI_INIZIALI,
   dettagliCella,
   etichettaVoce,
-  righeEsportazione,
   vociDelGruppo,
   type DettaglioCella,
   type IpotesiRendiconto,
@@ -109,11 +110,7 @@ export function TabCashFlow({ anno }: Props) {
   const q = useRendicontoCassa(anno);
   const companyId = useEffectiveCompanyId();
   const isMobile = useIsMobile();
-  const [ipotesi, setIpotesi] = useState<IpotesiRendiconto>({
-    includeOverdueIncome: false,
-    includeOverdueExpense: false,
-    includeEstimates: true,
-  });
+  const [ipotesi, setIpotesi] = useState<IpotesiRendiconto>(IPOTESI_INIZIALI);
   const [chiusi, setChiusi] = useState<Set<GruppoCassa>>(() => new Set());
   const [selezione, setSelezione] = useState<Selezione | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -249,42 +246,17 @@ export function TabCashFlow({ anno }: Props) {
 
   // Lo stesso prospetto per «Scarica» (CSV, PDF, JSON), come lo si vede.
   const tabelleCassa = (): Tabella[] => {
-    const righe = vistaAttiva === "categorie" && perCategorie ? righeEsportazioneCategorie(r, perCategorie) : righeEsportazione(r);
-    return [{
-      titolo: `Rendiconto di cassa ${anno}`,
-      colonne: [vistaAttiva === "categorie" ? "Categoria" : "Voce",
-        ...r.colonne.map((c) => `${MESI[c.mese - 1]} (${ETICHETTA_COLONNA[c.tipo]})`), `Totale ${anno}`],
-      righe: righe.map((riga) => [riga.voce, ...riga.valori, riga.totale]),
-    }];
-  };
+    return [vistaAttiva === "categorie" && perCategorie
+      ? tabellaCassa(r, `Rendiconto di cassa ${anno}`, righeEsportazioneCategorie(r, perCategorie), "Categoria")
+      : tabellaCassa(r, `Rendiconto di cassa ${anno}`)];
+  };;
 
-  const esporta = async () => {
-    const righe = vistaAttiva === "categorie" && perCategorie ? righeEsportazioneCategorie(r, perCategorie) : righeEsportazione(r);
-    await exportXlsx({
-      filename: `rendiconto_cassa_${anno}.xlsx`,
-      brand: { title: "Rendiconto di cassa", subtitle: `Anno ${anno} · importi in euro` },
-      sheets: [
-        {
-          name: `Cassa ${anno}`,
-          columns: [
-            { header: vistaAttiva === "categorie" ? "Categoria" : "Voce", key: "voce", width: 46 },
-            ...r.colonne.map((c) => ({
-              header: `${MESI[c.mese - 1]} (${ETICHETTA_COLONNA[c.tipo]})`,
-              key: `m${c.mese}`,
-              width: 16,
-              type: "number" as const,
-            })),
-            { header: `Totale ${anno}`, key: "totale", width: 16, type: "number" as const },
-          ],
-          rows: righe.map((riga) => ({
-            voce: riga.voce,
-            ...Object.fromEntries(riga.valori.map((v, i) => [`m${i + 1}`, v])),
-            totale: riga.totale,
-          })),
-        },
-      ],
-    });
-  };
+  const ipotesiAttive = [
+    ipotesi.includeEstimates && t("stime"),
+    ipotesi.includeOverdueIncome && t("incassi scaduti"),
+    ipotesi.includeOverdueExpense && t("uscite scadute"),
+  ].filter(Boolean);
+  const risposta = rispostaCassa(r, haPrevisione, t);
 
   return (
     <div className="space-y-4">
@@ -293,52 +265,71 @@ export function TabCashFlow({ anno }: Props) {
       )}
       {q.data.avvisoSaldo && <p role="alert" className={AVVISO}>{q.data.avvisoSaldo}</p>}
 
+      <Risposta to={linkPrevisionale} cta={t("Apri il previsionale completo")} {...risposta} />
       <Riquadri r={r} haPrevisione={haPrevisione} dopo={q.data.saldoDopoMovimenti ? { cents: q.data.saldoDopoCents ?? 0, n: q.data.saldoDopoMovimenti, banca: q.data.saldoBancaCents ?? null } : null} />
 
-      <GraficiCassa r={r} onApriMese={(mese) => apri(t("Movimenti di {mese} {anno}", { mese: t(MESI_LUNGHI[mese - 1]), anno: r.anno }), r.vociVisibili, mese)} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {perCategorie && !isMobile && (
+          <div role="group" aria-label={t("Come leggere la tabella")} className="inline-flex rounded-lg bg-muted p-0.5">
+            {([["categorie", "Per categorie"], ["riassunto", "Riassunto"]] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={vistaAttiva === k}
+                onClick={() => setVista(k)}
+                className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:text-foreground")}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        )}
         {haPrevisione ? (
-          <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            <legend className="sr-only">{t("Ipotesi della previsione")}</legend>
-            <Interruttore
-              id="cf-incassi-scaduti"
-              label={t("Includi incassi scaduti")}
-              checked={ipotesi.includeOverdueIncome}
-              onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueIncome: v }))}
-            />
-            <Interruttore
-              id="cf-uscite-scadute"
-              label={t("Includi uscite scadute")}
-              checked={ipotesi.includeOverdueExpense}
-              onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueExpense: v }))}
-            />
-            <Interruttore
-              id="cf-stime"
-              label={t("Includi stime")}
-              checked={ipotesi.includeEstimates}
-              onChange={(v) => setIpotesi((i) => ({ ...i, includeEstimates: v }))}
-            />
-          </fieldset>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button size="sm" variant="outline">
+                <SlidersHorizontal className="h-4 w-4" />
+                {t("Ipotesi")}
+                <span className="font-normal text-muted-foreground">{ipotesiAttive.length ? ipotesiAttive.join(", ") : t("solo dati certi")}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 p-3">
+              <fieldset className="space-y-3 text-sm">
+                <legend className="mb-3 text-xs font-medium text-muted-foreground">{t("Ipotesi della previsione")}</legend>
+                <Interruttore
+                  id="cf-stime"
+                  label={t("Includi stime")}
+                  checked={ipotesi.includeEstimates}
+                  onChange={(v) => setIpotesi((i) => ({ ...i, includeEstimates: v }))}
+                />
+                <Interruttore
+                  id="cf-incassi-scaduti"
+                  label={t("Includi incassi scaduti")}
+                  checked={ipotesi.includeOverdueIncome}
+                  onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueIncome: v }))}
+                />
+                <Interruttore
+                  id="cf-uscite-scadute"
+                  label={t("Includi uscite scadute")}
+                  checked={ipotesi.includeOverdueExpense}
+                  onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueExpense: v }))}
+                />
+              </fieldset>
+            </PopoverContent>
+          </Popover>
         ) : (
           <p className="text-sm text-muted-foreground">{t("Il {anno} è chiuso: tutti i mesi sono a consuntivo.", { anno: String(anno ?? "") })}</p>
         )}
-        <div className="flex flex-wrap gap-2">
-          {perCategorie && !isMobile && (
-            <div role="group" aria-label={t("Come leggere la tabella")} className="inline-flex rounded-lg bg-muted p-0.5">
-              {([["categorie", "Per categorie"], ["riassunto", "Riassunto"]] as const).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={vistaAttiva === k}
-                  onClick={() => setVista(k)}
-                  className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:text-foreground")}
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
+        <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:ml-0">
+          {haPrevisione && (
+            <Button size="sm" variant="outline" onClick={() => setEditorOpen(true)} className="max-sm:hidden">
+              <Plus className="h-4 w-4" />
+              {t("Voci manuali")}
+            </Button>
           )}
+          <span className="contents max-sm:hidden">
+            <EsportaMenu anno={anno} sezioni={[]} titolo="Rendiconto di cassa" tabelleExtra={tabelleCassa} />
+          </span>
           {companyId && permessi.canViewTesoreria && (
             <Button
               size="sm"
@@ -353,26 +344,12 @@ export function TabCashFlow({ anno }: Props) {
               )}
             </Button>
           )}
-          <Button asChild variant="outline" size="sm">
-            <Link to={linkPrevisionale}>
-              <ExternalLink className="h-4 w-4" />
-              {t("Apri il previsionale completo")}
-            </Link>
-          </Button>
-          <span className="contents max-sm:hidden">
-            <ExportButton onExport={esporta} />
-            <EsportaMenu anno={anno} sezioni={[]} titolo="Rendiconto di cassa" tabelleExtra={tabelleCassa} />
-          </span>
-          {haPrevisione && (
-            <Button size="sm" variant="outline" onClick={() => setEditorOpen(true)} className="max-sm:hidden">
-              <Plus className="h-4 w-4" />
-              {t("Voci manuali")}
-            </Button>
-          )}
         </div>
       </div>
 
       <Avvisi r={r} onIncludiGiaInBanca={() => setIpotesi((i) => ({ ...i, includeGiaInBanca: true }))} daBanca={q.data.daBanca} bancaForseDoppi={q.data.bancaForseDoppi} onClassifica={permessi.canViewTesoreria ? () => setClassifica(true) : undefined} />
+
+      <GraficiCassa r={r} onApriMese={(mese) => apri(t("Movimenti di {mese} {anno}", { mese: t(MESI_LUNGHI[mese - 1]), anno: r.anno }), r.vociVisibili, mese)} />
 
       {isMobile ? (
         <VistaMese r={r} onApri={apri} />
@@ -407,6 +384,23 @@ export function TabCashFlow({ anno }: Props) {
   );
 }
 
+/** «Quanti soldi ho e quanti ne avrò?» in una frase, coi numeri della fascia. */
+function rispostaCassa(r: RendicontoCassa, haPrevisione: boolean, t: (testo: string, valori?: Record<string, string | number>) => string): DatiRisposta {
+  const { saldoOggi, saldoFineAnno, minimo } = r.kpi;
+  if (!haPrevisione) return saldoFineAnno == null
+    ? { tono: "manca", frase: t("Manca il saldo dei conti."), to: "/azienda/tesoreria", cta: t("Inseriscilo in Tesoreria") }
+    : { tono: saldoFineAnno < 0 ? "male" : "bene", frase: t("Il {anno} si è chiuso con {importo} in cassa.", { anno: r.anno, importo: euro(saldoFineAnno) }) };
+  if (saldoOggi == null) return { tono: "manca", frase: t("Manca il saldo dei conti."), to: "/azienda/tesoreria", cta: t("Inseriscilo in Tesoreria") };
+  const sotto = minimo != null && minimo.cents < 0;
+  return {
+    tono: saldoOggi < 0 || sotto ? "male" : minimo != null && minimo.cents < r.sogliaCents ? "attenzione" : "bene",
+    frase: saldoOggi < 0 ? t("Oggi i conti sono sotto di {importo}.", { importo: euro(-saldoOggi) })
+      : sotto ? t("Oggi hai {importo}, ma il {data} vai sotto di {sotto}.", { importo: euro(saldoOggi), data: data(minimo.data), sotto: euro(-minimo.cents) })
+      : t("Oggi hai {importo} sui conti.", { importo: euro(saldoOggi) }),
+    perche: saldoFineAnno != null ? t("A fine anno ne prevedi {importo}.", { importo: euro(saldoFineAnno) }) : undefined,
+  };
+}
+
 function Interruttore({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label htmlFor={id} className="flex cursor-pointer items-center gap-2">
@@ -432,7 +426,7 @@ function Riquadri({ r, haPrevisione, dopo }: { r: RendicontoCassa; haPrevisione:
         : t("Manca il saldo dei conti");
   const sottoSoglia = kpi.minimo != null && kpi.minimo.cents < r.sogliaCents;
   return (
-    <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
+    <StrisciaNumeri>
       <Riquadro label={t("Saldo di cassa oggi")} value={euro(kpi.saldoOggi)} sub={fonte} />
       <Riquadro
         label={t("Flusso operativo {anno}", { anno: String(r.anno ?? "") })}
@@ -459,17 +453,7 @@ function Riquadri({ r, haPrevisione, dopo }: { r: RendicontoCassa; haPrevisione:
 }
 
 function Riquadro({ label, value, sub, tone = "neutral" }: { label: string; value: string; sub?: string; tone?: "neutral" | "red" | "amber" }) {
-  return (
-    <div
-      className={cn(
-        "min-w-0 px-3 py-3 sm:px-4",
-      )}
-    >
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl", tone === "red" && "text-red-700 dark:text-red-400", tone === "amber" && "text-amber-700 dark:text-amber-400")}>{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p>}
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={sub} tono={tone === "red" ? "urgente" : tone === "amber" ? "fare" : undefined} />;
 }
 
 // ── Avvisi ──────────────────────────────────────────────────────────────────
@@ -564,7 +548,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
   const t = useT();
   const totale = (a: number[]) => a.reduce((s, c) => s + c, 0);
   const cellaImporto = (cents: number, label: string, onClick?: () => void) => (
-    <span className={cn("tabular-nums", cents < 0 && "text-rose-700")}>
+    <span className={cn("tabular-nums", cents < 0 && "text-red-700")}>
       {cents === 0 ? <span className="text-muted-foreground">—</span> : onClick ? (
         <button type="button" aria-label={t("Apri il dettaglio di {label}: {cents}", { label: t(label), cents: euro(cents) })} onClick={onClick} className="rounded px-0.5 hover:bg-muted hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           {euro(cents)}
@@ -598,7 +582,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
             key={c.mese}
             className={cn(
               td(c.tipo),
-              v != null && v < 0 ? "font-medium text-red-700 dark:text-red-400" : v != null && fine && v < r.sogliaCents ? "text-amber-700 dark:text-amber-400" : "",
+              v != null && v < 0 ? "font-medium text-red-700 dark:text-red-400" : v != null && fine && v < r.sogliaCents ? "text-orange-700 dark:text-orange-400" : "",
             )}
             title={v == null ? r.saldo.avviso ?? undefined : undefined}
           >
@@ -606,7 +590,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
           </td>
         );
       })}
-      <td className={cn("whitespace-nowrap bg-muted px-2 py-1.5 text-right text-xs tabular-nums", totaleAnno != null && totaleAnno < 0 && "text-rose-700")}>
+      <td className={cn("whitespace-nowrap bg-muted px-2 py-1.5 text-right text-xs tabular-nums", totaleAnno != null && totaleAnno < 0 && "text-red-700")}>
         {euro(totaleAnno)}
       </td>
     </tr>
@@ -624,7 +608,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
             {r.colonne.map((c) => (
               <th key={c.mese} scope="col" className={cn("min-w-[96px] px-2 py-2 text-right text-xs font-semibold", SFONDO_COLONNA[c.tipo])}>
                 <span className="block">{t(MESI[c.mese - 1])}</span>
-                <span className={cn("block text-[10px] font-normal", c.tipo === "consuntivo" ? "text-muted-foreground" : c.tipo === "in-corso" ? "text-amber-800" : "text-sky-800")}>
+                <span className={cn("block text-[10px] font-normal", c.tipo === "consuntivo" ? "text-muted-foreground" : c.tipo === "in-corso" ? "text-orange-800" : "text-sky-800")}>
                   {t(ETICHETTA_COLONNA[c.tipo])}
                 </span>
               </th>
@@ -656,7 +640,7 @@ function TabellaRendiconto({ r, chiusi, onToggle, onApri }: {
                   voci.map((v) => (
                     <Fragment key={v}>
                       {VOCE_PER_CHIAVE.get(v)?.daClassificare
-                        ? rigaImporti(`⚠ ${etichettaVoce(v)}`, r.righe[v], [v], "", "bg-card pl-7 font-medium text-amber-700 dark:text-amber-200")
+                        ? rigaImporti(`⚠ ${etichettaVoce(v)}`, r.righe[v], [v], "", "bg-card pl-7 font-medium text-orange-700 dark:text-orange-200")
                         : rigaImporti(etichettaVoce(v), r.righe[v], [v], "", "bg-card pl-7")}
                     </Fragment>
                   ))}
@@ -697,7 +681,7 @@ function QualitaClassificazione({ q, onClassifica }: { q: { precisa: number; sti
   const parti = [
     { k: "precisa", label: t("con voce precisa"), v: q.precisa, classe: "bg-primary" },
     { k: "stimata", label: t("stimato dalla prima nota"), v: q.stimata, classe: "bg-primary/40" },
-    { k: "da", label: t("da classificare"), v: q.daClassificare, classe: "bg-amber-500" },
+    { k: "da", label: t("da classificare"), v: q.daClassificare, classe: "bg-orange-500" },
   ];
   return (
     <section aria-label={t("Qualità della classificazione del consuntivo")} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2 text-xs">
@@ -737,7 +721,7 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
     const variazione = p === 0 ? null : Math.round(((Math.abs(attuale) - Math.abs(p)) / Math.abs(p)) * 100);
     return (
       <>
-        <td className={cn("whitespace-nowrap border-l px-2 py-1.5 text-right text-xs tabular-nums text-muted-foreground", forte && "font-semibold", p < 0 && "text-rose-700/80")}>
+        <td className={cn("whitespace-nowrap border-l px-2 py-1.5 text-right text-xs tabular-nums text-muted-foreground", forte && "font-semibold", p < 0 && "text-red-700/80")}>
           {p === 0 ? "—" : euro(p)}
         </td>
         <td
@@ -754,7 +738,7 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
   const td = (tipo: TipoColonna, extra?: string) => cn("whitespace-nowrap px-2 py-1.5 text-right text-xs", SFONDO_COLONNA[tipo], extra);
   const prima = "sticky left-0 z-10 min-w-[240px] max-w-[300px] px-3 py-1.5 text-left";
   const importo = (cents: number, label: string, righe: DettaglioCella[], mese: number | null, daClassificare: boolean) => (
-    <span className={cn("tabular-nums", cents < 0 && "text-rose-700")}>
+    <span className={cn("tabular-nums", cents < 0 && "text-red-700")}>
       {cents === 0 && !righe.some((d) => mese == null || Number(d.data.slice(5, 7)) === mese) ? (
         <span className="text-muted-foreground">—</span>
       ) : (
@@ -790,14 +774,14 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
         return (
           <td
             key={c.mese}
-            className={cn(td(c.tipo), v != null && v < 0 ? "font-medium text-red-700 dark:text-red-400" : v != null && fine && v < r.sogliaCents ? "text-amber-700 dark:text-amber-400" : "")}
+            className={cn(td(c.tipo), v != null && v < 0 ? "font-medium text-red-700 dark:text-red-400" : v != null && fine && v < r.sogliaCents ? "text-orange-700 dark:text-orange-400" : "")}
             title={v == null ? r.saldo.avviso ?? undefined : undefined}
           >
             <span className="tabular-nums">{euro(v)}</span>
           </td>
         );
       })}
-      <td className={cn("whitespace-nowrap bg-muted px-2 py-1.5 text-right text-xs tabular-nums", totaleAnno != null && totaleAnno < 0 && "text-rose-700")}>{euro(totaleAnno)}</td>
+      <td className={cn("whitespace-nowrap bg-muted px-2 py-1.5 text-right text-xs tabular-nums", totaleAnno != null && totaleAnno < 0 && "text-red-700")}>{euro(totaleAnno)}</td>
       {confronto && <><td className="border-l bg-muted/40" /><td className="bg-muted/40" /></>}
     </tr>
   );
@@ -813,7 +797,7 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
             {r.colonne.map((c) => (
               <th key={c.mese} scope="col" className={cn("min-w-[96px] px-2 py-2 text-right text-xs font-semibold", SFONDO_COLONNA[c.tipo])}>
                 <span className="block">{t(MESI[c.mese - 1])}</span>
-                <span className={cn("block text-[10px] font-normal", c.tipo === "consuntivo" ? "text-muted-foreground" : c.tipo === "in-corso" ? "text-amber-800" : "text-sky-800")}>
+                <span className={cn("block text-[10px] font-normal", c.tipo === "consuntivo" ? "text-muted-foreground" : c.tipo === "in-corso" ? "text-orange-800" : "text-sky-800")}>
                   {t(ETICHETTA_COLONNA[c.tipo])}
                 </span>
               </th>
@@ -852,8 +836,8 @@ function TabellaCategorie({ r, aree, chiuse, onToggle, onApri, confronto = null 
                     const espansa = aperte.has(c.chiave);
                     return (
                       <Fragment key={c.chiave}>
-                        <tr className={cn("border-t", c.daClassificare && "text-amber-700 dark:text-amber-400")}>
-                          <th scope="row" className={cn(prima, "font-normal", c.daClassificare ? "bg-card font-medium text-amber-700 dark:text-amber-400" : "bg-card")}>
+                        <tr className={cn("border-t", c.daClassificare && "text-orange-700 dark:text-orange-400")}>
+                          <th scope="row" className={cn(prima, "font-normal", c.daClassificare ? "bg-card font-medium text-orange-700 dark:text-orange-400" : "bg-card")}>
                             <span className="flex items-center gap-1.5 pl-3">
                               {dettagliabile ? (
                                 <button
@@ -919,13 +903,13 @@ function VistaMese({ r, onApri }: { r: RendicontoCassa; onApri: (titolo: string,
     <li key={label} className={cn("flex items-center justify-between gap-3 px-3 py-2", forte && "bg-muted/40 font-semibold", rientro && "pl-6")}>
       <span className="min-w-0 text-[13px]">{t(label)}</span>
       {cents == null || cents === 0 || !voci.length ? (
-        <span className={cn("shrink-0 text-[13px] tabular-nums", cents != null && cents < 0 && "text-rose-700")}>{cents === 0 ? "—" : euro(cents)}</span>
+        <span className={cn("shrink-0 text-[13px] tabular-nums", cents != null && cents < 0 && "text-red-700")}>{cents === 0 ? "—" : euro(cents)}</span>
       ) : (
         <button
           type="button"
           aria-label={t("Apri il dettaglio di {label} · {valore} {anno}: {cents}", { label: t(label), valore: String(MESI_LUNGHI[i] ?? ""), anno: String(r.anno ?? ""), cents: euro(cents) })}
           onClick={() => onApri(`${t(label)} · ${t(MESI_LUNGHI[i])} ${r.anno}`, voci, mese)}
-          className={cn("shrink-0 text-[13px] tabular-nums underline-offset-2 hover:underline", cents < 0 && "text-rose-700")}
+          className={cn("shrink-0 text-[13px] tabular-nums underline-offset-2 hover:underline", cents < 0 && "text-red-700")}
         >
           {euro(cents)}
         </button>
@@ -993,7 +977,7 @@ function DettaglioSheet({ r, selezione, onClose, onClassifica }: { r: Rendiconto
         <SheetHeader>
           <SheetTitle className="pr-6 text-base">{selezione?.titolo}</SheetTitle>
           <SheetDescription>
-            {t("{n} movimenti · totale", { n: righe.length })} <span className={cn("font-semibold tabular-nums", totale < 0 && "text-rose-700")}>{euro(totale)}</span>
+            {t("{n} movimenti · totale", { n: righe.length })} <span className={cn("font-semibold tabular-nums", totale < 0 && "text-red-700")}>{euro(totale)}</span>
           </SheetDescription>
         </SheetHeader>
         {onClassifica && (selezione?.daClassificare || selezione?.voci.some((v) => VOCE_PER_CHIAVE.get(v)?.daClassificare)) && righe.some((d) => d.bankTransactionId) && (
@@ -1009,7 +993,7 @@ function DettaglioSheet({ r, selezione, onClose, onClassifica }: { r: Rendiconto
               <li key={`${d.id}:${d.data}`} className="space-y-1 p-3 text-sm">
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 font-medium">{d.descrizione}</p>
-                  <p className={cn("shrink-0 font-semibold tabular-nums", d.cents < 0 && "text-rose-700")}>{euro(d.cents)}</p>
+                  <p className={cn("shrink-0 font-semibold tabular-nums", d.cents < 0 && "text-red-700")}>{euro(d.cents)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <span className="tabular-nums">{data(d.data)}</span>

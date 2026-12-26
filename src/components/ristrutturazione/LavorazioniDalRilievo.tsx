@@ -65,7 +65,7 @@ export function LavorazioniDalRilievo({ lavorazioni, codice, voci, progettoId, c
                     <label className="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-muted/50">
                       <Checkbox className="mt-0.5" checked={!escluse.has(p.id)} onCheckedChange={(si) => setEscluse((prima) => { const dopo = new Set(prima); if (si) dopo.delete(p.id); else dopo.add(p.id); return dopo; })} />
                       <span className="min-w-0 flex-1 text-sm">{p.descrizione}<span className="block text-[11px] text-muted-foreground">{p.capitolo_nome}</span></span>
-                      <span className={`shrink-0 text-sm tabular-nums ${p.quantita === null ? "text-amber-700" : ""}`}>
+                      <span className={`shrink-0 text-sm tabular-nums ${p.quantita === null ? "text-orange-700" : ""}`}>
                         {p.quantita === null ? t("da misurare") : `${p.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} ${UNITA[p.unita_misura] ?? p.unita_misura}`}
                       </span>
                     </label>

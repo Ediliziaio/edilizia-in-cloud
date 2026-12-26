@@ -7,13 +7,13 @@
  * pronto a chiamarli. Un interruttore che non dice cosa accende è un
  * interruttore che nessuno osa toccare.
  */
+import { InterruttoreConferma } from "@/components/admin/InterruttoreConferma";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import { PhoneOutgoing, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
@@ -124,14 +124,20 @@ export function RichiamoACaldoTab() {
                   : "Il sistema non guarda nemmeno i lead. Accendilo quando vuoi che cominci."}
               </p>
             </div>
-            <Switch
-              checked={acceso}
+            <InterruttoreConferma
+              acceso={acceso}
               disabled={stato.isLoading || inCorso}
-              onCheckedChange={(v) => {
+              onConferma={(v) => {
                 setInCorso(true);
                 cambia.mutate(v, { onSettled: () => setInCorso(false) });
               }}
-              aria-label="Richiamo a caldo attivo"
+              nome="Richiamo a caldo attivo"
+              testo={(nuovo) => ({
+                titolo: nuovo ? "Accendere il richiamo a caldo?" : "Spegnere il richiamo a caldo?",
+                chi: `tutte le aziende con un agente vocale${pronti.data ? ` (adesso ${pronti.data.aziendeConAgente})` : ""}.`,
+                effetto: nuovo ? `il sistema comincia a cercare i lead da richiamare${pronti.data ? `: adesso ne trova ${pronti.data.leadPronti}` : ""}.` : "non viene più proposta nessuna chiamata.",
+                conferma: nuovo ? "Accendi" : "Spegni",
+              })}
             />
           </div>
 

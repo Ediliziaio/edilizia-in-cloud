@@ -34,12 +34,12 @@ export function ControlloAppalto({riepilogo,totali,sal,valore,aSal,contratto}: P
     { nome: "Crediti su fatture", valore: totali.daIncassare ?? null, titolo: null, icona: Wallet, sezione: "sal",
       nota: "Contratto e lavori collegati" },
   ];
-  return <div className="space-y-2 px-4 pb-3 text-sm">
+  return <div className="generale-contratto-controlli space-y-2 px-4 pb-3 text-sm">
     <div className="grid gap-2 sm:grid-cols-3">
       {schede.map(({nome,titolo,valore,nota,icona:Icona,sezione}) =>
         <Link key={nome} to={base+sezione} className="group rounded-xl border bg-card p-3 transition-colors hover:border-primary focus-visible:ring-2">
           <span className="flex items-center gap-2 text-xs font-medium"><Icona className="size-4 shrink-0 text-primary"/>{titolo ?? nome}<ArrowUpRight className="ml-auto size-4 shrink-0 text-muted-foreground"/></span>
-          <strong className={titolo || (sezione === "sal" && nome.startsWith("SAL") && valore) ? "my-1 block text-lg tabular-nums text-amber-700 dark:text-amber-300" : "my-1 block text-lg tabular-nums"}>{euro(valore)}</strong>
+          <strong className={titolo || (sezione === "sal" && nome.startsWith("SAL") && valore) ? "my-1 block text-lg tabular-nums text-orange-700 dark:text-orange-300" : "my-1 block text-lg tabular-nums"}>{euro(valore)}</strong>
           <span className="text-xs text-muted-foreground">{nota}</span>
         </Link>)}
     </div>

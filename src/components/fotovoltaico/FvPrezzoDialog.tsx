@@ -138,12 +138,12 @@ export function FvPrezzoDialog({ data, listino, regole, puoApprovare, vedeMargin
           </dl>
 
           {conto.scontoLimitato && (
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-orange-800">
               {t("Lo sconto supera il massimo delle regole aziendali: si ferma a {importo}.", { importo: formattaEuro(conto.scontoApplicato, 2) })}
             </p>
           )}
           {daApprovare && (
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-orange-800">
               {t("{pct}% sotto il listino: per emettere serve chi approva gli sconti.", { pct: formattaNumero(daApprovare.pct, 1) })}
             </p>
           )}

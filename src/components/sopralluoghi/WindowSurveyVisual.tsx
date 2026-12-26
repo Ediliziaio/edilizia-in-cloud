@@ -419,7 +419,7 @@ export function WindowSurveyVisual({
                   <dt className="text-[10px] font-medium text-slate-500">
                     {t("C · Cielino")}
                   </dt>
-                  <dd className="text-sm font-medium text-amber-800">
+                  <dd className="text-sm font-medium text-orange-800">
                     {t("Da rilevare")}
                   </dd>
                 </div>
@@ -470,7 +470,7 @@ export function WindowSurveyVisual({
           <p
             key={warning}
             role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900"
           >
             {t(warning)}
           </p>
@@ -624,7 +624,7 @@ export function WindowSurveyVisual({
                 : t("Aggiungi nota sul disegno")}
             </Button>
             {pinMode && !pending && (
-              <p role="status" className="text-xs text-amber-800">
+              <p role="status" className="text-xs text-orange-800">
                 {t(
                   "Tocca il punto sul disegno. Con tastiera, Invio posiziona la nota al centro.",
                 )}

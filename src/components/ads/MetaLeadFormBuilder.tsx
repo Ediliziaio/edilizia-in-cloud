@@ -574,7 +574,7 @@ export function MetaLeadFormBuilder({
               className="min-h-16"
             />
           </div>
-          <Alert className="border-amber-200 bg-amber-50">
+          <Alert className="border-orange-200 bg-orange-50">
             <AlertTitle className="text-xs">{t("Tip GDPR")}</AlertTitle>
             <AlertDescription className="text-[11px]">
               {t("La policy deve specificare: finalità (lead/preventivo), base giuridica (consenso), durata conservazione, diritti dell'utente (cancellazione/portabilità), eventuale trasferimento dati (es. CRM).")}
@@ -588,7 +588,7 @@ export function MetaLeadFormBuilder({
         <section className="space-y-3 rounded-2xl border bg-white p-5">
           <header>
             <h3 className="flex items-center gap-2 text-base font-semibold text-slate-950">
-              <Sparkles className="h-4 w-4 text-fuchsia-600" />
+              <Sparkles className="h-4 w-4 text-blue-600" />
               {t("Schermata \"Grazie\"")}
             </h3>
             <p className="text-xs text-slate-500">
@@ -772,7 +772,7 @@ function QuestionRow({
   return (
     <div className={cn(
       "rounded-lg border p-3",
-      isPrefilled ? "border-blue-200 bg-blue-50/30" : "border-violet-200 bg-violet-50/30",
+      isPrefilled ? "border-blue-200 bg-blue-50/30" : "border-blue-200 bg-blue-50/30",
     )}>
       <div className="flex items-center gap-2">
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300" />
@@ -799,7 +799,7 @@ function QuestionRow({
         </Button>
       </div>
       {expanded && custom && (
-        <div className="mt-3 space-y-2 border-t border-violet-200 pt-3">
+        <div className="mt-3 space-y-2 border-t border-blue-200 pt-3">
           <div>
             <Label className="mb-1 block text-[10px] font-semibold max-md:text-[11px]">{t("Domanda")}</Label>
             <Input

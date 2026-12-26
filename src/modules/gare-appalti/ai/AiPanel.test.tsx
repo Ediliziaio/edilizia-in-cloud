@@ -85,3 +85,21 @@ it('propone di rielaborare un risultato già completato', async () => {
  mount();
  expect(await screen.findByRole('button', { name: 'Rielabora' })).toBeVisible();
 });
+
+it('mostra il passo citato e distingue ciò che è scritto nel documento da ciò che non si ritrova', async () => {
+ const citation = { document_id: 'source', document_name: 'Disciplinare.pdf', version: 1, sha256: 'x', section: '', page: 4, quote: 'Sopralluogo obbligatorio', grounded: true };
+ const job = { action: 'rispondi', status: 'done', progress: 100, message: '', model: 'modello locale', source_snapshot: [document], created_by: 'user',
+  created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+ mocks.rows = [
+  { ...job, id: 'a', input: { question: 'Serve il sopralluogo?' }, result: { answer: 'Sì.', citations: [citation, { ...citation, page: null, quote: 'Frase inventata', grounded: false }] } },
+  { ...job, id: 'b', input: { question: 'E la garanzia?' }, result: { answer: 'Forse.', citations: [] } },
+ ];
+ mocks.ai.mockResolvedValue({ available: true });
+ mount();
+ expect(await screen.findByText('«Sopralluogo obbligatorio»')).toBeVisible();
+ expect(screen.getByRole('button', { name: 'Disciplinare.pdf · pagina 4' })).toBeVisible();
+ expect(screen.getByText('Scritto nel documento')).toBeVisible();
+ expect(screen.getByText('Non ritrovato: controlla')).toBeVisible();
+ fireEvent.click(screen.getByRole('button', { name: /E la garanzia/ }));
+ expect(screen.getByRole('note')).toHaveTextContent('Nessuna fonte indicata');
+});

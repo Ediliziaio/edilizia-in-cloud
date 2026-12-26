@@ -13,9 +13,10 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ import { Map as IconaScheda,
   Settings,
   Phone,
   User,
-  ArrowRight,
+  Navigation,
   FileCheck,
   X,
 } from "lucide-react";
@@ -61,11 +62,15 @@ import {
   FASI,
   contaPerFase,
   cosaFareOra,
+  cosaManca,
   fasePratica,
   filtraBacheca,
+  GRUPPI_AGENDA,
+  gruppoAgenda,
+  linkNavigatore,
+  luogo,
   ordinaBacheca,
-  prossimaAzione,
-  quando,
+  quandoIn,
   type FasePratica,
   type FiltriBacheca,
   type PeriodoFiltro,
@@ -76,7 +81,8 @@ import {
   leggiFiltriBacheca,
   scriviFiltriBacheca,
 } from "@/lib/sopralluoghi/filtriBacheca";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useFormatiCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { linkTelefono } from "@/hooks/campo/useCampoGiornata";
 
 const COLORI: Record<
   FasePratica,
@@ -93,8 +99,8 @@ const COLORI: Record<
     descrizione: "Appuntamenti già fissati",
   },
   in_corso: {
-    badge: "bg-amber-50 text-amber-700",
-    bordo: "#d97706",
+    badge: "bg-orange-50 text-orange-700",
+    bordo: "#ea580c",
     descrizione: "Rilievi da completare",
   },
   completato: {
@@ -115,10 +121,12 @@ const COLORI: Record<
 };
 const TONO = {
   normale: "text-slate-500",
-  oggi: "font-medium text-amber-700",
+  oggi: "font-medium text-orange-700",
   ritardo: "font-medium text-red-600",
   nessuna: "text-slate-500",
 };
+/** Rilievo già cominciato: la data passata non è un ritardo, conta cosa manca. */
+const VISITA_COMINCIATA: readonly FasePratica[] = ["in_corso", "completato", "firmato", "preventivo"];
 const PERIODI: { value: PeriodoFiltro; label: string }[] = [
   { value: "tutti", label: "Tutte le date" },
   { value: "oggi", label: "Oggi" },
@@ -131,11 +139,12 @@ const PERIODI: { value: PeriodoFiltro; label: string }[] = [
 
 function Scheda({ s, adesso }: { s: SopralluogoBacheca; adesso: Date }) {
   const t = useT();
+  const { locale } = useFormatiCampo();
   const fase = fasePratica(s);
   if (!fase) return null;
-  const fatto = ["completato", "firmato", "preventivo"].includes(fase);
-  const q = quando(s.scheduled_at, adesso, fatto);
-  const azione = prossimaAzione(s, adesso);
+  const q = quandoIn(t, locale, s.scheduled_at, adesso, VISITA_COMINCIATA.includes(fase));
+  const manca = cosaManca(s, t);
+  const naviga = linkNavigatore(s);
   return (
     <Card className="min-w-0 rounded-lg border-slate-200  bg-white shadow-sm transition hover:border-orange-200 hover:shadow-sm">
       <CardContent className="flex flex-col gap-2 p-2">
@@ -163,13 +172,11 @@ function Scheda({ s, adesso }: { s: SopralluogoBacheca; adesso: Date }) {
           </p>
           <p className="flex items-start gap-1.5 text-xs text-slate-500">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span
-              className="line-clamp-2"
-              title={[s.address, s.city].filter(Boolean).join(", ")}
-            >
-              {[s.address, s.city].filter(Boolean).join(", ") ||
-                t("Indirizzo da indicare")}
-            </span>
+            {naviga ? (
+              <a href={naviga} target="_blank" rel="noreferrer" className="line-clamp-2 hover:text-primary hover:underline" title={t("Portami lì")}>{luogo(s)}</a>
+            ) : (
+              <span className="line-clamp-2">{luogo(s) || t("Indirizzo da indicare")}</span>
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1">
@@ -178,7 +185,7 @@ function Scheda({ s, adesso }: { s: SopralluogoBacheca; adesso: Date }) {
             </span>
             {s.cliente_telefono && (
               <a
-                href={`tel:${s.cliente_telefono}`}
+                href={linkTelefono(s.cliente_telefono) ?? undefined}
                 className="inline-flex items-center gap-1 text-sky-700 hover:underline"
               >
                 <Phone className="h-3 w-3" />
@@ -187,8 +194,8 @@ function Scheda({ s, adesso }: { s: SopralluogoBacheca; adesso: Date }) {
             )}
           </div>
         </div>
-        {azione && (
-          <p className="border-t pt-2 text-xs text-slate-500">{azione}</p>
+        {manca && (
+          <p className="border-t pt-2 text-xs font-medium text-orange-700">{manca}</p>
         )}
       </CardContent>
     </Card>
@@ -215,7 +222,7 @@ function PipelineSopralluoghi({
   const accent: Record<FasePratica, string> = {
     da_pianificare: "border-t-slate-500",
     pianificato: "border-t-sky-500",
-    in_corso: "border-t-amber-500",
+    in_corso: "border-t-orange-500",
     completato: "border-t-emerald-500",
     firmato: "border-t-violet-500",
     preventivo: "border-t-teal-500",
@@ -270,6 +277,7 @@ function PipelineSopralluoghi({
 
 export default function SopralluoghiList() {
   const t = useT();
+  const { locale } = useFormatiCampo();
   const vaiA = useNavigate();
   const permessi = usePermissions();
   const puoCreare = !permessi.solaLettura && sopralluoghiAuthorization(permessi).crea;
@@ -288,7 +296,7 @@ export default function SopralluoghiList() {
   ], { restoreView: false });
   const filtri = useMemo(() => leggiFiltriBacheca(params), [params]);
   // Telefono: sempre l'elenco a righe (la bacheca a colonne è da tablet in su).
-  const telefono = useIsMobile(640);
+  const telefono = useIsMobile();
   const vista = !telefono && params.get("sop_vista") === "pipeline" ? "pipeline" : "elenco";
   const [pagina, setPagina] = useState(1);
   const [daPianificare, setDaPianificare] = useState<SopralluogoBacheca | null>(
@@ -354,13 +362,14 @@ export default function SopralluoghiList() {
   // resta quello della bacheca.
   const colonneSop = useTabellaAScelta<(typeof elenco)[number]>("sopralluoghi", [
     { chiave: "codice", titolo: t("Codice"), prima: true, valore: (s) => s.code },
-    { chiave: "tipo", titolo: t("Tipo"), valore: (s) => (s.tipo === "commerciale" ? 0 : 1) },
+    { chiave: "data", titolo: t("Data e ora"), valore: (s) => s.scheduled_at ?? null },
     { chiave: "cliente", titolo: t("Cliente"), valore: (s) => s.cliente_nome ?? null },
     { chiave: "fase", titolo: t("Fase"), valore: (s) => FASI.findIndex((f) => f.fase === fasePratica(s)) },
-    { chiave: "data", titolo: t("Data e ora"), valore: (s) => s.scheduled_at ?? null },
+    { chiave: "manca", titolo: t("Cosa manca"), valore: (s) => cosaManca(s, t) },
     { chiave: "tecnico", titolo: t("Tecnico"), valore: (s) => s.tecnico_nome ?? null },
-    { chiave: "indirizzo", titolo: t("Indirizzo"), valore: (s) => [s.address, s.city].filter(Boolean).join(", ") || null },
+    { chiave: "indirizzo", titolo: t("Indirizzo"), valore: (s) => luogo(s) || null },
     { chiave: "telefono", titolo: t("Telefono"), valore: (s) => s.cliente_telefono ?? null },
+    { chiave: "tipo", titolo: t("Tipo"), valore: (s) => (s.tipo === "commerciale" ? 0 : 1) },
     { chiave: "azioni", titolo: t("Azioni"), ultima: true },
   ]);
   const elencoOrdinato = colonneSop.ordina(elenco);
@@ -374,6 +383,16 @@ export default function SopralluoghiList() {
     canDelete: !!permessi.isAdmin,
     filename: "sopralluoghi", columns: [{ key: "documento", label: "Codice" }, { key: "cliente", label: "Cliente" }, { key: "indirizzo", label: "Indirizzo" }, { key: "tecnico", label: "Tecnico" }, { key: "data", label: "Appuntamento" }, { key: "stato", label: "Fase" }],
   });
+  const inPagina = elencoOrdinato.slice((paginaAttuale - 1) * 24, paginaAttuale * 24);
+  // I gruppi (Oggi, Prossimi…) valgono con l'ordine di serie; chi ordina per una colonna vuole un elenco solo.
+  const perGruppo = colonneSop.ordinamento
+    ? [{ gruppo: "tutti", titolo: null as string | null, quanti: 0, righe: inPagina }]
+    : GRUPPI_AGENDA.map((g) => ({
+        gruppo: g.gruppo as string,
+        titolo: t(g.etichetta) as string | null,
+        quanti: elenco.filter((s) => gruppoAgenda(s, adesso) === g.gruppo).length,
+        righe: inPagina.filter((s) => gruppoAgenda(s, adesso) === g.gruppo),
+      })).filter((g) => g.righe.length > 0);
   const imposta = (p: Partial<FiltriBacheca>) => {
     setPagina(1);
     setParams(
@@ -404,7 +423,7 @@ export default function SopralluoghiList() {
         nuovo={puoCreare ? { etichetta: t("Nuovo sopralluogo"), onClick: () => vaiA("/azienda/sopralluoghi/nuovo") } : undefined}
       />
       {!isError && (
-        <OperationalSummary compatto fascia label={t("Riepilogo sopralluoghi")} title={t("Dalla visita al preventivo")} icon={Calendar} note={t("I numeri principali seguono le regole dell’agenda e delle fasi. Seleziona un indicatore per filtrare.")}>
+        <OperationalSummary label={t("Riepilogo sopralluoghi")} title={t("Dalla visita al preventivo")} icon={Calendar} note={t("I numeri principali seguono le regole dell’agenda e delle fasi. Seleziona un indicatore per filtrare.")}>
           {isLoading ? (
             [0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-12 rounded-lg" />
@@ -456,7 +475,7 @@ export default function SopralluoghiList() {
           )}
         </OperationalSummary>
       )}
-      <BarraElenco label={t("Filtri sopralluoghi")} classeFiltri="max-sm:flex-wrap"
+      <BarraElenco label={t("Filtri sopralluoghi")} classeFiltri="max-md:flex-wrap"
         destra={<>
           {!telefono && vista === "elenco" && <SceltaColonne colonne={colonneSop.scelta} compatto />}
           {!telefono && <OperationalViewSwitch
@@ -475,20 +494,20 @@ export default function SopralluoghiList() {
             }
           />}
         </>}>
-        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
-            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+        <div className={cn(RICERCA_ELENCO, "max-md:!basis-full")}>
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400 max-md:top-[15px]" />
             <Input
               aria-label={t("Cerca per cliente, telefono, indirizzo o codice")}
               placeholder={t("Cliente, indirizzo, codice o telefono…")}
-              className="h-8 pl-8 text-xs max-sm:h-9 max-sm:text-sm"
+              className="h-8 pl-8 text-xs max-md:h-11 max-md:text-base"
               value={filtri.testo}
               onChange={(e) => imposta({ testo: e.target.value })}
             />
           </div><Select value={filtri.fase} onValueChange={value => imposta({fase:value as FasePratica | "tutte"})}>
-          <SelectTrigger aria-label={t("Fase dei sopralluoghi")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:min-w-0 max-sm:flex-1 max-sm:text-sm")}><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={t("Fase dei sopralluoghi")} className={cn(TENDINA_STATO_BARRA, "max-md:h-11 max-md:min-w-0 max-md:flex-1 max-md:text-sm")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="tutte">{t("Tutte le fasi")}</SelectItem>{FASI.map(f => <SelectItem key={f.fase} value={f.fase}>{t(f.etichetta)}</SelectItem>)}</SelectContent>
         </Select><Select value={filtri.ambito ?? "tutti"} onValueChange={value => imposta({ambito:value as FiltriBacheca["ambito"]})}>
-          <SelectTrigger aria-label={t("Tipo di sopralluogo")} className="h-8 w-[172px] max-w-full text-xs max-sm:h-9 max-sm:min-w-0 max-sm:flex-1 max-sm:text-sm"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label={t("Tipo di sopralluogo")} className="h-8 w-[172px] max-w-full text-xs max-md:h-11 max-md:min-w-0 max-md:flex-1 max-md:text-sm"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="tutti">{t("Commerciali e tecnici")}</SelectItem><SelectItem value="commerciali">{t("Commerciali")}</SelectItem><SelectItem value="tecnici">{t("Tecnici")}</SelectItem></SelectContent>
         </Select><OperationalExtraFilters count={Number(filtri.periodo !== "tutti") + Number(filtri.tecnico !== "tutti") + Number(!!filtri.soloSenzaPreventivo) + Number(!!filtri.soloBozzeFerme) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -613,23 +632,23 @@ export default function SopralluoghiList() {
             </Button>
           </CardContent>
         </Card>
+      ) : elenco.length === 0 && !attivi ? (
+        <PaginaVuota icona={ClipboardList} azione={puoCreare && <Button variant="outline" size="sm" onClick={() => vaiA("/azienda/sopralluoghi/nuovo")}>{t("Crea il primo sopralluogo")}</Button>}>
+          {t("Qui programmi i rilievi e ritrovi misure, foto e note di ogni visita.")}
+        </PaginaVuota>
       ) : elenco.length === 0 ? (
         <Card>
           <CardContent className="p-10 text-center">
             <ClipboardList className="mx-auto mb-3 h-8 w-8 text-slate-300" />
             <p className="font-semibold">
-              {attivi ? t("Nessun sopralluogo per questi filtri") : t("Nessun sopralluogo")}
+              {t("Nessun sopralluogo per questi filtri")}
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              {attivi
-                ? t("Modifica la ricerca o azzera i filtri per rivedere le pratiche.")
-                : t("Crea il primo sopralluogo per iniziare a pianificare i rilievi.")}
+              {t("Modifica la ricerca o azzera i filtri per rivedere le pratiche.")}
             </p>
-            {!!attivi && (
-              <Button variant="outline" className="mt-3" onClick={azzera}>
-                {t("Azzera filtri")}
-              </Button>
-            )}
+            <Button variant="outline" className="mt-3" onClick={azzera}>
+              {t("Azzera filtri")}
+            </Button>
           </CardContent>
         </Card>
       ) : vista === "pipeline" ? (
@@ -645,23 +664,39 @@ export default function SopralluoghiList() {
       ) : (
         <>
           {telefono && (
-            <ul aria-label={t("Elenco sopralluoghi")} className="divide-y overflow-hidden rounded-lg border bg-card">
-              {elencoOrdinato.slice((paginaAttuale - 1) * 24, paginaAttuale * 24).map((s) => {
-                const fase = fasePratica(s)!;
-                const data = quando(s.scheduled_at, adesso, ["completato", "firmato", "preventivo"].includes(fase));
-                return (
-                  <li key={s.id}>
-                    <Link to={`/azienda/sopralluoghi/${s.id}`} className="flex items-center gap-3 px-3 py-2.5">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{s.cliente_nome || t("Cliente non indicato")}</span>
-                        <span className={cn("block truncate text-xs max-[379px]:whitespace-normal", TONO[data.tono])}>{s.code} · {data.testo}</span>
-                      </span>
-                      <Badge className={cn("shrink-0 whitespace-nowrap", COLORI[fase].badge)}>{t(FASI.find((f) => f.fase === fase)?.etichetta ?? "")}</Badge>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-3" role="region" aria-label={t("Elenco sopralluoghi")}>
+              {perGruppo.map((g) => (
+                <section key={g.gruppo} aria-label={g.titolo ?? undefined}>
+                  {g.titolo && <h2 className="flex items-baseline gap-2 px-1 pb-1.5 text-sm font-semibold">{g.titolo}<span className="text-xs font-normal tabular-nums text-muted-foreground">{g.quanti}</span></h2>}
+                  <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+                    {g.righe.map((s) => {
+                      const fase = fasePratica(s)!;
+                      const data = quandoIn(t, locale, s.scheduled_at, adesso, VISITA_COMINCIATA.includes(fase));
+                      const manca = cosaManca(s, t);
+                      const naviga = linkNavigatore(s), chiama = linkTelefono(s.cliente_telefono);
+                      const nome = s.cliente_nome || t("Cliente non indicato");
+                      return (
+                        <li key={s.id} className="flex items-center gap-1 pr-1.5">
+                          <Link to={`/azienda/sopralluoghi/${s.id}`} className="min-w-0 flex-1 py-2.5 pl-3">
+                            <span className="flex items-center gap-2">
+                              <span className="min-w-0 truncate text-sm font-semibold">{nome}</span>
+                              <Badge className={cn("ml-auto shrink-0 whitespace-nowrap text-[11px]", COLORI[fase].badge)}>{t(FASI.find((f) => f.fase === fase)?.etichetta ?? "")}</Badge>
+                            </span>
+                            <span className="block truncate text-[13px]"><span className={TONO[data.tono]}>{data.testo}</span><span className="text-muted-foreground"> · {s.tecnico_nome || t("Tecnico da assegnare")}</span></span>
+                            <span className="block truncate text-[13px] text-muted-foreground">{luogo(s) || t("Indirizzo da indicare")}</span>
+                            {manca && <span className="block truncate text-[13px] font-medium text-orange-700">{manca}</span>}
+                          </Link>
+                          {(naviga || chiama) && <span className="flex shrink-0 flex-col">
+                            {naviga && <a href={naviga} target="_blank" rel="noreferrer" aria-label={t("Portami da {nome}", { nome })} className="flex size-11 items-center justify-center rounded-lg text-primary active:bg-muted"><Navigation aria-hidden="true" className="size-5" /></a>}
+                            {chiama && <a href={chiama} aria-label={t("Chiama {nome}", { nome })} className="flex size-11 items-center justify-center rounded-lg text-primary active:bg-muted"><Phone aria-hidden="true" className="size-5" /></a>}
+                          </span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
           )}
           {!telefono && selection.toolbar}
           {!telefono && selection.confirmation}
@@ -673,15 +708,17 @@ export default function SopralluoghiList() {
               </tr>
             </thead>
             <tbody>
-              {elencoOrdinato
-                .slice((paginaAttuale - 1) * 24, paginaAttuale * 24)
-                .map((s) => {
+              {perGruppo.map((g) => <Fragment key={g.gruppo}>
+                {g.titolo && <tr className="bg-slate-50/70 dark:bg-white/5">
+                  <th scope="rowgroup" colSpan={colonneSop.quante + Number(selection.enabled)} className="!py-1.5">
+                    <span className="sticky left-3">{g.titolo} <span className="font-normal tabular-nums text-muted-foreground">{g.quanti}</span></span>
+                  </th>
+                </tr>}
+                {g.righe.map((s) => {
                   const fase = fasePratica(s)!;
-                  const data = quando(
-                    s.scheduled_at,
-                    adesso,
-                    ["completato", "firmato", "preventivo"].includes(fase),
-                  );
+                  const data = quandoIn(t, locale, s.scheduled_at, adesso, VISITA_COMINCIATA.includes(fase));
+                  const manca = cosaManca(s, t);
+                  const naviga = linkNavigatore(s);
                   const href = `/azienda/sopralluoghi/${s.id}`;
                   const canPlan =
                     puoCreare &&
@@ -704,13 +741,21 @@ export default function SopralluoghiList() {
                         tipo: <td><TipoSopralluogoBadge tipo={s.tipo} /></td>,
                         cliente: (
                       <td>
+                        <div className="flex items-center justify-between gap-1">
                         <Link
                           to={href}
-                          className="block min-w-36 max-w-48 truncate font-medium hover:text-primary hover:underline"
+                          className="block min-w-32 max-w-48 truncate font-medium hover:text-primary hover:underline"
                           title={s.cliente_nome ?? undefined}
                         >
                           {s.cliente_nome || t("Cliente non indicato")}
                         </Link>
+                        {s.cliente_telefono && linkTelefono(s.cliente_telefono) && (
+                          <a href={linkTelefono(s.cliente_telefono)!} title={s.cliente_telefono} aria-label={t("Chiama {nome}", { nome: s.cliente_nome || s.cliente_telefono })}
+                            className="grid size-8 shrink-0 place-items-center rounded-lg text-primary hover:bg-muted">
+                            <Phone aria-hidden="true" className="size-3.5" />
+                          </a>
+                        )}
+                        </div>
                       </td>
                         ),
                         fase: (
@@ -727,9 +772,14 @@ export default function SopralluoghiList() {
                         ),
                         data: (
                       <td className="whitespace-nowrap">
-                        <span className={cn("text-xs", TONO[data.tono])}>
+                        <span className={cn("text-xs", TONO[data.tono])} title={s.scheduled_at ? new Date(s.scheduled_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : undefined}>
                           {data.testo}
                         </span>
+                      </td>
+                        ),
+                        manca: (
+                      <td>
+                        {manca ? <span className="block max-w-64 truncate text-xs font-medium text-orange-700" title={manca}>{manca}</span> : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
                         ),
                         tecnico: (
@@ -739,22 +789,24 @@ export default function SopralluoghiList() {
                         ),
                         indirizzo: (
                       <td>
-                        <span
-                          className="block min-w-48 max-w-72 truncate text-xs text-slate-500"
-                          title={[s.address, s.city].filter(Boolean).join(", ")}
-                        >
-                          {[s.address, s.city].filter(Boolean).join(", ") ||
-                            t("Indirizzo da indicare")}
-                        </span>
+                        {naviga ? (
+                          <a href={naviga} target="_blank" rel="noreferrer" title={`${t("Portami lì")}: ${luogo(s)}`} className="flex min-w-48 max-w-72 items-center gap-1.5 text-xs text-primary hover:underline">
+                            <Navigation aria-hidden="true" className="size-3.5 shrink-0" />
+                            <span className="truncate">{luogo(s)}</span>
+                          </a>
+                        ) : (
+                          <span className="block text-xs text-slate-500">{luogo(s) || t("Indirizzo da indicare")}</span>
+                        )}
                       </td>
                         ),
                         telefono: (
                       <td className="whitespace-nowrap text-xs">
                         {s.cliente_telefono ? (
                           <a
-                            href={`tel:${s.cliente_telefono}`}
-                            className="text-primary hover:underline"
+                            href={linkTelefono(s.cliente_telefono) ?? undefined}
+                            className="inline-flex items-center gap-1.5 text-primary hover:underline"
                           >
+                            <Phone aria-hidden="true" className="size-3.5 shrink-0" />
                             {s.cliente_telefono}
                           </a>
                         ) : (
@@ -777,16 +829,8 @@ export default function SopralluoghiList() {
                                 : t("Sposta data")}
                             </Button>
                           )}
-                          <Button
-                            asChild
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                          >
-                            <Link to={href}>
-                              {t("Apri")}
-                              <ArrowRight className="ml-1 h-3 w-3" />
-                            </Link>
+                          <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                            <Link to={href}>{t("Apri")}</Link>
                           </Button>
                         </div>
                       </td>
@@ -795,6 +839,7 @@ export default function SopralluoghiList() {
                     </tr>
                   );
                 })}
+              </Fragment>)}
             </tbody>
           </OperationalTable>}
           {pagine > 1 && (

@@ -11,7 +11,8 @@ import { oggiIso } from "./collegamentiFinanza";
 import type { ScadenzarioFilters } from "@/hooks/useScadenzario";
 import type { RiepilogoPeriodo, Somma } from "./riepilogoPeriodoTipi";
 
-export interface SettimanaScadenzario { incassare: Somma; pagare: Somma; troncato: boolean }
+/** `oggi`: quante di queste scadono proprio oggi (il pulsante «Oggi» del telefono). */
+export interface SettimanaScadenzario { incassare: Somma; pagare: Somma; troncato: boolean; oggi: number }
 
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
@@ -27,7 +28,8 @@ export function filtriSettimana(f: ScadenzarioFilters, oggi = oggiIso()): Scaden
 export async function caricaSettimana(companyId: string, filtri: ScadenzarioFilters, oggi = oggiIso()): Promise<SettimanaScadenzario> {
   const { righe, troncato } = await leggi(companyId, filtriSettimana(filtri, oggi));
   const r = calcolaRiepilogo(righe, { oggi });
-  return { incassare: r.entrate.aperto, pagare: r.uscite.aperto, troncato };
+  const diOggi = calcolaRiepilogo(righe.filter((x) => x.due_date?.slice(0, 10) === oggi), { oggi });
+  return { incassare: r.entrate.aperto, pagare: r.uscite.aperto, troncato, oggi: diOggi.entrate.aperto.n + diOggi.uscite.aperto.n };
 }
 
 export function useSettimanaScadenzario(companyId: string | undefined, filtri: ScadenzarioFilters, abilitato: boolean) {

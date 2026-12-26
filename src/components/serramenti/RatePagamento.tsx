@@ -141,7 +141,7 @@ export function RatePagamento({ rate, totale, onChange }: Props) {
         <div
           className={cn(
             "inline-flex items-center gap-1.5 text-sm font-bold max-md:w-full md:ml-auto",
-            ok ? "text-emerald-700" : "text-amber-600",
+            ok ? "text-emerald-700" : "text-orange-600",
           )}
           role="status"
           aria-live="polite"

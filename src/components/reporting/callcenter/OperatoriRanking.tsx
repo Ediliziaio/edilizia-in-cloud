@@ -1,335 +1,138 @@
-import { Fragment, type ReactNode, useState } from "react";
-import { useColonneTabella } from "@/hooks/useColonneTabella";
-import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronUp, ChevronDown, Crown, Medal, Award, Trophy } from "lucide-react";
-import { cn } from "@/lib/utils";
+/** La classifica degli operatori: una riga ciascuno, ordinata come si sceglie, col totale del team sui totali. */
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
+import { Fragment, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Users } from "lucide-react";
+import { Attesa, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
+import { TABELLA_REPORT, numeroReport, percentoReport, useDurata } from "@/components/reporting/PezziReport";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CallCenterKPI } from "@/hooks/useCallCenterReport";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { aggregaKpiTeam } from "@/lib/reporting/callCenterNumeri";
+import { aggregaKpiTeam, fasciaSoglie } from "@/lib/reporting/callCenterNumeri";
+import { cn } from "@/lib/utils";
 
-type SortField =
-  | "appuntamenti_fissati" | "tasso_app_su_assegnati"
-  | "tasso_contatto" | "avg_speed_to_lead_min"
-  | "tentativi_per_contatto" | "chiamate_per_giorno"
-  | "tasso_app_su_contattati" | "pct_lead_lavorati";
+type Ordine =
+  | "appuntamenti_fissati" | "tasso_app_su_assegnati" | "tasso_app_su_contattati" | "tasso_contatto"
+  | "avg_speed_to_lead_min" | "tentativi_per_contatto" | "chiamate_per_giorno" | "pct_lead_lavorati";
 
-const SORT_OPTIONS: { value: SortField; label: string; inverti?: boolean }[] = [
-  { value: "appuntamenti_fissati",    label: "Appuntamenti fissati" },
-  { value: "tasso_app_su_assegnati",  label: "App % su lead totali" },
-  { value: "tasso_app_su_contattati", label: "App % su contattati" },
-  { value: "tasso_contatto",          label: "Contatto sui lead lavorati" },
-  { value: "avg_speed_to_lead_min",   label: "Speed to Lead (più veloce)", inverti: true },
-  { value: "tentativi_per_contatto",  label: "Efficienza (meno tentativi)", inverti: true },
-  { value: "chiamate_per_giorno",     label: "Volume chiamate/giorno" },
-  { value: "pct_lead_lavorati",       label: "Lead lavorati %" },
+const ORDINI: { id: Ordine; nome: string; minoreEMeglio?: boolean }[] = [
+  { id: "appuntamenti_fissati", nome: "Appuntamenti fissati" },
+  { id: "tasso_app_su_assegnati", nome: "Appuntamenti sui contatti" },
+  { id: "tasso_app_su_contattati", nome: "Appuntamenti su chi risponde" },
+  { id: "tasso_contatto", nome: "Hanno risposto" },
+  { id: "avg_speed_to_lead_min", nome: "Tempo alla prima chiamata", minoreEMeglio: true },
+  { id: "tentativi_per_contatto", nome: "Chiamate per avere una risposta", minoreEMeglio: true },
+  { id: "chiamate_per_giorno", nome: "Chiamate al giorno" },
+  { id: "pct_lead_lavorati", nome: "Contatti chiamati" },
 ];
 
-function semaforoClass(field: string, val: number): string {
-  if (field === "tasso_contatto")
-    return val >= 60 ? "text-green-700 bg-green-50" : val >= 40 ? "text-amber-700 bg-amber-50" : "text-red-700 dark:text-red-400 bg-red-50";
-  if (field === "tasso_app_su_contattati" || field === "tasso_app_su_assegnati")
-    return val >= 20 ? "text-green-700 bg-green-50" : val >= 10 ? "text-amber-700 bg-amber-50" : "text-red-700 dark:text-red-400 bg-red-50";
-  if (field === "avg_speed_to_lead_min")
-    return val <= 10 ? "text-green-700 bg-green-50" : val <= 60 ? "text-amber-700 bg-amber-50" : "text-red-700 dark:text-red-400 bg-red-50";
-  if (field === "tentativi_per_contatto")
-    return val <= 2.5 ? "text-green-700 bg-green-50" : val <= 4 ? "text-amber-700 bg-amber-50" : "text-red-700 dark:text-red-400 bg-red-50";
-  if (field === "pct_lead_lavorati")
-    return val >= 90 ? "text-green-700 bg-green-50" : val >= 70 ? "text-amber-700 bg-amber-50" : "text-red-700 dark:text-red-400 bg-red-50";
-  return "";
+const COLORE = { buono: "font-semibold text-emerald-700 dark:text-emerald-400", medio: "font-semibold text-orange-700 dark:text-orange-300", scarso: "font-semibold text-red-700 dark:text-red-400" } as const;
+
+/** Un numero col suo giudizio. Senza dato, o con pochi casi, resta del colore del testo. */
+function Voto({ v, testo, casi, soglie, minore }: { v: number | null | undefined; testo: string; casi: number; soglie: readonly [number, number]; minore?: boolean }) {
+  const f = casi < CASI_MINIMI ? null : fasciaSoglie(v, soglie, minore);
+  return <span className={cn(f && COLORE[f])}>{testo}</span>;
 }
 
-/** Senza dato (divisore zero) si scrive «—», senza colore: non è né un voto buono né uno cattivo. */
-function CellBadge({ val, field, suffix = "" }: { val: number | null | undefined; field: string; suffix?: string }) {
-  if (val == null) return <span className="text-muted-foreground">—</span>;
-  const cls = semaforoClass(field, val);
-  if (!cls) return <span>{val}{suffix}</span>;
-  return <span className={cn("px-1.5 py-0.5 rounded text-xs font-semibold", cls)}>{val}{suffix}</span>;
-}
-
-const RANK_ICONS = [Crown, Medal, Award];
-const RANK_COLORS = ["text-yellow-500", "text-gray-400", "text-amber-600"];
-
-interface Props {
-  kpiList: CallCenterKPI[];
-  isLoading: boolean;
-}
-
-export function OperatoriRanking({ kpiList, isLoading }: Props) {
+export function OperatoriRanking({ kpiList, isLoading }: { kpiList: CallCenterKPI[]; isLoading: boolean }) {
   const t = useT();
-  const [sortBy, setSortBy] = useState<SortField>("appuntamenti_fissati");
-  const [ascending, setAscending] = useState(false);
+  const durata = useDurata();
+  const [ordine, setOrdine] = useState<Ordine>("appuntamenti_fissati");
+  const [rovescia, setRovescia] = useState(false);
   // Colonne a scelta (07/12/2026): l'ordinamento resta quello del menu «Ordina per».
   const colonne = useColonneTabella("classifica_operatori", [
     { chiave: "rank", etichetta: "#", fissa: true, ancorata: "inizio" },
     { chiave: "operatore", etichetta: t("Operatore"), fissa: true, ancorata: "inizio" },
-    { chiave: "lead", etichetta: "Lead" },
-    { chiave: "lavorati", etichetta: t("Lead lavorati %") },
-    { chiave: "contatto", etichetta: t("Cont. %") },
-    { chiave: "stl", etichetta: t("Tempo di risposta") },
-    { chiave: "tentativi", etichetta: t("Tentativi per contatto") },
+    { chiave: "lead", etichetta: t("Contatti") },
+    { chiave: "lavorati", etichetta: t("Chiamati") },
+    { chiave: "contatto", etichetta: t("Hanno risposto") },
+    { chiave: "stl", etichetta: t("Prima chiamata") },
+    { chiave: "tentativi", etichetta: t("Chiamate per risposta") },
     { chiave: "app", etichetta: t("Appuntamenti") },
-    { chiave: "appC", etichetta: t("App%C") },
-    { chiave: "appL", etichetta: t("App%L") },
-    { chiave: "show", etichetta: t("Show%") },
+    { chiave: "appC", etichetta: t("Su chi risponde") },
+    { chiave: "appL", etichetta: t("Sui contatti") },
+    { chiave: "show", etichetta: t("Presentati") },
     { chiave: "call", etichetta: t("Chiamate al giorno") },
     { chiave: "durata", etichetta: t("Durata media") },
   ]);
-  const chiavi = colonne.colonne.map((c) => c.chiave);
-  const celle = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k]}</Fragment>);
 
-  if (isLoading) {
-    return (
-      <Card>
-        <CardHeader><Skeleton className="h-6 w-48" /></CardHeader>
-        <CardContent className="space-y-3">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (!kpiList.length) {
-    return (
-      <Card>
-        <CardContent className="py-10">
-          <p className="text-center text-muted-foreground">{t("Nessun operatore trovato nel periodo")}</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const sortOpt = SORT_OPTIONS.find(o => o.value === sortBy);
-  const shouldInvert = sortOpt?.inverti ?? false;
-
+  const migliorePrimaIlMinore = ORDINI.find((o) => o.id === ordine)?.minoreEMeglio ?? false;
+  const crescente = rovescia !== migliorePrimaIlMinore;
   // Chi non ha il dato va in fondo, in qualunque verso: «nessun dato» non è il valore più basso né il più veloce.
-  const sorted = [...kpiList].sort((a, b) => {
-    const av = a[sortBy] as number | null;
-    const bv = b[sortBy] as number | null;
-    if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
-    return (ascending !== shouldInvert) ? av - bv : bv - av;
+  const righe = [...kpiList].sort((a, b) => {
+    const x = a[ordine], y = b[ordine];
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return crescente ? x - y : y - x;
   });
-
-  const len = sorted.length;
   // La riga del team: conteggi sommati e tassi sui totali, non la media dei tassi degli operatori.
   const team = aggregaKpiTeam(kpiList);
-  const testo = (v: number | null | undefined, suffix = "") => (v == null ? "—" : `${v}${suffix}`);
 
-  // Telefono: niente tabella a 13 colonne; una riga per operatore (appuntamenti,
-  // lead, contatto, velocità) ordinata come scelto, senza titolo né legenda.
+  const celle = (k: CallCenterKPI): Record<string, ReactNode> => ({
+    lead: numeroReport(k.lead_assegnati),
+    lavorati: <Voto v={k.pct_lead_lavorati} testo={percentoReport(k.pct_lead_lavorati)} casi={k.lead_assegnati} soglie={[70, 90]} />,
+    contatto: <Voto v={k.tasso_contatto} testo={percentoReport(k.tasso_contatto)} casi={k.lead_lavorati} soglie={[40, 60]} />,
+    stl: <Voto v={k.avg_speed_to_lead_min} testo={durata(k.avg_speed_to_lead_min)} casi={k.lead_lavorati} soglie={[5, 60]} minore />,
+    tentativi: numeroReport(k.tentativi_per_contatto),
+    app: <strong>{numeroReport(k.appuntamenti_fissati)}</strong>,
+    appC: <Voto v={k.tasso_app_su_contattati} testo={percentoReport(k.tasso_app_su_contattati)} casi={k.lead_contattati} soglie={[10, 20]} />,
+    appL: percentoReport(k.tasso_app_su_assegnati),
+    show: <Voto v={k.tasso_show_up} testo={percentoReport(k.tasso_show_up)} casi={k.appuntamenti_fissati} soglie={[50, 70]} />,
+    call: numeroReport(k.chiamate_per_giorno),
+    durata: durata(k.durata_media_min),
+  });
+  const riga = (id: string, posto: ReactNode, nome: ReactNode, k: CallCenterKPI, className?: string) => {
+    const c: Record<string, ReactNode> = { ...celle(k), rank: posto, operatore: nome };
+    return (
+      <TableRow key={id} className={className}>
+        {colonne.colonne.map(({ chiave }) => <TableCell key={chiave} className={cn(chiave !== "rank" && chiave !== "operatore" && "text-right tabular-nums")}>{c[chiave]}</TableCell>)}
+      </TableRow>
+    );
+  };
+
   return (
-    <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-      <CardHeader className="max-sm:p-0 max-sm:pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="text-base flex items-center gap-2 max-sm:hidden">
-            <Trophy className="h-4 w-4 text-primary" />
-            {t("Classifica Operatori")}
-          </CardTitle>
-          <div className="flex items-center gap-2 max-sm:w-full">
-            <span className="text-sm text-muted-foreground max-sm:hidden">{t("Ordina per:")}</span>
-            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortField)}>
-              <SelectTrigger className="w-[220px] h-8 text-xs max-sm:h-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:text-[13px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map(o => (
-                  <SelectItem key={o.value} value={o.value}>{t(o.label)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 px-2 max-sm:h-9"
-              onClick={() => setAscending(!ascending)}
-            >
-              {ascending ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              <span className="text-xs ml-1">{ascending ? t("Cresc.") : t("Decr.")}</span>
-            </Button>
-            <span className="max-sm:hidden"><SceltaColonne colonne={colonne} compatto /></span>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="max-sm:p-0">
-        <div className="elenco-telefono divide-y overflow-hidden rounded-lg border bg-card sm:hidden">
-          {sorted.map((k, idx) => {
-            // I lead senza operatore arrivano con nome e tassi vuoti.
-            const stl = k.avg_speed_to_lead_min;
-            return (
-              <RigaMobile
-                key={k.operatore_id ?? `senza-${idx}`}
-                sinistra={<span className="w-5 shrink-0 text-center text-[11px] font-semibold text-muted-foreground">{idx + 1}</span>}
+    <Pannello icona={Users} titolo={t("Classifica operatori")} azione={kpiList.length > 0 && (
+      <div className="flex items-center gap-1.5 max-sm:w-full">
+        <Select value={ordine} onValueChange={(v) => { setOrdine(v as Ordine); setRovescia(false); }}>
+          <SelectTrigger className="h-8 w-60 text-xs max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" aria-label={t("Ordina per")}><SelectValue /></SelectTrigger>
+          <SelectContent>{ORDINI.map((o) => <SelectItem key={o.id} value={o.id}>{t(o.nome)}</SelectItem>)}</SelectContent>
+        </Select>
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setRovescia(!rovescia)} aria-label={t("Inverti l'ordine")} title={t("Inverti l'ordine")}>
+          {crescente ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+        </Button>
+        <span className="max-sm:hidden"><SceltaColonne colonne={colonne} compatto /></span>
+      </div>
+    )}>
+      {isLoading ? <Attesa righe={4} /> : !kpiList.length ? <Vuoto>{t("Nessun operatore con contatti assegnati nel periodo.")}</Vuoto> : (
+        <>
+          <div className="elenco-telefono -mx-3 divide-y border-t sm:hidden">
+            {righe.map((k, i) => (
+              <RigaMobile key={k.operatore_id ?? `senza-${i}`}
+                sinistra={<span className="w-5 shrink-0 text-center text-xs font-semibold text-muted-foreground">{i + 1}</span>}
                 titolo={k.nome_operatore || k.email_operatore || t("Senza operatore")}
-                sottotitolo={t("{lead} lead · contatto {contatto}% · {tempo}", {
-                  lead: k.lead_assegnati ?? 0,
-                  contatto: k.tasso_contatto ?? "—",
-                  tempo: stl == null ? "—" : stl < 60 ? `${stl} min` : `${Math.round((stl / 60) * 10) / 10} h`,
-                })}
-                valore={t("{n} app.", { n: k.appuntamenti_fissati ?? 0 })}
-                stato={<CellBadge val={k.tasso_app_su_contattati} field="tasso_app_su_contattati" suffix="%" />}
-              />
-            );
-          })}
-        </div>
-        <div className="overflow-auto max-sm:hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {celle({
-                  rank: <TableHead className="w-10">#</TableHead>,
-                  operatore: <TableHead>{t("Operatore")}</TableHead>,
-                  lead: <TableHead className="text-right">Lead</TableHead>,
-                  lavorati: <TableHead className="text-right">{t("Lav. %")}</TableHead>,
-                  contatto: <TableHead className="text-right" title={t("Contattati ogni 100 lead lavorati")}>{t("Cont. %")}</TableHead>,
-                  stl: <TableHead className="text-right">STL</TableHead>,
-                  tentativi: <TableHead className="text-right">{t("Tent/C")}</TableHead>,
-                  app: <TableHead className="text-right">{t("App.")}</TableHead>,
-                  appC: <TableHead className="text-right">{t("App%C")}</TableHead>,
-                  appL: <TableHead className="text-right">{t("App%L")}</TableHead>,
-                  show: <TableHead className="text-right" title={t("Presentati ogni 100 appuntamenti fissati")}>{t("Show%")}</TableHead>,
-                  call: <TableHead className="text-right">{t("Call/gg")}</TableHead>,
-                  durata: <TableHead className="text-right">{t("Dur.")}</TableHead>,
-                })}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sorted.map((k, idx) => {
-                const RankIcon = idx < 3 ? RANK_ICONS[idx] : undefined;
-                const speedFmt = k.avg_speed_to_lead_min == null
-                  ? ""
-                  : k.avg_speed_to_lead_min < 60
-                    ? `${k.avg_speed_to_lead_min}m`
-                    : `${Math.round(k.avg_speed_to_lead_min / 60 * 10) / 10}h`;
-
-                return (
-                  <TableRow key={k.operatore_id}>
-                    {celle({
-                      rank: (
-                    <TableCell>
-                      {RankIcon
-                        ? <RankIcon className={cn("h-4 w-4", RANK_COLORS[idx])} />
-                        : <span className="text-muted-foreground text-xs">{idx + 1}</span>}
-                    </TableCell>
-                      ),
-                      operatore: (
-                    <TableCell>
-                      <div className="font-medium text-sm">{k.nome_operatore}</div>
-                      <div className="text-xs text-muted-foreground">{k.email_operatore}</div>
-                    </TableCell>
-                      ),
-                      lead: (
-                    <TableCell className="text-right">{k.lead_assegnati}</TableCell>
-                      ),
-                      lavorati: (
-                    <TableCell className="text-right">
-                      <CellBadge val={k.pct_lead_lavorati} field="pct_lead_lavorati" suffix="%" />
-                    </TableCell>
-                      ),
-                      contatto: (
-                    <TableCell className="text-right">
-                      <CellBadge val={k.tasso_contatto} field="tasso_contatto" suffix="%" />
-                    </TableCell>
-                      ),
-                      stl: (
-                    <TableCell className="text-right">
-                      <CellBadge val={k.avg_speed_to_lead_min} field="avg_speed_to_lead_min" />
-                      <div className="text-xs text-muted-foreground">{speedFmt}</div>
-                    </TableCell>
-                      ),
-                      tentativi: (
-                    <TableCell className="text-right">
-                      <CellBadge val={k.tentativi_per_contatto} field="tentativi_per_contatto" />
-                    </TableCell>
-                      ),
-                      app: (
-                    <TableCell className="text-right font-semibold">{k.appuntamenti_fissati}</TableCell>
-                      ),
-                      appC: (
-                    <TableCell className="text-right">
-                      <CellBadge val={k.tasso_app_su_contattati} field="tasso_app_su_contattati" suffix="%" />
-                    </TableCell>
-                      ),
-                      appL: (
-                    <TableCell className="text-right">
-                      <CellBadge val={k.tasso_app_su_assegnati} field="tasso_app_su_assegnati" suffix="%" />
-                    </TableCell>
-                      ),
-                      show: (
-                    <TableCell className="text-right">{testo(k.tasso_show_up, "%")}</TableCell>
-                      ),
-                      call: (
-                    <TableCell className="text-right">{k.chiamate_per_giorno}</TableCell>
-                      ),
-                      durata: (
-                    <TableCell className="text-right">{testo(k.durata_media_min, "m")}</TableCell>
-                      ),
-                    })}
-                  </TableRow>
-                );
-              })}
-
-              {/* Riga del team: totali e tassi sui totali */}
-              {len > 1 && team && (
-                <TableRow className="bg-muted/50 font-medium border-t-2">
-                  {celle({
-                    rank: (
-                  <TableCell />
-                    ),
-                    operatore: (
-                  <TableCell className="text-sm">{t("Totale team")}</TableCell>
-                    ),
-                    lead: (
-                  <TableCell className="text-right">{team.lead_assegnati}</TableCell>
-                    ),
-                    lavorati: (
-                  <TableCell className="text-right">{testo(team.pct_lead_lavorati, "%")}</TableCell>
-                    ),
-                    contatto: (
-                  <TableCell className="text-right">{testo(team.tasso_contatto, "%")}</TableCell>
-                    ),
-                    stl: (
-                  <TableCell className="text-right">{testo(team.avg_speed_to_lead_min, "m")}</TableCell>
-                    ),
-                    tentativi: (
-                  <TableCell className="text-right">{team.tentativi_per_contatto == null ? "—" : team.tentativi_per_contatto.toFixed(1)}</TableCell>
-                    ),
-                    app: (
-                  <TableCell className="text-right">{team.appuntamenti_fissati}</TableCell>
-                    ),
-                    appC: (
-                  <TableCell className="text-right">{testo(team.tasso_app_su_contattati, "%")}</TableCell>
-                    ),
-                    appL: (
-                  <TableCell className="text-right">{testo(team.tasso_app_su_assegnati, "%")}</TableCell>
-                    ),
-                    show: (
-                  <TableCell className="text-right">{testo(team.tasso_show_up, "%")}</TableCell>
-                    ),
-                    call: (
-                  <TableCell className="text-right">{Math.round(team.chiamate_per_giorno)}/gg</TableCell>
-                    ),
-                    durata: (
-                  <TableCell className="text-right">{team.durata_media_min == null ? "—" : `${team.durata_media_min.toFixed(1)}m`}</TableCell>
-                    ),
-                  })}
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Legend */}
-        <div className="flex gap-4 mt-4 text-xs text-muted-foreground max-sm:hidden">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" /> {t("Ottimo")}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" /> {t("Da migliorare")}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /> {t("Critico")}</span>
-        </div>
-      </CardContent>
-    </Card>
+                sottotitolo={t("{n} contatti · risponde il {percentuale} · {tempo}", { n: numeroReport(k.lead_assegnati ?? 0), percentuale: percentoReport(k.tasso_contatto), tempo: durata(k.avg_speed_to_lead_min) })}
+                valore={numeroReport(k.appuntamenti_fissati ?? 0)}
+                stato={<span className="text-xs text-muted-foreground">{t("appuntamenti")}</span>} />
+            ))}
+          </div>
+          <div className={cn(TABELLA_REPORT, "max-sm:hidden")}>
+            <Table>
+              <TableHeader>
+                <TableRow>{colonne.colonne.map(({ chiave, etichetta }) => (
+                  <Fragment key={chiave}><TableHead className={cn(chiave !== "rank" && chiave !== "operatore" && "text-right")}>{etichetta}</TableHead></Fragment>
+                ))}</TableRow>
+              </TableHeader>
+              <TableBody>
+                {righe.map((k, i) => riga(k.operatore_id ?? `senza-${i}`, <span className="text-xs text-muted-foreground">{i + 1}</span>, <span className="font-medium" title={k.email_operatore}>{k.nome_operatore || k.email_operatore || t("Senza operatore")}</span>, k))}
+                {righe.length > 1 && team && riga("team", null, t("Totale team"), team, "border-t-2 bg-muted/50 font-medium")}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      )}
+    </Pannello>
   );
 }

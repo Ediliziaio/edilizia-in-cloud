@@ -1,3 +1,4 @@
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { COLORE_FATTURA_DI_SERIE, marchioScelto, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
 import { temaFattura } from "../../../../supabase/functions/_shared/documentoFiscaleVista";
 import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
@@ -20,7 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  Loader2, Save, AlertTriangle, Upload, Trash2,
-  Building2, Receipt, Palette, CreditCard,
-  Settings2, FileText, Globe, Download, Mail
+  Loader2, AlertTriangle, Upload, Trash2, Download
 } from "lucide-react";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,7 +69,7 @@ const COLORI_PDF = [
   ["#f59e0b", "Ambra"], ["#64748b", "Grigio"], ["#0f172a", "Antracite"], ["#dc2626", "Rosso"],
 ] as const;
 
-export default function ImpostazioniFatturazione() {
+export default function ImpostazioniFatturazione({ soloLettura = false }: { /** Non si fattura con Edilizia in Cloud: si guarda soltanto. */ soloLettura?: boolean } = {}) {
   const t = useT();
   const isMobile = useIsMobile();
   const { data: azienda, isLoading, isError } = useAnagraficaAzienda();
@@ -367,48 +366,37 @@ export default function ImpostazioniFatturazione() {
           <AlertDescription>{t("La scheda è nata con la prima fattura, con valori provvisori al posto di: {provvisori}. Compila i campi vuoti e salva: finché non lo fai, l'invio allo SDI non si può attivare.", { provvisori: provvisori.join(", ") })}</AlertDescription>
         </Alert>
       )}
-      {senzaScheda && !isDirty && (
-        <Button onClick={handleSave} disabled={saving || isError} size="sm" className="gap-1.5">
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          {t("Crea la scheda e salva")}
-        </Button>
-      )}
-
-      {/* Modifiche non salvate: si vedono da qualunque scheda, con il pulsante accanto.
-          Fabio (Renova) aveva scritto l'IBAN in Pagamenti e non l'aveva salvato perché il
-          pulsante «Salva modifiche» stava in alto e non lo si notava. Dal 22/12/2026 è l'unico:
-          quello fisso in alto era quasi sempre spento e occupava una riga vuota. */}
-      {isDirty && (
-        <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 shadow-sm dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200" role="status">
-          <span className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 shrink-0" /> {t("Hai modifiche non salvate.")}</span>
-          <Button size="sm" onClick={handleSave} disabled={saving || isError} className="gap-1.5">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {senzaScheda ? t("Crea la scheda e salva") : t("Salva modifiche")}
-          </Button>
-        </div>
-      )}
-
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex flex-wrap h-auto w-full justify-start">
-          <TabsTrigger value="azienda" className="gap-1.5 text-xs"><Building2 className="h-3.5 w-3.5" />{t("Azienda")}</TabsTrigger>
-          <TabsTrigger value="fiscale" className="gap-1.5 text-xs"><Receipt className="h-3.5 w-3.5" />{t("Dati fiscali")}</TabsTrigger>
-          <TabsTrigger value="elettronica" className="gap-1.5 text-xs"><Globe className="h-3.5 w-3.5" />{t("Fattura elettronica")}</TabsTrigger>
-          <TabsTrigger value="pdf" className="gap-1.5 text-xs"><Palette className="h-3.5 w-3.5" />{t("Aspetto")}</TabsTrigger>
-          <TabsTrigger value="email" className="gap-1.5 text-xs"><Mail className="h-3.5 w-3.5" />{t("Email al cliente")}</TabsTrigger>
-          <TabsTrigger value="pagamenti" className="gap-1.5 text-xs"><CreditCard className="h-3.5 w-3.5" />{t("Conto e pagamenti")}</TabsTrigger>
-          <TabsTrigger value="numeratori" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" />{t("Numerazione")}</TabsTrigger>
-          <TabsTrigger value="avanzate" className="gap-1.5 text-xs"><Settings2 className="h-3.5 w-3.5" />{t("IVA e bollo")}</TabsTrigger>
-          {/* Niente export su telefono: qui si tirano fuori i documenti
-              fiscali per il commercialista, è lavoro da scrivania. */}
-          {!isMobile && (
-            <TabsTrigger value="export-contabile" className="gap-1.5 text-xs"><Download className="h-3.5 w-3.5" />{t("Per il commercialista")}</TabsTrigger>
-          )}
-        </TabsList>
+        {/* Le schede e «Salva» stanno nella barra in cima, che resta in vista: Fabio (Renova) aveva scritto l'IBAN in
+            Pagamenti e non l'aveva salvato perché il pulsante non si notava. */}
+        <BarraImpostazioni schede={{
+          label: t("Fatturazione"),
+          voci: [
+            { id: "azienda", label: t("Azienda") },
+            { id: "fiscale", label: t("Dati fiscali") },
+            { id: "elettronica", label: t("Fattura elettronica") },
+            { id: "pdf", label: t("Aspetto") },
+            { id: "email", label: t("Email al cliente") },
+            { id: "pagamenti", label: t("Conto e pagamenti") },
+            { id: "numeratori", label: t("Numerazione") },
+            { id: "avanzate", label: t("IVA e bollo") },
+            // Niente export su telefono: i documenti fiscali per il commercialista sono lavoro da scrivania.
+            ...(isMobile ? [] : [{ id: "export-contabile", label: t("Per il commercialista") }]),
+          ],
+          scelta: activeTab,
+          onCambia: setActiveTab,
+        }}>
+          {!soloLettura && !isError && <SalvaImpostazioni
+            modificato={isDirty} inCorso={saving} onSalva={handleSave}
+            disabled={saving || !(isDirty || senzaScheda)}
+            etichetta={senzaScheda ? t("Crea la scheda e salva") : undefined}
+          />}
+        </BarraImpostazioni>
 
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: AZIENDA                                          */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="azienda" className="space-y-4 mt-4">
+        <TabsContent value="azienda" className="data-[state=active]:grid items-start gap-3 lg:grid-cols-2 [&>p]:col-span-full [&>:nth-last-child(3)]:col-span-full mt-3">
           <p className="text-sm text-muted-foreground">
             {t("Questi dati escono sulle fatture che fai ai tuoi clienti. Il Profilo aziendale ha i suoi (preventivi, email, portale clienti): cambiare uno non cambia l'altro.")}
           </p>
@@ -514,7 +502,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: DATI FISCALI                                     */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="fiscale" className="space-y-4 mt-4">
+        <TabsContent value="fiscale" className="data-[state=active]:grid items-start gap-3 lg:grid-cols-2 [&>p]:col-span-full lg:grid-rows-[auto_1fr] lg:[&>:nth-child(2)]:row-span-2 mt-3">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("Regime Fiscale")}</CardTitle>
@@ -533,11 +521,11 @@ export default function ImpostazioniFatturazione() {
                 </Select>
               </div>
               {current.regime_fiscale === "RF19" && (
-                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3 flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-3 flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" />
                   <div className="text-sm">
-                    <p className="font-medium text-amber-800 dark:text-amber-300">{t("Regime Forfettario")}</p>
-                    <p className="text-amber-700 dark:text-amber-400 text-xs mt-0.5">{t("Le fatture non avranno addebito IVA. Verrà inserita automaticamente la dicitura obbligatoria: \"Operazione effettuata ai sensi dell'art.1 commi da 54 a 89 della Legge n. 190/2014 — Regime forfettario\".")}</p>
+                    <p className="font-medium text-orange-800 dark:text-orange-300">{t("Regime Forfettario")}</p>
+                    <p className="text-orange-700 dark:text-orange-400 text-xs mt-0.5">{t("Le fatture non avranno addebito IVA. Verrà inserita automaticamente la dicitura obbligatoria: \"Operazione effettuata ai sensi dell'art.1 commi da 54 a 89 della Legge n. 190/2014 — Regime forfettario\".")}</p>
                   </div>
                 </div>
               )}
@@ -602,7 +590,7 @@ export default function ImpostazioniFatturazione() {
                 </div>
               )}
               {datiReaMancanti(current).length > 0 && (
-                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3 flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+                <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-3 flex items-start gap-2 text-sm text-orange-800 dark:text-orange-300">
                   <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                   <span>{t("Senza questi dati le fatture della tua società non partono allo SDI: la legge li chiede su ogni fattura.")}</span>
                 </div>
@@ -633,7 +621,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: FATTURAZIONE ELETTRONICA                         */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="elettronica" className="space-y-4 mt-4">
+        <TabsContent value="elettronica" className="space-y-3 mt-3">
           {isNativeFree(effectiveCompany) ? <FreeUpgrade feature="sdi_live" /> : <FatturaElettronicaPassi
             demo={isDemoCompanyId(companyId)}
             datiPerAttivare={datiBastanoPerAttivare(azienda as unknown as Record<string, unknown> | null | undefined)}
@@ -654,7 +642,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: TEMPLATE PDF                                     */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="pdf" className="space-y-4 mt-4">
+        <TabsContent value="pdf" className="space-y-3 mt-3">
           <DocumentEditorWorkspace colonne="xl:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]"
             previewClassName="xl:sticky xl:top-4"
             editor={<Card>
@@ -723,7 +711,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: EMAIL AL CLIENTE                                 */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="email" className="space-y-4 mt-4">
+        <TabsContent value="email" className="space-y-3 mt-3">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("Email con cui mandi i documenti")}</CardTitle>
@@ -785,7 +773,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: PAGAMENTI                                        */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="pagamenti" className="space-y-4 mt-4">
+        <TabsContent value="pagamenti" className="data-[state=active]:grid items-start gap-3 lg:grid-cols-2 [&>p]:col-span-full mt-3">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("Metodo di pagamento")}</CardTitle>
@@ -874,7 +862,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: NUMERATORI                                       */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="numeratori" className="space-y-4 mt-4">
+        <TabsContent value="numeratori" className="data-[state=active]:grid items-start gap-3 lg:grid-cols-2 [&>p]:col-span-full lg:grid-rows-[auto_1fr] lg:[&>:nth-child(1)]:row-span-2 mt-3">
           {[
             { tipo: "Fattura", prefix: "prefisso_fattura", numero: "ultimo_numero_fattura", default: "FT", icon: "📄" },
             { tipo: "Nota di Credito", prefix: "prefisso_nc", numero: "ultimo_numero_nc", default: "NC", icon: "📋" },
@@ -945,7 +933,7 @@ export default function ImpostazioniFatturazione() {
         {/* ═══════════════════════════════════════════════════════ */}
         {/* TAB: AVANZATE                                         */}
         {/* ═══════════════════════════════════════════════════════ */}
-        <TabsContent value="avanzate" className="space-y-4 mt-4">
+        <TabsContent value="avanzate" className="space-y-3 mt-3">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("IVA, bollo e split payment")}</CardTitle>
@@ -963,7 +951,7 @@ export default function ImpostazioniFatturazione() {
                   liquidazione non seguono incassi e pagamenti: meglio dirlo qui
                   che far versare l'IVA nel mese sbagliato (24/09/2026). */}
               {current.iva_per_cassa && (
-                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-3 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+                <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900 rounded-lg p-3 flex items-start gap-2 text-xs text-orange-800 dark:text-orange-300">
                   <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                   <span>
                     {t("Le fatture escono con l'esigibilità differita e la dicitura di legge. Il Registro IVA e la liquidazione di questa app però contano l'IVA delle vendite alla data della fattura e quella degli acquisti alla ricezione, non all'incasso e al pagamento: i versamenti falli calcolare al commercialista. Il regime è ammesso con un volume d'affari fino a 2 milioni di euro.")}
@@ -1000,7 +988,7 @@ export default function ImpostazioniFatturazione() {
 
         {/* ═══════════════════════════════════════════════════════ */}
         {/* M8 — Export Contabile */}
-        <TabsContent value="export-contabile" className="space-y-4 mt-4">
+        <TabsContent value="export-contabile" className="space-y-3 mt-3">
           {isMobile ? (
             <Card>
               <CardContent className="py-6 text-sm text-muted-foreground">

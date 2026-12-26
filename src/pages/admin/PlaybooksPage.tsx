@@ -160,7 +160,7 @@ function ActionCard({
 
       {azione.type === "add_tag" && (
         <div>
-          <Label className="text-xs text-muted-foreground">Tag da aggiungere *</Label>
+          <Label className="text-xs text-muted-foreground">Etichetta da aggiungere *</Label>
           <Input
             className="h-8 text-sm"
             placeholder="es. trial-scaduto"
@@ -176,7 +176,7 @@ function ActionCard({
           <Textarea
             className="text-sm min-h-[60px]"
             rows={2}
-            placeholder="es. Azienda {{name}} ha fatto churn"
+            placeholder="es. {{name}} ha disdetto: chiamare"
             value={azione.message ?? ""}
             onChange={(e) => onUpdate(indice, { message: e.target.value })}
           />
@@ -366,8 +366,8 @@ type LibraryPlaybook = {
 const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   {
     id: "welcome_trial",
-    name: "Benvenuto trial (welcome flow)",
-    description: "Email di benvenuto + tag + delay + email follow-up dopo 3 giorni",
+    name: "Benvenuto in prova",
+    description: "Email di benvenuto, etichetta e secondo messaggio dopo 3 giorni",
     trigger: "trial_started",
     delay_hours: 0,
     actions: [
@@ -379,8 +379,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "trial_ending_nurture",
-    name: "Trial in scadenza (nurture)",
-    description: "Email warning 7gg + suggerimento upgrade + tag segmentazione",
+    name: "Prova in scadenza",
+    description: "Avviso a 7 giorni dalla fine, etichetta e proposta di passare a un piano",
     trigger: "trial_expiring_7d",
     delay_hours: 0,
     actions: [
@@ -391,8 +391,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "trial_expired_recovery",
-    name: "Trial scaduto (recovery)",
-    description: "Email recovery + tag + notifica admin per azione manuale",
+    name: "Prova scaduta",
+    description: "Email per recuperarla, etichetta e avviso a te per chiamarla",
     trigger: "trial_expired",
     delay_hours: 2,
     actions: [
@@ -404,8 +404,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "dunning_escalation",
-    name: "Pagamento fallito (dunning)",
-    description: "Sequenza recupero: email immediato + reminder 3gg + 7gg + notifica admin",
+    name: "Pagamento fallito",
+    description: "Email subito, dopo 3 e 7 giorni, poi avviso a te",
     trigger: "payment_failed",
     delay_hours: 0,
     actions: [
@@ -418,8 +418,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "payment_recovered_thanks",
-    name: "Pagamento recuperato (thank-you)",
-    description: "Email di ringraziamento + rimozione tag dunning + notifica",
+    name: "Pagamento recuperato",
+    description: "Email di ringraziamento e avviso a te",
     trigger: "payment_recovered",
     delay_hours: 0,
     actions: [
@@ -430,8 +430,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "upgrade_congrats",
-    name: "Upgrade piano (congratulazioni)",
-    description: "Email di ringraziamento per upgrade + onboarding feature nuove",
+    name: "Passaggio a un piano più grande",
+    description: "Email di ringraziamento e guida alle funzioni nuove",
     trigger: "plan_upgraded",
     delay_hours: 0,
     actions: [
@@ -443,8 +443,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "churn_winback",
-    name: "Churn (winback)",
-    description: "Email winback + offerta sconto + notifica per outreach personale",
+    name: "Cliente perso",
+    description: "Email con offerta per tornare e avviso a te per chiamarla",
     trigger: "churned",
     delay_hours: 24,
     actions: [
@@ -455,8 +455,8 @@ const PLAYBOOK_LIBRARY: LibraryPlaybook[] = [
   },
   {
     id: "reactivation_welcome_back",
-    name: "Riattivazione (welcome back)",
-    description: "Email welcome back + rimozione tag churned + tag re-attivato",
+    name: "Cliente tornato",
+    description: "Email di bentornato ed etichetta aggiornata",
     trigger: "reactivated",
     delay_hours: 0,
     actions: [
@@ -798,11 +798,11 @@ export default function PlaybooksPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Eliminare "{deleteConfirm?.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              Il playbook verrà rimosso definitivamente insieme a tutte le sue azioni configurate.
+              Non parte più per nessuna azienda e non si recupera. Per fermarla solo per un po' basta spegnerla.
               {deleteConfirm && deleteConfirm.actions.length > 0 && (
                 <> Contiene <strong>{deleteConfirm.actions.length}</strong> {deleteConfirm.actions.length === 1 ? "azione" : "azioni"}.</>
               )}
-              {" "}Le esecuzioni storiche rimarranno come log. Operazione irreversibile.
+              {" "}Le esecuzioni già fatte restano nello storico.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -822,7 +822,7 @@ export default function PlaybooksPage() {
               disabled={eliminando}
             >
               {eliminando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Elimina playbook
+              Elimina automazione
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

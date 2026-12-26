@@ -32,3 +32,20 @@ export function filterFieldSurveys(
       ),
   );
 }
+/** Oggi per primo, poi i prossimi, poi quelli con la data passata, infine quelli senza data; i consegnati in fondo. */
+export function ordinaFieldSurveys(rows: FieldSurveyListRow[], adesso = new Date()) {
+  const inizio = new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate()).getTime();
+  const quando = (s: FieldSurveyListRow) => (s.scheduled_at ? Date.parse(s.scheduled_at) : NaN);
+  const posto = (s: FieldSurveyListRow) => {
+    if (fieldSurveyGroup(s.status) !== "todo") return 3;
+    const q = quando(s);
+    return Number.isNaN(q) ? 2 : q >= inizio ? 0 : 1;
+  };
+  return [...rows].sort((a, b) => {
+    const p = posto(a) - posto(b);
+    if (p) return p;
+    // Da fare e futuri: il più vicino prima. Passati e conclusi: il più recente prima.
+    const d = (quando(a) || 0) - (quando(b) || 0);
+    return posto(a) === 0 ? d : -d;
+  });
+}

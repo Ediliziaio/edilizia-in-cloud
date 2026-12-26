@@ -57,11 +57,11 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
 
   const breakdown = healthScore
     ? [
-        { label: "Login", value: healthScore.login_score, max: 25 },
-        { label: "Ordini", value: healthScore.orders_score, max: 25 },
+        { label: "Accessi", value: healthScore.login_score, max: 25 },
+        { label: "Commesse", value: healthScore.orders_score, max: 25 },
         { label: "Funzionalità", value: healthScore.features_score, max: 20 },
-        { label: "Team", value: healthScore.team_score, max: 15 },
-        { label: "Engagement", value: healthScore.engagement_score, max: 15 },
+        { label: "Squadra", value: healthScore.team_score, max: 15 },
+        { label: "Uso costante", value: healthScore.engagement_score, max: 15 },
       ]
     : [];
 
@@ -107,7 +107,7 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
                 <div className={cn("flex items-center gap-0.5 text-xs mt-0.5", trendColor)}>
                   <TrendIcon className="h-3 w-3" />
                   {delta !== null && Math.abs(delta) > 2 && (
-                    <span>{delta > 0 ? "+" : ""}{delta} vs 30gg fa</span>
+                    <span>{delta > 0 ? "+" : ""}{delta} rispetto a 30 giorni fa</span>
                   )}
                   {delta !== null && Math.abs(delta) <= 2 && (
                     <span>Stabile</span>
@@ -118,7 +118,7 @@ export function HealthScoreBadge({ companyId, healthScore, className }: Props) {
           </div>
         </TooltipTrigger>
         <TooltipContent side="right" className="w-52 p-3">
-          <p className="text-xs font-semibold mb-2">Health Score Breakdown</p>
+          <p className="text-xs font-semibold mb-2">Da cosa nasce il punteggio</p>
           {breakdown.length > 0 ? (
             <div className="space-y-1.5">
               {breakdown.map((b) => (

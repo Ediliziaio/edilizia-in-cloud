@@ -1,5 +1,5 @@
 import { calcolaVoce, type BozzaComputo } from "@/lib/computo/editorNativo";
-import { analizzaPreventivo, costoCompletoVoce, quoteCostiComuni, soldi, type AnalisiCosti } from "./analisiCosti";
+import { analizzaPreventivo, costoCompletoVoce, quoteCostiComuni, soldi, voceInPerdita, type AnalisiCosti } from "./analisiCosti";
 import { economiaAnalisiComputo } from "./analisiCostiEditor";
 import { applicaVerifica, type RisposteDomande } from "./coordinatore/computo";
 import type { EsitoVerifica } from "./coordinatore/coordinatore";
@@ -43,7 +43,7 @@ export function economiaVerificaComputo(input: {
     margini.set(riga.voce.id, margine);
     if (costo === null || indicativoLegacy || venditaIndicativa || ricavo === null) continue;
     const nome = riga.voce.descrizione.trim().split("\n")[0].slice(0, 110);
-    if (soldi(costo) > ricavo) controlli.push({ gravita: "avviso", codice: "sotto_costo", voceId: riga.voce.id,
+    if (voceInPerdita(riga, quote.get(riga.voce.id))) controlli.push({ gravita: "avviso", codice: "sotto_costo", voceId: riga.voce.id,
       testo: `${nome}: il ricavo netto della voce (${euro.format(ricavo)}) è sotto il costo completo (${euro.format(soldi(costo))}).` });
     else if (margine !== null && input.esito.profilo.margineMinimoPct !== null && margine < input.esito.profilo.margineMinimoPct)
       controlli.push({ gravita: "avviso", codice: "margine_sotto_minimo", voceId: riga.voce.id,

@@ -20,7 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -105,6 +106,7 @@ export default function SettingsFinanziamentiDetail() {
   const insertRighe = useInsertRigheBatch();
 
   const [confermaDelete, setConfermaDelete] = useState(false);
+  const [scheda, setScheda] = useState("righe");
   const [filtroDurata, setFiltroDurata] = useState<string>("all");
   const [sortKey, setSortKey] = useState<keyof RowData>("importo_erogato");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -300,7 +302,18 @@ export default function SettingsFinanziamentiDetail() {
   const sommario = descriviNumeri(tabella, economicSummary, t);
 
   return (
-    <div className="space-y-4">
+    <Tabs value={scheda} onValueChange={setScheda} className="space-y-3">
+      <BarraImpostazioni schede={{
+        label: t("Tabella finanziamento"),
+        voci: [
+          { id: "righe", label: t("Righe ({n})", { n: righe.length }) },
+          { id: "calcolatore", label: t("Calcolatore") },
+          { id: "simulatore", label: t("Simulatore multi-durata") },
+          { id: "allegati", label: t("Allegati") },
+        ],
+        scelta: scheda,
+        onCambia: setScheda,
+      }} />
       {!puoModificare && <AvvisoSolaLettura />}
 
       {/* Header */}
@@ -381,14 +394,6 @@ export default function SettingsFinanziamentiDetail() {
           {t("Se questa tabella è già stata usata in preventivi, ordini o progetti, non modificarla: duplicala o disattivala, così lo storico resta com'era.")}
         </AlertDescription>
       </Alert>
-
-      <Tabs defaultValue="righe">
-        <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="righe">{t("Righe ({n})", { n: righe.length })}</TabsTrigger>
-          <TabsTrigger value="calcolatore">{t("Calcolatore")}</TabsTrigger>
-          <TabsTrigger value="simulatore">{t("Simulatore multi-durata")}</TabsTrigger>
-          <TabsTrigger value="allegati">{t("Allegati")}</TabsTrigger>
-        </TabsList>
 
         {/* TAB Righe */}
         <TabsContent value="righe" className="space-y-3 mt-3">
@@ -643,7 +648,6 @@ export default function SettingsFinanziamentiDetail() {
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>
 
       <AlertDialog
         open={confermaDelete}
@@ -665,7 +669,7 @@ export default function SettingsFinanziamentiDetail() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Tabs>
   );
 }
 

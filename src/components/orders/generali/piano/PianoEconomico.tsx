@@ -623,7 +623,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 <p className="my-2">Uscite cumulate {euro(finoAlPicco.reduce((s,m) => s + m.uscite,0))} − entrate cumulate {euro(finoAlPicco.reduce((s,m) => s + m.entrate,0))}. È il punto di maggiore fabbisogno prima dei finanziamenti.</p>
                 {mostraPicco && <div className="max-h-64 overflow-auto"><table aria-label="Flussi mensili e picco di capitale" className="w-full text-right text-xs">
                   <thead><tr><th className="text-left">Mese</th><th>Entrate</th><th>Uscite</th><th>Saldo cumulato</th></tr></thead>
-                  <tbody>{piano.cassa.stima.map(m => <tr key={m.mese} className={m.mese === picco ? "bg-amber-100 font-bold text-amber-950" : "border-t"}>
+                  <tbody>{piano.cassa.stima.map(m => <tr key={m.mese} className={m.mese === picco ? "bg-orange-100 font-bold text-orange-950" : "border-t"}>
                     <th className="py-1 text-left">{nomeMese(m.mese)}</th><td>{euro(m.entrate)}</td><td>{euro(m.uscite)}</td><td>{euro(m.cumulato)}</td>
                   </tr>)}</tbody>
                 </table></div>}
@@ -983,7 +983,7 @@ function Numero({
 
 function Avviso({ testo }: { testo: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[13px] text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+    <div className="flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50 px-3 py-1.5 text-[13px] text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>{testo}</span>
     </div>

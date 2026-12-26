@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCostsOverview, periodRange, periodLabel } from "@/components/costi/CostsOverviewTab";
+import { buildCostsOverview, costiDaPagare, dividiPerNatura, periodRange, periodLabel } from "@/components/costi/CostsOverviewTab";
 import type { UnifiedCost } from "@/lib/costsUtils";
 
 /**
@@ -121,4 +121,34 @@ it("ricompone il totale senza considerare pagati o dovuti i lordi e gli oneri pr
       totalePeriodo:2670,registrati:100,altriModuli:70,personaleStimato:2500,pagatoPeriodo:100,daPagarePeriodo:70
     });
   }
+});
+
+describe("fissi, variabili e di commessa; cosa c'è da pagare", () => {
+  it("le tre parti sommano al totale del periodo e chi ha una commessa sta di là", () => {
+    const righe = [
+      cost({ amount: 100, due_date: "2026-07-05", cost_type: "fixed" }),
+      cost({ amount: 50, due_date: "2026-07-10" }),
+      cost({ amount: 30, due_date: "2026-07-20", cost_type: "fixed", order_id: "c1" }),
+      cost({ amount: 999, due_date: "2026-06-30" }),
+      cost({ amount: 999, due_date: "2026-07-12", annullato_il: "2026-07-13" }),
+    ];
+    const parti = dividiPerNatura(righe, LUGLIO, "mese");
+    expect([parti.fissi.totale, parti.variabili.totale, parti.commessa.totale]).toEqual([100, 50, 30]);
+    expect(parti.fissi.totale + parti.variabili.totale + parti.commessa.totale).toBe(buildCostsOverview(righe, LUGLIO, "mese").totalePeriodo);
+  });
+  it("oggi non è ancora scaduto; pagati, annullati, senza data e stime del personale restano fuori", () => {
+    const righe = [
+      cost({ amount: 1, due_date: "2026-07-14" }),
+      cost({ amount: 2, due_date: "2026-07-15" }),
+      cost({ amount: 9, due_date: "2026-07-15" }),
+      cost({ amount: 3, due_date: "2026-08-01" }),
+      cost({ amount: 4, due_date: "2026-07-01", is_paid: true }),
+      cost({ amount: 5, due_date: "2026-07-01", annullato_il: "2026-07-02" }),
+      cost({ amount: 6, due_date: "" }),
+      cost({ amount: 7, due_date: "2026-07-01", id: "employee-salary-1" }),
+    ];
+    const { scaduti, prossimi } = costiDaPagare(righe, new Date(2026, 6, 15));
+    expect(scaduti.map((c) => c.amount)).toEqual([1]);
+    expect(prossimi.map((c) => c.amount)).toEqual([9, 2, 3]);
+  });
 });

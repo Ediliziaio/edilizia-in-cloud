@@ -91,6 +91,17 @@ describe("i numeri della commessa generale", () => {
     expect(avvisiGenerale(divisa, totaliGenerale(divisa)).map((a) => a.id)).not.toContain("perdita");
   });
 
+  it("gli incassi stimati si chiedono solo quando c'è un prezzo con cui confrontarli; il valore del contratto sempre", () => {
+    const con = (modello: "sviluppo" | "appalto", importo: number) => {
+      const r = appalto([figlia({ id: "x", codice: "A1", importo })]);
+      const x = { ...r, generale: { ...r.generale, modello, valore: null as number | null } };
+      return avvisiGenerale(x, totaliGenerale(x)).some((a) => a.id === "valore");
+    };
+    expect(con("sviluppo", 0)).toBe(false);
+    expect(con("sviluppo", 120_000)).toBe(true);
+    expect(con("appalto", 0)).toBe(true);
+  });
+
   it("generale vuota: il prossimo passo è aggiungere la prima commessa, non uno zero", () => {
     const vuota = appalto([]);
     const avvisi = avvisiGenerale(vuota, totaliGenerale(vuota));

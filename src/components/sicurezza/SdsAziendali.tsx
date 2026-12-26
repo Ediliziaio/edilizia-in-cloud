@@ -97,7 +97,7 @@ function LibreriaSds({ companyId }: { companyId: string }) {
                   </p>
                 )}
                 {!!d.successive.length && (
-                  <p className="mt-1 text-amber-800">
+                  <p className="mt-1 text-orange-800 dark:text-orange-300">
                     {t("Revisioni successive:")}{" "}
                     {d.successive
                       .map(
@@ -295,7 +295,7 @@ export function CollegaRevisioni({
         {cambiata && (
           <div
             role="alert"
-            className="rounded-md border border-amber-300 p-3 text-sm"
+            className="rounded-md border border-orange-300 dark:border-orange-500/30 p-3 text-sm"
           >
             <p>
               {t("Uno dei documenti è cambiato o non è più disponibile. Rileggi i dati aggiornati prima di confermare.")}

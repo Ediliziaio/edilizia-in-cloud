@@ -17,9 +17,11 @@
 .tinta-segno { background: color-mix(in srgb, var(--tinta) 14%, transparent); color: color-mix(in srgb, var(--tinta) 84%, #000); }
 .dark .tinta-segno { background: color-mix(in srgb, var(--tinta) 20%, transparent); color: color-mix(in srgb, var(--tinta) 78%, #fff); }
 
-/* Il riquadro di un numero: fondo e bordo leggeri della sua tinta, icona piena. La cifra resta scura. */
-.riquadro-numero[data-tinta] { background: color-mix(in srgb, var(--tinta) 7%, transparent); border-color: color-mix(in srgb, var(--tinta) 26%, transparent); }
-.riquadro-numero[data-tinta] .riquadro-riepilogo-icona { color: color-mix(in srgb, var(--tinta) 88%, #000); }
-.dark .riquadro-numero[data-tinta] { background: color-mix(in srgb, var(--tinta) 11%, transparent); border-color: color-mix(in srgb, var(--tinta) 32%, transparent); }
-.dark .riquadro-numero[data-tinta] .riquadro-riepilogo-icona { color: color-mix(in srgb, var(--tinta) 82%, #fff); }
-:is(a, button).riquadro-numero[data-tinta]:hover { border-color: color-mix(in srgb, var(--tinta) 62%, transparent); }
+/* Un numero nella fascia: solo la sua icona prende il colore dell'argomento, lo stesso del grafico che lo racconta. */
+.tinta-di-blu { --tinta: var(--tinta-blu); }
+.tinta-di-arancio { --tinta: var(--tinta-arancio); }
+.tinta-di-acqua { --tinta: var(--tinta-acqua); }
+.tinta-di-oro { --tinta: var(--tinta-oro); }
+.tinta-di-cielo { --tinta: var(--tinta-cielo); }
+.dato[class*="tinta-di-"] .dato-nome > svg { color: color-mix(in srgb, var(--tinta) 84%, #000); }
+.dark .dato[class*="tinta-di-"] .dato-nome > svg { color: color-mix(in srgb, var(--tinta) 78%, #fff); }

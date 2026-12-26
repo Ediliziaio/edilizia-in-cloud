@@ -23,7 +23,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const MISURE: Record<Misura, { nome: string; colore: string; reale: string; piano: string; verbo: string }> = {
   costi: { nome: "Costi", colore: "#ea580c", reale: "Speso", piano: "Budget del piano", verbo: "spesi" },
   ricavi: { nome: "Ricavi", colore: "#059669", reale: "Ottenuto", piano: "Ricavi previsti", verbo: "ottenuti" },
-  margine: { nome: "Margine", colore: "#4f46e5", reale: "Margine reale", piano: "Margine previsto", verbo: "di margine" },
+  margine: { nome: "Margine", colore: "#1e3a5f", reale: "Margine reale", piano: "Margine previsto", verbo: "di margine" },
 };
 
 const meseBreve = (m: string) => {
@@ -249,13 +249,13 @@ export function GraficoSpesa({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
               <span className="h-0 w-5 border-t-2 border-dashed border-slate-400" aria-hidden="true" /> {tr(d.piano)}
             </span>
             {stimeMancanti && (
-              <span className="text-amber-700">
+              <span className="text-orange-700">
                 {tr(serie.vociSenzaImporto === 1 ? "Il piano non conta ancora 1 voce senza stima" : "Il piano non conta ancora {n} voci senza stima", { n: serie.vociSenzaImporto })}
                 {misura === "margine" ? tr(": il margine previsto è più alto del vero.") : "."}
               </span>
             )}
             {misura !== "costi" && serie.ricaviSenzaMese > 0 && (
-              <span className="text-amber-700">
+              <span className="text-orange-700">
                 {tr(serie.ricaviSenzaMese === 1 ? "1 ricavo del piano senza mese: non entra nella linea." : "{n} ricavi del piano senza mese: non entrano nella linea.", { n: serie.ricaviSenzaMese })}
               </span>
             )}

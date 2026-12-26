@@ -13,6 +13,7 @@ import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TestataSezione } from "./SezioneCommessa";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface ColonnaTabella<T> {
   titolo: string;
@@ -37,6 +38,8 @@ export interface ColonnaTabella<T> {
   valore?: (riga: T) => ValoreOrdinabile;
   /** C'è ma parte spenta: si accende da «Colonne». */
   spenta?: boolean;
+  /** Il totale in fondo, sulle righe mostrate (filtri e ricerca compresi). `null` = non si può sommare. */
+  totale?: (righe: T[]) => ReactNode;
   /** Non si spegne (la colonna che dice cos'è la riga). */
   fissa?: boolean;
   /** Sta sempre in fondo e non si sposta (i pulsanti). */
@@ -112,6 +115,15 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
   );
 }
 
+/**
+ * Somma di una colonna di importi. Le righe col trattino non contano; se nessuna ha un importo
+ * non c'è un totale, che non è zero.
+ */
+export function sommaColonna<T>(righe: T[], valore: (riga: T) => number | null | undefined): number | null {
+  const noti = righe.map(valore).filter((v): v is number => v != null && Number.isFinite(v));
+  return noti.length ? Math.round(noti.reduce((s, v) => s + v, 0) * 100) / 100 : null;
+}
+
 /** Il trattino di una cella senza valore. */
 export const CELLA_VUOTA = <span className="text-muted-foreground">—</span>;
 
@@ -132,6 +144,9 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
 }) {
   const aspetto = useAspettoOperativo();
   const telefono = useIsMobile();
+  const t = useT();
+  // Con una riga sola il totale ripeterebbe la riga.
+  const conTotali = righe.length > 1 && colonne.some((c) => c.totale);
   const viste = telefono ? [...colonne].sort((a, b) => Number(!!b.principale) - Number(!!a.principale)) : colonne;
   return (
     <div className={cn("commessa-table-wrap overflow-x-auto", aspetto && "generale-operativo-table")}>
@@ -164,6 +179,15 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
             </tr>
           ))}
         </tbody>
+        {conTotali && (
+          <tfoot>
+            <tr className="border-t-2 bg-muted/40 font-semibold">
+              {viste.map((c, i) => i === 0
+                ? <th key={c.chiave ?? c.titolo} scope="row" className="whitespace-nowrap px-2 py-2 text-left">{t("Totale")} <span className="font-normal text-muted-foreground">({righe.length})</span></th>
+                : <td key={c.chiave ?? c.titolo} className={cn("whitespace-nowrap px-2 py-2", c.destra && "text-right tabular-nums")}>{c.totale?.(righe)}</td>)}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

@@ -115,7 +115,7 @@ export function LavoriStanza({documento,livello,variante,iniziale,costi,fonti,ap
           </select>
           {estendibile && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tutti} onChange={e=>{filtra("tutte");estendi(e.target.checked);}}/>{t("Aggiungi anche alle altre stanze del piano")}</label>}
         </div>
-        {tutti && <p className="text-xs text-amber-800">{t("Le voci selezionate si sommano alle scelte delle altre stanze. Controlla ogni ambiente prima di applicare.")}</p>}
+        {tutti && <p className="text-xs text-orange-800">{t("Le voci selezionate si sommano alle scelte delle altre stanze. Controlla ogni ambiente prima di applicare.")}</p>}
         <div className="flex flex-wrap gap-1.5">
           {pacchetti.map(p=><Button size="sm" type="button" key={p.nome} variant="outline"
             aria-pressed={p.voci.every(v=>voci.includes(v))} className="aria-pressed:border-blue-500 aria-pressed:bg-blue-50"

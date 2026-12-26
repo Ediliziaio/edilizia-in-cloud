@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Plus, Save } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -15,6 +15,7 @@ import { OrderStatusConfig } from "./OrderStatusConfig";
 import { StatusItem } from "./StatusItem";
 import { usePipelineLocali, type PipelineLocale } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale, PIPELINE_PRINCIPALE } from "@/lib/orders/pipelinePrincipale";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const nuovaFase = (name = "") => ({ id: crypto.randomUUID(), name, color: "#2563eb" });
@@ -79,7 +80,7 @@ export function PipelineCommesseLocali({ azienda }: { azienda: string }) {
     if (confermaUscita()) apri({ id: crypto.randomUUID(), nome: "", fasi: [nuovaFase("Contratto Firmato"), nuovaFase("In corso"), nuovaFase("Completata")] });
   };
 
-  return <div className="space-y-4">
+  const scelta = <>
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
       <label className="text-sm font-medium" htmlFor="pipeline-impostazioni">{t("Pipeline commesse")}</label>
       <UniformSelect id="pipeline-impostazioni" value={corrente?.id ?? (principale ? PIPELINE_PRINCIPALE : "")}
@@ -88,7 +89,7 @@ export function PipelineCommesseLocali({ azienda }: { azienda: string }) {
         {!principale && !pipeline.length && <option value="">{t("Seleziona una pipeline")}</option>}
         {pipeline.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
       </UniformSelect>
-      {modifica && <NuovoInTestata dati={{ etichetta: t("Nuova pipeline"), onClick: nuovaPipeline, disabled: !modificabile }}>
+      {modifica && <NuovoInTestata sempre dati={{ etichetta: t("Nuova pipeline"), onClick: nuovaPipeline, disabled: !modificabile }}>
         <Button size="sm" variant="outline" disabled={!modificabile} onClick={nuovaPipeline}><Plus className="mr-1 size-4" />{t("Nuova pipeline")}</Button>
       </NuovoInTestata>}
       {(corrente || principale) && <Link className="text-sm text-primary hover:underline"
@@ -108,16 +109,16 @@ export function PipelineCommesseLocali({ azienda }: { azienda: string }) {
       finally { setOccupato(false); }
     }}>{t("Importa le pipeline di questo browser")}</Button>}
     {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
+  </>;
+
+  return <div className="space-y-3">
+    {!visibile && !principale && scelta}
     {visibile ? <>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 shadow-sm">
-        <span className="text-sm font-semibold">{visibile.nome || t("Nuova pipeline")}</span>
-        {modifica && <div className="flex gap-2">
-          {bozza && <Button variant="ghost" size="sm" disabled={occupato} onClick={() => apri(null)}>{t("Annulla")}</Button>}
-          <Button size="sm" disabled={!bozza || !modificabile} onClick={() => void salva()}>
-            <Save className="mr-2 size-4" />{occupato ? t("Salvataggio…") : t("Salva modifiche")}
-          </Button>
-        </div>}
-      </div>
+      <BarraImpostazioni>
+        {modifica && <SalvaImpostazioni modificato={!!bozza} inCorso={occupato} onSalva={() => void salva()} onAnnulla={bozza ? () => apri(null) : undefined}
+          disabled={!bozza || !modificabile} />}
+      </BarraImpostazioni>
+      {scelta}
       <SezioneImpostazione id="stati" titolo={t("I tuoi stati")}
         descrizione={modifica ? t("Trascina gli stati o usa le frecce per riordinarli.") : undefined}>
         <div className="space-y-3 px-4 py-4">
@@ -164,7 +165,7 @@ export function PipelineCommesseLocali({ azienda }: { azienda: string }) {
           </fieldset>
         </div>
       </SezioneImpostazione>
-    </> : principale ? <OrderStatusConfig /> : !archivio.errore && (
+    </> : principale ? <OrderStatusConfig sopra={scelta} /> : !archivio.errore && (
       <p className="text-sm text-muted-foreground" role="status">{archivio.caricamento ? t("Caricamento pipeline…") : t("Nessuna pipeline configurata.")}</p>
     )}
   </div>;

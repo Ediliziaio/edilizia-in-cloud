@@ -26,6 +26,7 @@ interface Props {
 }
 
 export function WorkflowImpostazioni({ flowId }: Props) {
+  const t = useT();
   const auth = useAuth();
   const permissions = usePermissions();
   const authority = JSON.stringify([flowId, auth.effectiveCompany?.id, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role]);
@@ -36,9 +37,9 @@ export function WorkflowImpostazioni({ flowId }: Props) {
     current.current = enabled ? `${authority}:${signature}` : "";
     return () => { current.current = ""; };
   }, [enabled, authority, signature]);
-  if (auth.isLoading || permissions.isLoading) return <p role="status">Caricamento autorizzazioni…</p>;
-  if (!auth.effectiveCompany?.id || !auth.user?.id) return <p role="alert">Azienda o sessione non disponibile.</p>;
-  if (!enabled) return <p role="alert">Configurazione non disponibile con le autorizzazioni correnti.</p>;
+  if (auth.isLoading || permissions.isLoading) return <p role="status">{t("Caricamento autorizzazioni…")}</p>;
+  if (!auth.effectiveCompany?.id || !auth.user?.id) return <p role="alert">{t("Azienda o sessione non disponibile.")}</p>;
+  if (!enabled) return <p role="alert">{t("Configurazione non disponibile con le autorizzazioni correnti.")}</p>;
   const expected = `${authority}:${signature}`;
   return <WorkflowImpostazioniForm key={authority} flowId={flowId} companyId={auth.effectiveCompany.id} actorId={auth.user.id}
     authority={authority} permissionSignature={signature} canEdit={!auth.viewAsRole && !auth.viewAsUserId} isCurrent={() => current.current === expected} />;
@@ -186,7 +187,7 @@ function WorkflowImpostazioniForm({ flowId, companyId, actorId, authority, permi
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
       {!canEdit && <p role="status" className="text-sm text-muted-foreground">{t("Consultazione soltanto: torna al tuo profilo autorizzato per modificare le impostazioni.")}</p>}
-      <fieldset disabled={!canEdit} className="contents">
+      <fieldset disabled={!canEdit} className="min-w-0 space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -203,23 +204,23 @@ function WorkflowImpostazioniForm({ flowId, companyId, actorId, authority, permi
 
       <section aria-label={t("Riepilogo automazione salvata")} className="space-y-3 border-b pb-5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className={settings.status === "published" ? "rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800" : "rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700"}>
-            {t(settings.status === "published" ? "Pubblicato" : settings.status === "draft" ? "Bozza" : settings.status === "archived" ? "Archiviato" : "Stato da verificare")}
+          <span className={settings.status === "published" ? "rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "rounded-full bg-muted px-2.5 py-1 font-medium text-foreground"}>
+            {t(settings.status === "published" ? "Accesa" : settings.status === "draft" ? "Spenta" : settings.status === "archived" ? "Archiviata" : "Stato da verificare")}
           </span>
-          {settings.status === "draft" && <span className="text-muted-foreground">{t("La bozza non parte automaticamente.")}</span>}
-          {isDirty && <span className="text-amber-800">{t("Modifiche da salvare · il riepilogo mostra la configurazione salvata")}</span>}
+          {settings.status === "draft" && <span className="text-muted-foreground">{t("Finché è spenta non parte da sola.")}</span>}
+          {isDirty && <span className="text-orange-800">{t("Modifiche da salvare · il riepilogo mostra la configurazione salvata")}</span>}
         </div>
         <dl className="grid gap-5 md:grid-cols-3">
           <div className="space-y-1"><dt className="text-xs font-medium text-muted-foreground">{t("Quando parte")}</dt><dd className="text-sm font-medium">
             {graphReady ? triggers.length ? triggers.map((label, index) => <p key={index}>{t(label)}</p>) : t("Nessun evento di avvio configurato") : t(graph.isError ? "Evento di avvio non verificabile" : "Verifica dei passaggi…")}
           </dd>{savedMode === "manual" && <p className="text-xs text-muted-foreground">{t("Solo con un comando esplicito, non al verificarsi dell’evento.")}</p>}
-            {savedMode === "off" && <p className="text-xs text-amber-800">{t("Disattivato: nessun avvio operativo.")}</p>}
+            {savedMode === "off" && <p className="text-xs text-orange-800">{t("Disattivato: nessun avvio operativo.")}</p>}
           </div>
           <div className="space-y-1"><dt className="text-xs font-medium text-muted-foreground">{t("Cosa fa")}</dt><dd className="space-y-1 text-sm font-medium">
             {graphReady ? actions.length ? actions.map(node => {
               // Describe action eligibility separately from the flow's saved mode.
               const blocked = savedOptedIn && (!savedPolicy || !operationsActionDecision({ operations_policy: { ...savedPolicy, mode: savedPolicy.approval_levels ? "approval" : "automatic" } }, "action", node.config_json).allowed);
-              return <div key={node.id}><p>{t(labelForNode(node))}{blocked && <span className="ml-1 text-xs font-normal text-amber-800">{t("· non consentita")}</span>}</p>{taskTitle(node) && <p className="break-words text-sm font-normal text-slate-600">{taskTitle(node)}</p>}</div>;
+              return <div key={node.id}><p>{t(labelForNode(node))}{blocked && <span className="ml-1 text-xs font-normal text-orange-800">{t("· non consentita")}</span>}</p>{taskTitle(node) && <p className="break-words text-sm font-normal text-slate-600">{taskTitle(node)}</p>}</div>;
             }) : t("Nessuna azione configurata") : t(graph.isError ? "Azioni non verificabili" : "Verifica delle azioni…")}
           </dd><p className="text-xs text-muted-foreground">{t("Passaggi salvati: condizioni e modalità decidono se vengono eseguiti.")}</p></div>
           <div className="space-y-1"><dt className="text-xs font-medium text-muted-foreground">{t("Cosa richiede conferma")}</dt><dd className="text-sm font-medium">{t(confirmationSummary)}</dd></div>

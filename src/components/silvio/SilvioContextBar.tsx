@@ -9,16 +9,18 @@ export function SilvioContextBar({ context, enabled, onToggle, entityLabel, comp
   companyName?: string | null;
 }) {
   const t = useT();
-  return <div className="flex items-center justify-between gap-2 border-b border-blue-100 bg-blue-50/60 px-3 py-2">
-    <div className="min-w-0 text-xs">
-      {companyName && <p className="mb-0.5 break-words text-[11px] text-blue-800">{t("Azienda: {companyName}", { companyName: String(companyName ?? "") })}</p>}
-      <p className="font-medium text-slate-700">{enabled ? `${t("Riferimento:")} ` : `${t("Riferimento disattivato:")} `}{context.route_label}
-        {entityLabel ? <span className="break-words"> · {entityLabel}</span> : context.entity_id && <span className="ml-1 font-mono text-[10px] text-slate-500">#{context.entity_id.slice(0, 8)}</span>}
+  return <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-1.5 sm:px-4">
+    <div className="min-w-0 flex-1 text-xs leading-[18px]">
+      <p className={enabled ? "truncate font-medium text-slate-800" : "truncate text-slate-500"}>{enabled ? `${t("Riferimento:")} ` : `${t("Riferimento disattivato:")} `}{context.route_label}
+        {entityLabel ? <span title={entityLabel}> · {entityLabel}</span> : context.entity_id && <span className="ml-1 font-mono text-[11px] text-slate-500">#{context.entity_id.slice(0, 8)}</span>}
       </p>
-      <p className="text-[11px] text-slate-500">{t("Per la prossima domanda. La cronologia resta invariata.")}</p>
+      <p className="truncate text-slate-500">
+        {companyName && <><span>{t("Azienda: {companyName}", { companyName: String(companyName ?? "") })}</span> · </>}
+        <span>{t("Per la prossima domanda. La cronologia resta invariata.")}</span>
+      </p>
     </div>
     <button type="button" onClick={onToggle} aria-pressed={enabled} aria-label={enabled ? t("Non usare questa pagina come riferimento") : t("Usa questa pagina come riferimento")}
-      className="min-h-8 shrink-0 rounded-md border border-blue-200 bg-white px-2 text-xs font-medium text-blue-800 hover:bg-blue-50">
+      className="tap-compact min-h-8 shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
       {enabled ? t("Disattiva") : t("Usa pagina")}
     </button>
   </div>;

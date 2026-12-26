@@ -26,7 +26,7 @@ const TIPI_DOC: { value: DocumentoTipo; label: string }[] = [
   { value: 'modulo', label: 'Modulo' },
   { value: 'preventivo', label: 'Preventivo' },
   { value: 'sal', label: 'SAL' },
-  { value: 'ddt', label: 'DDT' },
+  { value: 'ddt', label: 'Bolla / DDT' },
   { value: 'variante', label: 'Variante' },
 ];
 

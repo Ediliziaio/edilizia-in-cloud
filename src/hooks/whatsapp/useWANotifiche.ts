@@ -21,7 +21,7 @@ export type NotificaKind =
 
 export const TRIGGER_LABELS: Record<NotificaKind, string> = {
   fattura_scaduta: "Fattura scaduta",
-  ddt_pendente: "DDT in attesa di validazione",
+  ddt_pendente: "Bolle in attesa di validazione",
   margine_basso: "Cantiere sotto marginalità target",
   approvazione_pendente: "Approvazione richiesta",
   preventivo_inviato: "Preventivo inviato al cliente",
