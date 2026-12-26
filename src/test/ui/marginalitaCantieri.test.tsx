@@ -104,7 +104,8 @@ beforeEach(() => {
   stato.sedi = [];
   stato.tipoSede = null;
   stato.sediSelezionate = [];
-  stato.cdg = [];
+  // Lavori finiti: il loro margine è definitivo. Quelli aperti hanno le loro prove in fondo.
+  stato.cdg = ["PERDITA", "SOTTO", "MEDIA", "SANA", "VERIFICA"].map((id) => ({ id, work_state: "completed", pct_avanzamento: 1, margine_atteso_perc: null }));
   // Senza struttura né percentuale dell'azienda le fasce seguono il margine diretto.
   stato.tabelle = {
     economia_commesse_azienda: [
@@ -538,4 +539,77 @@ it("il riepilogo non somma la stima percentuale allo storico già assorbito",asy
   fireEvent.change(screen.getByPlaceholderText("Cerca ordine, cliente..."), {target:{value:"lavori A"}});
   await waitFor(()=>expect(within(tabella()).getAllByRole("row")).toHaveLength(2));
   expect(tabella().textContent).toContain("9.000,00");
+});
+
+
+describe("Lavori aperti, frase in testata e dati da completare (26/12/2026)", () => {
+  const aperta = (id: string, over: Record<string, unknown> = {}) => ({ id, work_state: "open", pct_avanzamento: 0, margine_atteso_perc: null, ...over });
+
+  it("pochi costi su un lavoro aperto sono «Provvisorio», mai «Sano», e la testata non dice che va bene", async () => {
+    stato.tabelle.economia_commesse_azienda = [riga("APERTA", { consuntivo: 20, costo_acquisti: 20, margine: 980, margine_perc: 98 })];
+    stato.cdg = [aperta("APERTA")];
+    apri(); await waitFor(() => expect(codici()).toEqual(["APERTA"]));
+    expect(within(tabella()).getByText("Provvisorio")).toBeTruthy();
+    expect(within(tabella()).queryByText("Sano")).toBeNull();
+    expect(screen.getAllByText(/1 lavoro aperto è ancora provvisorio/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/sono sopra il target/)).toBeNull();
+    await scegliStato("Provvisori");
+    expect(codici()).toEqual(["APERTA"]);
+  });
+
+  it("il costo previsto completo decide lo stato, ma una perdita solo stimata è «a rischio»", async () => {
+    stato.tabelle.economia_commesse_azienda = ["BUONA", "CATTIVA", "PARZIALE"].map((id) => riga(id, { consuntivo: 200, costo_acquisti: 200, margine: 800, margine_perc: 80 }));
+    stato.cdg = ["BUONA", "CATTIVA", "PARZIALE"].map((id) => aperta(id));
+    stato.tabelle.costo_previsto_commesse = [
+      { order_id: "BUONA", costo_previsto: 600, lavorazioni: 2, parziale: false },
+      { order_id: "CATTIVA", costo_previsto: 1200, lavorazioni: 2, parziale: false },
+      { order_id: "PARZIALE", costo_previsto: 300, lavorazioni: 2, parziale: true },
+    ];
+    apri();
+    await waitFor(() => expect(within(tabella()).getByText("A rischio perdita")).toBeTruthy());
+    const di = (id: string) => within(tabella()).getByRole("button", { name: `Dettaglio margine ${id}` }).closest("tr")!.textContent;
+    expect(di("BUONA")).toContain("Sano");
+    expect(di("BUONA")).toContain("40,0%");
+    expect(di("CATTIVA")).toContain("-20,0%");
+    expect(di("PARZIALE")).toContain("Provvisorio");
+    expect(screen.getByText("Un cantiere su 3 rischia di chiudere in perdita.")).toBeTruthy();
+    expect(screen.queryByText(/perde soldi/)).toBeNull();
+  });
+
+  it("nomina la struttura solo quando la quota è stata calcolata", async () => {
+    apri(); await waitFor(() => expect(codici()).toHaveLength(6));
+    expect(screen.getByText("Un cantiere su 6 perde soldi.")).toBeTruthy();
+    expect(screen.queryByText(/contando anche la struttura/)).toBeNull();
+    expect(screen.getByText(/non sono contati: mancano le date/)).toBeTruthy();
+  });
+
+  it("con la quota calcolata la nomina", async () => {
+    stato.impostazioni = { overhead_percentuale: 8, margine_target_default: 10 };
+    apri();
+    expect(await screen.findByText(/perd(e|ono) soldi, contando anche la struttura/)).toBeTruthy();
+  });
+
+  it("da telefono ogni riga dice lo stato", async () => {
+    apri(); await waitFor(() => expect(codici()).toHaveLength(6));
+    const elenco = screen.getByRole("list", { name: "Commesse" });
+    for (const nome of ["In perdita", "Sotto target", "Da monitorare", "Sano"]) expect(within(elenco).getByText(nome)).toBeTruthy();
+  });
+
+  it("«Completa i dati» elenca solo le commesse cominciate, col collegamento giusto", async () => {
+    stato.tabelle.economia_commesse_azienda = [
+      riga("INCORSO", { consuntivo: 100, costo_acquisti: 100, margine: 900, margine_perc: 90 }),
+      riga("FERMA", { work_start_date: "2026-01-10" }),
+      riga("NUOVA", {}),
+    ];
+    stato.cdg = [aperta("INCORSO"), aperta("FERMA"), aperta("NUOVA")];
+    apri(); await waitFor(() => expect(codici()).toHaveLength(3));
+    const elenco = screen.getByRole("list", { name: "Completa i dati", hidden: true });
+    expect(elenco.textContent).toContain("INCORSO");
+    expect(elenco.textContent).not.toContain("NUOVA");
+    expect(within(elenco).getByRole("link", { name: "Data di inizio lavori · INCORSO", hidden: true })).toHaveAttribute("href", "/azienda/ordini/INCORSO/modifica");
+    expect(within(elenco).getByRole("link", { name: "Costi · FERMA", hidden: true })).toHaveAttribute("href", "/azienda/ordini/FERMA?tab=costi");
+    expect(within(elenco).queryByRole("link", { name: "Costi · INCORSO", hidden: true })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Costi 1$/, hidden: true }));
+    expect(elenco.textContent).not.toContain("INCORSO");
+  });
 });

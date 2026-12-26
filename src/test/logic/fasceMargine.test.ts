@@ -7,6 +7,7 @@ import {
   notaAvanzamento,
   vociConsuntivo,
 } from "@/lib/marginalita/fasceMargine";
+import { datiMancanti, margineFineLavori } from "@/lib/marginalita/statoLavoro";
 
 const fascia = (nettoPct: number, targetPct = 10, affidabile = true) => fasciaMargine({ affidabile, nettoPct, targetPct });
 
@@ -32,6 +33,43 @@ describe("fasce di margine", () => {
     expect(margineAffidabile({ preventivo_totale: 0, consuntivo: 100 })).toBe(false);
     expect(margineAffidabile({ preventivo_totale: 100, consuntivo: 0 })).toBe(false);
     expect(margineAffidabile({ preventivo_totale: 100, consuntivo: 1 })).toBe(true);
+  });
+});
+
+describe("lavori aperti", () => {
+  const aperto = (nettoPct: number, stimaNettaPct: number | null = null) => fasciaMargine({ affidabile: true, nettoPct, targetPct: 10, aperto: true, stimaNettaPct });
+  it("senza stima è provvisorio, ma ciò che è già sotto resta sotto", () => {
+    expect(aperto(98)).toBe("provvisorio");
+    expect(aperto(5)).toBe("sotto_target");
+    expect(aperto(-1)).toBe("perdita");
+  });
+  it("con la stima segue la stima, mai meglio di oggi", () => {
+    expect(aperto(98, 30)).toBe("sano");
+    expect(aperto(98, 15)).toBe("da_monitorare");
+    expect(aperto(98, 5)).toBe("sotto_target");
+    expect(aperto(98, -5)).toBe("a_rischio");
+    expect(aperto(5, 40)).toBe("sotto_target");
+  });
+});
+
+describe("stima a fine lavori e dati mancanti", () => {
+  const riga = { preventivo_totale: 1000, consuntivo: 200, work_start_date: null as string | null, percentuale_avanzamento: 0 };
+  const lavoro = (pct_avanzamento: number, margine_atteso_perc: number | null = null, work_state: "open" | "completed" | "cancelled" = "open") => ({ work_state, pct_avanzamento, margine_atteso_perc });
+  it("vince il costo previsto completo, mai sotto i costi già registrati", () => {
+    expect(margineFineLavori(riga, lavoro(0.4, 50), { costo: 700, parziale: false })).toBeCloseTo(30);
+    expect(margineFineLavori(riga, lavoro(0.4, 50), { costo: 100, parziale: false })).toBeCloseTo(80);
+    expect(margineFineLavori(riga, lavoro(0.4, 50), { costo: 700, parziale: true })).toBe(50);
+    expect(margineFineLavori(riga, lavoro(0.1), null)).toBeNull();
+    expect(margineFineLavori(riga, lavoro(1, 80, "completed"), { costo: 700, parziale: false })).toBeNull();
+  });
+  it("chiede i dati solo per i lavori cominciati", () => {
+    expect(datiMancanti({ ...riga, consuntivo: 0 }, "2026-12-26", lavoro(0))).toEqual([]);
+    expect(datiMancanti(riga, "2026-12-26", lavoro(0))).toEqual(["inizio", "avanzamento"]);
+    expect(datiMancanti({ ...riga, consuntivo: 0, work_start_date: "2026-12-01" }, "2026-12-26", lavoro(0.3))).toEqual(["costi"]);
+    expect(datiMancanti({ ...riga, consuntivo: 0, work_start_date: "2027-02-01" }, "2026-12-26", lavoro(0))).toEqual([]);
+    expect(datiMancanti(riga, "2026-12-26", lavoro(0, null, "cancelled"))).toEqual([]);
+    // Avanzamento non letto: non è uno zero.
+    expect(datiMancanti(riga, "2026-12-26")).toEqual(["inizio"]);
   });
 });
 
