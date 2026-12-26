@@ -9,7 +9,7 @@
  * Il contenuto di una scheda mette i suoi pulsanti in testata con `<ComandiPagina …/>` e le sue sotto-sezioni accanto
  * al titolo con `<AccantoPagina>` (da telefono sotto la barra), da qualunque profondità.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { TestataConSezioni, TestataScheda, type VoceAltre } from "@/components/orders/TestataScheda";
 import { AccantoPagina, PostoAccanto, type DatiNuovo } from "@/components/shared/TestataTelefono";
@@ -49,7 +49,14 @@ export function ComandiPagina({ azioni, altre, nuovo, filtri }: Comandi) {
 /** Sotto-sezioni e avvisi in fila sulla stessa riga, anche se li mandano pezzi diversi della scheda. */
 const ACCANTO = "flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-1";
 
-export function PaginaAzienda({ titolo, icona, accanto, schede, azioni, altre, nuovo, filtri, className, children }: Comandi & {
+const DentroUnAltra = createContext(false);
+
+/** Una pagina intera mostrata come scheda di un'altra: titolo e barra restano quelli di fuori, i suoi pulsanti salgono in testata. */
+export function PaginaIncorporata({ children }: { children: ReactNode }) {
+  return <DentroUnAltra.Provider value>{children}</DentroUnAltra.Provider>;
+}
+
+type DatiPagina = Comandi & {
   titolo: ReactNode;
   icona: ElementType;
   /** Sotto-sezioni accanto al titolo (`VisteElenco`): da telefono scendono sulla riga dopo. */
@@ -57,7 +64,15 @@ export function PaginaAzienda({ titolo, icona, accanto, schede, azioni, altre, n
   schede?: SchedePagina;
   className?: string;
   children: ReactNode;
-}) {
+};
+
+export function PaginaAzienda(props: DatiPagina) {
+  if (!useContext(DentroUnAltra)) return <Cornice {...props} />;
+  const { azioni, altre, nuovo, filtri, children } = props;
+  return <><ComandiPagina azioni={azioni} altre={altre} nuovo={nuovo} filtri={filtri} />{children}</>;
+}
+
+function Cornice({ titolo, icona, accanto, schede, azioni, altre, nuovo, filtri, className, children }: DatiPagina) {
   const pagina = useRef<HTMLDivElement>(null);
   const [nodoAccanto, setNodoAccanto] = useState<HTMLElement | null>(null);
   const [quantiAccanto, setQuantiAccanto] = useState(0);

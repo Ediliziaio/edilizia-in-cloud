@@ -87,7 +87,7 @@ describe("reportistica marketing contract", () => {
     // schede per chi ha la Reportistica; la rotta apre con l'uno o con l'altro.
     expect(reportisticaPage).toContain('{ key: "oggi", label: "Oggi"');
     expect(reportisticaPage).toContain("permissions.canViewSalesOs && (salesOs.isEnabled || salesOs.isPreview)");
-    expect(reportisticaPage).toContain("<SalesOSDashboard incorporata />");
+    expect(reportisticaPage).toContain("<SalesOSDashboard />");
     // il muro del piano Scopri non copre «Oggi»
     expect(reportisticaPage).toContain("if (reportBloccati && !puoOggi)");
     const rotte = readFileSync(resolve(process.cwd(), "src/routes/companyRoutes.tsx"), "utf8");

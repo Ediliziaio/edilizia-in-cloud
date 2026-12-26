@@ -33,8 +33,6 @@ export interface VoceAdmin {
   scheda?: string;
   /** Altri indirizzi che stanno sotto questa pagina (dettagli con un percorso diverso). */
   dentro?: string[];
-  /** La pagina ha già le sue schede, con dentro anche il collegamento alle altre: la barra comune non serve. */
-  schedeSue?: boolean;
   /** Che cosa raccoglie: compare al passaggio del mouse. */
   spiega?: string;
   /** Serve anche questo: la rotta si apre con `permission`, ma la voce riguarda solo chi ha pure l'altro. */
@@ -47,8 +45,7 @@ export interface GruppoAdmin { id: string; label: string; icon: LucideIcon }
 
 /** Le voci di tutti i giorni, sempre in cima e fuori dai gruppi. */
 export const VOCI_QUOTIDIANE: VoceAdmin[] = [
-  { title: "Oggi", url: "/admin", icon: LayoutDashboard, permission: "can_view_platform_stats", scheda: "Situazione", schedeSue: true, parole: "dashboard home cruscotto inizio" },
-  { title: "Riepilogo di Silvio", url: "/admin/silvio", icon: Sun, permission: "super_admin", sotto: "/admin", parole: "briefing assistente giorno" },
+  { title: "Oggi", url: "/admin", icon: LayoutDashboard, permission: "can_view_platform_stats", parole: "dashboard home cruscotto inizio" },
   { title: "Attività", url: "/admin/attivita", icon: CheckSquare, permission: "can_manage_companies", parole: "task cose da fare promemoria" },
   { title: "Posta", url: "/admin/email", icon: Mail, permission: "can_view_platform_stats", anche: "can_manage_companies", parole: "email inbox" },
   { title: "Chat", url: "/admin/chat", icon: MessagesSquare, permission: "can_manage_companies", parole: "messaggi team" },
@@ -96,9 +93,7 @@ export const VOCI_ADMIN: VoceAdmin[] = [
   { title: "Clienti servizi", scheda: "Clienti", url: "/admin/marketing/clienti-servizio", icon: Handshake, permission: "can_manage_marketing", subcategory: "sa_soldi", parole: "provvigioni consulenza agenzia", spiega: "Clienti di consulenza e agenzia, e il catalogo dei servizi" },
   { title: "Catalogo servizi", url: "/admin/impostazioni/prodotti-servizi", icon: Package, permission: "super_admin", sotto: "/admin/marketing/clienti-servizio", parole: "prodotti & servizi" },
 
-  { title: "Andamento", scheda: "Panoramica", url: "/admin/marketing/dashboard", icon: LineChart, permission: "can_manage_marketing", subcategory: "sa_vendite", parole: "dashboard crm vendite", spiega: "Panoramica, report e ritmo delle vendite" },
-  { title: "Report", url: "/admin/marketing/reportistica", icon: BarChart3, permission: "can_manage_marketing", sotto: "/admin/marketing/dashboard", parole: "reportistica vendite" },
-  { title: "Ritmo di vendita", url: "/admin/marketing/sales-os", icon: Target, permission: "can_manage_marketing", sotto: "/admin/marketing/dashboard", parole: "sales os vendite" },
+  { title: "Andamento", url: "/admin/marketing/dashboard", icon: LineChart, permission: "can_manage_marketing", subcategory: "sa_vendite", parole: "dashboard crm report reportistica sales os vendite numeri", spiega: "Contatti, trattative, previsioni, demo, abbonamenti, team e partner" },
   { title: "Contatti", url: "/admin/marketing/contatti", icon: Users, permission: "crm_operatore", subcategory: "sa_vendite", parole: "lead rubrica" },
   { title: "Trattative", url: "/admin/marketing/opportunita", icon: Target, permission: "crm_operatore", subcategory: "sa_vendite", parole: "opportunità pipeline" },
   { title: "Preventivi", url: "/admin/marketing/preventivi", icon: FileSignature, permission: "can_manage_marketing", subcategory: "sa_vendite", spiega: "Preventivi e simulatore ROI" },
@@ -119,11 +114,9 @@ export const VOCI_ADMIN: VoceAdmin[] = [
   { title: "Automazioni", url: "/admin/marketing/automazioni", icon: Zap, permission: "can_manage_marketing", subcategory: "sa_marketing", parole: "flussi" },
   { title: "Agenti vocali e chat", url: "/admin/marketing/agenti-ai", icon: Bot, permission: "can_manage_marketing", subcategory: "sa_marketing", parole: "agenti ai telefonici" },
   { title: "Sito e moduli", scheda: "Traffico", url: "/admin/sito", icon: Globe, permission: "can_view_platform_stats", subcategory: "sa_marketing", parole: "traffico sito visite pagine", spiega: "Traffico, dati di Google e moduli di contatto" },
-  { title: "Siti e Google", url: "/admin/siti", icon: Globe, permission: "can_view_platform_stats", sotto: "/admin/sito", parole: "search console analytics clic impressioni seo" },
   { title: "Moduli di contatto", scheda: "Moduli", url: "/admin/marketing/form-builder", icon: FileText, permission: "can_manage_marketing", sotto: "/admin/sito", parole: "form builder" },
 
-  { title: "Salute", scheda: "Stato", url: "/admin/salute", icon: Activity, permission: "can_view_platform_stats", subcategory: "sa_piattaforma", parole: "salute piattaforma errori guasti cron job lavori automatici funzioni velocità", spiega: "Guasti, lavori automatici e connessioni" },
-  { title: "Connessioni", url: "/admin/connessioni", icon: Plug, permission: "super_admin", sotto: "/admin/salute", parole: "integrazioni chiavi api webhook caselle" },
+  { title: "Salute", url: "/admin/salute", icon: Activity, permission: "can_view_platform_stats", subcategory: "sa_piattaforma", parole: "salute piattaforma errori guasti cron job lavori automatici funzioni velocità", spiega: "Guasti, lavori automatici, AI, connessioni e sincronizzazioni" },
   { title: "AI", url: "/admin/ai", icon: Sparkles, permission: "super_admin", subcategory: "sa_piattaforma", parole: "agenti modelli prompt approvazioni memoria configurazione" },
   { title: "Librerie comuni", scheda: "Listino", url: "/admin/template-articoli", icon: Library, permission: "super_admin", subcategory: "sa_piattaforma", parole: "libreria listino aree articoli marche serie prodotti", spiega: "Listino, prezzari, manodopera, TFR, fotovoltaico e modelli di cantiere" },
   { title: "Prezzari regionali", scheda: "Prezzari", url: "/admin/prezzari-regionali", icon: FileText, permission: "super_admin", sotto: "/admin/template-articoli", parole: "regione computo" },
@@ -135,15 +128,22 @@ export const VOCI_ADMIN: VoceAdmin[] = [
 
 /** Le schede dentro le pagine: si trovano solo cercando, così il menu non si allunga. */
 const SCHEDE: Array<VoceAdmin & { dove: string }> = [
+  { title: "Riepilogo di Silvio", dove: "Oggi", url: "/admin?vista=Silvio", icon: Sun, permission: "super_admin", parole: "briefing assistente giorno" },
+  { title: "Previsioni di vendita", dove: "Andamento", url: "/admin/marketing/dashboard?sezione=previsioni", icon: Target, permission: "can_manage_marketing", parole: "sales os ritmo forecast punteggio" },
+  { title: "Report di vendita e pubblicità", dove: "Andamento", url: "/admin/marketing/dashboard?sezione=vendite", icon: BarChart3, permission: "can_manage_marketing", parole: "report reportistica call center meta google ads" },
+  { title: "Siti e Google", dove: "Sito e moduli", url: "/admin/sito?scheda=google", icon: Globe, permission: "can_view_platform_stats", parole: "search console analytics clic impressioni seo" },
   { title: "Fatture", dove: "Fatturato", url: "/admin/fatturato?tab=fatture", icon: Wallet, permission: "billing_read" },
   { title: "Lavori automatici", dove: "Salute", url: "/admin/salute?tab=job", icon: Activity, permission: "can_view_platform_stats", parole: "cron job pianificati" },
   { title: "Segnalazioni ed errori", dove: "Salute", url: "/admin/salute?tab=segnalazioni", icon: Activity, permission: "can_view_platform_stats", parole: "guasti schermate" },
   { title: "Email non partite", dove: "Salute", url: "/admin/salute?tab=email", icon: Activity, permission: "can_view_platform_stats", parole: "invii elastic resend" },
+  { title: "Connessioni", dove: "Salute", url: "/admin/salute?tab=connessioni", icon: Plug, permission: "super_admin", parole: "integrazioni chiavi api webhook caselle" },
+  { title: "Sincronizzazioni", dove: "Salute", url: "/admin/salute?tab=sync", icon: Activity, permission: "can_view_platform_stats", parole: "registro stripe calendario google recupero pagamenti operazioni" },
+  { title: "Salute dell’AI", dove: "Salute", url: "/admin/salute?tab=diagnostica", icon: Activity, permission: "can_view_platform_stats", parole: "credito chiavi render agenti strumenti" },
   { title: "Agenti e modelli", dove: "AI", url: "/admin/ai?section=config", icon: Sparkles, permission: "super_admin", parole: "prompt configurazione" },
   { title: "Consumo AI", dove: "AI", url: "/admin/ai?section=monitor&tab=usage", icon: Sparkles, permission: "super_admin", parole: "costi token spesa" },
   { title: "Approvazioni", dove: "AI", url: "/admin/ai?tab=approvals", icon: Sparkles, permission: "super_admin", parole: "silvio da approvare" },
-  { title: "Import CSV", dove: "Dati e privacy", url: "/admin/impostazioni/operazioni?tab=import", icon: Boxes, permission: "can_view_platform_stats", parole: "importare aziende" },
-  { title: "Richieste GDPR", dove: "Dati e privacy", url: "/admin/impostazioni/operazioni?tab=gdpr", icon: Boxes, permission: "can_view_platform_stats", parole: "privacy cancellazione dati esportazione" },
+  { title: "Import CSV", dove: "Dati e privacy", url: "/admin/impostazioni/operazioni?tab=import", icon: Boxes, permission: "can_manage_companies", parole: "importare aziende" },
+  { title: "Richieste GDPR", dove: "Dati e privacy", url: "/admin/impostazioni/operazioni?tab=gdpr", icon: Boxes, permission: "can_manage_companies", parole: "privacy cancellazione dati esportazione" },
 ];
 
 /** Tutte le pagine che si raggiungono dal menu: le voci e le schede che raccolgono. */
