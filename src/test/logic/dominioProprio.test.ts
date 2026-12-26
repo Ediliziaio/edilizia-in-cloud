@@ -1,8 +1,8 @@
 /** Il dominio proprio di un'azienda: quando è pronto, chi può usarlo, cosa si apre. */
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DbMinimo, denoFinto } from "../helpers/edgeFinto";
-import { dominioProprioDaOrigine, esitoDominio, motivoDominioRifiutato } from "../../../supabase/functions/_shared/dominioProprio";
+import { DbMinimo, denoFinto, type Riga } from "../helpers/edgeFinto";
+import { dominioProprioDaOrigine, esitoDominio, motivoDominioRifiutato, type ProveDominio } from "../../../supabase/functions/_shared/dominioProprio";
 import { getBrandingForCompany } from "../../../supabase/functions/_shared/getBranding";
 import { eDominioProprio } from "@/lib/marchio/indirizzi";
 import { isValidCustomDomain } from "@/hooks/useBrandingByDomain";
@@ -18,7 +18,7 @@ vi.mock("../../../supabase/functions/_shared/withMetrics.ts", () => ({
 }));
 
 const DOMINIO = "gestionale.azienda.it";
-const riga = (extra = {}) => ({ company_id: "a", custom_domain: DOMINIO, custom_domain_cname: null, custom_domain_verified: true, is_active: true, ...extra });
+const riga = (extra: Riga = {}): Riga => ({ company_id: "a", custom_domain: DOMINIO, custom_domain_cname: null, custom_domain_verified: true, is_active: true, ...extra });
 
 async function gestore(nome: string, env: Record<string, string> = {}) {
   vi.resetModules();
@@ -41,7 +41,7 @@ beforeEach(() => {
   runtime.genera.mockReset().mockResolvedValue({
     data: { user: { id: "u" }, properties: { action_link: "https://supabase.invalid/verify", hashed_token: "cod/ice" } }, error: null,
   });
-  Object.assign(runtime.db, { auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }), admin: { generateLink: runtime.genera } } });
+  Object.assign(runtime.db, { auth: { getUser: async (): Promise<unknown> => ({ data: { user: { id: "u" } }, error: null }), admin: { generateLink: runtime.genera } } });
   runtime.db.tabelle.profiles = [{ id: "u", company_id: "a", email: "mario@azienda.it", first_name: "Mario" }];
   runtime.db.tabelle.user_roles = [{ user_id: "u", role: "company_admin" }];
   runtime.db.tabelle.company_branding = [riga()];
@@ -128,7 +128,7 @@ describe("verifica del dominio (gestore vero)", () => {
     expect(chiamate.some((c) => c.startsWith("POST ") && c.endsWith("/domains"))).toBe(true);
   });
   it("dice cosa manca: CNAME, destinazione, nuvola arancione, CAA", () => {
-    const base = { cname: null, cnameAtteso: "x.pages.dev", haIndirizzo: false, cloudflare: null, sitoRisponde: false };
+    const base: ProveDominio = { cname: null, cnameAtteso: "x.pages.dev", haIndirizzo: false, cloudflare: null, sitoRisponde: false };
     expect(esitoDominio(base).error).toContain("non si vede ancora");
     expect(esitoDominio({ ...base, cname: "y.it" }).error).toContain("punta a y.it");
     expect(esitoDominio({ ...base, haIndirizzo: true }).error).toContain("nuvola grigia");
