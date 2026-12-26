@@ -244,7 +244,7 @@ function AdminMainSidebar() {
   const aperta = pagina && madreDi(pagina).title;
   // Il numero accanto alla voce è la somma di quelli delle sue pagine.
   const badgeDi = (v: VoceMenuAdmin) => {
-    const suoi = v.pagine.flatMap((p) => getBadgeForNavItem(p.url, sidebarBadges) ?? []);
+    const suoi = v.pagine.map((p) => getBadgeForNavItem(p.url, sidebarBadges)).filter(Boolean);
     return suoi.length ? { ...suoi[0], count: suoi.reduce((somma, b) => somma + (b.count ?? 0), 0) } : null;
   };
   const suggerimento = (url: string) => url === "/admin/attivita" && sidebarBadges
