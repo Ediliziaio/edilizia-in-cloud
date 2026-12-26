@@ -1,5 +1,5 @@
 /**
- * SilvioAdminPage — Landing che mostra briefing del giorno + apre la chat.
+ * Il riepilogo del mattino: scheda «Riepilogo di Silvio» di Oggi. Mostra il briefing del giorno e apre la chat.
  *
  * Flusso:
  *   1. Carica briefing della giornata corrente
@@ -100,7 +100,7 @@ export default function SilvioAdminPage() {
       nuovo={<Button className={BOTTONE_NUOVO} disabled={!channelId} onClick={() => channelId && navigate(`/admin/chat?channel=${channelId}`)}><MessageCircle />Apri chat</Button>}>
       {error && <Avviso critico><strong>Errore Silvio Superadmin.</strong> {error}</Avviso>}
 
-      {numeri && <NumeriPagina titolo="Oggi" numeri={[
+      {numeri && <NumeriPagina titolo="Quando è stato scritto" numeri={[
         { nome: "MRR", valore: euro(numeri.mrr_eur), spiega: "Canoni mensili ricorrenti" },
         { nome: "Aziende paganti", valore: numeri.n_paying ?? 0 },
         { nome: "Insoluti", valore: numeri.n_unpaid ?? 0, tono: (numeri.n_unpaid ?? 0) > 0 ? "critico" : undefined },

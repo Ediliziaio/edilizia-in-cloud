@@ -1,5 +1,5 @@
 /**
- * AdminMarketingCommercialDashboard — la "vera" Dashboard commerciale B2B del CRM.
+ * Le sezioni del CRM in Vendite › Andamento (la pagina è `AdminAndamento`).
  *
  * Distinta da Outreach (/admin/marketing): qui la lettura è commerciale —
  * pipeline, scoring/temperatura, conversioni, team, revenue, segmentazione
@@ -7,7 +7,7 @@
  * admin (PLATFORM_ADMIN_COMPANY_ID), nessuna migrazione: aggregazioni
  * client-side con cap, sullo stesso pattern di OutreachPipelineAnalytics.
  */
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
@@ -15,20 +15,17 @@ import { SENZA_LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminMarketing } from "@/hooks/useAdminMarketing";
 import { Button } from "@/components/ui/button";
-import { Layers, Trophy, BarChart3, Crosshair, Package, Share2, MapPin } from "lucide-react";
-import { TabsContent } from "@/components/ui/tabs";
-import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Layers } from "lucide-react";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { Avviso, Barrette, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CrmWinLossCard } from "@/components/admin/crm-dashboard/CrmSegmentDonuts";
-import { CrmFunnelCard, CrmChannelsCard, CrmClustersCard } from "@/components/admin/crm-dashboard/CrmSegmentBars";
+import { CrmChannelsCard, CrmClustersCard } from "@/components/admin/crm-dashboard/CrmSegmentBars";
 import { CrmAccountsCard, CrmTeamCard, CrmAlertsCard } from "@/components/admin/crm-dashboard/CrmAccountsTeamAlerts";
 import { CrmAiInsightsBanner } from "@/components/admin/crm-dashboard/CrmAiInsightsBanner";
-import { CrmVelocityCard } from "@/components/admin/crm-dashboard/CrmVelocityCard";
 import { CrmAgentTargetsCard } from "@/components/admin/crm-dashboard/CrmAgentTargetsCard";
 import { CrmFirmographicsCard } from "@/components/admin/crm-dashboard/CrmFirmographicsCard";
 import { CrmProductCards } from "@/components/admin/crm-dashboard/CrmProductCards";
@@ -52,14 +49,8 @@ const PERIODS: { id: PeriodKey; nome: string }[] = [
   { id: "365", nome: "12 mesi" },
 ];
 
-const SCHEDE = [
-  { id: "overview", icon: BarChart3, label: "Panoramica" },
-  { id: "pipeline", icon: Crosshair, label: "Pipeline" },
-  { id: "cluster", icon: Package, label: "Segmenti e prodotti" },
-  { id: "partner", icon: Share2, label: "Partner" },
-  { id: "team", icon: Trophy, label: "Team" },
-  { id: "mappa", icon: MapPin, label: "Mappa" },
-];
+/** Le sezioni di «Andamento» che leggono dal CRM: le altre sono in AdminMarketingReportistica. */
+export type SezioneCrm = "panoramica" | "prodotti" | "team" | "partner" | "mappa";
 
 const eur = (n: number) =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(
@@ -101,14 +92,13 @@ const normProb = (p: number | null) => {
   return p > 1 ? p / 100 : p; // accetta sia 0-100 sia 0-1
 };
 
-export default function AdminMarketingCommercialDashboard() {
+export default function AdminMarketingCommercialDashboard({ sezione }: { sezione: SezioneCrm }) {
   const { companyId } = useAdminMarketing();
   const qc = useQueryClient();
-  // Periodo e scheda nell'indirizzo: tornando indietro da un contatto si ritrova la stessa vista.
+  // Il periodo sta nell'indirizzo ed è lo stesso delle altre sezioni: «Ultimi 24 mesi» qui si ferma a 12.
   const [params, setParams] = useSearchParams();
   const periodo = PERIODS.find((p) => p.id === params.get("periodo"));
-  const period: PeriodKey = periodo?.id ?? "30";
-  const scheda = SCHEDE.some((s) => s.id === params.get("scheda")) ? params.get("scheda")! : "overview";
+  const period: PeriodKey = periodo?.id ?? (params.get("periodo") === "tutto" ? "365" : "90");
   const imposta = (chiave: string, valore: string) =>
     setParams((p) => { const n = new URLSearchParams(p); n.set(chiave, valore); return n; }, { replace: true });
   // Pipeline mostrata in «Pipeline per stadio» (null = quella con più aperte).
@@ -384,17 +374,13 @@ export default function AdminMarketingCommercialDashboard() {
   ];
 
   return (
-    <PaginaAzienda
-      titolo="Dashboard CRM"
-      icona={BarChart3}
-      schede={{ label: "Sezioni della dashboard", voci: SCHEDE, scelta: scheda, onCambia: (v) => imposta("scheda", v) }}
-      azioni={<>
+    <Fragment key={nowMs}>
+      <ComandiPagina azioni={<>
         <span className="text-xs text-muted-foreground max-lg:hidden" title={dateLabel}>Dati delle {ora}</span>
         <BottoneAggiorna onClick={aggiorna} inCorso={inAggiornamento} />
-      </>}
-    >
+      </>} />
       {/* `key`: dopo «Aggiorna» le card rimontano e ripartono dal nuovo «adesso». */}
-      <TabsContent key={nowMs} value={scheda} className="mt-0 space-y-3">
+      {(sezione === "panoramica" || sezione === "team") && <>
         <NumeriPagina numeri={numeri} inAttesa={isLoading}
           destra={<VisteElenco label="Periodo" valore={period} onCambia={(v) => imposta("periodo", v)} viste={PERIODS} />} />
         {isError && (
@@ -402,8 +388,9 @@ export default function AdminMarketingCommercialDashboard() {
             Non riesco a leggere tutti i dati del CRM: i numeri qui sopra sono incompleti.
           </Avviso>
         )}
+      </>}
 
-        {scheda === "overview" && (
+        {sezione === "panoramica" && (
           <>
             <CrmAiInsightsBanner metrics={aiMetrics} />
             {/* Due colonne indipendenti: una card alta non lascia un buco sotto quella accanto. */}
@@ -442,17 +429,7 @@ export default function AdminMarketingCommercialDashboard() {
           </>
         )}
 
-        {scheda === "pipeline" && (
-          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <CrmVelocityCard companyId={companyId} />
-            <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-1">
-              <CrmFunnelCard companyId={companyId} days={days} />
-              <CrmWinLossCard companyId={companyId} days={days} />
-            </div>
-          </div>
-        )}
-
-        {scheda === "cluster" && (
+        {sezione === "prodotti" && (
           <>
             <CrmProductCards companyId={companyId} />
             <div className="grid items-start gap-3 lg:grid-cols-2 xl:grid-cols-3">
@@ -463,17 +440,16 @@ export default function AdminMarketingCommercialDashboard() {
           </>
         )}
 
-        {scheda === "partner" && <CrmPartnerReferralCard />}
+        {sezione === "partner" && <CrmPartnerReferralCard />}
 
-        {scheda === "team" && (
+        {sezione === "team" && (
           <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <CrmTeamCard companyId={companyId} days={days} />
             <CrmAgentTargetsCard companyId={companyId} />
           </div>
         )}
 
-        {scheda === "mappa" && <CrmMapTab companyId={companyId} />}
-      </TabsContent>
-    </PaginaAzienda>
+        {sezione === "mappa" && <CrmMapTab companyId={companyId} />}
+    </Fragment>
   );
 }

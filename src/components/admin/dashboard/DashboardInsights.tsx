@@ -1,14 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Activity, Globe, Timer, TriangleAlert, Wrench } from "lucide-react";
 import { VisteElenco } from "@/components/orders/BarraElenco";
-import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useCompanyEconomics } from "@/hooks/useCompanyEconomics";
 import { companyEconomics, euro } from "@/lib/companyEconomics";
 import type { AdminCompany } from "@/lib/admin/dashboardPayloads";
-import { dataSalute, formattaPercentuale, statoJob, type Salute } from "../platform-health/data";
+import { dataSalute } from "../platform-health/data";
 import { format, subDays, subYears } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
@@ -77,25 +75,6 @@ export function Collections({userId}:{userId:string}) {
     <span className="font-semibold tabular-nums">{payments.isLoading?"…":payments.error?"Non disponibili":rows?.length?euro(rows.reduce((sum,row)=>sum+row.amount_paid,0)/100):"Nessuna fattura pagata rilevata"}</span>
     <span className="text-xs text-muted-foreground">Solo fatture di abbonamento in euro registrate come pagate. Rimborsi esclusi dal calcolo.</span>
   </div>
-}
-
-export function SystemPanel({userId}:{userId:string}) {
-  const health=useQuery({queryKey:["admin-home-health",userId,"with-jobs"],retry:false,queryFn:async({signal})=>{
-    const {data,error}=await supabase.rpc("admin_platform_health").abortSignal(signal);
-    if(error) throw error;
-    const report=data as unknown as Salute;
-    if (!report?.riepilogo || !Array.isArray(report.job) || !Array.isArray(report.job_falliti)) throw Error("Monitoraggio incompleto");
-    const past=new Map(report.job_falliti.map(j=>[j.job,j]));
-    return {...report.riepilogo, failures:report.job.filter(j=>["guasti","fermi"].includes(statoJob(j,past.get(j.job),report.calcolato_il))).length};
-  }});
-  const h=health.data;
-  const valore=(v: ReactNode)=>health.isLoading ? "…" : v ?? "Non disponibile";
-  return <NumeriPagina titolo="Stato dei servizi" icona={Activity} numeri={[
-    { nome: "Disponibilità esterna", spiega: "Ultime 24 ore", icona: Globe, valore: valore(h ? formattaPercentuale(h.disponibilita_24h_pct) : null), to: "/admin/salute" },
-    { nome: "Errori HTTP misurati", spiega: "Ultime 24 ore", icona: TriangleAlert, valore: valore(h?.errori_edge_24h), tono: Number(h?.errori_edge_24h) > 0 ? "attenzione" : "neutro", to: "/admin/salute" },
-    { nome: "Processi pianificati attivi", icona: Timer, valore: valore(h?.job_attivi), to: "/admin/salute?tab=job" },
-    { nome: "Processi da verificare", spiega: "Ultime 48 ore", icona: Wrench, valore: valore(h?.failures), tono: Number(h?.failures) > 0 ? "attenzione" : "neutro", to: "/admin/salute?tab=job" },
-  ]} />;
 }
 
 function Milestones({company:c}:{company:AdminCompany}) {

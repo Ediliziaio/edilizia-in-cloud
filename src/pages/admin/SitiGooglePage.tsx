@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { Card } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import {
-  Globe, RefreshCw, Search, Settings2, CheckCircle2, XCircle, BarChart3, FileText, X,
+  Globe, RefreshCw, Search, Settings2, CheckCircle2, XCircle, FileText, X,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -293,12 +293,11 @@ export default function SitiGooglePage() {
       ultimiParametri.current = parametri;
     }
   }, [navigazione, parametri, posizione]);
-  const giorni = periodoTraffico(parametri.get("giorni"), 28);
+  const giorni = periodoTraffico(parametri.get("giorni"), 30);
   const [inModifica, setInModifica] = useState<Partial<Sito> | null>(null);
   const [scoperta, setScoperta] = useState<Scoperta | null>(null);
   const [ricercaProprieta, setRicercaProprieta] = useState("");
   const qc = useQueryClient();
-  const vaiA = useNavigate();
   const stretto = useIsMobile(1024);
 
   const { data, isLoading, isFetching, error, refetch } = useSitiGoogleMetriche(giorni);
@@ -523,7 +522,6 @@ export default function SitiGooglePage() {
           void refetch();
           if (organico) void confrontoGoogle.refetch();
         } },
-        { etichetta: "Traffico sito", icona: BarChart3, onSelect: () => vaiA(`/admin/sito?giorni=${giorni}${organico ? "&scheda=google" : ""}`) },
       ]}
       nuovo={{ etichetta: "Aggiungi sito", breve: "Sito", onClick: () => setInModifica({ attivo: true }) }}>
       {error && (
