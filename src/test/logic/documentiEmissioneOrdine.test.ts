@@ -29,7 +29,7 @@ beforeEach(() => {
 
 describe("Elenco ordinato dal database prima della pagina", () => {
   it("filtri calcolati e ricerca si combinano sul server, conteggio esatto", async () => {
-    await (useDocumentiFiscali({scaduta:true,emessi:true,sdi:"in_elaborazione",search:"BIEMME (srl)",page:1}) as unknown as {queryFn:()=>Promise<unknown>}).queryFn();
+    await (useDocumentiFiscali({scaduta:true,emessi:true,sdi:"in_elaborazione",search:"BIEMME (srl)",page:1}) as unknown as {queryFn:(c:{signal:AbortSignal})=>Promise<unknown>}).queryFn({signal:new AbortController().signal});
     expect(m.calls).toContainEqual(["from","documenti_fiscali_elenco"]);
     expect(m.calls).toContainEqual(["select","*",{count:"exact"}]);
     expect(m.calls).toContainEqual(["eq","elenco_scaduta",true]);
@@ -38,13 +38,13 @@ describe("Elenco ordinato dal database prima della pagina", () => {
     expect(m.calls.filter(x=>x[0]==="or")).toHaveLength(1);
   });
   it.each(["da_inviare","in_elaborazione","scartata"] as const)("SDI %s non usa più l'approssimazione su AT/id null", async sdi => {
-    await (useDocumentiFiscali({sdi}) as unknown as {queryFn:()=>Promise<unknown>}).queryFn();
+    await (useDocumentiFiscali({sdi}) as unknown as {queryFn:(c:{signal:AbortSignal})=>Promise<unknown>}).queryFn({signal:new AbortController().signal});
     expect(m.calls).toContainEqual(["eq","elenco_fase_sdi",sdi]);
     expect(m.calls.some(x=>x[1]==="sdi_stato" || x[1]==="sdi_id_trasmissione")).toBe(false);
   });
   it("anno e progressivo numerico, non data né ordinamento alfabetico FPR 5 > FPR 74", async () => {
-    const hook=useDocumentiFiscali({ordinamento:"progressivo",tipo:"fattura",page:1,perPage:25}) as unknown as {queryFn:()=>Promise<unknown>};
-    await hook.queryFn();
+    const hook=useDocumentiFiscali({ordinamento:"progressivo",tipo:"fattura",page:1,perPage:25}) as unknown as {queryFn:(c:{signal:AbortSignal})=>Promise<unknown>};
+    await hook.queryFn({signal:new AbortController().signal});
     expect(m.calls.filter(x=>x[0]==="order")).toEqual([
       ["order","anno",{ascending:false,nullsFirst:false}],
       ["order","numero_progressivo",{ascending:false,nullsFirst:false}],
@@ -56,7 +56,7 @@ describe("Elenco ordinato dal database prima della pagina", () => {
     expect(m.calls).toContainEqual(["eq","company_id","company-a"]);
   });
   it.each([{showDeleted:true,ordinamento:"progressivo" as const},{showDeleted:false}])("cestino e altri utilizzatori conservano il loro ordine: %j", async filters => {
-    await (useDocumentiFiscali(filters) as unknown as {queryFn:()=>Promise<unknown>}).queryFn();
+    await (useDocumentiFiscali(filters) as unknown as {queryFn:(c:{signal:AbortSignal})=>Promise<unknown>}).queryFn({signal:new AbortController().signal});
     expect(m.calls.filter(x=>x[0]==="order")).toEqual([
       ["order",filters.showDeleted?"updated_at":"data_emissione",{ascending:false}],
       ["order","id",{ascending:false}],
