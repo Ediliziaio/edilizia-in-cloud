@@ -62,9 +62,9 @@ beforeAll(async () => {
   await db.exec(authorizationDatabaseFixture());
   for (const name of ["compatibility", "runtime", "delegation"]) {
     const version = {
-      compatibility: "010000",
-      runtime: "020000",
-      delegation: "030000",
+      compatibility: "000100",
+      runtime: "000200",
+      delegation: "000300",
     }[name];
     await db.exec(
       readFileSync(
