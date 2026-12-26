@@ -9,16 +9,16 @@ const vuoto = { da_verificare: false, lordo: 0, ritenuta: 0, commissioni: 0, net
 const base = { incassato: 11000, conBonus: true, quotaParlante: 1, registro: vuoto, rate: [] as { amount: number; is_paid: boolean; paid_date: string | null; type?: string }[] };
 
 describe("trattenuta della banca sugli incassi della commessa", () => {
-  it("bonifico parlante non ancora registrato: 11% sul lordo diviso 1,22, segnato come stima", () => {
-    expect(ritenutaCommessa(base)).toEqual({ stato: "stimata", trattenuto: 991.8, netto: 10008.2 });
+  it("bonifico parlante non ancora registrato: 11% sul lordo diviso 1,22", () => {
+    expect(ritenutaCommessa(base)).toEqual({ stato: "calcolata", trattenuto: 991.8, netto: 10008.2 });
   });
-  it("registrato: vale la contabile, commissioni comprese, e non è una stima", () => {
+  it("registrato: vale la contabile, commissioni comprese", () => {
     expect(ritenutaCommessa({ ...base, registro: { da_verificare: false, lordo: 11000, ritenuta: 991.8, commissioni: 2, netto: 10006.2 } }))
       .toEqual({ stato: "registrata", trattenuto: 993.8, netto: 10006.2 });
   });
-  it("registrato a metà: si stima solo il resto", () => {
+  it("registrato a metà: si calcola solo il resto", () => {
     expect(ritenutaCommessa({ ...base, incassato: 22000, registro: { da_verificare: false, lordo: 11000, ritenuta: 990, commissioni: 0, netto: 10010 } }))
-      .toEqual({ stato: "stimata", trattenuto: 1981.8, netto: 20018.2 });
+      .toEqual({ stato: "calcolata", trattenuto: 1981.8, netto: 20018.2 });
   });
   it("vale l'aliquota del giorno del pagamento: 8% prima del 1° marzo 2024", () => {
     expect(ritenutaCommessa({ ...base, incassato: 12200, rate: [{ amount: 12200, is_paid: true, paid_date: "2024-02-29" }] })?.trattenuto).toBe(800);
@@ -43,8 +43,8 @@ describe("trattenuta della banca sugli incassi della commessa", () => {
     expect(ritenutaCommessa({ ...base, registro: "in_caricamento" })?.stato).toBe("in_caricamento");
     expect(ritenutaCommessa({ ...base, quotaParlante: null })?.stato).toBe("in_caricamento");
   });
-  it("chi non può leggere il registro vede una stima", () => {
-    expect(ritenutaCommessa({ ...base, registro: "riservato" })?.stato).toBe("stimata");
+  it("chi non può leggere il registro vede la cifra calcolata", () => {
+    expect(ritenutaCommessa({ ...base, registro: "riservato" })?.stato).toBe("calcolata");
   });
   it("mobili e verde si pagano senza bonifico parlante: su quella parte niente ritenuta", () => {
     const righe = [bonusLineFromPreset("ristrutturazione_50", 0, 7500), bonusLineFromPreset("bonus_mobili", 1, 2500)];
@@ -73,7 +73,7 @@ it("fatturata per intero: importi uguali a meno dei centesimi di IVA, e document
 describe("voce «Trattenuta bancaria» del conto economico", () => {
   const conto = { ritenuta: ritenutaCommessa({ ...base, incassato: 12200 }), conBonus: true, quotaParlante: 1, incassato: 12200, totaleLordo: 36600, quotaIniziale: 2 / 3, rate: base.rate };
   it("budget sul contratto iniziale, ad oggi sugli incassi, a finire sul resto", () => {
-    expect(trattenutaConto(conto)).toEqual({ colonne: { budget: 2200, consuntivo: 1100, aFinire: 2200, finale: 3300, delta: 1100 }, stimata: true, daVerificare: false });
+    expect(trattenutaConto(conto)).toEqual({ colonne: { budget: 2200, consuntivo: 1100, aFinire: 2200, finale: 3300, delta: 1100 }, daVerificare: false });
   });
   it("con il bonus la voce c'è anche prima del primo incasso, senza bonus no", () => {
     const prima = { ...conto, ritenuta: null, incassato: 0 };

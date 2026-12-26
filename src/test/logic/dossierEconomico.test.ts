@@ -67,11 +67,11 @@ describe("dossier economico della commessa", () => {
     const stampa = (trattenuta?: TrattenutaConto) => htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true, trattenuta });
     const colonne = { budget: 2000, consuntivo: 1685.53, aFinire: 314.47, finale: 2000, delta: 0 };
     expect(stampa()).not.toContain("Trattenuta bancaria");
-    const stima = stampa({ colonne, stimata: true, daVerificare: false });
-    expect(stima).toContain("Trattenuta bancaria<small>costo senza fattura · stima</small>");
-    expect(stima).toContain("1.685,53");
-    expect(stima).toContain("Margine dopo trattenuta");
-    expect(stima).toContain('Saldo di cassa</small><b class="">18.694,07');
+    const con = stampa({ colonne, daVerificare: false });
+    expect(con).toContain("Trattenuta bancaria<small>costo senza fattura</small>");
+    expect(con).toContain("1.685,53");
+    expect(con).toContain("Margine dopo trattenuta");
+    expect(con).toContain('Saldo di cassa</small><b class="">18.694,07');
   });
   it("chiusa senza SAL e fatturata: la stampa parla di contratto, non di SAL", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");

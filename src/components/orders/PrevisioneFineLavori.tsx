@@ -699,7 +699,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             note: [fonteMaturato] },
           trattenuta: { titolo: t("Trattenuta bancaria"), descrizione: t("L'11% che la banca trattiene sui bonifici per i bonus edilizi, calcolato sull'importo diviso 1,22."),
             righe: [r("trattenuta", t("Trattenuta bancaria"), trattenuta?.colonne ?? margine, { forte: true })],
-            note: [t("Ad oggi: sui bonifici già incassati. A finire: su quello che il cliente deve ancora pagare."), t("Dove il bonifico è registrato vale la cifra della contabile, altrimenti è una stima."), t("È un anticipo di imposte: si recupera nella dichiarazione dei redditi.")] },
+            note: [t("Ad oggi: sui bonifici già incassati. A finire: su quello che il cliente deve ancora pagare."), t("Se il bonifico è già registrato vale la cifra della contabile."), t("È un anticipo di imposte: si recupera nella dichiarazione dei redditi.")] },
           margineTrattenuta: { titolo: t("Margine dopo trattenuta"), descrizione: t("Quello che resta tolta anche la trattenuta della banca."),
             righe: [r("margine", titoloMargine, { ...margine, delta: null }), r("trattenuta", t("Trattenuta bancaria"), trattenuta?.colonne ?? margine, { segno: "−" }), r("dopo", t("Margine dopo trattenuta"), dopoTrattenuta, { segno: "=", forte: true })],
             note: [fonteMaturato] },

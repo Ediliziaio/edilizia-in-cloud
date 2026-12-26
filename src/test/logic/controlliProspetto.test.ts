@@ -118,7 +118,7 @@ it("riapre Excel e verifica importi, stime mancanti e foglio scostamenti", async
 it("con la trattenuta bancaria l'Excel aggiunge la voce e il margine che resta, sotto tutto il resto", () => {
   const p = caso(7);
   const colonne = { budget: 10, consuntivo: 4, aFinire: 6, finale: 10, delta: 0 };
-  const senza = righeExport(p, true), con = righeExport(p, true, { colonne, stimata: false, daVerificare: false });
+  const senza = righeExport(p, true), con = righeExport(p, true, { colonne, daVerificare: false });
   expect(con.slice(0, senza.length)).toEqual(senza);
   expect(con[senza.length].slice(0, 3)).toEqual(["Trattenuta bancaria · costo senza fattura", 10, 4]);
   expect(con[senza.length + 1][0]).toBe("Margine dopo trattenuta");

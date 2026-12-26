@@ -9,7 +9,7 @@ vi.mock("@/hooks/useStimeAFinire", () => ({
 }));
 import { PrevisioneFineLavori, type PrevisioneFineLavoriProps } from "@/components/orders/PrevisioneFineLavori";
 
-const trattenuta = { colonne: { budget: 902, consuntivo: 451, aFinire: 451, finale: 902, delta: 0 }, stimata: true, daVerificare: false };
+const trattenuta = { colonne: { budget: 902, consuntivo: 451, aFinire: 451, finale: 902, delta: 0 }, daVerificare: false };
 const monta = (x: Partial<PrevisioneFineLavoriProps> = {}) => render(<PrevisioneFineLavori righe={[]} impegniOda={{}} subappaltiDaMaturare={0}
   ricavi={{ budget: 10000, maturati: 5000, finali: 10000 }} struttura={{ budget: 1000, maturata: 500, futura: 500 }}
   maturatoStimato={false} mostraMargini trattenuta={trattenuta} {...x} />);
@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 it("la voce si toglie dopo la struttura, e il margine di prima non cambia", () => {
   monta();
-  expect(riga("Trattenuta bancaria")).toContain("costo senza fattura · stima");
+  expect(riga("Trattenuta bancaria")).toContain("costo senza fattura");
   expect(riga("Trattenuta bancaria")).toContain("451,00");
   expect(riga("Margine dopo struttura")).toContain("4.500,00");
   expect(riga("Margine dopo trattenuta")).toContain("4.049,00");

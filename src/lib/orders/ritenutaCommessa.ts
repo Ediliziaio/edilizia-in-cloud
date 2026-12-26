@@ -5,8 +5,8 @@
  * PDF restano al lordo. È un anticipo di imposte che si recupera in dichiarazione, perciò il margine diretto e
  * quello dopo struttura non cambiano: la voce sta sotto, col margine che resta tolta anche lei.
  * - Ciò che è nel registro dei bonifici parlanti vale com'è scritto sulla contabile.
- * - Sul resto dell'incassato, se la commessa è con bonus, si stima: lordo ÷ 1,22 × aliquota del giorno,
- *   sulla sola parte pagata con bonifico parlante. Una stima resta segnata come tale.
+ * - Sul resto dell'incassato, se la commessa è con bonus, si applica la regola di legge: lordo ÷ 1,22 × aliquota del giorno,
+ *   sulla sola parte pagata con bonifico parlante. Il risultato è lo stesso della banca: non si chiama stima.
  */
 import { aliquotaBonifico } from "@/lib/fatturazione/bonificiParlanti";
 import { IVA_SCORPORO_BANCA, RITENUTA_BONIFICO_PARLANTE } from "@/lib/orders/bonusFiscali";
@@ -15,7 +15,7 @@ import type { ColonnePrevisione, PrevisioneAFinire } from "@/lib/orders/previsio
 import type { riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
 
 export type RitenutaCommessa =
-  | { stato: "registrata" | "stimata"; trattenuto: number; netto: number }
+  | { stato: "registrata" | "calcolata"; trattenuto: number; netto: number }
   /** Registro in lettura, non letto, o fattura divisa tra più commesse: il netto non si può dire. */
   | { stato: "in_caricamento" | "da_verificare"; trattenuto: null; netto: null };
 
@@ -44,7 +44,7 @@ export function ritenutaCommessa(input: {
   conBonus: boolean;
   /** Da `quotaBonificoParlante`; null = ripartizione non ancora letta. */
   quotaParlante: number | null;
-  /** "riservato" = chi guarda non può leggere il registro (lo vede solo chi amministra): si stima. */
+  /** "riservato" = chi guarda non può leggere il registro (lo vede solo chi amministra): si calcola. */
   registro: ReturnType<typeof riepilogoBonificiCommessa> | "riservato" | "in_caricamento" | "errore";
   rate: ReadonlyArray<RataPagata>;
 }): RitenutaCommessa | null {
@@ -62,15 +62,15 @@ export function ritenutaCommessa(input: {
   // Quello che paga la finanziaria non è un bonifico parlante: arriva intero.
   const residuo = Math.max(0, incassato - finanziato(rate, true) - registrato.lordo);
   if (conBonus && residuo > 0.01 && quotaParlante == null) return sospesa("in_caricamento");
-  const stima = conBonus && residuo > 0.01
+  const calcolata = conBonus && residuo > 0.01
     ? arrotondaCentesimi((residuo * (quotaParlante ?? 1) / (1 + IVA_SCORPORO_BANCA)) * aliquotaMedia(rate)) : 0;
-  const trattenuto = arrotondaCentesimi(registrato.ritenuta + registrato.commissioni + stima);
+  const trattenuto = arrotondaCentesimi(registrato.ritenuta + registrato.commissioni + calcolata);
   if (trattenuto <= 0) return null;
-  return { stato: stima > 0 ? "stimata" : "registrata", trattenuto, netto: arrotondaCentesimi(incassato - trattenuto) };
+  return { stato: calcolata > 0 ? "calcolata" : "registrata", trattenuto, netto: arrotondaCentesimi(incassato - trattenuto) };
 }
 
 /** La voce «Trattenuta bancaria» del conto economico. */
-export interface TrattenutaConto { colonne: ColonnePrevisione; stimata: boolean; daVerificare: boolean }
+export interface TrattenutaConto { colonne: ColonnePrevisione; daVerificare: boolean }
 
 /**
  * Budget: sul contratto iniziale. Ad oggi: sugli incassi. A finire: su quello che il cliente deve ancora pagare.
@@ -98,14 +98,13 @@ export function trattenutaConto(input: {
   const budget = aliquota == null ? null : arrotondaCentesimi(Math.max(0, totaleLordo * quotaIniziale - daFinanziaria) * aliquota);
   return {
     colonne: { budget, consuntivo, aFinire, finale, delta: budget == null || finale == null ? null : arrotondaCentesimi(finale - budget) },
-    stimata: ritenuta?.stato !== "registrata" || !!aFinire,
     daVerificare: ritenuta?.stato === "da_verificare",
   };
 }
 
-/** «costo senza fattura», e quanto ci si può fidare della cifra. */
+/** «costo senza fattura», o che gli incassi sono da verificare. */
 export const notaTrattenuta = (tr: TrattenutaConto, t: (testo: string) => string = (x) => x) =>
-  tr.daVerificare ? t("Trattenuta della banca da verificare") : tr.stimata ? t("costo senza fattura · stima") : t("costo senza fattura");
+  tr.daVerificare ? t("Trattenuta della banca da verificare") : t("costo senza fattura");
 
 /** Da quale margine si toglie: quello dopo struttura, o il diretto se la quota di struttura non c'è. */
 export const baseTrattenuta = (p: PrevisioneAFinire) =>
