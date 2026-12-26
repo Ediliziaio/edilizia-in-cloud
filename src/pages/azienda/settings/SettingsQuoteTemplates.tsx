@@ -424,7 +424,7 @@ function TemplateCard({ tmpl, kindMeta, logoSrcFor, logoLightSrc, effectiveCompa
             <Badge variant="outline" className="shrink-0 text-[10px]">{tr("{n} offerte", { n: String(usedByCount ?? "") })}</Badge>
           )}
         </div>
-        <div className="flex min-h-[292px] items-center justify-center rounded-xl border border-slate-200/80 bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 shadow-inner">
+        <div className="flex min-h-[292px] items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 p-4 shadow-inner">
           {renderPreview()}
         </div>
         {tmpl.description && (
@@ -1250,7 +1250,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
             <fieldset disabled={!puoModificare || upsertTemplate.isPending} inert={upsertTemplate.isPending}
               className="m-0 min-w-0 space-y-6 border-0 p-0">
             {formKind === 'offerta' && (
-            <Card className="border-primary/15 bg-gradient-to-br from-primary/5 via-background to-orange-50/50">
+            <Card className="border-primary/15 bg-primary/5">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <Wand2 className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -1334,7 +1334,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
 
             {/* COMPOSITORE OFFERTA: solo per kind=offerta — selettori dei blocchi linkati */}
             {formKind === 'offerta' && (
-              <Card className="border-orange-200 bg-gradient-to-br from-orange-50/40 to-amber-50/30">
+              <Card className="border-orange-200 bg-orange-50/40">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <FileText className="h-4 w-4 text-orange-600" />
@@ -1968,7 +1968,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
 
             {/* COVER: Copertina personalizzata */}
             <RiquadroEditor id="modello-copertina" evidenziato={evidenziato}>
-            <Card className="border-orange-200 bg-gradient-to-br from-orange-50/40 via-background to-amber-50/30">
+            <Card className="border-orange-200 bg-orange-50/40">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileImage className="h-4 w-4 text-orange-600" aria-hidden="true" />
@@ -2348,7 +2348,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                       key={blueprint.key}
                       type="button"
                       onClick={() => openCompleteOffer(blueprint)}
-                      className="group rounded-xl border-2 border-orange-200 bg-gradient-to-b from-white to-orange-50/60 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-orange-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                      className="group rounded-xl border-2 border-orange-200 bg-orange-50/60 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-orange-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
                     >
                       <div className="mb-3 flex items-start justify-between gap-2">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-sm">

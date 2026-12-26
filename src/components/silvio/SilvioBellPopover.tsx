@@ -101,7 +101,7 @@ export function SilvioBellPopover() {
         className="w-[min(380px,calc(100vw-1.5rem))] sm:w-[500px] p-0 overflow-hidden"
       >
         <div className="flex max-h-[min(82vh,680px)] flex-col bg-background">
-          <div className="border-b bg-gradient-to-r from-orange-50 via-white to-slate-50 px-4 py-3">
+          <div className="border-b bg-orange-50 px-4 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

@@ -708,7 +708,7 @@ function DiscoveryBanner({ personaCount }: { personaCount: number }) {
   };
 
   return (
-    <div className="rounded-lg border border-violet-200 bg-gradient-to-r from-violet-50 via-purple-50 to-indigo-50 dark:border-violet-900 dark:from-violet-950/30 dark:via-purple-950/30 dark:to-indigo-950/30 p-4 flex items-start gap-3">
+    <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 p-4 flex items-start gap-3">
       <div className="shrink-0 h-9 w-9 rounded-lg bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center">
         <Bot className="h-4 w-4 text-violet-600 dark:text-violet-400" />
       </div>

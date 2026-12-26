@@ -329,7 +329,7 @@ export default function ComponentiFv() {
       {telefono ? <TestataScheda titolo={tr("Componenti FV")} icona={Sun}
         altre={puoModificare ? [{ etichetta: syncListino.isPending ? tr("Sincronizzazione…") : tr("Sincronizza ora"), icona: RefreshCw, disabled: syncListino.isPending, onSelect: handleSyncNow },
           ...(gestore ? [{ etichetta: tr("Collega dal listino"), icona: Link2, onSelect: () => setCollegaOpen(true) }] : [])] : []}
-        nuovo={puoModificare ? { etichetta: tr("Aggiungi componente"), onClick: openNew } : undefined} /> : <div className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #1E3A5F 0%, #2C5184 100%)" }}>
+        nuovo={puoModificare ? { etichetta: tr("Aggiungi componente"), onClick: openNew } : undefined} /> : <div className="relative overflow-hidden text-white" style={{ background: "#1E3A5F" }}>
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-8 py-5 sm:py-7">
           <Link to="/azienda/marketing/fotovoltaico" className="inline-flex items-center gap-1 text-xs font-medium text-blue-100/90 hover:text-white mb-2">
             <ArrowLeft className="h-3.5 w-3.5" /> {tr("Torna al Fotovoltaico")}

@@ -208,7 +208,7 @@ function RegistratoreGiornata({ orderId, workDay, companyId, userId, disabilitat
   const scala = 1 + livello * 0.35;
 
   return (
-    <section aria-label={t("Racconta la giornata")} className="flex flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/10 to-background px-3 py-4 text-center">
+    <section aria-label={t("Racconta la giornata")} className="flex flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-primary/10 px-3 py-4 text-center">
       <div className="relative flex size-28 items-center justify-center">
         {registra && <>
           <span aria-hidden="true" className="absolute inset-0 rounded-full bg-red-500/20 motion-safe:animate-ping" />

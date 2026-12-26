@@ -242,7 +242,7 @@ export function DashboardListRows({ rows }: { rows: { color: string; label: stri
 /** Blocco insight testuale con bullet (stile tab "reports" del demo). */
 export function DashboardInsight({ title, bullets }: { title: string; bullets: string[] }) {
   return (
-    <div className="rounded-lg border border-border bg-gradient-to-r from-orange-50 to-amber-50 p-4 dark:from-orange-950/20 dark:to-amber-950/20">
+    <div className="rounded-lg border border-border bg-orange-50 p-4 dark:bg-orange-950/20">
       <h4 className="mb-2 text-sm font-medium text-foreground">{title}</h4>
       <ul className="space-y-1.5">
         {bullets.map((b) => (

@@ -324,7 +324,7 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
           <OperationalSummaryMetric tone="blue" label={t("Best fit")} value={`${stats.bestFit}%`} isLoading={isLoading} />
         </OperationalSummary>
       </>}
-      <div className={embedded ? "hidden" : "rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-slate-50 p-5 shadow-sm"}>
+      <div className={embedded ? "hidden" : "rounded-2xl border border-orange-200 bg-orange-50 p-5 shadow-sm"}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {embedded ? null : (
           <div className="flex items-start gap-3">
@@ -1325,7 +1325,7 @@ function SilvioReportActions({ candidate, report }: { candidate: TalentCandidate
   ];
 
   return (
-    <Card className="border-orange-200 bg-gradient-to-br from-orange-50/40 via-white to-amber-50/30">
+    <Card className="border-orange-200 bg-orange-50/40">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <BrainCircuit className="h-4 w-4 text-orange-600" />
