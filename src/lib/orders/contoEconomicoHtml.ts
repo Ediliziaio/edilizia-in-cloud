@@ -45,6 +45,8 @@ interface Stampa {
   /** Chi stampa non ha «Venduto e importi»: contratto e venduto delle fasi non arrivano, e valgono «—», non zero. */
   importiRiservati?: boolean;
   baseSal?: number | null;
+  /** `baseSal` è il contratto fatturato per intero di una commessa chiusa senza SAL. */
+  baseContratto?: boolean;
   origineBudget?: string;
   esclusi?: number;
   verificaPersonale?: string;
@@ -155,6 +157,9 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   const margini = opzioni.mostraMargini && opzioni.baseSal !== null;
   const incassi = opzioni.mostraIncassi;
   const sal = opzioni.baseSal !== undefined;
+  const nomeMargine = opzioni.baseContratto ? "Margine finale" : sal ? "Margine su SAL" : "Margine diretto";
+  // La banca trattiene la ritenuta sui bonifici parlanti: sul conto arriva meno di quanto il cliente ha pagato.
+  const banca = incassi && t && t.incassato > 0 ? d.ritenutaBanca ?? null : null;
   const maturato = opzioni.importiRiservati || opzioni.baseSal === null ? null : c.ricavoMaturato;
   const struttura = margini ? c.struttura.consuntivo : null;
   const netto = margini ? c.margineNettoMaturato : null;
@@ -174,7 +179,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   })
     .map(
       (r) =>
-        `<div class="bar"><span>${sal && r.key === "margineDiretto" ? "Margine su SAL" : r.nome}</span><div class="track"><i style="left:${r.sinistra}%;width:${r.larghezza}%;background:${r.colore}"></i></div><b>${eur(r.valore)}</b></div>`,
+        `<div class="bar"><span>${sal && r.key === "margineDiretto" ? nomeMargine : r.nome}</span><div class="track"><i style="left:${r.sinistra}%;width:${r.larghezza}%;background:${r.colore}"></i></div><b>${eur(r.valore)}</b></div>`,
     )
     .join("");
   const costoPrevistoOggi =
@@ -317,16 +322,16 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   return `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Conto economico ${esc(d.ordine.codice)}</title>
  <style>:root{--blu:${colore}}${stile}</style></head><body><main>
  ${intestazione("Conto economico")}
- <div class="hero"><div><div class="tag">${margini ? (netto != null ? "Dopo la struttura" : sal ? "Margine su SAL" : "Margine diretto") : "Costi diretti"}</div>
+ <div class="hero"><div><div class="tag">${margini ? (netto != null ? "Dopo la struttura" : nomeMargine) : "Costi diretti"}</div>
  <div class="big ${margini ? segno(risultato) : ""}">${eur(risultato)}</div>
- <small>${opzioni.importiRiservati ? "Consuntivo" : maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
+ <small>${opzioni.importiRiservati ? "Consuntivo" : maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${opzioni.baseContratto ? "sul contratto fatturato" : sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
  <div>${barre}</div></div>
  ${impatti.length?`<div class="focus"><span><b>Principali scarti di costo ad oggi</b></span>${impatti.map(r=>`<span>${esc(r.nome)} · ${scarto(r.delta)}</span>`).join("")}</div>`:""}
  ${opzioni.impegnoAcquisti === null ? "<p>Impegni non verificati. Il consuntivo può includere ordini aperti.</p>" : opzioni.impegnoAcquisti ? `<p><b>Ordini aperti · ${eur(opzioni.impegnoAcquisti)}</b> a finire, esclusi dai costi sostenuti. Costi e impegni · ${eur(costoConImpegni)}</p>` : ""}
  <h2>Preventivo e consuntivo per voce</h2>
  ${tabella(
    ["Voce", "Budget", "Inc.", "Prev. oggi", "Consuntivo", "Inc.", "Scarto oggi"],
-   [totale(sal ? "Ricavi su SAL" : "Ricavi maturati", opzioni.importiRiservati ? null : budgetRicavi, maturato, true, completato && !opzioni.importiRiservati ? budgetRicavi : null, true), ...righe],
+   [totale(opzioni.baseContratto ? "Contratto fatturato" : sal ? "Ricavi su SAL" : "Ricavi maturati", opzioni.importiRiservati ? null : budgetRicavi, maturato, true, completato && !opzioni.importiRiservati ? budgetRicavi : null, true), ...righe],
    somme,
  )}
  <p>Importi al netto IVA. Incidenze sui ricavi iniziali e maturati. Lo scarto confronta il costo sostenuto con il previsto a oggi.
@@ -348,7 +353,9 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
    q && t
      ? `<section class="cash">${intestazione("Cassa della commessa · IVA inclusa")}
  <div class="cifre">${incassi ? kpi("Incassato", t.incassato) + kpi("Da incassare", t.daIncassare) : ""}
- ${kpi(pagatoParziale ? "Pagato (parziale)" : "Pagato", t.pagato + pagatiExtra)}${kpi("Da pagare", t.daPagare)}${incassi ? kpi("Saldo di cassa", pagatoParziale ? null : t.cassa - pagatiExtra) : ""}</div>
+ ${kpi(pagatoParziale ? "Pagato (parziale)" : "Pagato", t.pagato + pagatiExtra)}${kpi("Da pagare", t.daPagare)}${incassi ? kpi("Saldo di cassa", pagatoParziale || (banca && banca.trattenuto == null) ? null : t.cassa - pagatiExtra - (banca?.trattenuto ?? 0)) : ""}</div>
+ ${banca ? banca.trattenuto == null ? "<p>Trattenuta della banca sui bonifici parlanti da verificare: il saldo non è calcolato.</p>"
+   : `<p>Trattenuto dalla banca sui bonifici parlanti${banca.stato === "stimata" ? " (stima)" : ""} · ${eur(banca.trattenuto)}. Arrivato in banca · ${eur(t.incassato - banca.trattenuto)}. Il saldo di cassa parte da qui; i flussi mensili restano al lordo.</p>` : ""}
  ${mancanti.length ? `<p class="bad"><b>Dati non disponibili · ${mancanti.map((p) => NON_DISPONIBILE[p]).join(", ")}.</b> Lettura non riuscita. ${pagatoParziale ? "Il pagato non li comprende e il saldo non è calcolato. " : ""}Riscarica il documento per completarlo.</p>` : ""}
  ${
    movimenti.length && quadra

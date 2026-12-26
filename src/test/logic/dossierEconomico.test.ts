@@ -61,6 +61,23 @@ describe("dossier economico della commessa", () => {
     expect(html).toContain("Ordini aperti · 11.748,00");
     expect(html).toContain("Costi e impegni · 16.379,33");
   });
+  it("il saldo di cassa stampato toglie quanto ha trattenuto la banca, e dice se è una stima", async () => {
+    const stampa = async (ritenutaBanca: Parameters<typeof caricaDossierEconomico>[2]["ritenutaBanca"]) =>
+      htmlContoEconomico(await caricaDossierEconomico(dbFinto(tabelle, quadro), "o", { ritenutaBanca }), { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true });
+    const senza = await stampa(null);
+    expect(senza).toContain('Saldo di cassa</small><b class="">18.694,07');
+    expect(senza).not.toContain("Trattenuto dalla banca");
+    const stima = await stampa({ stato: "stimata", trattenuto: 1685.53, netto: 17008.54 });
+    expect(stima).toContain('Saldo di cassa</small><b class="">17.008,54');
+    expect(stima).toContain("(stima) · 1.685,53");
+    expect(await stampa({ stato: "da_verificare", trattenuto: null, netto: null })).toContain('Saldo di cassa</small><b class="">—');
+  });
+  it("chiusa senza SAL e fatturata: la stampa parla di contratto, non di SAL", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true, baseSal: d.conto.ricavi, baseContratto: true });
+    expect(html).toContain("Contratto fatturato");
+    expect(html).not.toMatch(/Margine su SAL|Ricavi su SAL|sul SAL confermato/);
+  });
   it("non stampa percentuali di fase su un venduto superiore al contratto", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
     d.fasi[0].economia.venduto = d.conto.ricavi;

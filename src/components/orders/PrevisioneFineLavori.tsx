@@ -104,6 +104,8 @@ export interface PrevisioneFineLavoriProps {
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
+  /** Commessa chiusa senza SAL e fatturata per intero: il ricavo di oggi è il contratto. */
+  maturatoDaContratto?: boolean;
   mostraMargini: boolean;
   /** Chi guarda non ha «Venduto e importi»: nella riga dei ricavi va «—», non 0,00 €. */
   ricaviRiservati?: boolean;
@@ -537,7 +539,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 <p className="text-xs text-muted-foreground">
                   {p.ricavi.consuntivo == null
                     ? t("Ricavo maturato da confermare: senza avanzamento o SAL il margine ad oggi resta sospeso.")
-                    : props.maturatoStimato ? t("Ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ricavo maturato dall'ultimo SAL confermato.")}
+                    : props.maturatoStimato ? t("Ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : props.maturatoDaContratto ? t("Ricavo dal contratto, fatturato per intero.") : t("Ricavo maturato dall'ultimo SAL confermato.")}
                 </p>
               </>
             )}
@@ -663,7 +665,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         const contr: ColonnePrevisione = { ...ricaviInVista, delta: null };
         const fonteMaturato = p.ricavi.consuntivo == null
           ? t("Ad oggi: il ricavo maturato manca, perché non c'è né un SAL confermato né l'avanzamento dei lavori.")
-          : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
+          : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : props.maturatoDaContratto ? t("Ricavo dal contratto, fatturato per intero.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
         const r = (key: string, label: string, c: ColonnePrevisione, extra: Partial<RigaSpiegazione> = {}): RigaSpiegazione => ({ key, label, c, ...extra });
         const pctC: ColonnePrevisione = { ...p.marginePct, delta: null };
         const spieg: Record<Totale, { titolo: string; descrizione: string; righe: RigaSpiegazione[]; note: string[] }> = {

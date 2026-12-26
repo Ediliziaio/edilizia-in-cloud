@@ -382,3 +382,48 @@ it("non considera finale un SAL parziale su cantiere chiuso", () => {
   mount({chiusa:true,canViewCosts:true,salConfermato:500});
   expect(cella("Margine finale")).toHaveTextContent("Verifica SAL finale e costi");
 });
+
+describe("trattenuta della banca e margine finale", () => {
+  it("l'incassato resta lordo, il saldo parte da quanto è arrivato in banca", () => {
+    mount({ collectedGross: 11000, cashTotalGross: 11000, ritenutaBanca: { stato: "registrata", trattenuto: 991.8, netto: 10008.2 } });
+    expect(cella("Incassato")).toHaveTextContent("11.000,00");
+    expect(cella("Incassato")).toHaveTextContent("Trattenuto dalla banca 991,80 € · arrivato in banca 10.008,20 €");
+    expect(cella("Saldo di cassa")).toHaveTextContent("9.738,20");
+    expect(cella("Saldo di cassa")).toHaveTextContent("Arrivato in banca meno pagato");
+    expect(cella("Saldo di cassa")).not.toHaveTextContent("stimata");
+  });
+  it("una stima si legge come stima, in tutti e due i riquadri", () => {
+    mount({ collectedGross: 11000, cashTotalGross: 11000, ritenutaBanca: { stato: "stimata", trattenuto: 991.8, netto: 10008.2 } });
+    expect(cella("Incassato")).toHaveTextContent("Stima: trattenuto dalla banca 991,80 €");
+    expect(cella("Saldo di cassa")).toHaveTextContent("Ritenuta stimata");
+  });
+  it("trattenuta da verificare: l'incassato c'è, il saldo no", () => {
+    mount({ ritenutaBanca: { stato: "da_verificare", trattenuto: null, netto: null } });
+    expect(cella("Incassato")).toHaveTextContent("200,00");
+    expect(cella("Saldo di cassa")).toHaveTextContent("Trattenuta della banca da verificare");
+    expect(cella("Saldo di cassa")).not.toHaveTextContent("-70,00");
+  });
+  it("chiusa senza SAL: il margine finale c'è solo se è fatturata per intero e senza ordini aperti", () => {
+    const chiusa = { chiusa: true, canViewCosts: true, salConfermato: null as number | null, salAssenti: true };
+    mount({ ...chiusa, fatturataPerIntero: true });
+    expect(cella("Margine finale")).toHaveTextContent("600,00");
+    expect(cella("Margine finale")).toHaveTextContent("Contratto fatturato meno costi registrati");
+    cleanup(); mount(chiusa);
+    expect(cella("Margine finale")).toHaveTextContent("Da calcolare");
+    cleanup(); state.impegno = 100; mount({ ...chiusa, fatturataPerIntero: true });
+    expect(cella("Margine finale")).toHaveTextContent("Da calcolare");
+  });
+  it("il contratto non diventa margine finché la commessa è aperta", () => {
+    mount({ salConfermato: null, fatturataPerIntero: true });
+    expect(cella("Margine su SAL")).toHaveTextContent("Da calcolare");
+  });
+  it("con l'IVA mista il SAL «Con IVA» usa la media del contratto; le rate dicono che l'IVA è inclusa", () => {
+    localStorage.setItem("commessa-numeri-con-iva", "1");
+    mount({ totalePattuitoConIvaMista: 1150 });
+    expect(cella("SAL confermato con IVA")).toHaveTextContent("575,00");
+    expect(cella("SAL confermato con IVA")).toHaveTextContent("IVA alla media del contratto");
+    cleanup(); localStorage.removeItem("commessa-numeri-con-iva");
+    mount({ rateSal: { incassato: 200, residuo: 410 } });
+    expect(cella("Ultimo SAL confermato")).toHaveTextContent("Rate SAL IVA inclusa");
+  });
+});

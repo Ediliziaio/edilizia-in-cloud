@@ -110,9 +110,10 @@ export interface MezziStimati {
   vehiclesWithoutCost: number;
 }
 
-export function ContoEconomicoMacroVoci({ baseSal, conto, mostraMargini, mezziStimati = null, dettagli }: {
+export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraMargini, mezziStimati = null, dettagli }: {
   conto: ContoEconomico;
   baseSal?: number | null;
+  baseContratto?: boolean;
   mostraMargini: boolean;
   /** Mostrata sotto «Noleggi e mezzi»: non entra nel consuntivo, che è quello della vista del margine. */
   mezziStimati?: MezziStimati | null;
@@ -169,7 +170,7 @@ export function ContoEconomicoMacroVoci({ baseSal, conto, mostraMargini, mezziSt
             </tr>
           </thead>
           <tbody>
-            <Totale label={t("Ricavi")} nota={baseSal !== undefined ? t("Ultimo SAL confermato") : avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e varianti approvate")}
+            <Totale label={t("Ricavi")} nota={baseContratto ? t("Contratto fatturato") : baseSal !== undefined ? t("Ultimo SAL confermato") : avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e varianti approvate")}
               prev={conto.ricaviBudget ?? conto.ricavi} prevPct={100} cons={baseSal === null ? null : conto.ricavoMaturato} consPct={baseSal === null ? null : 100} forte />
             {diretti.map((r) => <Riga key={r.key} r={r} nota={r.key === "noleggi" ? notaMezzi : undefined} dettaglio={dettagli?.[r.key]} />)}
             {commerciali.length > 0 && commerciali.map((r) => <Riga key={r.key} r={r} dettaglio={dettagli?.[r.key]} />)}

@@ -1,5 +1,11 @@
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
-import { pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { fatturataPerIntero, pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { quotaBonificoParlante } from "@/lib/orders/bonusFiscali";
+import { ritenutaCommessa, type RitenutaCommessa } from "@/lib/orders/ritenutaCommessa";
+import { fattureConBonifico, riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
+import { calculateGrossFromNet } from "@/lib/vatUtils";
+import { useRitenuteBonificiCommessa } from "@/hooks/useRitenuteBonifici";
+import { useOrderBonusLines } from "@/hooks/useOrderBonusLines";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
@@ -864,6 +870,12 @@ function OrderDetailInner() {
   const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;
   const fattureCommessaQuery = useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
+  // La trattenuta della banca sui bonifici parlanti: dal registro per chi può leggerlo, altrimenti si stima.
+  const registroBonificiLeggibile = permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota);
+  const fattureBonifico = fattureConBonifico(fattureCollegate);
+  const bonificiCommessa = useRitenuteBonificiCommessa(fattureBonifico.map(f => f.id),
+    registroBonificiLeggibile && permissions.canViewOrderAmounts && fattureBonifico.some(f => Number(f.importo_pagato) > 0));
+  const righeBonus = useOrderBonusLines(id, schedaPronta && !!order?.has_building_bonus && permissions.canViewOrderAmounts);
   const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling && schedaServe("finanza"));
   // Le finestre che leggono dati propri: si montano quando servono, non con la pagina.
   const finestraNote = useFinestraPigra(notesOpen);
@@ -1317,7 +1329,7 @@ function OrderDetailInner() {
 
   // Raccoglie tutti i dati "ricchi" (in parallelo) e costruisce gli opts del PDF.
   // Condiviso tra "Scarica PDF" (download) e "Invia PDF al cliente" (blob → email).
-  const gatherPdfOpts = useCallback(async ({ perCliente = false, gruppi = null }: { perCliente?: boolean; gruppi?: string[] | null } = {}): Promise<OrdinePDFProps | null> => {
+  const gatherPdfOpts = useCallback(async ({ perCliente = false, gruppi = null, ritenutaBanca = null }: { perCliente?: boolean; gruppi?: string[] | null; ritenutaBanca?: RitenutaCommessa | null } = {}): Promise<OrdinePDFProps | null> => {
     if (!order) return null;
     const [
       laborEmployees, laborTeams, salList, salespeople, purchaseOrders,
@@ -1351,7 +1363,7 @@ function OrderDetailInner() {
         // Gli ordini nella loro voce, come nella scheda Economia: lo stesso conto in ogni documento.
         import("@/hooks/useImpegniAcquisti").then((m) => m.leggiImpegniAcquisti(effectiveCompany!.id, id!))])
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .then(([m, c, ordini]) => m.caricaDossierEconomico(supabase as any, id!, { acquistiPerVoce: c.acquistiPerVoce(ordini.dettaglio) }))
+        .then(([m, c, ordini]) => m.caricaDossierEconomico(supabase as any, id!, { ritenutaBanca, acquistiPerVoce: c.acquistiPerVoce(ordini.dettaglio) }))
         .catch((e): null => { console.error("[OrderDetail] dossier economico non letto:", e); return null; })
       : null;
     const dati = await import("@/lib/orders/riepilogoCommessaDati")
@@ -1411,10 +1423,10 @@ function OrderDetailInner() {
     setRiepilogoAperto(true);
   }, [order, permissions.canViewOrderAmounts, t]);
 
-  const preparaRiepilogo = useCallback(async (scelta: SceltaRiepilogo) => {
+  const preparaRiepilogo = useCallback(async (scelta: SceltaRiepilogo, ritenutaBanca: RitenutaCommessa | null) => {
     setPdfPreparing(true);
     try {
-      const opts = await gatherPdfOpts(scelta);
+      const opts = await gatherPdfOpts({ ...scelta, ritenutaBanca });
       return opts ? await getPDFBlob(opts) : null;
     } catch (e) {
       console.error("[OrderDetail] preparazione dati PDF fallita:", e);
@@ -1533,6 +1545,17 @@ function OrderDetailInner() {
   const usaPiano = !aMisura && !incassiUnita.data?.cassa && !incassiUnita.data?.permute &&
     incassiAffidabili && pianoQuadrato(totaliFatture, incassiRate.incassatoLordo);
   const collectedGross = usaPiano ? incassiRate.incassatoLordo : incassi.incassatoLordo;
+  const ritenutaBanca = !permissions.canViewOrderAmounts ? null : ritenutaCommessa({
+    incassato: collectedGross,
+    conBonus: !!order.has_building_bonus,
+    quotaParlante: righeBonus.isSuccess ? quotaBonificoParlante(righeBonus.data) : righeBonus.isError ? 1 : null,
+    registro: !registroBonificiLeggibile ? "riservato" : bonificiCommessa.isError ? "errore" : bonificiCommessa.isLoading ? "in_caricamento"
+      : riepilogoBonificiCommessa(fattureBonifico, bonificiCommessa.data ?? []),
+    rate: displayInstallments,
+  });
+  const chiusaEFatturata = order.fulfillment_status === "completed" && !aMisura && permissions.canViewOrderAmounts && fattureCommessaQuery.isSuccess && !fattureSoloNative &&
+    !!quadro && quadro.sal_cliente.length === 0 &&
+    fatturataPerIntero(totaliFatture, inputIncassi.totalePattuitoLordo ?? calculateGrossFromNet(agreedAmount, order.vat_rate ?? 22).grossAmount);
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
   const avvisoQuoteFatture = incassiRiservati ? <p role="status" className="px-1 text-sm text-muted-foreground">{t("Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».")}</p>
     : fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
@@ -1714,6 +1737,8 @@ function OrderDetailInner() {
     aperturaConto,
     quoteId: order.quote_id,
     salConfermato: salConfermato,
+    fatturataPerIntero: chiusaEFatturata,
+    ritenutaBanca,
     orderId: id!,
     totalAmount: order.total_amount,
     vatRate: order.vat_rate ?? 22,
@@ -1837,6 +1862,8 @@ function OrderDetailInner() {
           rateSal={quadro && permissions.canViewOrderAmounts && salDellaCommessa.data?.legami && !aMisura
             ? rateSal(quadro.sal_cliente, salDellaCommessa.data.legami, quadro.rate) : null}
           salConfermato={salConfermato}
+          fatturataPerIntero={chiusaEFatturata}
+          ritenutaBanca={ritenutaBanca}
           subappaltiNonMaturati={quadro ? subappaltiNonMaturati(quadro.uscite) : null}
           quadro={pagamentiQuadro}
           fatture={permissions.canViewBilling && fattureCollegate.length ? totaliFatture : null}
@@ -2248,6 +2275,7 @@ function OrderDetailInner() {
                     paymentType={(order.payment_type as PaymentType) || "standard"}
                     installments={displayInstallments}
                     hasBuildingBonus={order.has_building_bonus}
+                    bonusLines={righeBonus.data}
                     financingCostMode={order.financing_cost_mode}
               financingCost={order.financing_cost ?? undefined}
                     collectedAmount={collectedAmount}
@@ -2309,7 +2337,7 @@ function OrderDetailInner() {
                   residuoContratto={Math.max(0, Math.round((cashTotalGross - collectedGross) * 100) / 100)}
                   incassato={collectedGross}
                   conCommerciali={permissions.canViewMargins}
-                  conRitenuteBancarie={permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota)}
+                  conRitenuteBancarie={registroBonificiLeggibile}
                   apriRegistroBancario={permissions.canViewPrimaNota}
                   vaiA={vaiAllaFinanza} />
               </ErrorBoundary>
@@ -2505,7 +2533,7 @@ function OrderDetailInner() {
         open={riepilogoAperto}
         onOpenChange={setRiepilogoAperto}
         occupato={pdfPreparing || isGeneratingPDF}
-        onPrepara={preparaRiepilogo}
+        onPrepara={scelta => preparaRiepilogo(scelta, ritenutaBanca)}
       />
       {dateDialogOpen && <InlineEditableDatesCard
         key={id}

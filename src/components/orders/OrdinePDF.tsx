@@ -2,7 +2,7 @@ import { misureRigaCommessa } from "@/lib/acquisti/misureSuDocumenti";
 import React from "react";
 import type { DossierEconomico } from "@/lib/orders/dossierEconomico";
 import { CATEGORIE, STATO_USCITA, documentoUscita } from "@/lib/orders/quadroPagamenti";
-import { ritenutaSuLordo } from "@/lib/orders/bonusFiscali";
+import { getPreset, ritenutaSuLordo } from "@/lib/orders/bonusFiscali";
 import { avanzamentoSal, type DatiRiepilogo, type GruppoRiepilogo } from "@/lib/orders/riepilogoCommessaDati";
 import { ancoraDi, etichetta, graficoSal, sezioneAgenda, sezioneCantiere, sezioneCompletezza, sezioneCronoprogramma, sezioneFatture, sezioneFoto, sezioneGrafici, sezioneGraficiCosti, sezioneIndice, sezioneProgramma, sezioneSubappalti, type KitPdf } from "./RiepilogoCommessaSezioni";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
@@ -949,7 +949,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                 const lordo = imp * (1 + (Number(ivaRate) || 0) / 100);
                 // La banca scorpora il LORDO al 22% convenzionale, non applica
                 // l'11% all'imponibile di fattura (circolare AdE 40/E/2010).
-                const ritenuta = ritenutaSuLordo(lordo);
+                // Mobili e verde si pagano con un bonifico normale: lì la banca non trattiene.
+                const conRitenuta = getPreset(b.preset_id)?.richiedeBonificoParlante !== false;
+                const ritenuta = conRitenuta ? ritenutaSuLordo(lordo) : 0;
                 return (
                   <View key={idx} style={{ marginBottom: idx < bonusLines.length - 1 ? 6 : 0 }}>
                     <View style={styles.financialRow}>
@@ -960,7 +962,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                     </View>
                     <View style={styles.financialRow}>
                       <Text style={[styles.financialLabel, { fontSize: 7 }]}>
-                        Imponibile {fmt(imp)} - ritenuta 11% {fmt(ritenuta)}
+                        {conRitenuta ? `Imponibile ${fmt(imp)} - ritenuta 11% ${fmt(ritenuta)}` : `Imponibile ${fmt(imp)} - nessuna ritenuta`}
                       </Text>
                       <Text style={[styles.financialValue, { fontSize: 7 }]}>
                         Netto {fmt(lordo - ritenuta)}

@@ -12,6 +12,8 @@ import { fatturaCanonicaForecast } from "./fatturaCanonicaForecast.ts";
 import {
   RITENUTA_BONIFICO_PARLANTE,
   IVA_SCORPORO_BANCA,
+  parseBonusLines,
+  quotaBonificoParlante,
 } from "../orders/bonusFiscali.ts";
 import {
   parseBloccaPrezzo,
@@ -164,6 +166,8 @@ export async function loadForecastDataset(
   const s = emptyForecastSources();
   const issues: string[] = [];
   let importiNascosti = false;
+  // Le commesse divise tra più bonus: mobili e verde si incassano interi, senza ritenuta.
+  const bonusPerCommessa = new Map<string, unknown[]>();
   // Solo il browser autenticato usa i blocchi. Le funzioni di servizio
   // conservano il percorso originario. null significa oltre soglia, [] è definitivo.
   function leggi<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
@@ -554,6 +558,15 @@ export async function loadForecastDataset(
     })(),
     (async () => {
       try {
+        const righe = await readForecastPages<{ order_id: string }>(() =>
+          scoped("order_bonus_lines", "id,order_id,preset_id,imponibile"));
+        for (const r of righe) bonusPerCommessa.set(r.order_id, [...(bonusPerCommessa.get(r.order_id) ?? []), r]);
+      } catch {
+        issues.push("Bonus delle commesse");
+      }
+    })(),
+    (async () => {
+      try {
         const rows = await readForecastPages<unknown>(() =>
           scoped("blocca_prezzo", "*").eq("stato", "incassato"),
         );
@@ -581,6 +594,8 @@ export async function loadForecastDataset(
       }
     })(),
   ]);
+  s.orders = s.orders.map((o) => bonusPerCommessa.has(o.id)
+    ? { ...o, quota_parlante: quotaBonificoParlante(parseBonusLines(bonusPerCommessa.get(o.id))) } : o);
   Object.assign(s, scadenzeCanonicheForecast(s.deadlines, s.invoices));
   // Le righe della funzione sono piatte: la commessa torna nell'oggetto `order` come prima.
   s.installments = (s.installments as unknown as Array<Record<string, unknown>>).map((r) =>

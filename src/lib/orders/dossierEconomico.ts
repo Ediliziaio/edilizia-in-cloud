@@ -18,6 +18,7 @@ import { calculateStoredCommissionNet } from "@/lib/commissions";
 import { canonicalOrderEconomics, ORDER_ECONOMICS_COLUMNS } from "@/lib/orders/economics";
 import { economiaFasi, type AssegnazioneFase, type EconomiaFase, type RigaContrattoFase } from "@/lib/orders/economiaFasi";
 import { contoEconomicoCommessa, type ConsuntivoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
+import type { RitenutaCommessa } from "@/lib/orders/ritenutaCommessa";
 import { normalizzaQuadro, totaliQuadro, type QuadroPagamenti, type TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { leggiSalIncluso, scartoDiretti, CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
@@ -49,6 +50,8 @@ export interface DossierEconomico {
   senzaFase: EconomiaFase;
   quadro: QuadroPagamenti | null;
   totaliQuadro: TotaliQuadro | null;
+  /** La trattenuta della banca sui bonifici parlanti, com'è nella pagina: il saldo di cassa la toglie. */
+  ritenutaBanca?: RitenutaCommessa | null;
   dateSub?: ReturnType<typeof datePagamentiSubappalti>;
   /**
    * Soldi usciti che non hanno una fattura e non stanno nel quadro pagamenti:
@@ -71,6 +74,7 @@ async function righe<T>(q: PromiseLike<{ data: T[] | null; error: unknown }>): P
 
 export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
   quadroAttuale?: QuadroPagamenti | null;
+  ritenutaBanca?: RitenutaCommessa | null;
   consuntivoAttuale?: ReturnType<typeof canonicalOrderEconomics>;
   /** Gli acquisti divisi per voce (acquistiPerVoce); senza, restano tutti in Materiali. */
   acquistiPerVoce?: ConsuntivoCommessa["acquistiPerVoce"];
@@ -218,6 +222,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     senzaFase: economia.senzaFase,
     quadro,
     totaliQuadro: quadro ? totaliQuadro(quadro) : null,
+    ritenutaBanca: opzioni.ritenutaBanca ?? null,
     cassaSenzaFattura: [
       ...personePagate
         .filter((r) => r.is_paid === true && typeof r.paid_date === "string" && n(r.total_cost) > 0)

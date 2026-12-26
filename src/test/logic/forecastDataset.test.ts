@@ -303,6 +303,21 @@ describe("forecast sources", () => {
     });
     expect(data.issues).toEqual([]);
   });
+  it("porta sulla commessa la quota pagata con bonifico parlante, e segnala se i bonus non si leggono", async () => {
+    const tabelle = {
+      orders: [{ id: "o", has_building_bonus: true }, { id: "senza", has_building_bonus: true }],
+      cruscotto_rate_da_incassare: ["o", "senza"].map((id) => ({ id: "r-" + id, order_id: id, expected_date: "2026-12-20", amount: 12200 })),
+      order_bonus_lines: [
+        { id: "1", order_id: "o", preset_id: "ristrutturazione_50", imponibile: 7500 },
+        { id: "2", order_id: "o", preset_id: "bonus_mobili", imponibile: 2500 },
+      ],
+    };
+    // Su 12.200 € la banca trattiene 1.100 € se è tutto parlante, 825 € se lo sono solo tre quarti.
+    const letto = await loadForecastDataset("company", "2026-10-14", fakeClient(tabelle).client);
+    expect(Object.fromEntries(letto.movements.map((m) => [m.orderId, m.cents]))).toEqual({ o: 1137500, senza: 1110000 });
+    const rotto = await loadForecastDataset("company", "2026-10-14", fakeClient(tabelle, ["order_bonus_lines"]).client);
+    expect(rotto.issues).toContain("Bonus delle commesse");
+  });
   it("keeps the zero bank balance ahead of a positive Prima Nota", async () => {
     const { client } = fakeClient({
       bank_accounts_operativi: [
@@ -339,7 +354,8 @@ describe("forecast sources", () => {
       ),
     ).toEqual(new Set(["company-A"]));
     const tables = new Set(filters.map((f) => f.table));
-    expect(tables.size).toBe(27);
+    expect(tables.size).toBe(28);
+    expect(tables.has("order_bonus_lines")).toBe(true);
     expect(tables.has("f24_versamenti")).toBe(true);
     expect(tables.has("effetti_elenco")).toBe(true);
     expect(tables.has("previsionale_liquidazioni_iva")).toBe(true);

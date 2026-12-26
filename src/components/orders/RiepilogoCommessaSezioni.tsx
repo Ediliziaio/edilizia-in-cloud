@@ -94,6 +94,8 @@ export function sezioneGrafici(kit: KitPdf, dossier: DossierEconomico, mostraMar
   const t = dossier.totaliQuadro;
   const incassi = t ? t.incassato + t.daIncassare : 0;
   const uscite = t ? t.pagato + t.daPagare : 0;
+  const banca = t && t.incassato > 0 ? dossier.ritenutaBanca : null;
+  const saldo = !t || (banca && banca.trattenuto == null) ? null : t.cassa - (banca?.trattenuto ?? 0);
   return (
     <>
       {titolo(kit, "A colpo d'occhio")}
@@ -105,9 +107,10 @@ export function sezioneGrafici(kit: KitPdf, dossier: DossierEconomico, mostraMar
             {barra(kit, incassi > 0 ? (t.incassato / incassi) * 100 : 0, C.green, 7)}
             <View style={[styles.financialRow, { marginTop: 8 }]}><Text style={styles.financialLabel}>Pagato</Text><Text style={styles.financialValue}>{`${fmt(t.pagato)} su ${fmt(uscite)}`}</Text></View>
             {barra(kit, uscite > 0 ? (t.pagato / uscite) * 100 : 0, C.navy, 7)}
+            {banca?.trattenuto != null && <View style={[styles.financialRow, { marginTop: 8 }]}><Text style={styles.financialLabel}>{banca.stato === "stimata" ? "Trattenuto dalla banca (stima)" : "Trattenuto dalla banca"}</Text><Text style={styles.financialValue}>{fmt(banca.trattenuto)}</Text></View>}
             <View style={[styles.financialRow, { marginTop: 8 }]}>
               <Text style={styles.financialLabel}>In cassa dalla commessa</Text>
-              <Text style={[styles.financialValue, { color: t.cassa >= 0 ? C.green : C.red }]}>{fmt(t.cassa)}</Text>
+              <Text style={[styles.financialValue, { color: saldo == null ? C.gray700 : saldo >= 0 ? C.green : C.red }]}>{saldo == null ? "Da verificare" : fmt(saldo)}</Text>
             </View>
             {t.incassoScaduto > 0 && <View style={styles.financialRow}><Text style={styles.financialLabel}>Incassi scaduti</Text><Text style={[styles.financialValue, { color: C.red }]}>{fmt(t.incassoScaduto)}</Text></View>}
             {t.pagamentoScaduto > 0 && <View style={styles.financialRow}><Text style={styles.financialLabel}>Pagamenti scaduti</Text><Text style={[styles.financialValue, { color: C.red }]}>{fmt(t.pagamentoScaduto)}</Text></View>}
