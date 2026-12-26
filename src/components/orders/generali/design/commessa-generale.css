@@ -1882,8 +1882,8 @@ table.unita-griglia .unita-fissa {
 
 /* Piano, cassa e investitori: gli indicatori stanno in una fascia sola, come i numeri della commessa. */
 .generale-indicators { gap: 0 !important; overflow: hidden; border: 1px solid hsl(var(--brand-navy-tinta, 213 60%) 84%); border-radius: 12px;
-  background: linear-gradient(100deg, hsl(var(--brand-navy-tinta, 213 60%) 87%), hsl(var(--brand-navy-tinta, 213 60%) 93%) 45%, hsl(var(--brand-navy-tinta, 213 60%) 97%)); }
-.dark .generale-indicators { border-color: hsl(var(--brand-navy-tinta, 213 60%) 34%); background: linear-gradient(100deg, hsl(var(--brand-navy-tinta, 213 60%) 24%), hsl(var(--brand-navy-tinta, 213 60%) 15%)); }
+  background: hsl(var(--brand-navy-tinta, 213 60%) 92.5%); }
+.dark .generale-indicators { border-color: hsl(var(--brand-navy-tinta, 213 60%) 34%); background: hsl(var(--brand-navy-tinta, 213 60%) 20%); }
 .generale-indicators > :is(.generale-indicator, .bg-card) { border: 0; border-radius: 0; background: none; box-shadow: 1px 0 0 hsl(var(--brand-navy-tinta, 213 60%) 80%), 0 1px 0 hsl(var(--brand-navy-tinta, 213 60%) 80%); color: rgb(var(--brand-navy, 27 63 107)); }
 .dark .generale-indicators > :is(.generale-indicator, .bg-card) { box-shadow: 1px 0 0 rgb(255 255 255 / 0.17), 0 1px 0 rgb(255 255 255 / 0.17); color: hsl(var(--brand-navy-tinta, 213 60%) 90%); }
 .generale-indicators .text-muted-foreground { color: hsl(215 25% 31%); }
@@ -1917,11 +1917,11 @@ table.unita-griglia .unita-fissa {
 .generale-tinta--arancio { --tinta: 24 88%; }
 .generale-tinta--verde { --tinta: 158 62%; }
 .generale-tinta--azzurro { --tinta: 201 80%; }
-.generale-tinta-testa { display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 14px; border-bottom: 1px solid hsl(var(--tinta) 86%); background: linear-gradient(100deg, hsl(var(--tinta) 90%), hsl(var(--tinta) 97%)); }
+.generale-tinta-testa { display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 14px; border-bottom: 1px solid hsl(var(--tinta) 86%); background: hsl(var(--tinta) 94%); }
 .generale-tinta .generale-section-icon { width: 28px; height: 28px; background: hsl(var(--tinta) 36%); color: #fff; }
 .generale-tinta--arancio .generale-section-icon { background: hsl(var(--tinta) 45%); }
 .dark .generale-tinta { border-color: hsl(var(--tinta) 30%); border-top-color: hsl(var(--tinta) 50%); }
-.dark .generale-tinta-testa { border-bottom-color: hsl(var(--tinta) 26%); background: linear-gradient(100deg, hsl(var(--tinta) 20%), hsl(var(--tinta) 13%)); }
+.dark .generale-tinta-testa { border-bottom-color: hsl(var(--tinta) 26%); background: hsl(var(--tinta) 17%); }
 /* «Previsionale e reale»: vendite verde, costi arancio, margine blu. */
 .quadro-prev-griglia > [role="row"] > :nth-child(2) { --cella: 158 55%; }
 .quadro-prev-griglia > [role="row"] > :nth-child(3) { --cella: 24 90%; }
@@ -1944,8 +1944,8 @@ table.unita-griglia .unita-fissa {
 .generale-panoramica--una { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1200px) { .generale-panoramica--pari { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } }
 /* Lavori collegati e contratto dell'appalto: stessa testata colorata delle altre card. */
-.generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { min-height: 0; border-bottom: 1px solid hsl(var(--tinta) 86%); background: linear-gradient(100deg, hsl(var(--tinta) 90%), hsl(var(--tinta) 97%)); }
-.dark .generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { border-bottom-color: hsl(var(--tinta) 26%); background: linear-gradient(100deg, hsl(var(--tinta) 20%), hsl(var(--tinta) 13%)); }
+.generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { min-height: 0; border-bottom: 1px solid hsl(var(--tinta) 86%); background: hsl(var(--tinta) 94%); }
+.dark .generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { border-bottom-color: hsl(var(--tinta) 26%); background: hsl(var(--tinta) 17%); }
 /* Nell'appalto il grafico si allunga fino in fondo alla colonna, così a sinistra non resta un vuoto. */
 @media (min-width: 1200px) {
   .generale-panoramica-lato--piena { display: flex; flex-direction: column; align-self: stretch; }
