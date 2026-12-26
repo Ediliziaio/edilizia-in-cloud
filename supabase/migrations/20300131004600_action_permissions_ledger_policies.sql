@@ -6,6 +6,9 @@ SET LOCAL statement_timeout = '60s';
 -- Command-only executor: inherits ordinary authenticated ACL/RLS, cannot log in
 -- or bypass RLS, and is never granted to authenticated or another client role.
 CREATE ROLE eic_ledger_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- In produzione le migrazioni girano come postgres (non superutente): senza questa riga
+-- non potrebbe assegnare né sostituire le funzioni di questo ruolo tecnico.
+GRANT eic_ledger_executor TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 GRANT authenticated TO eic_ledger_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_ledger_executor;
 INSERT INTO private.authorization_actions(action_id,resource,label,area,legacy_view,mutation,read_only_blocked)

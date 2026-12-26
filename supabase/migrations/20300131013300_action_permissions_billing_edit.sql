@@ -120,6 +120,9 @@ BEGIN
  END LOOP;
 END $revoca$;
 CREATE ROLE eic_billing_edit_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- In produzione le migrazioni girano come postgres (non superutente): senza questa riga
+-- non potrebbe assegnare né sostituire le funzioni di questo ruolo tecnico.
+GRANT eic_billing_edit_executor TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 GRANT authenticated TO eic_billing_edit_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_billing_edit_executor;
 CREATE FUNCTION public.authorization_billing_edit_fields()

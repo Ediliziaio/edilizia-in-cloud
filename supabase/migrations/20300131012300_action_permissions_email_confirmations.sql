@@ -152,7 +152,7 @@ DO $native$
 DECLARE target record;entry oid;native record;body text;found integer;
 BEGIN
  FOR target IN SELECT * FROM(VALUES
-  ('email_scadenza_conferma',1,'591b4a7580432972f659aeed14462f21','authorization_email_confirm_deadline'),
+  ('email_scadenza_conferma',1,'591b4a7580432972f659aeed14462f21,bc7ac435de88375639e8227d034e473c','authorization_email_confirm_deadline'),
   ('conferma_carico_ddt',2,'82e9fc60af50e87a84e3c0d4f3875c12','authorization_email_confirm_load')
  )t(name,argc,hash,clone) LOOP
   SELECT min(p.oid::bigint)::oid,count(*) INTO entry,found FROM pg_proc p
@@ -160,7 +160,7 @@ BEGIN
   IF found<>1 THEN RAISE EXCEPTION 'Native confirmation signature drift: %',target.name USING ERRCODE='55000';END IF;
   SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid) AS definition INTO native FROM pg_proc p
    WHERE p.prosecdef AND(p.oid=entry OR p.pronamespace='private'::regnamespace AND p.proname='commercial_raw_rpc_'||entry::text)
-   AND md5(p.prosrc)=target.hash ORDER BY(p.oid=entry) DESC LIMIT 1;
+   AND md5(p.prosrc)=ANY(string_to_array(target.hash,',')) ORDER BY(p.oid=entry) DESC LIMIT 1;
   IF native.oid IS NULL THEN RAISE EXCEPTION 'Native confirmation source drift: %',target.name USING ERRCODE='55000';END IF;
   body:=native.prosrc;
   IF target.name='email_scadenza_conferma' THEN

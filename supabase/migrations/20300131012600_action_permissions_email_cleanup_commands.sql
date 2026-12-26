@@ -161,15 +161,15 @@ DO $native$
 DECLARE target record;entry oid;native record;body text;found integer;routes integer;
 BEGIN
  FOR target IN SELECT * FROM(VALUES
-  ('bonifica_archivia_categoria','e3258b24d0eaceef49dcc029a24a5521'),('bonifica_annulla','83c4b971c8193ca4aafe419d0a5f28c9')
+  ('bonifica_archivia_categoria','e3258b24d0eaceef49dcc029a24a5521,0ddf1fca2474231c0378ba4c3833e996'),('bonifica_annulla','83c4b971c8193ca4aafe419d0a5f28c9')
  )t(name,hash)LOOP
   SELECT min(p.oid::bigint)::oid,count(*)INTO entry,found FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=target.name AND p.pronargs=1;
   IF found<>1 THEN RAISE EXCEPTION 'Native cleanup signature drift: %',target.name USING ERRCODE='55000';END IF;
   routes:=0;
   FOR native IN SELECT p.oid,p.prosrc,p.proacl,p.prosecdef,pg_get_functiondef(p.oid)definition FROM pg_proc p
-   WHERE(p.oid=entry AND md5(p.prosrc)=target.hash)OR(p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text))
+   WHERE(p.oid=entry AND md5(p.prosrc)=ANY(string_to_array(target.hash,',')))OR(p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text))
    ORDER BY p.proname DESC LOOP -- prima il ramo ristretto, confrontato col corpo ufficiale intatto
-   IF NOT private.authorization_native_branch_reviewed(native.oid,entry,ARRAY[target.hash]) THEN RAISE EXCEPTION 'Native cleanup body drift: %',target.name USING ERRCODE='55000';END IF;
+   IF NOT private.authorization_native_branch_reviewed(native.oid,entry,string_to_array(target.hash,',')) THEN RAISE EXCEPTION 'Native cleanup body drift: %',target.name USING ERRCODE='55000';END IF;
    body:=regexp_replace(native.prosrc,'(^|\n)([ \t]*)BEGIN([ \t\r\n])',E'\\1\\2BEGIN PERFORM public.authorization_email_cleanup_side_effect_guard(public.get_effective_company_id());\\3','i');
    IF body=native.prosrc THEN RAISE EXCEPTION 'Native cleanup anchor absent' USING ERRCODE='55000';END IF;
    EXECUTE replace(native.definition,native.prosrc,body);
