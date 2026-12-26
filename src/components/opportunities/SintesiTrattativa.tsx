@@ -33,7 +33,7 @@ interface Props {
 /** Oltre questo numero i nomi in fila non si leggono più: restano fase attuale, elenco e prossima. */
 const FASI_IN_FILA = 5;
 
-/** Le fasi che chiudono la trattativa stanno nei pulsanti Vinta e Persa, le altre sono il percorso. */
+/** Le fasi che chiudono la trattativa stanno anche nei pulsanti Vinta e Persa, le altre sono il percorso numerato. */
 export function dividiFasi(fasi: Fase[]) {
   const stato = (f: Fase) => inferOpportunityStatusFromStage(f, "open");
   return {
@@ -134,10 +134,17 @@ export function SintesiTrattativa({ valore, onImporto, fasi, faseId, stato, puoS
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="max-h-[60vh] min-w-[240px] overflow-y-auto">
-                {percorso.map((f, i) => <DropdownMenuItem key={f.id} aria-current={f.id === faseId ? "step" : undefined} className={cn("gap-2", f.id === faseId && "font-semibold text-orange-700 dark:text-orange-300")}
-                  onClick={() => { if (f.id !== faseId) onFase(f.id); }}>
-                  <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}</span>{f.name}
-                </DropdownMenuItem>)}
+                {/* Tutte le fasi, nell'ordine della bacheca: senza quelle di chiusura «Non lavorabile» sembrava sparita. */}
+                {fasi.map((f) => {
+                  const n = percorso.findIndex((p) => p.id === f.id);
+                  const vinta = vinte.some((v) => v.id === f.id);
+                  return <DropdownMenuItem key={f.id} disabled={n < 0 && !puoChiudere} aria-current={f.id === faseId ? "step" : undefined} className={cn("gap-2", f.id === faseId && "font-semibold text-orange-700 dark:text-orange-300")}
+                    onClick={() => { if (f.id !== faseId) onFase(f.id); }}>
+                    <span className="flex w-5 shrink-0 justify-end text-xs tabular-nums text-muted-foreground">
+                      {n >= 0 ? n + 1 : vinta ? <Check aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600" /> : <X aria-hidden="true" className="h-3.5 w-3.5 text-destructive" />}
+                    </span>{f.name}
+                  </DropdownMenuItem>;
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
             {prossima && <Button type="button" variant="outline" size="sm" disabled={!puoSpostare} title={t("Passa a {fase}", { fase: prossima.name })} aria-label={t("Passa a {fase}", { fase: prossima.name })}

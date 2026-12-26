@@ -69,9 +69,25 @@ describe("sintesi della trattativa", () => {
     fireEvent.click(screen.getByRole("button", { name: "Passa a Passo 5" }));
     expect(f.onFase).toHaveBeenLastCalledWith("f5");
     apriMenu(elenco);
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(10);
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(12);
     fireEvent.click(screen.getByRole("menuitem", { name: /Passo 9/ }));
     expect(f.onFase).toHaveBeenLastCalledWith("f9");
+  });
+
+  it("l'elenco comprende le fasi che chiudono, nell'ordine della pipeline", async () => {
+    const f = monta({ fasi: [...dieci.slice(0, 8), fasi[2], fasi[4], ...dieci.slice(8)], faseId: "f4" });
+    apriMenu(screen.getByRole("button", { name: /Fase 4 di 10/ }));
+    const voci = await screen.findAllByRole("menuitem");
+    expect(voci.map((v) => v.textContent)).toEqual([...dieci.slice(0, 8).map((d, i) => `${i + 1}${d.name}`), "Vinto", "Fuori zona", "9Passo 9", "10Passo 10"]);
+    fireEvent.click(voci[9]);
+    expect(f.onFase).toHaveBeenCalledWith("z");
+  });
+
+  it("chi può solo spostare vede le fasi di chiusura ma non le sceglie", async () => {
+    monta({ fasi: [...dieci, fasi[4]], faseId: "f4", puoChiudere: false });
+    apriMenu(screen.getByRole("button", { name: /Fase 4 di 10/ }));
+    expect(await screen.findByRole("menuitem", { name: "Fuori zona" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: /Passo 9/ })).not.toHaveAttribute("aria-disabled");
   });
 
   it("all'ultima fase non propone una prossima", () => {
