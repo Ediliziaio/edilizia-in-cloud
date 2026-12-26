@@ -8,6 +8,7 @@
 // Secret: stripe_secret_key (platform_settings) / STRIPE_SECRET_KEY.
 // ============================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sitoDiRitorno } from "../_shared/dominioProprio.ts";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 
 const cors = {
@@ -17,7 +18,7 @@ const cors = {
   "Content-Type": "application/json",
 };
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: cors });
-const RETURN_BASE = "https://app.ediliziaincloud.com/azienda/impostazioni/integrazioni";
+const PAGINA_RITORNO = "/azienda/impostazioni/integrazioni";
 
 function flatten(obj: Record<string, unknown>, prefix = "", out = new URLSearchParams()): URLSearchParams {
   for (const [k, v] of Object.entries(obj)) {
@@ -87,8 +88,9 @@ Deno.serve(async (req) => {
         acctId = data.id;
         await admin.from("companies").update({ stripe_connect_account_id: acctId }).eq("id", companyId);
       }
+      const ritorno = `${await sitoDiRitorno(admin, companyId, req)}${PAGINA_RITORNO}`;
       const { status: ls, data: link } = await stripePost("account_links", {
-        account: acctId, refresh_url: RETURN_BASE + "?stripe=refresh", return_url: RETURN_BASE + "?stripe=connected",
+        account: acctId, refresh_url: ritorno + "?stripe=refresh", return_url: ritorno + "?stripe=connected",
         type: "account_onboarding",
       }, secret);
       if (ls !== 200 || !link?.url) return json({ error: link?.error?.message || "Errore link onboarding" }, 400);

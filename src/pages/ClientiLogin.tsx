@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { inviaRecuperoPassword } from "@/lib/auth/recuperoPassword";
 import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { useToast } from "@/hooks/use-toast";
 import { TwoFactorVerify } from "@/components/auth/TwoFactorVerify";
@@ -133,9 +134,7 @@ export default function ClientiLogin() {
     setFormError(null);
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
+      const { error } = await inviaRecuperoPassword(email);
       if (error) {
         setFormError("Impossibile inviare l'email di reset. Riprova.");
       } else {
