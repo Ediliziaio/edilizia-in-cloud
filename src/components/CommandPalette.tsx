@@ -12,6 +12,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { useGlobalSearch, type SearchResult } from "@/hooks/useGlobalSearch";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
@@ -223,11 +224,12 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   }, {} as Record<string, SearchResult[]>);
 
   const showGarePilot = !!useGarePilot().role;
+  const { urlSpento } = useSezioniSpente();
   const filteredNavGroups = useMemo(() => {
     const visibleGroups = navGroups
       .map(group => ({
         ...group,
-        items: group.items.filter(item => (!item.demoCompanyOnly || isDemoBaseline) && (!item.garePilotOnly || showGarePilot) && actionDestinationAccess(item.url, permissions) !== false)
+        items: group.items.filter(item => (!item.demoCompanyOnly || isDemoBaseline) && (!item.garePilotOnly || showGarePilot) && !urlSpento(item.url) && actionDestinationAccess(item.url, permissions) !== false)
           .map(item => ({ ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) })),
       }))
       .filter(group => group.items.length > 0);
@@ -241,7 +243,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         ),
       }))
       .filter(group => group.items.length > 0);
-  }, [query, isDemoBaseline, showGarePilot, t, permissions]);
+  }, [query, isDemoBaseline, showGarePilot, urlSpento, t, permissions]);
 
   const filteredSettingsItems = useMemo(() => {
     if (query.length < 2) return [];

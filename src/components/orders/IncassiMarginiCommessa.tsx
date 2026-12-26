@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, WalletCards } from "lucide-react";
@@ -79,7 +80,8 @@ export function IncassiMarginiCommessa({
   const iva = useIvaCommessa(orderId);
   const garanzia = useRitenuteClienteCommessa(orderId);
   const subappalti = useRitenuteGaranzia(orderId);
-  const commerciali = useCommercialiCommessa(conCommerciali ? orderId : undefined).data ?? [];
+  const { spenta } = useSezioniSpente();
+  const commerciali = useCommercialiCommessa(conCommerciali && !spenta("provvigioni") ? orderId : undefined).data ?? [];
   const fattureNative = fattureConBonifico(documenti);
   const bancarie = useRitenuteBonificiCommessa(fattureNative.map(doc => doc.id), conRitenuteBancarie && statoIncassi === "pronto");
   const ivaCommessa = !iva.isError ? iva.data : null;

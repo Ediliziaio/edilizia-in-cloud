@@ -680,6 +680,10 @@ serve(async (req: Request) => {
         p_max_summaries: 5,
       }),
     );
+    // Le sezioni che l'azienda ha spento (Impostazioni → Sezioni attive): Silvio non le propone. Se non si leggono, niente.
+    const sezioniSpentePromise = Promise.resolve(
+      supabaseAdmin.from("azienda_sezioni_spente").select("sezione").eq("company_id", companyId),
+    ).then(({ data }) => (data ?? []).map((r: { sezione: string }) => r.sezione.replace(/_/g, " ")), (): string[] => []);
     const personaMemoryPromise = Promise.resolve(supabaseAdmin.rpc("silvio_recall_persona_memory", {
       p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 20,
     }));
@@ -982,6 +986,10 @@ serve(async (req: Request) => {
       Deno.env.get("SILVIO_GRUPPO_FISSO_DISABLED") !== "true";
     const staticSystemPrompt = builtPrompt.systemPromptStatic + CHART_RULES + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES + TOOL_CONTRACT_LEGEND + SILVIO_REPLY_STYLE + REGOLE_DATI_SILVIO + (gruppoFisso ? indiceAreeGruppoFisso() : "");
     let dynamicSystemPrompt = builtPrompt.systemPromptDynamic;
+    const sezioniSpente = await sezioniSpentePromise;
+    if (sezioniSpente.length > 0) {
+      dynamicSystemPrompt += `\n\n# SEZIONI SPENTE DALL'AZIENDA\n${sezioniSpente.join(", ")}.\nNon proporle e non rimandare a quelle pagine. Se l'utente ne chiede una, digli che è spenta e che un amministratore la riaccende da Impostazioni → Sezioni attive.`;
+    }
     const preamboloVersion = builtPrompt.preamboloVersion;
     const useStructured = builtPrompt.useStructured;
     if (!preamboloVersion) {

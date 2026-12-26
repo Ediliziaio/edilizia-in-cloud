@@ -4,6 +4,8 @@ import { AvvisoScheda } from "./AvvisoScheda";
 import { CompanyFeatureOverridesCard } from "./CompanyFeatureOverridesCard";
 import { CompanyOverrideAuditLogCard } from "./CompanyOverrideAuditLogCard";
 import { useIncludedWhitelabel } from "@/hooks/useIncludedWhitelabel";
+import { InterruttoriSezioni } from "@/components/sezioni/InterruttoriSezioni";
+import { Riquadro } from "./Riquadro";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import type { Company } from "@/types/auth";
@@ -64,6 +66,9 @@ export function CompanySaaSTab({
         planId={currentPlan?.id ?? null}
         planSlug={currentPlan?.slug ?? null}
       />
+      <Riquadro titolo="Sezioni attive" nota="Cosa vede l’azienda nel menu, fra ciò che il piano comprende. Le cambia anche il suo amministratore.">
+        <div className="p-3"><InterruttoriSezioni companyId={companyId} /></div>
+      </Riquadro>
       <CompanyOverrideAuditLogCard companyId={companyId} />
     </div>
   );

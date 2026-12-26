@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isCompanyPathAvailable } from "@/lib/companyManagementMode";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useStatoPiano } from "@/hooks/useStatoPiano";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -26,17 +27,18 @@ export function useVociImpostazioni(attivo = true): {
   const managementMode = effectiveCompany?.management_mode;
   const { stato: piano } = useStatoPiano();
   const isMobile = useIsMobile();
+  const { urlSpento } = useSezioniSpente();
   // Dove il provider non c'è (le prove) si fa come se la fatturazione non fosse nativa.
   const fatturazioneNativa = useBillingMode({ facoltativo: true })?.isNative ?? false;
   // `attivo` = la ricerca è aperta o ha del testo: finché serve a niente, l'elenco non si costruisce (la palette
   // dell'app e il ⌘K stanno montati in ogni pagina, chiusi).
   const voci = useMemo(
-    () => (attivo ? vociRicercabili(permissions, piano, isMobile, { fatturazioneNativa }).filter(v => isCompanyPathAvailable(managementMode, v.url)) : VUOTO),
-    [attivo, permissions, piano, isMobile, fatturazioneNativa, managementMode],
+    () => (attivo ? vociRicercabili(permissions, piano, isMobile, { fatturazioneNativa }).filter(v => isCompanyPathAvailable(managementMode, v.url) && !urlSpento(v.url)) : VUOTO),
+    [attivo, permissions, piano, isMobile, fatturazioneNativa, managementMode, urlSpento],
   );
   const vociDaComputer = useMemo(
-    () => (!attivo ? VUOTO : isMobile ? vociRicercabili(permissions, piano, false, { fatturazioneNativa }).filter(v => isCompanyPathAvailable(managementMode, v.url)) : voci),
-    [attivo, permissions, piano, isMobile, fatturazioneNativa, voci, managementMode],
+    () => (!attivo ? VUOTO : isMobile ? vociRicercabili(permissions, piano, false, { fatturazioneNativa }).filter(v => isCompanyPathAvailable(managementMode, v.url) && !urlSpento(v.url)) : voci),
+    [attivo, permissions, piano, isMobile, fatturazioneNativa, voci, managementMode, urlSpento],
   );
   return { voci, vociDaComputer, isMobile };
 }

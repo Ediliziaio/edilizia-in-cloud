@@ -7,7 +7,7 @@ import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
 import { GRUPPI_IMPOSTAZIONI, percorsoNelGruppo, schedeVisibili, sezioneDaPercorso, type GruppoImpostazioni } from "./gruppiImpostazioni";
 import { impostazioneNelPiano, type StatoPiano } from "./pianoImpostazioni";
-import { Users, Building2, MapPin, Paintbrush, Wallet, Brain, Bell, ImagePlus, ListOrdered, FolderOpen, HardHat, ClipboardList, ListChecks, Banknote, Truck, QrCode, RefreshCw, Package, FileSignature, Tag, SlidersHorizontal, GitBranch, ThumbsDown, FileText, CalendarDays, FormInput, Shield, Plug, Key, Globe, AtSign, Phone, Landmark, Layers, FileCheck, Workflow } from "lucide-react";
+import { Users, Building2, MapPin, Paintbrush, ToggleRight, Wallet, Brain, Bell, ImagePlus, ListOrdered, FolderOpen, HardHat, ClipboardList, ListChecks, Banknote, Truck, QrCode, RefreshCw, Package, FileSignature, Tag, SlidersHorizontal, GitBranch, ThumbsDown, FileText, CalendarDays, FormInput, Shield, Plug, Key, Globe, AtSign, Phone, Landmark, Layers, FileCheck, Workflow } from "lucide-react";
 
 /** I parametri dopo il «?» di un indirizzo («…/persone?tab=team#x» → tab=team). */
 function parametriDa(url: string): URLSearchParams {
@@ -147,6 +147,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
         { to: "/azienda/impostazioni/profilo",      label: "Profilo aziendale", icon: <Building2 className="h-4 w-4" />,    visible: isAdmin || permissions.canViewSettingsProfile },
         { to: "/azienda/impostazioni/sedi",          label: "Sedi",              icon: <MapPin className="h-4 w-4" />,       visible: canEnterLocationSettings(permissions) },
         { to: "/azienda/impostazioni/documenti-azienda", label: "Documenti e scadenze", icon: <FileCheck className="h-4 w-4" />, visible: isAdmin || permissions.canViewSettingsProfile },
+        { to: "/azienda/impostazioni/sezioni",       label: "Sezioni attive",      icon: <ToggleRight className="h-4 w-4" />,  visible: isAdmin },
         { to: "/azienda/impostazioni/branding",      label: "Marchio e colori",    icon: <Paintbrush className="h-4 w-4" />,   visible: isAdmin },
         // Un solo ingresso. Da telefono e per chi ha solo Fatturazione si apre
         // direttamente Crediti, senza concedere gestione piano o portale Stripe.
@@ -277,7 +278,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
     return [gruppo?.schede[0].sezione ?? sezioneDaPercorso(voce.to), voce];
   }));
   const ordine: Array<{ label: string; sezioni: string[] }> = [
-    { label: "Azienda e persone", sezioni: ["profilo", "sedi", "persone", "branding", "documenti-azienda", "sicurezza-privacy", "mio-profilo", "notifiche", "ai-memoria", "abbonamento"] },
+    { label: "Azienda e persone", sezioni: ["profilo", "sedi", "persone", "sezioni", "branding", "documenti-azienda", "sicurezza-privacy", "mio-profilo", "notifiche", "ai-memoria", "abbonamento"] },
     { label: "Cantieri", sezioni: ["stati-ordine", "commesse-generali", "modelli-fasi", "rapportini-cantiere", "programmazione-operativa", "calendari-lavori", "acquisti-materiali", "cartelle-documenti", "sopralluoghi", "qr-codici"] },
     { label: "Preventivi e vendite", sezioni: ["listino", "template-preventivi", "contratti-e-condizioni", "condizioni-firma", "modelli-pdf", "sequenze", "motivi-perdita", "finanziamenti", "calendari", "form-builder", "lead-forms"] },
     { label: "Soldi", sezioni: ["fatturazione", "banca", "modelli-pagamento", "categorie-costi", "fornitori", "automazioni-finanza"] },

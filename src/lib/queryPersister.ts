@@ -151,6 +151,7 @@ const PERSIST_WHITELIST = new Set<string>([
   // tolta nel frattempo chiude la pagina appena arriva la risposta, e i dati
   // restano protetti dalle regole di accesso.
   "company-features-resolved",
+  "azienda-sezioni-spente",     // sezioni spente dall'azienda: senza, a ogni ricarica ricomparirebbero un attimo nel menu
   "platform-announcements",     // banner annunci platform
   "subscription-plans",         // KPI piano corrente
   "integrations",               // hub /azienda/impostazioni/integrazioni

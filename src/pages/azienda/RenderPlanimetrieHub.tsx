@@ -4,6 +4,7 @@
  * Da una pianta si apre la sua scheda (stanze, 3D, render). Gli ingressi «Disegna»,
  * «Carica PDF o foto» e «Descrivi a parole» stanno in `percorsiPlanimetrie`.
  */
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
 import {
@@ -69,6 +70,7 @@ export default function RenderPlanimetrieHub() {
   const azioni = renderAiAuthorization(permessi);
   const puoCreare = !permessi.solaLettura && azioni.genera;
   const puoCollegare = !permessi.solaLettura && azioni.gestisci;
+  const { spenta } = useSezioniSpente();
   const [params, setParams] = useSearchParams();
   const {
     data: piante = [],
@@ -158,9 +160,9 @@ export default function RenderPlanimetrieHub() {
     <PaginaAzienda titolo={t("Planimetrie")} icona={LayoutPanelTop}
       azioni={<>
         <div className="max-md:hidden"><RenderCreditsWidget /></div>
-        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+        {!spenta("render") && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/render"><ImageIcon />{t("Render AI")}</Link>
-        </Button>
+        </Button>}
         {effectiveCompany?.id && puoCreare && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
       </>}
       nuovo={puoCreare && (

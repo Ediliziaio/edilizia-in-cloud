@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -180,7 +181,8 @@ type Props = {
 function PreparaPlanimetria({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   const t = useT();
   const { accessLevel } = useFeatureAccess("render_ai");
-  if (accessLevel !== "enabled") return null;
+  const { spenta } = useSezioniSpente();
+  if (accessLevel !== "enabled" || spenta("planimetrie")) return null;
   return <Button type="button" variant="outline" className="min-h-10 rounded-xl gap-2" disabled={disabled} onClick={onClick}>
     <Ruler className="h-4 w-4" /> {t("Prepara planimetria")}
   </Button>;

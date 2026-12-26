@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { fatturataPerIntero, pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
 import { quotaBonificoParlante } from "@/lib/orders/bonusFiscali";
@@ -470,6 +471,7 @@ function OrderDetailInner() {
   const moneyAccess = useOrderMoneyAuthorization();
   const permissions = moneyAccess.scoped ? { ...nativePermissions, canViewOrderAmounts: nativePermissions.canViewOrderAmounts && moneyAccess.full } : nativePermissions;
   const orderAccess = useOrderAuthorization();
+  const { spenta } = useSezioniSpente();
 
   // Solo la selezione della scheda corrente, anche quando il conto viene rimontato
   // durante la verifica delle fonti. Nessun importo o bozza oltre la vita della pagina.
@@ -2409,7 +2411,7 @@ function OrderDetailInner() {
 
             {/* Margini e costi (01/11/2026): dopo il conto economico, le provvigioni dei venditori (sono un
                 costo). Stavano in fondo agli incassi, dove nessuno le trovava. */}
-            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && (
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && !spenta("provvigioni") && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-2xl border bg-card p-4 text-sm">{t("Provvigioni non disponibili. Ricarica la pagina per riprovare.")}</p>}>
                 <div id="section-provvigioni" className="scroll-mt-24">
                   <OrderCommissions orderId={id!} totalAmount={agreedAmount} collectedAmount={collectedAmount} readOnly={permissions.solaLettura} />

@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { lazy, Suspense, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +24,8 @@ type Props = { companyId: string | null | undefined; tipo: DestinazionePianta; s
 export function PlanimetrieAssociate({ companyId, tipo, schedaId, nascondiSeVuoto = false }: Props) {
   const permessi = usePermissions();
   const azioniRender = useRenderAiAuthorization();
-  if (!companyId || !schedaId || !permessi.canViewRenderAi || !azioniRender.read || !accessiCollegamenti(permessi)[tipo]) return null;
+  const { spenta } = useSezioniSpente();
+  if (spenta("planimetrie") || !companyId || !schedaId || !permessi.canViewRenderAi || !azioniRender.read || !accessiCollegamenti(permessi)[tipo]) return null;
   return <ElencoPianteAssociate key={`${companyId}:${tipo}:${schedaId}`} companyId={companyId} tipo={tipo} schedaId={schedaId} nascondiSeVuoto={nascondiSeVuoto} />;
 }
 

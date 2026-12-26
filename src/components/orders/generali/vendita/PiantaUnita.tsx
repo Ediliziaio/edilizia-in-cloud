@@ -2,6 +2,7 @@
 // Nel pannello dell'unità: la pianta disegnata con il modulo Planimetrie, collegata alla commessa
 // dell'unità. Si apre se c'è; se no si disegna, si ricava da un PDF o una foto, o si descrive a parole.
 // Compare solo a chi ha il Render AI: la pianta caricata come file (MaterialeUnita) resta per tutti.
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { Link } from "react-router-dom";
 import { FileUp, PenLine, Ruler, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,8 @@ export function PiantaUnita({ orderId, sigla, generaleId, puoCreare }: { orderId
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const { isEnabled } = useFeatureAccess("render_ai");
-  const attiva = isEnabled && !!permessi.canViewRenderAi;
+  const { spenta } = useSezioniSpente();
+  const attiva = isEnabled && !spenta("planimetrie") && !!permessi.canViewRenderAi;
   const { data: piante = [], isError } = useElencoPlanimetrie(attiva ? effectiveCompany?.id : null, { orderId });
   const { data: generale } = useRiepilogoGenerale(attiva && permessi.canViewOrders ? generaleId : undefined);
   const fonte = fonteStudioDaArea(generale?.generale.dati?.area);

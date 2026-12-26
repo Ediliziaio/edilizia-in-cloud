@@ -46,6 +46,7 @@ const menu = (p: Permissions) => buildSettingsGroups(p.isAdmin, p, piano, false)
 const DIFFERENZE_NOTE: Record<string, string> = {
   "esiti-email": "pagina nuova dei permessi per azione: il menu la mostra solo a chi ha ricevuto quell'azione, per gli altri resta com'era (26/12/2026)",
   branding: "il menu mostra Marchio e colori solo all'amministratore, la rotta lo apre a chi ha «Personalizzazione» (decisione aperta)",
+  sezioni: "solo admin (26/12/2026): la rotta chiede «Profilo» con in più un controllo solo-admin, come il database (azienda_sezione_imposta)",
   "da-approvare": "per ora solo admin (12/12/2026): la rotta chiede «Integrazioni» ma con un controllo solo-admin (agente_azione_decidi); il menu segue lo stesso, isAdmin",
 };
 

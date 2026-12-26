@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -51,6 +52,7 @@ export default function ComputoPreventivo() {
   const livelloId = params.get("livello");
   const propostaId = params.get("proposta");
   const daPianta = Boolean(piantaId && !params.has("esistente"));
+  const { spenta } = useSezioniSpente();
   const puoCollegarePianta = permessi.canViewRenderAi && permessi.canEditPreventivi && !permessi.solaLettura;
   const prefillPianta = useQuery({
     queryKey: ["computo-nuovo-da-pianta", effectiveCompany?.id, user?.id, piantaId, livelloId, propostaId, permessi.canViewOrders, permessi.canViewCustomers, permessi.canViewMarketingContacts, permessi.canViewPreventivi, permessi.onlyAssigned, permessi.isAdmin],
@@ -106,7 +108,7 @@ export default function ComputoPreventivo() {
   const configurazioneInCaricamento = modello.isLoading || archivio.inCaricamento || attesaPianta || (conContesto && (!!permessi.isLoading || prefill.isPending));
   if (!cloudAttivo && configurazioneInCaricamento) return <p role="status" className="p-6 text-sm text-muted-foreground">{t("Apro il preventivo…")}</p>;
   const key = chiaveBozzaComputo(effectiveCompany.id, user.id, `preventivo:${id}`);
-  const puoUsarePlanimetria = !permessi.isLoading && !permessi.solaLettura && permessi.canViewRenderAi &&
+  const puoUsarePlanimetria = !permessi.isLoading && !permessi.solaLettura && permessi.canViewRenderAi && !spenta("planimetrie") &&
     permessi.canEditPreventivi && computoCloudAttivo(effectiveCompany.id);
   const dettagli = [effectiveCompany.legal_address, effectiveCompany.legal_city,
     effectiveCompany.vat_number && `P.IVA ${effectiveCompany.vat_number}`, effectiveCompany.email, effectiveCompany.phone].filter(Boolean).join(" | ");

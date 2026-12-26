@@ -1,3 +1,4 @@
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
@@ -2270,6 +2271,7 @@ export default function OrdersList() {
   const isMobile = useIsMobile();
   const permissions = usePermissions();
   const orderAccess = useOrderAuthorization();
+  const { spenta } = useSezioniSpente();
   // Chi ha solo il permesso «Ufficio acquisti» (senza vedere le commesse) entra
   // direttamente negli acquisti: è l'unica scheda che gli serve e che può leggere.
   const soloAcquisti = !orderAccess.read && !orderAccess.create && permissions.canManagePurchasing;
@@ -2299,7 +2301,7 @@ export default function OrdersList() {
     { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !azioneNegata(permissions, "trasversale.9.2", false) },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !spenta("provvigioni") && !azioneNegata(permissions, "trasversale.9.2", false) },
   ].filter((t) => t.show);
   const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders && orderAccess.read) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");

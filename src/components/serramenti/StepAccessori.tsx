@@ -4,6 +4,7 @@
  * Tabella semplificata: tipo, descrizione, quantità, prezzo.
  * Foto cantiere/render gestite in Wave 4.
  */
+import { useSezioniSpente } from "@/hooks/useSezioni";
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Image as ImageIcon, Loader2, Upload, X, Sparkles, ExternalLink } from "lucide-react";
@@ -29,6 +30,7 @@ interface Props {
 
 export function StepAccessori({ progettoId, detail }: Props) {
   const t = useT();
+  const senzaRender = useSezioniSpente().spenta("render");
   const uploadMediaMut = useUploadMedia(progettoId);
   const deleteMediaMut = useDeleteMedia(progettoId);
   const importRenderMut = useImportRender(progettoId);
@@ -150,13 +152,13 @@ export function StepAccessori({ progettoId, detail }: Props) {
       )}
 
       {/* Render foto-realistici */}
-      <SrCard
+      {(!senzaRender || detail.media.some((m) => m.kind === "render" || m.kind === "situazione")) && <SrCard
         title={t("Render foto-realistici AI")}
         description={t("Mostra al cliente come saranno i nuovi serramenti nella sua casa: collegamento al modulo Render Infissi.")}
         icon={<Sparkles className="h-4 w-4" />}
         variant="highlight"
       >
-        <div className="flex flex-row gap-2">
+        {!senzaRender && <div className="flex flex-row gap-2">
           <Button
             onClick={() => setRenderDialogOpen(true)}
             variant="outline"
@@ -176,7 +178,7 @@ export function StepAccessori({ progettoId, detail }: Props) {
             <span className="max-md:hidden">{t("Genera nuovo render")}</span>
             <span className="md:hidden">{t("Nuovo render")}</span>
           </Button>
-        </div>
+        </div>}
 
         {/* Anteprima render già importati. Mostra anche la foto situazione
             originale accoppiata (se importata insieme al render): comunica
@@ -259,7 +261,7 @@ export function StepAccessori({ progettoId, detail }: Props) {
         <SrCallout variant="info" className="mt-3 max-md:hidden">
           {t("💡 I render compaiono nella pagina 3 del PDF cliente come confronto")} <strong>{t("prima / dopo")}</strong>{t(". Massimo 4 coppie visibili nel PDF.")}
         </SrCallout>
-      </SrCard>
+      </SrCard>}
 
       {/* Foto cantiere */}
       <SrCard

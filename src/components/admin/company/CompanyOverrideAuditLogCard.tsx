@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
+import { SEZIONI } from "@/lib/sezioni/catalogo";
 import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -42,7 +43,7 @@ export function CompanyOverrideAuditLogCard({ companyId, limit = 15 }: Props) {
         .from("company_flag_audit_log")
         .select("id, company_id, changed_by, field_name, old_value, new_value, reason, created_at")
         .eq("company_id", companyId)
-        .eq("field_name", "feature_overrides")
+        .in("field_name", ["feature_overrides", "sezioni_attive"])
         .order("created_at", { ascending: false })
         .limit(limit);
       if (error) throw error;
@@ -55,6 +56,7 @@ export function CompanyOverrideAuditLogCard({ companyId, limit = 15 }: Props) {
   const quando = (r: AuditLogRow) => (r.created_at ? format(new Date(r.created_at), "dd/MM/yy HH:mm", { locale: it }) : "—");
   const quale = (r: AuditLogRow) => {
     const v = r.new_value ?? r.old_value;
+    if (r.field_name === "sezioni_attive") return `Sezione ${SEZIONI.find((s) => s.id === v?.sezione)?.titolo ?? String(v?.sezione ?? "")}`;
     return typeof v?.feature_key === "string" ? v.feature_key : v?.bulk ? `${String(v.count ?? "")} personalizzazioni` : "—";
   };
   const chiavi = (r: AuditLogRow) => { const k = r.old_value?.keys; return Array.isArray(k) ? k.join(", ") : quale(r); };
@@ -92,6 +94,7 @@ export function CompanyOverrideAuditLogCard({ companyId, limit = 15 }: Props) {
 function riassunto(v: Record<string, unknown> | null): string {
   if (!v) return "Come da piano";
   return [
+    typeof v.accesa === "boolean" && (v.accesa ? "Accesa" : "Spenta"),
     typeof v.is_enabled === "boolean" && (v.is_enabled ? "Attiva" : "Disattiva"),
     typeof v.limit_value === "number" && `limite ${v.limit_value}`,
     typeof v.expires_at === "string" && `scade il ${format(new Date(v.expires_at), "dd/MM/yy", { locale: it })}`,
