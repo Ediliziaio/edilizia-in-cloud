@@ -57,7 +57,7 @@ import {
   Receipt,
   Tags,
 } from "lucide-react";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import {
   useOperationalSuppliers,
@@ -561,12 +561,12 @@ function SupplierDetail({
           {t("Caricamento ordini e pagamenti…")}
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 max-lg:[&_.eic-numero-nota]:hidden md:[&_.eic-numero-testo>span]:truncate">
-          <div className="eic-numero"><ContenutoNumero icon={Package} valore={euro(totalOda)} etichetta={t("Totale OdA")} nota={ordiniValidi.length === 1 ? "1 ordine" : t("{n} ordini", { n: ordiniValidi.length })} /></div>
-          <div className="eic-numero"><ContenutoNumero icon={CreditCard} valore={euro(totalPagato)} etichetta={t("Totale pagato")} /></div>
-          <div className="eic-numero"><ContenutoNumero icon={CalendarClock} valore={euro(supplier.scadenze_importo || 0)} etichetta="Da pagare" nota={`${openScadenze.length} ${openScadenze.length === 1 ? "scadenza" : "scadenze"}`} /></div>
-          <div className="eic-numero"><ContenutoNumero icon={AlertTriangle} valore={scaduteCount > 0 ? <span className="text-red-700">{scaduteCount}</span> : scaduteCount} etichetta={t("Scadute")} /></div>
-        </div>
+        <FasciaNumeri>
+          <Dato icona={Package} valore={euro(totalOda)} nome={t("Totale OdA")} spiega={ordiniValidi.length === 1 ? "1 ordine" : t("{n} ordini", { n: ordiniValidi.length })} />
+          <Dato icona={CreditCard} valore={euro(totalPagato)} nome={t("Totale pagato")} />
+          <Dato icona={CalendarClock} valore={euro(supplier.scadenze_importo || 0)} nome="Da pagare" spiega={`${openScadenze.length} ${openScadenze.length === 1 ? "scadenza" : "scadenze"}`} />
+          <Dato icona={AlertTriangle} valore={scaduteCount} tono="urgente" nome={t("Scadute")} />
+        </FasciaNumeri>
       )}
 
       {/* Serve solo quando lo scadenzario è vuoto: è lì che uno zero può trarre in inganno. */}

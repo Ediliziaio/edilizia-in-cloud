@@ -98,7 +98,7 @@ function Modulo({ generaleId, chiudi }: { generaleId: string; chiudi: () => void
             </details>
           )}
           {anteprima.senzaVoce.length > 0 && (
-            <div className="rounded-md border border-amber-300 bg-amber-50/50 p-3">
+            <div className="rounded-md border border-orange-300 bg-orange-50/50 p-3">
               <p className="font-medium">{t("{n} righe restano fuori", { n: anteprima.senzaVoce.length })}</p>
               <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto text-xs">
                 {anteprima.senzaVoce.map((r) => (

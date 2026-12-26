@@ -1,3 +1,4 @@
+import { AlertTriangle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -41,8 +42,8 @@ export function WeatherBadge({ weather, size = "sm", showTemp = false }: Weather
           <p className="font-medium">{label}</p>
           <p className="text-xs">{weather.minTemp}° – {weather.maxTemp}°C</p>
           {weather.precip > 0 && <p className="text-xs text-blue-600">{t("{mm}mm precipitazioni", { mm: weather.precip })}</p>}
-          {isHeavyRain && <p className="text-xs text-red-500 font-medium">⚠️ {t("Lavori esterni sconsigliati")}</p>}
-          {isRainy && !isHeavyRain && <p className="text-xs text-amber-500">⚠️ {t("Rischio pioggia")}</p>}
+          {isHeavyRain && <p className="text-xs text-red-500 font-medium">{t("Lavori esterni sconsigliati")}</p>}
+          {isRainy && !isHeavyRain && <p className="text-xs text-orange-500">{t("Rischio pioggia")}</p>}
           {!isRainy && <p className="text-xs text-green-500">✓ {t("Ideale per lavori esterni")}</p>}
         </TooltipContent>
       </Tooltip>
@@ -107,8 +108,8 @@ export function WeatherBadgeMulti({ locations, size = "sm", showTemp = false }: 
             <p className="font-medium">{label}</p>
             <p className="text-xs">{loc.minTemp}° – {loc.maxTemp}°C</p>
             {loc.precip > 0 && <p className="text-xs text-blue-600">{t("{mm}mm precipitazioni", { mm: loc.precip })}</p>}
-            {isHeavyRain && <p className="text-xs text-red-500 font-medium">⚠️ {t("Lavori esterni sconsigliati")}</p>}
-            {isRainy && !isHeavyRain && <p className="text-xs text-amber-500">⚠️ {t("Rischio pioggia")}</p>}
+            {isHeavyRain && <p className="text-xs text-red-500 font-medium">{t("Lavori esterni sconsigliati")}</p>}
+            {isRainy && !isHeavyRain && <p className="text-xs text-orange-500">{t("Rischio pioggia")}</p>}
             {!isRainy && <p className="text-xs text-green-500">✓ {t("Ideale per lavori esterni")}</p>}
           </TooltipContent>
         </Tooltip>
@@ -183,8 +184,8 @@ export function WeatherBadgeMulti({ locations, size = "sm", showTemp = false }: 
                     <span className="text-xs font-medium">{label}</span>
                     <span className="text-xs text-muted-foreground">{loc.minTemp}°–{loc.maxTemp}°</span>
                     {loc.precip > 0 && <span className="text-[10px] text-blue-600">{loc.precip}mm</span>}
-                    {isLocHeavy && <span className="text-[10px] text-red-500 font-medium">⚠️ {t("Stop")}</span>}
-                    {isLocRainy && !isLocHeavy && <span className="text-[10px] text-orange-500">⚠️</span>}
+                    {isLocHeavy && <span className="text-[10px] text-red-500 font-medium">{t("Stop")}</span>}
+                    {isLocRainy && !isLocHeavy && <AlertTriangle className="h-3 w-3 text-orange-600" aria-label={t("Rischio pioggia")} />}
                   </div>
                 </div>
               );

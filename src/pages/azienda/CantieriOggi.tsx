@@ -499,7 +499,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
                                 e.stopPropagation();
                                 open(item, "approvazioni");
                               }}
-                              className="mt-1.5 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-800 hover:bg-orange-100"
+                              className="mt-1.5 rounded-full segno-avviso bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-800 hover:bg-orange-100"
                               aria-label={t("Vedi {pending} da approvare: {title}", { pending: String(item.pending ?? ""), title: String(item.title ?? "") })}
                             >
                               {t("{pending} da approvare", { pending: String(item.pending ?? "") })}{" "}
@@ -598,7 +598,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="rounded-xl text-orange-700"
+                          className="rounded-xl segno-avviso text-orange-700"
                           onClick={() => open(item, "approvazioni")}
                         >{t("{pending} da approvare", { pending: String(item.pending ?? "") })}</Button>
                       )}

@@ -81,7 +81,7 @@ it("la pagina: contratto, visite, canone maturato e margine, ognuno una volta so
   expect(await within(blocco).findByText("01/07/2026 – 31/12/2026")).toBeInTheDocument();
   expect(await within(blocco).findByText(/^Margine .*450/)).toBeInTheDocument();
   expect(screen.queryByText("Senza contratto")).toBeNull();
-  expect(within(screen.getByRole("banner")).queryByText(/di canoni all'anno|di costi/)).toBeNull();
+  expect(within(screen.getByRole("region", { name: "I numeri delle manutenzioni" })).queryByText("Costi")).toBeNull();
   // La fattura parte col periodo già scritto e senza toccare niente da sola.
   fireEvent.click(within(blocco).getByRole("button", { name: /Fattura il canone/ }));
   expect(m.fattura).toMatchObject({ contrattoId: "c1", periodo: { dal: "2026-07-01", al: "2026-12-31" }, defaultImporto: 500, customerId: "rossi" });

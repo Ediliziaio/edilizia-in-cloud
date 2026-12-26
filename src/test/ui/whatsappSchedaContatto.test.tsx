@@ -12,7 +12,7 @@ import { UnifiedContactTimeline } from "@/components/marketing/UnifiedContactTim
 
 const finti = vi.hoisted(() => {
   const righe: Record<string, unknown[]> = {};
-  const filtriOr: { tabella: string; filtro: string }[] = [];
+  const chiamate: { funzione: string; argomenti: Record<string, unknown> }[] = [];
   // Catena finta del client: ogni metodo torna la catena, e la catena è una
   // promessa con le righe della tabella.
   function catena(tabella: string): unknown {
@@ -24,23 +24,21 @@ const finti = vi.hoisted(() => {
             return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
               Promise.resolve({ data: righe[tabella] ?? [], error: null }).then(ok, ko);
           }
-          if (prop === "or") {
-            return (filtro: string) => {
-              filtriOr.push({ tabella, filtro });
-              return proxy;
-            };
-          }
           return () => proxy;
         },
       },
     );
     return proxy;
   }
-  return { righe, filtriOr, catena };
+  function rpc(funzione: string, argomenti: Record<string, unknown>) {
+    chiamate.push({ funzione, argomenti });
+    return catena(funzione === "whatsapp_messaggi_contatto" ? "whatsapp_messages" : funzione);
+  }
+  return { righe, chiamate, catena, rpc };
 });
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (tabella: string) => finti.catena(tabella) },
+  supabase: { from: (tabella: string) => finti.catena(tabella), rpc: finti.rpc },
 }));
 
 beforeAll(() => {
@@ -94,13 +92,13 @@ describe("scheda contatto: WhatsApp nei due sensi", () => {
   });
 
   it("si leggono i messaggi del contatto e, senza contatto, quelli del suo numero nei due sensi", async () => {
-    finti.filtriOr.length = 0;
+    finti.chiamate.length = 0;
     finti.righe.whatsapp_messages = [];
     mostra();
     await screen.findAllByText(/./);
-    const filtro = finti.filtriOr.find((f) => f.tabella === "whatsapp_messages")?.filtro ?? "";
-    expect(filtro).toContain("contact_id.eq.ct-florin");
-    expect(filtro).toContain("and(contact_id.is.null,direction.eq.inbound,from_phone.ilike.%483467567%)");
-    expect(filtro).toContain("and(contact_id.is.null,direction.eq.outbound,to_phone.ilike.%483467567%)");
+    // Il «nei due sensi, e solo se senza contatto» sta nella funzione del database (letture_messaggi_whatsapp).
+    expect(finti.chiamate.find((c) => c.funzione === "whatsapp_messaggi_contatto")?.argomenti).toEqual({
+      p_company_id: "az-green", p_contatto: "ct-florin", p_coda: "483467567", p_limite: 200,
+    });
   });
 });

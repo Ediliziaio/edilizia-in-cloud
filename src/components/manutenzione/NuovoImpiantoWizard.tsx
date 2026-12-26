@@ -5,14 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCompanyCustomers } from "@/hooks/useCompanyCustomers";
 import { CreateCustomerDialog } from "@/components/orders/CreateCustomerDialog";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, ChevronRight, ChevronLeft, Check, Tag, UserPlus, Users, CalendarClock } from "lucide-react";
+import { Loader2, Tag, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { RiquadroCreazione, TipoScelto } from "@/components/orders/generali/creazione/ElementiCreazione";
 import { Badge } from "@/components/ui/badge";
 import { portaNelleCommesse } from "@/hooks/useManutenzioniNelleCommesse";
 import { useTipiImpianto, useTipiIntervento } from "@/lib/manutenzione/tipiManutenzione";
@@ -56,18 +57,19 @@ interface Props {
   macroId?: string | null;
   /** Il contratto della commessa, se vale per tutte: la nuova manutenzione è già compresa. */
   contrattoComune?: string;
+  /** Da «Nuova commessa»: torna alla scelta del tipo. */
+  onCambiaTipo?: () => void;
 }
 
-export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelleCommesse = false, clienteIniziale, macroId = null, contrattoComune }: Props) {
+export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelleCommesse = false, clienteIniziale, macroId = null, contrattoComune, onCambiaTipo }: Props) {
   const tr = useT();
   const fieldId = useId();
   const focusReturn = useDialogFocusReturn();
   const pendingRef = useRef(false);
   const progressRef = useRef({ impiantoId: null as string | null, contrattoId: null as string | null, pianoCreato: false, primoCreato: false });
   const [createdImpiantoId, setCreatedImpiantoId] = useState<string | null>(null);
-  const [step, setStep] = useState(1);
 
-  // Step 1 fields
+  // Cliente e lavoro
   const [customerId, setCustomerId] = useState(clienteIniziale ?? "");
   const [nuovoClienteOpen, setNuovoClienteOpen] = useState(false);
   const [tipoImpianto, setTipoImpianto] = useState("");
@@ -78,21 +80,21 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
   const [garanziaScadenza, setGaranziaScadenza] = useState("");
   const [noteTecniche, setNoteTecniche] = useState("");
 
-  // Step 2 fields — piano ricorrente
+  // Piano ricorrente
   const [hasPiano, setHasPiano] = useState(false);
   const [titoloManutenzione, setTitoloManutenzione] = useState("Manutenzione ordinaria");
   const [frequenza, setFrequenza] = useState("annuale");
   const [primaManutenzione, setPrimaManutenzione] = useState("");
   const [tecnicoPreferito, setTecnicoPreferito] = useState("__none__");
 
-  // Step 2 fields — primo intervento in calendario (una tantum)
+  // Primo intervento in calendario (una tantum)
   const [programmaPrimo, setProgrammaPrimo] = useState(false);
   const [primoData, setPrimoData] = useState("");
   const [primoTecnico, setPrimoTecnico] = useState("__none__");
   const [primoSquadra, setPrimoSquadra] = useState("__none__");
   const [primoNote, setPrimoNote] = useState("");
 
-  // Step 3 fields
+  // Contratto
   const [hasContratto, setHasContratto] = useState(false);
   const [nomeContratto, setNomeContratto] = useState("");
   const [importoCanone, setImportoCanone] = useState("");
@@ -260,7 +262,6 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
     if (pendingRef.current) return;
     progressRef.current = { impiantoId: null, contrattoId: null, pianoCreato: false, primoCreato: false };
     setCreatedImpiantoId(null);
-    setStep(1);
     setCustomerId(clienteIniziale ?? ""); setTipoImpianto(""); setMarca(""); setModello(""); setMatricola("");
     setDataInstallazione(""); setGaranziaScadenza(""); setNoteTecniche("");
     setHasPiano(false); setTitoloManutenzione("Manutenzione ordinaria"); setFrequenza("annuale");
@@ -272,34 +273,34 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
     onClose();
   };
 
-  const canNext1 = !!customerId && !!tipoImpianto;
-  const canNext2 = !programmaPrimo || Boolean(primoData) && Number.isFinite(new Date(primoData).getTime());
+  const mancano = [
+    ...(customerId ? [] : [tr("il cliente")]),
+    ...(tipoImpianto ? [] : [tr("che cosa si manutiene")]),
+    ...(hasPiano && !titoloManutenzione.trim() ? [tr("il titolo del piano")] : []),
+    ...(!programmaPrimo || (primoData && Number.isFinite(new Date(primoData).getTime())) ? [] : [tr("data e ora del primo intervento")]),
+    ...(hasContratto && !nomeContratto.trim() ? [tr("il nome del contratto")] : []),
+    ...(hasContratto && (!importoCanone.trim() || Number.isNaN(parseFloat(importoCanone))) ? [tr("il canone")] : []),
+  ];
+  const elencoMancano = mancano.length > 1 ? `${mancano.slice(0, -1).join(", ")} ${tr("e")} ${mancano[mancano.length - 1]}` : mancano[0];
 
   return (
     <>
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent {...focusReturn} aria-busy={mutation.isPending} className="max-w-lg">
+      <DialogContent {...focusReturn} aria-busy={mutation.isPending} ampiezza="modulo" struttura="contenuta">
         <DialogHeader>
           <DialogTitle>{tr("Nuova manutenzione")}</DialogTitle>
-          <div className="flex gap-1 mt-2">
-            {[1, 2, 3].map((s) => (
-              <div key={s} className={`flex-1 h-1 rounded-full ${s <= step ? "bg-primary" : "bg-muted"}`} />
-            ))}
-          </div>
-          <DialogDescription className="text-xs text-muted-foreground mt-1">
-            {tr("Passo {step} di 3: {fase}", { step, fase: step === 1 ? tr("Cliente e lavoro") : step === 2 ? tr("Ogni quanto si torna") : tr("Contratto") })}
-          </DialogDescription>
+          <DialogDescription className="sr-only">{tr("Cliente e lavoro bastano per salvare: piano, primo intervento e contratto si aggiungono anche dopo.")}</DialogDescription>
         </DialogHeader>
 
+        <DialogBody className="space-y-4">
         {createdImpiantoId && mutation.isError && (
-          <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <div role="alert" className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-950/40 dark:text-orange-100">
             {tr("La manutenzione è già stata registrata. Riprova per completare quello che manca senza rifare quello che è già salvato. Chiudendo, lasci il completamento a metà.")}
           </div>
         )}
-        <fieldset disabled={mutation.isPending || Boolean(createdImpiantoId)} className="space-y-4 min-h-[240px] max-sm:min-h-0 max-sm:space-y-3">
-          {/* Step 1 */}
-          {step === 1 && (
-            <>
+        {onCambiaTipo && <TipoScelto modello="manutenzione" onCambia={() => { if (!pendingRef.current) onCambiaTipo(); }} disabled={mutation.isPending || Boolean(createdImpiantoId)} />}
+        <fieldset disabled={mutation.isPending || Boolean(createdImpiantoId)} className="grid min-w-0 items-start gap-4 md:grid-cols-2">
+          <RiquadroCreazione titolo={tr("Cliente e lavoro")}>
               <div className="space-y-1.5">
                 <Label htmlFor={`${fieldId}-customerId`}>{tr("Cliente *")}</Label>
                 <div className="flex gap-2">
@@ -348,24 +349,18 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
                 <Label htmlFor={`${fieldId}-noteTecniche`}>{tr("Note (posizione, matricola, accessi…)")}</Label>
                 <Textarea id={`${fieldId}-noteTecniche`} value={noteTecniche} onChange={(e) => setNoteTecniche(e.target.value)} rows={2} placeholder={tr("Dove si trova, come si accede, dettagli utili…")} />
               </div>
-            </>
-          )}
-
-          {/* Step 2 */}
-          {step === 2 && (
-            <>
+          </RiquadroCreazione>
+          <div className="min-w-0 space-y-4">
+            <RiquadroCreazione titolo={tr("Ogni quanto si torna")} nota={tr("(facoltativo)")}>
               <label className="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" checked={hasPiano} onChange={(e) => setHasPiano(e.target.checked)} className="h-4 w-4 rounded" />
-                <span className="font-medium">{tr("Aggiungi piano di manutenzione")}</span>
+                <span className="text-sm font-medium">{tr("Aggiungi piano di manutenzione")}</span>
               </label>
               {hasPiano && (
-                <div className="space-y-3 pl-7 max-sm:pl-0">
+                <div className="space-y-3 sm:pl-7">
                   <div className="space-y-1.5">
                     <Label htmlFor={`${fieldId}-titoloManutenzione`}>{tr("Titolo piano")}</Label>
                     <Input id={`${fieldId}-titoloManutenzione`} value={titoloManutenzione} onChange={(e) => setTitoloManutenzione(e.target.value)} />
-                    <p className="text-xs text-muted-foreground mt-1 max-sm:hidden">
-                      {tr("Puoi aggiungere un contratto a pagamento nel passo successivo. Il piano funziona anche senza contratto.")}
-                    </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -397,16 +392,15 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
 
               {/* Primo intervento una tantum: lo fissa in calendario e lo assegna
                   a un operaio o a una squadra, come un'assistenza. */}
-              <label className="flex items-center gap-3 cursor-pointer pt-1">
+              <label className="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" checked={programmaPrimo} onChange={(e) => setProgrammaPrimo(e.target.checked)} className="h-4 w-4 rounded" />
-                <span className="flex items-center gap-1.5 font-medium"><CalendarClock className="h-4 w-4 text-muted-foreground" />{tr("Programma il primo intervento")}</span>
+                <span className="text-sm font-medium">{tr("Programma il primo intervento")}</span>
               </label>
               {programmaPrimo && (
-                <div className="space-y-3 pl-7 max-sm:pl-0">
+                <div className="space-y-3 sm:pl-7">
                   <div className="space-y-1.5">
                     <Label htmlFor={`${fieldId}-primoData`}>{tr("Data e ora *")}</Label>
-                    <Input id={`${fieldId}-primoData`} required aria-describedby={!primoData ? `${fieldId}-primo-hint` : undefined} type="datetime-local" value={primoData} onChange={(e) => setPrimoData(e.target.value)} />
-                    {!primoData && <p id={`${fieldId}-primo-hint`} className="text-xs text-muted-foreground">{tr("Indica data e ora per programmare il primo intervento.")}</p>}
+                    <Input id={`${fieldId}-primoData`} required type="datetime-local" value={primoData} onChange={(e) => setPrimoData(e.target.value)} />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -420,7 +414,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor={`${fieldId}-primoSquadra`} className="flex items-center gap-1"><Users className="h-3 w-3" /> {tr("Oppure a una squadra")}</Label>
+                      <Label htmlFor={`${fieldId}-primoSquadra`}>{tr("Oppure a una squadra")}</Label>
                       <Select value={primoSquadra} onValueChange={setPrimoSquadra}>
                         <SelectTrigger id={`${fieldId}-primoSquadra`}><SelectValue placeholder={tr("Nessuna squadra")} /></SelectTrigger>
                         <SelectContent>
@@ -436,18 +430,14 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
                   </div>
                 </div>
               )}
-            </>
-          )}
-
-          {/* Step 3 */}
-          {step === 3 && (
-            <>
+            </RiquadroCreazione>
+            <RiquadroCreazione titolo={tr("Contratto")} nota={contrattoComune ? undefined : tr("(facoltativo)")}>
               {contrattoComune ? <p className="text-sm">{tr("È già compresa nel contratto «{nome}», che vale per tutta la commessa.", { nome: contrattoComune })}</p> : <label className="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" checked={hasContratto} onChange={(e) => setHasContratto(e.target.checked)} className="h-4 w-4 rounded" />
-                <span className="font-medium">{tr("Crea contratto di manutenzione")}</span>
+                <span className="text-sm font-medium">{tr("Crea contratto di manutenzione")}</span>
               </label>}
               {hasContratto && (
-                <div className="space-y-3 pl-7 max-sm:pl-0">
+                <div className="space-y-3 sm:pl-7">
                   <div className="space-y-1.5">
                     <Label htmlFor={`${fieldId}-nomeContratto`}>{tr("Nome contratto")}</Label>
                     <Input id={`${fieldId}-nomeContratto`} value={nomeContratto} onChange={(e) => setNomeContratto(e.target.value)} placeholder={tr("Es. Manutenzione Caldaia Annuale")} />
@@ -455,8 +445,8 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
 
                   {/* Suggerimento canone dal listino manutenzione (opt-in: solo se l'azienda ha configurato il listino) */}
                   {tipiImpianto.length > 0 && (
-                    <div className="rounded-lg border border-dashed border-teal-300 bg-teal-50/50 p-3 space-y-2.5">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-teal-700">
+                    <div className="rounded-lg border border-dashed p-3 space-y-2.5">
+                      <div className="flex items-center gap-1.5 text-xs font-medium">
                         <Tag className="h-3.5 w-3.5" />
                         {tr("Suggerisci canone dal listino")}
                       </div>
@@ -489,7 +479,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
                           ) : prezzoListino ? (
                             <>
                               <div className="flex items-center gap-2 text-sm">
-                                <span className="font-semibold text-teal-700">
+                                <span className="font-semibold">
                                   {prezzoListino.prezzo.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" })}
                                 </span>
                                 {prezzoListino.iva != null && (
@@ -536,38 +526,24 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
                     <input type="checkbox" checked={rinnovoAutomatico} onChange={(e) => setRinnovoAutomatico(e.target.checked)} className="h-4 w-4 rounded" />
                     <span className="text-sm">{tr("Il contratto prevede il rinnovo")}</span>
                   </label>
-                  {(!nomeContratto.trim() || !importoCanone.trim()) && (
-                    <p className="text-xs text-amber-600">
-                      {tr("Compila nome e importo per creare il contratto, oppure deseleziona l'opzione qui sopra.")}
-                    </p>
-                  )}
                 </div>
               )}
-            </>
-          )}
-        </fieldset>
-
-        <DialogFooter className="flex justify-between">
-          {/* Mobile: al primo passo «Annulla» è la X; il bottone avanti riempie la riga. */}
-          <Button variant="outline" disabled={mutation.isPending || Boolean(createdImpiantoId)} className={step === 1 ? "max-sm:hidden" : undefined} onClick={step === 1 ? handleClose : () => setStep((s) => s - 1)}>
-            {step === 1 ? tr("Annulla") : <><ChevronLeft className="h-4 w-4 mr-1" />{tr("Indietro")}</>}
-          </Button>
-          <div className="flex gap-2 max-sm:[&>button]:w-full">
-            {step < 3 ? (
-              <Button onClick={() => setStep((s) => s + 1)} disabled={mutation.isPending || (step === 1 && !canNext1) || (step === 2 && !canNext2)}>
-                {tr("Avanti")} <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            ) : (
-              <Button onClick={() => {
-                if (pendingRef.current) return;
-                pendingRef.current = true;
-                mutation.mutate();
-              }} disabled={mutation.isPending}>
-                {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Check className="h-4 w-4 mr-1" />}
-                {createdImpiantoId ? tr("Completa la manutenzione") : tr("Salva la manutenzione")}
-              </Button>
-            )}
+            </RiquadroCreazione>
           </div>
+        </fieldset>
+        </DialogBody>
+
+        <DialogFooter className="gap-2">
+          <p role="status" className="mr-auto min-h-5 self-center text-sm text-muted-foreground">{mancano.length > 0 ? tr("Per salvare manca {cosa}.", { cosa: elencoMancano }) : ""}</p>
+          <Button type="button" variant="outline" className="max-sm:hidden" disabled={mutation.isPending || Boolean(createdImpiantoId)} onClick={handleClose}>{tr("Annulla")}</Button>
+          <Button type="button" onClick={() => {
+            if (pendingRef.current) return;
+            pendingRef.current = true;
+            mutation.mutate();
+          }} disabled={mutation.isPending || mancano.length > 0}>
+            {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+            {createdImpiantoId ? tr("Completa la manutenzione") : tr("Salva la manutenzione")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

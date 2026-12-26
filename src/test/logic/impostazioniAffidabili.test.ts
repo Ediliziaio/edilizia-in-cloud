@@ -12,7 +12,7 @@ const url = (sezione: string) => `/azienda/impostazioni/${sezione}`;
 describe("Navigazione condivisa delle impostazioni", () => {
   it("mantiene l'ordine azienda → persone e nessuna voce duplicata", () => {
     const groups = buildSettingsGroups(true, permessi({ isAdmin: true }), piano, false);
-    expect(groups.map(g => g.label).slice(0, 3)).toEqual(["Il mio account", "Azienda", "Persone e sicurezza"]);
+    expect(groups.map(g => g.label).slice(0, 3)).toEqual(["Azienda e persone", "Cantieri", "Preventivi e vendite"]);
     const entries = groups.flatMap(g => g.items).filter(i => i.visible).map(i => i.to);
     expect(new Set(entries).size).toBe(entries.length);
     expect(entries).toHaveLength(47); // + «Automazioni» (15/11), «Da approvare» (12/12), «Programmazione operativa» (13/12)
@@ -20,7 +20,7 @@ describe("Navigazione condivisa delle impostazioni", () => {
   });
   it("una sola scheda concessa resta nel gruppo giusto, senza concedere le altre", () => {
     const groups = buildSettingsGroups(false, permessi({ canViewSettingsBundle: true }), piano, false);
-    expect(groups.find(g => g.label === "Vendite e documenti")?.items.some(i => i.visible && i.to === url("bundle"))).toBe(true);
+    expect(groups.find(g => g.label === "Preventivi e vendite")?.items.some(i => i.visible && i.to === url("bundle"))).toBe(true);
     expect(impostazioneAccessibile(url("listino"), permessi({ canViewSettingsBundle: true }), piano, false)).toBe(false);
   });
   it("senza permessi lascia solo le preferenze personali", () => {

@@ -110,7 +110,7 @@ describe("Quanto lavora Silvio", () => {
     expect(screen.getByText("85 %")).toBeInTheDocument();
     expect(screen.getByText("3 h 10 min")).toBeInTheDocument();
     expect(screen.getByText("stima: 95 voci × 2 min")).toBeInTheDocument();
-    expect(screen.getByText("Costo AI").nextSibling).toHaveTextContent(/0,37/);
+    expect(screen.getByText("Costo AI").closest(".dato")).toHaveTextContent(/0,37/);
     expect(screen.getByText(/Dove lo correggi di più: Fasi e tempi \(4\)/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /DEMO2-0004 · Bagno Rossi/ })).toHaveAttribute("href", "/azienda/ordini/o1");
     fireEvent.click(screen.getByRole("button", { name: "Pagina dopo" }));

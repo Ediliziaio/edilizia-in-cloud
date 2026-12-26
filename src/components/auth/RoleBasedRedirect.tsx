@@ -1,3 +1,4 @@
+import { useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth, COMPANY_CHOSEN_KEY } from "@/contexts/AuthContext";
@@ -24,6 +25,7 @@ function LoadingSpinner({ text }: { text: string }) {
 
 export function RoleBasedRedirect({ campoDestinazione }: { campoDestinazione?: string } = {}) {
   const t = useT();
+  const inVerifica = useVerificaInSospeso();
   const { user, role, isLoading, multiCompanyAccesses, multiCompanyLoaded, selectedMultiCompanyId, isImpersonating } = useAuth();
   const ruoloArea = resolveRouteAccessRole({ globalRole: role, accesses: multiCompanyAccesses, selectedCompanyId: selectedMultiCompanyId });
   const controllaPassword = ["company_staff", "salesperson", "call_center", "employee", "subcontractor", "multi_company_user"].includes(role || "");
@@ -119,7 +121,7 @@ export function RoleBasedRedirect({ campoDestinazione }: { campoDestinazione?: s
   }
 
   // Redirect to the correct login page based on the subdomain when there is no user
-  if (!user) {
+  if (!user || inVerifica) {
     const subdomain = getCurrentSubdomain();
     if (subdomain === "admin") {
       return <Navigate to="/admin-login" replace />;

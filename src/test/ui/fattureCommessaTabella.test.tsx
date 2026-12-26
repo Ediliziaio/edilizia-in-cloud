@@ -236,8 +236,8 @@ describe("Fornitori a 1280 px (18/12/2026)", () => {
     stato.costi = [{ id: "c1", is_paid: false, paid_date: null }];
     mostra();
     const numeri = await screen.findByLabelText("Totali delle fatture dei fornitori");
-    expect(within(numeri).getByText("Costo sulla commessa").parentElement).toHaveTextContent("82,00");
-    expect(within(numeri).getByText("Totale fatture").parentElement).toHaveTextContent("100,00");
-    expect(within(numeri).getByText("Da pagare").parentElement).toHaveTextContent("100,00");
+    expect(within(numeri).getByText("Costo sulla commessa").closest(".dato")).toHaveTextContent("82,00");
+    expect(within(numeri).getByText("Totale fatture").closest(".dato")).toHaveTextContent("100,00");
+    expect(within(numeri).getByText("Da pagare").closest(".dato")).toHaveTextContent("100,00");
   });
 });

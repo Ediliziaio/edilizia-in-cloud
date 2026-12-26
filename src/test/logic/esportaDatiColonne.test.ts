@@ -168,7 +168,7 @@ describe("Excel leggibile", () => {
   it("stati in italiano", () => {
     expect(voceLeggibile("in_attesa_merce")).toBe("In attesa merce");
     expect(voceLeggibile("won")).toBe("Vinta");
-    expect(voceLeggibile("ddt")).toBe("DDT");
+    expect(voceLeggibile("ddt")).toBe("Bolla");
   });
 });
 

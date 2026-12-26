@@ -82,9 +82,10 @@ describe("menu e rotte dicono la stessa cosa", () => {
     guardia[m[1]] = perm ? perm[1] : riga.includes("RequireSuperAdmin") ? "super_admin" : null;
   }
 
-  for (const file of ["src/components/layouts/AdminLayout.tsx", "src/pages/admin/AdminMobileMenu.tsx"]) {
+  for (const file of ["src/config/adminNav.ts"]) {
     it(`${file}: ogni voce con un permesso apre una rotta con lo stesso controllo`, () => {
       const sbagliate: string[] = [];
+      expect(leggi(file).match(/url: "\/admin/g)?.length).toBeGreaterThan(50);
       for (const riga of leggi(file).split("\n")) {
         const url = /url: "(\/admin\/[^"?]*)/.exec(riga)?.[1];
         const perm = /permission: "([a-z_]+)"/.exec(riga)?.[1];
@@ -98,6 +99,13 @@ describe("menu e rotte dicono la stessa cosa", () => {
       expect(sbagliate).toEqual([]);
     });
   }
+
+  it("menu da computer e menu da telefono leggono la stessa lista", () => {
+    for (const file of ["src/components/layouts/AdminLayout.tsx", "src/pages/admin/AdminMobileMenu.tsx"]) {
+      expect(leggi(file), file).toContain('from "@/config/adminNav"');
+      expect(leggi(file), file).not.toMatch(/url: "\/admin/);
+    }
+  });
 });
 
 describe("migrazione dei permessi nel database", () => {

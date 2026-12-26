@@ -132,7 +132,7 @@ export function NewProject({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="h-9 gap-1.5 max-sm:w-9 max-sm:p-0 sm:h-8" aria-label={t("Nuovo progetto")} title={t("Nuovo progetto")}>
+        <Button size="sm" variant="outline" className="h-9 gap-1.5 text-xs max-sm:w-9 max-sm:p-0 sm:h-8" aria-label={t("Nuovo progetto")} title={t("Nuovo progetto")}>
           <FolderPlus aria-hidden className="size-4" />
           <span className="max-sm:hidden">{t("Nuovo progetto")}</span>
         </Button>

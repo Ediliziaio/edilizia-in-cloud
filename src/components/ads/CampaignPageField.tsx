@@ -22,7 +22,7 @@ export function CampaignPageField({ pages, value, onChange }: {
         <option value="">{available.length === 0 ? t("Nessuna Pagina collegata") : t("Scegli la Pagina")}</option>
         {available.map((page) => <option key={page.id} value={page.asset_id}>{(page as CampaignPage & { asset_name?: string }).asset_name || page.asset_id}</option>)}
       </UniformSelect>
-      <p id={`${id}-help`} className={`text-xs ${value && choice.error ? "text-amber-800" : "text-slate-600"}`}>
+      <p id={`${id}-help`} className={`text-xs ${value && choice.error ? "text-orange-800" : "text-slate-600"}`}>
         {available.length === 0 ? t("Puoi preparare la bozza. Collega una Pagina dalle Integrazioni prima di pubblicare.")
           : value && choice.error ? choice.error
           : available.length > 1 && !choice.page ? t("Scegli una Pagina per continuare: non ne selezioniamo una al tuo posto.")

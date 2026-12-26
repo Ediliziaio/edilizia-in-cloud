@@ -25,7 +25,7 @@ export function BarraAccordo({ a }: { a: AccordoQuadro }) {
         className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
         <div className={cn("h-full rounded-full", a.avviso === "oltre" ? "bg-destructive" : "bg-primary")} style={{ width: `${Math.min(100, a.percentuale)}%` }} />
       </div>
-      {avviso && <p role="status" className={cn("mt-1.5 text-xs", a.avviso === "oltre" ? "text-destructive" : "text-amber-700 dark:text-amber-300")}>{avviso}</p>}
+      {avviso && <p role="status" className={cn("mt-1.5 text-xs", a.avviso === "oltre" ? "text-destructive" : "text-orange-700 dark:text-orange-300")}>{avviso}</p>}
     </div>
   );
 }

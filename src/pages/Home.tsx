@@ -196,7 +196,7 @@ export default function Home() {
             to="/software-gestionale-edilizia/"
             className="font-semibold text-eic-orange hover:underline"
           >
-            Software gestionale edilizia nelle principali città →
+            Calcola il margine di una commessa con il gestionale →
           </Link>
           {" · "}
           <Link

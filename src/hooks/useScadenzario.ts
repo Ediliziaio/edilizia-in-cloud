@@ -19,7 +19,8 @@ export interface Scadenza {
   tipo: "incasso_cliente" | "pagamento_fornitore" | "costo_aziendale" | "scadenza_fiscale";
   direction: "entrata" | "uscita";
   description: string;
-  amount: number;
+  /** `null` = rata di commessa che chi guarda non può vedere in euro (24/12/2026): si mostra «—», mai zero. */
+  amount: number | null;
   due_date: string | null;
   status: "da_pagare" | "pagata" | "parziale" | "annullata";
   paid_amount: number;
@@ -138,8 +139,8 @@ export interface ScadenzarioFilters {
   annoGrafico?: number | null;
 }
 
-/** Un mese del grafico: gli importi pieni delle scadenze con una data in quel mese. */
-export interface MeseScadenze { entrate: number; uscite: number }
+/** Un mese del grafico: gli importi pieni delle scadenze con una data in quel mese. `null` = non visibili a chi guarda. */
+export interface MeseScadenze { entrate: number | null; uscite: number }
 
 export function useScadenzario(page: number = 1, pageSize: number = 50, filters: ScadenzarioFilters = {}) {
   const { effectiveCompany } = useAuth();

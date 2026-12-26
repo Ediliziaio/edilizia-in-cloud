@@ -1,80 +1,60 @@
 /**
- * SilvioAvatar — fonte di verità UNICA per l'icona di Silvio.
- * Usa il mascotte ufficiale del brand (immagini in /public, ritagliate al solo
- * volto). Per cambiare l'icona ovunque si sostituisce SOLO il file in public/.
+ * SilvioAvatar — Silvio in piccolo (viso e spalle), accanto ai messaggi e nelle testate.
+ * Sul computer è la mascotte senza cerchio; sul telefono sta dentro un tondo
+ * arancio (scelte del titolare, 25/12/2026). Per la figura che saluta c'è SilvioVivo.
  *
- * Adattiva alla superficie:
- *   <SilvioAvatar />                       // BIANCO (default) — chip chiaro su sfondi chiari
- *   <SilvioAvatar bg="navy" />             // disco navy — superfici colorate/scure
- *   <SilvioAvatar bg="orange" />           // disco arancione — es. FAB
+ * Per cambiare immagine si mette in /public un file con un NOME NUOVO e si
+ * aggiorna qui: con lo stesso nome chi ha già l'immagine nel browser
+ * continuerebbe a vedere quella vecchia.
  *
- * Animazioni (l'icona è raster: si anima il chip, non i tratti interni):
- *   <SilvioAvatar animated="idle" />       // leggero "respiro" (vivo)
- *   <SilvioAvatar animated="thinking" />   // rimbalzo + alone pulsante (Silvio elabora)
+ *   <SilvioAvatar size={28} />
+ *   <SilvioAvatar animated="idle" />       // leggero "respiro"
+ *   <SilvioAvatar animated="thinking" />   // rimbalzo (Silvio elabora)
  */
 import { cn } from "@/lib/utils";
 
 export type SilvioAvatarBg = "gradient" | "light" | "navy" | "none" | "orange" | "white";
 export type SilvioAvatarAnim = false | "idle" | "thinking";
 
-const SRC: Record<"navy" | "orange" | "white", string> = {
-  navy: "/silvio-avatar.png",
-  orange: "/silvio-avatar-orange.png",
-  white: "/silvio-avatar-white.png",
-};
+const SILVIO_VISO = "/silvio-viso.webp";
+/** Ritaglio pensato per stare dentro un tondo colorato: telefono e pagine del sito. */
+export const SILVIO_TONDO = "/silvio-tondo.webp";
 
 interface SilvioAvatarProps {
-  /** Dimensione in px (quadrato → reso circolare). Default 40. */
+  /** Lato in px. Default 40. */
   size?: number;
-  /** Variante cromatica del chip. Default "white". */
+  /** Non cambia più nulla: il tondo dipende dallo schermo. Resta per chi lo passa ancora. */
   bg?: SilvioAvatarBg;
-  /** Animazione: "idle" (respiro) o "thinking" (rimbalzo + alone). Default off. */
+  /** Animazione: "idle" (respiro) o "thinking" (rimbalzo). Default off. */
   animated?: SilvioAvatarAnim;
   className?: string;
   title?: string;
 }
 
-export function SilvioAvatar({
-  size = 40,
-  bg = "white",
-  animated = false,
-  className,
-  title = "Silvio AI",
-}: SilvioAvatarProps) {
-  const variant: "navy" | "orange" | "white" =
-    bg === "orange" ? "orange" : bg === "navy" || bg === "none" || bg === "gradient" ? "navy" : "white";
-
-  // La variante bianca su sfondo chiaro sparirebbe: bordo + ombra leggera la definiscono.
-  const frame = variant === "white" ? "ring-1 ring-slate-200 shadow-sm bg-white" : "";
-  const motionClass = animated === "idle" ? "animate-silvio-breathe" : animated === "thinking" ? "animate-silvio-bob" : "";
-
-  const img = (
-    <img
-      src={SRC[variant]}
-      alt={title}
-      title={title}
-      width={size}
-      height={size}
-      draggable={false}
-      loading="lazy"
-      decoding="async"
-      style={{ width: size, height: size }}
-      // rounded-full per ultimo → vince sempre (cn usa tailwind-merge): avatar circolare
-      className={cn("shrink-0 select-none object-cover", frame, motionClass, animated !== "thinking" && className, "rounded-full")}
-    />
+export function SilvioAvatar({ size = 40, animated = false, className, title = "Silvio AI" }: SilvioAvatarProps) {
+  return (
+    <picture className="contents">
+      {/* hidden: dentro una riga flex il source conterebbe come elemento e aggiungerebbe uno spazio */}
+      <source className="hidden" media="(max-width: 767px)" srcSet={SILVIO_TONDO} />
+      <img
+        src={SILVIO_VISO}
+        alt={title}
+        title={title}
+        width={size}
+        height={size}
+        draggable={false}
+        decoding="async"
+        style={{ width: size, height: size }}
+        className={cn(
+          "silvio-stacco shrink-0 select-none object-contain",
+          animated === "idle" && "animate-silvio-breathe",
+          animated === "thinking" && "animate-silvio-bob",
+          className,
+          "rounded-none max-md:rounded-full max-md:bg-orange-500 max-md:[filter:none]",
+        )}
+      />
+    </picture>
   );
-
-  // "thinking": alone arancione pulsante dietro al volto (Silvio sta elaborando).
-  if (animated === "thinking") {
-    return (
-      <span className={cn("relative inline-flex shrink-0", className)} style={{ width: size, height: size }}>
-        <span className="absolute -inset-1 rounded-full bg-orange-400/40 animate-silvio-ring" aria-hidden />
-        {img}
-      </span>
-    );
-  }
-
-  return img;
 }
 
 export default SilvioAvatar;

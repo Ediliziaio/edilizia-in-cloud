@@ -147,6 +147,28 @@ describe("dossier economico della commessa", () => {
     expect(html).not.toContain("Incassi dal cliente");
   });
 
+  it("a chi vede i costi ma non gli importi, ricavi e venduto delle fasi escono «—», non zero", async () => {
+    // Il contratto e il venduto delle fasi arrivano vuoti dal database.
+    const d = await caricaDossierEconomico(dbFinto({ ...tabelle,
+      v_ordine_marginalita: { ...(tabelle.v_ordine_marginalita as object), preventivo_contratto: 0, preventivo_totale: 0, margine: null, margine_perc: null },
+      order_work_phases: (tabelle.order_work_phases as object[]).map(f => ({ ...f, importo_venduto: null as null })) }, quadro), "o");
+    const celle = (html: string, riga: string) => [...html.match(new RegExp(`<tr[^>]*><td>(?:<b>)?${riga}[\\s\\S]*?</tr>`))![0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(c => c[1].replace(/<[^>]+>/g, "").trim());
+    const stampa = (importiRiservati: boolean) => htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: false, mostraIncassi: false, importiRiservati });
+    const ricavi = celle(stampa(true), "Ricavi"), fase = celle(stampa(true), "Demolizioni");
+    expect(ricavi.join(" ")).not.toMatch(/\d/);
+    expect(fase[2]).toBe("—");
+    // Il costo della fase resta.
+    expect(fase.join(" ")).toContain("4.000,00");
+    expect(celle(stampa(false), "Ricavi").join(" ")).toMatch(/0,00/);
+  });
+
+  it("nel Riepilogo commessa una variante senza importo ha «—», una da zero euro ha 0,00", () => {
+    const varianti = (impatto_economico: number | null) => testo(createOrdinePDFDocument({ order: { id: "o", order_code: "X", total_amount: 1000, vat_rate: 22 }, items: [],
+      showCosts: false, showMargins: false, varianti: [{ titolo: "Massetto", status: "approvato", impatto_economico, impatto_giorni: 2 }] })).replace(/\s+/g, " ");
+    expect(varianti(null)).toMatch(/Massetto\s+Approvata\s+—\s+\+2gg/);
+    expect(varianti(0)).toMatch(/Massetto\s+Approvata\s+\+?0,00 €\s+\+2gg/);
+  });
+
   it("il Riepilogo commessa usa il dossier: conto per voce, fasi, pagamenti e margine dei costi registrati", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
     const doc = createOrdinePDFDocument({ order: { id: "o", order_code: "DEMO-2026-N008", total_amount: 56648.71, vat_rate: 10 }, items: [], showCosts: true, showMargins: true, dossier: d });

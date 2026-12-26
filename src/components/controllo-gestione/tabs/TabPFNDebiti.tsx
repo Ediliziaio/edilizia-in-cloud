@@ -7,6 +7,7 @@
  *  C. Aging crediti / debiti (scadenze open per fascia)
  */
 
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -17,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import {
@@ -79,6 +81,10 @@ function PFNSection({ anno }: { anno: number }) {
   const saldoContabile = componenti.banche_positive - componenti.banche_negative;
 
   return (
+    <>
+    <Risposta tono={pfn > 0 ? "attenzione" : "bene"}
+      frase={pfn > 0 ? t("Tra banche e mutui devi {importo} in più dei soldi che hai.", { importo: formatCurrency(pfn) }) : t("Hai {importo} in più di quanto devi a banche e mutui.", { importo: formatCurrency(-pfn) })}
+      perche={indebitamento === 0 ? t("Non risultano mutui: se ne hai, aggiungili qui sotto.") : undefined} />
     <Card>
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
@@ -91,47 +97,16 @@ function PFNSection({ anno }: { anno: number }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        <StrisciaNumeri fuori="rounded-lg" className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="px-4 py-3">
-            <p className="text-xs text-muted-foreground">{t("PFN al {dataRif}", { dataRif: String(dataRif ?? "") })}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-xl font-semibold tabular-nums">
-              {formatCurrency(pfn)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {pfn > 0 ? t("Indebitamento netto") : t("Cassa netta")}
-            </p>
-          </div>
-          <div className="px-4 py-3">
-            <p className="text-xs text-muted-foreground">{t("Debiti finanziari")}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">
-              {formatCurrency(indebitamento)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {componenti.mutui_breve != null
-                ? <>{t("Mutui entro 12 mesi {mutui_breve}, oltre {valore}", { mutui_breve: formatCurrency(componenti.mutui_breve), valore: formatCurrency(componenti.mutui_oltre ?? componenti.mutui_mlt - componenti.mutui_breve) })}</>
-                : <>{t("Mutui {mutui_mlt}", { mutui_mlt: formatCurrency(componenti.mutui_mlt) })}</>}
-              {componenti.banche_negative > 0 && <>{t(", conti in rosso {banche_negative}", { banche_negative: formatCurrency(componenti.banche_negative) })}</>}
-            </p>
-          </div>
-          <div className="px-4 py-3">
-            <p className="text-xs text-muted-foreground">{t("Liquidità")}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">
-              {formatCurrency(liquidita)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("Conti in attivo {importo}", { importo: formatCurrency(componenti.banche_positive) })}
+        <StrisciaNumeri>
+          <Dato nome={t("PFN al {dataRif}", { dataRif: String(dataRif ?? "") })} valore={formatCurrency(pfn)} nota={<>{pfn > 0 ? t("Indebitamento netto") : t("Cassa netta")}</>} />
+          <Dato nome={t("Debiti finanziari")} valore={formatCurrency(indebitamento)} nota={<>{componenti.mutui_breve != null
+              ? <>{t("Mutui entro 12 mesi {mutui_breve}, oltre {valore}", { mutui_breve: formatCurrency(componenti.mutui_breve), valore: formatCurrency(componenti.mutui_oltre ?? componenti.mutui_mlt - componenti.mutui_breve) })}</>
+              : <>{t("Mutui {mutui_mlt}", { mutui_mlt: formatCurrency(componenti.mutui_mlt) })}</>}
+              {componenti.banche_negative > 0 && <>{t(", conti in rosso {banche_negative}", { banche_negative: formatCurrency(componenti.banche_negative) })}</>}</>} />
+          <Dato nome={t("Liquidità")} valore={formatCurrency(liquidita)} nota={<>{t("Conti in attivo {importo}", { importo: formatCurrency(componenti.banche_positive) })}
               {componenti.cassa !== 0 && ` ${t("+ cassa {cassa}", { cassa: formatCurrency(componenti.cassa) })}`}
-            </p>
-          </div>
-          <div className="px-4 py-3">
-            <p className="text-xs text-muted-foreground">{t("Copertura dei debiti")}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">
-              {indebitamento > 0 ? percIt((liquidita / indebitamento) * 100) : "—"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("Liquidità ÷ debiti finanziari.")}
-            </p>
-          </div>
+              {anno === annoCorrente && disponibileTotale != null && Math.abs(disponibileTotale - saldoContabile) >= 1 && ` · ${t("saldo contabile: subito disponibili {importo}", { importo: formatCurrency(disponibileTotale) })}`}</>} />
+          <Dato nome={t("Copertura dei debiti")} valore={indebitamento > 0 ? percIt((liquidita / indebitamento) * 100) : "—"} nota={<>{t("Liquidità ÷ debiti finanziari.")}</>} />
         </StrisciaNumeri>
 
         {/* I saldi dei singoli conti sono quelli di oggi: per un anno chiuso non si mostrano. */}
@@ -174,6 +149,7 @@ function PFNSection({ anno }: { anno: number }) {
         )}
       </CardContent>
     </Card>
+    </>
   );
 }
 
@@ -251,7 +227,7 @@ function LoansSection() {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle>{t("Mutui & Finanziamenti MLT")}</CardTitle>
+          <CardTitle>{t("Mutui e finanziamenti")}</CardTitle>
           <p className="text-xs text-muted-foreground">{t("Capitale ancora da restituire e rata di ogni finanziamento.")}</p>
         </div>
         <Button size="sm" onClick={handleNew} className="shrink-0">
@@ -511,6 +487,9 @@ const FASCE_COLORS: Record<keyof AgingFasce, string> = {
   senza_data: "bg-muted/40",
 };
 
+/** `null` = importo che chi guarda non può vedere; una fascia assente vale zero. */
+const euroOTrattino = (n: number | null | undefined) => n === null ? "—" : formatCurrency(n ?? 0);
+
 function AgingSection() {
   const t = useT();
   const [direction, setDirection] = useState<"out" | "in">("out");
@@ -526,7 +505,7 @@ function AgingSection() {
               {direction === "out"
                 ? t("Pagamenti aperti nello scadenzario, per ritardo.")
                 : t("Incassi aperti nello scadenzario, per ritardo.")}
-              {q.data && ` ${t("Totale aperto {totale} su {n_aperte} posizioni.", { totale: formatCurrency(q.data.totale), n_aperte: q.data.n_aperte })}`}
+              {q.data && ` ${t("Totale aperto {totale} su {n_aperte} posizioni.", { totale: euroOTrattino(q.data.totale), n_aperte: q.data.n_aperte })}`}
             </p>
           </div>
           <ToggleGroup
@@ -549,25 +528,15 @@ function AgingSection() {
         {q.data && (
           <>
             {/* Top fasce */}
-            <StrisciaNumeri fuori="rounded-lg" className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+            <StrisciaNumeri>
               {(Object.keys(FASCE_LABELS) as Array<keyof AgingFasce>).map((k) => (
-                <div
-                  key={k}
-                  className={cn(
-                    "px-3 py-2.5",
-                  )}
-                >
-                  <p className="text-xs text-muted-foreground">{t(FASCE_LABELS[k])}</p>
-                  <p className="mt-0.5 text-base font-semibold tabular-nums">
-                    {formatCurrency(q.data.fasce[k] ?? 0)}
-                  </p>
-                </div>
+                <Dato key={k} nome={t(FASCE_LABELS[k])} valore={euroOTrattino(q.data.fasce[k])} />
               ))}
             </StrisciaNumeri>
 
-            {q.data.totale_scaduto > 0 && (
+            {(q.data.totale_scaduto === null || q.data.totale_scaduto > 0) && (
               <p className="mt-3 text-sm text-muted-foreground">
-                {t("Scaduto:")} <strong className="tabular-nums text-foreground">{formatCurrency(q.data.totale_scaduto)}</strong> {t("su {n} posizioni.", { n: q.data.n_scadute })}
+                {t("Scaduto:")} <strong className="tabular-nums text-foreground">{euroOTrattino(q.data.totale_scaduto)}</strong> {t("su {n} posizioni.", { n: q.data.n_scadute })}
               </p>
             )}
 
@@ -603,7 +572,7 @@ function AgingSection() {
                           {r.due_date ? formatDate(r.due_date) : t("Da pianificare")}
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-medium">
-                          {formatCurrency(r.residuo)}
+                          {euroOTrattino(r.residuo)}
                         </td>
                         <td className="px-3 py-2 text-right">
                           <Badge variant="outline" className={cn("text-[10px]", FASCE_COLORS[r.fascia])}>

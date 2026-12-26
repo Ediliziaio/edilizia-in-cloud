@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { dayKey } from "@/lib/finance/forecastLedger";
-import { loadForecastDataset as caricaPrevisionale, type ForecastDataset, type ReadClient } from "@/lib/finance/caricaPrevisionale";
+import { letturaCompleta, loadForecastDataset as caricaPrevisionale, type ForecastDataset, type ReadClient } from "@/lib/finance/caricaPrevisionale";
 
 // Il caricamento vive in lib/finance/caricaPrevisionale.ts (08/11/2026), condiviso con le
 // edge function. Qui restano il client del browser e l'hook.
@@ -18,7 +18,7 @@ export async function loadForecastDataset(companyId: string, today: string, clie
       });
       if (!error && data?.companyId === companyId && data.today === today && data.opening &&
           Array.isArray(data.movements) && Array.isArray(data.collected) && Array.isArray(data.loans) &&
-          Array.isArray(data.issues) && !data.issues.length && Array.isArray(data.warnings)) return data;
+          Array.isArray(data.issues) && letturaCompleta(data) && Array.isArray(data.warnings)) return data;
     } catch {
       // Endpoint non disponibile o scaduto. Lettura completa con il client autenticato.
     }

@@ -25,6 +25,9 @@ export interface SopralluogoBacheca {
   scheduled_at: string | null;
   address: string | null;
   city: string | null;
+  address_number?: string | null;
+  zip?: string | null;
+  province?: string | null;
   contact_id: string | null;
   client_id: string | null;
   technician_id: string | null;
@@ -38,14 +41,23 @@ export interface SopralluogoBacheca {
   cliente_telefono?: string | null;
   tecnico_nome?: string | null;
   appuntamento_stato?: string | null;
+  /** Elementi rilevati e quanti ancora da completare; assente se non letti (visite non iniziate, lettura fallita). */
+  elementi?: { totale: number; daCompletare: number } | null;
 }
 
 const CHIUSI = new Set(["archived", "cancelled"]);
 
-/** In che punto della pratica sta il sopralluogo; null se archiviato o annullato. */
-export function fasePratica(s: Pick<SopralluogoBacheca, "status" | "scheduled_at" | "estimate_id" | "order_id">): FasePratica | null {
+const DA_FARE = new Set(["draft", "in_progress"]);
+
+/**
+ * In che punto della pratica sta il sopralluogo; null se archiviato o annullato.
+ * Il rilievo tecnico nasce spesso DALLA commessa: finché la visita non è fatta la commessa collegata non vuol dire
+ * «preventivo fatto», altrimenti sparisce da «Oggi» e finisce in fondo all'elenco (25/12/2026).
+ */
+export function fasePratica(s: Pick<SopralluogoBacheca, "status" | "scheduled_at" | "estimate_id" | "order_id"> & Pick<Partial<SopralluogoBacheca>, "tipo">): FasePratica | null {
   if (CHIUSI.has(s.status)) return null;
-  if (s.status === "converted" || s.estimate_id || s.order_id) return "preventivo";
+  const visitaTecnicaDaFare = s.tipo !== "commerciale" && DA_FARE.has(s.status);
+  if (s.status === "converted" || s.estimate_id || (s.order_id && !visitaTecnicaDaFare)) return "preventivo";
   if (s.status === "signed") return "firmato";
   if (s.status === "completed" || s.status === "reviewed") return "completato";
   if (s.status === "in_progress") return "in_corso";
@@ -111,6 +123,8 @@ export function cosaFareOra(righe: SopralluogoBacheca[], adesso: Date = new Date
       const g = giorniDa(s.scheduled_at, adesso);
       if (g === 0) out.oggi.push(s);
       else if (g < 0) out.inRitardo.push(s);
+    } else if (s.scheduled_at && fase === "in_corso" && giorniDa(s.scheduled_at, adesso) === 0) {
+      out.oggi.push(s); // già cominciato, ma è sempre l'agenda di oggi: lo stesso numero del gruppo «Oggi»
     }
     if (fase === "da_pianificare" && (adesso.getTime() - new Date(s.created_at).getTime()) / GIORNO > GIORNI_BOZZA_FERMA) out.bozzeFerme.push(s);
     if (fase === "completato" || fase === "firmato") out.senzaPreventivo.push(s);
@@ -174,15 +188,85 @@ export function contaPerFase(righe: SopralluogoBacheca[]): Record<FasePratica, n
   return c;
 }
 
-/** Ordine della bacheca: prima quelli di oggi e in ritardo, poi per data, poi i senza data. */
+export type GruppoAgenda = "oggi" | "prossimi" | "da_recuperare" | "senza_data" | "fatti";
+
+/** I gruppi dell'elenco, nell'ordine in cui servono: prima dove si deve andare. */
+export const GRUPPI_AGENDA: { gruppo: GruppoAgenda; etichetta: string }[] = [
+  { gruppo: "oggi", etichetta: "Oggi" },
+  { gruppo: "prossimi", etichetta: "Prossimi" },
+  { gruppo: "da_recuperare", etichetta: "Data passata, da chiudere" },
+  { gruppo: "senza_data", etichetta: "Senza data" },
+  { gruppo: "fatti", etichetta: "Visita fatta" },
+];
+
+export function gruppoAgenda(s: SopralluogoBacheca, adesso: Date = new Date()): GruppoAgenda {
+  const fase = fasePratica(s);
+  if (fase === null || fase === "completato" || fase === "firmato" || fase === "preventivo") return "fatti";
+  if (!s.scheduled_at) return "senza_data";
+  const g = giorniDa(s.scheduled_at, adesso);
+  return g === 0 ? "oggi" : g > 0 ? "prossimi" : "da_recuperare";
+}
+
+/** Ordine della bacheca: oggi, prossimi, date passate (dalla più recente), senza data, visite fatte (dalla più recente). */
 export function ordinaBacheca(righe: SopralluogoBacheca[], adesso: Date = new Date()): SopralluogoBacheca[] {
-  const peso = (s: SopralluogoBacheca): number => {
-    const fase = fasePratica(s);
-    if (fase === "preventivo") return 4e15;
-    if (!s.scheduled_at) return 3e15 - new Date(s.created_at).getTime();
-    return new Date(s.scheduled_at).getTime() - adesso.getTime() + (giorniDa(s.scheduled_at, adesso) < 0 ? -1e15 : 0);
+  const posto = new Map(GRUPPI_AGENDA.map((x, i) => [x.gruppo, i]));
+  const chiave = (s: SopralluogoBacheca): [number, number, number] => {
+    const g = gruppoAgenda(s, adesso);
+    const data = new Date(s.scheduled_at ?? s.created_at).getTime();
+    // Tra le visite fatte, prima quelle a cui manca ancora il preventivo.
+    return [posto.get(g) ?? 9, g === "fatti" && fasePratica(s) === "preventivo" ? 1 : 0, g === "oggi" || g === "prossimi" ? data : -data];
   };
-  return [...righe].sort((a, b) => peso(a) - peso(b));
+  return righe
+    .map((s) => ({ s, k: chiave(s) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2])
+    .map((x) => x.s);
+}
+
+type Traduci = (testo: string, valori?: Readonly<Record<string, string | number>>) => string;
+
+/** `quando`, nella lingua di chi guarda. */
+export function quandoIn(t: Traduci, locale: string, scheduled: string | null, adesso: Date = new Date(), fatto = false) {
+  const { tono } = quando(scheduled, adesso, fatto);
+  if (!scheduled) return { testo: t("Senza data"), tono };
+  const d = new Date(scheduled);
+  const g = giorniDa(scheduled, adesso);
+  if (tono === "ritardo") return { testo: g === -1 ? t("In ritardo di 1 giorno") : t("In ritardo di {n} giorni", { n: -g }), tono };
+  if (g === 0 || g === 1) return { testo: `${g === 0 ? t("Oggi") : t("Domani")} ${oraIt(d)}`, tono };
+  const giorno = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", ...(d.getFullYear() !== adesso.getFullYear() ? { year: "numeric" } : {}) }).format(d);
+  return { testo: `${giorno} ${oraIt(d)}`, tono };
+}
+
+/** Cosa manca per andare avanti, in una frase breve; null se non manca niente. */
+export function cosaManca(s: SopralluogoBacheca, t: Traduci): string | null {
+  const fase = fasePratica(s);
+  if (fase === null || fase === "preventivo") return null;
+  if (s.appuntamento_stato && /annull|cancel/i.test(s.appuntamento_stato)) return t("Appuntamento annullato: ripianifica");
+  if (fase === "completato") return t("Manca la firma del cliente");
+  if (fase === "firmato") return t("Manca il preventivo");
+  if (fase === "in_corso" && s.elementi) {
+    if (s.elementi.totale === 0) return t("Nessun elemento rilevato");
+    if (s.elementi.daCompletare > 0) return t("{n} elementi su {totale} da completare", { n: s.elementi.daCompletare, totale: s.elementi.totale });
+    return t("Elementi completi: da consegnare");
+  }
+  const manca = [
+    !s.scheduled_at && t("data"),
+    !s.technician_id && t("tecnico"),
+    !s.address?.trim() && t("indirizzo"),
+    !s.cliente_nome && t("cliente"),
+  ].filter(Boolean);
+  return manca.length ? t("Manca: {cosa}", { cosa: manca.join(", ") }) : null;
+}
+
+/** L'indirizzo intero, col numero civico: quello che serve per arrivarci. */
+export function luogo(s: Pick<SopralluogoBacheca, "address" | "address_number" | "city">): string {
+  return [[s.address, s.address_number].filter(Boolean).join(" "), s.city].filter(Boolean).join(", ");
+}
+
+/** Apre il navigatore del telefono con la strada già impostata. */
+export function linkNavigatore(s: Pick<SopralluogoBacheca, "address" | "address_number" | "city" | "zip" | "province">): string | null {
+  if (!s.address?.trim()) return null;
+  const dove = [[s.address, s.address_number].filter(Boolean).join(" "), [s.zip, s.city].filter(Boolean).join(" "), s.province].filter(Boolean).join(", ");
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dove)}`;
 }
 
 /** Fine dell'appuntamento: data e ora di inizio + durata, in HH:mm sullo stesso giorno (al massimo 23:59). */

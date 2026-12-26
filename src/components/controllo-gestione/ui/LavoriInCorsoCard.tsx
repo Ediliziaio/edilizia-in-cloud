@@ -7,6 +7,7 @@
  * conto economico. Un numero del genere senza il suo perimetro è peggio di
  * nessun numero.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,8 @@ import {
 } from "@/hooks/controlloGestione/useLavoriInCorso";
 import { useT, intlCampo, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
+
+const euro = (n: number | null) => n === null ? "—" : formatCurrency(n);
 
 export function serveLavoriInCorso(d: LavoriInCorso | null | undefined): boolean {
   if (!d) return false;
@@ -86,24 +89,24 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
         <p className="text-sm text-muted-foreground">{t("Lavoro già eseguito che non è ancora una fattura. Calcolato oggi sull'avanzamento delle fasi di {copertura}.", { copertura })}</p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {d.commesse_misurate > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {d.commesse_misurate > 0 && <FasciaNumeri>
           <Riquadro titolo={t("Eseguito")} valore={d.maturato} />
           <Riquadro titolo={t("Fatturato")} valore={d.fatturato} />
-          <Riquadro titolo={t("Lavoro in corso")} valore={d.lavori_in_corso} forte />
+          <Riquadro titolo={t("Lavoro in corso")} valore={d.lavori_in_corso} />
           <Riquadro
             titolo={t("Acconti dai clienti")}
             valore={d.anticipi}
             nota={t("fatturato più di quanto eseguito")}
           />
-        </div>}
+        </FasciaNumeri>}
 
         <p className="text-sm text-muted-foreground">{spiegaVariazione(d, anno, t)}</p>
 
         {d.commesse_senza_avanzamento > 0 && (
-          <div className="flex gap-2 rounded-xl border bg-muted/40 p-3 text-xs [&_svg]:text-amber-600">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="flex gap-2 rounded-xl border bg-muted/40 p-3 text-xs [&_svg]:text-orange-600">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
             <span>
-              {(d.commesse_senza_avanzamento === 1 ? t("Fuori dal conto restano {n} commessa per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: formatCurrency(d.valore_senza_avanzamento) }) : t("Fuori dal conto restano {n} commesse per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: formatCurrency(d.valore_senza_avanzamento) }))}
+              {(d.commesse_senza_avanzamento === 1 ? t("Fuori dal conto restano {n} commessa per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: euro(d.valore_senza_avanzamento) }) : t("Fuori dal conto restano {n} commesse per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: euro(d.valore_senza_avanzamento) }))}
             </span>
           </div>
         )}
@@ -176,15 +179,7 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
 }
 
 function Riquadro({
-  titolo, valore, forte, nota,
-}: { titolo: string; valore: number; forte?: boolean; nota?: string }) {
-  return (
-    <div className="rounded-xl border p-3">
-      <p className="text-xs text-muted-foreground">{titolo}</p>
-      <p className={forte ? "text-lg font-semibold tabular-nums" : "text-base tabular-nums"}>
-        {formatCurrency(valore)}
-      </p>
-      {nota && <p className="mt-0.5 text-[11px] text-muted-foreground">{nota}</p>}
-    </div>
-  );
+  titolo, valore, nota,
+}: { titolo: string; valore: number | null; nota?: string }) {
+  return <Dato nome={titolo} valore={euro(valore)} nota={nota} />;
 }

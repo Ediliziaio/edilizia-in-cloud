@@ -39,7 +39,7 @@ function Controlli({ r, telefono }: { r: RiepilogoGenerale; telefono: boolean })
     ["unita", "Vendite e rogiti", vendite.length ? [saldi.length + " rogitate", aperte.length + " da rogitare", "Residui dopo rogito " + euro(residuo)].join(" · ") : "Nessuna unità attiva"],
     ["documenti", "Fascicolo", doc.richiesti ? [doc.mancanti + " mancanti", doc.scaduti + " scaduti", doc.senzaData + " senza data", doc.inScadenza + " in scadenza"].join(" · ") : "Requisiti documentali da verificare"],
     ["piano&vista-piano=cassa", "Cassa operativa a 13 settimane", incerto ? "Scadenze da verificare" : "Uscite " + euro(uscite / 100) + " · Fabbisogno con saldo zero " + euro(p.scoperto / 100)],
-    ["cantiere&vista-cantiere=controllo", "Cantiere e pagamenti", "Verifica ordini, DDT e fatture · " + c.pagateSenzaMovimento + " pagate senza movimento · " + c.abbinamentiPresunti + " abbinamenti presunti"],
+    ["cantiere&vista-cantiere=controllo", "Cantiere e pagamenti", "Verifica ordini, bolle e fatture · " + c.pagateSenzaMovimento + " pagate senza movimento · " + c.abbinamentiPresunti + " abbinamenti presunti"],
     ["investitori", "Banca e soci", i.fonti.length ? "Capitale ancora investito " + euro(i.conti.totali.dentro) + " · Impegni da versare " + euro(i.conti.totali.daVersare) : "Nessuna fonte registrata"],
     ["piano&vista-piano=voci", "Risultato stimato", i.conti.haPiano && i.fonti.length ? (i.pianoInBozza ? "Bozza · " : "") + "Utile stimato " + euro(i.conti.utile.stima) : "Verifica piano, calendario e fonti"],
   ];

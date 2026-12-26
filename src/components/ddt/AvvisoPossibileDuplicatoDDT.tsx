@@ -13,7 +13,7 @@ export function AvvisoPossibileDuplicatoDDT({ duplicato, compatto = false }: { d
     <Link
       to={percorso} target="_blank" rel="noopener" title={t("Confronta bolla")}
       onClick={(e) => e.stopPropagation()}
-      className="shrink-0 rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-600 hover:underline dark:bg-orange-950/50 dark:text-orange-300"
+      className="shrink-0 rounded segno-avviso bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-600 hover:underline dark:bg-orange-950/50 dark:text-orange-300"
     >
       {t("Possibile duplicato")}<span className="sr-only"> — {t("Confronta bolla")}</span>
     </Link>

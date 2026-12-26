@@ -292,7 +292,7 @@ export function ImportPrezziarioDialog({
               </span>
             )}
             {nDuplicate > 0 && (
-              <span className="text-amber-600">{tr("{duplicate} già presenti", { duplicate: String(nDuplicate ?? "") })}</span>
+              <span className="text-orange-600">{tr("{duplicate} già presenti", { duplicate: String(nDuplicate ?? "") })}</span>
             )}
             {summary.withWarnings > 0 && (
               <span className="text-muted-foreground">{tr("{withWarnings} con avvisi", { withWarnings: String(summary.withWarnings ?? "") })}</span>
@@ -330,7 +330,7 @@ export function ImportPrezziarioDialog({
                     return (
                       <TableRow
                         key={r.rowIndex}
-                        className={r.errors.length > 0 ? "bg-rose-50/40" : dup ? "bg-amber-50/40" : ""}
+                        className={r.errors.length > 0 ? "bg-rose-50/40" : dup ? "bg-orange-50/40" : ""}
                       >
                         <TableCell>
                           <Checkbox
@@ -350,7 +350,7 @@ export function ImportPrezziarioDialog({
                                 </div>
                               ))}
                               {r.warnings.map((w, i) => (
-                                <div key={`w${i}`} className="text-[11px] text-amber-600">{w}</div>
+                                <div key={`w${i}`} className="text-[11px] text-orange-600">{w}</div>
                               ))}
                             </div>
                           )}
@@ -369,7 +369,7 @@ export function ImportPrezziarioDialog({
                           {r.errors.length > 0 ? (
                             <Badge variant="destructive" className="text-[11px]">{tr("Errore")}</Badge>
                           ) : dup ? (
-                            <Badge className="text-[11px] bg-amber-100 text-amber-800 border border-amber-200">{tr("Già presente")}</Badge>
+                            <Badge className="text-[11px] bg-orange-100 text-orange-800 border border-orange-200">{tr("Già presente")}</Badge>
                           ) : (
                             <Badge className="text-[11px] bg-emerald-100 text-emerald-800 border border-emerald-200">OK</Badge>
                           )}

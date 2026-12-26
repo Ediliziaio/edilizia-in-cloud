@@ -154,6 +154,7 @@ const nomi: Record<string, string> = {
   "meta-process-leads": "Contatti Meta",
   "company-backup": "Backup aziende",
   "create-checkout-session": "Pagamento abbonamento",
+  "admin-codici-promo": "Codici promo",
   "sync-stripe-mrr": "Dati Stripe",
   "delete-company-user": "Eliminazione utente",
   "manage-totp": "Verifica in due passaggi",

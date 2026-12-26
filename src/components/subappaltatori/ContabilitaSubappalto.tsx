@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { pagatoSal, residuoSal } from "@/lib/subappaltatori/importiSal";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, useRef, type ReactNode } from "react";
@@ -182,14 +183,14 @@ export function SALContabilita({
     );
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-4">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Numero titolo={t("Lordo SAL")} valore={somma(validi,"importo_lordo")} />
-          <Numero titolo={t("Ritenute")} valore={somma(validi,"ritenuta_importo")} />
-          <Numero titolo={t("Pagato")} valore={validi.reduce((sum,s)=>sum+pagatoSal(s),0)} />
-          <Numero titolo={t("Da pagare")} valore={validi.reduce((sum,s)=>sum+residuoSal(s),0)} evidenza />
-        </dl>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-xs text-muted-foreground">
+      <FasciaNumeri>
+      <Dato nome={t("Lordo SAL")} valore={euroSub(somma(validi,"importo_lordo"))} />
+      <Dato nome={t("Ritenute")} valore={euroSub(somma(validi,"ritenuta_importo"))} />
+      <Dato nome={t("Pagato")} valore={euroSub(validi.reduce((sum,s)=>sum+pagatoSal(s),0))} />
+      <Dato nome={t("Da pagare")} valore={euroSub(validi.reduce((sum,s)=>sum+residuoSal(s),0))} tono="fare" />
+      </FasciaNumeri>
+      <div className="rounded-xl border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <span>{t("Totali del contratto")}</span>
           {Object.entries(statiSAL).map(([v,label])=>{
             const n=sal.filter(x=>x.stato===v).length;

@@ -92,7 +92,7 @@ function CronoprogrammaIndicativo({ previsione }: { previsione: Previsione }) {
         return <li key={f.fase} className="grid items-center gap-1 text-xs sm:grid-cols-[minmax(11rem,2fr)_3fr_5rem]">
           <span>{f.fase}{squadra && <span className="block text-muted-foreground">{t(squadra)}</span>}</span>
           <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-muted" style={{ paddingInlineStart: `${da / totale * 100}%` }}>
-            {f.attesa > 0 && <div className="h-full shrink-0 bg-amber-500" style={{ width: `${f.attesa / (totale - da) * 100}%` }} />}
+            {f.attesa > 0 && <div className="h-full shrink-0 bg-orange-500" style={{ width: `${f.attesa / (totale - da) * 100}%` }} />}
             <div className="h-full shrink-0 bg-primary" style={{ width: `${f.giorni / (totale - da) * 100}%` }} />
           </div>
           <span className="text-muted-foreground">{giorni(f.giorni)}{f.attesa > 0 && <span className="block">{t("{giorni} di attesa", { giorni: f.attesa })}</span>}</span>
@@ -138,7 +138,7 @@ export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[
           <dd className="text-xs text-muted-foreground">{t("quote tipiche per lavorazione")}</dd>
         </div>
       </dl>
-      {(p.indicativi > 0 || fuori > 0) && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+      {(p.indicativi > 0 || fuori > 0) && <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-950">
         {p.indicativi > 0 && <>{t(p.indicativi === 1 ? "{n} voce ha un prezzo indicativo: l’intervallo è largo (±{pct}% sui lavori). Mettile nel listino per stringerlo." : "{n} voci hanno un prezzo indicativo: l’intervallo è largo (±{pct}% sui lavori). Mettile nel listino per stringerlo.", { n: p.indicativi, pct: p.intervallo.incertezzaPct })} </>}
         {fuori > 0 && <>{t(fuori === 1 ? "{n} voce è fuori dal conto perché senza prezzo o senza quantità." : "{n} voci sono fuori dal conto perché senza prezzo o senza quantità.", { n: fuori })}</>}
       </p>}

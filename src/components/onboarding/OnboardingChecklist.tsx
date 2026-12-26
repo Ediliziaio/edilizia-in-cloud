@@ -1,283 +1,177 @@
 /**
- * OnboardingChecklist — v8.6.86
+ * «Primi passi»: la guida del titolare alla prima volta (rifatta il 25/12/2026). Cinque passi riconosciuti dai dati, uno
+ * solo proposto alla volta. Da computer una riga con i cinque passi; da telefono e tablet una riga che si apre.
  *
- * Quick Start activation card mostrata nel cruscotto finché tutti gli step
- * non sono completati. Combina:
- *   - Auto-detection step completati (useOnboardingAutoComplete)
- *   - CTA "Vai →" per ogni step pendente
- *   - Progress bar visiva con %
- *   - Si nasconde automaticamente quando 100% completato
+ * Sta in Attività, la prima pagina dopo l'accesso, e nel Cruscotto. Prima stava solo nel Cruscotto, e chi entrava per la
+ * prima volta non la incontrava mai. Si mostra nei primi due mesi; si chiude, e si riapre da Impostazioni.
  */
-import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Check, ChevronDown, ListChecks, X } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Button } from "@/components/ui/button";
-import { CheckCircle2, Circle, ListChecks, ArrowRight, Sparkles, X } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useOnboardingAutoComplete } from "@/hooks/useOnboardingAutoComplete";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { aziendaNuova, leggiScelta, PASSI, ricordaScelta, statoGuida, type PassoModello, type SceltaGuida } from "@/lib/onboarding/primiPassi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
-interface OnboardingStep {
-  id: string;
-  title: string;
-  description: string | null;
-  sort_order: number;
-  is_required: boolean;
-  auto_check_key: string | null;
-  action_url: string | null;
-  action_label: string | null;
-}
-
-interface Completion {
-  step_id: string;
-}
+const CHIAVI = PASSI.map((p) => p.controllo);
+const NESSUNO: PassoModello[] = [];
+const FUOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
 export function OnboardingChecklist() {
-  const t = useT();
-  const { user, effectiveCompany } = useAuth();
-  const queryClient = useQueryClient();
+  const { effectiveCompany } = useAuth();
+  const { isAdmin, isLoading } = usePermissions();
+  const [parametri, setParametri] = useSearchParams();
   const companyId = effectiveCompany?.id;
-  const { isModuleEnabled, isLoading: limitsLoading } = useSubscriptionLimits({ includeUsageCounts: false });
-  const { getFeatureAccessLevel, isLoading: flagsLoading } = useFeatureFlags();
-  const gatingLoading = limitsLoading || flagsLoading;
+  const chiesta = parametri.get("guida") === "1";
+  const [scelta, setScelta] = useState<{ di?: string; vale: SceltaGuida }>(() => ({ di: companyId, vale: companyId ? leggiScelta(companyId) : null }));
+  if (companyId && chiesta && (scelta.di !== companyId || scelta.vale !== "aperta")) setScelta({ di: companyId, vale: "aperta" });
+  else if (companyId && scelta.di !== companyId) setScelta({ di: companyId, vale: leggiScelta(companyId) });
 
-  // Dismiss persistito per-azienda (localStorage): se l'utente chiude la card
-  // resta nascosta su questo browser. Riappare se cambia azienda/onboarding.
-  const dismissKey = companyId ? `eic-onboarding-dismissed-${companyId}` : null;
-  const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
-    setDismissed(dismissKey ? localStorage.getItem(dismissKey) === "1" : false);
-  }, [dismissKey]);
-  const handleDismiss = () => {
-    if (dismissKey) {
-      try { localStorage.setItem(dismissKey, "1"); } catch { /* storage non disponibile */ }
-    }
-    setDismissed(true);
-  };
+    if (!chiesta || !companyId) return;
+    ricordaScelta(companyId, "aperta");
+    setParametri((p) => { const n = new URLSearchParams(p); n.delete("guida"); return n; }, { replace: true });
+  }, [chiesta, companyId, setParametri]);
 
-  // Get company onboarding assignment
-  const { data: onboarding } = useQuery({
-    queryKey: ["company-onboarding", companyId],
-    enabled: !!companyId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .from("company_onboarding" as any)
-        .select("*")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .eq("company_id", companyId as any)
-        .maybeSingle();
-      if (error) throw error;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return data as any;
-    },
-  });
+  if (!companyId || isLoading || !isAdmin) return null;
+  const riaperta = scelta.vale === "aperta";
+  if (scelta.vale === "chiusa" || (!riaperta && !aziendaNuova(effectiveCompany?.created_at))) return null;
+  return <Guida key={companyId} companyId={companyId} riaperta={riaperta} onChiudi={() => { ricordaScelta(companyId, "chiusa"); setScelta({ di: companyId, vale: "chiusa" }); }} />;
+}
 
-  const templateId = onboarding?.template_id;
+function Guida({ companyId, riaperta, onChiudi }: { companyId: string; riaperta: boolean; onChiudi: () => void }) {
+  const t = useT();
+  const stretto = useIsMobile(1024);
+  const [aperta, setAperta] = useState(riaperta);
+  const { isModuleEnabled, isLoading: leggeLimiti } = useSubscriptionLimits({ includeUsageCounts: false });
+  const { getFeatureAccessLevel, isLoading: leggeFunzioni } = useFeatureFlags();
 
-  // Get steps
-  const { data: steps = [] } = useQuery({
-    queryKey: ["onboarding-steps", templateId],
-    enabled: !!templateId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .from("onboarding_steps" as any)
-        .select("*")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .eq("template_id", templateId as any)
-        .order("sort_order", { ascending: true });
-      if (error) throw error;
-      return (data || []) as unknown as OnboardingStep[];
-    },
-  });
-
-  // Get completions
-  const { data: completions = [] } = useQuery({
+  const { data: avvio, isLoading: leggeAvvio } = useQuery({
     queryKey: ["onboarding-completions", companyId],
-    enabled: !!companyId,
+    retry: false,
     queryFn: async () => {
-      const { data, error } = await supabase
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .from("company_onboarding_completions" as any)
-        .select("step_id")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .eq("company_id", companyId as any);
-      if (error) throw error;
-      return (data || []) as unknown as Completion[];
+      const { data: assegnato } = await supabase.from("company_onboarding").select("template_id").eq("company_id", companyId).maybeSingle();
+      const [passi, segnati] = await Promise.all([
+        assegnato?.template_id
+          ? supabase.from("onboarding_steps").select("id, title, auto_check_key, action_url").eq("template_id", assegnato.template_id).order("sort_order")
+          : null,
+        supabase.from("company_onboarding_completions").select("step_id").eq("company_id", companyId),
+      ]);
+      return { passi: (passi?.data ?? []) as PassoModello[], segnati: (segnati.data ?? []).map((s) => s.step_id) };
     },
   });
+  const modello = avvio?.passi ?? NESSUNO;
+  const segnati = new Set(avvio?.segnati ?? []);
+  const { controlli, inLettura } = useOnboardingAutoComplete(modello, segnati, { attivo: !leggeAvvio, chiavi: CHIAVI });
 
-  // Gli step del template puntano a route del gestionale: per i piani che
-  // non le hanno (es. piano Marketing: niente commesse/preventivi/fatturazione)
-  // lo step va NASCOSTO, non proposto come prossima azione.
-  const stepVisible = (step: OnboardingStep): boolean => {
-    const url = step.action_url ?? "";
-    if (!url) return true;
-    if (gatingLoading) return true; // fail-open finché piano/flag non risolti
-    const featureOff = (key: string) => getFeatureAccessLevel(key) === "disabled";
+  // Un passo che il piano non ha non si propone: porterebbe a una pagina chiusa.
+  const spenta = (k: string) => getFeatureAccessLevel(k) === "disabled";
+  const raggiungibile = (url: string) => {
     if (url.includes("/ordini")) return isModuleEnabled("orders");
     if (url.includes("/magazzino")) return isModuleEnabled("warehouse");
     if (url.includes("/clienti")) return isModuleEnabled("customers");
-    if (url.includes("preventiv")) return !featureOff("preventivi_crm");
-    if (url.includes("fatturazione") || url.includes("/documenti")) {
-      return !(featureOff("fatturazione") && featureOff("documenti"));
-    }
-    if (url.includes("/personale") || url.includes("/formazione")) return !featureOff("hr_personale");
+    if (url.includes("preventiv")) return !spenta("preventivi_crm");
+    if (url.includes("fatturazione") || url.includes("/documenti")) return !(spenta("fatturazione") && spenta("documenti"));
+    if (url.includes("/personale") || url.includes("/formazione")) return !spenta("hr_personale");
     return true;
   };
-  const visibleSteps = steps.filter(stepVisible);
 
-  const completedIds = new Set(completions.map((c) => c.step_id));
-  const pct = visibleSteps.length > 0
-    ? Math.round((visibleSteps.filter((s) => completedIds.has(s.id)).length / visibleSteps.length) * 100)
-    : 0;
+  // Il posto è tenuto finché si legge: quando la guida arriva, le attività sotto non si muovono.
+  if (leggeAvvio || inLettura || leggeLimiti || leggeFunzioni)
+    return <div aria-hidden="true" className="h-14 space-y-3 rounded-2xl border bg-card px-5 py-4 shadow-sm lg:h-[121px]"><Skeleton className="h-6 w-48" /><Skeleton className="hidden h-9 w-full lg:block" /></div>;
 
-  // Auto-completion engine (scrive su DB le milestone raggiunte)
-  useOnboardingAutoComplete(steps, completedIds);
+  const { passi, fatti, prossimo, altri } = statoGuida(modello, segnati, controlli, raggiungibile);
+  if (passi.length === 0 || (!prossimo && !riaperta)) return null;
 
-  // Toggle manuale (per gli step senza auto_check_key)
-  const toggleStep = useMutation({
-    mutationFn: async (stepId: string) => {
-      // v8.6.94 — guardia auth: senza user.id non scriviamo
-      if (!user?.id || !companyId) throw new Error("Sessione non disponibile");
-      if (completedIds.has(stepId)) {
-        const { error } = await supabase
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .from("company_onboarding_completions" as any)
-          .delete()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .eq("company_id", companyId as any)
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .eq("step_id", stepId as any);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .from("company_onboarding_completions" as any)
-           
-          .insert({
-            company_id: companyId,
-            step_id: stepId,
-            completed_by: user.id,
-          } as any);
-        if (error) throw error;
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["onboarding-completions", companyId] });
-    },
-  });
+  const conto = t("{fatti} di {totale} fatti", { fatti, totale: passi.length });
+  const adesso = prossimo ? t(prossimo.titolo) : t("Hai fatto tutto: l'azienda è pronta");
+  const chiudi = () => {
+    onChiudi();
+    toast(t("Guida chiusa"), { description: t("La ritrovi in Impostazioni, alla voce «Primi passi».") });
+  };
+  const bottoneChiudi = (
+    <button type="button" onClick={chiudi} aria-label={t("Chiudi la guida")} title={t("Chiudi la guida")} className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", FUOCO)}>
+      <X aria-hidden="true" className="h-4 w-4" />
+    </button>
+  );
+  const quandoVuoi = altri.length > 0 && (
+    <p className={cn("min-w-0 text-xs text-muted-foreground", !stretto && "truncate")}>{t("Quando vuoi:")} {altri.map((a, i) => <span key={a.id}>{i > 0 && ", "}<Link to={a.to} className="underline underline-offset-2 hover:text-foreground">{t(a.titolo)}</Link></span>)}</p>
+  );
+  const segno = (fatto: boolean, n: number, tocca: boolean) => (
+    <span aria-hidden="true" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums",
+      fatto ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+        : tocca ? "bg-orange-50 text-orange-700 ring-1 ring-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/50"
+          : "bg-muted text-muted-foreground")}>
+      {fatto ? <Check className="h-4 w-4" /> : n}
+    </span>
+  );
 
-  if (!onboarding || visibleSteps.length === 0) return null;
-  if (dismissed) return null;
-
-  // Quando tutti gli step sono completati, mostriamo banner di successo
-  // per 1 sessione poi la card si nasconde definitivamente
-  // (status='completed' viene scritto da super-admin o mutation manuale).
-  if (pct === 100 && onboarding.status === "completed") return null;
-
-  const nextStep = visibleSteps.find(s => !completedIds.has(s.id));
-  const isAllDone = pct === 100;
+  if (stretto) return (
+    <section aria-label={t("Primi passi")} className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <button type="button" aria-expanded={aperta} onClick={() => setAperta((v) => !v)} className={cn("flex h-14 w-full items-center gap-3 px-4 text-left", FUOCO)}>
+        {segno(!prossimo, prossimo ? passi.indexOf(prossimo) + 1 : 0, true)}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold text-[color:var(--testo-titolo)]">{prossimo ? t("Adesso: {passo}", { passo: adesso }) : adesso}</span>
+          <span className="block text-xs text-muted-foreground">{t("Primi passi")} · {conto}</span>
+        </span>
+        <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground", aperta && "rotate-180")} />
+      </button>
+      <div hidden={!aperta} className="border-t">
+        <ol className="divide-y">
+          {passi.map((p, i) => {
+            const righe = <>
+              {segno(p.fatto, i + 1, p === prossimo)}
+              <span className="min-w-0 flex-1"><span className={cn("block text-sm font-semibold leading-snug", p.fatto && "font-medium text-muted-foreground")}>{t(p.titolo)}{p.fatto && <span className="sr-only"> · {t("Fatto")}</span>}</span>
+                {!p.fatto && <span className="block text-xs leading-snug text-muted-foreground">{t(p.perche)}</span>}</span>
+            </>;
+            return <li key={p.chiave}>{p.fatto
+              ? <div className="flex min-h-11 items-center gap-3 px-4 py-1.5">{righe}</div>
+              : <Link to={p.to} className={cn("flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted", FUOCO)}>{righe}<ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" /></Link>}</li>;
+          })}
+        </ol>
+        <div className="flex min-h-11 items-center gap-3 border-t py-1 pl-4 pr-2">
+          <span className="min-w-0 flex-1">{quandoVuoi}</span>
+          <Button type="button" variant="ghost" size="sm" className="h-11 shrink-0 text-xs" onClick={chiudi}>{t("Chiudi la guida")}</Button>
+        </div>
+      </div>
+    </section>
+  );
 
   return (
-    <Card className="border-amber-200 bg-gradient-to-br from-amber-50 via-orange-50/40 to-white dark:from-amber-950/20 dark:via-orange-950/10 dark:to-background overflow-hidden">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <CardTitle className="text-base flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-eic-amber to-orange-500 flex items-center justify-center shrink-0">
-              {isAllDone ? <Sparkles className="h-4 w-4 text-white" /> : <ListChecks className="h-4 w-4 text-white" />}
-            </div>
-            <span>{isAllDone ? t("Sei pronto!") : t("Inizia in 5 minuti")}</span>
-          </CardTitle>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Badge
-              variant={isAllDone ? "default" : "secondary"}
-              className={isAllDone ? "bg-emerald-600 hover:bg-emerald-700" : ""}
-            >{t("{pct}% completato", { pct: String(pct ?? "") })}</Badge>
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label={t("Chiudi")}
-              title={t("Nascondi questa scheda")}
-              className="rounded-md p-1 text-muted-foreground/70 hover:text-foreground hover:bg-muted transition-colors"
-              data-allow-in-preview="true"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        {!isAllDone && nextStep && (
-          <p className="text-xs text-muted-foreground mt-1">
-            {t("Prossimo:")} <strong className="text-foreground">{nextStep.title}</strong>
-          </p>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Progress value={pct} className="h-2" />
-        <div className="space-y-1.5">
-          {visibleSteps.map((step) => {
-            const done = completedIds.has(step.id);
-            return (
-              <div
-                key={step.id}
-                className={`group flex items-start gap-3 rounded-lg p-2 transition-colors ${
-                  done ? "opacity-70" : "hover:bg-muted/60"
-                }`}
-              >
-                <button
-                  className="shrink-0 mt-0.5 disabled:opacity-50"
-                  onClick={() => toggleStep.mutate(step.id)}
-                  disabled={toggleStep.isPending}
-                  aria-label={done ? t("Segna come da fare") : t("Segna come completato")}
-                  type="button"
-                  data-allow-in-preview="true"
-                >
-                  {done ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-muted-foreground" />
-                  )}
-                </button>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${done ? "line-through text-muted-foreground" : ""}`}>
-                    {step.title}
-                  </p>
-                  {step.description && !done && (
-                    <p className="text-xs text-muted-foreground mt-0.5">{step.description}</p>
-                  )}
-                </div>
-                {!done && step.action_url && (
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="shrink-0 h-7 text-xs border-amber-300 hover:bg-amber-100 hover:text-amber-900"
-                  >
-                    <Link to={step.action_url} data-allow-in-preview="true">
-                      {step.action_label ?? t("Vai")}
-                      <ArrowRight className="ml-1 h-3 w-3" />
-                    </Link>
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {isAllDone && (
-          <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-center">
-            <p className="text-sm font-medium text-emerald-900 dark:text-emerald-100">
-              {t("🎉 Hai completato il setup. Adesso sei operativo al 100%.")}
-            </p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <section aria-label={t("Primi passi")} className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <div className="flex h-[52px] items-center gap-3 pl-5 pr-3">
+        <ListChecks aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-orange-600 dark:text-orange-300" />
+        <h2 className="shrink-0 text-[15px] font-bold text-[color:var(--testo-titolo)]">{t("Primi passi")}</h2>
+        <span className="shrink-0 text-xs text-muted-foreground">{conto}</span>
+        <span className="min-w-0 flex-1">{quandoVuoi}</span>
+        {prossimo
+          ? <Button asChild size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0")}><Link to={prossimo.to}>{t(prossimo.azione)}</Link></Button>
+          : <span className="shrink-0 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{adesso}</span>}
+        {bottoneChiudi}
+      </div>
+      <ol className="grid divide-x border-t" style={{ gridTemplateColumns: `repeat(${passi.length}, minmax(0, 1fr))` }}>
+        {passi.map((p, i) => {
+          const dentro = <>
+            {segno(p.fatto, i + 1, p === prossimo)}
+            <span className="min-w-0"><span className={cn("block truncate text-[13px] font-semibold", p.fatto && "font-medium text-muted-foreground")}>{t(p.titolo)}</span>
+              <span className="line-clamp-2 text-xs leading-tight text-muted-foreground">{p.fatto ? t("Fatto") : t(p.perche)}</span></span>
+          </>;
+          return <li key={p.chiave} className="min-w-0">{p.fatto
+            ? <div className="flex h-[66px] items-center gap-2.5 px-4">{dentro}</div>
+            : <Link to={p.to} className={cn("flex h-[66px] items-center gap-2.5 px-4 hover:bg-muted", FUOCO)}>{dentro}</Link>}</li>;
+        })}
+      </ol>
+    </section>
   );
 }

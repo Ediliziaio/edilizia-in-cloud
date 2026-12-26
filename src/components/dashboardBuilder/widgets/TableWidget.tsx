@@ -64,7 +64,7 @@ export function TableWidget({ widget, resolved }: Props) {
       nomeFileCsv(title),
       costruisciCsvItaliano(
         [labelCol.label, valueCol.label],
-        rows.map((r) => [r.label, Number(r.value)]),
+        rows.map((r) => [r.label, r.value == null ? null : Number(r.value)]),
       ),
     );
 

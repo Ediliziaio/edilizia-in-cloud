@@ -58,7 +58,8 @@ export function useTableLayout(scope: string) {
   return {
     style,
     handle,
-    pinned: !!prefs.pin,
-    toggle: () => change("pin", prefs.pin ? 0 : 1),
+    // Il titolo resta fermo di partenza: la tabella scorre di lato e senza non si sa più di che riga si parla.
+    pinned: prefs.pin !== 0,
+    toggle: () => change("pin", prefs.pin === 0 ? 1 : 0),
   };
 }

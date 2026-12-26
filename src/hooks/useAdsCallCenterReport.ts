@@ -1,3 +1,4 @@
+import { appuntamentoDiVendita } from "@/lib/reporting/definizioniReport";
 import { giornoLocale, leggiReport, perContatti, type FinestraAds } from "@/lib/reporting/reportRows";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -97,12 +98,12 @@ async function fetchContacts(companyId: string, fromDate: string, toDate?: strin
   }
 }
 
-function fetchAppointments(companyId: string, ids: string[], fromDate: string, toDate?: string) {
-  return perContatti(ids, lotto => leggiReport<AdsCallCenterAppointmentRow>((da, a) => {
-    let q = table("appointments").select("id, contact_id, status, is_completed").eq("company_id", companyId).in("contact_id", lotto);
+async function fetchAppointments(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  return (await perContatti(ids, lotto => leggiReport<AdsCallCenterAppointmentRow>((da, a) => {
+    let q = table("appointments").select("id, contact_id, status, is_completed, appointment_type, order_id, is_blocked_slot, calendar_id").eq("company_id", companyId).in("contact_id", lotto);
     if (toDate) q = q.gte("appointment_date", giornoLocale(fromDate)).lte("appointment_date", giornoLocale(toDate));
     return q.order("id").range(da, a);
-  }));
+  }))).filter(appuntamentoDiVendita);
 }
 
 

@@ -152,9 +152,9 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
         </AlertDescription></Alert>
       )}
       {vannoGliInclusi && !emailWallet?.welcomeAI && (
-        <Alert className="border-amber-300 bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-950/20">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-amber-900 dark:text-amber-200">
+        <Alert className="border-orange-300 bg-orange-50/50 dark:border-orange-900/50 dark:bg-orange-950/20">
+          <AlertTriangle className="h-4 w-4 text-orange-600" />
+          <AlertDescription className="text-orange-900 dark:text-orange-200">
             {t("Le ricariche sono finite. L'AI continua con i {inclusi} inclusi nel piano; email e WhatsApp a consumo restano fermi finché non ricarichi.", { inclusi: formatEur(inclusi) })}
           </AlertDescription>
         </Alert>
@@ -169,9 +169,9 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
       )}
 
       {!hasBlocked && lowWallets.length > 0 && (
-        <Alert className="border-amber-300 bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-950/20">
-          <TrendingDown className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-amber-900 dark:text-amber-200">
+        <Alert className="border-orange-300 bg-orange-50/50 dark:border-orange-900/50 dark:bg-orange-950/20">
+          <TrendingDown className="h-4 w-4 text-orange-600" />
+          <AlertDescription className="text-orange-900 dark:text-orange-200">
             <strong>{t("Saldo in esaurimento")}</strong>{" "}
             {t("su {servizi}. Ricarica prima che i servizi vengano sospesi.", { servizi: lowWallets.map((w) => t(w.label)).join(", ") })}
           </AlertDescription>

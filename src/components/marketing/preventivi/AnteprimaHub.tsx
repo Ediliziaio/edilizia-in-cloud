@@ -20,6 +20,12 @@ import { MenuStatoCommerciale } from "@/components/moduli/MenuStatoCommerciale";
 import { useFasiCommerciali, useSalvaFaseCommerciale } from "./FaseCommerciale";
 import type { ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
 import { Button } from "@/components/ui/button";
+import { AzioniPreventivoClassico } from "./AzioniPreventivoClassico";
+import { OffertaPreventivoClassico } from "./OffertaPreventivoClassico";
+import { PreventivoDaAggiornare } from "./PreventivoDaAggiornare";
+import { PlanimetrieAssociate } from "@/components/planimetrie/PlanimetrieAssociate";
+import { BloccaPrezzoCard } from "@/components/orders/BloccaPrezzoCard";
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { CronologiaInvii } from "./CronologiaInvii";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
 import { AppuntiPreventivo } from "./AppuntiPreventivo";
@@ -181,7 +187,7 @@ function Numero({ label, valore, nota, tono, soloLargo }: { label: string; valor
     <div className={cn("min-w-0 bg-background px-4 py-3 max-sm:flex-[1_1_30%] max-sm:px-3 max-sm:py-2", (soloLargo || valore === "—") && "max-sm:hidden")}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums max-sm:text-base">{valore}</dd>
-      {nota && <dd className={cn("text-xs", tono === "attenzione" ? "text-amber-700" : "text-muted-foreground")}>{nota}</dd>}
+      {nota && <dd className={cn("text-xs", tono === "attenzione" ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{nota}</dd>}
     </div>
   );
 }
@@ -316,6 +322,7 @@ export function AnteprimaHub({
   sposta,
   targaTipo,
   targaStato,
+  apriInvio,
 }: {
   r: UnifiedRow;
   company: string;
@@ -325,6 +332,8 @@ export function AnteprimaHub({
   sposta?: (r: UnifiedRow, a: UnifiedStato, piano?: SpostamentoPreventivo) => Promise<void>;
   targaTipo?: Targa;
   targaStato?: Targa;
+  /** Aperto da un link «invia»: per il preventivo classico la finestra d'invio è già lì. */
+  apriInvio?: boolean;
 }) {
   const t = useT(),
     perm = usePermissions();
@@ -621,7 +630,12 @@ export function AnteprimaHub({
         <DialogContent
           struttura="scorrevole"
           // Altezza fissa da tablet in su: mentre arrivano i dati i bottoni non si spostano.
-          className={cn("sm:h-[min(44rem,92dvh)] sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0")}
+          className={cn("!outline-none !ring-0 sm:h-[min(44rem,92dvh)] sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0")}
+          // Il cursore va sul popup, non sul primo bottone già pronto in mezzo al contenuto.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus();
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             if (apertoDa?.isConnected) apertoDa.focus();
@@ -661,7 +675,7 @@ export function AnteprimaHub({
                 <p className="text-xs text-muted-foreground max-sm:sr-only">{t("Totale IVA inclusa")}</p>
                 <p className="text-3xl font-semibold tabular-nums tracking-tight max-sm:text-lg max-sm:leading-tight">{totale == null ? "—" : eur(totale)}</p>
                 {r.scadenza && (
-                  <p className={cn("text-xs max-sm:hidden", giorniAllaScadenza != null && giorniAllaScadenza <= 7 && notaScadenza ? "text-amber-700" : "text-muted-foreground")}>
+                  <p className={cn("text-xs max-sm:hidden", giorniAllaScadenza != null && giorniAllaScadenza <= 7 && notaScadenza ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>
                     {t("Valido fino al {data}", { data: giorno(r.scadenza) ?? "" })}
                     {notaScadenza ? ` · ${notaScadenza}` : ""}
                   </p>
@@ -766,6 +780,17 @@ export function AnteprimaHub({
                 </div>
 
                 {impianto.data && <SchedaFotovoltaico impianto={impianto.data} />}
+
+                {r.tipo === "classico" && (
+                  <>
+                    {/* Pianta o computo cambiati dopo il preventivo: quantità da aggiornare (o revisione). */}
+                    <PreventivoDaAggiornare quoteId={r.id} companyId={company} bozza={r.stato_raw === "bozza" && !q?.signed_at} />
+                    <OffertaPreventivoClassico id={r.id} companyId={company} />
+                    <PlanimetrieAssociate companyId={company} tipo="preventivo" schedaId={r.id} nascondiSeVuoto />
+                    {/* Blocca prezzo versato alla firma, prima che la commessa esista: poi la segue. */}
+                    <BloccaPrezzoCard quoteId={r.id} />
+                  </>
+                )}
 
                 {mostraAppunti && (
                   <AppuntiPreventivo
@@ -891,6 +916,7 @@ export function AnteprimaHub({
                     ) : (
                       <>
                         <p className="text-muted-foreground">{t("Per seguire le attività serve un contatto o un'opportunità.")}</p>
+                        {r.tipo === "classico" && <NuovaAttivitaCollegata kind="quotes" id={r.id} className="-ml-2" />}
                         {modifica && (
                           <Link className="inline-block text-xs text-muted-foreground underline hover:text-foreground" to={r.href}>
                             {t("Collega quello che manca dal preventivo")}
@@ -940,18 +966,15 @@ export function AnteprimaHub({
               )}
             </div>
             <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
-              {perm.canEditPreventivi && r.tipo === "classico" && q && ["bozza", "inviata"].includes(q.status ?? "") && (
-                <Button asChild variant="outline">
-                  <Link to={r.href} state={{ apriInvioFirma: true }}>
-                    {q.status === "inviata" ? t("Reinvia per firma") : t("Invia per firma")}
+              {r.tipo === "classico" ? (
+                <AzioniPreventivoClassico id={r.id} statoElenco={r.stato_raw} apriInvio={apriInvio} possoUscire={possoUscire} chiudi={chiudi} />
+              ) : (
+                <Button asChild variant="brand">
+                  <Link to={r.href} aria-label={t(apriInModifica ? "Modifica preventivo" : "Apri preventivo")}>
+                    {t(apriInModifica ? (telefonino ? "Modifica" : "Modifica preventivo") : telefonino ? "Apri" : "Apri preventivo")}
                   </Link>
                 </Button>
               )}
-              <Button asChild>
-                <Link to={r.href} aria-label={t(apriInModifica ? "Modifica preventivo" : "Apri preventivo")}>
-                  {t(apriInModifica ? (telefonino ? "Modifica" : "Modifica preventivo") : telefonino ? "Apri" : "Apri preventivo")}
-                </Link>
-              </Button>
             </div>
           </DialogFooter>
         </DialogContent>

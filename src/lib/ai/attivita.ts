@@ -23,7 +23,7 @@ export const FASI_AI: Record<FaseAi, { testo: string; tratto: Tratto }> = {
   traduzione: { testo: "Traduce in italiano", tratto: 1 },
   smistamento: { testo: "Individua la destinazione", tratto: 1 },
   bolla_accodata: { testo: "Bolla in coda per la lettura", tratto: 1 },
-  bolla_registrata: { testo: "DDT registrato in ufficio", tratto: 2 },
+  bolla_registrata: { testo: "Bolla registrata in ufficio", tratto: 2 },
   scontrino_letto: { testo: "Dati dello scontrino letti", tratto: 1 },
   memoria: { testo: "Carica contesto e memoria", tratto: 1 },
   elaborazione: { testo: "Elabora la richiesta", tratto: 1 },

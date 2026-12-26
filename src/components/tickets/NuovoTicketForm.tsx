@@ -7,6 +7,7 @@
  * ordinare. Niente è obbligatorio tranne cliente e oggetto: l'ufficio riempie
  * quel che sa al momento della chiamata e completa dopo.
  */
+import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { useEffect, useState, useRef, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -115,8 +116,10 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
     else navigate(`/azienda/assistenza/${ticketId}`);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []);
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const scelti = Array.from(e.target.files || []);
+    // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+    const selected = await alleggerisciFoto(scelti);
     const valid: File[] = [];
     for (const file of selected) {
       if (pendingFiles.length + valid.length >= MAX_FILES) { toast({ title: tr("Limite file"), description: tr("Massimo {MAX_FILES} file.", { MAX_FILES: String(MAX_FILES ?? "") }), variant: "destructive" }); break; }
@@ -343,7 +346,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
       </div>
 
       {/* Tipo + Priorità affiancati */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 max-[379px]:grid-cols-1">
         <div className="space-y-2">
           <Label htmlFor={`${fieldId}-tipo`}>{tr("Tipo")}</Label>
           <Select value={tipo} onValueChange={setTipo}>
@@ -376,7 +379,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
           <Label className="text-sm font-semibold">{tr("Assegnazione e pianificazione (opzionale)")}</Label>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-[379px]:grid-cols-1">
           <div className="space-y-1.5">
             <Label htmlFor={`${fieldId}-tecnicoId`} className="text-xs">{tr("Assegna a un operaio")}</Label>
             <Select value={tecnicoId || "__none__"} onValueChange={(v) => setTecnicoId(v === "__none__" ? "" : v)}>
@@ -403,7 +406,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <div className="space-y-1.5">
             <Label htmlFor={`${fieldId}-dataInterventoPrevista`} className="text-xs">{tr("Data e ora prevista")}</Label>
             <Input id={`${fieldId}-dataInterventoPrevista`} type="datetime-local" value={dataInterventoPrevista} onChange={(e) => setDataInterventoPrevista(e.target.value)} />

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -315,9 +316,11 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
         <h3 className="font-semibold flex items-center gap-2">
           <Receipt className="h-4 w-4" /> {t("Note Spese")}
         </h3>
-        <Button size="sm" onClick={() => setShowCreate(true)}>
-          <Plus className="h-4 w-4 mr-1" /> {t("Nuova Nota Spese")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Nuova Nota Spese"), onClick: () => setShowCreate(true) }}>
+          <Button size="sm" onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4 mr-1" /> {t("Nuova Nota Spese")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {loadError && (

@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { MetaConversionPixelRow } from "@/types/metaAds";
 import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const pixelTable = () => (supabase as any).from("meta_conversion_pixel");
@@ -24,26 +25,23 @@ export const metaPixelKeys = {
 
 export function useMetaPixelConfig(companyId: string | undefined) {
   const qc = useQueryClient();
+  const t = useT();
 
   const query = useQuery({
     queryKey: metaPixelKeys.byCompany(companyId),
     queryFn: async (): Promise<MetaConversionPixelRow | null> => {
       if (!companyId) return null;
-      try {
-        const { data, error } = await pixelTable()
-          .select("*")
-          .eq("company_id", companyId)
-          .eq("is_active", true)
-          .maybeSingle();
-        if (error) {
-          const msg = String(error.message ?? "");
-          if (msg.includes("does not exist") || msg.includes("schema cache")) return null;
-          throw error;
-        }
-        return data ?? null;
-      } catch {
-        return null;
+      const { data, error } = await pixelTable()
+        .select("*")
+        .eq("company_id", companyId)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (error) {
+        const msg = String(error.message ?? "");
+        if (msg.includes("does not exist") || msg.includes("schema cache")) return null;
+        throw error;
       }
+      return data ?? null;
     },
     enabled: !!companyId,
     placeholderData: null,
@@ -82,10 +80,10 @@ export function useMetaPixelConfig(companyId: string | undefined) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: metaPixelKeys.byCompany(companyId) });
-      toast.success("Configurazione Pixel salvata");
+      toast.success(t("Pixel salvato"));
     },
     onError: (err) => {
-      toast.error("Errore salvataggio Pixel", { description: String((err as Error).message ?? err) });
+      toast.error(t("Pixel non salvato"), { description: String((err as Error).message ?? err) });
     },
   });
 
@@ -93,9 +91,11 @@ export function useMetaPixelConfig(companyId: string | undefined) {
     () => ({
       config: query.data,
       isLoading: query.isLoading && query.data === undefined,
+      isError: query.isError,
+      riprova: (): void => { void query.refetch(); },
       save: upsertMutation.mutateAsync,
       isSaving: upsertMutation.isPending,
     }),
-    [query.data, query.isLoading, upsertMutation.mutateAsync, upsertMutation.isPending],
+    [query.data, query.isLoading, query.isError, query.refetch, upsertMutation.mutateAsync, upsertMutation.isPending],
   );
 }

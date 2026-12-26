@@ -22,7 +22,7 @@ export const ETICHETTA_FONTE_PREZZO: Record<FontePrezzo, string> = {
   offerta: "Offerta aggiudicata",
   ordine: "Ordine",
   manuale: "Scritto a mano",
-  ddt: "DDT confermato",
+  ddt: "Bolla confermata",
   fattura: "Fattura ricevuta",
 };
 

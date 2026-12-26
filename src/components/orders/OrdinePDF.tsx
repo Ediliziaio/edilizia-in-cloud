@@ -1311,8 +1311,8 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                     <View style={{ flex: 1, alignItems: "center" }}>
                       <Text style={statoStyle}>{statoLabel}</Text>
                     </View>
-                    <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold", color: (v.impatto_economico ?? v.importo ?? 0) >= 0 ? C.green : C.red }]}>
-                      {fmt(v.impatto_economico ?? v.importo ?? 0)}
+                    <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold", color: (v.impatto_economico ?? v.importo) == null ? C.gray500 : (v.impatto_economico ?? v.importo) >= 0 ? C.green : C.red }]}>
+                      {fmt(v.impatto_economico ?? v.importo)}
                     </Text>
                     <Text style={[styles.tableCell, { flex: 1, textAlign: "center" }]}>
                       {v.impatto_giorni != null ? `${v.impatto_giorni > 0 ? "+" : ""}${v.impatto_giorni}gg` : "—"}
@@ -1349,7 +1349,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               return limited.map((entry, idx) => {
                 if (entry.type === "event") {
                   const e = entry.data;
-                  const label = EVENT_TYPE_LABELS[e.event_type] ?? e.event_type;
+                  // Fino al 25/12/2026 anche la semplice richiesta di firma era registrata come «contratto_firmato».
+                  const label = e.event_type === "contratto_firmato" && e.payload?.action === "richiesta_firma_creata"
+                    ? "Richiesta firma inviata" : EVENT_TYPE_LABELS[e.event_type] ?? e.event_type;
                   // Extract meaningful info from payload
                   let detail = "";
                   if (e.payload) {

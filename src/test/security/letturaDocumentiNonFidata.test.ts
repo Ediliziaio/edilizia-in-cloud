@@ -64,6 +64,7 @@ const CON_REGOLE_CONDIVISE = [
   "oda-leggi-documento",
   "parse-matrix-image",
   "planimetria-genera",
+  "rdo-ai-estrai-offerta", // 25/12/2026: il preventivo del fornitore, prima senza difesa
   "silvio-commessa",
   "whatsapp-ai-processor",
 ] as const;

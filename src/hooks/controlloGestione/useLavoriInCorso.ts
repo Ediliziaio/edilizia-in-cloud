@@ -22,12 +22,13 @@ import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
 export interface LavoriInCorso {
   anno: number;
   commesse_misurate: number;
-  maturato: number;
-  fatturato: number;
-  lavori_in_corso: number;
-  anticipi: number;
+  /** Gli importi sono `null` per chi non può vederli (24/12/2026): si mostra «—». */
+  maturato: number | null;
+  fatturato: number | null;
+  lavori_in_corso: number | null;
+  anticipi: number | null;
   commesse_senza_avanzamento: number;
-  valore_senza_avanzamento: number;
+  valore_senza_avanzamento: number | null;
   /** Rimanenza registrata per quest'anno, se c'è. */
   rimanenza_registrata: number | null;
   /** Rimanenza al 31/12 dell'anno prima: senza, la voce 02 resta a zero. */

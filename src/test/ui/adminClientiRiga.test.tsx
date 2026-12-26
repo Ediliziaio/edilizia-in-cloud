@@ -10,9 +10,9 @@ const tra = (giorni: number) => new Date(Date.now() + giorni * 86_400_000).toISO
 describe("Elenco clienti: una riga per azienda", () => {
   it("le colonne predefinite entrano sempre accanto al menu, senza scorrere di lato", () => {
     for (const finestra of [768, 1024, 1280, 1360, 1440, 1600, 1680, 1900]) {
-      expect(larghezzaMinima(colonnePredefinite(finestra)), `${finestra}px`).toBeLessThanOrEqual(finestra - 266);
+      expect(larghezzaMinima(colonnePredefinite(finestra)), `${finestra}px`).toBeLessThanOrEqual(finestra - (finestra < 1024 ? 266 : 290));
     }
-    expect(colonnePredefinite(1440)).toEqual(["plan", "mrr", "users", "orders", "lastAccess", "trial", "health"]);
+    expect(colonnePredefinite(1440)).toEqual(["todo", "plan", "mrr", "users", "orders", "lastAccess"]);
   });
   it("salva le colonne scelte e torna a quelle automatiche", () => {
     const { result } = renderHook(() => useColonneClienti());

@@ -194,8 +194,9 @@ describe("Mezzi in gruppi", () => {
     apri("?per=elenco");
     const righe = screen.getAllByRole("row");
     const ducato = righe.find((r) => r.textContent?.includes("Ducato bianco"))!;
-    expect(within(ducato).getByRole("cell", { name: "ORD-1 · Rossi" })).toBeInTheDocument();
-    expect(within(ducato).getByRole("cell", { name: "Luca Ferrari" })).toBeInTheDocument();
+    // Dove sta e chi ce l'ha si leggono insieme, in una cella sola.
+    const dove = within(ducato).getByRole("cell", { name: /ORD-1 · Rossi/ });
+    expect(dove).toHaveTextContent("Luca Ferrari");
     expect(ducato).toHaveTextContent("Mancano: bollo, revisione");
     expect(ducato).toHaveTextContent("84.000 km");
     const transit = righe.find((r) => r.textContent?.includes("Transit grigio"))!;

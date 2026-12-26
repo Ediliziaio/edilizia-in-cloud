@@ -98,6 +98,11 @@ export interface AiRouterCompleteOptions {
   forceModel?: string;
   /** Exact-model experiments must never silently substitute a fallback. */
   disableModelFallback?: boolean;
+  /**
+   * Un modello solo, per stare in un tempo certo, ma senza fermarsi quando il budget del piano è quasi finito:
+   * lì si usa quello economico (oppure resta quello di `forceModel`, scelto da chi chiama).
+   */
+  modelloUnico?: boolean;
   /** Request-local OpenRouter routing hint. Does not change model, privacy or global config. */
   preferLowLatency?: boolean;
   /**
@@ -1337,7 +1342,7 @@ export async function aiRouterComplete(
               [],
             );
           }
-          if (onSoftCap === "downgrade_models" && config.fallback_models.length > 0) {
+          if (onSoftCap === "downgrade_models" && config.fallback_models.length > 0 && !(opts.modelloUnico && opts.forceModel)) {
             if (opts.disableModelFallback) throw new AiRouterError("Confronto interrotto dal limite di budget: il modello non viene sostituito.", opts.taskKey, []);
             // Downgrade automatico a modello economico (primo fallback)
             console.warn(
@@ -1365,6 +1370,8 @@ export async function aiRouterComplete(
       }
     }
   }
+
+  if (opts.modelloUnico) modelsToTry.splice(1);
 
   const execute = async (guard?: GuardContext): Promise<AiRouterCompleteResult> => {
   const billingKey = guard?.key ?? idempotencyKey;

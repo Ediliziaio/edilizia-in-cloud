@@ -1,3 +1,4 @@
+import { linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { verificaInvioPiattaforma } from "@/lib/email/esitoInvio";
 import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { ConversationMailComposer } from '@/components/conversazioni/ConversationMailComposer';
@@ -175,9 +176,7 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
     : "/azienda/impostazioni/mio-profilo?tab=email";
 
   const cleanPhone = (telefono ?? "").replace(/\D/g, "");
-  const waHref = cleanPhone
-    ? `https://wa.me/${cleanPhone.startsWith("39") || cleanPhone.length > 10 ? cleanPhone : `39${cleanPhone}`}`
-    : null;
+  const waHref = linkWhatsApp(telefono);
 
   // Account email collegati (solo se canale=email).
   const { data: accounts = [] } = useQuery({

@@ -58,12 +58,12 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
   const conAvvii = !fasi.isLoading && !fasi.isError && prossimiAvvii.length > 0;
 
   return (
-    <section aria-labelledby="cantiere-operazione" className="generale-panel overflow-hidden">
-      <header className="flex items-center justify-between gap-2 border-b bg-muted/25 px-3 py-2 sm:px-4">
+    <section aria-labelledby="cantiere-operazione" className="generale-panel generale-tinta generale-tinta--azzurro">
+      <header className="generale-tinta-testa">
         <h2 id="cantiere-operazione" className="flex items-center gap-2 text-sm font-semibold">
-          <span className="generale-section-icon !size-7"><HardHat aria-hidden="true" /></span>{tr("Cantiere")}
+          <span className="generale-section-icon"><HardHat aria-hidden="true" /></span>{tr("Cantiere")}
         </h2>
-        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => apri()}>
+        <Button variant="ghost" size="sm" className="ml-auto h-8 px-2 text-xs" onClick={() => apri()}>
           {tr("Apri il cantiere")} <ArrowRight className="ml-1.5 size-3.5" aria-hidden="true" />
         </Button>
       </header>
@@ -93,13 +93,13 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
           ) : (
             <>
               <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
-                <p className="text-lg font-semibold tabular-nums">{avanzamento}%</p>
+                <p className="text-xl font-bold tabular-nums text-sky-700 dark:text-sky-300">{avanzamento}%</p>
                 <button type="button" onClick={() => apri("lavorazioni")} className="generale-text-link">
                   {tr("Tutte le lavorazioni")} <ArrowRight className="size-3" aria-hidden="true" />
                 </button>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${avanzamento}%` }} />
+              <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div className="h-full rounded-full bg-sky-600" style={{ width: `${avanzamento}%` }} />
               </div>
               <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                 <span className="whitespace-nowrap">{tr("{finite} di {n} fasi concluse", { finite: String(finite ?? ""), n: elenco.length })}</span>
@@ -123,7 +123,7 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
                   <span title={nome} className="min-w-0 truncate">{nome}</span>
                   {numero > 1 && <span className="shrink-0 text-xs text-muted-foreground">{tr("{n} fasi", { n: String(numero ?? "") })}</span>}
                   {data < oggi
-                    ? <span className="ml-auto shrink-0 text-xs text-amber-700 dark:text-amber-300">{tr("in ritardo dal {data}", { data: dataBreve(data) })}</span>
+                    ? <span className="ml-auto shrink-0 text-xs text-orange-700 dark:text-orange-300">{tr("in ritardo dal {data}", { data: dataBreve(data) })}</span>
                     : <time dateTime={data} className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{dataBreve(data)}</time>}
                 </li>
               ))}

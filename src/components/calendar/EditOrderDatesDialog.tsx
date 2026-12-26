@@ -582,7 +582,7 @@ export function EditOrderDatesDialog({
                       : paymentSummary.pct >= 50
                         ? "[&>div]:bg-blue-500"
                         : paymentSummary.pct > 0
-                          ? "[&>div]:bg-amber-500"
+                          ? "[&>div]:bg-orange-500"
                           : "[&>div]:bg-red-400",
                   )}
                 />
@@ -713,7 +713,7 @@ export function EditOrderDatesDialog({
                             inv.stato === "pagata"
                               ? "text-green-700 border-green-200 dark:text-green-400"
                               : inv.stato === "parzialmente_pagata"
-                                ? "text-amber-700 border-amber-200 dark:text-amber-400"
+                                ? "text-orange-700 border-orange-200 dark:text-orange-400"
                                 : invOverdue
                                   ? "text-red-700 border-red-200 dark:text-red-400"
                                   : "text-muted-foreground",

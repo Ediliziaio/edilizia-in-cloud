@@ -103,7 +103,7 @@ function categoryLabel(category: PredictiveEmailCategory) {
     lead: "Lead",
     quote: "Preventivo",
     customer: "Cliente",
-    supplier: "Fornitore/DDT",
+    supplier: "Fornitore/bolla",
     invoice: "Fattura",
     admin: "Pratica",
     support: "Supporto",

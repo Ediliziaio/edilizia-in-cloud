@@ -1,5 +1,4 @@
 import { Check, FileText, ListChecks, Pause, Sparkles, TriangleAlert } from 'lucide-react';
-import './ai-activity.css';
 
 export type ActivityStatus = 'queued' | 'running' | 'waiting_review' | 'done' | 'error' | 'interrupted' | 'cancelled';
 type ActivityStage = 0 | 1 | 2;

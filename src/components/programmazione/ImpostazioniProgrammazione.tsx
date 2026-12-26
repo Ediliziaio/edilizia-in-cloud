@@ -20,17 +20,21 @@ const SEZIONI = [
   { id: "per-me", nome: "Le tue notifiche", icona: UserRound },
 ] as const;
 
-export function ImpostazioniProgrammazione() {
+type Apertura = { aperto?: boolean; onAperto?: (aperto: boolean) => void };
+
+/** Con `onAperto` la finestra la apre la pagina (voce di menu); senza, mostra il suo pulsante. */
+export function ImpostazioniProgrammazione(p: Apertura = {}) {
   const companyId = useEffectiveCompanyId();
-  return <ImpostazioniPerAzienda key={companyId ?? "nessuna-azienda"} />;
+  return <ImpostazioniPerAzienda key={companyId ?? "nessuna-azienda"} {...p} />;
 }
 
-function ImpostazioniPerAzienda() {
-  const [open, setOpen] = useState(false);
+function ImpostazioniPerAzienda({ aperto, onAperto }: Apertura) {
+  const [suo, setSuo] = useState(false);
+  const open = aperto ?? suo, setOpen = onAperto ?? setSuo;
   const dati = useProgrammazioneImpostazioni(open);
   const cfg = dati.query.data;
   return <>
-    <Button variant="outline" size="icon" aria-label="Impostazioni" title="Impostazioni della programmazione" className="h-8 w-8" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4" aria-hidden="true" /></Button>
+    {!onAperto && <Button variant="outline" size="icon" aria-label="Impostazioni" title="Impostazioni della programmazione" className="h-8 w-8" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4" aria-hidden="true" /></Button>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="border-b px-5 py-4 text-left">

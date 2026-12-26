@@ -45,12 +45,14 @@ export function ProgressWidget({ widget, resolved }: Props) {
   const t = useT();
   const cfg = widget.config ?? {};
   const title = cfg.title ?? cfg.metric ?? "Progress";
+  // Il numero manca (o chi guarda non può vederlo): «—», e nessun giudizio sull'obiettivo.
+  const manca = resolved?.status === "ok" && resolved.value == null;
   const value = resolved?.status === "ok" ? resolved.value ?? 0 : 0;
   const target = cfg.target ?? 100;
   const pct =
     target > 0 ? Math.min(100, Math.max(0, (value / target) * 100)) : 0;
   const error = resolved?.status === "error" ? resolved.error : null;
-  const tone = deriveTone(pct, cfg.tone);
+  const tone = manca ? "neutral" : deriveTone(pct, cfg.tone);
 
   return (
     <Card className="h-full flex flex-col shadow-sm">
@@ -60,7 +62,7 @@ export function ProgressWidget({ widget, resolved }: Props) {
             {title}
           </span>
           <span className="tabular-nums font-semibold">
-            {formatValue(value, cfg)} /{" "}
+            {formatValue(manca ? null : value, cfg)} /{" "}
             <span className="text-muted-foreground font-normal">
               {formatValue(target, cfg)}
             </span>
@@ -69,7 +71,7 @@ export function ProgressWidget({ widget, resolved }: Props) {
         <Progress value={pct} />
         <div className="flex items-center justify-between text-[11px]">
           <span className={cn("font-medium", TONE_COLOR[tone].text)}>
-            {cfg.statusLabel ??
+            {manca ? "" : cfg.statusLabel ??
               (tone === "success"
                 ? t("Obiettivo raggiunto")
                 : tone === "warning"
@@ -77,7 +79,7 @@ export function ProgressWidget({ widget, resolved }: Props) {
                   : t("Sotto target"))}
           </span>
           <span className="text-muted-foreground tabular-nums">
-            {pct.toFixed(0)}%
+            {manca ? "—" : `${pct.toFixed(0)}%`}
           </span>
         </div>
         {error && (
@@ -93,19 +95,20 @@ export function GaugeWidget({ widget, resolved }: Props) {
   const t = useT();
   const cfg = widget.config ?? {};
   const title = cfg.title ?? cfg.metric ?? "Gauge";
+  const manca = resolved?.status === "ok" && resolved.value == null;
   const value = resolved?.status === "ok" ? resolved.value ?? 0 : 0;
   const min = cfg.min ?? 0;
   const max = cfg.max ?? cfg.target ?? 100;
   const range = max - min;
   const pct =
-    range > 0 ? Math.min(100, Math.max(0, ((value - min) / range) * 100)) : 0;
+    range > 0 && !manca ? Math.min(100, Math.max(0, ((value - min) / range) * 100)) : 0;
   const error = resolved?.status === "error" ? resolved.error : null;
 
-  const tone = deriveTone(pct, cfg.tone);
+  const tone = manca ? "neutral" : deriveTone(pct, cfg.tone);
   const color = TONE_COLOR[tone];
 
   // Status label defaults per tono
-  const statusLabel =
+  const statusLabel = manca ? "—" :
     cfg.statusLabel ??
     (tone === "success"
       ? "Eccellente"
@@ -148,7 +151,7 @@ export function GaugeWidget({ widget, resolved }: Props) {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-xl font-bold tabular-nums leading-none">
-              {Math.round(value)}
+              {manca ? "—" : Math.round(value)}
             </span>
             <span className="text-[9px] text-muted-foreground leading-none mt-0.5">
               /{Math.round(max)}

@@ -2,6 +2,8 @@ import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { GuscioAccesso } from "@/components/auth/accesso/GuscioAccesso";
+import { STILE_BOTTONE, STILE_LINK } from "@/components/auth/accesso/pezzi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -56,9 +58,9 @@ export default function FreeSignup() {
     }
   }
   return (
-    <main className="min-h-screen bg-muted/40 grid place-items-center p-5">
-      <section className="w-full max-w-md rounded-xl border bg-card p-7 space-y-5 shadow-sm">
-        <h1 className="text-2xl font-semibold">
+    <GuscioAccesso porta="azienda">
+      <div className="space-y-5">
+        <h1 className="text-2xl font-bold tracking-tight">
           {role
             ? "Hai già un account"
             : user
@@ -70,7 +72,7 @@ export default function FreeSignup() {
         {isLoading
           ? <p>Verifica in corso…</p>
           : role
-          ? <Link to="/login">Accedi al gestionale</Link>
+          ? <Link to="/login" className={STILE_LINK}>Accedi al gestionale</Link>
           : sent && !user
           ? (
             <p>
@@ -92,24 +94,27 @@ export default function FreeSignup() {
                 ? (
                   <>
                     <p>{user.email}</p>
-                    <label className="block">
+                    <label className="block space-y-1.5 text-sm font-medium">
                       Nome<Input
+                        className="h-12 rounded-lg text-base font-normal md:text-[15px]"
                         required
                         name="first"
                         autoComplete="given-name"
                         maxLength={80}
                       />
                     </label>
-                    <label className="block">
+                    <label className="block space-y-1.5 text-sm font-medium">
                       Cognome<Input
+                        className="h-12 rounded-lg text-base font-normal md:text-[15px]"
                         required
                         name="last"
                         autoComplete="family-name"
                         maxLength={80}
                       />
                     </label>
-                    <label className="block">
+                    <label className="block space-y-1.5 text-sm font-medium">
                       Ragione sociale<Input
+                        className="h-12 rounded-lg text-base font-normal md:text-[15px]"
                         required
                         name="company"
                         maxLength={150}
@@ -120,16 +125,18 @@ export default function FreeSignup() {
                 )
                 : (
                   <>
-                    <label className="block">
+                    <label className="block space-y-1.5 text-sm font-medium">
                       Email di lavoro<Input
+                        className="h-12 rounded-lg text-base font-normal md:text-[15px]"
                         required
                         name="email"
                         type="email"
                         autoComplete="email"
                       />
                     </label>
-                    <label className="block">
+                    <label className="block space-y-1.5 text-sm font-medium">
                       Password<Input
+                        className="h-12 rounded-lg text-base font-normal md:text-[15px]"
                         required
                         name="password"
                         type="password"
@@ -139,18 +146,18 @@ export default function FreeSignup() {
                     </label>
                   </>
                 )}
-              {notice && <p role="alert">{notice}</p>}
-              <Button className="w-full" disabled={busy}>
+              {notice && <p role="alert" className="text-sm font-medium text-destructive">{notice}</p>}
+              <Button className={STILE_BOTTONE} disabled={busy}>
                 {busy ? "Attendi…" : user ? "Crea azienda" : "Conferma email"}
               </Button>
             </form>
           )}
         {!role && (
-          <Link className="block text-sm underline" to="/login">
+          <Link className={`${STILE_LINK} block text-sm`} to="/login">
             Hai già un account? Accedi
           </Link>
         )}
-      </section>
-    </main>
+      </div>
+    </GuscioAccesso>
   );
 }

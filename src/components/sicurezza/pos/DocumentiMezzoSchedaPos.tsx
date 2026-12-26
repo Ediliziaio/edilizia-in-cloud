@@ -114,7 +114,7 @@ export function DocumentiMezzoSchedaPos({
             readOnly={sola}
             onChange={(e) => edit({ motivazione: e.target.value })}
           />
-          <p className="text-xs text-amber-900">
+          <p className="text-xs text-orange-800 dark:text-orange-300">
             {t("È una dichiarazione del compilatore: indica gli originali pertinenti e dove sono conservati. Non attesta un’esenzione o la disponibilità di file non collegati.")}
           </p>
         </>
@@ -232,7 +232,7 @@ export function DocumentiMezzoSchedaPos({
             {t("Rileggi documenti e controlli")}
           </Button>
           {(cambiati || fonteCambiata) && (
-            <p role="alert" className="text-xs text-amber-900">
+            <p role="alert" className="text-xs text-orange-800 dark:text-orange-300">
               {t("Documenti o controlli cambiati. Rileggi e acquisisci esplicitamente le nuove fonti: il riesame precedente non vale per la situazione aggiornata.")}
             </p>
           )}
@@ -336,7 +336,7 @@ export function DocumentiMezzoSchedaPos({
             </ul>
           </details>
           {avvisi.map((a) => (
-            <p key={a} className="text-amber-900">
+            <p key={a} className="text-orange-800 dark:text-orange-300">
               {a}
             </p>
           ))}
@@ -383,7 +383,7 @@ export function DocumentiMezzoSchedaPos({
         </p>
       )}
       {errori.length > 0 && (
-        <ul className="list-disc space-y-1 pl-4 text-xs text-amber-900">
+        <ul className="list-disc space-y-1 pl-4 text-xs text-orange-800 dark:text-orange-300">
           {errori.map((e) => (
             <li key={e}>{e}</li>
           ))}

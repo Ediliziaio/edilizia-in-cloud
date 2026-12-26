@@ -23,7 +23,7 @@ it('mostra un avviso di attribuzione audit senza far ripetere l’acquisizione g
  });
  const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={cache}><SourceIntake documents={[{id:'archive',sha256:'a'.repeat(64),name:'Originali.zip'} as GareDocument]}/></QueryClientProvider>);
- fireEvent.click(screen.getByText('Acquisizione e lettura degli originali'));
+ fireEvent.click(screen.getByText('Leggi i documenti della gara'));
  fireEvent.click(await screen.findByRole('checkbox',{name:'Acquisisci Modello.docx'}));
  fireEvent.click(screen.getByLabelText(/Confermo gli allegati selezionati/));
  fireEvent.click(screen.getByRole('button',{name:'Acquisisci 1 allegati'}));

@@ -1,3 +1,5 @@
+import { appuntamentoDiVendita, venditeDelPeriodo, isWonStatus } from "@/lib/reporting/definizioniReport";
+import { enrichCommercialOpportunities } from "@/lib/commercial/api";
 import { giornoLocale, leggiReport, perContatti, type FinestraAds } from "@/lib/reporting/reportRows";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -99,23 +101,26 @@ async function fetchContacts(companyId: string, fromDate: string, toDate?: strin
   }
 }
 
-function fetchAppointments(companyId: string, ids: string[], fromDate: string, toDate?: string) {
-  return perContatti(ids, lotto => leggiReport<AdsSalesAppointmentRow>((da, a) => {
-    let q = table("appointments").select("id, contact_id, status, is_completed").eq("company_id", companyId).in("contact_id", lotto);
+async function fetchAppointments(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  return (await perContatti(ids, lotto => leggiReport<AdsSalesAppointmentRow>((da, a) => {
+    let q = table("appointments").select("id, contact_id, status, is_completed, appointment_type, order_id, is_blocked_slot, calendar_id").eq("company_id", companyId).in("contact_id", lotto);
     if (toDate) q = q.gte("appointment_date", giornoLocale(fromDate)).lte("appointment_date", giornoLocale(toDate));
     return q.order("id").range(da, a);
-  }));
+  }))).filter(appuntamentoDiVendita);
 }
 
 
-function fetchOpportunities(companyId: string, ids: string[], fromDate: string, toDate?: string) {
-  return perContatti(ids, lotto => leggiReport<AdsSalesOpportunityRow>((da, a) => {
-    let q = table("marketing_opportunities").select("id, contact_id, status, value").eq("company_id", companyId)
+/** Trattative dei contatti arrivati nel periodo; delle vinte, solo quelle vinte nel periodo (`venditeDelPeriodo`). */
+async function fetchOpportunities(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  const righe = await perContatti(ids, lotto => leggiReport<AdsSalesOpportunityRow>((da, a) => {
+    let q = table("marketing_opportunities").select("id, pipeline_id, contact_id, status, value, won_at, created_at").eq("company_id", companyId)
       .is("deleted_at", null).in("contact_id", lotto);
-    if (toDate) q = q.lte("created_at", toDate)
-      .or(`status.not.in.(won,closed_won,vinto),and(won_at.gte.${fromDate},won_at.lte.${toDate})`);
+    if (toDate) q = q.lte("created_at", toDate);
     return q.order("id").range(da, a);
   }));
+  const vinte = venditeDelPeriodo(righe, new Date(fromDate), toDate ? new Date(toDate) : new Date());
+  // Solo per le vinte serve sapere se chi guarda può vederne l'importo.
+  return [...righe.filter((o) => !isWonStatus(o.status)), ...await enrichCommercialOpportunities(vinte, companyId)];
 }
 
 function fetchCosts(companyId: string, fromDate: string, toDate?: string) {

@@ -103,39 +103,22 @@
   color: var(--scelta-testo, #c2410c);
   font-weight: 600;
 }
-.qf-grid,
 .qf-parts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
   margin: 14px 0 10px;
 }
-.qf-grid > div {
-  border: 1px solid hsl(var(--border));
-  padding: 13px;
-  border-radius: 10px;
-}
-.qf-grid small,
 .qf-parts small,
 .qf-cols {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.qf-grid strong {
-  font-size: clamp(17px, 1.7vw, 25px);
-  letter-spacing: -0.035em;
-  margin: 4px 0;
-  overflow-wrap: anywhere;
-  color: var(--blu);
-}
-.qf-grid small,
-.qf-grid span,
 .qf-band p {
   color: hsl(var(--muted-foreground));
 }
 .qf-band p,
-.qf-grid span,
 .qf-box > p {
   font-size: 12px;
 }
@@ -212,8 +195,7 @@
   color: #b91c1c;
 }
 @media (max-width: 850px) {
-  .qf-parts,
-  .qf-grid {
+  .qf-parts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .qf-row {
@@ -230,9 +212,6 @@
   }
   .qfin .qf-tabs button {
     padding: 6px 8px;
-  }
-  .qf-grid > div {
-    padding: 9px;
   }
   .qf-row {
     font-size: 12px;

@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -8,7 +9,7 @@ const misura = (n: number | null) => n == null ? "—" : orePresenze(n);
 const differenza = (n: number | null) => n == null ? "—" : `${n > 0 ? "+" : ""}${n.toLocaleString("it-IT", { maximumFractionDigits: Math.abs(n) > 0 && Math.abs(n) < .01 ? 6 : 2 })} h`;
 
 function Metrica({ label, valore }: { label: string; valore: string }) {
-  return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{valore}</dd></div>;
+  return <Dato nome={label} valore={valore} />;
 }
 
 type Apri = (personaId: string, giorno: string, origine: HTMLElement) => void;
@@ -59,11 +60,11 @@ export function HrConfrontoMensile({ confronto, caricamento, errore, cantieriAut
     {aperto && (caricamento ? <p role="status" className="py-2 text-sm">{t("Caricamento ore del mese…")}</p> : errore || !confronto ?
       <p role="status" className="py-2 text-sm">{t("Le fonti HR non sono complete. Ricaricale per confrontare le ore.")}</p> : <div className="space-y-3 pb-2 pt-1 text-sm">
       {mostraCantieri ? <>
-        <dl aria-label={t("Ore sulle giornate abbinate")} className="grid grid-cols-3 gap-2 sm:gap-3">
+        <FasciaNumeri label={t("Ore sulle giornate abbinate")}>
           <Metrica label={t("Ore HR")} valore={misura(confronto.oreHrConfrontabili)} />
           <Metrica label={t("Ore di cantiere")} valore={misura(confronto.oreCantiereConfrontabili)} />
           <Metrica label={t("Differenza")} valore={differenza(confronto.delta)} />
-        </dl>
+        </FasciaNumeri>
         {confronto.differenze.length > 0 ? <TabellaDifferenze differenze={confronto.differenze} onApri={onApri} /> :
           <p className="text-xs text-muted-foreground">{confronto.confrontabili ? t("Nessuna differenza sulle giornate abbinate.") : t("Nessuna giornata confrontabile.")}</p>}
       </> : <p role="status" className="text-xs text-muted-foreground">{cantieriAutorizzati ? t("Ore dei cantieri non disponibili o in aggiornamento.") : t("Le ore dei cantieri non sono disponibili con i permessi attuali.")}</p>}
@@ -71,11 +72,11 @@ export function HrConfrontoMensile({ confronto, caricamento, errore, cantieriAut
         <summary className="w-fit cursor-pointer py-2 font-medium text-slate-700">{t("Come leggere il confronto")}</summary>
         <div className="space-y-2 pb-1">
           <p>{t("Le ore previste si riferiscono alle {n} giornate HR registrate.", { n: confronto.giornateHr })}</p>
-          <dl aria-label={t("Ore delle giornate HR registrate")} className="grid grid-cols-3 gap-2 sm:gap-3">
+          <FasciaNumeri label={t("Ore delle giornate HR registrate")}>
             <Metrica label={t("Previste sui giorni registrati")} valore={misura(confronto.orePreviste)} />
             <Metrica label={t("Ore HR registrate")} valore={misura(confronto.oreHr)} />
             <Metrica label={t("HR meno previste")} valore={differenza(confronto.oreHr != null && confronto.orePreviste != null ? confronto.oreHr - confronto.orePreviste : null)} />
-          </dl>
+          </FasciaNumeri>
           {mostraCantieri && <>
             <p>{t("La differenza è calcolata sottraendo le ore HR dalle ore di cantiere nelle {n} giornate abbinate. Il lavoro d’ufficio può spiegare uno scarto.", { n: confronto.confrontabili })}</p>
             <p>{t("{hr} giornate solo HR · {cantiere} solo cantiere · {attesa} con rapportini in attesa", { hr: confronto.hrSenzaCantiere, cantiere: confronto.cantiereSenzaHr, attesa: confronto.giorniInAttesa })}</p>

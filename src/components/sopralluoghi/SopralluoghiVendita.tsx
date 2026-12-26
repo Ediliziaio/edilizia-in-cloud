@@ -60,7 +60,7 @@ export function SopralluoghiVendita({ companyId, contactId, opportunityId }: {
         )}
       </div>
       {rilievi.isLoading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carico i sopralluoghi…</p>}
-      {rilievi.isError && <p role="alert" className="text-sm text-amber-800">Sopralluoghi non disponibili. Riprova tra poco.</p>}
+      {rilievi.isError && <p role="alert" className="text-sm text-orange-800">Sopralluoghi non disponibili. Riprova tra poco.</p>}
       {!rilievi.isLoading && !rilievi.isError && righe.length === 0 && (
         <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
           Nessun sopralluogo. Fissalo da «Appuntamento» con il rilievo pronto, oppure crealo qui.

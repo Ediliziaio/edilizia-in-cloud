@@ -83,9 +83,9 @@ export function getPeriodRange(period: SalesOSPeriod, now: Date = new Date()): P
 
 export const PERIOD_OPTIONS: Array<{ value: SalesOSPeriod; label: string }> = [
   { value: 'today', label: 'Oggi' },
-  { value: '7d', label: '7 giorni' },
-  { value: '30d', label: '30 giorni' },
-  { value: 'quarter', label: 'Trimestre' },
-  { value: 'ytd', label: 'YTD' },
-  { value: '12m', label: '12 mesi' },
+  { value: '7d', label: 'Ultimi 7 giorni' },
+  { value: '30d', label: 'Ultimi 30 giorni' },
+  { value: 'quarter', label: 'Trimestre in corso' },
+  { value: 'ytd', label: 'Anno in corso' },
+  { value: '12m', label: 'Ultimi 12 mesi' },
 ];

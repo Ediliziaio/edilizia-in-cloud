@@ -24,6 +24,7 @@ const stato = vi.hoisted(() => ({
   layout: null as unknown,
   conExtra: false,
   negate: new Set<string>(),
+  nascoste: new Set<string>(),
 }));
 
 /** Periodo in corso → primo numero; periodo di confronto (date esplicite) → secondo. */
@@ -42,7 +43,7 @@ vi.mock("@/lib/dashboardBuilder/api", () => ({
     stato.letture.push(args);
     if (stato.negate.has(args.metricId)) throw Object.assign(new Error("permesso negato"), { code: "42501" });
     return {
-      value: valoreDi(args.metricId, args.filters), breakdown: [],
+      value: stato.nascoste.has(args.metricId) ? null : valoreDi(args.metricId, args.filters), breakdown: [],
       meta: { metric_id: args.metricId, aggregation: "sum", breakdown_dim: "none", period_from: null as string | null, period_to: null as string | null, generated_at: new Date().toISOString() },
     };
   }),
@@ -110,6 +111,7 @@ beforeEach(() => {
   stato.batch = [];
   stato.conExtra = false;
   stato.negate = new Set();
+  stato.nascoste = new Set();
 });
 afterEach(cleanup);
 
@@ -191,6 +193,20 @@ describe("nell'editor", () => {
     expect(stato.letture).toHaveLength(2);
     expect(result.current.widgets?.a?.meta?.previous_value).toBe(80);
     expect(result.current.widgets?.a?.meta?.previous_from).toBeTruthy();
+  });
+
+  it("una formula con un importo che chi guarda non può vedere dice quello, non «divisione per zero»", async () => {
+    stato.nascoste.add("revenue_total");
+    const layout: DashboardLayout = {
+      globalFilters: { period: "this_month" },
+      widgets: [kpi("nascosta", { formula: "{revenue_total} / {opportunities_won}" }), kpi("impossibile", { formula: "{opportunities_won} / {quotes_count}" })],
+    };
+    const { result } = montaEditor(layout);
+    await waitFor(() => expect(result.current.widgets?.impossibile?.status).toBe("ok"));
+    await waitFor(() => expect(result.current.widgets?.nascosta?.status).toBe("ok"));
+    expect(result.current.widgets?.nascosta).toMatchObject({ value: null, nonDisponibile: "Importi non visibili con i tuoi permessi" });
+    expect(result.current.widgets?.impossibile?.value).toBeNull();
+    expect(result.current.widgets?.impossibile?.nonDisponibile).toMatch(/divisione per zero/);
   });
 
   it("il confronto di un widget in errore non si chiede", async () => {

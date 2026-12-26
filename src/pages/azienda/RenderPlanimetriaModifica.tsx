@@ -7,6 +7,7 @@ import { verificheDelDocumento } from "../../../shared/planimetrie/verificaDocum
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { EditorConSalvataggio } from "@/components/planimetrie/editor/EditorConSalvataggio";
 import { TestataPlanimetrie } from "@/components/planimetrie/render/TestataPlanimetrie";
@@ -19,6 +20,7 @@ export default function RenderPlanimetriaModifica() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
   const { effectiveCompany } = useAuth();
+  const telefono = useIsMobile(640);
   const { data, isLoading, error } = usePlanimetria(id);
 
   if (isLoading || !effectiveCompany?.id) {
@@ -59,7 +61,8 @@ export default function RenderPlanimetriaModifica() {
       key={JSON.stringify([id, params.get("livello"), params.get("ambito"), params.get("muro"), idVerifica])}
       companyId={effectiveCompany.id}
       titoloPagina={data.riga.titolo}
-      indietro={(piano, disegno) => percorsiPlanimetrie.pianta(id, piano, disegno)}
+      // Dal telefono la scheda riporta qui: si torna alle ultime piante, non in tondo.
+      indietro={(piano, disegno) => telefono ? percorsiPlanimetrie.nuova() : percorsiPlanimetrie.pianta(id, piano, disegno)}
       iniziale={data.versione.documento}
       impiantiIniziali={!verifica && params.get("impianti")==="1"}
       livelloIniziale={livello}

@@ -30,9 +30,6 @@
   background: hsl(142 35% 12%);
   color: hsl(142 65% 82%);
 }
-@media (max-width: 639px) {
-  .commessa-cost-workspace .commessa-table td { padding: 3px 0; }
-}
 /* ── Una sola veste per le cinque viste (18/12/2026): numeri, barra, tabella densa. ─────────── */
 .commessa-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; margin-bottom: 8px; }
 .commessa-barra-a-scelta { flex-wrap: nowrap; align-items: flex-start; }
@@ -58,16 +55,15 @@
 }
 
 /* Registro varianti (24/12/2026): il titolo si legge intero e il motivo ha la sua colonna; se non ci sta
-   tutto, la tabella si trascina. Sul telefono la riga è una scheda: niente larghezze. */
+   tutto, la tabella si trascina. */
 @media (min-width: 640px) {
   .commessa-varianti .commessa-table td:first-child p { max-width: 22rem; }
   .commessa-varianti .commessa-troncato { max-width: 12rem; }
   .commessa-varianti .commessa-cerca { width: 15rem; }
   .commessa-varianti .commessa-table td button.commessa-troncato { height: auto; min-height: 0; padding: 0; text-align: left; }
 }
-/* Telefono: le righe «— » delle schede non dicono niente e le allungano; le pillole scorrono, non si stringono. */
+/* Telefono: le pillole scorrono, non si stringono. */
 @media (max-width: 639px) {
-  .commessa-table td:has(> [data-vuoto]) { display: none; }
   .commessa-barra .commessa-pillole button { flex: 0 0 auto; }
 }
 

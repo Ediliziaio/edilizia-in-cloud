@@ -99,7 +99,7 @@ describe("Task manager della Dashboard", () => {
   it("la data scelta non scavalca assegnatario e ricerca", () => {
     page({ date: "2026-10-14" });
     expect(screen.queryByRole("button", { name: "Attività other" })).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), { target: { value: "other" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca attività" }), { target: { value: "other" } });
     expect(screen.queryByRole("button", { name: "Attività today" })).toBeNull();
   });
   it("cambiare un filtro temporale rimuove la selezione del calendario", () => {
@@ -118,7 +118,7 @@ describe("Task manager della Dashboard", () => {
   it("una nuova ricerca riparte dalla prima pagina", () => {
     state.tasks = Array.from({ length: 25 }, (_, i) => task(`${i}`)); page();
     fireEvent.click(screen.getByRole("button", { name: "Successive" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), { target: { value: "Attività" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca attività" }), { target: { value: "Attività" } });
     expect(screen.getByText("1–20 di 25 attività")).toBeTruthy();
   });
   it("sul telefono la riga dice solo quello che serve", () => {
@@ -164,7 +164,7 @@ describe("Task manager della Dashboard", () => {
   });
   it("la sola lettura disabilita la creazione e l’avanzamento degli stati", () => {
     state.readonly = true; page();
-    expect(screen.getAllByRole("button", { name: "Nuova" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Nuova attività" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
     expect((screen.getByRole("button", { name: /Passa a .*: Attività today/ }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("rispetta il passaggio di revisione della Regia e conferma la riga salvata", async () => {
@@ -184,7 +184,7 @@ describe("Task manager della Dashboard", () => {
     expect(screen.queryByRole("button", { name: "Attività waiting" })).toBeNull();
   });
   it("un errore di salvataggio conserva modulo e titolo senza una falsa conferma", async () => {
-    state.fail = true; page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova" })[0]);
+    state.fail = true; page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
     fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Bozza da conservare" } });
     fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
     await waitFor(() => expect(state.error).toHaveBeenCalled());
@@ -258,7 +258,7 @@ describe("Attività condivise dell’area", () => {
 });
 
 it("la creazione dalla dashboard conserva area e membro scelto", async () => {
-  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova" })[0]);
+  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllare ordine" } });
   await scegliNelMenu("Area / Ufficio", "Tecnica");
   expect(screen.getByRole("combobox", { name: "Assegna a" })).toHaveTextContent("Da prendere in carico");
@@ -277,18 +277,36 @@ it("modificare un’attività d’area senza assegnatario non la prende in caric
 });
 
 it("un doppio invio del modulo crea una sola attività", async () => {
-  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova" })[0]);
+  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Una sola attività" } });
   const form = document.getElementById("attivita-modulo")!;
   act(() => { fireEvent.submit(form); fireEvent.submit(form); });
   await waitFor(() => expect(state.calls.filter(c => c.method === "insert")).toHaveLength(1));
 });
 
+it("«Crea e aggiungi un’altra» lascia aperta la scheda; Invio preme invece «Crea attività»", async () => {
+  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
+  const titolo = screen.getByLabelText("Titolo *");
+  fireEvent.change(titolo, { target: { value: "Prima" } });
+  const ancora = screen.getByRole("button", { name: "Crea e aggiungi un’altra" });
+  // Con un secondo pulsante di invio il tasto Invio sceglierebbe quello, e la scheda non si chiuderebbe mai.
+  expect(ancora).toHaveAttribute("type", "button");
+  fireEvent.click(ancora);
+  await waitFor(() => expect(titolo).toHaveValue(""));
+  await waitFor(() => expect(titolo).toHaveFocus());
+  expect(state.calls.filter(c => c.method === "insert")).toHaveLength(1);
+  fireEvent.change(titolo, { target: { value: "Seconda" } });
+  fireEvent.submit(document.getElementById("attivita-modulo")!);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(state.calls.filter(c => c.method === "insert")).toHaveLength(2);
+}, 30000);
+
 it("collega una nuova attività alla commessa e la destina all’Ufficio", async () => {
-  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova" })[0]);
+  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllare conferma materiali" } });
+  // In vista accanto a persona e scadenza, senza aprire sezioni.
   fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
-  expect(screen.getByRole("link", { name: "Apri ufficio" })).toHaveAttribute("href", "/azienda/ordini/order-demo?tab=cantiere&vista_cantiere=ufficio");
+  expect(screen.queryByRole("link", { name: "Apri ufficio" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
   await waitFor(() => expect(state.calls.find(c => c.method === "insert")?.args[0]).toMatchObject({ order_id: "order-demo", activity_scope: "ufficio", office_stage: "altro", assigned_to: "me", category: "ordini" }));
   expect(state.calls.filter(c => c.method === "insert")).toHaveLength(1);
@@ -297,13 +315,14 @@ it("aggiunge la commessa a un’attività esistente mantenendo il collegamento C
   state.tasks = [task("crm", { contact_id: "contatto", contatto: { id: "contatto", first_name: "Anna", last_name: "Rossi" } })];
   page(); fireEvent.click(screen.getByRole("button", { name: "Attività crm" }));
   fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
+  expect(screen.getByRole("link", { name: "Apri ufficio" })).toHaveAttribute("href", "/azienda/ordini/order-demo?tab=cantiere&vista_cantiere=ufficio");
   fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
   await waitFor(() => expect(state.calls.find(c => c.method === "update")?.args[0]).toMatchObject({ order_id: "order-demo", activity_scope: "ufficio", contact_id: "contatto" }));
   expect(state.calls).toContainEqual({ method: "eq", args: ["id", "crm"] });
   expect(state.calls.filter(c => c.method === "insert")).toHaveLength(0);
 });
 it("rimuovere la commessa dalla bozza mantiene l’attività generale", async () => {
-  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova" })[0]);
+  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Attività senza commessa" } });
   fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
   fireEvent.click(screen.getByRole("button", { name: "Togli il collegamento alla commessa" }));
@@ -347,7 +366,7 @@ it("passa da Progetti a Pipeline mantenendo filtro e attività della squadra", a
 it('P0 cambio di area deve disabilitare Fatte per la riga nascosta',async()=>{
  state.tasks=[task('solo'),task('area',{ufficio_id:'office',area_mia:true})]
  page()
- fireEvent.keyDown(screen.getByLabelText('Opzioni della lista'),{key:'Enter'})
+ fireEvent.keyDown(screen.getByRole('button',{name:'Filtri'}),{key:'Enter'})
  fireEvent.click(await screen.findByText('Seleziona più attività'))
  await scegliNelMenu('Ambito attività','Senza area')
  fireEvent.click(screen.getByLabelText('Seleziona le attività gestibili di questa pagina'))
@@ -395,10 +414,10 @@ it("Indietro dalla commessa ripristina la ricerca e la riga di partenza", () => 
     <Route path="/" element={<Page />} />
     <Route path="/azienda/ordini/order" element={<Back />} />
   </Routes></QueryClientProvider></MemoryRouter>);
-  fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), {target:{value:"linked"}});
+  fireEvent.change(screen.getByRole("searchbox", { name: "Cerca attività" }), {target:{value:"linked"}});
   fireEvent.click(screen.getByRole("link",{name:"ORD-1"}));
   fireEvent.click(screen.getByText("Torna"));
-  expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("linked");
+  expect(screen.getByRole("searchbox", { name: "Cerca attività" })).toHaveValue("linked");
   expect(screen.getByRole("button",{name:"Attività linked"})).toHaveFocus();
 });
 
@@ -410,11 +429,11 @@ it("incrocia priorità e ricerca prima della paginazione e ripristina l'elenco",
   expect(screen.getByRole("button", { name: "Attività posa" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Attività fuori" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Attività 1" })).toBeNull();
-  fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), { target: { value: "inesistente" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Cerca attività" }), { target: { value: "inesistente" } });
   expect(screen.queryByRole("button", { name: "Attività posa" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
   expect(screen.getByRole("combobox", { name: "Filtro priorità" })).toHaveValue("all");
-  expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("");
+  expect(screen.getByRole("searchbox", { name: "Cerca attività" })).toHaveValue("");
   expect(screen.getByRole("button", { name: "Attività 1" })).toBeVisible();
 });
 
@@ -444,7 +463,7 @@ it.each(["","?vista=elenco","?vista=agenda"])("mostra l'agenda personale al prim
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   render(<MemoryRouter initialEntries={["/azienda/attivita"+query]}><QueryClientProvider client={client}><TabAttivita/></QueryClientProvider></MemoryRouter>);
   const nav=within(screen.getByRole("navigation",{name:"Attività"}));
-  expect(nav.getAllByRole("button")[0]).toHaveAccessibleName("Agenda personale");
+  expect(nav.getAllByRole("button")[0]).toHaveAccessibleName("Le mie attività");
   expect(nav.getAllByRole("button")[0]).toHaveAttribute("aria-pressed","true");
   expect(nav.queryByText("Elenco")).toBeNull();
   expect(nav.queryByText("Squadra")).toBeNull();
@@ -484,7 +503,7 @@ it.each([false,true])("mostra l'ambito team solo con il permesso dedicato (%s)",
   const nav = within(screen.getByRole("navigation",{name:"Attività"}));
   const teamButton = nav.queryByRole("button",{name:"Attività del team"});
   if (team) {
-    expect(nav.getAllByRole("button")[2]).toBe(teamButton);
+    expect(nav.getAllByRole("button")[1]).toBe(teamButton);
     expect(teamButton).toHaveAttribute("aria-pressed","false");
   } else expect(teamButton).toBeNull();
   expect(nav.queryByRole("button",{name:"Bacheca"})).toBeNull();
@@ -497,23 +516,28 @@ it.each([false,true])("mostra l'ambito team solo con il permesso dedicato (%s)",
   expect(screen.queryByRole("separator",{name:"Larghezza calendario"})).toBeNull();
   expect(localStorage.getItem("view-choice:v1:me:company:agenda.width")).toBe("0");
   fireEvent.click(nav.getByRole("button",{name:"Progetti"}));
-  const projectViews = within(screen.getByRole("group",{name:"Vista"}));
-  expect(!!projectViews.queryByRole("button",{name:"Cronoprogramma"})).toBe(team);
-  // «Di chi» sono si sceglie a parte, e vale per ogni vista: prima «Team» era una copia dell'elenco.
-  const diChi = screen.queryByRole("group",{name:"Di chi"});
+  const progetti = nav.getByRole("button",{name:"Progetti"});
+  expect(progetti).toHaveAttribute("aria-pressed","true");
+  // «Di chi» è un filtro della barra: chi vede il team parte da tutti, gli altri non ce l'hanno perché vedono solo le proprie.
+  const diChi = screen.queryByRole("combobox",{name:"Di chi"});
   expect(!!diChi).toBe(team);
-  if (diChi) expect(within(diChi).getByRole("button",{name:"Mie"})).toHaveAttribute("aria-pressed","true");
-  fireEvent.click(projectViews.getByRole("button",{name:"Bacheca"}));
-  expect(nav.getByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
   if (team) {
-    fireEvent.click(within(screen.getByRole("group",{name:"Di chi"})).getByRole("button",{name:"Tutto il team"}));
-    await waitFor(()=>expect(within(screen.getByRole("group",{name:"Di chi"})).getByRole("button",{name:"Tutto il team"})).toHaveAttribute("aria-pressed","true"));
-    // La vista resta quella scelta.
-    expect(within(screen.getByRole("group",{name:"Vista"})).getByRole("button",{name:"Bacheca"})).toHaveAttribute("aria-pressed","true");
-    expect(screen.getByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
+    expect(diChi).toHaveValue("tutti");
+    const viste = () => within(screen.getByRole("group",{name:"Vista"}));
+    expect(viste().getByRole("button",{name:"Cronoprogramma"})).toBeVisible();
+    fireEvent.click(viste().getByRole("button",{name:"Bacheca"}));
+    expect(progetti).toHaveAttribute("aria-pressed","true");
     expect(await screen.findByText("Attività other")).toBeVisible();
-    fireEvent.click(within(screen.getByRole("group",{name:"Di chi"})).getByRole("button",{name:"Mie"}));
+    fireEvent.change(screen.getByRole("combobox",{name:"Di chi"}),{target:{value:"mie"}});
+    // La vista resta quella scelta, cambia solo di chi sono.
     await waitFor(()=>expect(screen.queryByText("Attività other")).toBeNull());
+    expect(viste().getByRole("button",{name:"Bacheca"})).toHaveAttribute("aria-pressed","true");
+    // Tornando alle proprie si ritrova l'elenco, non la bacheca dei progetti.
+    fireEvent.click(nav.getByRole("button",{name:"Le mie attività"}));
+    expect(viste().getByRole("button",{name:"Elenco"})).toHaveAttribute("aria-pressed","true");
+    fireEvent.click(progetti);
+    await waitFor(()=>expect(screen.getByRole("combobox",{name:"Di chi"})).toHaveValue("tutti"));
+    fireEvent.click(nav.getByRole("button",{name:"Le mie attività"}));
   }
   await waitFor(()=>expect(state.calls.some(c=>c.args[0]==="registro_accesso")).toBe(true));
   expect(screen.queryByRole("tab",{name:"Report"})).toBeNull();

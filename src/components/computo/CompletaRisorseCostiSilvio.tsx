@@ -26,9 +26,9 @@ export default function CompletaRisorseCostiSilvio({voce,risorse,onSave,onClose,
     {r.base!=='percentuale'&&<label className="grid w-24 gap-1">{r.tipo==='manodopera'?'Persone':'Fattore'}<Input className="h-8 bg-white" inputMode="decimal" maxLength={32} aria-label={`Fattore risorsa ${i+1}`} value={r.fattore} onChange={e=>patch(r.id,{fattore:e.target.value})}/></label>}
    </div></details>
   </fieldset>)}</div>
-  <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><p>Costo risorse {dettaglio.incompleto?'parziale':'totale'}: <strong className="tabular-nums">{missing===draft.length?'—':formatCurrency(soldi(dettaglio.costo))}</strong>{missing>0&&<span className="ml-2 text-amber-800">{missing} da completare</span>}</p><span className="text-slate-500">Costi comuni calcolati nel riepilogo</span></div>
+  <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><p>Costo risorse {dettaglio.incompleto?'parziale':'totale'}: <strong className="tabular-nums">{missing===draft.length?'—':formatCurrency(soldi(dettaglio.costo))}</strong>{missing>0&&<span className="ml-2 text-allerta-800">{missing} da completare</span>}</p><span className="text-slate-500">Costi comuni calcolati nel riepilogo</span></div>
   {invalid&&<p role="alert" className="text-xs text-red-700">Usa numeri positivi o zero; lascia vuoti i dati che non conosci.</p>}
-  {superata&&<p role="alert" className="text-xs text-amber-800">I dati sono cambiati. Chiudi e riapri le risorse aggiornate prima di salvare.</p>}
+  {superata&&<p role="alert" className="text-xs text-allerta-800">I dati sono cambiati. Chiudi e riapri le risorse aggiornate prima di salvare.</p>}
   {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
   <div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={onClose}>Annulla</Button><Button size="sm" disabled={busy||superata||invalid||!changed} onClick={()=>void save()}>{busy?'Salvataggio…':'Salva costi'}</Button></div>
  </section>;

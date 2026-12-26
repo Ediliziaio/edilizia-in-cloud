@@ -76,10 +76,10 @@ export function ContiBancariManuali() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-lg text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {t("Aggiungi i conti correnti da usare in prima nota, negli incassi e nei pagamenti anche senza collegare la banca.")}
         </p>
-        {puoGestire && <NuovoInTestata dati={{ etichetta: t("Aggiungi conto"), onClick: () => apri("nuovo"), disabled: isLoading || !!accountsError }}>
+        {puoGestire && <NuovoInTestata sempre dati={{ etichetta: t("Aggiungi conto"), onClick: () => apri("nuovo"), disabled: isLoading || !!accountsError }}>
           <Button size="sm" onClick={() => apri("nuovo")} disabled={isLoading || !!accountsError}>
             <Plus className="mr-1.5 h-4 w-4" /> {t("Aggiungi conto")}
           </Button>

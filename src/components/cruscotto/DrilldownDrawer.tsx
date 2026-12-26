@@ -1,3 +1,4 @@
+import { formatPct } from "@/lib/controlloGestione/formatCG";
 import { memo, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
@@ -186,7 +187,7 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
                 <span className="text-xs text-muted-foreground">{t("Costi da registrare")}</span>
               ) : (
                 <span className={cn("font-bold tabular-nums", tonoMargine(marginPct).testo)}>
-                  {marginPct.toFixed(1)}%
+                  {formatPct(marginPct)}
                 </span>
               )}
             </div>

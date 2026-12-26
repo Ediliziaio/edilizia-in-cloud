@@ -261,7 +261,7 @@ function Numeri({ voci, inArrivo, destra }: { voci: Numero[]; inArrivo?: boolean
       />
     );
   return (
-    <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={ChartColumn} destra={destra}>
+    <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={ChartColumn} destra={destra}>
       {voci.map((v) => (
         <OperationalSummaryMetric
           key={v.nome}

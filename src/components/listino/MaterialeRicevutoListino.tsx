@@ -76,7 +76,7 @@ function PropostaListino({ companyId, tipo, documento, fonte, riga, dopo }: Font
     {errore && <p role="alert">{errore}</p>}
     {proposta && <div className="space-y-2 rounded-md border bg-background p-3">
       <strong>{proposta.nome} {proposta.codice} · {proposta.fornitore}</strong>
-      <p>{t(proposta.origine.fatturato ? "Costo da fattura" : "Costo provvisorio da DDT")} · {proposta.precedente != null && euro.format(proposta.precedente) + " → "}
+      <p>{t(proposta.origine.fatturato ? "Costo da fattura" : "Costo provvisorio da bolla")} · {proposta.precedente != null && euro.format(proposta.precedente) + " → "}
         {proposta.prezzo == null ? t("Da definire") : euro.format(proposta.prezzo) + " / " + proposta.unita}</p>
       <p>{t("La conferma riguarda solo il listino acquisti. Giacenze e prezzi di vendita restano invariati.")}</p>
       <label className="flex items-start gap-2"><input type="checkbox" checked={standard} disabled={busy}

@@ -2,26 +2,16 @@
  * Le richieste d'offerta di una commessa, dentro «Materiali e acquisti». L'elenco e il dettaglio restano quelli di
  * /azienda/richieste-offerta: qui si vedono solo quelle della commessa e se ne crea una nuova già collegata.
  */
-import { useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
-import { ChevronDown, FileQuestion, Loader2, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronDown, FileQuestion, Plus } from "lucide-react";
+import { NuovaRichiestaDialog } from "@/components/rdo/NuovaRichiestaDialog";
 import { MiglioreOfferta } from "@/components/acquisti/MiglioreOfferta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { useAuth } from "@/contexts/AuthContext";
-import { useAzioniMateriali, useMaterialiPerFase } from "@/hooks/useMaterialiPerFase";
-import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { usePermissions } from "@/hooks/usePermissions";
-import { rfqKeys, useSupplierRfqs, type SupplierRfq } from "@/hooks/useSupplierRfqs";
-import { supabase } from "@/integrations/supabase/client";
-import { acquistabile } from "@/lib/distinta/statiFase";
-import { quantitaConUnita } from "@/lib/distinta/statoMateriale";
+import { useSupplierRfqs, type SupplierRfq } from "@/hooks/useSupplierRfqs";
 import { RDO_STATUS_COLORS, RDO_STATUS_LABELS } from "@/lib/rdoStatus";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -104,117 +94,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
             onRiga={(r) => naviga(`/azienda/richieste-offerta/${r.id}`)} />
         )}
       </RiquadroCommessa>
-      {nuova && <NuovaRichiesta orderId={orderId} orderCode={orderCode} onChiudi={() => setNuova(false)} />}
+      {nuova && <NuovaRichiestaDialog orderId={orderId} orderCode={orderCode} onChiudi={() => setNuova(false)} />}
     </>
-  );
-}
-
-function NuovaRichiesta({ orderId, orderCode, onChiudi }: { orderId: string; orderCode?: string | null; onChiudi: () => void }) {
-  const t = useT();
-  const navigate = useNavigaDocumento();
-  const qc = useQueryClient();
-  const { effectiveCompany } = useAuth();
-  const { create } = useSupplierRfqs([orderId]);
-  const { suppliers } = useOperationalSuppliers();
-  const { fasi, isLoading } = useMaterialiPerFase(orderId);
-  const azioni = useAzioniMateriali(orderId, orderCode);
-  const [titolo, setTitolo] = useState(`Richiesta d'offerta${orderCode ? ` — ${orderCode}` : ""}`);
-  const [fabbisogno, setFabbisogno] = useState("");
-  const [scadenza, setScadenza] = useState("");
-  const [articoli, setArticoli] = useState<Set<string>>(new Set());
-  const [fornitori, setFornitori] = useState<Set<string>>(new Set());
-  const [occupato, setOccupato] = useState(false);
-  const [cercaFornitore, setCercaFornitore] = useState("");
-  const attivi = suppliers.filter((s: { is_active?: boolean | null }) => s.is_active !== false) as Array<{ id: string; name: string }>;
-
-  // Solo ciò che si può davvero chiedere: materiali ancora da comprare, di fasi validate.
-  // Una riga già chiesta a un fornitore si può chiedere a un altro: il doppione sullo stesso fornitore lo ferma il database.
-  const daChiedere = useMemo(() => fasi.flatMap(f => acquistabile(f.validazione?.stato ?? null)
-    ? f.materiali.filter(m => m.ordinabile) : []), [fasi]);
-
-  const inverti = (set: Set<string>, id: string) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n; };
-  const crea = async () => {
-    if (!titolo.trim() || !effectiveCompany?.id || occupato) return;
-    setOccupato(true);
-    try {
-      let id: string;
-      if (articoli.size > 0) {
-        id = await azioni.richiediOfferta.mutateAsync({ ids: [...articoli], titolo: titolo.trim(), fornitori: [...fornitori], scadenza: scadenza || null });
-        if (fabbisogno) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { error } = await (supabase as any).from("supplier_rfqs").update({ data_fabbisogno: fabbisogno }).eq("id", id);
-          if (error) toast.error(t("Richiesta creata, ma la data in cantiere non è stata salvata"));
-        }
-      } else {
-        const rfq = await create.mutateAsync({ titolo: titolo.trim(), order_id: orderId, data_fabbisogno: fabbisogno || null, scadenza_offerte: scadenza || null });
-        id = rfq.id;
-        if (fornitori.size > 0) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { error } = await (supabase as any).from("supplier_rfq_suppliers").insert(
-            [...fornitori].map(supplier_id => ({ rfq_id: id, company_id: effectiveCompany.id, supplier_id })));
-          if (error) toast.error(t("Richiesta creata, ma i fornitori non sono stati aggiunti"));
-          else void qc.invalidateQueries({ queryKey: rfqKeys.all });
-        }
-      }
-      onChiudi();
-      navigate(`/azienda/richieste-offerta/${id}`);
-    } catch {
-      // L'errore l'ha già detto la mutazione: la finestra resta aperta con quello che si è scritto.
-    } finally {
-      setOccupato(false);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={aperto => { if (!aperto) onChiudi(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("Nuova richiesta d’offerta")}</DialogTitle>
-          <DialogDescription>{orderCode && `${t("Commessa {codice}.", { codice: orderCode })} `}{t("Invio e registrazione delle offerte si gestiscono dalla pagina della richiesta.")}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("Cosa ti serve")}</span>
-            <Input value={titolo} onChange={e => setTitolo(e.target.value)} />
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block space-y-1 text-sm"><span className="font-medium">{t("In cantiere entro")}</span>
-              <Input type="date" value={fabbisogno} onChange={e => setFabbisogno(e.target.value)} /></label>
-            <label className="block space-y-1 text-sm"><span className="font-medium">{t("Risposta entro")}</span>
-              <Input type="date" value={scadenza} onChange={e => setScadenza(e.target.value)} /></label>
-          </div>
-          <fieldset className="max-h-44 space-y-1 overflow-auto rounded border p-2">
-            <legend className="px-1 text-sm font-medium">{t("Articoli da chiedere")}</legend>
-            {isLoading ? <p role="status" className="text-xs text-muted-foreground">{t("Caricamento…")}</p>
-              : daChiedere.length === 0 ? <p className="text-xs text-muted-foreground">{t("Nessun articolo da comprare: le voci le scrivi nella richiesta.")}</p>
-              : daChiedere.map(m => (
-                <label key={m.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={articoli.has(m.id)} onCheckedChange={() => setArticoli(inverti(articoli, m.id))} />
-                  <span className="min-w-0 flex-1 truncate">{m.name}{m.supplier_rfq_item_id ? <span className="ml-1 text-xs text-orange-800">{t("già chiesto")}</span> : null}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{quantitaConUnita(m.quantity, m.unita_misura)}</span>
-                </label>
-              ))}
-          </fieldset>
-          <fieldset className="space-y-1.5 rounded border p-2">
-            <legend className="px-1 text-sm font-medium">{t("Fornitori a cui chiederla")}{fornitori.size > 0 ? ` (${fornitori.size})` : ""}</legend>
-            <Input aria-label={t("Cerca il fornitore")} placeholder={t("Cerca il fornitore…")} className="h-8" value={cercaFornitore} onChange={(e) => setCercaFornitore(e.target.value)} />
-            <div className="max-h-40 space-y-1 overflow-auto">
-              {attivi.filter((s) => s.name.toLowerCase().includes(cercaFornitore.trim().toLowerCase()) || fornitori.has(s.id)).map((s) => (
-                <label key={s.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={fornitori.has(s.id)} onCheckedChange={() => setFornitori(inverti(fornitori, s.id))} />
-                  <span className="min-w-0 truncate">{s.name}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onChiudi} disabled={occupato}>{t("Annulla")}</Button>
-          <Button onClick={() => void crea()} disabled={!titolo.trim() || occupato}>
-            {occupato && <Loader2 className="h-4 w-4 animate-spin" />}{t("Crea richiesta")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

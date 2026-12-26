@@ -266,7 +266,7 @@ describe("Impostazioni → Automazioni", () => {
 
   it("la rotta, il menu e la ricerca ci sono; l'interruttore non sta più fra le Approvazioni", () => {
     expect(readFileSync("src/routes/companyRoutes.tsx", "utf8")).toContain('<Route path="automazioni" element={withCompanyPermission("canViewCosts", <SettingsAutomazioni />)} />');
-    expect(readFileSync("src/lib/impostazioni/navigazioneImpostazioni.tsx", "utf8")).toContain('{ label: "Automazioni", sezioni: ["automazioni"] }');
+    expect(readFileSync("src/lib/impostazioni/navigazioneImpostazioni.tsx", "utf8")).toContain('{ label: GRUPPO_AVANZATE, sezioni: ["automazioni", ');
     expect(readFileSync("src/lib/impostazioni/indiceImpostazioni.ts", "utf8")).toContain("url: `${BASE}/automazioni`");
     expect(readFileSync("src/pages/azienda/settings/SettingsApprovazioni.tsx", "utf8")).not.toContain("Collegamento");
   });

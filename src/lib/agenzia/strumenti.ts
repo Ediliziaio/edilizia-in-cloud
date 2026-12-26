@@ -1,11 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, ContactRound, FileSignature, LayoutDashboard, ListChecks, Mail, Megaphone, MessageCircle, PieChart, Share2, Star, Target, Workflow } from "lucide-react";
+import { CalendarDays, ContactRound, FileSignature, Handshake, LayoutDashboard, ListChecks, Mail, Megaphone, MessageCircle, MessagesSquare, PieChart, Share2, Star, Target, TrendingUp, Workflow } from "lucide-react";
 import type { MultiCompanyAccess } from "@/types/auth";
 
 /** Gli strumenti di un cliente che l'agenzia apre dall'area: ogni voce è una pagina del gestionale del cliente, coi permessi che lui ha dato. Nomi e icone sono quelli del suo menu. */
 export interface Strumento { nome: string; pagina: string; icona: LucideIcon }
-export const STRUMENTI: readonly { gruppo: string; voci: readonly Strumento[] }[] = [
-  { gruppo: "CRM e vendita", voci: [
+export const STRUMENTI: readonly { gruppo: string; icona: LucideIcon; voci: readonly Strumento[] }[] = [
+  { gruppo: "CRM e vendita", icona: Handshake, voci: [
     { nome: "Dashboard marketing", pagina: "/azienda/marketing", icona: LayoutDashboard },
     { nome: "Contatti", pagina: "/azienda/marketing/contatti", icona: ContactRound },
     { nome: "Opportunità", pagina: "/azienda/marketing/opportunita", icona: Target },
@@ -13,13 +13,13 @@ export const STRUMENTI: readonly { gruppo: string; voci: readonly Strumento[] }[
     { nome: "Preventivi", pagina: "/azienda/marketing/preventivi", icona: FileSignature },
     { nome: "Reportistica", pagina: "/azienda/marketing/reportistica", icona: PieChart },
   ] },
-  { gruppo: "Marketing", voci: [
+  { gruppo: "Marketing", icona: TrendingUp, voci: [
     { nome: "Pubblicità", pagina: "/azienda/marketing/pubblicita", icona: Megaphone },
     { nome: "Moduli lead", pagina: "/azienda/impostazioni/lead-forms", icona: ListChecks },
     { nome: "Social", pagina: "/azienda/marketing/social", icona: Share2 },
     { nome: "Recensioni", pagina: "/azienda/marketing/reputazione", icona: Star },
   ] },
-  { gruppo: "Comunicazione", voci: [
+  { gruppo: "Comunicazione", icona: MessagesSquare, voci: [
     { nome: "Email marketing", pagina: "/azienda/marketing/email", icona: Mail },
     { nome: "WhatsApp", pagina: "/azienda/whatsapp", icona: MessageCircle },
     { nome: "Automazioni", pagina: "/azienda/automazioni", icona: Workflow },

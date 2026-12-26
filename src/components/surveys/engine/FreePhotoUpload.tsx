@@ -9,6 +9,8 @@
  *
  * Le foto sono salvate con type='photo' e checklist_key=null, con scope
  * opzionale area/elemento (così confluiscono nel report nel punto giusto).
+ *
+ * Da telefono la foto si salva prima sul telefono e parte da sola: si continua a scattare anche senza linea.
  */
 import { useState, useRef } from "react";
 import type { SurveyMediaRow } from "@/types/surveys";
@@ -19,11 +21,16 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { fotoDelPosto, mettiAlSicuro, useFotoInAttesa } from "@/hooks/useFotoInAttesa";
+import { FotoSulTelefono } from "./FotoSulTelefono";
 
 export interface FreePhotoUploadProps {
   surveyId: string;
   areaId?: string | null;
   elementId?: string | null;
+  /** Solo telefono: all'invio si ricontrolla che l'azienda sia questa e che il rilievo non sia firmato. */
+  companyId?: string;
   /** Media dello scope corrente — il componente filtra le foto libere (type photo && !checklist_key). */
   media: SurveyMediaRow[];
   onMediaAdded?: (m: SurveyMediaRow) => void;
@@ -32,7 +39,8 @@ export interface FreePhotoUploadProps {
 }
 
 export function FreePhotoUpload({
-  surveyId, areaId, elementId, media, onMediaAdded, onMediaDeleted,
+  surveyId, areaId, companyId,
+  elementId, media, onMediaAdded, onMediaDeleted,
   label,
 }: FreePhotoUploadProps) {
   const [uploading, setUploading] = useState(false);
@@ -44,11 +52,19 @@ export function FreePhotoUpload({
   const t = useT();
   const titolo = label ?? t("Foto libere");
 
+  const telefono = useIsMobile();
+  const attesa = useFotoInAttesa(surveyId, telefono, onMediaAdded, { areaId, elementId });
   const photos = media.filter((m) => m.type === "photo" && !m.checklist_key);
+  const inAttesa = fotoDelPosto(attesa.foto, { areaId, elementId }).filter((f) => !photos.some((p) => p.id === f.id));
 
   const handleFiles = async (files: FileList | File[] | null) => {
     // Snapshot immediato: la FileList è "live" e viene azzerata da value="".
-    const list = Array.from(files ?? []);
+    let list = Array.from(files ?? []);
+    if (telefono) {
+      const { scarti, fuori } = await mettiAlSicuro({ surveyId, areaId, elementId, companyId }, list);
+      if (scarti.length) toast.error(t("File non valido"), { description: scarti.map((s) => t(s)).join(" ") });
+      list = fuori;
+    }
     if (list.length === 0 || inCorso.current) return;
     inCorso.current = true;
     let indice = 0;
@@ -98,12 +114,12 @@ export function FreePhotoUpload({
 
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
         <ImageIcon className="h-3 w-3" />
-        {titolo}{photos.length > 0 ? ` · ${photos.length}` : ""}
+        {titolo}{photos.length + inAttesa.length > 0 ? ` · ${photos.length + inAttesa.length}` : ""}
       </p>
 
-      {photos.length > 0 && (
+      {photos.length + inAttesa.length > 0 && (
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {photos.map((p) => (
             <div key={p.id} className="relative aspect-square">
@@ -117,7 +133,7 @@ export function FreePhotoUpload({
               <button
                 type="button"
                 onClick={() => handleDelete(p.id)}
-                className="absolute top-1 right-1 bg-black/60 hover:bg-rose-600 text-white rounded-full p-1.5"
+                className="absolute top-1 right-1 bg-black/60 hover:bg-rose-600 text-white rounded-full p-1.5 max-md:after:absolute max-md:after:-inset-2.5 max-md:after:content-['']"
                 title={t("Elimina")}
                 aria-label={t("Elimina foto")}
               >
@@ -125,6 +141,7 @@ export function FreePhotoUpload({
               </button>
             </div>
           ))}
+          {inAttesa.map((f) => <FotoSulTelefono key={f.id} foto={f} inInvio={attesa.inInvio === f.id} />)}
         </div>
       )}
 
@@ -151,8 +168,8 @@ export function FreePhotoUpload({
         </Button>
       </div>
 
-      {daRiprovare.length > 0 && <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-        <p role="alert" className="text-xs text-amber-900">{t("Le foto rimaste sono ancora da inviare; puoi riprovare.")}</p>
+      {daRiprovare.length > 0 && <div className="space-y-2 rounded-lg border border-orange-300 bg-orange-50 p-3">
+        <p role="alert" className="text-xs text-orange-900">{t("Le foto rimaste sono ancora da inviare; puoi riprovare.")}</p>
         <p className="break-words text-xs">{daRiprovare.map(f => f.name).join(", ")}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => void handleFiles(daRiprovare)}>{t("Riprova caricamento foto")}</Button>

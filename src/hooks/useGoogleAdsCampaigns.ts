@@ -63,8 +63,10 @@ export function useGoogleAdsCampaigns(companyId: string | undefined) {
           throw error;
         }
         return (data ?? []) as GoogleAdsCampaignRow[];
-      } catch {
-        return [];
+      } catch (err) {
+        // Un errore resta un errore: un elenco vuoto farebbe credere che non ci siano campagne.
+        console.warn("[useGoogleAdsCampaigns] lettura non riuscita", err);
+        throw err;
       }
     },
     enabled: !!companyId,
@@ -254,6 +256,8 @@ export function useGoogleAdsCampaigns(companyId: string | undefined) {
     () => ({
       campaigns: allCampaigns,
       isLoading: query.isLoading,
+      isError: query.isError,
+      refetch: query.refetch,
       saveDraft: saveDraftMutation.mutateAsync,
       updateDraft: updateDraftMutation.mutateAsync,
       updateStatus: updateStatusMutation.mutateAsync,
@@ -266,6 +270,8 @@ export function useGoogleAdsCampaigns(companyId: string | undefined) {
     [
       allCampaigns,
       query.isLoading,
+      query.isError,
+      query.refetch,
       saveDraftMutation.mutateAsync,
       updateDraftMutation.mutateAsync,
       updateStatusMutation.mutateAsync,

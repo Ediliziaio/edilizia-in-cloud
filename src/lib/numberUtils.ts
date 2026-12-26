@@ -8,6 +8,24 @@ export function safeNumber(value: unknown, fallback = 0): number {
 }
 
 /**
+ * Un importo che il database manda vuoto a chi non ha il permesso di vederlo (24/12/2026).
+ * Resta `null`, che a schermo è «—»: con `safeNumber` diventava 0 €, cioè un numero falso.
+ */
+export function importoVisibile(value: unknown): number | null {
+  return value == null ? null : safeNumber(value);
+}
+
+/** La somma, ma solo se gli importi si vedono tutti: una somma parziale sembrerebbe quella vera. */
+export function sommaVisibile(valori: Iterable<number | null>): number | null {
+  let somma = 0;
+  for (const valore of valori) {
+    if (valore === null) return null;
+    somma += valore;
+  }
+  return somma;
+}
+
+/**
  * Arrotondamento al centesimo per gli importi in denaro.
  *
  * `Math.round(n * 100) / 100` sbaglia quando il valore cade sul mezzo

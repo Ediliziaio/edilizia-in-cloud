@@ -11,7 +11,8 @@
   line-height: 1.5;
   font-weight: 600;
 }
-.settings-workspace [data-ui="tabs-list"] {
+/* Le sottoschede dell'area azienda sono quelle di area-azienda.css (25/12/2026): queste restano per i moduli del superadmin. */
+.settings-workspace:not(.eic-workspace) [data-ui="tabs-list"] {
   max-width: 100%;
   height: auto;
   min-height: 2rem;
@@ -20,13 +21,13 @@
   padding: .125rem;
   border-radius: .625rem;
 }
-.settings-workspace [data-ui="tabs-trigger"]:where(:not(.eic-workspace-tab)) {
+.settings-workspace:not(.eic-workspace) [data-ui="tabs-trigger"]:where(:not(.eic-workspace-tab)) {
   /* 25/11/2026: da 36 a 28px, come le linguette del resto dell'app. */
   min-height: 1.75rem;
   border-radius: .375rem;
   border-bottom-color: transparent;
 }
-.settings-workspace [data-ui="tabs-trigger"][data-state="active"]:where(:not(.eic-workspace-tab)) {
+.settings-workspace:not(.eic-workspace) [data-ui="tabs-trigger"][data-state="active"]:where(:not(.eic-workspace-tab)) {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   box-shadow: 0 1px 3px hsl(var(--foreground) / .08);
@@ -140,7 +141,7 @@
   /* Linguette: 28px e testo 12px (erano 36px con testo 14px). */
   .settings-workspace [role="tab"].h-9,
   .settings-workspace [role="tab"].h-10 { height: 1.75rem; }
-  .settings-workspace [role="tab"] {
+  .settings-workspace [role="tab"]:not(.eic-workspace-tab) {
     min-height: 1.75rem;
     padding-top: .25rem;
     padding-bottom: .25rem;
@@ -253,3 +254,35 @@
      12, 14 o 16px a seconda di chi aveva scritto la pagina. */
   .settings-content p.text-muted-foreground:is(.text-sm, .text-base) { font-size: .75rem; line-height: 1.4; }
 }
+
+/* La barra delle Impostazioni (25/12/2026): schede a sinistra, stato e «Salva» a destra. Alta uguale con o senza schede e
+   con o senza «Salva», così passando da una pagina all'altra il contenuto non si sposta. */
+.barra-impostazioni { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
+.barra-impostazioni-schede { min-width: 0; flex: 0 1 auto; max-width: 100%; }
+/* La barra di vetro è quella fuori: l'elenco delle schede, dentro, non ha una cornice sua. */
+.settings-workspace .barra-impostazioni .eic-workspace-tabs { width: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.barra-impostazioni-comandi { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; margin-left: auto; padding-inline: .5rem .125rem; }
+@media (min-width: 768px) { .barra-impostazioni { min-height: 3rem; } }
+/* Da computer una riga sola di comandi: se le schede sono tante vanno a capo loro, «Salva» resta a destra. */
+@media (min-width: 1280px) { .barra-impostazioni { flex-wrap: nowrap; } .barra-impostazioni-comandi { flex: none; flex-wrap: nowrap; } }
+@media (max-width: 767.98px) {
+  .settings-workspace .barra-impostazioni.eic-workspace-tabs { flex-wrap: wrap; }
+  /* I collegamenti alle sezioni scorrono di lato: non si stringono fino ad accavallarsi. */
+  .settings-workspace .eic-workspace-tabs nav > .eic-workspace-tab { flex: 1 0 auto; }
+  .barra-impostazioni-schede, .settings-workspace .barra-impostazioni .eic-workspace-tabs { width: 100%; }
+  .barra-impostazioni-comandi { width: 100%; min-height: 2.75rem; flex-wrap: nowrap; margin-left: 0; padding-inline: .375rem .125rem; }
+  /* Una riga sola anche da telefono: si stringe la frase dello stato, non va a capo «Salva». */
+  .barra-impostazioni-comandi [role="status"] { flex: 1 1 0; }
+  .barra-impostazioni-comandi [role="status"] > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* L'indice delle sezioni nelle pagine di un gruppo: sotto la barra delle pagine sorelle, fermo come lei. */
+.barra-impostazioni-sotto {
+  position: sticky; top: 4rem; z-index: 30; width: fit-content; max-width: 100%; padding: .25rem;
+  border: 1px solid var(--vetro-bordo, hsl(var(--border))); border-radius: .75rem; background: var(--vetro, hsl(var(--card)));
+}
+.barra-impostazioni-sotto .eic-workspace-tab { padding: .3125rem .75rem; border-radius: .55rem; font-size: .75rem; font-weight: 600; }
+.barra-impostazioni-sotto .eic-workspace-tab[data-state="active"] { font-weight: 800; }
+.barra-impostazioni-sotto .eic-workspace-tab-marker { border-radius: .55rem; }
+body:has([data-impersonation-banner]) .barra-impostazioni-sotto { top: 6.75rem; }
+/* Un'àncora si ferma sotto la barra, non dietro. */
+.settings-content :is(section, form, div)[id] { scroll-margin-top: 5rem; }

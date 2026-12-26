@@ -237,7 +237,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
 
   // ─── EFFECTS: scroll auto in fondo + reset draft on session change ────
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages?.length) messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
 
   // 🆕 GAP 1 (Discoverability): deep-link autosend + resume
@@ -353,6 +353,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
     });
   };
 
+  const cercaRef = useRef<HTMLInputElement>(null);
   const handleNewChat = () => {
     setActiveSessionId(null);
     setActivePersonaKey(null);
@@ -366,7 +367,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
   return (
     <div className={cn(
       "flex flex-col gap-4",
-      embedded ? "xl:h-[calc(100dvh-12rem)] xl:min-h-[34rem]" : "h-[calc(100vh-4rem)]",
+      embedded ? "xl:h-[calc(100dvh-18rem)] xl:min-h-[30rem]" : "h-[calc(100vh-4rem)]",
     )}>
       {!embedded && (
         <>
@@ -395,7 +396,8 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
       {embedded && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">{t("Chat con gli assistenti")}</h2>
-          <NuovoInTestata dati={{ etichetta: t("Nuova chat"), onClick: handleNewChat }}>
+          {/* Da telefono porta a «Cerca un assistente»: da una chat ancora vuota prima non si vedeva succedere niente. */}
+          <NuovoInTestata dati={{ etichetta: t("Nuova chat"), onClick: () => { handleNewChat(); window.setTimeout(() => cercaRef.current?.focus(), 60); } }}>
             <Button variant="outline" size="sm" onClick={handleNewChat} className="gap-2">
               <Plus className="h-4 w-4" /> {t("Nuova chat")}
             </Button>
@@ -415,6 +417,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
+                    ref={cercaRef}
                     placeholder={t("Cerca un assistente")}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}

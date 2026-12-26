@@ -93,7 +93,7 @@ export function incassiPerSettimana(
   const fra30 = piuGiorni(oggi, 30);
 
   for (const m of movimenti) {
-    if (m.direction !== "in" || m.cents <= 0) continue;
+    if (m.direction !== "in" || (m.cents <= 0 && !m.importoNascosto)) continue;
     if (!m.possibleDuplicate && m.date && m.date >= oggi && m.date <= fra30) esito.prossimi30Cents += m.cents;
     if (m.possibleDuplicate) metti(esito.daControllare, m);
     else if (!m.date) metti(esito.senzaData, m);

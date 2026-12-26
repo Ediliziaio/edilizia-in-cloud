@@ -20,7 +20,14 @@ import {
 } from "@/hooks/useCompanyWhatsappLocale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MessageCircle, Search, RefreshCw, ArrowLeft, Smartphone } from "lucide-react";
+import { MessageCircle, Search, RefreshCw, ArrowLeft, Smartphone, Clock, UserRound, Bot, Phone, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useAreaVisibile } from "@/hooks/useAreaVisibile";
+import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
+import { attesaDa } from "@/lib/whatsapp/attesa";
+import { CommesseCliente } from "@/components/whatsapp/CommesseCliente";
 import { whatsappAttachmentError } from "@/lib/companyWhatsappMedia";
 import { CompanyWhatsappEditor } from "./CompanyWhatsappEditor";
 const MESSAGE_STATE: Record<string, string> = {
@@ -48,9 +55,18 @@ function useChatMarks(key: string) {
   return [value,mark] as const;
 }
 
+const FILTRO = "inline-flex min-h-8 items-center gap-1 rounded-full bg-muted px-2.5 text-xs aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300 max-md:min-h-9";
+const AVVISO = "text-orange-700 dark:text-orange-300";
+/** La colonna del cliente resta come l'ha lasciata chi lavora, su questo computer. */
+const COLONNA = "wa-colonna-cliente";
+function colonnaAperta() {
+  try { return localStorage.getItem(COLONNA) !== "chiusa"; } catch { return true; }
+}
+
 export default function CompanyWhatsappLocaleInbox(
-  { companyId, canSend = false, initialChat = "", initialLine="", canSchedule=false, access, canViewOpportunities=false, canViewContacts=false }: { companyId: string; canSend?: boolean; initialChat?:string; initialLine?:string; canSchedule?:boolean;access?:CrmRights;canViewOpportunities?:boolean; canViewContacts?:boolean },
+  { companyId, canSend = false, initialChat = "", initialLine="", canSchedule=false, access, canViewOpportunities=false, canViewContacts=false, canViewOrders=false }: { companyId: string; canSend?: boolean; initialChat?:string; initialLine?:string; canSchedule?:boolean;access?:CrmRights;canViewOpportunities?:boolean; canViewContacts?:boolean; canViewOrders?:boolean },
 ) {
+  const t = useT();
   const { user } = useAuth();
   const state = useCompanyWhatsappLocale(companyId);
   const queryClient = useQueryClient();
@@ -68,6 +84,16 @@ export default function CompanyWhatsappLocaleInbox(
   const [showArchive,setArchive]=useState(false);
   const [waiting,setWaiting] = useState(false);
   const [details,setDetails] = useState(false);
+  // Da 1280 in su il cliente sta in una colonna fissa: aperta o ridotta a una striscia, non copre mai i messaggi.
+  const largo = !useSottoLarghezza(1280);
+  const [colonna,setColonna] = useState(colonnaAperta);
+  const mostraCliente = largo ? colonna : details;
+  const chiudiCliente = (aperta:boolean)=>{
+    if(!aperta){ stopSearch(); setFind(""); }
+    if(!largo){ setDetails(aperta); return; }
+    setColonna(aperta);
+    try { localStorage.setItem(COLONNA, aperta ? "aperta" : "chiusa"); } catch { /* vale per questa pagina */ }
+  };
   const [find,setFind] = useState("");
   type Cursor = { before: string; before_id: string };
   type Page<T> = { next_cursor: Cursor | null } & T;
@@ -124,7 +150,14 @@ export default function CompanyWhatsappLocaleInbox(
     ).values(),
   ];
   const shared=rows.get(chat)?.workspace;
-  const staff=useCompanyStaffUsers(shared && details && canSend ? companyId : undefined,"sales");
+  // Serve anche all'elenco: accanto a ogni chat c'è il nome di chi se ne occupa.
+  const staff=useCompanyStaffUsers(threadRows.some(row=>row.workspace) ? companyId : undefined,"sales");
+  const chiSegue=(id?:string|null)=>{
+    if(!id) return null;
+    if(id===user?.id) return t("Tu");
+    const persona=staff.data?.find(p=>p.id===id);
+    return [persona?.first_name,persona?.last_name].filter(Boolean).join(" ") || t("Un collega");
+  };
   const pinned={...localPins},archived={...localArchive};
   for(const [key,row] of rows){
     if(row.workspace){
@@ -136,7 +169,7 @@ export default function CompanyWhatsappLocaleInbox(
   const crmId = canViewContacts && contact(chat) ? rows.get(chat)?.contact_id : undefined;
   const opportunities=useQuery({
     queryKey:["wa-open-opportunities",companyId,user?.id,crmId,canViewOpportunities],
-    enabled:!!crmId && !!user?.id && canViewOpportunities && details,
+    enabled:!!crmId && !!user?.id && canViewOpportunities && mostraCliente,
     retry:false,
     queryFn:async()=>{
       const {supabase}=await import("@/integrations/supabase/client");
@@ -183,7 +216,14 @@ export default function CompanyWhatsappLocaleInbox(
     if((line && row?.session_id!==line) || (waiting && row?.direction!=="inbound")) return false;
     const sender = state.data?.sessions.find(t => t.id === row?.session_id);
     return `${contact(c)??""} ${phoneLabel(c.split("|")[1])} ${row?.body ?? ""} ${sender?.phone ?? ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
-  }).sort((a,b)=>Number(!!pinned[b])-Number(!!pinned[a]));
+  }).sort((a,b)=>waiting
+    // «Da rispondere»: per primo chi aspetta da più tempo, preferiti compresi.
+    ? Date.parse(rows.get(a)?.created_at??"")-Date.parse(rows.get(b)?.created_at??"")
+    : Number(!!pinned[b])-Number(!!pinned[a]));
+  const daRispondere=chats.filter(c=>rows.get(c)?.direction==="inbound" && archived[c]!==rows.get(c)?.id && (!line || rows.get(c)?.session_id===line)).length;
+  const operativa=(session?:string)=>state.data?.sessions.some(row=>row.id===session && row.purpose==="operativo") ?? false;
+  const silvioQui=!!shared && operativa(sessionId);
+  const attesa=rows.get(chat)?.direction==="inbound" ? attesaDa(rows.get(chat)?.created_at) : null;
   const connected = state.data?.enabled && !state.data.suspended &&
     state.data.sessions.some((s) =>
       s.id === sessionId && s.state === "connected"
@@ -206,6 +246,19 @@ export default function CompanyWhatsappLocaleInbox(
     }catch(error){toast.error((error as Error).message)}
     finally{update(false)}
   };
+  // Un tocco solo: la chat passa a me e, dove risponde Silvio, Silvio si ferma. «Lascia» fa il contrario.
+  const prendi=async(mia:boolean)=>{
+    if(updating||!shared||!user?.id)return;
+    const id=rows.get(chat)?.id;
+    update(true);
+    try{
+      const base={session_id:sessionId,chat_id:chatId,last_id:id};
+      if(silvioQui && !!shared.paused!==mia) await companyWaInvoke("update_chat",companyId,{...base,field:"paused",value:mia});
+      await companyWaInvoke("update_chat",companyId,{...base,field:"assignee",value:mia?user.id:null});
+    }catch(error){toast.error((error as Error).message)}
+    finally{await q.refetch();update(false)}
+  };
+  const area=useAreaVisibile(!!chat);
   const send = async (schedule?:{at:string;purpose:string}) => {
     if (!draftKey || !canReply || fileLoading || sending.current || (!text.trim() && !file)) return;
     sending.current = true;
@@ -269,38 +322,49 @@ export default function CompanyWhatsappLocaleInbox(
     }
   };
   return (
-    <section aria-label="Conversazioni WhatsApp QR Code" className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex h-[calc(100dvh-15rem)] min-h-[360px]">
-        <aside className={`${chat ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r md:w-80 lg:w-[340px]`}>
-          <div className="space-y-3 border-b p-3">
-            <div className="flex items-center justify-between"><div><h2 className="font-semibold">Conversazioni</h2><p className="text-xs text-muted-foreground">{visibleChats.length} in elenco</p></div>
-              <Button variant="ghost" size="icon" aria-label="Aggiorna conversazioni" disabled={q.isFetching} onClick={() => { void q.refetch(); if (chat) void history.refetch(); }}><RefreshCw className={`h-4 w-4 ${q.isFetching ? "animate-spin" : ""}`} /></Button>
+    <section aria-label="Conversazioni WhatsApp QR Code"
+      className={cn("overflow-hidden border bg-card", area ? "fixed inset-x-0 z-50 !mt-0 rounded-none" : chat ? "rounded-xl max-md:fixed max-md:inset-0 max-md:z-50 max-md:!mt-0 max-md:rounded-none max-md:border-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]" : "rounded-xl")}
+      style={area ? { top: area.inizio, height: area.altezza } : undefined}>
+      <div className={cn("flex", area ? "h-full" : chat ? "h-[calc(100dvh-15rem)] min-h-[360px] max-md:h-full max-md:min-h-0" : "h-[calc(100dvh-15rem)] min-h-[360px] max-md:h-[calc(100dvh-18rem)]")}>
+        <aside className={`${chat ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r md:w-72 lg:w-80`}>
+          <div className="space-y-2 border-b p-2.5">
+            <div className="flex items-center gap-1.5">
+              <h2 className="sr-only">Conversazioni</h2>
+              <div className="relative min-w-0 flex-1"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="h-9 pl-9" aria-label="Cerca conversazioni" placeholder="Cerca nome, numero o anteprima…" value={search} onChange={e => setSearch(e.target.value)} /></div>
+              <Button variant="ghost" size="icon" className="shrink-0" aria-label="Aggiorna conversazioni" disabled={q.isFetching} onClick={() => { void q.refetch(); if (chat) void history.refetch(); }}><RefreshCw className={`h-4 w-4 ${q.isFetching ? "animate-spin" : ""}`} /></Button>
             </div>
-            <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" aria-label="Cerca conversazioni" placeholder="Cerca nome, numero o anteprima…" value={search} onChange={e => setSearch(e.target.value)} /></div>
-            <div className="flex flex-wrap items-center gap-1 text-xs">
-              <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300" aria-pressed={!waiting && !showArchive && !mine} onClick={()=>{setWaiting(false);setArchive(false);onlyMine(false)}}>Tutte</button>
-              <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300" aria-pressed={waiting} onClick={()=>{setWaiting(true);setArchive(false)}}>Da rispondere</button>
-              {threadRows.some(r=>r.workspace) && <button type="button" aria-pressed={mine} onClick={()=>onlyMine(!mine)} className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300">Assegnate a me</button>}
-              <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300" aria-pressed={showArchive} onClick={()=>{setWaiting(false);setArchive(true)}}>Archiviate</button>
+            <div className="flex flex-wrap gap-1">
+              <button type="button" className={FILTRO} aria-pressed={!waiting && !showArchive && !mine} onClick={()=>{setWaiting(false);setArchive(false);onlyMine(false)}}>Tutte</button>
+              <button type="button" className={FILTRO} aria-pressed={waiting} onClick={()=>{setWaiting(true);setArchive(false)}}><span>Da rispondere</span>{daRispondere>0 && <strong className="tabular-nums">{daRispondere}</strong>}</button>
+              {threadRows.some(r=>r.workspace) && <button type="button" aria-pressed={mine} onClick={()=>onlyMine(!mine)} className={FILTRO}>Assegnate a me</button>}
+              <button type="button" className={FILTRO} aria-pressed={showArchive} onClick={()=>{setWaiting(false);setArchive(true)}}>Archiviate</button>
             </div>
-            {(line || (state.data?.sessions.length??0)>1) && <select className="w-full rounded-md border bg-background p-2 text-xs" aria-label="Numero aziendale" value={line} onChange={e=>{setLine(e.target.value);choose("")}}>
+            {(line || (state.data?.sessions.length??0)>1) && <select className="h-9 w-full rounded-md border bg-background px-2 text-xs" aria-label="Numero aziendale" value={line} onChange={e=>{setLine(e.target.value);choose("")}}>
               <option value="">Tutti i numeri</option>
-              {state.data?.sessions.map(s=><option key={s.id} value={s.id}>{s.profile_name || s.purpose} · {s.phone || "In collegamento"}</option>)}
+              {state.data?.sessions.map(s=><option key={s.id} value={s.id}>{s.profile_name || s.purpose} · {s.phone ? `+${s.phone}` : "In collegamento"}</option>)}
             </select>}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {q.isLoading && <p role="status" className="p-4 text-sm text-muted-foreground">Caricamento conversazioni…</p>}
             {q.isError && <p role="alert" className="p-3 text-sm text-destructive">Conversazioni non disponibili. Riprova con Aggiorna conversazioni.</p>}
             {visibleChats.map(c => {
               const latest = rows.get(c);
               const session = state.data?.sessions.find(row => row.id === latest?.session_id);
+              const aspetta = latest?.direction === "inbound" ? attesaDa(latest.created_at) : null;
+              const segue = chiSegue(latest?.workspace?.assignee);
+              const silvio = !!latest?.workspace && !latest.workspace.paused && operativa(latest.session_id);
               return <button key={c} type="button" aria-label={c.split("|")[1]} aria-pressed={chat === c}
-                className={`mb-1 flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chat === c ? "bg-primary/10" : "hover:bg-muted/60"}`}
+                className={`flex w-full items-start gap-2.5 border-b px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${chat === c ? "bg-orange-50 dark:bg-orange-500/15" : "hover:bg-muted/60"}`}
                 onClick={() => { if (c === chat) return; choose(c); }}>
-                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">{contact(c)?.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()||<MessageCircle className="h-5 w-5" />}</span>
-                <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{!!pinned[c] && "★ "}{contact(c)||phoneLabel(c.split("|")[1])}</span><time className="shrink-0 text-[10px] text-muted-foreground">{latest && (day(latest.created_at)===day(new Date().toISOString())?clock(latest.created_at):new Date(latest.created_at).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }))}</time></span>
-                  <span className="mt-1 block truncate text-xs text-muted-foreground">{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: {latest?.body || "Allegato"}</span>
-                  <span className="mt-1 block truncate text-[10px] text-muted-foreground">QR Code · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</span>
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">{contact(c)?.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()||<MessageCircle className="h-4 w-4" />}</span>
+                <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{!!pinned[c] && "★ "}{contact(c)||phoneLabel(c.split("|")[1])}</span><time className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{latest && (day(latest.created_at)===day(new Date().toISOString())?clock(latest.created_at):new Date(latest.created_at).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }))}</time></span>
+                  <span className="block truncate text-xs text-muted-foreground"><span className={latest?.direction === "inbound" ? "sr-only" : undefined}>{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: </span>{latest?.body || "Allegato"}</span>
+                  <span className="mt-1 flex min-h-4 items-center gap-2 overflow-hidden whitespace-nowrap text-[11px] text-muted-foreground">
+                    {aspetta && <span className={`inline-flex shrink-0 items-center gap-1 font-medium ${AVVISO}`}><Clock aria-hidden="true" className="h-3 w-3" />{t("Aspetta da {tempo}", { tempo: aspetta })}</span>}
+                    {segue ? <span className="inline-flex min-w-0 items-center gap-1"><UserRound aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="truncate">{segue}</span></span>
+                      : silvio && <span className="inline-flex shrink-0 items-center gap-1"><Bot aria-hidden="true" className="h-3 w-3" />Silvio</span>}
+                    <span className={(state.data?.sessions.length??0)>1 ? "ml-auto min-w-0 shrink-[4] truncate" : "sr-only"} title={session?.phone ? `+${session.phone}` : undefined}>{(state.data?.sessions.length??0)>1 && session?.profile_name ? <>{session.profile_name}<span className="sr-only">QR Code · {session.phone ? `+${session.phone}` : "Numero da verificare"}</span></> : <>QR Code · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</>}</span>
+                  </span>
                 </span>
               </button>;
             })}
@@ -309,55 +373,78 @@ export default function CompanyWhatsappLocaleInbox(
           </div>
         </aside>
         <div className={`${chat ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
-          {!chat ? <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"><span className="rounded-full bg-emerald-50 p-5 text-emerald-600"><MessageCircle className="h-10 w-10" /></span><h3 className="font-semibold">Le conversazioni del tuo numero aziendale</h3><p className="max-w-sm text-sm text-muted-foreground">Seleziona una chat per leggere i messaggi, consultare gli allegati e rispondere.</p><p className="max-w-sm text-xs text-muted-foreground">Puoi iniziare una conversazione dal pulsante Contatta di clienti, commesse e opportunità.</p></div> : <>
-            <header className="flex flex-wrap items-center gap-2 border-b p-3">
-              <Button className="md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { choose(""); }}><ArrowLeft className="h-4 w-4" /></Button>
-              <div className="min-w-[120px] flex-1"><h3 className="truncate font-semibold">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp QR Code</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
-              <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${connected?"max-sm:sr-only":""} ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><Smartphone className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
-              {shared?.paused && <span className="order-last w-full text-center text-xs text-amber-700 sm:order-none sm:w-auto">Silvio in pausa</span>}
-              <Button size="sm" variant="outline" aria-expanded={details} onClick={()=>{setDetails(!details);if(details){stopSearch();setFind("")}}}>Dettagli</Button>
+          {!chat ? <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"><MessageCircle aria-hidden="true" className="h-9 w-9 text-emerald-600" /><h3 className="font-semibold">{daRispondere>0 ? (daRispondere===1 ? t("Una persona aspetta risposta") : t("{n} persone aspettano risposta", { n: daRispondere })) : "Le conversazioni del tuo numero aziendale"}</h3><p className="max-w-sm text-sm text-muted-foreground">Seleziona una chat per leggere i messaggi, consultare gli allegati e rispondere.</p><p className="max-w-sm text-xs text-muted-foreground">Puoi iniziare una conversazione dal pulsante Contatta di clienti, commesse e opportunità.</p></div> : <>
+            <header className="border-b px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Button className="-ml-2 shrink-0 md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { choose(""); }}><ArrowLeft className="h-4 w-4" /></Button>
+                <div className="min-w-0 flex-1"><h3 className="truncate font-semibold leading-tight">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp QR Code</p><p className="truncate text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
+                <span className={`flex shrink-0 items-center gap-1 text-[11px] font-medium ${connected ? "text-emerald-700 dark:text-emerald-300 max-sm:sr-only" : AVVISO}`}><Smartphone aria-hidden="true" className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
+                {canReply && <Button asChild variant="ghost" size="icon" className="shrink-0 md:hidden"><a href={`tel:${phoneLabel(chatId)}`} aria-label={t("Chiama")}><Phone className="h-4 w-4" /></a></Button>}
+                {!largo && <Button size="sm" variant="outline" className="shrink-0" aria-expanded={details} onClick={()=>chiudiCliente(!details)}>Dettagli</Button>}
+              </div>
+              {shared && <div className="mt-1.5 flex min-h-8 items-center gap-2 text-xs">
+                <p className="min-w-0 flex-1 leading-snug text-muted-foreground md:truncate">
+                  {attesa && <span className={`font-medium ${AVVISO}`}>{t("Aspetta da {tempo}", { tempo: attesa })} · </span>}
+                  {shared.assignee===user?.id ? t("Te ne occupi tu") : shared.assignee ? t("Se ne occupa {nome}", { nome: chiSegue(shared.assignee)! }) : t("Nessuno se ne occupa")}
+                  {silvioQui && <> · <span className={shared.paused ? AVVISO : undefined}>{shared.paused ? "Silvio in pausa" : t("Silvio attivo")}</span></>}
+                </p>
+                {canSend && <Button size="sm" variant="outline" className="h-8 shrink-0" disabled={updating}
+                  title={silvioQui ? (shared.assignee===user?.id ? t("La chat torna libera e Silvio riprende a rispondere.") : t("La chat passa a te e Silvio smette di rispondere qui.")) : undefined}
+                  onClick={()=>void prendi(shared.assignee!==user?.id)}>
+                  {shared.assignee===user?.id ? (silvioQui ? t("Lascia a Silvio") : t("Lascia")) : shared.assignee ? t("Passa a me") : t("Prendi in mano")}
+                </Button>}
+              </div>}
             </header>
             <div className="relative flex min-h-0 flex-1">
-            {details && <aside className="absolute inset-0 z-10 flex min-w-0 flex-col gap-3 overflow-auto border-l bg-background p-4 text-sm sm:left-auto sm:w-72 sm:shadow-md xl:static xl:order-last xl:shrink-0 xl:shadow-none">
-              <div className="flex items-center justify-between"><strong>Dettagli chat</strong><Button size="sm" variant="ghost" onClick={()=>{stopSearch();setDetails(false);setFind("")}}>Chiudi</Button></div>
-              {contact(chat) && <strong>{contact(chat)}</strong>}
-              <span>{phoneLabel(chatId)}</span>
-              {contact(chat) && <a className="text-primary underline" href={"/azienda/marketing/contatti/"+rows.get(chat)?.contact_id}>Apri nel CRM</a>}
-              {crmId && canViewOpportunities && <div className="rounded-xl bg-muted/60 p-3">
-                <p className="mb-1 text-xs text-muted-foreground">Opportunità aperte</p>
-                {opportunities.isError ? "Dati non disponibili" : !opportunities.data ? "Caricamento…" : <strong>{opportunities.data.length} · {opportunities.data.reduce((sum,row)=>sum+Number(row.value??0),0).toLocaleString("it-IT",{style:"currency",currency:"EUR"})}</strong>}
+            {largo && !colonna && <div className="order-last flex w-11 shrink-0 flex-col items-center border-l py-1.5"><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Apri la colonna")} title={t("Apri la colonna")} onClick={()=>chiudiCliente(true)}><PanelRightOpen className="h-4 w-4" /></Button></div>}
+            {mostraCliente && <aside aria-label={t("Cliente")} className={cn("flex min-w-0 flex-col gap-4 overflow-y-auto bg-card p-3 text-sm", largo ? "order-last w-72 pb-20 shrink-0 border-l 2xl:w-80" : "absolute inset-0 z-10 sm:left-auto sm:w-80 sm:border-l sm:shadow-md")}>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate">{contact(chat) || t("Non ancora in rubrica")}</strong>
+                  <span className="block text-muted-foreground">{phoneLabel(chatId)}</span>
+                  {contact(chat) && <Link className={`font-medium underline-offset-2 hover:underline ${AVVISO}`} to={"/azienda/marketing/contatti/"+rows.get(chat)?.contact_id}>Apri nel CRM</Link>}
+                </div>
+                <Button size="icon" variant="ghost" className="-mr-1 -mt-1 h-8 w-8 shrink-0 max-md:h-10 max-md:w-10" aria-label={t("Chiudi la colonna")} title={t("Chiudi la colonna")} onClick={()=>chiudiCliente(false)}><PanelRightClose className="h-4 w-4" /></Button>
+              </div>
+              {crmId && canViewOrders && <CommesseCliente companyId={companyId} contactId={crmId} />}
+              {crmId && canViewOpportunities && <div>
+                <p className="text-xs font-medium text-muted-foreground">Opportunità aperte</p>
+                {opportunities.isError ? "Dati non disponibili" : !opportunities.data ? "Caricamento…" : <span className="font-medium tabular-nums">{opportunities.data.length} · {opportunities.data.reduce((sum,row)=>sum+Number(row.value??0),0).toLocaleString("it-IT",{style:"currency",currency:"EUR"})}</span>}
               </div>}
-              {shared && canSend && <div className="space-y-2 border-y py-3">
-                <label className="block text-xs">Assegna a
-                  <select className="mt-1 w-full rounded border bg-background p-2" value={shared.assignee??""} disabled={updating||!staff.data} onChange={e=>void changeChat("assignee",e.target.value||null)}>
+              {shared && canSend && <div className="space-y-2">
+                <label className="block text-xs font-medium text-muted-foreground">Assegna a
+                  <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground" value={shared.assignee??""} disabled={updating||!staff.data} onChange={e=>void changeChat("assignee",e.target.value||null)}>
                     <option value="">Nessun assegnatario</option>
                     {shared.assignee&&!staff.data?.some(r=>r.id===shared.assignee)&&<option value={shared.assignee}>Collaboratore</option>}
                     {staff.data?.map(r=><option key={r.id} value={r.id}>{r.first_name} {r.last_name}</option>)}
                   </select>
                 </label>
-                {state.data?.sessions.some(r=>r.id===sessionId && r.purpose==="operativo") && <>
-                  <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("paused",!shared.paused)}>{shared.paused?"Riattiva Silvio":"Metti in pausa Silvio"}</Button>
+                {silvioQui && <>
+                  <Button size="sm" variant="outline" className="w-full" disabled={updating} onClick={()=>void changeChat("paused",!shared.paused)}>{shared.paused?"Riattiva Silvio":"Metti in pausa Silvio"}</Button>
                   <p className="text-xs text-muted-foreground">Vale per i nuovi messaggi di questa chat, per tutta la squadra.</p>
                 </>}
               </div>}
               {crmId && access && <Suspense fallback={<p>Caricamento…</p>}><ChatCrm key={crmId} companyId={companyId} contactId={crmId} name={contact(chat)} access={access}/></Suspense>}
-              <Input type="search" className="h-9 w-full" placeholder="Cerca nei messaggi caricati" aria-label="Cerca nei messaggi caricati" value={find} onChange={e=>{stopSearch();setFind(e.target.value)}}/>
-              {find.trim() && (history.hasNextPage || scanning) && <Button variant="outline" size="sm" onClick={()=>scanning?stopSearch():void scanHistory()}>{scanning?"Interrompi ricerca":"Cerca in tutto lo storico"}</Button>}
-              {find && <span>{messages.length} {messages.length===1?"risultato":"risultati"}</span>}
-              {rows.has(chat) && <>
-                <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("pinned",!pinned[chat])}>{pinned[chat]?"Rimuovi dai preferiti":"Fissa in alto"}</Button>
-                <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("archived",archived[chat]!==rows.get(chat)?.id)}>{archived[chat]===rows.get(chat)?.id?"Ripristina":"Archivia"}</Button>
-                <small className="text-muted-foreground">{shared?"Preferiti e archivio sono personali e sincronizzati.":"Preferiti e archivio restano in questa scheda del browser."} Un nuovo messaggio riporta la chat in elenco.</small>
-              </>}
-              <Button className="xl:hidden" onClick={()=>setDetails(false)}>Mostra messaggi</Button>
+              <div className="space-y-2">
+                <Input type="search" className="h-9 w-full" placeholder="Cerca nei messaggi caricati" aria-label="Cerca nei messaggi caricati" value={find} onChange={e=>{stopSearch();setFind(e.target.value)}}/>
+                {find.trim() && (history.hasNextPage || scanning) && <Button variant="outline" size="sm" onClick={()=>scanning?stopSearch():void scanHistory()}>{scanning?"Interrompi ricerca":"Cerca in tutto lo storico"}</Button>}
+                {find && <p className="text-xs text-muted-foreground">{messages.length} {messages.length===1?"risultato":"risultati"}</p>}
+              </div>
+              {rows.has(chat) && <div className="space-y-2">
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" className="flex-1" disabled={updating} onClick={()=>void changeChat("pinned",!pinned[chat])}>{pinned[chat]?"Rimuovi dai preferiti":"Fissa in alto"}</Button>
+                  <Button size="sm" variant="outline" className="flex-1" disabled={updating} onClick={()=>void changeChat("archived",archived[chat]!==rows.get(chat)?.id)}>{archived[chat]===rows.get(chat)?.id?"Ripristina":"Archivia"}</Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{shared?"Preferiti e archivio sono personali e sincronizzati.":"Preferiti e archivio restano in questa scheda del browser."} Un nuovo messaggio riporta la chat in elenco.</p>
+              </div>}
             </aside>}
             <div className="flex min-w-0 flex-1 flex-col">
-            {!details && find && <Button variant="secondary" size="sm" onClick={()=>{stopSearch();setFind("")}}>Cancella filtro · {find}</Button>}
+            {!mostraCliente && find && <Button variant="secondary" size="sm" onClick={()=>{stopSearch();setFind("")}}>Cancella filtro · {find}</Button>}
             <div ref={log} onScroll={e=>{
               const el=e.currentTarget;
               follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;
               if(follow.current)setUnseen(false);
-            }} role="log" aria-label="Messaggi della conversazione" className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50 dark:bg-muted/30 p-4">
+            }} role="log" aria-label="Messaggi della conversazione" className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3 dark:bg-muted/30 sm:p-4">
               {history.hasNextPage && <div className="text-center"><Button variant="outline" size="sm" disabled={scanning || history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>Carica messaggi precedenti</Button></div>}
               {history.isLoading && <p role="status" className="text-center text-sm text-muted-foreground">Caricamento messaggi…</p>}
               {history.isError && <p role="alert" className="text-sm text-destructive">Messaggi non disponibili. Aggiorna la conversazione per riprovare.</p>}
@@ -371,7 +458,7 @@ export default function CompanyWhatsappLocaleInbox(
               </article></div>)}
             </div>
             {unseen && <Button variant="secondary" size="sm" onClick={()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;follow.current=true;setUnseen(false);}}>Vai agli ultimi messaggi ↓</Button>}
-            <div className="max-h-[80%] shrink-0 overflow-auto border-t p-2">
+            <div className="max-h-[80%] shrink-0 overflow-auto border-t p-2 max-md:[&_textarea]:text-base">
               {canSend && canReply && !recording && <ChatComposerTools key={chat} companyId={companyId} mode={compose} setMode={setCompose}
                 canSchedule={!!(crmId && canSchedule && !file)} to={phoneLabel(chatId)} busy={busy||fileLoading} text={text}
                 last={selected.find(m=>m.direction==="inbound")?.body??""}

@@ -1,3 +1,4 @@
+import { linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 /**
  * CustomerComposeBar — compose inline pagina cliente.
@@ -131,9 +132,7 @@ export function CustomerComposeBar({
   const { sendSmsAsync, isPending: smsSending } = useSendSms();
 
   const cleanPhone = (customerPhone ?? "").replace(/\D/g, "");
-  const waHref = cleanPhone
-    ? `https://wa.me/${cleanPhone.startsWith("39") || cleanPhone.length > 10 ? cleanPhone : `39${cleanPhone}`}`
-    : null;
+  const waHref = linkWhatsApp(customerPhone);
 
   // Nome/cognome del cliente per auto-compilare le variabili dei template WhatsApp.
   // Degrada in modo morbido: se il profilo non è leggibile, restano email/telefono.

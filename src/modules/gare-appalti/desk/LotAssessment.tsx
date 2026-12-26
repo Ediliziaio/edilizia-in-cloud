@@ -65,7 +65,7 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
  return <Panel className="ga-lot-assessment" title="Requisiti e prove per lotto"
   description={lotId ? 'La vista include i requisiti senza lotto assegnato.' : 'Confronta disciplinare, prove aziendali e verifiche registrate.'}
   action={canEdit && assessment.lots.length > 0 && <Button size="sm" variant="outline" onClick={onLots}><Layers size={14}/>Seleziona lotti</Button>}>
-  {assessment.lots.length > 0 && <div className="ga-lot-options" role="group" aria-label="Lotto da valutare">
+  {assessment.lots.length > 1 && <div className="ga-lot-options" role="group" aria-label="Lotto da valutare">
    <button type="button" aria-pressed={!lotId} onClick={() => showLot('')}><strong>Tutti i lotti</strong><small>{assessment.rows.length} requisiti distinti</small></button>
    {assessment.lots.map(lot => {
     const scoped = assessment.rows.filter(row => row.requirement.lot_id === lot.id);
@@ -77,29 +77,27 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
     </button>;
    })}
   </div>}
-  {allRows.length > 0 && <div className="mb-4 rounded-lg border bg-slate-50 p-3">
-   <p className="mb-2 text-xs font-medium">Controlla in ordine: fonti, impresa, documenti.</p>
+  {allRows.length > 0 && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
    <div className="flex flex-wrap gap-2" role="group" aria-label="Percorso dei controlli">
-    <Button size="sm" variant={!group ? 'default' : 'outline'} aria-pressed={!group} onClick={() => showGroup('')}>Tutti · {allRows.length}</Button>
+    <Button size="sm" variant="outline" aria-pressed={!group} onClick={() => showGroup('')}>Tutti · {allRows.length}</Button>
     {assessmentGroups.map((g, index) => {
      const scoped = allRows.filter(row => assessmentGroup(row.requirement) === g.id);
      const open = scoped.filter(row => !row.checked).length;
-     return <Button key={g.id} size="sm" variant={group === g.id ? 'default' : 'outline'} aria-pressed={group === g.id} onClick={() => showGroup(g.id)}>{index + 1}. {g.label} · {open} aperti</Button>;
+     return <Button key={g.id} size="sm" variant="outline" aria-pressed={group === g.id} onClick={() => showGroup(g.id)}>{index + 1}. {g.label} · {open}</Button>;
     })}
    </div>
-   <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Vista dei controlli">
-    {(['guidata', 'elenco'] as const).map(view => <Button key={view} size="sm" variant={guided === (view === 'guidata') ? 'default' : 'outline'} aria-pressed={guided === (view === 'guidata')} onClick={() => setParams(current => {
+   <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Vista dei controlli">
+    {(['guidata', 'elenco'] as const).map(view => <Button key={view} size="sm" variant="outline" aria-pressed={guided === (view === 'guidata')} onClick={() => setParams(current => {
      const next = new URLSearchParams(current);
      if (view === 'elenco') next.set('controlli_vista', view); else next.delete('controlli_vista');
      return next;
-    }, { replace: true, preventScrollReset: true })}>{view === 'guidata' ? 'Un controllo alla volta' : 'Elenco completo'}</Button>)}
-    <span className="text-xs text-muted-foreground">{steps.length} controlli ancora aperti nel percorso</span>
+    }, { replace: true, preventScrollReset: true })}>{view === 'guidata' ? 'Uno alla volta' : 'Tutti in elenco'}</Button>)}
    </div>
   </div>}
-  {guided && active && <section className="mb-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3" aria-label="Controllo guidato">
-   <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm" aria-live="polite">Controllo {position + 1} di {steps.length} · {assessmentGroups.find(g => g.id === assessmentGroup(active.requirement))?.label}</strong><small className="text-muted-foreground">La navigazione non cambia l’esito.</small></div>
-   <label className="mt-3 block text-xs">Vai a un controllo<select aria-label="Vai a un controllo aperto" className="mt-1 h-10 w-full rounded border bg-white px-2 text-sm" value={active.requirement.id} onChange={e => { const step = steps.find(row => row.requirement.id === e.target.value); if (step) showStep(step); }}>{steps.map((row, index) => <option key={row.requirement.id} value={row.requirement.id}>{index + 1}. {row.requirement.description}</option>)}</select></label>
-   <div className="mt-3 flex justify-between gap-2"><Button size="sm" variant="outline" disabled={position <= 0} onClick={() => showStep(steps[position - 1])}>Controllo precedente</Button><Button size="sm" variant="outline" disabled={position >= steps.length - 1} onClick={() => showStep(steps[position + 1])}>Controllo successivo</Button></div>
+  {guided && active && <section className="mb-3 flex flex-wrap items-center gap-2 border-t pt-3" aria-label="Controllo guidato">
+   <strong className="text-sm" aria-live="polite">Controllo {position + 1} di {steps.length} · {assessmentGroups.find(g => g.id === assessmentGroup(active.requirement))?.label}</strong>
+   <select aria-label="Vai a un controllo aperto" className="h-8 min-w-0 flex-1 basis-56 rounded-md border bg-background px-2 text-xs" value={active.requirement.id} onChange={e => { const step = steps.find(row => row.requirement.id === e.target.value); if (step) showStep(step); }}>{steps.map((row, index) => <option key={row.requirement.id} value={row.requirement.id}>{index + 1}. {row.requirement.description}</option>)}</select>
+   <div className="flex gap-2"><Button size="sm" variant="outline" disabled={position <= 0} onClick={() => showStep(steps[position - 1])}>Precedente</Button><Button size="sm" variant="outline" disabled={position >= steps.length - 1} onClick={() => showStep(steps[position + 1])}>Successivo</Button></div>
   </section>}
   {rows.length > 0 ? <div className="ga-assessment-rows">
    {rows.map(row => {
@@ -113,7 +111,7 @@ export function LotAssessment({ p, tender, preparation, onEdit, onLots, onAI }: 
       </Status>
      </div>
      {guided && canEdit && <Button className="mt-3" size="sm" variant="outline" onClick={() => onEdit(r)}><Pencil size={14}/>Registra verifica</Button>}
-     {guided && <div className="my-3 rounded-lg bg-slate-50 p-3 text-sm">
+     {guided && <div className="my-3 text-sm">
       <p className="font-semibold">Prova necessaria</p>
       <p className="mt-1">{r.expected_proof || 'Confronta la condizione con una prova pertinente e registra l’esito motivato.'}</p>
       {r.threshold && <p className="mt-2 text-xs"><strong>Dato da controllare:</strong> {[r.threshold, r.unit].filter(Boolean).join(' ')}</p>}

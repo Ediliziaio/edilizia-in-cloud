@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import {
@@ -25,6 +24,7 @@ import { Clock, AlertTriangle, Send, Loader2, FileText, MessageSquare } from "lu
 import { useWhatsAppNumbers } from "@/hooks/whatsapp/useWhatsAppNumbers";
 import { useWhatsAppWindow, useApprovedTemplates } from "@/hooks/whatsapp/useWhatsAppCompliance";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeModello } from "@/lib/whatsapp/modelli";
 
 export interface WhatsAppSendArgs {
   idempotencyKey: string;
@@ -191,10 +191,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   return (
     <div className={`${compatto ? "space-y-1.5" : "space-y-2"} ${className ?? ""}`}>
       {sendError && <p role="alert" className="text-xs text-destructive break-words">{sendError}</p>}
-      {/* Riga unica: numero mittente + stato finestra 24h + toggle testo/template.
-          Prima il caso "finestra chiusa" mostrava badge + Alert lungo: due avvisi
-          per lo stesso concetto che ingolfavano il centro della scheda. Ora un
-          solo badge compatto; la spiegazione completa sta nel title (tooltip). */}
+      {/* Numero mittente e «testo o modello»; sotto, in chiaro, se si può scrivere liberamente e fino a quando. */}
       <div className="flex flex-wrap items-center gap-2">
         {activeNumbers.length > 1 && (
           <Select value={numberId ?? undefined} onValueChange={setNumberId} disabled={localSending || isSending}>
@@ -211,26 +208,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
           </Select>
         )}
 
-        {windowLoading ? (
-          <Badge variant="secondary" className="text-[11px]">
-            <Clock className="mr-1 h-3 w-3" /> {tr("Verifica finestra…")}
-          </Badge>
-        ) : isOpen ? (
-          <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100 text-[11px]">
-            <Clock className="mr-1 h-3 w-3" />
-            {tr("Finestra 24h aperta")}{window24.data?.hoursLeft != null ? ` · ~${window24.data.hoursLeft}h` : ""}
-          </Badge>
-        ) : (
-          <Badge
-            variant="secondary"
-            className="bg-amber-100 text-amber-800 hover:bg-amber-100 text-[11px] cursor-help"
-            title={tr("Il cliente non scrive da oltre 24h: per regolamento WhatsApp puoi inviare solo un template approvato. La finestra si riapre quando il cliente risponde.")}
-          >
-            <AlertTriangle className="mr-1 h-3 w-3" /> {tr("Solo template (finestra 24h chiusa)")}
-          </Badge>
-        )}
-
-        {/* Toggle testo/template, disponibile solo a finestra APERTA */}
+        {/* Testo o modello: si sceglie solo quando si può scrivere liberamente. */}
         {isOpen && !windowLoading && (
           <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
             <button
@@ -247,13 +225,28 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
               onClick={() => setMode("template")}
               className={`flex items-center gap-1 rounded px-2 py-1 ${mode === "template" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
             >
-              <FileText className="h-3 w-3" /> {tr("Template")}
+              <FileText className="h-3 w-3" /> {tr("Modello")}
             </button>
           </div>
         )}
       </div>
 
-      {/* Corpo: testo libero oppure template */}
+      <p role="status" className={cn("flex items-start gap-1.5 text-xs leading-snug", windowLoading ? "text-muted-foreground" : isOpen ? "text-emerald-700 dark:text-emerald-300" : "text-orange-700 dark:text-orange-300")}>
+        <Clock aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+        <span>
+          {windowLoading
+            ? tr("Controllo se puoi scrivere liberamente…")
+            : !isOpen
+              ? tr("Il cliente non scrive da più di 24 ore: WhatsApp accetta solo un modello approvato. Appena risponde, puoi scrivere liberamente.")
+              : window24.data?.hoursLeft == null
+                ? tr("Puoi scrivere liberamente.")
+                : window24.data.hoursLeft < 1
+                  ? tr("Puoi scrivere liberamente ancora per meno di un'ora, poi serve un modello approvato.")
+                  : tr("Puoi scrivere liberamente ancora per circa {n} ore, poi serve un modello approvato.", { n: window24.data.hoursLeft })}
+        </span>
+      </p>
+
+      {/* Corpo: testo libero oppure modello */}
       {mode === "text" && compatto ? (
         <div className="flex items-end gap-2">
           <textarea
@@ -302,20 +295,19 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
           <div className="space-y-1">
             <Select value={templateId ?? undefined} onValueChange={handlePickTemplate} disabled={localSending || isSending}>
               <SelectTrigger className="h-8 text-xs">
-                <SelectValue placeholder={templates.length ? tr("Scegli un template approvato…") : tr("Nessun template approvato")} />
+                <SelectValue placeholder={templates.length ? tr("Scegli un modello approvato…") : tr("Nessun modello approvato")} />
               </SelectTrigger>
               <SelectContent>
                 {templates.map((t) => (
                   <SelectItem key={t.id} value={t.id} className="text-xs">
-                    {t.template_name} · {t.template_language}
-                    {t.variables_count > 0 ? ` ${tr("· {n} var", { n: t.variables_count })}` : ""}
+                    {nomeModello(t.template_name)}{t.template_language !== "it" ? ` · ${t.template_language}` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             {templates.length === 0 && (
               <p className="text-[11px] text-muted-foreground">
-                {tr("Nessun template approvato. Crea e fai approvare un template nel Centro WhatsApp → Template.")}
+                {tr("Nessun modello approvato. Creane uno in WhatsApp → Modelli: lo approva Meta.")}
               </p>
             )}
           </div>

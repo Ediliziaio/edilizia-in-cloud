@@ -145,7 +145,7 @@ export function DistintaLetturaDialog({
                             ? <span className="text-emerald-700 dark:text-emerald-400">
                                 {e.pagata_il ? t("Pagata il {data}", { data: formatDateIt(e.pagata_il) }) : t("Pagata")}
                               </span>
-                            : <span className="text-amber-700 dark:text-amber-400">{t("Aperta")}</span>}
+                            : <span className="text-orange-700 dark:text-orange-400">{t("Aperta")}</span>}
                         </td>
                       </tr>
                     ))}

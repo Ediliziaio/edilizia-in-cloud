@@ -96,7 +96,7 @@ export function ImportaCsvDialog({ open, onClose, scheda, dati, puoCreareTipi, o
               )}
               {piano.scartate.length > 0 && (
                 <div className="mt-3 border-t pt-2">
-                  <p className="font-medium text-amber-700">
+                  <p className="font-medium text-orange-700">
                     {tr("Righe scartate: {n}", { n: piano.scartate.length })}
                   </p>
                   <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs text-muted-foreground">

@@ -718,6 +718,9 @@ function MarketingOpportunitiesContent() {
   // Solo lo stato scelto: da computer basta la striscia, la riga delle etichette sparisce.
   const soloStato = !onlyMine && !filtroStrip && !searchInput && !faseLista
     && activeFilterCount === countActiveFilters({ ...EMPTY_FILTERS, statuses: filters.statuses });
+  // Telefono: «solo le aperte» è la partenza di tutti e non si ripete; ogni altra scelta sì, con come toglierla.
+  const filtriDaDire = onlyMine || !!filtroStrip || !!searchInput || activeFilterCount !== countActiveFilters({ ...EMPTY_FILTERS, statuses: filters.statuses })
+    || (filters.statuses.length > 0 && filters.statuses.join() !== "open");
   const ordineAttuale = `${sortField}:${sortDir}`;
 
   const contestoImportOpp = companyId && selectedPipelineId && stages.length > 0
@@ -838,7 +841,7 @@ function MarketingOpportunitiesContent() {
     // (33): le colonne riempiono lo spazio che resta e scorrono dentro di sé.
     // Prima avevano un'altezza fissa calcolata a occhio e, con striscia e
     // barre sopra, finivano sotto il bordo: si scorreva la pagina E la colonna.
-    <div className="flex flex-col h-full min-h-0 gap-3 md:h-[calc(100vh-137px)] md:pb-0">
+    <div className="flex flex-col h-full min-h-0 gap-3 max-md:h-auto md:h-[calc(100vh-137px)] md:pb-0">
       <div className="shrink-0 empty:hidden">
         <ImportazioniProgrammate companyId={companyId} oggetto="opportunita" onAnnullata={() => queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all })} />
       </div>
@@ -850,7 +853,7 @@ function MarketingOpportunitiesContent() {
           </>}
           nuovo={{ etichetta: t("Aggiungi opportunità"), disabled: stages.length === 0 || !canCreateOpportunities, onClick: () => setDialogOpen(true) }} />
       )}
-      {isMobile && <PipelineSelector pipelines={pipelines} value={selectedPipelineId} onChange={setSelectedPipelineId} />}
+      {isMobile && pipelines.length > 1 && <PipelineSelector pipelines={pipelines} value={selectedPipelineId} onChange={setSelectedPipelineId} />}
       {!isMobile && <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-none max-md:p-0 max-md:shadow-none">
         <div className="flex min-w-0 items-center gap-2 max-md:flex-1">
           {/* Titolo da computer come nelle altre schede (20px); sotto i 1024px lo dicono le pillole. */}
@@ -947,9 +950,9 @@ function MarketingOpportunitiesContent() {
         </div>
       </div>}
       <div className="shrink-0 space-y-1">
-        <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
-          stati={filters.statuses} onStato={cambiaStati} />
-        <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs">
+        {!isMobile && <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
+          stati={filters.statuses} onStato={cambiaStati} />}
+        <div className={cn("flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs max-md:text-[13px] max-md:[&>button]:min-h-11", !filtriDaDire && "max-md:hidden")}>
           {riepilogo && totaleStati != null && <span className="md:hidden">{t("{n} di {totale}", { n: formatCount(totaleFiltrate), totale: formatCount(totaleStati) })}</span>}
           {STATUS_OPTIONS.filter(o => filters.statuses.includes(o.value)).map(o => (
             // Da computer lo stato scelto è già acceso nella striscia qui sopra.
@@ -994,7 +997,7 @@ function MarketingOpportunitiesContent() {
           valore={searchInput}
           onCambia={setSearchInput}
           segnaposto={t("Cerca nome, telefono, email")}
-          filtriAttivi={filtriMobileAttivi}
+          filtriAttivi={filtriDaDire ? filtriMobileAttivi : 0}
           onApriFiltri={() => setFiltriMobileAperti(true)}
         />
         {isMobile && <AgendaRichiami apri={setApriOppId} className="h-11 gap-1 px-2.5" classeTesto="sr-only" />}
@@ -1006,6 +1009,8 @@ function MarketingOpportunitiesContent() {
         onAzzera={azzera}
         risultati={riepilogo ? totaleFiltrate : undefined}
       >
+        {isMobile && <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
+          stati={filters.statuses} onStato={cambiaStati} />}
         <PilloleFiltro
           titolo={t("Mostra")}
           valore={onlyMine ? "miei" : "tutti"}
@@ -1273,7 +1278,7 @@ function MarketingOpportunitiesContent() {
             </div>
           )}
           {viewMode === "list" ? (
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto max-md:overflow-visible">
             {lista.isError && <div role="alert" className="p-3 text-sm">
               {t("Non è stato possibile caricare tutte le opportunità.")}
               <Button variant="outline" onClick={() => void (lista.isFetchNextPageError ? lista.fetchNextPage() : lista.refetch())}>{t("Riprova")}</Button>
@@ -1293,6 +1298,9 @@ function MarketingOpportunitiesContent() {
               onSelectMany={handleSelectMany}
               onSelectStage={selezionaFase}
               canEdit={scrittura}
+              pipelineId={selectedPipelineId}
+              soloMie={onlyMine}
+              cerca={filtriDaDire}
             />}
             </div>
           ) : (

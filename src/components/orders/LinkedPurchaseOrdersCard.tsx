@@ -142,7 +142,7 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
       // Le bolle si contano e basta: quanta merce è arrivata lo dicono le quantità, non i documenti.
       const bolle = !ddtCounts ? t(bolleNonLette ? "Bolle non lette" : "Lettura…") : !ddt?.total ? t("Nessuna bolla") : ddt.total === 1 ? t("1 bolla") : t("{n} bolle", { n: ddt.total });
       return (
-        <button type="button" className="text-left underline-offset-2 hover:underline max-sm:text-right" aria-label={t("Bolle e fatture dell'ordine {numero}", { numero: po.oda_number })}
+        <button type="button" className="text-left underline-offset-2 hover:underline" aria-label={t("Bolle e fatture dell'ordine {numero}", { numero: po.oda_number })}
           onClick={() => setOdaAperto({ id: po.id, oda_number: po.oda_number, status: po.status, total: po.total, fornitore: po.suppliers?.name ?? null })}>
           {a && <span className="block whitespace-nowrap tabular-nums">{a.modo === "quantita"
             ? t("{n} di {tot} {unita}", { n: cifra(a.arrivato), tot: cifra(a.ordinato), unita: a.unita })
@@ -166,7 +166,7 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
           <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 px-2 text-xs">
             {/* L'arrivo si registra dentro l'ordine: si apre già pronto. */}
             <Link to={percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}?arrivo=1`, aspetto?.generaleId)} aria-label={t("Merce arrivata per l'ordine {numero}", { numero: po.oda_number })}>
-              <PackageCheck className="h-3.5 w-3.5" /><span className="max-sm:hidden">{t("Merce arrivata")}</span>
+              <PackageCheck className="h-3.5 w-3.5" />{t("Merce arrivata")}
             </Link>
           </Button>
         )}

@@ -185,7 +185,8 @@ export function ViaggiMezzoWorkspace({
         </button>}
         {!readOnly && mezzoId && (
           <Button
-            className="min-h-11 rounded-xl"
+            className={campo ? "min-h-11 rounded-xl" : undefined}
+            size={campo ? "default" : "sm"}
             onClick={() => setDialog({ mezzoId })}
           >
             <Plus className="mr-1 h-4 w-4" />
@@ -241,7 +242,7 @@ export function ViaggiMezzoWorkspace({
                 options={[{ value: "", label: "Tutti i mezzi" }, ...roadVehicles.map(m => ({ value: m.id, label: m.nome }))]} />
             </div>}
           </div>}
-          {(!integrato || dateAperte) && <div className={cn("grid grid-cols-2 gap-2", integrato && "rounded-lg border bg-muted/25 p-2.5 sm:max-w-md")}>
+          {(!integrato || dateAperte) && <div className={cn("grid grid-cols-2 gap-2", mezzoId && !campo && "sm:w-fit sm:grid-cols-[10rem_10rem]", integrato && "rounded-lg border bg-muted/25 p-2.5 sm:max-w-md")}>
             <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
               {t("Dal")}
               <Input
@@ -270,7 +271,7 @@ export function ViaggiMezzoWorkspace({
             </label>
           </div>}
           {!rangeValid && (
-            <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+            <p role="alert" className="text-sm text-orange-800 dark:text-orange-200">
               {t("Scegli un periodo valido, al massimo 366 giorni.")}
             </p>
           )}
@@ -286,7 +287,7 @@ export function ViaggiMezzoWorkspace({
           {rangeValid && list.isError && (
             <p
               role="alert"
-              className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
+              className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-500/10 dark:text-orange-200"
             >
               {list.error.message}{" "}
               <Button variant="outline" onClick={() => void list.refetch()}>
@@ -344,7 +345,7 @@ export function ViaggiMezzoWorkspace({
                   <ul className="divide-y border-t">{gruppo.map(rigaViaggio)}</ul>
                 </details>)}
               </div> : <ul className="space-y-2">{rows.map(rigaViaggio)}</ul>)}
-              {(!integrato || offset > 0 || list.data?.has_more) && <div className={cn("flex items-center justify-between gap-2 text-xs text-muted-foreground", integrato && "border-t p-2.5")}>
+              {((!integrato && !(mezzoId && !campo)) || offset > 0 || list.data?.has_more) && <div className={cn("flex items-center justify-between gap-2 text-xs text-muted-foreground", integrato && "border-t p-2.5")}>
                 <Button
                   variant="outline"
                   size="sm"
@@ -413,7 +414,7 @@ function ViaggioRiga({
   const audit = useViaggioStorico(companyId, v.id, history && !campo);
   const summary = riepilogoViaggio(v);
   const statoClasse = v.stato === "verificato" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-200"
-    : v.stato === "inviato" ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-200"
+    : v.stato === "inviato" ? "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900 dark:bg-orange-950/45 dark:text-orange-200"
       : "bg-muted text-muted-foreground";
   return (
     <details ref={dettaglio} className={cn("group/viaggio bg-background", !compatto && "rounded-xl border")}>

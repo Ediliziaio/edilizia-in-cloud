@@ -2,7 +2,7 @@ import { aiRequestHash } from "../_shared/aiRequestGuard.ts";
 import type { CantiereDaScegliere, ConfermaAttesa, PersoneRapportinoAttesa } from "../_shared/botOperativoConferme.ts";
 import type { ToolCtx } from "./tools/shared/types.ts";
 import { sceltaCantiere, cantiereDalTesto } from "./tools/shared/sceltaCantiere.ts";
-import { cantieriInOrdine, cercaCommesseUfficio, type CommessaAperta } from "./tools/shared/cantieriAperti.ts";
+import { cantieriInOrdine, cercaCommesseUfficio, rapportiniDelGiorno, type CommessaAperta } from "./tools/shared/cantieriAperti.ts";
 import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoConsentito, giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
@@ -500,7 +500,7 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   }
   // Il rapportino a cui aggiungere si cerca PRIMA del Sì (08/12/2026: «ho preso dal magazzino 5 sacchi
   // di cemento per Marchetti» → Sì → «Non c'è un rapportino», e il materiale non finiva da nessuna parte).
-  if (action === "aggiungi_attivita_rapportino" && ctx.user_id) {
+  if (action === "aggiungi_attivita_rapportino" && (ctx.user_id || ctx.employee_id)) {
     delete args.versione_rapportino;
     const giorno = giornoRapportinoWhatsapp(typeof args.data_lavoro === "string" ? args.data_lavoro : undefined,
       ctx.sentAt ? new Date(ctx.sentAt) : now, /^ieri\b/i.test(ctx.transcript ?? ""));
@@ -517,10 +517,9 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       const regole = await verificaContestoRapportino(ctx, orderId, giorno);
       controllaGiorniRapportino(giorno, regole.giorniIndietro, now);
       if (regole.soloOre) throw new ConfirmationReviewError("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
-      const { data: righe, error } = await ctx.supabase.from("campo_rapportini")
-        .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
-        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(limiteRapportiGiorno);
-      if (error) throw new Error("rapportino_non_letto");
+      const righe = await rapportiniDelGiorno<{ id: string; stato: string; annullato_at: string | null; updated_at: string | null; lavoro_completato: boolean | null; firma_cliente_url: string | null }>(
+        ctx, giorno, "id, stato, annullato_at, updated_at, lavoro_completato, firma_cliente_url", orderId, limiteRapportiGiorno,
+      ).catch((): never => { throw new Error("rapportino_non_letto"); });
       const esistente = giornalieroVerificato(righe);
       if (esistente === undefined) throw new ConfirmationReviewError("rapportino_non_verificabile",
         "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");

@@ -31,7 +31,7 @@ export function CalendarConflictsPanel({
       <SheetContent side="right" className="w-full sm:max-w-md">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-700" />
+            <AlertTriangle className="h-4 w-4 text-orange-700" />
             {t("Assegnazioni da verificare ({n})", { n: groups.length })}
           </SheetTitle>
           <SheetDescription>
@@ -60,7 +60,7 @@ export function CalendarConflictsPanel({
               className={cn(
                 "space-y-2 rounded-lg border p-3",
                 group.severity === "warning"
-                  ? "border-amber-200 bg-amber-50/50"
+                  ? "border-orange-200 bg-orange-50/50"
                   : "border-destructive/20 bg-destructive/5",
               )}
             >

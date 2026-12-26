@@ -111,10 +111,10 @@ export function surveyProductGuide(type: ElementTypeDefinition) {
 }
 
 /** The same area/element order used in the report, independent of current search filters. */
-export function nextSurveyElement(detail: SurveyDetail, currentId: string) {
+export function orderedSurveyElements(detail: SurveyDetail) {
   const areas = [...detail.areas].sort((a, b) => a.position - b.position);
   const areaIds = new Set(areas.map((a) => a.id));
-  const ordered = [
+  return [
     ...areas.flatMap((a) =>
       detail.elements
         .filter((e) => e.area_id === a.id)
@@ -126,6 +126,9 @@ export function nextSurveyElement(detail: SurveyDetail, currentId: string) {
   ].filter((e) =>
     detail.template.schema.element_types.some((t) => t.key === e.element_type),
   );
+}
+export function nextSurveyElement(detail: SurveyDetail, currentId: string) {
+  const ordered = orderedSurveyElements(detail);
   const index = ordered.findIndex((e) => e.id === currentId);
   return index < 0 ? undefined : ordered[index + 1];
 }

@@ -1797,7 +1797,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               ))}
 
               {materialeLiberoAmmesso && <p className="mt-3 text-xs text-muted-foreground">
-                {t(erroreListino ? "Listino non disponibile. Puoi comunque scrivere il materiale." : "Cerca per nome o codice, oppure scrivi un nuovo materiale. Puoi registrarlo anche senza ordine, DDT o magazzino.")}
+                {t(erroreListino ? "Listino non disponibile. Puoi comunque scrivere il materiale." : "Cerca per nome o codice, oppure scrivi un nuovo materiale. Puoi registrarlo anche senza ordine, bolla o magazzino.")}
               </p>}
               {materialeLiberoAmmesso && <div className="mt-3 flex items-center gap-2">
                 <input

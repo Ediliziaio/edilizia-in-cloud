@@ -52,7 +52,7 @@ const fromTable = (name: string) => (supabase as any).from(name);
 const NOME_PIATTAFORMA: Record<PiattaformaStatistiche, string> = { facebook: "Facebook", instagram: "Instagram" };
 const STILE_PIATTAFORMA: Record<PiattaformaStatistiche, { badge: string; sigla: string; barra: string; barraChiara: string }> = {
   facebook: { badge: "from-blue-600 to-blue-700", sigla: "f", barra: "#2563eb", barraChiara: "#bfdbfe" },
-  instagram: { badge: "from-fuchsia-500 via-pink-500 to-orange-400", sigla: "IG", barra: "#db2777", barraChiara: "#fbcfe8" },
+  instagram: { badge: "from-blue-500 via-pink-500 to-orange-400", sigla: "IG", barra: "#db2777", barraChiara: "#fbcfe8" },
 };
 
 interface DatiStatistiche {
@@ -330,13 +330,13 @@ function SezioneAccount({
         </div>
 
         {esito === "permesso_mancante" && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-            <p className="mr-auto text-xs text-amber-900">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
+            <p className="mr-auto text-xs text-orange-900">
               <strong>{t("Ricollega Meta per vedere le statistiche.")}</strong>{" "}
               {stato?.messaggio ?? t("Meta non ci ha dato il permesso di leggere le statistiche di questo account.")}
             </p>
-            <Button size="sm" variant="outline" className="h-7 border-amber-300 bg-white text-xs" onClick={onGoToSettings}>
+            <Button size="sm" variant="outline" className="h-7 border-orange-300 bg-white text-xs" onClick={onGoToSettings}>
               {t("Ricollega Meta")}
             </Button>
           </div>

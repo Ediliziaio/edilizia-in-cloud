@@ -2,6 +2,7 @@
  * Modelli: quale modello usa ogni compito dell'AI e quali prendono il suo posto (`ai_router_config`), la chiave
  * OpenRouter e i numeri degli ultimi 30 giorni. Solo super admin (RLS su `ai_router_config`).
  */
+import { InterruttoreConferma } from "@/components/admin/InterruttoreConferma";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +23,6 @@ import {
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Eye, EyeOff, Pencil, Plus, RefreshCw, X } from "lucide-react";
 
@@ -326,11 +326,17 @@ function TaskEnabledSwitch({ config }: { config: RouterConfig }) {
     onError: (e: Error) => toast.error(e.message),
   });
   return (
-    <Switch
-      aria-label={`${config.task_label}: attivo`}
-      checked={config.enabled}
-      onCheckedChange={(v) => toggle.mutate(v)}
+    <InterruttoreConferma
+      nome={`${config.task_label}: attivo`}
+      acceso={config.enabled}
+      onConferma={(v) => toggle.mutate(v)}
       disabled={toggle.isPending}
+      testo={(acceso) => ({
+        titolo: `${acceso ? "Riattivare" : "Disattivare"} «${config.task_label}»?`,
+        chi: "tutte le aziende.",
+        effetto: acceso ? `questo compito torna a usare ${config.primary_model}.` : "il compito non si ferma: passa al modello di riserva generico (gpt-4o-mini), con le sue impostazioni.",
+        conferma: acceso ? "Riattiva" : "Disattiva",
+      })}
     />
   );
 }

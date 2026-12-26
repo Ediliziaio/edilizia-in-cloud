@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { getCompanyAccessRoleLabel } from "@/lib/auth/multiCompany";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
@@ -31,10 +32,9 @@ export function TestataAziendaCampo({ home, area }: { home: string; area: string
   const piuAziende = multiCompanyAccesses.length > 1;
   const scelta = piuAziende || !!puoCambiareArea;
 
-  const logo = (
-    <img src={logoAzienda ?? ediliziaLogo} alt={logoAzienda ? (attiva?.name ?? "") : "Edilizia in Cloud"}
-      className={cn("h-7 w-auto object-contain", logoAzienda ? "max-w-[96px]" : "max-w-[120px]")} />
-  );
+  const logo = logoAzienda
+    ? <LogoAzienda url={logoAzienda} nome={attiva?.name ?? ""} className="h-7 w-auto max-w-[96px]" />
+    : <img src={ediliziaLogo} alt="Edilizia in Cloud" className="h-7 w-auto max-w-[120px] object-contain" />;
   const etichetta = (
     <span className="min-w-0 truncate border-l border-border/60 pl-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{area}</span>
   );

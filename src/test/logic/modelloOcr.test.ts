@@ -9,7 +9,7 @@ describe("Politica OCR Haiku esplicita", () => {
     await aiOcrComplete({supabase:{} as never,taskKey:"pdf_vision_extract",forceModel:"anthropic/claude-sonnet-5.5",disableModelFallback:false,
       messages:[{role:"user",content:"documento"}],params:{timeoutMs:12000,max_tokens:6000},companyId:"company",userId:"user",estimatedCostEur:.02});
     expect(complete).toHaveBeenCalledOnce();
-    expect(complete.mock.calls[0][0]).toMatchObject({forceModel:MODELLO_OCR,disableModelFallback:true,taskKey:"pdf_vision_extract",
+    expect(complete.mock.calls[0][0]).toMatchObject({forceModel:MODELLO_OCR,disableModelFallback:true,modelloUnico:true,taskKey:"pdf_vision_extract",
       params:{timeoutMs:12000,max_tokens:6000},companyId:"company",userId:"user",estimatedCostEur:.02});
   });
   it("distingue vecchie cache/addebiti e conserva retry Haiku identici", async () => {

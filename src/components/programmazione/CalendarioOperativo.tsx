@@ -1,6 +1,7 @@
 import { useCruscottoProgrammazione } from "@/hooks/useCruscottoProgrammazione";
 import { oreCruscotto } from "@/lib/programmazione/cruscotto";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -95,6 +96,7 @@ function Disponibilita({
 }
 export function CalendarioOperativo(p: {
   modo: "settimana" | "mese";
+  postoNumeri?: HTMLElement | null;
   giorni: Lettura[];
   oggi: string;
   companyId: string | null;
@@ -241,6 +243,17 @@ export function CalendarioOperativo(p: {
       })
     : breve(dal) + " – " + breve(al) + " " + al.slice(0, 4);
   const celle = "grid grid-cols-7 gap-1 sm:gap-2";
+  const scoperte = righe.filter(senza).length;
+  const numeri = (
+    <p className="text-xs text-slate-600">
+      {righe.length} attività salvate ·{" "}
+      <span className={cn(scoperte > 0 && "font-semibold text-orange-700")}>
+        {scoperte} da assegnare
+      </span>{" "}
+      · {new Set(righe.flatMap((r) => r.intervento.persone)).size} persone ·{" "}
+      {conflitti.size} attività sovrapposte nel periodo
+    </p>
+  );
   return (
     <section
       className="min-w-0 space-y-2.5 rounded-2xl border bg-white p-2 sm:p-3"
@@ -277,8 +290,9 @@ export function CalendarioOperativo(p: {
           Solo da assegnare
         </button>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-600">
       <details
-        className="text-xs text-slate-600"
+        className="open:basis-full"
         onToggle={(e) => {
           if (!e.currentTarget.open) vedi("");
         }}
@@ -313,11 +327,16 @@ export function CalendarioOperativo(p: {
             />
           )}
       </details>
-      <p className="text-xs text-slate-600">
-        {righe.length} attività salvate · {righe.filter(senza).length} da
-        assegnare · {new Set(righe.flatMap((r) => r.intervento.persone)).size}{" "}
-        persone · {conflitti.size} attività sovrapposte nel periodo
-      </p>
+      {!mese && !(selezionata && attivo) && (
+        <p>
+          {p.modifica
+            ? "Tocca un lavoro per copiarlo o spostare una persona, trascinalo per cambiargli giorno. "
+            : ""}
+          Tocca una data per aprirla.
+        </p>
+      )}
+      </div>
+      {p.postoNumeri ? createPortal(numeri, p.postoNumeri) : numeri}
       {p.giorni.some((g) => g.errore) && (
         <p role="alert">
           Alcune giornate non sono disponibili. Ricarica prima di modificare.
@@ -389,7 +408,7 @@ export function CalendarioOperativo(p: {
         </div>
       ) : (
         <>
-          {selezionata && attivo ? (
+          {selezionata && attivo && (
             <div className="sticky top-1 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">
               <strong>
                 {selezionata.intervento.titolo} · {breve(selezionata.giorno)}
@@ -426,13 +445,6 @@ export function CalendarioOperativo(p: {
                 Annulla scelta
               </Button>
             </div>
-          ) : (
-            <p className="text-xs text-slate-600">
-              {p.modifica
-                ? "Tocca una scheda per spostare una persona o copiare il lavoro. Puoi anche trascinare la scheda su un altro giorno. "
-                : ""}
-              Apri una data per vedere la giornata.
-            </p>
           )}
           <div className="space-y-2">
             <div className="grid gap-1 lg:grid-cols-[10rem_minmax(0,1fr)]">
@@ -458,7 +470,7 @@ export function CalendarioOperativo(p: {
                         rilascia(g.giorno);
                     }}
                     className={cn(
-                      "min-h-12 rounded-lg text-xs font-semibold",
+                      "min-h-12 rounded-lg text-xs font-semibold lg:min-h-8",
                       g.giorno === p.oggi
                         ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
                         : "bg-slate-100",
@@ -466,7 +478,7 @@ export function CalendarioOperativo(p: {
                     )}
                   >
                     {giorni[k]}{" "}
-                    <span className="block">{g.giorno.slice(-2)}</span>
+                    <span className="max-lg:block">{g.giorno.slice(-2)}</span>
                   </button>
                 ))}
               </div>
@@ -512,7 +524,7 @@ export function CalendarioOperativo(p: {
                           )
                             rilascia(g.giorno);
                         }}
-                        className="min-h-12 min-w-0 space-y-1 rounded-lg bg-slate-50"
+                        className="min-h-12 min-w-0 space-y-1 rounded-lg bg-slate-50 lg:min-h-10"
                       >
                         {g.errore
                           ? "!"
@@ -557,7 +569,7 @@ export function CalendarioOperativo(p: {
                                     }
                                   }}
                                   className={cn(
-                                    "block min-h-12 w-full rounded-lg border px-0.5 py-2 text-center text-xs aria-pressed:ring-2 aria-pressed:ring-blue-600 lg:px-2 lg:text-left",
+                                    "block min-h-12 lg:min-h-10 w-full rounded-lg border px-0.5 py-2 lg:py-1 text-center text-xs aria-pressed:ring-2 aria-pressed:ring-blue-600 lg:px-2 lg:text-left",
                                     conflitti.has(r.chiave)
                                       ? "border-rose-200 bg-rose-50 text-rose-900"
                                       : senza(r)
@@ -568,9 +580,10 @@ export function CalendarioOperativo(p: {
                                   <span className="block font-medium">
                                     {r.intervento.inizio?.slice(0, 5) ?? "•"}
                                   </span>
-                                  <span className="hidden truncate lg:block">
+                                  {/* Nelle righe per cantiere il nome è già a sinistra. */}
+                                  {vista !== "cantieri" && <span className="hidden truncate lg:block">
                                     {r.intervento.titolo}
-                                  </span>
+                                  </span>}
                                   <span className="block truncate">
                                     {senza(r)
                                       ? "!"

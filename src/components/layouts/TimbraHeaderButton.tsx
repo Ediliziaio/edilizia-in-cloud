@@ -158,9 +158,9 @@ export function TimbraHeaderButton() {
           {/* Il bottone dice la prossima mossa; il clic apre il popup (mai una
               timbratura per sbaglio da un clic distratto nella barra). */}
           <Button variant="outline" size="sm" title={nomePulsante} aria-label={nomePulsante}
-            className="inline-flex h-9 shrink-0 gap-2 rounded-full px-2.5 text-xs font-semibold lg:px-3.5 lg:text-[13px]">
-            <Fingerprint className="h-4 w-4" aria-hidden="true" />
-            <span className={cn("h-2 w-2 rounded-full", dotPulsante, (isEntrato || isInPausa) && "animate-pulse")} />
+            className="inline-flex h-9 shrink-0 gap-2 rounded-full px-2.5 text-xs font-semibold max-md:relative max-md:size-11 max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none lg:px-3.5 lg:text-[13px]">
+            <Fingerprint className="h-4 w-4 max-md:size-5" aria-hidden="true" />
+            <span className={cn("h-2 w-2 rounded-full max-md:absolute max-md:right-1.5 max-md:top-1.5 max-md:size-2.5 max-md:ring-2 max-md:ring-background", dotPulsante, (isEntrato || isInPausa) && "animate-pulse")} />
             {/* Telefono e tablet: l'icona col pallino di stato, così resta posto per il nome della pagina (24/12/2026). */}
             <span className="hidden lg:inline">{trigger.label}</span>
             {trigger.ore && <span className="hidden font-normal tabular-nums opacity-80 lg:inline">· {fmtOre(ore)}</span>}

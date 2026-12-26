@@ -186,7 +186,7 @@ export function WarehouseSectionsManager({
   const planMq = planMeta.widthM * planMeta.lengthM;
   const coverage = planMq > 0 ? Math.min(100, Math.round((totalMq / planMq) * 100)) : 0;
   const presetZones = [
-    { name: "Baia carico", color: "#3b82f6", description: "Arrivi, controllo DDT e prima verifica" },
+    { name: "Baia carico", color: "#3b82f6", description: "Arrivi, controllo bolle e prima verifica" },
     { name: "Corsia A", color: "#eab308", description: "Materiali a rapido accesso" },
     { name: "Scorte minime", color: "#22c55e", description: "Consumabili e materiali ricorrenti" },
     { name: "Quarantena", color: "#ef4444", description: "Materiale da verificare o danneggiato" },

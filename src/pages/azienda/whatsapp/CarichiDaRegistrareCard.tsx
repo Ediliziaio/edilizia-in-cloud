@@ -43,7 +43,7 @@ function RigaRow({ riga }: { riga: DdtCaricoRiga }) {
   const sc = scostamentoLabel(riga);
   const toneClass =
     sc.tone === "warn"
-      ? "text-amber-700"
+      ? "text-orange-700"
       : sc.tone === "ok"
         ? "text-emerald-700"
         : "text-muted-foreground";
@@ -86,20 +86,20 @@ function CaricoRow({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">DDT {carico.ddt_numero ?? "s/n"}</Badge>
+            <Badge variant="secondary">Bolla {carico.ddt_numero ?? "s/n"}</Badge>
             {carico.senza_ordine ? (
               <Badge variant="outline">{t("Senza ordine collegato")}</Badge>
             ) : (
               <Badge variant="outline">{carico.purchase_order_numero ? t("Ordine {numero}", { numero: carico.purchase_order_numero }) : t("Ordine collegato")}</Badge>
             )}
             {carico.scostamenti_totali > 0 ? (
-              <Badge variant="default" className="bg-amber-500 hover:bg-amber-500">{t("{n} scostamenti", { n: carico.scostamenti_totali })}</Badge>
+              <Badge variant="default" className="bg-orange-500 hover:bg-orange-500">{t("{n} scostamenti", { n: carico.scostamenti_totali })}</Badge>
             ) : !carico.senza_ordine ? (
               <Badge variant="outline" className="text-emerald-700">{t("Quantità coerenti")}</Badge>
             ) : null}
             <span className="text-xs text-muted-foreground">{relativeDate(carico.created_at, t)}</span>
           </div>
-          {carico.avviso_ordine && <p className="mt-1 text-xs text-amber-800">{carico.avviso_ordine}</p>}
+          {carico.avviso_ordine && <p className="mt-1 text-xs text-orange-800">{carico.avviso_ordine}</p>}
         </div>
         <div className="flex shrink-0 gap-2">
           <Button size="sm" variant="ghost" onClick={onScarta} disabled={busy}>
@@ -134,7 +134,7 @@ export default function CarichiDaRegistrareCard({ companyId }: { companyId: stri
         <CardTitle className="flex items-center justify-between gap-3 text-base">
           <span className="flex items-center gap-2">
             <PackageCheck className="h-4 w-4 text-emerald-600" />
-            {t("DDT da registrare a magazzino")}
+            {t("Bolle da registrare a magazzino")}
           </span>
           <Badge variant={list.length > 0 ? "default" : "outline"}>{t("{n} da confermare", { n: list.length })}</Badge>
         </CardTitle>
@@ -152,7 +152,7 @@ export default function CarichiDaRegistrareCard({ companyId }: { companyId: stri
         ) : null}
         {!isLoading && list.length === 0 ? (
           <div className="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground">
-            {t("Nessun DDT da cantiere in attesa di registrazione.")}
+            {t("Nessuna bolla da cantiere in attesa di registrazione.")}
           </div>
         ) : null}
         {list.map((carico) => (

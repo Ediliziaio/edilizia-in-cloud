@@ -3,13 +3,17 @@
 // Niente piano, unità o SAL: qui si guarda chi va visitato e quanto rende. Ogni riga apre la sua scheda.
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, FileText, HardHat, MoreHorizontal, Plus, Wrench } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardList, Euro, FileText, HardHat, MoreHorizontal, Plus, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { TestataMacro } from "@/components/orders/generali/design/TestataMacro";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContrattoCommessa } from "@/components/manutenzione/ContrattoCommessa";
@@ -48,6 +52,7 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
   const navigate = useNavigate();
   const { effectiveCompany } = useAuth();
   const permissions = usePermissions();
+  const telefono = useIsMobile();
   const { macro, contratto, isError, refetch } = useMacroManutenzione(r);
   const aggiorna = useAggiornaManutenzioniCommesse();
   const togli = useTogliDalleCommesse();
@@ -75,62 +80,55 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
     onError: (e) => toast.error(messaggioGenerale(e, "questa modifica")),
   });
 
-  type Numero = { id: string; testo: string; classe?: string };
-  const numeri = macro ? ([
-    { id: "attive", testo: macro.attive === 1 ? t("1 manutenzione") : t("{n} manutenzioni", { n: macro.attive }) },
-    macro.scadute > 0 && { id: "scadute", testo: t("{n} in ritardo", { n: macro.scadute }), classe: "font-semibold text-red-700" },
-    macro.inScadenza > 0 && { id: "scadenza", testo: t("{n} da fare entro 14 giorni", { n: macro.inScadenza }), classe: "font-semibold text-amber-700" },
-    macro.aperti > 0 && { id: "aperti", testo: macro.aperti === 1 ? t("1 intervento aperto") : t("{n} interventi aperti", { n: macro.aperti }) },
-    canoni !== null && { id: "canoni", testo: t("{importo} di canoni all'anno", { importo: formattaEuro(canoni) }) },
-    costi !== null && costi > 0 && { id: "costi", testo: t("{importo} di costi", { importo: formattaEuro(costi) }) },
-  ] as (Numero | false)[]).filter((x): x is Numero => !!x) : [];
+  const numeri = macro && (
+    <FasciaNumeri label={t("I numeri delle manutenzioni")}>
+      <Dato icona={Wrench} nome={t("Manutenzioni")} valore={macro.attive} />
+      {macro.scadute > 0 && <Dato icona={AlertTriangle} nome={t("In ritardo")} tono="urgente" valore={macro.scadute} />}
+      {macro.inScadenza > 0 && <Dato icona={CalendarClock} nome={t("Entro 14 giorni")} tono="fare" valore={macro.inScadenza} />}
+      {macro.aperti > 0 && <Dato icona={ClipboardList} nome={t("Interventi aperti")} valore={macro.aperti} />}
+      {canoni !== null && <Dato icona={Euro} nome={t("Canoni all'anno")} valore={formattaEuro(canoni)} />}
+      {costi !== null && costi > 0 && <Dato icona={Euro} nome={t("Costi")} valore={formattaEuro(costi)} />}
+    </FasciaNumeri>
+  );
 
+  const aggiungi = (puoManutenzioni || extraPossibile) && (extraPossibile || contrattoPossibile ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" className="shrink-0" aria-label={t("Aggiungi")}><Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-md:hidden">{t("Aggiungi")}</span></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {puoManutenzioni && <DropdownMenuItem onSelect={() => setNuova(true)}><Wrench className="mr-2 h-4 w-4" aria-hidden="true" />{t("Una manutenzione")}</DropdownMenuItem>}
+          {contrattoPossibile && <DropdownMenuItem onSelect={() => setModifica("nuovo")}><FileText className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un contratto per tutte")}</DropdownMenuItem>}
+          {extraPossibile && <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}&customer_id=${g.clienteId}`)}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro fuori contratto")}</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : puoManutenzioni && (
+      <Button size="sm" className="shrink-0" aria-label={t("Nuova manutenzione")} onClick={() => setNuova(true)}>
+        <Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-md:hidden">{t("Nuova manutenzione")}</span>
+      </Button>
+    ));
   return (
-    <div className="space-y-4 max-sm:space-y-3">
-      <header className="rounded-2xl border bg-card px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="-ml-2 h-8 w-8 shrink-0" aria-label={t("Torna alle commesse")} onClick={() => navigate("/azienda/ordini")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold max-sm:text-base" title={g.nome}>{g.nome}</h1>
-            <p className="truncate text-xs text-muted-foreground">
-              {[g.codice, diTutti && t("Clienti con una manutenzione sola, senza contratto")].filter(Boolean).join(" · ")}
-            </p>
-          </div>
-          {(puoManutenzioni || extraPossibile) && (extraPossibile || contrattoPossibile ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" className="shrink-0 max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Aggiungi")}><Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Aggiungi")}</span></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {puoManutenzioni && <DropdownMenuItem onSelect={() => setNuova(true)}><Wrench className="mr-2 h-4 w-4" aria-hidden="true" />{t("Una manutenzione")}</DropdownMenuItem>}
-                {contrattoPossibile && <DropdownMenuItem onSelect={() => setModifica("nuovo")}><FileText className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un contratto per tutte")}</DropdownMenuItem>}
-                {extraPossibile && <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}&customer_id=${g.clienteId}`)}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro fuori contratto")}</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : puoManutenzioni && (
-            <Button size="sm" className="shrink-0 max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Nuova manutenzione")} onClick={() => setNuova(true)}>
-              <Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Nuova manutenzione")}</span>
-            </Button>
-          ))}
+    <div className="commessa-workspace generale-design space-y-3">
+      {telefono ? <div>
+        <TestataScheda titolo={g.nome} icona={Wrench} nuovo={aggiungi}
+          sotto={[g.codice, diTutti && t("Clienti con una manutenzione sola, senza contratto")].filter(Boolean).join(" · ") || undefined}
+          altre={puoCommesse && !!macro?.righe.length ? [{ etichetta: t("Togli dalle commesse"), onSelect: () => setConfermaTogli(true) }] : undefined} />
+      </div> : <TestataMacro tipo={t("Manutenzioni")} codice={g.codice} nome={g.nome}
+        dettagli={diTutti ? t("Clienti con una manutenzione sola, senza contratto") : undefined}
+        azioni={<>
           {puoCommesse && !!macro?.righe.length && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={t("Altre azioni")}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></Button>
+                <Button variant="outline" size="sm"><MoreHorizontal aria-hidden="true" /> {t("Altre azioni")}</Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setConfermaTogli(true)}>{t("Togli dalle commesse")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-        </div>
-        {numeri.length > 0 && (
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-sm tabular-nums max-sm:text-xs">
-            {numeri.map((n) => <span key={n.id} className={n.classe}>{n.testo}</span>)}
-          </p>
-        )}
-      </header>
+          {aggiungi}
+        </>} />}
+      {numeri}
 
       {macro && <ContrattoCommessa macroId={g.id} contratto={contratto} conto={conto} anno={anno} unaCosa={macro.righe[0]?.impiantoId ?? null} onModifica={puoContratto ? () => setModifica(contratto) : undefined} />}
 
@@ -142,7 +140,8 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
       ) : !macro ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : (
-        <section aria-label={t("Manutenzioni")} className="overflow-hidden rounded-2xl border bg-card shadow-sm max-sm:rounded-xl">
+        <section aria-labelledby="elenco-manutenzioni" className="generale-panel generale-tinta generale-tinta--azzurro overflow-hidden">
+          <h2 id="elenco-manutenzioni" className="generale-tinta-testa text-sm font-semibold"><span className="generale-section-icon"><Wrench aria-hidden="true" /></span>{t("Manutenzioni")}</h2>
           {macro.righe.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("Qui non c'è ancora nessuna manutenzione.")}</p>
           ) : (
@@ -172,8 +171,8 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
       )}
 
       {macro && macro.extra.length > 0 && (
-        <section aria-labelledby="lavori-extra" className="overflow-hidden rounded-2xl border bg-card shadow-sm max-sm:rounded-xl">
-          <h2 id="lavori-extra" className="border-b px-4 py-2 text-sm font-semibold max-sm:px-3">{t("Lavori fuori contratto")}</h2>
+        <section aria-labelledby="lavori-extra" className="generale-panel generale-tinta generale-tinta--arancio overflow-hidden">
+          <h2 id="lavori-extra" className="generale-tinta-testa text-sm font-semibold"><span className="generale-section-icon"><HardHat aria-hidden="true" /></span>{t("Lavori fuori contratto")}</h2>
           <ul className="divide-y">
             {macro.extra.map((f) => (
               <li key={f.id}>

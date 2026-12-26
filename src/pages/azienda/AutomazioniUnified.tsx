@@ -1,7 +1,7 @@
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import CompanyWhatsappLocalAutomations from "@/components/whatsapp-locale/CompanyWhatsappLocalAutomations";
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus, Search, FolderPlus, Sparkles,
+  Plus, Search, FolderPlus,
   Users, Megaphone, ClipboardList, Coins, Package, HardHat,
   Headphones, Warehouse, UserCog, CheckSquare, Bell, Settings, Zap, MoreHorizontal, Workflow, LayoutTemplate,
 } from "lucide-react";
@@ -28,7 +28,7 @@ import { AutomationOverviewStats } from "@/components/marketing/automations/Auto
 import { AutomazioniTemplateGallery } from "@/components/automazioni/AutomazioniTemplateGallery";
 import { BulkScheduleWizard } from "@/components/automazioni/BulkScheduleWizard";
 import { CreaAutomazioneAIDialog } from "@/components/automazioni/CreaAutomazioneAIDialog";
-import { CalendarClock } from "lucide-react";
+import { NuovaAutomazione } from "@/components/automazioni/NuovaAutomazione";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
@@ -75,6 +75,8 @@ function HostedAutomazioniUnified() {
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [bulkScheduleWizardOpen, setBulkScheduleWizardOpen] = useState(false);
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  // Prima si sceglie come partire: aprire subito l'editor lasciava una bozza vuota a ogni ripensamento.
+  const [nuovaAperta, setNuovaAperta] = useState(false);
 
   const createFolderMutation = useMutation({
     mutationFn: async (name: string) => {
@@ -107,14 +109,14 @@ function HostedAutomazioniUnified() {
       {/* 25/09/2026 — Telefono: le automazioni si guardano, non si creano né si
           modificano (regola dell'utente). Al posto della descrizione, dove si fanno. */}
       {isMobile ? (
-        <TestataScheda titolo={t("Flussi di lavoro")} icona={Workflow}
+        <TestataScheda titolo={t("Automazioni")} icona={Workflow}
           filtri={<p className="text-xs text-muted-foreground">{t("si creano e si modificano da computer o tablet")}</p>} />
       ) : (
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><Workflow aria-hidden="true" className="size-5" /></span>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{t("Flussi di lavoro")}</h1>
+            <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{t("Automazioni")}</h1>
             {/* 25/11/2026 — Testata come Commesse: da computer niente frase sotto il titolo
                 (resta per i lettori di schermo). */}
             <p className="sr-only">
@@ -123,9 +125,9 @@ function HostedAutomazioniUnified() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button size="sm" className={BOTTONE_NUOVO} onClick={() => navigate(`${routePrefix}/automazioni/nuova`)}>
+          <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setNuovaAperta(true)}>
             <Plus />
-            {t("Crea flusso")}
+            {t("Nuova automazione")}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -134,14 +136,6 @@ function HostedAutomazioniUnified() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => setAiDialogOpen(true)}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                {t("Crea con l'assistente")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setBulkScheduleWizardOpen(true)}>
-                <CalendarClock className="mr-2 h-4 w-4" />
-                {t("Messaggio programmato")}
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setFolderDialogOpen(true)}>
                 <FolderPlus className="mr-2 h-4 w-4" />
                 {t("Nuova cartella")}
@@ -175,8 +169,8 @@ function HostedAutomazioniUnified() {
         <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label={vistaTemplates ? t("Cerca modello") : t("Cerca flusso")}
-            placeholder={vistaTemplates ? t("Cerca modello") : t("Cerca flusso...")}
+            aria-label={vistaTemplates ? t("Cerca modello") : t("Cerca automazione")}
+            placeholder={vistaTemplates ? t("Cerca modello") : t("Cerca automazione…")}
             className="h-8 pl-8 text-xs"
             value={vistaTemplates ? cercaTemplate : searchQuery}
             onChange={(e) => (vistaTemplates ? setCercaTemplate : setSearchQuery)(e.target.value)}
@@ -238,8 +232,28 @@ function HostedAutomazioniUnified() {
           categoryFilter={categoriaAttiva === "tutte" ? null : categoriaAttiva}
           onResetFilters={() => { setCategoriaAttiva("tutte"); setSearchQuery(""); }}
         />
+        {/* Le altre cose che partono da sole hanno il loro interruttore altrove: qui si dice dove. */}
+        {routePrefix.startsWith("/azienda") && (
+          <p className="mt-4 text-[13px] text-muted-foreground">
+            {t("Altre cose che partono da sole:")}{" "}
+            <Link className="font-medium text-primary hover:underline" to="/azienda/impostazioni/automazioni">{t("acquisti e materiali")}</Link>{" · "}
+            <Link className="font-medium text-primary hover:underline" to="/azienda/impostazioni/ai-automazioni">{t("Silvio, solleciti e promemoria al cliente")}</Link>
+          </p>
+        )}
       </TabsContent>
       </Tabs>
+
+      <NuovaAutomazione
+        aperta={nuovaAperta}
+        onChiudi={() => setNuovaAperta(false)}
+        onScelta={(modo) => {
+          setNuovaAperta(false);
+          if (modo === "modello") setVistaTemplates(true);
+          else if (modo === "parole") setAiDialogOpen(true);
+          else if (modo === "orario") setBulkScheduleWizardOpen(true);
+          else navigate(`${routePrefix}/automazioni/nuova`);
+        }}
+      />
 
       <CreateFolderDialog
         open={folderDialogOpen}

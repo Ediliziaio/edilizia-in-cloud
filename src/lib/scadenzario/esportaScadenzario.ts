@@ -20,6 +20,7 @@ import { commesseScadenza } from "@/lib/finance/commesseScadenza";
 import { etichettaMetodo } from "@/lib/finance/metodoScadenza";
 import { oggiIso, statoScadenza } from "@/lib/finance/collegamentiFinanza";
 import { neutralizeCsvFormula } from "@/lib/csvExport";
+import { sommaVisibile } from "@/lib/numberUtils";
 
 export type OrdineExport = "data" | "controparte";
 export type Tipo = "Incasso" | "Pagamento";
@@ -50,8 +51,9 @@ export interface RigaExport {
   cantiere: string;
   lavorazione: string;
   modalita: string;
-  importo: number;
-  residuo: number;
+  /** `null` = chi esporta non può vedere gli importi delle commesse: la cella resta vuota. */
+  importo: number | null;
+  residuo: number | null;
   stato: string;
   tipo: Tipo;
   note: string;
@@ -67,12 +69,12 @@ export interface Gruppo {
 }
 
 export interface Totali {
-  incassi: number;
+  incassi: number | null;
   pagamenti: number;
-  saldo: number;
-  incassiResiduo: number;
+  saldo: number | null;
+  incassiResiduo: number | null;
   pagamentiResiduo: number;
-  saldoResiduo: number;
+  saldoResiduo: number | null;
 }
 
 export interface MetaExport {
@@ -98,7 +100,8 @@ export function dataIt(iso: string): string {
 }
 
 /** 1.234,56 € scritto a mano: Intl mette spazi non standard che jsPDF non disegna. */
-export function eur(n: number): string {
+export function eur(n: number | null): string {
+  if (n === null) return "—";
   const v = arrotonda(n);
   const [intero, dec] = Math.abs(v).toFixed(2).split(".");
   return `${v < 0 ? "-" : ""}${intero.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${dec} €`;
@@ -115,8 +118,8 @@ export function costruisciRighe(scadenze: Scadenza[], oggi = oggiIso()): RigaExp
     const cantieri = s.commesse?.length
       ? s.commesse.map((c) => [c.codice, pulito(c.nome)].filter(Boolean).join(" ")).join(" · ")
       : [commesseScadenza(s as unknown as Scadenza), pulito(s.orders?.description || s.orders?.indirizzo_lavori)].filter(Boolean).join(" ");
-    const importo = arrotonda(Number(s.amount));
-    const residuo = s.status === "annullata" || s.status === "pagata" ? 0 : Math.max(0, arrotonda(importo - Number(s.paid_amount || 0)));
+    const importo = s.amount === null ? null : arrotonda(Number(s.amount));
+    const residuo = s.status === "annullata" || s.status === "pagata" ? 0 : importo === null ? null : Math.max(0, arrotonda(importo - Number(s.paid_amount || 0)));
     return {
       id: s.id,
       data: s.due_date ?? "",
@@ -172,15 +175,14 @@ export function raggruppaRighe(righe: RigaExport[], ordine: OrdineExport): Grupp
 }
 
 export function calcolaTotali(righe: RigaExport[]): Totali {
-  let incassi = 0, pagamenti = 0, incassiResiduo = 0, pagamentiResiduo = 0;
-  for (const r of righe) {
-    if (r.tipo === "Incasso") { incassi += r.importo; incassiResiduo += r.residuo; }
-    else { pagamenti += r.importo; pagamentiResiduo += r.residuo; }
-  }
+  let pagamenti = 0, pagamentiResiduo = 0;
+  for (const r of righe) if (r.tipo !== "Incasso") { pagamenti += r.importo; pagamentiResiduo += r.residuo; }
+  const incassate = righe.filter((r) => r.tipo === "Incasso");
+  const incassi = sommaVisibile(incassate.map((r) => r.importo)), incassiResiduo = sommaVisibile(incassate.map((r) => r.residuo));
   return {
-    incassi: arrotonda(incassi), pagamenti: arrotonda(pagamenti), saldo: arrotonda(incassi - pagamenti),
-    incassiResiduo: arrotonda(incassiResiduo), pagamentiResiduo: arrotonda(pagamentiResiduo),
-    saldoResiduo: arrotonda(incassiResiduo - pagamentiResiduo),
+    incassi: incassi === null ? null : arrotonda(incassi), pagamenti: arrotonda(pagamenti), saldo: incassi === null ? null : arrotonda(incassi - pagamenti),
+    incassiResiduo: incassiResiduo === null ? null : arrotonda(incassiResiduo), pagamentiResiduo: arrotonda(pagamentiResiduo),
+    saldoResiduo: incassiResiduo === null ? null : arrotonda(incassiResiduo - pagamentiResiduo),
   };
 }
 
@@ -356,7 +358,7 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
   const colonne = [{ c: nImporto, k: "importo" as const }, { c: nResiduo, k: "residuo" as const }].filter((x) => x.c > 0).map((x) => ({ ...x, l: lettera(x.c) }));
   const condizionale = (c: string, tipo: Tipo) =>
     `SUMPRODUCT(SUBTOTAL(109,OFFSET(${c}$${primo},ROW(${c}$${primo}:${c}$${ultimo})-ROW(${c}$${primo}),0,1)),--(${lTipo}$${primo}:${lTipo}$${ultimo}="${tipo}"))`;
-  const tuttiBlocchi: Array<{ etichetta: string; formula: (c: string) => string; valore: (k: "importo" | "residuo") => number }> = [
+  const tuttiBlocchi: Array<{ etichetta: string; formula: (c: string) => string; valore: (k: "importo" | "residuo") => number | null }> = [
     // Niente «totale» unico: incassi e pagamenti sommati insieme non dicono niente (revisione 28/11/2026).
     // Gli importi restano positivi come nel foglio Ri.Ba. del titolare; il verso sta nella colonna Tipo.
     { etichetta: "Totale incassi (righe visibili)", formula: (c) => condizionale(c, "Incasso"), valore: (k) => (k === "importo" ? t.incassi : t.incassiResiduo) },
@@ -371,7 +373,9 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
       row.getCell(nEtichetta).alignment = { horizontal: "right" };
       for (const col of colonne) {
         const cell = row.getCell(col.c);
-        cell.value = { formula: b.formula(col.l), result: b.valore(col.k) };
+        const valore = b.valore(col.k);
+        // Mancano delle cifre: la formula sommerebbe solo quelle visibili e sembrerebbe un totale.
+        cell.value = valore === null ? "—" : { formula: b.formula(col.l), result: valore };
         cell.numFmt = FORMATO_EURO;
         cell.font = { bold: true };
         cell.border = i === 0 ? { top: { style: "thin" } } : undefined;
@@ -385,7 +389,8 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
     row.getCell(nEtichetta).alignment = { horizontal: "right" };
     for (const col of colonne) {
       const cell = row.getCell(col.c);
-      cell.value = { formula: `${col.l}${sepIniziale}-${col.l}${sepIniziale + 1}`, result: col.k === "importo" ? t.saldo : t.saldoResiduo };
+      const saldo = col.k === "importo" ? t.saldo : t.saldoResiduo;
+      cell.value = saldo === null ? "—" : { formula: `${col.l}${sepIniziale}-${col.l}${sepIniziale + 1}`, result: saldo };
       cell.numFmt = FORMATO_EURO;
       cell.font = { bold: true };
       cell.border = { top: { style: "double" } };
@@ -397,7 +402,7 @@ export async function generaXlsx(righe: RigaExport[], meta: MetaExport, colonneS
 }
 
 /** Righe di totale: una sola se il gruppo ha una direzione, altrimenti incassi, pagamenti e saldo. */
-export function vociTotale(t: Totali, etichetta: string, sempreDivisi = false): Array<[string, number, number, boolean]> {
+export function vociTotale(t: Totali, etichetta: string, sempreDivisi = false): Array<[string, number | null, number | null, boolean]> {
   const inc = t.incassi !== 0 || t.incassiResiduo !== 0, pag = t.pagamenti !== 0 || t.pagamentiResiduo !== 0;
   if (inc && pag || sempreDivisi) return [
     [`${etichetta} incassi`, t.incassi, t.incassiResiduo, false],
@@ -468,7 +473,7 @@ export async function generaPdf(righe: RigaExport[], meta: MetaExport, colonneSc
   /** Quanto spazio prendono i subtotali: lo stesso conto di rigaTotale. */
   const altezzaTotali = (voci: ReturnType<typeof vociTotale>) =>
     voci.reduce((somma, [et, , , forte]) => somma + (etichettaSopra(et, forte) ? 11.2 : 5.6), 0);
-  const rigaTotale = (etichetta: string, imp: number, res: number, forte: boolean) => {
+  const rigaTotale = (etichetta: string, imp: number | null, res: number | null, forte: boolean) => {
     if (!conTotali) return; // senza Importo né Residuo non c'è niente da sommare
     // Se gli importi aprono la tabella non c'è posto a sinistra per l'etichetta: va sopra.
     const sopra = etichettaSopra(etichetta, forte);
@@ -477,8 +482,8 @@ export async function generaPdf(righe: RigaExport[], meta: MetaExport, colonneSc
     if (forte) { doc.setFillColor(230, 236, 245); doc.rect(M, y, xFine - M, sopra ? 11.2 : 5.6, "F"); }
     if (sopra) { doc.text(etichetta, M + 1.5, y + 4); y += 5.6; }
     else doc.text(etichetta, xs[iPrimoImporto] - 2, y + 4, { align: "right" });
-    if (iImporto >= 0) doc.text(eur(verso * imp), xs[iImporto] + cols[iImporto].pdf - 1.5, y + 4, { align: "right" });
-    if (iResiduo >= 0) doc.text(eur(verso * res), xs[iResiduo] + cols[iResiduo].pdf - 1.5, y + 4, { align: "right" });
+    if (iImporto >= 0) doc.text(eur(imp === null ? null : verso * imp), xs[iImporto] + cols[iImporto].pdf - 1.5, y + 4, { align: "right" });
+    if (iResiduo >= 0) doc.text(eur(res === null ? null : verso * res), xs[iResiduo] + cols[iResiduo].pdf - 1.5, y + 4, { align: "right" });
     y += 5.6;
   };
 
@@ -553,7 +558,7 @@ export const righeCsv = (righe: RigaExport[], colonneScelte?: readonly string[])
   const chiavi = chiaviCsv(colonneScelte);
   return righe.map((r) => {
     const o: Record<string, string> = {};
-    for (const k of chiavi) o[k] = k === "importo" || k === "residuo" ? String(r[k]).replace(".", ",") : valoreTesto(r, k);
+    for (const k of chiavi) o[k] = k === "importo" || k === "residuo" ? String(r[k] ?? "").replace(".", ",") : valoreTesto(r, k);
     return o;
   });
 };

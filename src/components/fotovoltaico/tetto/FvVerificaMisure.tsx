@@ -28,7 +28,7 @@ export function FvVerificaMisure({ piano, modificabile, onChange }: {
       <label className="block text-xs">{t("Data del sopralluogo o rilievo")}<input aria-label={t("Data della verifica misure")} type="date" max={new Date().toLocaleDateString("en-CA")} value={data} className="mt-1 w-full rounded border p-2" onChange={e => setData(e.target.value)} /></label>
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={conferma} onChange={e => setConferma(e.target.checked)} />{t("Ho confrontato contorni, pendenze e altezza con questa fonte.")}</label>
       <Button type="button" variant="outline" className="w-full whitespace-normal" disabled={!conferma || !dataMisuraValida(data) || data > new Date().toLocaleDateString("en-CA") || stato.altezza == null} onClick={() => onChange({ ...piano, confermaMisure: { firma: improntaMisureFv(piano), fonte, data } })}>{t("Registra il confronto delle misure")}</Button>
-      {stato.altezza == null && <p className="text-xs text-amber-800">{t("Indica prima l’altezza nella vista 3D della fase Impianto.")}</p>}
+      {stato.altezza == null && <p className="text-xs text-orange-800">{t("Indica prima l’altezza nella vista 3D della fase Impianto.")}</p>}
     </div>}
   </details>;
 }

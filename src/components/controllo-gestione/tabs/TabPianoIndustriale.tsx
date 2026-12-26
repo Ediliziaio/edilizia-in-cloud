@@ -1,3 +1,4 @@
+import { Dato, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { tabellePiano } from "@/lib/controlloGestione/esportaTutto";
@@ -18,6 +19,7 @@ import { useScenari } from "@/hooks/controlloGestione/useScenari";
 import { AssumptionEditor } from "@/components/controllo-gestione/ui/AssumptionEditor";
 import { PianoChart } from "@/components/controllo-gestione/ui/PianoChart";
 import { ChartSkeleton } from "@/components/controllo-gestione/skeletons/ChartSkeleton";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -76,7 +78,7 @@ function ratingTone(classe?: string): { bg: string; text: string } {
     case "BBB": case "BB":
       return { bg: "bg-muted/30", text: "text-foreground" };
     case "B": case "CCC":
-      return { bg: "bg-muted/30", text: "text-amber-700" };
+      return { bg: "bg-muted/30", text: "text-orange-700" };
     default:
       return { bg: "bg-muted/30", text: "text-muted-foreground" };
   }
@@ -129,6 +131,7 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
     setWhatIf(null);
   };
 
+  const inCalcolo = !whatIf && baseQuery.isPlaceholderData;
   const piano = whatIf ?? baseQuery.data ?? null;
   const noScenario = baseQuery.isError && isNoScenarioError(baseQuery.error);
 
@@ -190,6 +193,9 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
   }
 
   if (baseQuery.isError && !whatIf) {
+    if ((baseQuery.error as { code?: string } | null)?.code === "42501") return (
+      <EmptyState title={t("Prossimi anni")} description={t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso.")} />
+    );
     return <ErrorBlock onRetry={() => baseQuery.refetch()} />;
   }
 
@@ -224,11 +230,18 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
         annoCorrente={annoCorrente}
         onChangeAnno={handleChangeAnno}
         isWhatIf={!!whatIf}
-        azioni={
+        inCalcolo={inCalcolo}
+        azioni={inCalcolo ? null :
           <EsportaMenu anno={annoPartenza ?? annoCorrente} sezioni={[]} titolo="Piano industriale"
             tabelleExtra={() => tabellePiano(piano)} />
         }
       />
+      {inCalcolo ? (
+        <>
+          <Skeleton className="h-72 w-full rounded-xl" />
+          <ChartSkeleton />
+        </>
+      ) : (<>
       <CETablePrev periodi={piano.periodi} stimata={!!piano.meta.base_stimata_fine_anno} />
       <SPTablePrev periodi={piano.periodi} stimata={!!piano.meta.base_stimata_fine_anno} />
       <IndiciPrev periodi={piano.periodi} />
@@ -264,6 +277,7 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
           </Accordion>
         </CardContent>
       </Card>
+      </>)}
     </div>
   );
 }
@@ -280,6 +294,7 @@ function PianoHeader({
   annoCorrente,
   onChangeAnno,
   isWhatIf,
+  inCalcolo,
   azioni,
 }: {
   piano: PianoResult;
@@ -291,6 +306,8 @@ function PianoHeader({
   annoCorrente: number;
   onChangeAnno: (a: number | null) => void;
   isWhatIf: boolean;
+  /** Scenario appena cambiato: pulsanti vivi, numeri vecchi nascosti. */
+  inCalcolo: boolean;
   azioni?: React.ReactNode;
 }) {
   const t = useT();
@@ -316,13 +333,20 @@ function PianoHeader({
   const valoreAnno = annoPartenza === annoCorrente ? "corrente" : "scenario";
 
   return (
+    <>
+    {inCalcolo ? <Skeleton className="h-16 w-full rounded-xl" /> : <Risposta
+      tono={annoFinale.mezzi_propri < 0 || ebitdaCumulato < 0 ? "male" : spNonQuadra ? "attenzione" : "bene"}
+      frase={ebitdaCumulato >= 0
+        ? t("Con queste ipotesi nel {anno} fatturi {ricavi} e la gestione resta in attivo.", { anno: annoFinale.anno, ricavi: formatEuroBreve(annoFinale.ricavi) })
+        : t("Con queste ipotesi nel {anno} fatturi {ricavi}, ma la gestione perde soldi.", { anno: annoFinale.anno, ricavi: formatEuroBreve(annoFinale.ricavi) })}
+      perche={t("È una stima: cambia lo scenario per vedere come varia.")} />}
     <Card>
       <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle>{t("{nomeScenario} · {orizzonte} anni", { nomeScenario, orizzonte: piano.meta.orizzonte })}</CardTitle>
             <p className="text-xs text-muted-foreground">
-              {stimata
+              {inCalcolo ? t("Ricalcolo in corso…") : stimata
                 ? t("Dal {da} stimato a fine anno al {a}, con le ipotesi dello scenario.", { da: piano.meta.anno_base, a: annoFinale.anno })
                 : t("Dal {da} al {a}, con le ipotesi dello scenario.", { da: piano.meta.anno_base, a: annoFinale.anno })}
             </p>
@@ -358,8 +382,9 @@ function PianoHeader({
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {inCalcolo ? <Skeleton className="h-20 w-full rounded-xl" /> : (<>
         {spNonQuadra && (
-          <p role="status" className="text-xs text-amber-700">
+          <p role="status" className="text-xs text-orange-700">
             {piano.meta.sp_base_differenza !== undefined
               ? t("Stato patrimoniale {anno} non in quadratura ({differenza}): patrimonio, debiti e rating sono provvisori.", { anno: piano.meta.anno_base, differenza: formatEuro(piano.meta.sp_base_differenza) })
               : t("Stato patrimoniale {anno} non in quadratura: patrimonio, debiti e rating sono provvisori.", { anno: piano.meta.anno_base })}
@@ -368,7 +393,7 @@ function PianoHeader({
         {annoBase && annoBase.ebitda < 0 && (
           <p className="text-xs text-muted-foreground">{t("MOL {anno} negativo ({ebitda}): il piano parte da una perdita. Prova «Parti dal {annoCorrente} stimato».", { anno: String(annoBase.anno ?? ""), ebitda: formatEuroBreve(annoBase.ebitda), annoCorrente: String(annoCorrente ?? "") })}</p>
         )}
-        <StrisciaNumeri fuori="rounded-lg" className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+        <StrisciaNumeri>
           <KpiSint
             label={t("Ricavi {anno}", { anno: String(annoFinale.anno ?? "") })}
             value={formatEuroBreve(annoFinale.ricavi)}
@@ -393,16 +418,12 @@ function PianoHeader({
             sub={annoBase ? t("{variazione} rispetto al {anno}", { variazione: variazioneLeggibile(annoFinale.mezzi_propri, annoBase.mezzi_propri) ?? "—", anno: annoBase.anno }) : undefined}
             tone={annoFinale.mezzi_propri < 0 ? "red" : annoFinale.mezzi_propri >= (annoBase?.mezzi_propri ?? 0) ? "green" : "neutral"}
           />
-          <div className={"px-4 py-3"}>
-            <div className="text-xs text-muted-foreground">{t("Rating {anno}", { anno: String(annoFinale.anno ?? "") })}</div>
-            <div className={cn("mt-0.5 text-lg font-semibold", tone.text)}>{ratingClasse}</div>
-            <div className="text-xs text-muted-foreground">
-              {ratingScore !== null ? t("{valore} punti su 100", { valore: Math.round(ratingScore) }) : "—"} {t("· stesse regole del Rating bancario")}
-            </div>
-          </div>
+          <Dato nome={t("Rating {anno}", { anno: String(annoFinale.anno ?? "") })} valore={ratingClasse} tono={tonoDaClasse(tone.text)} nota={<>{ratingScore !== null ? t("{valore} punti su 100", { valore: Math.round(ratingScore) }) : "—"} {t("· stesse regole del Rating bancario")}</>} />
         </StrisciaNumeri>
+        </>)}
       </CardContent>
     </Card>
+    </>
   );
 }
 
@@ -417,15 +438,7 @@ function KpiSint({
   sub?: string;
   tone: "green" | "red" | "blue" | "neutral";
 }) {
-  const text =
-    tone === "red" ? "text-amber-700" : "text-foreground";
-  return (
-    <div className={"px-4 py-3"}>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("mt-0.5 text-lg font-semibold tabular-nums", text)}>{value}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={sub} tono={tone === "red" ? "fare" : undefined} />;
 }
 
 // ── Tabelle previsionali ───────────────────────────────────────────────────
@@ -515,7 +528,7 @@ function TabellaPrev({ titolo, righe, periodi, stimata, nota }: {
                     const varz = riga.variazione && i > 0 ? variazioneLeggibile(val, riga.pick(periodi[i - 1])) : null;
                     return (
                       <td key={p.t} className="px-3 py-2 text-right tabular-nums" title={formatEuro(val)}>
-                        <div className={cn(val < 0 && "text-amber-700")}>{formatEuroBreve(val)}</div>
+                        <div className={cn(val < 0 && "text-orange-700")}>{formatEuroBreve(val)}</div>
                         {varz && <div className="text-[10px] font-normal text-muted-foreground">{varz}</div>}
                       </td>
                     );
@@ -640,7 +653,7 @@ function IndiciPrev({ periodi }: { periodi: PianoPeriodo[] }) {
                   {ind.valori.map((v, i) => (
                     <td
                       key={i}
-                      className={cn("px-3 py-2 text-right tabular-nums", v.valore !== null && v.valore < 0 && "text-amber-700")}
+                      className={cn("px-3 py-2 text-right tabular-nums", v.valore !== null && v.valore < 0 && "text-orange-700")}
                       title={v.motivo ?? undefined}
                     >
                       {v.valore === null ? <span className="text-muted-foreground">n.c.</span> : ind.formato(v.valore)}

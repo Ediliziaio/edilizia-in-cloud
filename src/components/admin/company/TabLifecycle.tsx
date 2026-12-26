@@ -16,16 +16,16 @@ import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 
 const EVENT_TYPE_LABELS: Record<string, string> = {
   activated: "Attivazione",
-  upgraded: "Upgrade piano",
-  downgraded: "Downgrade piano",
+  upgraded: "Passaggio a un piano superiore",
+  downgraded: "Passaggio a un piano inferiore",
   plan_changed: "Cambio piano",
   payment_received: "Pagamento ricevuto",
   cancelled: "Cancellazione",
   suspended: "Sospensione",
   reactivated: "Riattivazione",
-  trial_started: "Avvio trial",
-  trial_extended: "Estensione trial",
-  trial_expired: "Trial scaduto",
+  trial_started: "Inizio prova",
+  trial_extended: "Prova allungata",
+  trial_expired: "Prova finita",
   renewed: "Rinnovo",
 };
 const NEGATIVI = new Set(["downgraded", "cancelled", "trial_expired"]);
@@ -48,7 +48,7 @@ function exportCsv(events: LifecycleEvent[]) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `lifecycle_events_${new Date().toLocaleDateString("en-CA")}.csv`;
+  a.download = `storico_abbonamento_${new Date().toLocaleDateString("en-CA")}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -84,7 +84,7 @@ export function TabLifecycle({ companyId }: { companyId: string }) {
       </BarraElenco>
       <Riquadro titolo="Storico abbonamento">
         {isLoading ? <SchedaInAttesa /> : isError ? (
-          <AvvisoScheda tono="errore" className="m-3">Impossibile caricare gli eventi lifecycle</AvvisoScheda>
+          <AvvisoScheda tono="errore" className="m-3">Impossibile caricare lo storico</AvvisoScheda>
         ) : filteredEvents.length === 0 ? (
           <p className="p-3 text-sm text-muted-foreground">
             {typeFilter === "tutti" ? "Nessun evento registrato per questa azienda" : `Nessun evento di tipo "${nomeEvento(typeFilter)}"`}

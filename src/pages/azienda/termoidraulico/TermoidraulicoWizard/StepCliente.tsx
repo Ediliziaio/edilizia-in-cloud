@@ -237,7 +237,7 @@ export default function StepCliente({ form, onChange }: Props) {
                 <Popover open={oppPickerOpen} onOpenChange={setOppPickerOpen}>
                   <PopoverTrigger asChild>
                     <Button variant="outline" size="sm" className="tap-compact h-8 gap-1.5 text-xs max-sm:w-full max-sm:px-2">
-                      <Briefcase className="h-3.5 w-3.5" />
+                      <Briefcase className="h-3.5 w-3.5 max-[379px]:hidden" />
                       {tr("Collega opportunità")}
                     </Button>
                   </PopoverTrigger>

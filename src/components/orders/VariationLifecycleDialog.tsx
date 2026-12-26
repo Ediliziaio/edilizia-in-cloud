@@ -57,6 +57,9 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
   const chiediConferma = useConfirm();
   const permessi=usePermissions();
+  // Chi non vede gli importi scrive la bozza e la salva (24/12/2026): il server non gli manda i prezzi, e il PDF, il link di
+  // firma e le copie firmate il prezzo ce l'hanno stampato. Quelli li fa chi gli importi li vede.
+  const vedeImporti=permessi.canViewOrderAmounts!==false;
   const [mostraOfferte,apriOfferte]=useState(false);
   const workflow = useVariationWorkflow(order, company);
   const { refresh } = workflow;
@@ -118,7 +121,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const absorb = useCallback((data: WorkflowResponse) => {
     setReceipt(data);
     if (data.workspace) { setForm(data.workspace.content); setSaved(JSON.stringify(data.workspace.content)); }
-    else if(data.variation) {const legacy={...emptyVariationDraft(),title:data.variation.titolo,description:data.variation.descrizione,amount:String(Math.abs(data.variation.impatto_economico)),kind:data.variation.impatto_economico<0?"riduzione" as const:"aggiunta" as const,days:String(data.variation.impatto_giorni)};setForm(legacy);setSaved(JSON.stringify(legacy));}
+    else if(data.variation) {const importo=data.variation.impatto_economico;const legacy={...emptyVariationDraft(),title:data.variation.titolo,description:data.variation.descrizione,amount:importo===null?"":String(Math.abs(importo)),kind:importo!==null&&importo<0?"riduzione" as const:"aggiunta" as const,days:String(data.variation.impatto_giorni)};setForm(legacy);setSaved(JSON.stringify(legacy));}
     if (Array.isArray(data.evidence)) setEvidence(data.evidence);
     else if (data.evidence) setEvidence(previous => [data.evidence as WorkflowEvidence, ...previous.filter(item => item.id !== (data.evidence as WorkflowEvidence).id)]);
   }, []);
@@ -175,7 +178,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   // La richiesta di firma elettronica già mandata per questo lavoro extra: il link resta quello.
   const firmaEsistente = useQuery({
     queryKey: ["variation-fea", id],
-    enabled: !!receipt && receipt.variation.status === "in_attesa",
+    enabled: vedeImporti && !!receipt && receipt.variation.status === "in_attesa",
     staleTime: 15_000,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -273,7 +276,8 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   // La striscia sempre in vista: i conti si vedono mentre si scrive, anche se manca ancora il titolo.
   const cala = calaIlContratto(form);
   const chiusa = approvata || archiviata;
-  const delta = receipt && !editable ? Number(receipt.variation.impatto_economico) : deltaBozza(form);
+  const importo = receipt?.variation.impatto_economico == null ? null : Number(receipt.variation.impatto_economico);
+  const delta = !vedeImporti ? null : receipt && !editable ? importo : deltaBozza(form);
   const conti = delta === null || !Number.isFinite(delta) ? null : variationImpact(context.currentNet, delta, context.vatRate);
   const vedeCosti = permessi.canViewCosts !== false;
   const costo = vedeCosti && form.estimatedCost?.trim() ? leggiImporto(form.estimatedCost) : null;
@@ -406,13 +410,14 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const sottotitolo = existing && !receipt ? "" : archiviata ? tr("Variante chiusa. Nessun importo aggiunto al contratto.")
     : approvata ? tr("Variante approvata e registrata nel contratto.")
     : pending ? tr("Mandata al cliente: aspetta la firma.")
+    : !vedeImporti ? tr("Scrivi cosa si fa e quanto, poi salva la bozza.")
     : tr("Scrivi cosa fai, guardi il PDF, lo mandi. Niente parte senza il tuo clic.");
 
   const passi = !chiusa && <ol className="flex flex-wrap items-center gap-1.5 text-xs" aria-label={tr("A che punto sei")}>
         {PASSI.map((p, i) => {
           const fatto = i < passoCorrente;
           const ora = i === passoCorrente;
-          const puoAndare = i < passoCorrente || (i === 1 && fresh) || (i === 2 && pending);
+          const puoAndare = (vedeImporti || p.id !== "rivedi") && (i < passoCorrente || (i === 1 && fresh) || (i === 2 && pending));
           return <li key={p.id}>
             <button type="button" disabled={!puoAndare || busy} onClick={() => {
               if (p.id === "rivedi" && !pdf) tornaAlPdf();
@@ -465,7 +470,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       {passo === "cosa" && (!existing || receipt) && <>
         {editable && <VariationTemplatePicker companyId={company} draft={form} context={variationDocumentContext(form,context)} disabled={busy} onApply={draft => {setForm(draft);setPdf(null);setCampoErrato(null);}} />}
         {phases.isError && <p role="alert" className="text-sm text-destructive">{tr("Lavorazioni non disponibili.")} <Button variant="outline" size="sm" onClick={() => void phases.refetch()}>{tr("Riprova")}</Button></p>}
-        <VariationEditor orderId={order} draft={form} campoErrato={campoErrato} mostraCosto={vedeCosti} setDraft={draft => {setForm(draft);setPdf(null);if (campoErrato) { setCampoErrato(null); setError(""); }}} phases={phases.data ?? []} chiPuo={chiPuo.data} context={variationDocumentContext(form,context)} busy={busy || !editable} review={false} onBack={()=>setPasso("cosa")} persistentDraft showPdfPreview={false} error="" />
+        <VariationEditor orderId={order} draft={form} campoErrato={campoErrato} mostraCosto={vedeCosti} mostraPrezzi={vedeImporti} setDraft={draft => {setForm(draft);setPdf(null);if (campoErrato) { setCampoErrato(null); setError(""); }}} phases={phases.data ?? []} chiPuo={chiPuo.data} context={variationDocumentContext(form,context)} busy={busy || !editable} review={false} onBack={()=>setPasso("cosa")} persistentDraft showPdfPreview={false} error="" />
         {editable && !cala && permessi.canViewCosts && permessi.canViewSubappaltatoriAmministrazione &&
           <details className="rounded-lg border p-3" onToggle={e=>apriOfferte(e.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-medium">{tr("Chiedi il costo ai subappaltatori")}</summary>
@@ -490,21 +495,21 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
           <section className="space-y-2 rounded-lg border p-4">
             <h3 className="font-semibold">{stato==="rifiutato" ? tr("Variante rifiutata") : tr("Variante annullata")}</h3>
             <p>{receipt?.variation.titolo}</p>
-            {receipt?.document && <Button disabled={busy} variant="outline" onClick={()=>void run("Apro…",()=>showDocument())}>{tr("Apri il PDF della variante")}</Button>}
+            {vedeImporti && receipt?.document && <Button disabled={busy} variant="outline" onClick={()=>void run("Apro…",()=>showDocument())}>{tr("Apri il PDF della variante")}</Button>}
           </section>
         ) : approvata ? (
           <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
             <p className="flex items-center gap-2 text-sm font-medium text-emerald-900"><Check className="h-4 w-4" />{receipt?.variation.approval_channel === "interno" ? tr("Accettato in azienda, senza documento") : receipt?.variation.approval_channel === "offline" ? tr("Accettato dal cliente con firma su carta") : tr("Accettato dal cliente online, dal link")}{receipt?.variation.firmato_da ? ` · ${receipt.variation.firmato_da}` : ""}.</p>
-            <p className="text-sm text-emerald-900">{Number(receipt?.variation.impatto_economico) < 0 ? tr("Riduzione registrata. Non viene creata una fase.") : tr("Importo registrato. Nel registro delle varianti trovi la fase e il suo avanzamento.")}</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="text-sm text-emerald-900">{(importo === null ? cala : importo < 0) ? tr("Riduzione registrata. Non viene creata una fase.") : tr("Importo registrato. Nel registro delle varianti trovi la fase e il suo avanzamento.")}</p>
+            {vedeImporti && <div className="flex flex-wrap gap-2">
               {copiaFirmata && <Button variant="outline" size="sm" disabled={busy}
                 onClick={() => void run("Apro…", () => showDocument(copiaFirmata))}>{tr("Apri la copia firmata")}</Button>}
               {receipt?.document && <Button variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument())}>{tr("Apri il PDF della variante")}</Button>}
               {evidence.filter(item => item.id !== copiaFirmata).map(item => <Button key={item.id} variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument(item.id))}>{tr("Copia caricata: {nome}", { nome: String(item.file_name ?? "") })}</Button>)}
-            </div>
+            </div>}
           </div>
         ) : <>
-          <div className="space-y-3 rounded-lg border p-4">
+          {!vedeImporti ? <p className="text-xs text-muted-foreground">{tr("Il prezzo, il PDF e l'invio al cliente li fa chi vede gli importi di vendita.")}</p> : <div className="space-y-3 rounded-lg border p-4">
             <p className="text-sm font-medium">{tr("Mandalo al cliente da firmare")}</p>
             {link ? <>
               <p className="text-xs text-muted-foreground">
@@ -529,7 +534,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
                 {busy && azione.startsWith("Mando") ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}{tr("Mandalo al cliente da firmare")}
               </Button>
             </>}
-          </div>
+          </div>}
 
           {receipt?.document && canEdit && <div className="space-y-3 rounded-lg border p-4">
             <p className="text-sm font-medium">{tr("Oppure: l'ha già firmato su carta")}</p>
@@ -539,7 +544,8 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
               <Button variant="outline" size="sm" disabled={busy || dirty} onClick={() => document.getElementById("variation-evidence")?.click()}><Upload className="mr-1.5 h-3.5 w-3.5" />{tr("Carica la copia firmata o la foto")}</Button>
               <Input id="variation-evidence" type="file" accept="application/pdf,.pdf,image/*" className="sr-only" aria-label={tr("Copia firmata: PDF o foto, fino a 10 MB")} disabled={busy || dirty}
                 onChange={event => { const file = event.target.files?.[0]; event.target.value=""; if (file) caricaFirmata(file); }} />
-              {evidenceForDocument.map(item => <Button key={item.id} variant="ghost" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument(item.id))}>{item.file_name}</Button>)}
+              {evidenceForDocument.map(item => vedeImporti ? <Button key={item.id} variant="ghost" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument(item.id))}>{item.file_name}</Button>
+                : <span key={item.id} className="min-w-0 break-all text-xs text-muted-foreground">{item.file_name}</span>)}
             </div>
             {approval.data === true && evidenceForDocument.length > 0 && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
               {evidenceForDocument.length > 1 && <div className="space-y-1 sm:col-span-2">
@@ -580,18 +586,18 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     </AlertDialogContent>
   </AlertDialog>;
   const azioni = <>
-      <Button variant="outline" disabled={busy} onClick={close}>
+      <Button variant={!vedeImporti && dirty && editable ? "default" : "outline"} disabled={busy} onClick={close}>
         {dirty && editable ? (inline ? tr("Salva bozza") : tr("Salva bozza e chiudi")) : (inline ? tr("Torna alle varianti") : tr("Chiudi"))}
       </Button>
-      {canEdit && approval.data === true && ((!existing && !receipt) || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="ghost" className="max-sm:border max-sm:text-xs" disabled={busy} onClick={accettaQui}>
+      {vedeImporti && canEdit && approval.data === true && ((!existing && !receipt) || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="ghost" className="max-sm:border max-sm:text-xs" disabled={busy} onClick={accettaQui}>
         {busy && azione.startsWith("Accetto") ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4 max-sm:hidden" />}{tr("Accettala tu, senza documento")}
       </Button>}
-      {passo === "cosa" && editable && <Button disabled={busy} onClick={vaiARivedi}>{busy ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" />{tr(azione)}</> : tr("Avanti: guarda il PDF")}</Button>}
+      {vedeImporti && passo === "cosa" && editable && <Button disabled={busy} onClick={vaiARivedi}>{busy ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" />{tr(azione)}</> : tr("Avanti: guarda il PDF")}</Button>}
       {passo === "rivedi" && <>
         {editable && <Button variant="outline" disabled={busy} onClick={() => setPasso("cosa")}>{tr("Correggi")}</Button>}
         <Button disabled={busy || !receipt?.document} onClick={() => { setPdf(null); setPasso("manda"); }}>{inline ? tr("Vai alla firma") : tr("Avanti: mandalo")}</Button>
       </>}
-      {passo === "manda" && !approvata && !archiviata && <Button variant="outline" disabled={busy} onClick={() => {
+      {vedeImporti && passo === "manda" && !approvata && !archiviata && <Button variant="outline" disabled={busy} onClick={() => {
         if (editable) setPasso("cosa");
         else tornaAlPdf();
       }}>{editable ? tr("Correggi") : tr("Rivedi il PDF")}</Button>}

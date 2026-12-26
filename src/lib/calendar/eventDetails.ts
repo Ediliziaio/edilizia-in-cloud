@@ -110,3 +110,16 @@ export const calendarEventStatus = (event: CalendarEvent) => {
     event.order?.status?.name
   );
 };
+
+const nomeCompleto = (p?: { first_name: string; last_name: string } | null) =>
+  p ? [p.first_name, p.last_name].filter(Boolean).join(" ") : "";
+/** Con chi: chi ha l'appuntamento o l'intervento, oppure chi lavora quel giorno sulla commessa. */
+export const calendarEventPeople = (event: CalendarEvent, dateKey: string) =>
+  nomeCompleto(event.appointment?.assigned_profile ?? event.appointment?.assigned ?? event.intervento?.assigned_profile
+    ?? event.manutenzione?.assigned_profile ?? event.leave?.employee) ||
+  event.busySlot?.team_name ||
+  (event.order ? calendarEventResources(event, dateKey).join(", ") : "");
+/** Dove. */
+export const calendarEventPlace = (event: CalendarEvent) =>
+  event.appointment?.address_city || event.appointment?.formatted_address || event.order?.indirizzo_lavori ||
+  event.order?.work_address || event.intervento?.indirizzo_intervento || event.manutenzione?.indirizzo || "";

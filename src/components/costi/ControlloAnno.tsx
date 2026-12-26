@@ -47,7 +47,7 @@ function Copertura({
   return (
     <>
       {dati.senza > 0 ? (
-        <p className="font-medium text-amber-800">
+        <p className="font-medium text-orange-800">
           {dati.senza} dipendenti su {persone.dipendenti.length} senza cedolino
           visibile nel mese.
           {dati.senzaImporto > 0 && (
@@ -149,7 +149,7 @@ export function ControlloAnno({
         (!p?.bozze || p.definitivi > 0) && (
           <p
             role="status"
-            className="rounded-md bg-amber-50 p-2 text-amber-950"
+            className="rounded-md bg-orange-50 p-2 text-orange-950"
           >
             Personale a zero nel conto economico. Controlla cedolini e
             classificazione prima di usare il margine.

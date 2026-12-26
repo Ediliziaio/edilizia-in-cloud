@@ -1333,8 +1333,8 @@ export function OrderCommissionsOverview() {
         icona={Euro} titolo={t("Provvigioni e compensi")}
         azioni={!readOnly && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/azienda/impostazioni/persone?tab=venditori">{t("Configura venditori")}</Link></Button>}
         altre={[
-          { gruppo: t("Esporta"), etichetta: t("Compensi (righe filtrate) CSV"), icona: FileText, onSelect: exportCompensationsCsv, disabled: filteredRows.length === 0 },
-          { gruppo: t("Esporta"), etichetta: t("Riepilogo per beneficiario CSV"), icona: UsersRound, onSelect: exportBeneficiariesCsv, disabled: filteredRows.length === 0 },
+          { gruppo: t("Esporta"), soloComputer: true, etichetta: t("Compensi (righe filtrate) CSV"), icona: FileText, onSelect: exportCompensationsCsv, disabled: filteredRows.length === 0 },
+          { gruppo: t("Esporta"), soloComputer: true, etichetta: t("Riepilogo per beneficiario CSV"), icona: UsersRound, onSelect: exportBeneficiariesCsv, disabled: filteredRows.length === 0 },
         ]}
         nuovo={readOnly ? undefined : { etichetta: t("Aggiungi compenso"), onClick: openAddDialog }}
       />
@@ -1342,7 +1342,7 @@ export function OrderCommissionsOverview() {
         {t("Non è stato possibile caricare tutti i compensi. Gli importi potrebbero essere incompleti.")}
         <Button variant="outline" size="sm" className="ml-3" onClick={() => { queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview"] }); queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations"] }); queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview-ledger"] }); }}>{t("Riprova")}</Button>
       </div>}
-      <OperationalSummary compatto fascia label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} columns={3} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}
+      <OperationalSummary label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}
         destra={<>
             <Select value={dateBasis} onValueChange={(value) => { setDateBasis(value as typeof dateBasis); setPage(1); }}>
               <SelectTrigger aria-label={t("Data di riferimento del periodo")} className="h-8 w-auto text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>

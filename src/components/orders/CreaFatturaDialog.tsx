@@ -30,6 +30,8 @@ import { useLinkFatturaOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { splitPredefinito, tipoClienteDaProfilo } from "@/lib/fatturazione/fatturaPa";
 import { datiPaFattura, snapshotConUfficio } from "@/lib/fatturazione/fatturaPaDaCommessa";
+import { useSchedaFiscaleCliente } from "@/hooks/useSchedaFiscaleCliente";
+import { SceltaSchedaFiscale } from "@/components/fatturazione/SceltaSchedaFiscale";
 import { allineaRighe, colonneCompatibili, codiceUfficioValido, type RiferimentoPaFattura } from "../../../supabase/functions/_shared/riferimentiPaFattura";
 import { useRiferimentiPaCommessa } from "@/hooks/useRiferimentiPaCommessa";
 import { useUfficiPa } from "@/hooks/useUfficiPa";
@@ -600,22 +602,9 @@ export function CreaFatturaDialog({
   const ritenuteDelRegistro = ritenuteTrattenute.reduce((t, r) => t + Number(r.importo || 0), 0);
 
   // ── Fetch matching anagrafica ────────────────────────────────
-  const { data: matchedAnagrafica, isPending: anagraficaPending, isError: anagraficaError, refetch: ricaricaAnagrafica } = useQuery({
-    queryKey: ["anagrafica-match-esatto", customerId, companyId],
-    enabled: open && !!customerId && !!companyId,
-    queryFn: async () => {
-      const { data: byClienteId, error } = await (supabase as any)
-        .from("anagrafiche_native")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("cliente_id", customerId!)
-        .maybeSingle();
-      if (error) throw error;
-      // Il nome non identifica un soggetto fiscale: nessun abbinamento automatico
-      // per somiglianza, che potrebbe intestare la fattura a un omonimo.
-      return byClienteId ?? null;
-    },
-  });
+  // Mai per nome: un omonimo intesterebbe il documento alla persona sbagliata.
+  const schedaFiscale = useSchedaFiscaleCliente(companyId, customerId, open);
+  const matchedAnagrafica = schedaFiscale.scheda;
 
   // ── Derived data ─────────────────────────────────────────────
   // ── Da fasi, voci e SAL ──────────────────────────────────────
@@ -1131,7 +1120,7 @@ export function CreaFatturaDialog({
       toast.error(tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli."));
       return;
     }
-    if (datiAziendaInArrivo || (customerId && (anagraficaPending || anagraficaError))) {
+    if (datiAziendaInArrivo || schedaFiscale.ferma) {
       toast.error(tr("Attendi la verifica dell’anagrafica o riprova il caricamento."));
       return;
     }
@@ -1344,7 +1333,8 @@ export function CreaFatturaDialog({
           <div className="flex items-center gap-3">
             <User className="h-4 w-4 text-muted-foreground shrink-0" />
             <div className="flex-1 min-w-0">
-              {customerId && anagraficaPending ? <span className="text-xs text-muted-foreground">{tr("Verifica dell’anagrafica…")}</span> : anagraficaError ? <div role="alert" className="text-xs text-destructive">{tr("Impossibile verificare l’anagrafica.")} <Button variant="link" size="sm" onClick={() => void ricaricaAnagrafica()}>{tr("Riprova")}</Button></div> : matchedAnagrafica ? (
+              <SceltaSchedaFiscale stato={schedaFiscale} />
+              {matchedAnagrafica ? (
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <Check className="h-3 w-3 text-green-600" />
                   <span className="text-xs text-green-700 dark:text-green-400">
@@ -1352,7 +1342,7 @@ export function CreaFatturaDialog({
                     {matchedAnagrafica.partita_iva && ` · P.IVA ${matchedAnagrafica.partita_iva}`}
                   </span>
                 </div>
-              ) : (
+              ) : !schedaFiscale.ferma && (
                 <span className="text-xs text-orange-800">
                   {tr("Anagrafica fiscale non collegata: la bozza conserva il nome della commessa. Nell’editor seleziona il soggetto corretto o crea la sua anagrafica e completa i dati fiscali.")}
                 </span>
@@ -2214,7 +2204,7 @@ export function CreaFatturaDialog({
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
-              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || datiAziendaInArrivo || (!!customerId && (anagraficaPending || anagraficaError))}
+              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || datiAziendaInArrivo || schedaFiscale.ferma}
             >
               {(salvataggio || createMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

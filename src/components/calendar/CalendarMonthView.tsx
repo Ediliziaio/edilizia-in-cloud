@@ -10,24 +10,18 @@ import {
   eachDayOfInterval,
   isSameMonth,
   isSameDay,
-  addMonths,
-  subMonths,
   addDays,
   startOfDay,
 } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
-  ChevronLeft,
-  ChevronRight,
   PanelRightOpen,
-  HardHat,
-  Clock3,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { buildCalendarEvents, type CalendarEvent } from "@/lib/calendar/events";
-import { calendarEventKey, calendarEventTime } from "@/lib/calendar/eventDetails";
+import { calendarEventKey, calendarEventPeople, calendarEventPlace, calendarEventTime } from "@/lib/calendar/eventDetails";
 import { CalendarDayDetailsDialog } from "./CalendarDayDetailsDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -279,69 +273,15 @@ export function CalendarMonthView({
       className="min-w-0 overflow-hidden rounded-xl border bg-card max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent"
       data-testid="work-calendar-month"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 max-sm:px-0">
-        <div className="flex min-w-0 items-center gap-3 max-md:w-full max-md:justify-between max-md:gap-1">
-          <h2 className="text-lg font-semibold capitalize max-md:text-base">
-            {presentation === "agenda"
-              ? `${format(days[0], "d MMM", { locale: dateFnsCampo() })} — ${format(days[6], "d MMM yyyy", { locale: dateFnsCampo() })}`
-              : format(currentDate, "MMMM yyyy", { locale: dateFnsCampo() })}
-          </h2>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 max-md:size-11"
-              aria-label={
-                presentation === "agenda"
-                  ? t("Sette giorni precedenti")
-                  : t("Mese precedente")
-              }
-              onClick={() =>
-                onDateChange(
-                  presentation === "agenda"
-                    ? addDays(currentDate, -7)
-                    : subMonths(currentDate, 1),
-                )
-              }
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 max-md:size-11"
-              aria-label={
-                presentation === "agenda"
-                  ? t("Sette giorni successivi")
-                  : t("Mese successivo")
-              }
-              onClick={() =>
-                onDateChange(
-                  presentation === "agenda"
-                    ? addDays(currentDate, 7)
-                    : addMonths(currentDate, 1),
-                )
-              }
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-        {!isMobile && (
-          <div className="flex items-center gap-4">
-            <div
-              className="hidden items-center gap-3 text-[11px] text-muted-foreground lg:flex"
-              aria-label={t("Legenda degli eventi")}
-            >
-              <span className="flex items-center gap-1.5">
-                <HardHat className="h-3.5 w-3.5" />
-                {t("Cantieri")}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Clock3 className="h-3.5 w-3.5" />
-                {t("Appuntamenti")}
-              </span>
-            </div>
+      {/* Il periodo si legge e si cambia nella barra della pagina, uguale in tutte le viste: qui resta per i lettori di schermo. */}
+      <h2 className="sr-only">
+        {presentation === "agenda"
+          ? `${format(days[0], "d MMM", { locale: dateFnsCampo() })} — ${format(days[6], "d MMM yyyy", { locale: dateFnsCampo() })}`
+          : format(currentDate, "MMMM yyyy", { locale: dateFnsCampo() })}
+      </h2>
+      {!isMobile && (
+        <div className="flex items-center justify-between gap-3 px-4 py-1.5">
+          <p className="truncate text-xs text-muted-foreground">{t("Seleziona un giorno per consultare l’agenda completa e le risorse assegnate.")}</p>
             <Button
               variant="outline"
               size="sm"
@@ -355,9 +295,8 @@ export function CalendarMonthView({
                 n: selectedEvents.length,
               })}
             </Button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
       {presentation === "agenda" ? (
         <div
           className="divide-y border-t"
@@ -371,6 +310,9 @@ export function CalendarMonthView({
                 previewPriority(a) - previewPriority(b) ||
                 eventTime(a).localeCompare(eventTime(b)),
             );
+            // In elenco c'è tutto ciò che succede quel giorno; i lavori che durano settimane riempiono solo se c'è posto.
+            const delGiorno = ordered.filter((e) => e.type !== "lavoro" || eventTime(e));
+            const inElenco = ordered.slice(0, Math.max(3, Math.min(delGiorno.length, 12)));
             const open = (evento?: (typeof events)[number]) => {
               setAgendaDay(day);
               setEventoIniziale(evento ? calendarEventKey(evento) : undefined);
@@ -394,7 +336,7 @@ export function CalendarMonthView({
                   </p>
                 </div>
                 {events.length > 0 && <div className="space-y-0.5">
-                  {ordered.slice(0, 3).map((event, i) => (
+                  {inElenco.map((event, i) => (
                     <button
                       key={i}
                       type="button"
@@ -420,15 +362,13 @@ export function CalendarMonthView({
                         >
                           {previewLabel(event)}
                         </span>
-                        {event.order?.order_code && (
-                          <span className="block text-[11px] text-muted-foreground">
-                            {event.order.order_code}
-                          </span>
-                        )}
+                        <span className="block truncate text-xs text-muted-foreground empty:hidden">
+                          {[event.order?.order_code, calendarEventPeople(event, format(day, "yyyy-MM-dd")), calendarEventPlace(event)].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
                     </button>
                   ))}
-                  {events.length > 3 && (
+                  {events.length > inElenco.length && (
                     <button
                       type="button"
                       onClick={() => open()}
@@ -599,9 +539,6 @@ export function CalendarMonthView({
           </div>
         </div>
       )}
-      <p className="px-4 py-2.5 text-[11px] text-muted-foreground max-sm:px-0">
-        {t("Seleziona un giorno per consultare l’agenda completa e le risorse assegnate.")}
-      </p>
       <CalendarDayDetailsDialog
         isLoading={isLoading}
         calendarScope={calendarScope}
@@ -682,10 +619,10 @@ export function CalendarMonthView({
             <div className="mt-4 space-y-3">
               <div className="flex gap-4 text-sm">
                 <span className="text-green-600 font-medium">
-                  ✅ {t("{n} pronti", { n: warehouseDrawer.readyCount })}
+                  {t("{n} pronti", { n: warehouseDrawer.readyCount })}
                 </span>
                 <span className="text-orange-800 font-medium">
-                  ⏳ {t("{n} in attesa", { n: warehouseDrawer.pendingCount })}
+                  {t("{n} in attesa", { n: warehouseDrawer.pendingCount })}
                 </span>
               </div>
               <div className="space-y-1">

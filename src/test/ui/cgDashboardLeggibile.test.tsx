@@ -13,7 +13,7 @@ vi.mock("@/hooks/controlloGestione/useCEriclassificato", () => ({
     ? q({ meta: {}, voci: [voce("01", 4000000), voce("E", 400000), voce("L", 200000)] })
     : q({ meta: {}, voci: [voce("01", 4655616.76), voce("A", 4655616.76), voce("E", 530795.43), voce("F", 460255.63), voce("L", 287444.44)] }),
   useBEP: (...args: unknown[]) => { varianti.avvio("useBEP", args.at(-1)); return q({ gia_raggiunto: true, bep_data: "2026-09-03", giorni_residui: -48, ricavi_consuntivi: 4200000, bep_fatturato_minimo: 3500000 }); },
-  useCEMensile: (_anno:number, attivo:boolean) => { varianti.grafico(attivo); return q([]); },
+  useCEMensileDettaglio: (_anno:number, attivo:boolean) => { varianti.grafico(attivo); return q({mesi:[]}); },
 }));
 vi.mock("@/hooks/controlloGestione/useStatoPatrimoniale", () => ({
   useStatoPatrimoniale: (...args: unknown[]) => { varianti.avvio("useStatoPatrimoniale", args.at(-1)); return q({ quadratura: { quadrato: false, differenza: 1346331.55 } }); },
@@ -46,7 +46,7 @@ describe("Dashboard del controllo di gestione", () => {
   it("i riquadri mostrano importi interi e leggibili, con il valore pieno nel tooltip", () => {
     render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
     const ricavi = screen.getByText("4,66 Mln €");
-    expect(ricavi).toHaveAttribute("title", expect.stringContaining("4.655.616,76"));
+    expect(ricavi.closest(".dato")).toHaveAttribute("title", expect.stringContaining("4.655.616,76"));
     expect(screen.getByText("530.795 €")).toBeInTheDocument();
     expect(screen.getByText("Margine 11,4%")).toBeInTheDocument();
     expect(screen.queryByText(/del PIL/)).not.toBeInTheDocument();

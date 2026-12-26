@@ -81,6 +81,13 @@ export async function riduciFoto(file: File): Promise<EsitoRiduzione> {
   }
 }
 
+/** Più foto insieme, una alla volta: aprirne dieci da 48 MP nello stesso momento esaurisce la memoria di un telefono. */
+export async function alleggerisciFoto(files: readonly File[]): Promise<File[]> {
+  const esito: File[] = [];
+  for (const file of files) esito.push((await riduciFoto(file)).file);
+  return esito;
+}
+
 /** Riduce foto e PDF scansionati; qualunque altro file resta com'è. */
 export async function riduciFile(file: File): Promise<EsitoRiduzione> {
   if (fotoDaRidurre(file)) return riduciFoto(file);

@@ -23,6 +23,7 @@
   .ricevuta-testata-riga { padding-right: 0; }
   .ricevuta-riepilogo .ricevuta-fornitore { padding-right: 24px; }
   .ricevuta-azioni { gap: 4px; }
+  .ricevuta-anagrafica { flex-basis: 100%; }
   .ricevuta-riepilogo .ricevuta-azioni button { min-height: 36px; font-size: 12px; line-height: 1.3; }
   .ricevuta-overview { gap: 12px; }
   .ricevuta-quote { width: 100%; }

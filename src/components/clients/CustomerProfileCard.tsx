@@ -38,9 +38,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  ChevronDown, Search, User, ExternalLink, Calendar, Lock, Building2, ClipboardCheck, X as XIcon } from "lucide-react";
+  ChevronDown, Search, User, ExternalLink, Calendar, Lock, Building2, ClipboardCheck } from "lucide-react";
 import { format } from "date-fns";
 import { InlineField } from "@/components/marketing/contacts/InlineField";
 import type { IndirizzoTrovato } from "@/lib/indirizzi/ricercaIndirizzi";
@@ -79,8 +78,6 @@ interface LinkedContact {
 }
 
 interface CustomerProfileCardProps {
-  /** Al computer chiude la colonna di lato. */
-  onChiudi?: () => void;
   customer: {
     id: string;
     first_name: string | null;
@@ -114,7 +111,7 @@ interface CustomerProfileCardProps {
   dopoDatiFattura?: ReactNode;
 }
 
-export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSaved, perCommittente = false, onChiudi, dopoDatiFattura }: CustomerProfileCardProps) {
+export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSaved, perCommittente = false, dopoDatiFattura }: CustomerProfileCardProps) {
   const t = useT();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -289,22 +286,8 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
   };
   const matchesSearch = (label: string) => label in valori && trova(fieldSearch, t(label), valori[label]);
   return (
-    <div className="rounded-2xl border bg-card shadow-sm flex flex-col h-full">
-      {/* Header sticky */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b sticky top-0 bg-card z-10 rounded-t-2xl">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-          <User className="h-3 w-3" />
-          {t("Anagrafica completa")}
-        </h3>
-        {onChiudi && (
-          <Button variant="ghost" size="icon" className="hidden h-6 w-6 lg:inline-flex" onClick={onChiudi} aria-label={t("Chiudi l'anagrafica")}>
-            <XIcon className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
-
-      <ScrollArea className="flex-1">
-        <div className="p-3 space-y-4">
+    <div>
+        <div className="space-y-3 p-1">
           {solaLettura && !permessi.isLoading && (
             <p className="flex items-start gap-1.5 rounded-md border bg-muted/40 px-2 py-1.5 text-[11px] leading-4 text-muted-foreground">
               <Lock className="mt-0.5 h-3 w-3 shrink-0" />
@@ -313,8 +296,8 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
           )}
 
           {proponiAzienda && !solaLettura && (
-            <div className="rounded-md border border-sky-200 bg-sky-50 px-2.5 py-2 text-xs dark:border-sky-900/50 dark:bg-sky-950/20">
-              <p className="flex items-start gap-1.5 text-sky-900 dark:text-sky-200">
+            <div className="rounded-md border px-2.5 py-2 text-xs">
+              <p className="flex items-start gap-1.5 ">
                 <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {t("«{nome}» sembra un condominio o un'azienda, ma è salvato come persona.", { nome: nomeIntero })}
               </p>
@@ -325,8 +308,8 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
           )}
 
           {mancano.length > 0 && !solaLettura && (
-            <div className="rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-2 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
-              <p className="flex items-center gap-1.5 font-medium text-amber-900 dark:text-amber-200">
+            <div className="rounded-lg border px-2.5 py-2 text-xs">
+              <p className="flex items-center gap-1.5 font-medium text-orange-700 dark:text-orange-300">
                 <ClipboardCheck className="h-3.5 w-3.5 shrink-0" /> {t("Da completare")}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1">
@@ -335,7 +318,7 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
                     key={campo}
                     type="button"
                     onClick={() => setFieldSearch(campo)}
-                    className="rounded-full border border-amber-300 bg-background px-2 py-0.5 text-[11px] text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/30"
+                    className="rounded-full border bg-background px-2 py-1 text-[11px] hover:bg-muted"
                   >
                     + {campo}
                   </button>
@@ -773,7 +756,6 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
             </TabsContent>
           </Tabs>
         </div>
-      </ScrollArea>
     </div>
   );
 }

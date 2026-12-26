@@ -78,7 +78,7 @@ export function ContoTermicoEconomia({ dati, onChange, prezzoIvaInclusa, ivaPct 
             aiuto={t("Serve per le rate: fino a {potenzaPerDueAnnualita} kW sono 2, oltre 5.", { potenzaPerDueAnnualita: CONTO_TERMICO.potenzaPerDueAnnualita })} />
         </div>
         {oltreIlTetto ? (
-          <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+          <p className="flex items-start gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-2 text-[11px] text-orange-900">
             <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {t("Il contributo supera il {percento}% del prezzo: il GSE non paga più del {percento}% delle spese ammissibili. Ricontrolla la cifra.", { percento: CONTO_TERMICO.percentualeMassima })}
           </p>

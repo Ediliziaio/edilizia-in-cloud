@@ -34,7 +34,7 @@ interface Props {
 
 const euro = (v: number) => v.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const mq = (v: number) => `${v.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} m²`;
-const COLORE_STATO: Record<StatoVendita, string> = { libera: "border-emerald-300 text-emerald-800", prenotata: "border-amber-300 text-amber-800", venduta: "border-slate-300 text-slate-600" };
+const COLORE_STATO: Record<StatoVendita, string> = { libera: "border-emerald-300 text-emerald-800", prenotata: "border-orange-300 text-orange-800", venduta: "border-slate-300 text-slate-600" };
 
 async function pngDaSvg(svg: string, larghezza = 1600): Promise<Uint8Array> {
   const img = new Image();

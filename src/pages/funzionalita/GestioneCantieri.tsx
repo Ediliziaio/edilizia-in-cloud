@@ -183,25 +183,25 @@ const config: FunzionalitaPageConfig = {
     },
   ],
 
-  mechanismKicker: "Come funziona",
-  mechanismH2: "Tre passaggi, niente formazione lunga, niente Excel da abbandonare di colpo.",
+  mechanismKicker: "Esempio pratico",
+  mechanismH2: "Dal rapportino sul telefono al controllo delle ore in ufficio",
   mechanismSubheadline:
-    "Edilizia in Cloud nasce per essere usato in cantiere, non in aula. Il capocantiere medio impara in 30 minuti, il titolare in 60. Tutti i dati che ti servono passano attraverso questi tre semplici passaggi.",
+    "Esempio di una giornata di posa in un appartamento. La squadra ha lavorato otto ore a testa, ma una parte del tempo è servita per preparare il fondo.",
   mechanismSteps: [
     {
       icon: Smartphone,
-      title: "Il capocantiere apre l'app dal telefono",
-      text: "Timbra l'arrivo via GPS, vede il piano del giorno, scatta foto, registra note, segnala materiali consegnati. Funziona offline: i dati si sincronizzano appena torna il segnale.",
+      title: "Registra il lavoro dal telefono",
+      text: "Apri il cantiere e indica nel rapportino chi ha lavorato. Due posatori dalle 8 alle 17 con una pausa di un’ora ciascuno fanno 16 ore di manodopera. Annota anche i 24 m² posati.",
     },
     {
       icon: Cloud,
-      title: "I dati entrano nella commessa giusta automaticamente",
-      text: "Ore sul cantiere giusto, materiali sulla voce di costo giusta, foto sulla lavorazione giusta. Niente data entry, niente Excel intermedio: l'informazione vive direttamente nel suo posto naturale.",
+      title: "Documenta la lavorazione extra",
+      text: "Delle 16 ore totali, 4 sono servite a ripristinare il fondo. Scrivi nella nota in quale stanza e allega una foto prima della posa. Restano 12 ore di posa effettiva.",
     },
     {
       icon: LineChart,
-      title: "Il titolare vede la dashboard aggiornata in tempo reale",
-      text: "Apri l'app o il browser e vedi: avanzamento, ore consumate, costi reali, scostamento sul preventivo, eventuali alert sui cantieri a rischio. Niente più riunioni 'come va?'.",
+      title: "Confronta le ore con il preventivo",
+      text: "In ufficio verifica il rapportino. Per la sola posa hai impiegato 12 ore su 24 m², cioè mezz’ora per metro quadrato. Tieni separate le 4 ore di ripristino e verifica con il responsabile se erano comprese nel preventivo.",
     },
   ],
   mechanismCta: "Provalo gratis sul tuo primo cantiere",

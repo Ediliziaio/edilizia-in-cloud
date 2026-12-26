@@ -79,7 +79,7 @@ function SceltaProdotto({ tipo, articoli, scelto, segnaposto, disabled, onScegli
                       {[a.marca_fv ?? a.marca, misura(tipo, a)].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  <span className={cn("shrink-0 text-sm font-semibold tabular-nums", !(num(a.prezzo_vendita) > 0) && "text-xs font-medium text-amber-700")}>
+                  <span className={cn("shrink-0 text-sm font-semibold tabular-nums", !(num(a.prezzo_vendita) > 0) && "text-xs font-medium text-orange-700")}>
                     {num(a.prezzo_vendita) > 0 ? formattaEuro(num(a.prezzo_vendita), 2) : t("Senza prezzo")}
                   </span>
                 </CommandItem>
@@ -197,7 +197,7 @@ export function FvProdottiImpianto({ data, update, pannelli, inverter, accumuli,
   const consumoGiorno = num(data.consumo_annuo_kwh) / 365;
 
   const avviso = (testo: ReactNode, chiave?: string) => (
-    <p key={chiave} role="status" className="flex items-start gap-1.5 text-xs text-amber-800">
+    <p key={chiave} role="status" className="flex items-start gap-1.5 text-xs text-orange-800">
       <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0">{testo}</span>
     </p>
   );
@@ -228,7 +228,7 @@ export function FvProdottiImpianto({ data, update, pannelli, inverter, accumuli,
               <div className="xl:self-end">{r.quantita}</div>
               <div className="min-w-[6.5rem] max-w-[10rem] flex-1 xl:max-w-none xl:self-end">
                 {a && <CampoNumero etichetta={`${t("Prezzo unitario")} · ${r.titolo}`} valore={num(a.prezzo_vendita)} disabled={disabled}
-                  className={cn(!(num(a.prezzo_vendita) > 0) && "border-amber-400 bg-amber-50")} onSalva={(n) => scriviPrezzo(a, n)} />}
+                  className={cn(!(num(a.prezzo_vendita) > 0) && "border-orange-400 bg-orange-50")} onSalva={(n) => scriviPrezzo(a, n)} />}
               </div>
               <p className="ml-auto flex h-10 items-center justify-end text-sm font-bold tabular-nums text-slate-900 xl:self-end">
                 {(r.totale ?? totale(a, r.pezzi)) > 0 ? formattaEuro(r.totale ?? totale(a, r.pezzi), 2) : "—"}

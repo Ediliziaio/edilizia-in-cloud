@@ -13,7 +13,7 @@ export function TaskStatCards({ activeFilter, active, inReview = 0, expiring, ov
 }) {
   const t = useT();
   const pillole: [Filtro, string, number][] = [
-    ["active", "Attive", active], [TASK_REVIEW_FILTER, "In revisione", inReview], ["expiring", "Oggi e domani", expiring],
+    ["active", "Aperte", active], [TASK_REVIEW_FILTER, "In revisione", inReview], ["expiring", "Oggi e domani", expiring],
     ["overdue", "Scadute", overdue], [TASK_COMPLETED_WEEK_FILTER, "Completate settimana", completedThisWeek],
   ];
   return <div role="group" aria-label={t("Riepilogo attività")} className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide sm:flex-wrap sm:gap-1 sm:overflow-visible">

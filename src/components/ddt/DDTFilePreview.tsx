@@ -20,7 +20,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { DocumentFileLink } from "@/components/shared/DocumentFileLink";
 
 const KIND_LABELS: Record<DDTAttachmentKind, string> = {
-  ddt: "DDT",
+  ddt: "Bolla",
   bolla: "Bolla",
   danni: "Danni",
   packing_list: "Packing list",
@@ -367,7 +367,7 @@ export function DDTMainFilePreview({
           <div className="flex-1 min-w-0 space-y-2">
             <div>
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-primary text-primary-foreground uppercase tracking-wide">
-                {t("DDT cartaceo")}
+                {t("Bolla cartacea")}
               </span>
               <p className="text-sm font-medium mt-1 break-all">{name}</p>
             </div>
@@ -422,7 +422,7 @@ export function DDTMainFilePreview({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => confirm(t("Rimuovere il documento DDT \"{name}\"?", { name: String(name ?? "") })) && onDelete()}
+                  onClick={() => confirm(t("Rimuovere il documento della bolla \"{name}\"?", { name: String(name ?? "") })) && onDelete()}
                   className="h-7 text-xs text-destructive hover:text-destructive"
                 >
                   <Trash2 className="h-3 w-3" />

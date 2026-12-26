@@ -96,20 +96,6 @@
   font-size: 13px;
   font-weight: 650;
 }
-.generale-hero-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 26px;
-  width: 26px;
-  border-radius: 7px;
-  background: var(--scelta-fondo, #fff7ed);
-  color: var(--scelta-testo, #c2410c);
-}
-.generale-hero-icon svg {
-  width: 16px;
-  height: 16px;
-}
 .generale-kpi-toggle {
   display: inline-flex;
   align-items: center;
@@ -135,57 +121,6 @@
   border-radius: 8px;
   color: #92400e;
   font-size: 12px;
-}
-.generale-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9.75rem, 100%), 1fr));
-  gap: 6px;
-  padding: 0 10px 7px;
-}
-.generale-kpi-extra:not([hidden]) { display: contents; }
-.generale-kpi {
-  min-width: 0;
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  padding: 6px 8px;
-  background: hsl(var(--muted) / 0.4);
-}
-.generale-kpi--positive {
-  background: hsl(160 60% 45% / 0.08);
-  border-color: hsl(160 60% 40% / 0.3);
-}
-.generale-kpi--negative {
-  background: hsl(0 65% 55% / 0.07);
-  border-color: hsl(0 70% 50% / 0.3);
-}
-.generale-kpi-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  line-height: 1.3;
-}
-.generale-kpi-label svg {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-  opacity: 0.85;
-}
-.generale-kpi-value {
-  margin-top: 2px;
-  font-size: clamp(1.0625rem, 1.25vw, 1.3125rem);
-  line-height: 1.15;
-  font-weight: 650;
-  color: var(--blu, hsl(var(--foreground)));
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-}
-.generale-kpi-note {
-  margin-top: 2px;
-  font-size: 11px;
-  line-height: 1.3;
-  color: hsl(var(--muted-foreground));
 }
 .generale-positive {
   color: hsl(160 72% 28%);
@@ -633,25 +568,6 @@
     height: 13px;
   }
   .generale-kpi-toggle-suffisso { display: none; }
-  .generale-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-right: 8px;
-    padding-left: 8px;
-  }
-  .generale-kpi-label {
-    font-size: 10px;
-    gap: 4px;
-  }
-  .generale-kpi-label svg {
-    width: 11px;
-    height: 11px;
-  }
-  .generale-kpi-value {
-    font-size: clamp(16px, 4.5vw, 20px);
-  }
-  .generale-kpi-note {
-    font-size: 10px;
-  }
   .generale-hero-progress {
     padding: 7px 9px;
   }
@@ -1124,9 +1040,9 @@ button.generale-indicator[aria-pressed="true"] {
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid hsl(35 70% 75%);
-  background: hsl(40 100% 97%);
-  color: hsl(30 80% 25%);
+  border: 1px solid hsl(24 85% 78%);
+  background: hsl(28 100% 96.5%);
+  color: hsl(21 80% 30%);
   border-radius: 9px;
   padding: 11px 14px;
   font-size: 11px;
@@ -1449,8 +1365,6 @@ button.generale-indicator[aria-pressed="true"] {
    quanto la realtà si scosta dal piano. Sotto ogni importo il suo €/m². */
 .quadro-prev {
   padding: 8px 14px;
-  border-top: 1px solid hsl(0 0% 100% / 0.12);
-  background: hsl(0 0% 0% / 0.055);
 }
 .quadro-prev-testata {
   display: flex;
@@ -1461,22 +1375,20 @@ button.generale-indicator[aria-pressed="true"] {
   margin-bottom: 4px;
 }
 .quadro-prev-titolo {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: hsl(214 50% 87%);
+  color: var(--blu, hsl(var(--foreground)));
 }
 .quadro-prev-mq {
   font-size: 12px;
   font-weight: 600;
-  color: hsl(0 0% 100%);
+  color: hsl(var(--foreground));
   white-space: nowrap;
 }
 .quadro-prev-mq-fonte {
   font-size: 11px;
   font-weight: 400;
-  color: hsl(213 45% 78%);
+  color: hsl(var(--muted-foreground));
 }
 /* La superficie si scrive da qui: la scheda «Dati» non la compila nessuno (16/11/2026). */
 .quadro-prev-mq-azione {
@@ -1488,12 +1400,12 @@ button.generale-indicator[aria-pressed="true"] {
   padding: 1px 6px;
   font-size: 11px;
   font-weight: 600;
-  color: hsl(0 0% 100%);
-  background: hsl(213 45% 100% / 0.14);
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
   transition: background-color 120ms ease;
 }
 .quadro-prev-mq-azione:hover {
-  background: hsl(213 45% 100% / 0.26);
+  background: hsl(var(--border));
 }
 .quadro-prev-mq-azione svg {
   width: 11px;
@@ -1506,13 +1418,13 @@ button.generale-indicator[aria-pressed="true"] {
   vertical-align: middle;
 }
 .quadro-prev-mq-modifica input {
-  background: hsl(213 45% 100% / 0.14);
-  border-color: hsl(213 45% 100% / 0.3);
-  color: hsl(0 0% 100%);
+  background: hsl(var(--muted));
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
 }
 .quadro-prev-mq-modifica span,
 .quadro-prev-mq-modifica button {
-  color: hsl(213 45% 85%);
+  color: hsl(var(--muted-foreground));
 }
 .quadro-prev-griglia {
   display: grid;
@@ -1525,11 +1437,9 @@ button.generale-indicator[aria-pressed="true"] {
 }
 .quadro-prev-intestazione {
   padding: 0 2px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: hsl(214 50% 80%);
+  color: hsl(var(--muted-foreground));
 }
 .quadro-prev-riga-nome {
   display: flex;
@@ -1537,19 +1447,19 @@ button.generale-indicator[aria-pressed="true"] {
   justify-content: center;
   font-size: 12px;
   font-weight: 600;
-  color: hsl(214 50% 90%);
+  color: var(--blu, hsl(var(--foreground)));
 }
 .quadro-prev-riga-sotto {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
-  color: hsl(213 45% 76%);
+  color: hsl(var(--muted-foreground));
 }
 .quadro-prev-cella {
   min-width: 0;
   padding: 5px 8px;
-  border: 1px solid hsl(0 0% 100% / 0.12);
+  border: 1px solid hsl(var(--border));
   border-radius: 7px;
-  background: hsl(0 0% 100% / 0.055);
+  background: hsl(var(--card));
 }
 .quadro-prev-cella-vuota {
   display: flex;
@@ -1570,15 +1480,15 @@ button.generale-indicator[aria-pressed="true"] {
 }
 .quadro-prev-nota {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.3;
   overflow-wrap: anywhere;
-  color: hsl(213 45% 80%);
+  color: hsl(var(--muted-foreground));
 }
 .quadro-prev-scarto {
   margin-top: 5px;
   font-size: 11px;
-  color: hsl(213 45% 80%);
+  color: hsl(var(--muted-foreground));
 }
 /* Da telefono le tre colonne non ci stanno: il nome della riga va sopra, a tutta larghezza. */
 @media (max-width: 760px) {
@@ -1723,8 +1633,6 @@ button.generale-dati-salto:focus-visible {
   .generale-page-title { margin-top: 5px; font-size: clamp(21px, 5.6vw, 24px); }
   .generale-hero-heading { padding: 4px 8px; }
   .generale-kpi-toggle { min-height: 34px; }
-  .generale-kpi-value { font-size: clamp(15px, 4.4vw, 19px); }
-  .generale-kpi-label { font-size: 11px; }
 
   .generale-nav-soglia { height: 0; }
   .generale-nav-schede {
@@ -1938,3 +1846,118 @@ table.unita-griglia .unita-fissa {
 .generale-piano .generale-indicator > p:first-child,
 .generale-piano .generale-indicator > span:first-child { font-size: 11.5px; line-height: 1.35; }
 .dark .generale-kpi-avviso { color: #fcd34d; }
+
+/* ── La vista interna (25/12/2026): la fascia dei numeri, sotto il confronto, poi due colonne. */
+.generale-numeri { display: grid; gap: 10px; }
+.generale-numeri > [hidden], .generale-numeri > :empty { display: none; }
+.generale-hero-heading h2 { color: var(--blu, hsl(var(--foreground))); }
+.generale-numeri-lato { min-width: 0; padding: 8px 14px 10px; }
+.generale-numeri .fascia-dati .generale-positive { color: hsl(160 72% 26%); }
+.dark .generale-numeri .fascia-dati .generale-positive { color: hsl(160 65% 72%); }
+.generale-panoramica { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.generale-panoramica-lato, .generale-panoramica-corpo, .generale-panoramica-sotto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.generale-panoramica h2, .generale-panoramica-dettagli > summary { color: var(--blu, hsl(var(--foreground))); }
+@media (min-width: 1200px) {
+  .generale-panoramica { grid-template-columns: minmax(300px, 1fr) minmax(0, 2.2fr); }
+  .generale-panoramica-sotto { grid-column: 1 / -1; }
+  .generale-numeri-corpo--due { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .generale-numeri-corpo--due > .generale-numeri-lato { border-left: 1px solid hsl(var(--border)); }
+}
+
+/* Contratto: i valori accanto alla ciambella; nella colonna stretta della Panoramica vanno uno sotto l'altro. */
+.generale-contract { container-type: inline-size; }
+.generale-contract-values { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.generale-contract-values dt { font-size: 11px; }
+@container (max-width: 520px) {
+  .generale-contract .generale-panel-heading { flex-wrap: wrap; }
+  .generale-contract .generale-chart-body { grid-template-columns: 116px minmax(0, 1fr); gap: 14px; padding: 6px 16px 14px; }
+  .generale-contract .generale-donut-center strong { font-size: 22px; }
+  .generale-contract-values { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .generale-contratto-controlli > div:first-child { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .generale-contratto-controlli > div:first-child > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 7px 10px; }
+  .generale-contratto-controlli > div:first-child > a > strong { grid-column: 2; grid-row: 1; margin: 0; font-size: 14px; }
+  .generale-contratto-controlli > div:first-child > a > span:last-child { grid-column: 1 / -1; font-size: 11px; }
+  .generale-contratto-controlli > div:first-child > a > span:first-child > svg:last-child { display: none; }
+}
+
+/* Piano, cassa e investitori: gli indicatori stanno in una fascia sola, come i numeri della commessa. */
+.generale-indicators { gap: 0 !important; overflow: hidden; border: 1px solid hsl(var(--brand-navy-tinta, 213 60%) 84%); border-radius: 12px;
+  background: linear-gradient(100deg, hsl(var(--brand-navy-tinta, 213 60%) 87%), hsl(var(--brand-navy-tinta, 213 60%) 93%) 45%, hsl(var(--brand-navy-tinta, 213 60%) 97%)); }
+.dark .generale-indicators { border-color: hsl(var(--brand-navy-tinta, 213 60%) 34%); background: linear-gradient(100deg, hsl(var(--brand-navy-tinta, 213 60%) 24%), hsl(var(--brand-navy-tinta, 213 60%) 15%)); }
+.generale-indicators > :is(.generale-indicator, .bg-card) { border: 0; border-radius: 0; background: none; box-shadow: 1px 0 0 hsl(var(--brand-navy-tinta, 213 60%) 80%), 0 1px 0 hsl(var(--brand-navy-tinta, 213 60%) 80%); color: rgb(var(--brand-navy, 27 63 107)); }
+.dark .generale-indicators > :is(.generale-indicator, .bg-card) { box-shadow: 1px 0 0 rgb(255 255 255 / 0.17), 0 1px 0 rgb(255 255 255 / 0.17); color: hsl(var(--brand-navy-tinta, 213 60%) 90%); }
+.generale-indicators .text-muted-foreground { color: hsl(215 25% 31%); }
+.dark .generale-indicators .text-muted-foreground { color: hsl(215 22% 78%); }
+.generale-indicators > .generale-indicator--verde > :is(strong, .generale-indicator-value) { color: hsl(160 72% 26%); }
+.dark .generale-indicators > .generale-indicator--verde > :is(strong, .generale-indicator-value) { color: hsl(160 65% 72%); }
+.generale-indicators > .generale-indicator--rosso > :is(strong, .generale-indicator-value) { color: #b42318; }
+.dark .generale-indicators > .generale-indicator--rosso > :is(strong, .generale-indicator-value) { color: #fca5a5; }
+.generale-indicators > button.generale-indicator:hover, .generale-indicators > button.generale-indicator[aria-pressed="true"] { background: rgb(255 255 255 / 0.6); }
+.dark .generale-indicators > button.generale-indicator:hover, .dark .generale-indicators > button.generale-indicator[aria-pressed="true"] { background: rgb(255 255 255 / 0.09); }
+
+/* Titoli blu e testate basse in tutte le schede. */
+.generale-sheet-header { padding: 0; }
+.generale-sheet-title { gap: 10px; }
+.generale-sheet-title h2, .generale-panel-title h2, .generale-sheet .bg-card > h3:first-child, .generale-registro-header h2 { color: var(--blu, hsl(var(--foreground))); }
+.generale-sheet-title h2 { font-size: 16px; letter-spacing: -0.02em; }
+.generale-sheet-title p { font-size: 12px; }
+/* «Nessuna differenza»: una riga, non un riquadro alto. */
+.generale-plan-priorities[data-vuoto] { flex-flow: row wrap; align-items: center; }
+.generale-plan-priorities[data-vuoto] > .generale-panel-heading { border: 0; }
+.generale-plan-priorities[data-vuoto] > .generale-plan-priorities-empty { display: flex; flex: 1 1 320px; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 8px; min-height: 0; padding: 8px 16px; text-align: start; }
+.generale-plan-priorities[data-vuoto] > .generale-plan-priorities-empty > * { margin: 0; }
+.generale-plan-priorities[data-vuoto] > .generale-plan-priorities-empty > svg { width: 18px; height: 18px; }
+.generale-indicators--contratto { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.generale-investitori .generale-investitori-indicators { border-width: 1px 0 0; border-radius: 0; }
+@media (max-width: 1100px) { .generale-indicators--contratto { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Le card a colori (25/12/2026): ogni argomento ha il suo, sempre lo stesso. Arancio da fare, verde vendite e contratto, azzurro cantiere,
+   blu progetto e conti. Niente viola. Il colore sta su bordo alto, testata e icona: i numeri restano leggibili. */
+.generale-tinta { --tinta: 213 60%; border-color: hsl(var(--tinta) 82%); border-top: 3px solid hsl(var(--tinta) 42%); }
+.generale-tinta--arancio { --tinta: 24 88%; }
+.generale-tinta--verde { --tinta: 158 62%; }
+.generale-tinta--azzurro { --tinta: 201 80%; }
+.generale-tinta-testa { display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 14px; border-bottom: 1px solid hsl(var(--tinta) 86%); background: linear-gradient(100deg, hsl(var(--tinta) 90%), hsl(var(--tinta) 97%)); }
+.generale-tinta .generale-section-icon { width: 28px; height: 28px; background: hsl(var(--tinta) 36%); color: #fff; }
+.generale-tinta--arancio .generale-section-icon { background: hsl(var(--tinta) 45%); }
+.dark .generale-tinta { border-color: hsl(var(--tinta) 30%); border-top-color: hsl(var(--tinta) 50%); }
+.dark .generale-tinta-testa { border-bottom-color: hsl(var(--tinta) 26%); background: linear-gradient(100deg, hsl(var(--tinta) 20%), hsl(var(--tinta) 13%)); }
+/* «Previsionale e reale»: vendite verde, costi arancio, margine blu. */
+.quadro-prev-griglia > [role="row"] > :nth-child(2) { --cella: 158 55%; }
+.quadro-prev-griglia > [role="row"] > :nth-child(3) { --cella: 24 90%; }
+.quadro-prev-griglia > [role="row"] > :nth-child(4) { --cella: 213 70%; }
+.quadro-prev-intestazione { color: hsl(var(--cella) 28%); }
+.dark .quadro-prev-intestazione { color: hsl(var(--cella) 75%); }
+.quadro-prev-cella { border-color: hsl(var(--cella) 82%); border-left: 3px solid hsl(var(--cella) 45%); background: hsl(var(--cella) 97%); }
+.dark .quadro-prev-cella { border-color: hsl(var(--cella) 28%); border-left-color: hsl(var(--cella) 50%); background: hsl(var(--cella) 13%); }
+.quadro-prev-cella-vuota, .dark .quadro-prev-cella-vuota { background: transparent; }
+/* «Con IVA / Senza IVA»: la scelta attiva si vede a colpo d'occhio. */
+.generale-hero-heading .generale-iva-interruttore button { min-height: 28px; font-size: 12px; padding: 2px 12px; }
+.generale-hero-heading .generale-iva-interruttore button[aria-pressed="true"] { background: var(--blu, hsl(213 60% 24%)); color: #fff; }
+.dark .generale-hero-heading .generale-iva-interruttore button[aria-pressed="true"] { background: hsl(213 60% 80%); color: hsl(213 60% 14%); }
+.generale-iva-aliquota { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.generale-iva-aliquota select { height: 32px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; padding: 0 8px; }
+/* Sul telefono «Mostra» da solo non dice cosa. */
+#generale-numeri-sintesi .generale-kpi-toggle-suffisso { display: inline; }
+
+/* Condominio e manutenzioni (25/12/2026): a sinistra i lavori, a destra i proprietari. */
+.generale-panoramica--una { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .generale-panoramica--pari { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } }
+/* Lavori collegati e contratto dell'appalto: stessa testata colorata delle altre card. */
+.generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { min-height: 0; border-bottom: 1px solid hsl(var(--tinta) 86%); background: linear-gradient(100deg, hsl(var(--tinta) 90%), hsl(var(--tinta) 97%)); }
+.dark .generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { border-bottom-color: hsl(var(--tinta) 26%); background: linear-gradient(100deg, hsl(var(--tinta) 20%), hsl(var(--tinta) 13%)); }
+/* Nell'appalto il grafico si allunga fino in fondo alla colonna, così a sinistra non resta un vuoto. */
+@media (min-width: 1200px) {
+  .generale-panoramica-lato--piena { display: flex; flex-direction: column; align-self: stretch; }
+  .generale-panoramica-lato--piena > .generale-utile { display: flex; flex: 1; flex-direction: column; }
+  .generale-panoramica-lato--piena .generale-utile-grafico { flex: 1 1 208px; max-height: 480px; }
+}
+.generale-tinta-testa :is(h2, h3), h2.generale-tinta-testa { color: var(--blu, hsl(var(--foreground))); }
+.generale-contract > .generale-panel-heading { padding-block: 8px; }
+/* La tabella dei proprietari è lunga: righe basse, come prima. */
+.generale-design table.condominio-proprietari :is(th, td) { padding-block: 7px; font-size: 13px; }
+.generale-design table.condominio-proprietari thead th { font-size: 12px; }
+@media (max-width: 639px) {
+  .generale-design table.condominio-proprietari { table-layout: fixed; }
+  .generale-design table.condominio-proprietari thead th:last-child { width: 7.5rem; }
+}

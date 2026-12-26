@@ -1,5 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useRef, useState, type SetStateAction } from "react";
+import { useRef, useState, type ReactElement, type SetStateAction } from "react";
 import { ArrowUpRight, ChevronDown, Plus, UsersRound } from "lucide-react";
 import {
   useDailyHours,
@@ -10,6 +10,7 @@ import { oggiRoma } from "@/hooks/useOperai";
 import { formatCurrency } from "@/lib/formatters";
 import { riepilogoOreCantiere } from "@/lib/personale/hrMensileRiepilogo";
 import { HrRegistroDocumenti } from "./HrRegistroDocumenti";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,6 +177,12 @@ export function DailyHoursView({
       setBusy(false);
     }
   }
+  // Nella pagina del personale da telefono è il «+» della testata, come in ogni altra pagina; dentro una commessa il «+»
+  // è della commessa e qui resta il pulsante.
+  const inTestata = (pulsanti: ReactElement) => orderId ? pulsanti : <NuovoInTestata
+    dati={{ etichetta: t("Registra ore"), onClick: () => { setError(""); setOpen(true); } }}
+    altre={[{ gruppo: t("Registra ore"), etichetta: t("Inserimento rapido"), icona: UsersRound, onSelect: () => setBatchOpen(true) }]}>{pulsanti}</NuovoInTestata>;
+
   return (
     <section
       className={cn("min-w-0 space-y-2", !embedded && "rounded-lg border border-slate-200 bg-white p-3")}
@@ -250,7 +257,7 @@ export function DailyHoursView({
                 href={`/azienda/ordini?tab=rapportini&rap_stato=inviato&rap_periodo=mese&rap_mese=${c.month}`}>
                 {t("Rapportini in attesa")}<ArrowUpRight aria-hidden="true" className="size-3.5" />
               </a>}
-              {c.canEdit && <div className="inline-flex rounded-md" role="group" aria-label={t("Registrazione ore")}>
+              {c.canEdit && inTestata(<div className="inline-flex rounded-md" role="group" aria-label={t("Registrazione ore")}>
                 <Button className="min-h-11 gap-1.5 rounded-r-none px-3 focus-visible:z-10 md:h-9 md:min-h-9"
                   onClick={() => { setError(""); setOpen(true); }}>
                   <Plus aria-hidden="true" className="size-4" />{t("Registra ore")}
@@ -268,7 +275,7 @@ export function DailyHoursView({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>}
+              </div>)}
             </div>
           </div>
           {unassigned.length > 0 && <details id="ore-senza-attribuzione" open={!lines.length}

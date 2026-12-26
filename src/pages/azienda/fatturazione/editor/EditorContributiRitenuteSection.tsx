@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, Receipt } from "lucide-react";
+import { RigaImpostazione } from "./stileEditor";
+import { Receipt } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Switch } from "@/components/ui/switch";
@@ -39,31 +40,19 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
     dispatch({ type: "SET_PAGAMENTO", fields: { [voce]: attiva, ...(attiva ? pieni : {}) } });
   }
 
-  const hasContributiActive = (state.ritenuta_acconto ?? false)
-    || (state.cassa_previdenziale ?? false)
-    || (state.rivalsa_inps ?? false)
-    || (state.altra_ritenuta ?? false);
+  const attive = [
+    state.cassa_previdenziale && t("Cassa previdenziale"),
+    state.rivalsa_inps && t("Rivalsa"),
+    state.ritenuta_acconto && t("Ritenuta d'acconto"),
+    state.altra_ritenuta && t("Altra ritenuta"),
+  ].filter(Boolean) as string[];
   const daCorreggere = numeriIlleggibili(state).some((e) => /^(cassa|rivalsa|ritenuta|altra_ritenuta)/.test(e.field));
 
   return (
-    <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
+    <div>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button className="flex items-center justify-between w-full px-4 py-3 hover:bg-accent/30 transition-colors">
-            <div className="flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-orange-500" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600/80 dark:text-orange-400/80">
-                {t("Contributi e Ritenute")}
-              </span>
-              {hasContributiActive && (
-                <span className="ml-1 inline-flex items-center justify-center h-4 min-w-[1rem] px-1 rounded-full bg-orange-100 dark:bg-orange-900/40 text-[9px] font-bold text-orange-700 dark:text-orange-300">
-                  {t("attive")}
-                </span>
-              )}
-              {!open && daCorreggere && <span className="ml-1 text-[10px] font-medium text-destructive">{t("Numero non valido")}</span>}
-            </div>
-            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-          </button>
+          <RigaImpostazione icona={Receipt} titolo={t("Contributi e Ritenute")} aperta={open} daCorreggere={daCorreggere} stato={attive.join(" · ") || t("Nessuna")} />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="px-4 pb-4 space-y-4 border-t pt-3">

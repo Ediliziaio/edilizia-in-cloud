@@ -1173,7 +1173,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "9",
     "slug": "come-organizzare-cantiere-edile",
-    "title": "Come Organizzare un Cantiere Edile",
+    "title": "Come preparare un cantiere edile in 5 fasi",
     "excerpt": "Il metodo in 5 fasi per organizzare un cantiere edile: budget, cronoprogramma, squadre, subappalti, materiali, varianti e chiusura. Con checklist.",
     "category": "Gestione Cantieri",
     "tags": [
@@ -1185,7 +1185,7 @@ export const blogIndice: BlogPostScheda[] = [
       "margini cantiere"
     ],
     "publishedAt": "2025-10-19",
-    "updatedAt": "2026-09-07",
+    "updatedAt": "2026-12-25",
     "readTime": 14,
     "author": {
       "name": "Florin Andriciuc",

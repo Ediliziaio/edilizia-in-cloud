@@ -12,7 +12,7 @@ type PrioritaTeamTask = Pick<DashboardTask, "id" | "title" | "status" | "priorit
 const ASSEGNATARIO = "assignee:profiles!tasks_assigned_to_fkey(first_name, last_name)";
 const CAMPI_PRIORITA_TEAM = `id, title, status, priority, due_date, category, assigned_to, estimated_hours, actual_hours, ${ASSEGNATARIO}`;
 const CAMPI_AGENDA = `id, updated_at, title, notes, status, priority, due_date, category, assigned_to, created_by,
-  order_id, stock_item_id, contact_id, opportunity_id, completed_at, ufficio_id, area_mia,
+  order_id, stock_item_id, contact_id, opportunity_id, completed_at, created_at, estimated_hours, actual_hours, ufficio_id, area_mia,
   order:orders!tasks_order_id_fkey(order_code), stock_item:warehouse_stock!tasks_stock_item_id_fkey(name),
   contatto:marketing_contacts!tasks_contact_id_fkey(id, first_name, last_name),
   opportunita:marketing_opportunities!tasks_opportunity_id_fkey(id, name), ${ASSEGNATARIO}`;
@@ -44,7 +44,7 @@ export function dashboardTaskOptions(scope: "personal" | "projects" | "team", us
       type Row = (DashboardTask | PrioritaTeamTask) & { created_at?: string };
       const rows = await loadDashboardRows<Row>((from, to, last) => {
         let q = supabase.from((scope === "personal" ? "tasks_personali_e_aree" : "tasks") as "tasks")
-          .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "created_at, sort_order, planned_start, estimated_hours, actual_hours,") : CAMPI_AGENDA)
+          .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "sort_order, planned_start,") : CAMPI_AGENDA)
           .eq("company_id", companyId!).order("created_at", { ascending: false }).order("id");
         // Il cursore conserva i microsecondi e ordina gli ex aequo per UUID.
         // Così Postgres non deve rivalutare i permessi delle pagine già lette.

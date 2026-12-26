@@ -92,7 +92,7 @@ export function MisuraAcquisti() {
           { label: t("Registrate da sole"), valore: data.fatture.da_sole, tono: "text-[color:var(--blu)]" },
         ]} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Quanto si chiude da sé")} title={t("Riepilogo")} icon={Zap}
+        <OperationalSummary label={t("Quanto si chiude da sé")} title={t("Riepilogo")} icon={Zap}
           destra={<>
             {periodo}
             <OperationalHelp>{t("Quante fatture si chiudono senza AI, quante correzioni ha dovuto fare una persona, quante chiamate AI sono state risparmiate e quanto resta da attribuire.")}</OperationalHelp>

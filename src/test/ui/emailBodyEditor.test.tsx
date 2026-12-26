@@ -32,7 +32,10 @@ describe("EmailBodyEditor (smoke)", () => {
     });
 
     expect(container.querySelector(".ProseMirror")).toBeTruthy();
-    expect(container.textContent).toContain("{{nome}}");
+    // A schermo il dato si legge per nome; nel testo che si salva resta il segnaposto.
+    expect(container.querySelector(".ProseMirror")!.textContent).toContain("Ciao Nome,");
+    expect(container.querySelector('.ProseMirror [title="{{nome}}"]')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
 
     await act(async () => root.unmount());
     container.remove();

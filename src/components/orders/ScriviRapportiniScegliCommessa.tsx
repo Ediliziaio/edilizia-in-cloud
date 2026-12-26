@@ -7,6 +7,7 @@
  * (RapportiniUfficio invalida le liste dei rapportini al salvataggio).
  */
 import { useState } from "react";
+import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
 import { useNavigate } from "react-router-dom";
 import { NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function ScriviRapportiniScegliCommessa({ className, contestoIniziale }: { className?: string; contestoIniziale?: ContestoDocumento }) {
+export function ScriviRapportiniScegliCommessa({ className, contestoIniziale, contorno }: { className?: string; /** Nella pagina vuota: il pulsante pieno è già in testata. */ contorno?: boolean; contestoIniziale?: ContestoDocumento }) {
   const t = useT();
   const navigate = useNavigate();
   const { canViewCosts } = usePermissions();
@@ -31,6 +32,8 @@ export function ScriviRapportiniScegliCommessa({ className, contestoIniziale }: 
   const [giorno, setGiorno] = useState<string>();
 
   const apri = () => { setCommessa(null); setTipo("lavori"); setScelta(true); };
+  // Nella pagina vuota ce ne sono due: risponde quello della testata.
+  useApriDaIndirizzo("scrivi", !contorno, apri);
   const continua = (v: DestinazioneDocumento) => {
     if (v.tipo === "assistenza") {
       navigate(`/azienda/assistenza/${v.assistenza.id}/chiudi`);
@@ -43,11 +46,11 @@ export function ScriviRapportiniScegliCommessa({ className, contestoIniziale }: 
 
   return (
     <>
-      <Button size="sm" className={cn(BOTTONE_NUOVO, className)} aria-label={t("Scrivi rapportini")} onClick={apri}>
+      <Button size="sm" variant={contorno ? "outline" : "default"} className={cn(!contorno && BOTTONE_NUOVO, className)} aria-label={t("Scrivi rapportini")} onClick={apri}>
         <NotebookPen className="h-3.5 w-3.5" /><span className="testo-intero">{t("Scrivi rapportini")}</span><span className="testo-minimo">{t("Scrivi")}</span>
       </Button>
       <ScegliLavoroDocumento open={scelta} onOpenChange={setScelta} titolo={t("Scrivi rapportini")} trasporti={tipo === "trasporti"} contestoIniziale={contestoIniziale} onContinua={continua}>
-        <TipoRapportino tipo={tipo} onChange={setTipo} trasporti={canViewCosts} />
+        <TipoRapportino riquadri tipo={tipo} onChange={setTipo} trasporti={canViewCosts} />
       </ScegliLavoroDocumento>
       {/* La finestra della commessa, col suo bottone nascosto: si apre da qui. */}
       {commessa && (

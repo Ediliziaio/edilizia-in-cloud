@@ -68,7 +68,7 @@ it("con un ordine collegato senza articoli non dice «Nessun ordine collegato»"
 it("senza ordini dice che non ce n'è nessuno, e non mostra chip", () => {
   mostra();
   expect(screen.getByText(/Nessun ordine collegato/)).toBeInTheDocument();
-  expect(screen.queryByLabelText("Ordini collegati al DDT")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Ordini collegati alla bolla")).not.toBeInTheDocument();
 });
 
 it("con gli articoli dell'ordine mostra il confronto e nessun avviso", () => {

@@ -19,12 +19,10 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
-  /** Sidebar ridotta a icone: mostra solo l'icona, il testo lo dà il title. */
-  isCollapsed?: boolean;
   className?: string;
 }
 
-export function AreaSwitcher({ isCollapsed = false, className }: Props) {
+export function AreaSwitcher({ className }: Props) {
   const { puoCambiareArea, areaCorrente } = useAuth();
   const navigate = useNavigate();
   const t = useT();
@@ -42,11 +40,11 @@ export function AreaSwitcher({ isCollapsed = false, className }: Props) {
       size="sm"
       title={etichetta}
       aria-label={etichetta}
-      className={cn("w-full justify-start gap-2", isCollapsed && "justify-center px-0", className)}
+      className={cn("w-full justify-start gap-2", className)}
       onClick={() => navigate(versoCampo ? "/campo" : COMPANY_APP_HOME)}
     >
       <Icona className="h-4 w-4 shrink-0" />
-      {!isCollapsed && <span className="truncate">{etichetta}</span>}
+      <span className="menu-sfuma truncate">{etichetta}</span>
     </Button>
   );
 }

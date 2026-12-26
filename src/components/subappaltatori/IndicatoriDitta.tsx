@@ -7,10 +7,10 @@ export function IndicatoriDitta({ dati }: {
       {dati.map(([label, value]) => (
         <div
           key={label}
-          className="min-w-0 rounded-xl border bg-background p-3"
+          className="min-w-0 rounded-xl border bg-card px-3 py-2.5"
         >
           <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="mt-1 break-words text-base font-semibold tabular-nums sm:text-xl">
+          <dd className="mt-1 break-words text-base font-semibold tabular-nums sm:text-lg">
             {value}
           </dd>
         </div>

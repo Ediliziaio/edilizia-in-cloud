@@ -100,9 +100,6 @@ export default function RenderPiscineGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Piscine")}
-      badgeLabel={t("Galleria piscine")}
-      title={t("Render piscine salvati, filtrabili per sistema acqua e CRM.")}
-      description={t("Confronta le proposte piscina con tipologia, bordo, rivestimento, autore, data e associazioni commerciali sempre in evidenza.")}
       backPath="/azienda/render/piscine"
       newPath="/azienda/render/piscine/new"
       items={items}
@@ -114,7 +111,6 @@ export default function RenderPiscineGallery() {
       emptyDescription={t("I render piscina completati appariranno qui.")}
       searchPlaceholder={t("Cerca piscina, sfioro, rivestimento, autore...")}
       emptyIcon={Waves}
-      accentClassName="text-teal-600"
     />
   );
 }

@@ -16,21 +16,20 @@ export function PannelliGiornata({visibili, cambia, id}:{
   const azione = soloCentro ? "Mostra entrambi i pannelli" : "Nascondi entrambi i pannelli";
   return (
     <div role="group" aria-label="Pannelli della giornata"
-      className="ml-auto flex items-center gap-0.5 rounded-lg border bg-card p-px">
+      className="flex items-center gap-0.5 rounded-lg border bg-card p-px">
       <button type="button" className={classe} aria-controls={id+"-date"} aria-expanded={date}
         aria-label={date?"Nascondi date":"Mostra date"} title={date?"Nascondi date":"Mostra date"}
         onClick={()=>cambia({...visibili,date:!date})}>
-        <Sinistra size={16} aria-hidden="true"/>Date
+        <Sinistra size={16} aria-hidden="true"/>
       </button>
       <button type="button" className={classe+" max-lg:hidden"} aria-controls={id+"-date "+id+"-risorse"}
         title={azione} aria-label={azione} onClick={()=>cambia({date:soloCentro,risorse:soloCentro})}>
         {soloCentro ? <Columns3 size={16} aria-hidden="true"/> : <Square size={15} aria-hidden="true"/>}
-        {soloCentro?"Riapri tutto":"Solo centro"}
       </button>
       <button type="button" className={classe} aria-controls={id+"-risorse"} aria-expanded={risorse}
         aria-label={risorse?"Nascondi persone e mezzi":"Mostra persone e mezzi"} title={risorse?"Nascondi persone e mezzi":"Mostra persone e mezzi"}
         onClick={()=>cambia({...visibili,risorse:!risorse})}>
-        Risorse<Destra size={16} aria-hidden="true"/>
+        <Destra size={16} aria-hidden="true"/>
       </button>
     </div>
   );

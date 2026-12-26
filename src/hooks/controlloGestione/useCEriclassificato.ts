@@ -184,11 +184,11 @@ export interface CEMensileDettaglioResult {
   mesi: CEMeseDettaglio[];
 }
 
-export function useCEMensileDettaglio(anno: number) {
+export function useCEMensileDettaglio(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "ce-mensile-dettaglio", anno, "reconciled-v1", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && attivo,
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEMensileDettaglioResult> => {
       const { data, error } = await cgRpc<CEMensileDettaglioResult>(
         "cg_get_ce_mensile_dettaglio",

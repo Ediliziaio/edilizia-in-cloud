@@ -12,11 +12,11 @@ export function FEABadge({ stato }: FEABadgeProps) {
 
   switch (stato) {
     case 'pending':
-      return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">{t("In attesa di firma")}</Badge>;
+      return <Badge className="bg-orange-100 text-orange-800 border-orange-200">{t("In attesa di firma")}</Badge>;
     case 'otp_verified':
       return <Badge className="bg-blue-100 text-blue-800 border-blue-200">{t("Codice confermato")}</Badge>;
     case 'signed':
-      return <Badge className="bg-green-100 text-green-800 border-green-200">{t("Firmato ✓")}</Badge>;
+      return <Badge className="bg-green-100 text-green-800 border-green-200">{t("Firmato")}</Badge>;
     case 'refused':
       return <Badge className="bg-red-100 text-red-800 border-red-200">{t("Rifiutato")}</Badge>;
     case 'expired':

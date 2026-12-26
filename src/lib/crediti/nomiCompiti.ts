@@ -5,6 +5,7 @@ export const NOMI_COMPITI: Record<string, string> = {
   persona_pm_cantiere: "Silvio: PM Cantiere",
   persona_sales: "Silvio: Sales",
   listino_extract: "Estrazione listino",
+  rdo_estrai_offerta: "Lettura offerte fornitori",
   customers_extract: "Estrazione anagrafiche",
   bank_categorize: "Categorizzazione banca",
   preventivo_genera: "Generazione preventivo",

@@ -54,3 +54,9 @@ it('link del promemoria apre Domani e legge esattamente il giorno indicato',asyn
 it('link incarichi apre Assegnati senza cambiare identità o concedere accessi',async()=>{
  render(shell(<MieiCantieriProgrammati/>,"/campo?cantieri=assegnati&company_id=estranea"));await screen.findByText('C-01 · Milano');expect(screen.getByRole('button',{name:/Assegnati/})).toHaveAttribute('aria-pressed','true');expect(state.calls.at(-1)?.args.p_filtro).toBe('assegnati');expect(state.calls.at(-1)?.args).not.toHaveProperty('company_id');
 });
+it('dal telefono: tre cantieri subito, e quello non ancora aperto non è un collegamento',async()=>{
+ const largo=Object.getOwnPropertyDescriptor(window,'innerWidth')!;Object.defineProperty(window,'innerWidth',{configurable:true,writable:true,value:390});
+ try{render(shell(<MieiCantieriProgrammati/>));expect(await screen.findByRole('link',{name:/Milano/})).toHaveAttribute('href',`/campo/cantieri/${O}`);
+  fireEvent.click(screen.getByRole('button',{name:/Domani/}));await screen.findByText(/si apre il giorno del lavoro/);expect(screen.queryByRole('link',{name:/Milano/})).not.toBeInTheDocument();
+ }finally{Object.defineProperty(window,'innerWidth',largo);}
+});

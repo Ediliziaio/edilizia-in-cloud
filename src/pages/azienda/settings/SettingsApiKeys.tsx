@@ -21,8 +21,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Key, Trash2, Loader2, AlertTriangle, Activity, Book, ShieldAlert, Search, RotateCcw, PauseCircle } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Plus, Key, Trash2, Loader2, AlertTriangle, ShieldAlert, Search, RotateCcw, PauseCircle } from "lucide-react";
 import { formatRelativeTime, formatDate } from "@/lib/formatters";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ import { userErrorMessage } from "@/lib/userErrorMessage";
 import { ApiDocsTab } from "@/components/api/ApiDocsTab";
 import { ApiUsageChart } from "@/components/api/ApiUsageChart";
 import { ChiavePronta, NuovaChiaveDialog } from "@/components/api/NuovaChiaveDialog";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Nome in italiano di un permesso (`contacts:read` → «Leggi contatti»); se non lo conosciamo resta com'è. */
@@ -43,8 +44,8 @@ const SCHEDE = ["chiavi", "utilizzo", "guida"];
 const BORDO: Record<StatoChiave, string> = {
   scaduta: "border-l-red-500",
   ferma: "border-l-red-500",
-  in_scadenza: "border-l-amber-400",
-  mai_usata: "border-l-amber-400",
+  in_scadenza: "border-l-orange-400",
+  mai_usata: "border-l-orange-400",
   attiva: "border-l-emerald-500",
 };
 const ETICHETTA_STATO: Record<StatoChiave, string> = {
@@ -57,8 +58,8 @@ const ETICHETTA_STATO: Record<StatoChiave, string> = {
 const COLORE_STATO: Record<StatoChiave, string> = {
   scaduta: "border-destructive text-destructive",
   ferma: "border-destructive text-destructive",
-  in_scadenza: "border-amber-400 text-amber-700 dark:text-amber-400",
-  mai_usata: "border-amber-400 text-amber-700 dark:text-amber-400",
+  in_scadenza: "border-orange-400 text-orange-700 dark:text-orange-400",
+  mai_usata: "border-orange-400 text-orange-700 dark:text-orange-400",
   attiva: "border-emerald-400 text-emerald-700 dark:text-emerald-400",
 };
 
@@ -74,7 +75,7 @@ function PermessiChiave({ scopes }: { scopes: string[] }) {
         <Badge
           key={s}
           variant="outline"
-          className={cn("text-xs font-normal", PERMESSI_SENSIBILI.has(s) && "border-amber-400 text-amber-700 dark:text-amber-400")}
+          className={cn("text-xs font-normal", PERMESSI_SENSIBILI.has(s) && "border-orange-400 text-orange-700 dark:text-orange-400")}
         >
           {t(etichettaPermesso(s))}
         </Badge>
@@ -133,8 +134,8 @@ export default function SettingsApiKeys() {
   const conteggi: { n: number; testo: string; classe: string }[] = [
     { n: quante("ferma"), testo: quante("ferma") === 1 ? t("1 ferma") : t("{n} ferme", { n: quante("ferma") }), classe: "text-destructive" },
     { n: quante("scaduta"), testo: quante("scaduta") === 1 ? t("1 scaduta") : t("{n} scadute", { n: quante("scaduta") }), classe: "text-destructive" },
-    { n: quante("in_scadenza"), testo: t("{n} in scadenza", { n: quante("in_scadenza") }), classe: "text-amber-700 dark:text-amber-400" },
-    { n: quante("mai_usata"), testo: quante("mai_usata") === 1 ? t("1 mai usata") : t("{n} mai usate", { n: quante("mai_usata") }), classe: "text-amber-700 dark:text-amber-400" },
+    { n: quante("in_scadenza"), testo: t("{n} in scadenza", { n: quante("in_scadenza") }), classe: "text-orange-700 dark:text-orange-400" },
+    { n: quante("mai_usata"), testo: quante("mai_usata") === 1 ? t("1 mai usata") : t("{n} mai usate", { n: quante("mai_usata") }), classe: "text-orange-700 dark:text-orange-400" },
   ].filter((c) => c.n > 0);
 
   const handleRevoke = async (keyId: string) => {
@@ -163,8 +164,25 @@ export default function SettingsApiKeys() {
     }
   };
 
+  const cambiaScheda = (v: string) => setParams((p) => { p.set("scheda", v); return p; }, { replace: true });
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
+      <Tabs
+        value={scheda}
+        onValueChange={cambiaScheda}
+        className="space-y-3"
+      >
+        <BarraImpostazioni schede={{
+          label: t("Chiavi di accesso"),
+          voci: [
+            { id: "chiavi", label: t("Chiavi") },
+            { id: "utilizzo", label: t("Utilizzo") },
+            { id: "guida", label: t("Come si usa") },
+          ],
+          scelta: scheda,
+          onCambia: cambiaScheda,
+        }} />
       {/* Il titolo della pagina lo mette già la testata delle Impostazioni (un solo h1): qui una riga con i numeri e l'azione. */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p className="text-sm text-muted-foreground">
@@ -174,23 +192,12 @@ export default function SettingsApiKeys() {
             <> · <span className="text-muted-foreground">{revokedKeys.length === 1 ? t("1 revocata") : t("{n} revocate", { n: revokedKeys.length })}</span></>
           )}
         </p>
-        <NuovoInTestata dati={{ etichetta: t("Nuova chiave"), onClick: () => setFormOpen(true), disabled: !puoCreare }}>
+        <NuovoInTestata sempre dati={{ etichetta: t("Nuova chiave"), onClick: () => setFormOpen(true), disabled: !puoCreare }}>
           <Button onClick={() => setFormOpen(true)} className="gap-2 h-9" size="sm" disabled={!puoCreare}>
             <Plus className="h-4 w-4" /> {t("Nuova chiave")}
           </Button>
         </NuovoInTestata>
       </div>
-
-      <Tabs
-        value={scheda}
-        onValueChange={(v) => setParams((p) => { p.set("scheda", v); return p; }, { replace: true })}
-        className="space-y-4"
-      >
-        <TabsList>
-          <TabsTrigger value="chiavi" className="gap-2"><Key className="hidden h-4 w-4 sm:block" /> {t("Chiavi")}</TabsTrigger>
-          <TabsTrigger value="utilizzo" className="gap-2"><Activity className="hidden h-4 w-4 sm:block" /> {t("Utilizzo")}</TabsTrigger>
-          <TabsTrigger value="guida" className="gap-2"><Book className="hidden h-4 w-4 sm:block" /> {t("Come si usa")}</TabsTrigger>
-        </TabsList>
 
         <TabsContent value="chiavi" className="space-y-4">
           <div className="rounded-lg border bg-card px-4 py-3">
@@ -320,7 +327,7 @@ export default function SettingsApiKeys() {
                                   ? <span>{t("Usata {quando}", { quando: formatRelativeTime(key.last_used_at) })}</span>
                                   : s !== "mai_usata" && <span>{t("Mai usata")}</span>}
                                 {key.expires_at ? (
-                                  <span className={s === "scaduta" ? "text-destructive" : s === "in_scadenza" ? "text-amber-700 dark:text-amber-400" : ""}>
+                                  <span className={s === "scaduta" ? "text-destructive" : s === "in_scadenza" ? "text-orange-700 dark:text-orange-400" : ""}>
                                     {s === "scaduta"
                                       ? t("Scaduta il: {data}", { data: formatDate(key.expires_at) })
                                       : s === "in_scadenza"

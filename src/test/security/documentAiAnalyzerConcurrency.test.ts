@@ -1,3 +1,4 @@
+import { statoAnalisi } from "../../../supabase/functions/_shared/controlliDocumento.ts";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
@@ -24,14 +25,15 @@ function bench() {
   const routerEntered = deferred<void>(), releaseRouter = deferred<void>();
   let blockRouter = false;
   let routerData: Row = { doc_type: "ddt", confidence: .9, next_action: { kind: "manual" }, key_fields: { mittente: "Fornitore" } };
-  let routerError: unknown = null, parserError: unknown = null, proposte: Row[] = [];
-  const invoke = vi.fn(async (name: string) => {
+  let routerError: unknown = null, parserError: unknown = null, proposte: Row[] = [], lettore: Row = {};
+  const invoke = vi.fn(async (name: string, _opzioni?: { body?: Row }) => {
     if (name === "document-ai-router") {
       routerEntered.resolve();
       if (blockRouter) await releaseRouter.promise;
       return { data: routerData, error: routerError };
     }
     if (name === "ddt-ai-extract") return { data: {}, error: parserError };
+    if (name === "ai-listino-extract") return { data: lettore, error: parserError };
     return { data: { suggestions: proposte }, error: null as null };
   });
   const download = vi.fn(async () => ({ data: new NodeBlob(["%PDF-1.7 local"]), error: null as null }));
@@ -40,7 +42,7 @@ function bench() {
   const db = {
     rpc: permissionCheck,
     functions: { invoke },
-    storage: { from: () => ({ download }) },
+    storage: { from: () => ({ download, upload: async () => ({ error: null as null }) }) },
     from: (table: string) => {
       const filters: [string, unknown][] = []; let mode = "read", payload: Row = {};
       const execute = async () => {
@@ -79,12 +81,12 @@ function bench() {
     jsonResponse: (body: unknown, status: number, headers?: HeadersInit) => new Response(JSON.stringify(body), { status, headers }),
     errorResponse: (error: string, status: number) => new Response(JSON.stringify({ error }), { status }),
     erroreAiPerUtente, erroreDaCorpo,
-    controllaDocumento: () => ({ valid: true, score: 1, warnings: [] as unknown[] }), statoAnalisi: () => ({ mostrato: "success", salvato: "success" }),
+    controllaDocumento: () => ({ valid: true, score: 1, warnings: [] as unknown[] }), statoAnalisi,
     bytesToBase64: (b: ArrayBuffer) => Buffer.from(b).toString("base64"),
   });
-  const call = (companyId = company, cachedOnlyId?: string) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ storage_bucket: "documenti-smart", storage_path: `${companyId}/ddt.pdf`, file_name: "ddt.pdf", company_id: companyId, ...(cachedOnlyId ? { cached_only_analysis_id: cachedOnlyId } : {}) }) }));
+  const call = (companyId = company, cachedOnlyId?: string, extra: Row = {}) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ storage_bucket: "documenti-smart", storage_path: `${companyId}/ddt.pdf`, file_name: "ddt.pdf", company_id: companyId, ...(cachedOnlyId ? { cached_only_analysis_id: cachedOnlyId } : {}), ...extra }) }));
   const readOnly = (id: string) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ company_id: company, cached_only_analysis_id: id }) }));
-  return { call, readOnly, permissionCheck, setReadOnly: (value: boolean) => { onlyRead = value; }, blockUser: () => { blocked = true; }, fieldOnlyUser: () => { fieldOnly = true; }, portalCustomerUser: () => { portalCustomer = true; }, failPermission: () => { permissionError = true; }, download, paymentGate, hideFromUser: () => { visibleToUser = false; }, rows, writes, invoke, routerEntered: routerEntered.promise, release: () => releaseRouter.resolve(), block: () => { blockRouter = true; }, advance: (ms: number) => { now += ms; }, fail: (f: string | null) => { failure = f; }, router: (data: Row, error: unknown = null) => { routerData = data; routerError = error; }, parserError: (e: unknown) => { parserError = e; }, linker: (righe: Row[]) => { proposte = righe; } };
+  return { call, readOnly, permissionCheck, setReadOnly: (value: boolean) => { onlyRead = value; }, blockUser: () => { blocked = true; }, fieldOnlyUser: () => { fieldOnly = true; }, portalCustomerUser: () => { portalCustomer = true; }, failPermission: () => { permissionError = true; }, download, paymentGate, hideFromUser: () => { visibleToUser = false; }, rows, writes, invoke, routerEntered: routerEntered.promise, release: () => releaseRouter.resolve(), block: () => { blockRouter = true; }, advance: (ms: number) => { now += ms; }, fail: (f: string | null) => { failure = f; }, router: (data: Row, error: unknown = null) => { routerData = data; routerError = error; }, parserError: (e: unknown) => { parserError = e; }, linker: (righe: Row[]) => { proposte = righe; }, lettore: (data: Row) => { lettore = data; } };
 }
 
 describe("Analyzer: claim atomico e concorrenza senza chiamate reali", () => {
@@ -146,6 +148,37 @@ describe("Analyzer: retry, isolamento e PDF multipli", () => {
     const first = await b.call(); expect(first.status).toBe(409); expect(await first.json()).toMatchObject({ code: "analysis_reconciliation_required" });
     expect(b.rows[0]).toMatchObject({ status: "processing", error_message: "analysis_outcome_uncertain" });
     expect((await b.call()).status).toBe(409); expect(b.invoke).toHaveBeenCalledTimes(1);
+  });
+  it("esito incerto: solo la ripetizione chiesta dalla persona riparte, una volta sola anche con due clic", async () => {
+    const b = bench(); b.router(routed); b.parserError({ message: "request timed out" });
+    expect((await b.call()).status).toBe(409); expect((await b.call()).status).toBe(409);
+    b.parserError(null); b.block();
+    const ripeti = () => b.call(company, undefined, { ripeti_esito_incerto: true });
+    const pending = [ripeti(), ripeti()]; await b.routerEntered; const attesa = await Promise.race(pending); b.release();
+    expect(attesa.status).toBe(202); expect((await Promise.all(pending)).map(r => r.status).sort()).toEqual([200, 202]);
+    expect(b.invoke.mock.calls.filter(([n]) => n === "document-ai-router")).toHaveLength(2); expect(b.rows).toHaveLength(1);
+  });
+  it("la ripetizione non scavalca un lavoro vivo, la sola lettura né un risultato pronto", async () => {
+    const b = bench(); const ripeti = () => b.call(company, undefined, { ripeti_esito_incerto: true });
+    b.block(); const first = b.call(); await b.routerEntered;
+    expect((await ripeti()).status).toBe(202); b.release(); await first;
+    const chiamate = b.invoke.mock.calls.length;
+    expect(await (await ripeti()).json()).toMatchObject({ cached: true });
+    Object.assign(b.rows[0], { status: "processing", error_message: "analysis_outcome_uncertain" }); b.setReadOnly(true);
+    expect((await ripeti()).status).toBe(403); expect(b.invoke).toHaveBeenCalledTimes(chiamate);
+  });
+  it("un listino letto a metà si mostra con l'avviso ma non resta salvato come riuscito", async () => {
+    const b = bench(); b.router({ ...routed, doc_type: "listino", next_action: { kind: "autoflow", autoflow_function: "ai-listino-extract" } });
+    b.lettore({ rows: [{ code: "A" }], confidence: 90, lettura: { pagine_mancanti: [7, 8], pagine_parziali: [3] } });
+    const primo = await (await b.call()).json();
+    expect(primo).toMatchObject({ status: "review_required", structured_fields: { rows: [{ code: "A" }], lettura: { pagine_mancanti: [7, 8] } } });
+    expect(JSON.stringify(primo.validation.warnings)).toContain("controlla le pagine 3, 7, 8");
+    expect(b.rows[0]).toMatchObject({ status: "failed", error_message: expect.stringContaining("incompleta") });
+    const inviato = b.invoke.mock.calls.find(([n]) => n === "ai-listino-extract")![1]!.body!;
+    expect(Number(inviato.tempo_ms)).toBeLessThanOrEqual(130_000);
+    b.lettore({ rows: [{ code: "A" }, { code: "B" }], confidence: 90, lettura: { pagine_mancanti: [], pagine_parziali: [] } });
+    expect(await (await b.call()).json()).toMatchObject({ status: "success" });
+    expect(await (await b.call()).json()).toMatchObject({ cached: true, status: "success" });
   });
   it("timeout parser non diventa failed riciclabile con un nuovo addebito", async () => {
     const b = bench(); b.router(routed); b.parserError({ message: "request timed out" });

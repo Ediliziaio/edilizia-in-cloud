@@ -9,6 +9,7 @@
  * Costi e margine li vede solo chi ha il permesso: la scheda non compare per gli altri. Le stime di tempo sono
  * ipotesi, e lo dice la scheda: le assunzioni sono sempre a vista e modificabili.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Gauge, Timer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,15 +55,7 @@ function Campo({ id, label, value, onChange, suffisso, className, tipo }: {
 function Riquadro({ etichetta, valore, nota, tono = "neutro" }: {
   etichetta: string; valore: string; nota?: string; tono?: "neutro" | "buono" | "attenzione";
 }) {
-  return (
-    <div className={cn("min-w-0 rounded-lg border px-3 py-2",
-      tono === "buono" && "border-emerald-200 bg-emerald-50/60", tono === "attenzione" && "border-amber-200 bg-amber-50/60")}>
-      <p className="truncate text-[11px] text-muted-foreground">{etichetta}</p>
-      <p className={cn("text-base font-semibold tabular-nums",
-        tono === "buono" && "text-emerald-800", tono === "attenzione" && "text-amber-800")}>{valore}</p>
-      {nota && <p className="truncate text-[11px] text-muted-foreground">{nota}</p>}
-    </div>
-  );
+  return <Dato nome={etichetta} valore={valore} nota={nota} tono={tono === "attenzione" ? "fare" : undefined} />;
 }
 
 /** Una tabella vera: intestazioni allineate alle colonne, numeri a destra, la riga di oggi in evidenza. */
@@ -193,15 +186,15 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
             <Campo id="ob-prezzo" label={t("Prezzo al cliente (IVA incl.)")} value={prezzo} onChange={setPrezzo} suffisso="€" />
             <p className="pb-2 text-[11px] text-muted-foreground">{t("Prezzo vuoto = quello del preventivo ({totale}).", { totale: formatCurrency(base.totale) })}</p>
           </div>
-          {esito.stato === "non_valido" && <p className="text-sm text-amber-700" role="status">{esito.motivo}</p>}
+          {esito.stato === "non_valido" && <p className="text-sm text-orange-700" role="status">{esito.motivo}</p>}
           {esito.stato === "costi_incompleti" && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm" role="status">
+            <p className="rounded-lg border border-orange-200 bg-orange-50/60 p-3 text-sm" role="status">
               {t("Per questo prezzo e margine puoi spendere al massimo")} <strong>{formatCurrency(esito.tettoCosto)}</strong>{t(esito.righeSenzaCosto === 1 ? ". Non so di quanto sfori: una riga venduta non ha il costo." : ". Non so di quanto sfori: {n} righe vendute non hanno il costo.", { n: esito.righeSenzaCosto })}
             </p>
           )}
           {(esito.stato === "ok" || esito.stato === "sforo") && (
             <div className="space-y-3" role="status">
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <FasciaNumeri>
                 <Riquadro etichetta={t("Spesa massima")} valore={formatCurrency(esito.tettoCosto)} nota={t("per il {margine}% su {prezzoIvato}", { margine: margine.replace(".", ","), prezzoIvato: formatCurrency(esito.prezzoIvato) })} />
                 <Riquadro etichetta={t("Costi di oggi")} valore={formatCurrency(esito.costoAttuale)}
                   nota={esito.stato === "ok" ? t("{valore} di spazio", { valore: formatCurrency(Math.abs(esito.scarto)) }) : t("sfori di {scarto}", { scarto: formatCurrency(esito.scarto) })}
@@ -209,8 +202,8 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
                 <Riquadro etichetta={t("Margine reale")} valore={pct(esito.margineAlPrezzoPct)}
                   nota={t("a questo prezzo · obiettivo {margine}%", { margine: margine.replace(".", ",") })} tono={esito.margineAlPrezzoPct >= num(margine) ? "buono" : "attenzione"} />
                 <Riquadro etichetta={t("Prezzo minimo")} valore={formatCurrency(esito.prezzoMinimoIvato)} nota={t("IVA incl. per il {margine}%", { margine: margine.replace(".", ",") })} />
-              </div>
-              <p className={cn("rounded-lg p-3 text-sm", esito.stato === "ok" ? "bg-emerald-50 text-emerald-950" : "bg-amber-50 text-amber-950")}>
+              </FasciaNumeri>
+              <p className={cn("rounded-lg p-3 text-sm", esito.stato === "ok" ? "bg-emerald-50 text-emerald-950" : "bg-orange-50 text-orange-950")}>
                 {esito.stato === "ok" ? (
                   <>{t("Ci stai dentro: a {prezzoIvato} (netto {prezzoNetto}) resti sotto il tetto di spesa con {valore} di spazio.", { prezzoIvato: formatCurrency(esito.prezzoIvato), prezzoNetto: formatCurrency(esito.prezzoNetto), valore: formatCurrency(Math.abs(esito.scarto)) })}</>
                 ) : (
@@ -227,7 +220,7 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
                       <span key="v" className="block max-w-[16rem] truncate" title={v.descrizione}>{v.descrizione}</span>,
                       <span key="c" className="text-muted-foreground">{v.capitolo}</span>,
                       formatCurrency(v.costo), pct(v.quotaPct),
-                      <span key="t" className="text-amber-800">−{formatCurrency(v.taglio)}</span>,
+                      <span key="t" className="text-orange-800">−{formatCurrency(v.taglio)}</span>,
                     ],
                   }))}
                 />
@@ -247,7 +240,7 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
                   formatCurrency(p.prezzoIvato),
                   p.margineEur == null ? "—" : formatCurrency(p.margineEur),
                   p.marginePct == null ? t("costi incompleti") : (
-                    <span key="m" className={p.marginePct >= num(margine) ? "text-emerald-700" : "text-amber-700"}>{pct(p.marginePct)}</span>
+                    <span key="m" className={p.marginePct >= num(margine) ? "text-emerald-700" : "text-orange-700"}>{pct(p.marginePct)}</span>
                   ),
                 ],
               }))}
@@ -277,17 +270,17 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
               </div>
             </fieldset>
           </div>
-          {tempi.stato === "non_valido" && <p className="text-sm text-amber-700" role="status">{tempi.motivo}</p>}
+          {tempi.stato === "non_valido" && <p className="text-sm text-orange-700" role="status">{tempi.motivo}</p>}
           {tempi.stato === "senza_manodopera" && <p className="text-sm" role="status">{t("Le voci non hanno costo di manodopera: non posso stimare le ore.")}</p>}
           {tempi.stato === "ok" && (
             <div className="space-y-3" role="status">
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <FasciaNumeri>
                 <Riquadro etichetta={t("Ore-persona")} valore={`${ore(tempi.orePersona)} h`} />
                 <Riquadro etichetta={t(assunzioni.operai === 1 ? "Giorni con {n} operaio" : "Giorni con {n} operai", { n: assunzioni.operai })} valore={t(tempi.giorniLavorativi === 1 ? "{n} giorno" : "{n} giorni", { n: tempi.giorniLavorativi })} nota={t("lavorativi")} />
                 <Riquadro etichetta={t("Settimane")} valore={tempi.settimane.toLocaleString(intlCampo())} />
                 <Riquadro etichetta={t("Fine prevista")} valore={inizio ? dataIt(dataFine(inizio, tempi.giorniLavorativi, ASSUNZIONI_TEMPI_PREDEFINITE.giorniSettimana)) : "—"}
                   nota={inizio ? t("festivi e ferie esclusi") : t("scegli l'inizio lavori")} />
-              </div>
+              </FasciaNumeri>
               {tempi.operaiPerTarget && (
                 <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-950">
                   {t(tempi.operaiPerTarget.giorni === 1 ? "Per chiudere in {n} giorno servono" : "Per chiudere in {n} giorni servono", { n: tempi.operaiPerTarget.giorni })} <strong>{t(tempi.operaiPerTarget.operai === 1 ? "{n} operaio" : "{n} operai", { n: tempi.operaiPerTarget.operai })}</strong>.
@@ -318,7 +311,7 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
                       q.operai === assunzioni.operai ? t("{n} (oggi)", { n: q.operai }) : `${q.operai}`,
                       q.giorniLavorativi,
                       q.giorniRispettoAOggi === 0 ? "—" : (
-                        <span key="d" className={q.giorniRispettoAOggi < 0 ? "text-emerald-700" : "text-amber-700"}>{`${q.giorniRispettoAOggi > 0 ? "+" : "−"}${Math.abs(q.giorniRispettoAOggi)} g`}</span>
+                        <span key="d" className={q.giorniRispettoAOggi < 0 ? "text-emerald-700" : "text-orange-700"}>{`${q.giorniRispettoAOggi > 0 ? "+" : "−"}${Math.abs(q.giorniRispettoAOggi)} g`}</span>
                       ),
                       ...(inizio ? [dataIt(dataFine(inizio, q.giorniLavorativi, ASSUNZIONI_TEMPI_PREDEFINITE.giorniSettimana))] : []),
                     ],

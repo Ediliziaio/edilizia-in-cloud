@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldSurveyGroup, filterFieldSurveys } from "@/lib/surveys/fieldList";
+import { fieldSurveyGroup, filterFieldSurveys, ordinaFieldSurveys } from "@/lib/surveys/fieldList";
 import type { FieldSurveyListRow } from "@/hooks/useFieldSurveys";
 
 const rows: FieldSurveyListRow[] = [
@@ -60,4 +60,13 @@ describe("Lista sopralluoghi campo", () => {
     ]);
     expect(JSON.stringify(rows)).toBe(before);
   });
+});
+
+it("oggi e i prossimi per primi, poi i passati, i senza data e i consegnati", () => {
+  const r = (id: string, scheduled_at: string | null, status = "draft") => ({ ...rows[1], id, status, scheduled_at });
+  const ordine = ordinaFieldSurveys([
+    r("consegnato", "2026-12-24T09:00:00", "completed"), r("senza", null), r("passato", "2026-12-20T09:00:00"),
+    r("domani", "2026-12-26T09:00:00"), r("oggi", "2026-12-25T08:00:00"),
+  ], new Date("2026-12-25T15:00:00"));
+  expect(ordine.map((s) => s.id)).toEqual(["oggi", "domani", "passato", "senza", "consegnato"]);
 });

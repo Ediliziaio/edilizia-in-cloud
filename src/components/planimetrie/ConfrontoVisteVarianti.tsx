@@ -10,7 +10,7 @@ function Vista({foto}:{foto:Foto}) {
   return <figure className="min-w-0 overflow-hidden rounded-lg border">
     <img ref={ref} alt={foto.nome} className="aspect-[3/2] w-full object-contain"/>
     <figcaption className="break-words p-2 text-sm font-medium">{foto.nome}
-      {foto.avvisi.map((a,i)=><p key={i} className="text-xs text-amber-700">{a}</p>)}
+      {foto.avvisi.map((a,i)=><p key={i} className="text-xs text-orange-700">{a}</p>)}
     </figcaption>
   </figure>;
 }

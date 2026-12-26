@@ -173,14 +173,15 @@ export interface AgingRiga {
   id: string;
   descrizione: string;
   due_date: string | null;
-  residuo: number;
+  /** `null` = rata di commessa senza importo visibile per chi guarda. */
+  residuo: number | null;
   fascia: keyof AgingFasce;
   controparte: string | null;
 }
 export interface AgingResult {
   direction: "in" | "out";
-  totale: number;
-  totale_scaduto: number;
+  totale: number | null;
+  totale_scaduto: number | null;
   fasce: AgingFasce;
   n_aperte: number;
   n_scadute: number;

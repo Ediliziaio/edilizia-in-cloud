@@ -10,7 +10,7 @@ export function BadgeGenerale({ riga, className }: { riga: RigaGerarchia; classN
   return (
     <span
       className={cn(
-        "inline-flex h-4 shrink-0 items-center rounded bg-indigo-50 px-1.5 text-[10px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200",
+        "inline-flex h-4 shrink-0 items-center rounded bg-blue-50 px-1.5 text-[10px] font-medium text-blue-800 ring-1 ring-inset ring-blue-200",
         className,
       )}
     >
@@ -24,7 +24,7 @@ export function RigaAppartenenza({ riga, nascondi }: { riga: RigaGerarchia; nasc
   const testo = appartenenza(riga);
   if (!testo || nascondi) return null;
   return (
-    <span className="flex items-center gap-1 truncate text-[11px] text-indigo-700">
+    <span className="flex items-center gap-1 truncate text-[11px] text-blue-800">
       <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden />
       <span className="truncate">{testo}</span>
     </span>

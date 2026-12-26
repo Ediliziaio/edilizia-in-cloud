@@ -21,7 +21,8 @@ import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 
 /** Lo scaduto con la regola del Previsionale di cassa (vedi lib/finance/incassiScaduti). */
 export interface ScadutoPrevisionale {
-  totale: number;
+  /** `null` = chi guarda non può vedere gli importi delle rate. */
+  totale: number | null;
   quanti: number;
   caricando: boolean;
   /** Le fonti che il Previsionale non è riuscito a leggere: lo scaduto può essere più alto. */
@@ -45,7 +46,9 @@ export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito,
 }) {
   const { finance, companyTargets, isLoading } = dati;
   const nonLetto = { valore: "—", nota: t("dato non disponibile"), tono: "neutro" as const };
+  const riservato = t("Importi non visibili con i tuoi permessi");
   const prima = (ora: number, era: number) => ({ pct: variazionePercentuale(ora, era), nota: t("Rispetto al periodo precedente: {importo}", { importo: formatEuroRiquadro(era) }) });
+  const incassatoNascosto = finance.collectedInPeriod === null;
   const incassato = finance.collectedInPeriod ?? 0;
   const incassatoPrima = finance.collectedPrevPeriod ?? 0;
   const margine = margini.dati?.percento ?? null;
@@ -65,7 +68,7 @@ export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito,
     incassato: (
       <NumeroChiave
         icona={HandCoins} tinta={TINTA_DI.incassato} nome={t("Incassato")} attesa={isLoading} to={incassiUrl}
-        {...(dati.financeError ? nonLetto : {
+        {...(dati.financeError ? nonLetto : incassatoNascosto ? { valore: "—", nota: riservato } : {
           valore: formatEuroRiquadro(incassato),
           nota: finance.collectedUndatedCount
             ? `${periodo} · ${t("{n} rate pagate senza data, contate alla data prevista", { n: finance.collectedUndatedCount })}`
@@ -82,6 +85,7 @@ export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito,
         nota={[
           t("A oggi"),
           t(scaduto.quanti === 1 ? "{n} incasso" : "{n} incassi", { n: scaduto.quanti }),
+          ...(scaduto.totale === null ? [riservato] : []),
           ...(scaduto.fontiMancanti.length ? [t("non letti: {fonti}", { fonti: scaduto.fontiMancanti.join(", ") })] : []),
         ].join(" · ")}
       />

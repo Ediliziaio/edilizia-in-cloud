@@ -348,7 +348,7 @@ export default function SettingsEsportaDati() {
           </div>
           {formato === "xlsx" && righeTotali > TANTE_RIGHE && (
             <p className="flex items-start gap-2 text-sm">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />
               {tr("Sono {n} righe: con così tante l'Excel può essere lento. Il formato CSV regge meglio.", { n: numero(righeTotali) })}
             </p>
           )}
@@ -387,7 +387,7 @@ export default function SettingsEsportaDati() {
             <CardTitle className="flex items-center gap-2 text-base">
               {falliti.length === 0
                 ? <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                : <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />}
+                : <AlertTriangle className="h-4 w-4 text-orange-600" aria-hidden="true" />}
               {tr("Ultimo archivio")}
             </CardTitle>
           </CardHeader>

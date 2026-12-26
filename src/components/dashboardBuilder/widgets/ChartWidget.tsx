@@ -32,7 +32,7 @@ import type {
   ResolvedWidget,
   WidgetType,
 } from "@/lib/dashboardBuilder/types";
-import { formatShort, formatValue } from "../formatValue";
+import { formatShort, formatValue, importiNascosti } from "../formatValue";
 import { widgetLabel } from "@/lib/dashboardBuilder/widgetLabels";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { nomeMetrica } from "@/lib/dashboardBuilder/metricRegistry";
@@ -76,14 +76,14 @@ function ErrorState({ message }: { message: string }) {
 }
 
 /** Stato vuoto: icona + messaggio, centrato verticalmente. */
-function EmptyState() {
+function EmptyState({ riservato }: { riservato?: boolean }) {
   const t = useT();
   return (
     <div className="h-full w-full flex flex-col items-center justify-center gap-2 text-center">
       <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
         <Inbox className="h-4 w-4 text-muted-foreground" />
       </div>
-      <p className="text-[11px] text-muted-foreground">{t("Nessun dato nel periodo")}</p>
+      <p className="text-[11px] text-muted-foreground">{riservato ? t("Importi non visibili con i tuoi permessi") : t("Nessun dato nel periodo")}</p>
     </div>
   );
 }
@@ -111,8 +111,8 @@ export function ChartWidget({ widget, resolved }: Props) {
       <CardContent className="flex-1 px-2 pb-2 pt-0 min-h-0">
         {error ? (
           <ErrorState message={error} />
-        ) : data.length === 0 ? (
-          <EmptyState />
+        ) : data.length === 0 || importiNascosti(data) ? (
+          <EmptyState riservato={data.length > 0} />
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             {type === "chart_pie" ? (

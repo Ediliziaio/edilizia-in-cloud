@@ -406,7 +406,7 @@ function EditorAperto({
               <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
                 {soloPercentuali(righe) ? (
                   // Di sole percentuali: come sempre, il totale e quanto manca a cento.
-                  <span className={aCento ? "font-medium text-emerald-700" : "font-medium text-amber-700"}>
+                  <span className={aCento ? "font-medium text-emerald-700" : "font-medium text-orange-700"}>
                     {t("Totale {valore}%", { valore: String(somma).replace(".", ",") })}
                     {aCento
                       ? ""
@@ -424,7 +424,7 @@ function EditorAperto({
                         ...(baseRata(righe[righe.length - 1]?.base) === "resto" ? [t("il resto sul saldo")] : []),
                       ].join(" · ")}
                     </span>
-                    <span className={errorePiano ? "font-medium text-amber-700" : "font-medium text-emerald-700"}>
+                    <span className={errorePiano ? "font-medium text-orange-700" : "font-medium text-emerald-700"}>
                       {errorePiano ? traduciMessaggio(errorePiano, t) : t("Piano completo")}
                     </span>
                   </>

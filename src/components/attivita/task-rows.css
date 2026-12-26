@@ -7,15 +7,27 @@
   #main-content .task-rows:has(.riga-attivita) { container-type: normal; overflow-x: auto; }
   #main-content .riga-attivita { min-width: max-content; }
 }
+/* Il fondo è pieno, perché scorrendo di lato il titolo resta fermo e le altre colonne gli passano sotto. */
+.riga-attivita { --fondo: var(--vetro, hsl(var(--card))); background: var(--fondo); }
+.riga-attivita:hover { --fondo: color-mix(in srgb, hsl(var(--muted)) 45%, var(--vetro, hsl(var(--card)))); }
+.riga-attivita.riga-scelta { --fondo: color-mix(in srgb, hsl(var(--primary)) 6%, var(--vetro, hsl(var(--card)))); }
+.riga-attivita.testata-righe { --fondo: linear-gradient(var(--testata-tabella, hsl(var(--muted))) 0 0), var(--vetro, hsl(var(--card))); }
+@media (min-width: 640px) {
+  #main-content .riga-attivita > :is(.riga-attivita-titolo, .riga-attivita-prima) { position: sticky; z-index: 1; background: var(--fondo); }
+  #main-content .riga-attivita > .riga-attivita-titolo { left: 0; }
+  #main-content .riga-attivita > .riga-attivita-prima { left: 0; margin-left: -0.75rem; padding-left: 0.75rem; align-self: stretch; }
+  #main-content .riga-attivita > .riga-attivita-prima + .riga-attivita-titolo { left: var(--prima, 1.75rem); align-self: stretch; margin-left: -0.75rem; padding-left: 0.75rem; }
+}
 /* Sul tablet le colonne si stringono quanto basta perché la riga intera, menu compreso, ci stia. */
 @media (min-width: 640px) and (max-width: 1023px) {
   #main-content .riga-attivita { gap: 0.5rem; }
-  #main-content .riga-attivita .riga-attivita-titolo { width: 14rem; }
-  #main-content .riga-attivita .task-col-priority { width: 4rem; }
+  #main-content .riga-attivita .riga-attivita-titolo { width: 15rem; }
 }
-.riga-attivita-titolo { width: 15rem; flex: 1 1 auto; }
+.riga-attivita-titolo { width: 17rem; flex: 1 1 auto; }
+.testata-righe > .riga-attivita-titolo { display: flex; align-items: center; }
 .task-rows :is(.task-under-order, .task-under-person, .task-under-status) { display: none; }
 @container righe-attivita (max-width: 859px) {
+  .task-rows .task-col-extra { display: none; }
   .task-rows .task-col-order { display: none; }
   .task-rows .task-under-order { display: inline; }
 }
@@ -24,10 +36,13 @@
   .task-rows .task-under-person { display: inline; }
 }
 @container righe-attivita (max-width: 599px) {
+  .task-rows .task-col-date { width: 7.5rem; }
   .task-rows .task-col-priority { width: 0.5rem; }
   .task-rows .task-col-priority > span:last-child:not([aria-hidden]), .task-rows .task-col-priority > * > span:last-child:not([aria-hidden]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @container righe-attivita (max-width: 479px) {
+  .task-rows .task-col-date { width: 6rem; }
+  .task-rows .task-col-date > button { white-space: normal; }
   .task-rows .task-col-status { display: none; }
   .task-rows .task-under-status { display: inline; }
 }

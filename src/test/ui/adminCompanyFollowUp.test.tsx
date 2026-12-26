@@ -36,7 +36,7 @@ describe('Azioni cliente collegate',()=>{
   state.tasks=[{id:'one',title:'Richiamare cliente',status:'pending',due_date:'2026-12-11',assigned_to:'owner'}];
   wrap(<CompanyFollowUp companyId="alfa" email="" phone={null}/>);
   expect(await screen.findByText('Responsabile attività: Giulia Rossi')).toBeVisible();
-  expect(screen.getByText('Da fare')).toBeVisible();expect(screen.getByText('11 dic 2026')).toBeVisible();expect(state.writes).toEqual([]);
+  expect(screen.getByText('Da fare')).toBeVisible();expect(screen.getByText(/11 dic 2026/)).toHaveTextContent(/scaduta da \d+ giorn/);expect(state.writes).toEqual([]);
  });
  it('non trasforma errori di lettura in nessuna attività',async()=>{
   state.fail='cs_tasks';wrap(<CompanyFollowUp companyId="alfa" email="" phone={null}/>);

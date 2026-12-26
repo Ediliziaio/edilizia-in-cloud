@@ -1190,7 +1190,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                 <Badge variant="outline" className="text-[10px] h-5 shrink-0 bg-orange-50 text-orange-700 border-orange-200">{tr("Bozza")}</Badge>
               )}
               {isDirty && (
-                <Badge variant="outline" className="text-[10px] h-5 shrink-0 bg-amber-50 text-amber-700 border-amber-200">
+                <Badge variant="outline" className="text-[10px] h-5 shrink-0 bg-orange-50 text-orange-700 border-orange-200">
                   {tr("Modifiche non salvate")}
                 </Badge>
               )}
@@ -1282,7 +1282,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                   <div className="mt-2 grid gap-1 sm:grid-cols-2">
                     {designChecks.map((check) => (
                       <div key={check.label} className="flex items-center gap-2 text-xs">
-                        <span className={`h-2 w-2 rounded-full ${check.ok ? "bg-emerald-500" : "bg-amber-400"}`} />
+                        <span className={`h-2 w-2 rounded-full ${check.ok ? "bg-emerald-500" : "bg-orange-400"}`} />
                         <span className={check.ok ? "text-foreground" : "text-muted-foreground"}>{check.label}</span>
                       </div>
                     ))}
@@ -2429,7 +2429,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                     {tr("Stai eliminando")} <strong>{deleteTarget.name}</strong>{tr(". Il modello verrà disattivato e non sarà più disponibile per nuove offerte.")}
                   </span>
                   {deleteImpactOffers.length > 0 ? (
-                    <span className="block rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                    <span className="block rounded-md border border-orange-200 bg-orange-50 p-3 text-orange-900">
                       {tr(deleteImpactOffers.length === 1 ? "Questo blocco è usato da {n} offerta:" : "Questo blocco è usato da {n} offerte:", { n: deleteImpactOffers.length })}{" "}
                       {deleteImpactOffers.slice(0, 3).map((offer) => offer.name).join(", ")}
                       {deleteImpactOffers.length > 3 ? tr(" e altre {n}", { n: deleteImpactOffers.length - 3 }) : ""}{tr(". Dopo l'eliminazione verrà scollegato automaticamente.")}

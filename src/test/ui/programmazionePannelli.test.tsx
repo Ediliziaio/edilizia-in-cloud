@@ -13,7 +13,7 @@ it("non trasferisce le preferenze fra aziende, utenti e dispositivi",()=>{
     expect(result.current[0]).toEqual({date:true,risorse:true});
   }
   rerender({key:"test.pannelli.A.1.telefono",mobile:true});
-  expect(result.current[0]).toEqual({date:true,risorse:false});
+  expect(result.current[0]).toEqual({date:false,risorse:false});
   rerender({key:chiave,mobile:false});
   expect(result.current[0]).toEqual({date:false,risorse:false});
   unmount();

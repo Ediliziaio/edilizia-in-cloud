@@ -47,7 +47,7 @@ export function CellaScadenza({ task, statuses, attivo, cambia, inRiga }: Cella 
   const ritardo = giorni ? t("Giorni di ritardo · {n}", { n: giorni }) : undefined;
   return <CampoRapido field="due_date" titolo={task.title} valore={giorno} hint={ritardo} attivo={attivo} salva={value => cambia("due_date", value)}
     className={cn("min-w-10 whitespace-nowrap text-xs tabular-nums", giorni ? "font-medium text-destructive"
-      : aperta && giorno === oggi ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+      : aperta && giorno === oggi ? "font-medium text-orange-700 dark:text-orange-400" : "text-muted-foreground")}>
     {!giorno ? "—" : giorno === oggi ? t("Oggi") : dataBreve(giorno, oggi)}
     {ritardo && <span className={cn("text-[11px] font-normal leading-tight", inRiga ? "ms-1" : "block")}>
       <span aria-hidden>−{giorni} {t("gg")}</span><span className="sr-only">{ritardo}</span>

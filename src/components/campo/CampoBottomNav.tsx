@@ -3,12 +3,11 @@
  *
  * Allineata all'app azienda (MobileBottomNav) a livello di EFFETTI, su richiesta
  * utente ("la parte in basso deve essere uguale"):
- *   - pillola flottante "liquid glass" (vetro traslucido, staccata dai bordi)
+ *   - pillola staccata dai bordi, col fondo pieno: sotto non si legge niente (25/12/2026)
  *   - bolla attiva "liquida" che scivola tra le voci (framer-motion layoutId + spring)
  *   - hide-on-scroll: la pillola si comprime scrollando giù, torna piena su/near-top
  *   - feedback aptico leggero al tap (solo app nativa)
- * A differenza dell'azienda NON c'è il punch button Silvio: al subappaltatore non
- * serve. L'operaio mantiene il bottone centrale "Timbra" (i subappaltatori non timbrano).
+ * L'operaio mantiene il bottone centrale "Timbra" (i subappaltatori non timbrano).
  * Visibile solo su mobile (< md).
  */
 import { useTimbraDallApp } from "@/hooks/campo/useTimbraDallApp";
@@ -97,6 +96,7 @@ export function CampoBottomNav({ unreadCount = 0, onTimbraClick }: Props) {
 
   return (
     <nav
+      data-campo-nav
       // Overlay flottante: la pillola NON occupa una fascia di layout, il contenuto
       // scorre dietro il vetro. pointer-events-none sul contenitore + auto sulla pillola.
       className="pointer-events-none fixed inset-x-0 bottom-0 z-50 bg-transparent px-3 md:hidden"
@@ -105,8 +105,8 @@ export function CampoBottomNav({ unreadCount = 0, onTimbraClick }: Props) {
     >
       <div
         className={cn(
-          "pointer-events-auto flex h-16 origin-bottom items-stretch rounded-[28px] border border-border/40 bg-background/70 shadow-lg shadow-black/10 backdrop-blur-xl backdrop-saturate-150 transition-[opacity,transform] duration-300 ease-out",
-          navHidden && "scale-[0.8] opacity-60 translate-y-1.5",
+          "pointer-events-auto flex h-16 origin-bottom items-stretch rounded-[28px] border border-border/40 bg-background shadow-lg shadow-black/10 transition-transform duration-200 ease-out motion-reduce:transition-none",
+          navHidden && "translate-y-1 scale-[0.93] focus-within:translate-y-0 focus-within:scale-100",
         )}
       >
         {visibleItems.map((item) => {
@@ -128,7 +128,7 @@ export function CampoBottomNav({ unreadCount = 0, onTimbraClick }: Props) {
                 <div className="-mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/40 ring-4 ring-background transition-transform active:scale-95">
                   <Icon className="h-5 w-5 stroke-[2.5]" />
                 </div>
-                <span className="text-[10px] font-semibold leading-none text-primary">
+                <span className="text-[11px] font-semibold leading-none text-primary">
                   {t(item.label)}
                 </span>
               </Link>
@@ -170,7 +170,7 @@ export function CampoBottomNav({ unreadCount = 0, onTimbraClick }: Props) {
               </div>
               <span
                 className={cn(
-                  "text-[10px] leading-none transition-all duration-200",
+                  "text-[11px] leading-none max-[359px]:text-[10px] transition-all duration-200",
                   active ? "font-semibold text-blue-600" : "font-medium text-muted-foreground",
                 )}
               >

@@ -18,7 +18,8 @@ export interface ScadenzaPerStato {
   direction: "entrata" | "uscita";
   status: string;
   due_date: string | null;
-  amount: number;
+  /** `null` = una rata di commessa che chi guarda non può vedere in euro: è aperta, non saldata. */
+  amount: number | null;
   paid_amount: number;
 }
 
@@ -43,7 +44,7 @@ export function statoScadenza(s: ScadenzaPerStato, oggi = oggiIso()): { label: s
   const entrata = s.direction === "entrata";
   if (s.status === "annullata") return { label: "Annullata", tono: "spenta", giorniRitardo: 0 };
   const residuo = Math.round((Number(s.amount) - Number(s.paid_amount || 0)) * 100) / 100;
-  if (s.status === "pagata" || residuo <= 0) return { label: entrata ? "Incassata" : "Pagata", tono: "ok", giorniRitardo: 0 };
+  if (s.status === "pagata" || (s.amount !== null && residuo <= 0)) return { label: entrata ? "Incassata" : "Pagata", tono: "ok", giorniRitardo: 0 };
   const ritardo = -giorniDaOggi(s.due_date, oggi);
   if (ritardo > 0) return { label: "Scaduta", tono: "scaduta", giorniRitardo: ritardo };
   if (Number(s.paid_amount) > 0) return { label: entrata ? "Parz. incassata" : "Parz. pagata", tono: "attesa", giorniRitardo: 0 };

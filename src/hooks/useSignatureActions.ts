@@ -1,3 +1,4 @@
+import { linkWhatsAppConTesto } from "@/lib/orders/salInvioLink";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -91,13 +92,7 @@ export function useSignatureActions(quoteId: string | undefined) {
     }
     const nomeCliente = quote.client_name || "Cliente";
     const msg = `Buongiorno ${nomeCliente},\n\nLe inviamo l'offerta commerciale ${quote.quote_number} da visionare e firmare online con codice OTP al seguente link:\n\n${signUrl}\n\nRimanendo a disposizione per qualsiasi informazione.\n\nCordiali saluti`;
-    const encoded = encodeURIComponent(msg);
-    // Normalize phone: remove spaces, dashes; keep leading +
-    const rawPhone = (quote.client_phone || "").replace(/[\s\-()]/g, "");
-    const phone = rawPhone.startsWith("+") ? rawPhone.slice(1) : rawPhone;
-    const waUrl = phone
-      ? `https://api.whatsapp.com/send?phone=${phone}&text=${encoded}`
-      : `https://api.whatsapp.com/send?text=${encoded}`;
+    const waUrl = linkWhatsAppConTesto(quote.client_phone, msg) ?? `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   }
 

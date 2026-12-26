@@ -21,6 +21,7 @@ import {
   useCollegaFatturaCertificato, useFattureCommessa, type CertificatoDb, type SalDb,
 } from "@/hooks/useContabilitaLavori";
 import { bozzaFatturaCertificato, type AnagraficaFatturazione } from "@/lib/computo/fatturaCertificato";
+import { leggiSchedeFiscali, risolviSchedaFiscale } from "../../../../../supabase/functions/_shared/schedaFiscale";
 import type { ComputoCommessa } from "@/hooks/useComputoCommessa";
 import { dataIt, euro } from "./comune";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -57,11 +58,16 @@ export default function FatturaCertificato({ certificato, sal, computo, orderId,
     try {
       const { data: ordine } = await supabase.from("orders").select("customer_id, order_code").eq("id", orderId).maybeSingle();
       let anagrafica: AnagraficaFatturazione | null = null;
+      let daScegliere = false;
       if (ordine?.customer_id) {
-        const { data } = await (supabase.from("anagrafiche_native" as never).select("*")
-          .eq("company_id" as never, companyId as never).eq("cliente_id" as never, ordine.customer_id as never)
-          .limit(1) as unknown as PromiseLike<{ data: AnagraficaFatturazione[] | null }>);
-        anagrafica = data?.[0] ?? null;
+        try {
+          const esito = risolviSchedaFiscale(await leggiSchedeFiscali(supabase, companyId, ordine.customer_id));
+          daScegliere = esito.daScegliere;
+          anagrafica = esito.scheda as AnagraficaFatturazione | null;
+        } catch (e) {
+          toast.error(t("Impossibile verificare l’anagrafica."), { description: messaggioErrore(e) });
+          return;
+        }
       }
       const bozza = bozzaFatturaCertificato({ certificato, sal, computo, orderId, orderCode: ordine?.order_code, anagrafica });
       let doc: { id: string; totale_documento?: number };
@@ -82,7 +88,9 @@ export default function FatturaCertificato({ certificato, sal, computo, orderId,
       }
       if (!anagrafica) {
         toast.info(t("Completa i dati della stazione appaltante nella fattura"), {
-          description: t("La commessa non ha un cliente in anagrafica: ho scritto solo il nome dal computo."),
+          description: daScegliere
+            ? t("Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.")
+            : t("La commessa non ha un cliente in anagrafica: ho scritto solo il nome dal computo."),
         });
       }
       navigate(`/azienda/documenti/${doc.id}?ordine_link=${orderId}`);

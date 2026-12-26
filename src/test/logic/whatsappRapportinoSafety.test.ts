@@ -101,6 +101,30 @@ describe("WhatsApp report persistence is scoped and truthful", () => {
     expect(await creaRapportino(senzaAccount, input)).toMatchObject({ ok: false, error: "rapportino_locked" });
     expect(db.tabelle.campo_rapportini).toHaveLength(1);
   });
+  it("chi non ha l'account aggiunge lavori e materiale al SUO rapportino, non a quello di un collega", async () => {
+    db.tabelle.order_campo_assignments = [];
+    db.tabelle.order_employees = [{ order_id: "order", employee_id: "emp" }, { order_id: "order", employee_id: "collega" }];
+    const mio = { ...row(), id: "mio", user_id: null as string | null, source: "whatsapp", stato: "inviato", presenze: [{ employee_id: "emp", nome: "Mario", ore: 8 }] };
+    const suo = { ...mio, id: "suo", presenze: [{ employee_id: "collega", nome: "Luca", ore: 8 }] };
+    db.tabelle.campo_rapportini = [suo, mio];
+    const senzaAccount = { ...ctx, user_id: null, employee_id: "emp" } as ToolCtx;
+    const esito = await aggiungiAttivitaRapportino(senzaAccount, { order_id: "order", data_lavoro: input.data_lavoro,
+      attivita: ["Posa battiscopa"], materiali_usati: [{ descrizione: "viti", quantita: 2, unita_misura: "scatole" }] });
+    expect(esito).toMatchObject({ ok: true, data: { id: "mio" } });
+    const [collega, aggiornato] = db.tabelle.campo_rapportini;
+    expect(aggiornato.descrizione_lavori).toBe("Preparazione. Posa battiscopa");
+    expect(aggiornato.materiali_usati).toHaveLength(1);
+    expect(aggiornato.note).toContain("Aggiunto dopo l’invio");
+    expect(collega).toMatchObject({ descrizione_lavori: "Preparazione", materiali_usati: [], note: null });
+  });
+  it("senza account e senza un proprio rapportino non tocca quello del collega", async () => {
+    db.tabelle.order_campo_assignments = [];
+    db.tabelle.order_employees = [{ order_id: "order", employee_id: "emp" }];
+    db.tabelle.campo_rapportini = [{ ...row(), user_id: null, source: "whatsapp", presenze: [{ employee_id: "collega", nome: "Luca", ore: 8 }] }];
+    expect(await aggiungiAttivitaRapportino({ ...ctx, user_id: null, employee_id: "emp" } as ToolCtx,
+      { order_id: "order", data_lavoro: input.data_lavoro, attivita: ["Posa"] })).toMatchObject({ ok: false, error: "rapportino_not_found" });
+    expect(db.scritture).toHaveLength(0);
+  });
   it("does not report success on a concurrent version change", async () => {
     db.tabelle.campo_rapportini = [row()];
     const original = db.from.bind(db); let reads = 0;

@@ -90,9 +90,9 @@ function Preview({
         <h2 className="font-semibold">{t("Anteprima del modello Fotovoltaico")}</h2>
         <p className="mt-1 text-xs text-slate-500">{t("Configurazione corrente · IVA {valore}% inclusa. Rata, detrazioni e risparmi verranno ricalcolati nel passo finanziario.", { valore: (data.iva_aliquota * 100).toLocaleString(intlCampo()) })}</p>
       </header>
-      {mappe.errore && <p role="alert" className="bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
+      {mappe.errore && <p role="alert" className="bg-orange-50 px-3 py-2 text-xs">{mappe.errore}</p>}
       {error || rules.isError ? (
-        <p role="alert" className="p-3 text-amber-800">
+        <p role="alert" className="p-3 text-orange-800">
           {error ||
             t("Regole economiche non disponibili: anteprima non aggiornata.")}
         </p>

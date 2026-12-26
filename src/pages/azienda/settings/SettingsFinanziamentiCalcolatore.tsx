@@ -10,6 +10,7 @@
  */
 
 import { useState, useMemo } from "react";
+import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -76,7 +77,7 @@ export default function SettingsFinanziamentiCalcolatore() {
   if (!puoVedere) return <AccessoNegato />;
 
   return (
-    <div className="space-y-4 max-w-3xl mx-auto">
+    <div className="space-y-3">
       <div>
         <Button asChild variant="ghost" size="sm">
           <Link to="/azienda/impostazioni/finanziamenti">
@@ -86,6 +87,7 @@ export default function SettingsFinanziamentiCalcolatore() {
         </Button>
       </div>
 
+      <div className={cn("grid items-start gap-3", tabelleAttive.length > 0 && "xl:grid-cols-2")}>
       <Card>
         <CardContent className="py-5 space-y-4">
           <div className="flex items-center gap-2">
@@ -225,6 +227,7 @@ export default function SettingsFinanziamentiCalcolatore() {
           </CardContent>
         </Card>
       )}
+      </div>
     </div>
   );
 }

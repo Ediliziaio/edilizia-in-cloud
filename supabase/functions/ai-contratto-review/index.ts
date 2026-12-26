@@ -109,18 +109,40 @@ Deno.serve(async (req: Request) => {
       orderItems = items ?? [];
     }
 
-    // Fetch computo metrico voci se presente
-    const { data: computoVoci } = await supabaseAdmin
-      .from("computo_voci_estratte")
-      .select("descrizione, importo_unitario, quantita, totale")
-      .eq("company_id", company_id)
-      .limit(50);
+    // Le voci del computo di QUESTA commessa: quello contrattuale con le sue varianti o, se non c'è ancora,
+    // l'ultimo caricato. Mai quelle delle altre commesse dell'azienda.
+    let computoVoci: AnyObj[] = [];
+    if (contratto.order_id) {
+      const { data: computi, error: computiErr } = await supabaseAdmin
+        .from("computo_uploads")
+        .select("id, stato")
+        .eq("company_id", company_id)
+        .eq("order_id", contratto.order_id)
+        .neq("stato", "archiviato")
+        .order("created_at", { ascending: false });
+      if (computiErr) return errorResponse("Computo della commessa non leggibile. Riprova.", 503, cors);
+      const contrattuali = (computi ?? []).filter((c: AnyObj) => c.stato === "contrattuale");
+      const scelti = (contrattuali.length ? contrattuali : (computi ?? []).slice(0, 1)).map((c: AnyObj) => c.id);
+      for (let da = 0; scelti.length > 0; da += 1000) {
+        const { data: voci, error: vociErr } = await supabaseAdmin
+          .from("computo_voci_estratte")
+          .select("descrizione_breve, prezzo_unitario_computo, quantita, importo_computo")
+          .eq("company_id", company_id)
+          .in("computo_upload_id", scelti)
+          .order("id")
+          .range(da, da + 999);
+        // Ci si ferma prima dell'AI: un controllo senza i dati del computo si pagherebbe e sembrerebbe completo.
+        if (vociErr) return errorResponse("Voci del computo non leggibili. Riprova.", 503, cors);
+        computoVoci = computoVoci.concat(voci ?? []);
+        if ((voci ?? []).length < 1000) break;
+      }
+    }
 
     const totale_voci_ordine = orderItems.reduce(
       (s, it: AnyObj) => s + Number(it.unit_price ?? 0) * Number(it.quantity ?? 1), 0,
     );
-    const totale_voci_computo = (computoVoci ?? []).reduce(
-      (s: number, v: AnyObj) => s + Number(v.totale ?? 0), 0,
+    const totale_voci_computo = computoVoci.reduce(
+      (s: number, v: AnyObj) => s + Number(v.importo_computo ?? Number(v.prezzo_unitario_computo ?? 0) * Number(v.quantita ?? 0)), 0,
     );
 
     const payload = {
@@ -148,7 +170,7 @@ Deno.serve(async (req: Request) => {
         totale: Number(it.unit_price ?? 0) * Number(it.quantity ?? 1),
       })),
       totale_voci_ordine_eur: totale_voci_ordine,
-      computo_metrico_voci_disponibili: (computoVoci ?? []).length,
+      computo_metrico_voci_disponibili: computoVoci.length,
       totale_voci_computo_eur: totale_voci_computo,
     };
     const idempotencyKey = await buildStableAiIdempotencyKey("contratto_review", [
@@ -200,7 +222,7 @@ Deno.serve(async (req: Request) => {
         contratto_numero: contratto.numero_contratto,
         ordine_collegato: !!order,
         voci_ordine_count: orderItems.length,
-        voci_computo_count: (computoVoci ?? []).length,
+        voci_computo_count: computoVoci.length,
       },
     }, 200, cors);
   } catch (err) {

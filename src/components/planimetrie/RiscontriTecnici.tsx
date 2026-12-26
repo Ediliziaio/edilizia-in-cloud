@@ -73,7 +73,7 @@ export function RiscontriTecnici({ documento, dati, varianteId, oggi, criterioIn
         return <li key={chiave(r)} className="space-y-1 px-3 py-2 text-sm">
           <div className="flex flex-wrap justify-between gap-1">
             <p className="font-medium">{RISCONTRI_TECNICI[r.criterio]} · {piani.find(p=>p.id===r.livelloId)?.nome ?? t("Piano rimosso")}</p>
-            <span className={attuale && r.esito==="riscontrato" ? "text-muted-foreground" : "text-amber-800 dark:text-amber-200"}>
+            <span className={attuale && r.esito==="riscontrato" ? "text-muted-foreground" : "text-orange-800 dark:text-orange-200"}>
               {attuale ? r.esito==="riscontrato" ? t("Riscontro registrato") : t("Criticità registrata") : t("Da rinnovare sulla versione attuale")}
             </span>
           </div>

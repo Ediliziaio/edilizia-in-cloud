@@ -9,10 +9,11 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { TrendingUp } from "lucide-react";
 import { TESTO_ASSE, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { TrendTooltip } from "@/components/charts/TrendTooltip";
-import { DatoNonLetto, Pannello } from "@/components/dashboard/PezziCruscotti";
+import { DatoNonLetto, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
+import { sommaVisibile } from "@/lib/numberUtils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { coloreTinta, TINTA_DI } from "@/lib/cruscotto/tinte";
 
@@ -21,7 +22,8 @@ export interface MeseAndamento {
   key: string;
   mese: string;
   acquisito: number;
-  incassato: number;
+  /** `null` = chi guarda non può vedere gli importi delle rate. */
+  incassato: number | null;
 }
 
 const SERIE = [
@@ -42,8 +44,10 @@ export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }:
   const id = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
   const serie = SERIE.filter((s) => conAcquisito || s.key !== "acquisito");
-  const totale = (chiave: "acquisito" | "incassato") => mesi.reduce((somma, m) => somma + m[chiave], 0);
+  const totale = (chiave: "acquisito" | "incassato") => sommaVisibile(mesi.map((m) => m[chiave]));
   const vuoto = mesi.every((m) => m.acquisito === 0 && m.incassato === 0);
+  // Nessuna delle linee ha una cifra che chi guarda può vedere: una frase al posto di un grafico vuoto.
+  const riservato = serie.every((s) => totale(s.key) === null);
   const leggibile = !attesa && !errore && !vuoto;
 
   return (
@@ -69,6 +73,8 @@ export function AndamentoAnno({ mesi, conAcquisito, attesa, errore, onRiprova }:
         <DatoNonLetto testo={t("L'andamento degli ultimi 12 mesi non è stato letto: non vuol dire che sia a zero.")} onRiprova={onRiprova} />
       ) : vuoto ? (
         <p className="flex min-h-[160px] flex-1 items-center justify-center text-sm text-muted-foreground">{t("Ancora nessun movimento negli ultimi 12 mesi")}</p>
+      ) : riservato ? (
+        <Vuoto>{t("Importi non visibili con i tuoi permessi")}</Vuoto>
       ) : (
         <div className="relative min-h-[200px] flex-1">
           {/* Un posto suo: in una colonna che non si allunga il grafico si schiacciava a zero. */}

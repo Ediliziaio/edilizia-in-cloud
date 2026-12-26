@@ -72,7 +72,7 @@ export function SchizzoChatScheda({ file, nome, primaPagina, ritagliato, raddriz
           <p className="text-xs font-semibold text-foreground">{t("Imposta la scala della bozza")}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t("Controlla sul foglio la distanza evidenziata in blu.")}</p>
         </div>
-        {!!lettura.nonRicostruiti?.length && <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+        {!!lettura.nonRicostruiti?.length && <p role="status" className="rounded-md bg-orange-50 p-2 text-xs text-orange-900">
           {t("Contorni da completare sulla tavola")} <strong>{lettura.nonRicostruiti.slice(0, 8).join(", ")}</strong>
           {lettura.nonRicostruiti.length > 8 ? ` ${t("e altri")}` : ""}.
         </p>}

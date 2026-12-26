@@ -6,8 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AlertTriangle, CheckCircle2, Mail, Ban, RefreshCw } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Link } from "react-router-dom";
+import { CheckCircle2, Mail, Ban, RefreshCw } from "lucide-react";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { GIORNI_TOLLERANZA, nomeSollecito } from "@/lib/adminInsoluti";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { toast } from "sonner";
@@ -44,48 +50,15 @@ interface DunningAttempt {
 // ─── Constants ────────────────────────────────────────────
 
 const DUNNING_SEQUENCE: DunningStep[] = [
-  {
-    day: 0,
-    label: "Primo avviso",
-    subject: "Il tuo abbonamento è scaduto",
-    description: "Email soft: abbonamento scaduto, invito a rinnovare. Triggered immediatamente da Stripe payment_failed.",
-  },
-  {
-    day: 3,
-    label: "Urgenza",
-    subject: "Rinnova il tuo abbonamento — accesso a rischio",
-    description: "Email urgente: accesso sospeso a breve se non si rinnova entro 11 giorni.",
-  },
-  {
-    day: 7,
-    label: "Ultimo avviso",
-    subject: "Ultimo avviso: account verrà sospeso tra 7 giorni",
-    description: "Email critica: sospensione imminente in 7 giorni.",
-  },
-  {
-    day: 14,
-    label: "Sospensione automatica",
-    subject: "Account sospeso",
-    description: "Account sospeso automaticamente. Super admin notificato.",
-    isAction: true,
-  },
+  { day: 0, label: "Primo avviso", subject: "Il tuo abbonamento è scaduto", description: "Parte appena Stripe segnala che il pagamento non è riuscito." },
+  { day: 3, label: "Secondo avviso", subject: "Rinnova il tuo abbonamento — accesso a rischio", description: "Se dopo 3 giorni non ha ancora pagato." },
+  { day: 7, label: "Ultimo avviso", subject: "Ultimo avviso: account verrà sospeso tra 7 giorni", description: "Se dopo 7 giorni non ha ancora pagato." },
+  { day: GIORNI_TOLLERANZA, label: "Sospensione", subject: "", description: `Il controllo di ogni notte sospende chi non paga da ${GIORNI_TOLLERANZA} giorni, contati dall'ultimo tentativo di addebito.`, isAction: true },
 ];
 
 const TRIAL_SEQUENCE = [
-  {
-    key: "trial_expiring_3d",
-    quando: "3 giorni prima della scadenza",
-    label: "Trial in scadenza",
-    subject: "Il tuo trial scade tra 3 giorni",
-    description: "Reminder upsell per trial in scadenza.",
-  },
-  {
-    key: "trial_expired_email",
-    quando: "Alla scadenza",
-    label: "Trial scaduto",
-    subject: "Il tuo periodo di prova è terminato",
-    description: "Invito a scegliere un piano. Trigger: cron giornaliero.",
-  },
+  { key: "trial_expiring_3d", quando: "3 giorni prima", label: "Prova in scadenza", subject: "Il tuo trial scade tra 3 giorni", description: "Alle aziende in prova, per invitarle a scegliere un piano." },
+  { key: "trial_expired_email", quando: "Alla scadenza", label: "Prova finita", subject: "Il tuo periodo di prova è terminato", description: "Alle aziende la cui prova è finita senza un piano." },
 ];
 
 // ─── Hooks ────────────────────────────────────────────────
@@ -158,8 +131,8 @@ function useDunningSettings() {
 }
 
 const STATI: Record<string, { nome: string; classe?: string }> = {
-  sent: { nome: "Inviato", classe: "text-emerald-700 dark:text-emerald-400" },
-  failed: { nome: "Fallito", classe: "font-medium text-destructive" },
+  sent: { nome: "Mandato", classe: "text-emerald-700 dark:text-emerald-400" },
+  failed: { nome: "Non riuscito", classe: "font-medium text-destructive" },
   skipped: { nome: "Saltato", classe: "text-muted-foreground" },
 };
 
@@ -168,9 +141,10 @@ const STATI: Record<string, { nome: string; classe?: string }> = {
 export default function AdminDunningConfig() {
   const { permissions } = useSuperAdminPermissions();
   const qc = useQueryClient();
-  const { data: stats } = useDunningStats();
-  const { data: attempts = [], isLoading: attemptsLoading } = useDunningAttempts();
-  const { data: settings, isLoading: settingsLoading } = useDunningSettings();
+  const { data: stats, isLoading: statsLoading, isError: statsError } = useDunningStats();
+  const [conferma, setConferma] = useState(false);
+  const { data: attempts = [], isLoading: attemptsLoading, isError: attemptsError, refetch: rileggiAttempts } = useDunningAttempts();
+  const { data: settings, isLoading: settingsLoading, isError: settingsError, refetch: rileggiSettings } = useDunningSettings();
   const [settingsForm, setSettingsForm] = useState<Record<string, string>>({});
 
   const saveSettings = useMutation({
@@ -187,11 +161,11 @@ export default function AdminDunningConfig() {
         .select("key");
       if (error) throw new Error(error.message);
       if (!data || data.length === 0) {
-        throw new Error("Salvataggio bloccato (0 righe). Verifica di essere super_admin.");
+        throw new Error("Non salvato: il tuo accesso non può cambiare queste impostazioni.");
       }
     },
     onSuccess: () => {
-      toast.success("Parametri dunning salvati");
+      toast.success("Impostazioni salvate");
       setSettingsForm({});
       void qc.invalidateQueries({ queryKey: ["admin", "dunning-settings"] });
     },
@@ -219,7 +193,7 @@ export default function AdminDunningConfig() {
       return res.json() as Promise<{ emails_sent?: number; processed?: number }>;
     },
     onSuccess: (data) => {
-      toast.success(`Dunning eseguito: ${data.emails_sent ?? 0} email inviate`);
+      toast.success(`Solleciti: ${data.emails_sent ?? 0} email mandate`);
       void qc.invalidateQueries({ queryKey: ["admin", "dunning-attempts"] });
       void qc.invalidateQueries({ queryKey: ["admin", "dunning-stats"] });
     },
@@ -232,139 +206,103 @@ export default function AdminDunningConfig() {
   if (!permissions.billing_write) return <AccessDenied />;
 
   const passi = [
-    ...DUNNING_SEQUENCE.map((s) => ({
-      chiave: String(s.day), quando: `Giorno ${s.day}`, nome: s.label, oggetto: s.isAction ? null : s.subject, cosa: s.description,
-      nota: s.day === 0 ? "Parte da payment_failed" : s.isAction ? "Azione automatica" : null, azione: s.isAction,
-    })),
-    ...TRIAL_SEQUENCE.map((s) => ({ chiave: s.key, quando: s.quando, nome: s.label, oggetto: s.subject as string | null, cosa: s.description, nota: null as string | null, azione: false })),
+    ...DUNNING_SEQUENCE.map((s) => ({ chiave: String(s.day), gruppo: "Chi non paga l'abbonamento", quando: s.day === 0 ? "Subito" : `Dopo ${s.day} giorni`, nome: s.label, oggetto: s.subject || null, cosa: s.description, azione: !!s.isAction })),
+    ...TRIAL_SEQUENCE.map((s) => ({ chiave: s.key, gruppo: "Chi è in prova", quando: s.quando, nome: s.label, oggetto: s.subject as string | null, cosa: s.description, azione: false })),
   ];
+  const riprova = (rileggi: () => void) => <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={rileggi}>Riprova</Button>;
 
   return (
     <>
       <ComandiPagina azioni={
-        <Button onClick={() => triggerDunning.mutate()} disabled={triggerDunning.isPending} variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
-          <RefreshCw className={triggerDunning.isPending ? "animate-spin" : ""} />Esegui ora
+        <Button onClick={() => setConferma(true)} disabled={triggerDunning.isPending} variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <RefreshCw className={triggerDunning.isPending ? "animate-spin" : ""} />Manda ora
         </Button>
       } />
 
-      <NumeriPagina titolo="Ultimi 7 giorni" icona={Mail} numeri={[
+      <NumeriPagina titolo="Ultimi 7 giorni" icona={Mail} inAttesa={statsLoading} errore={statsError} numeri={[
         { nome: "Email inviate", valore: stats?.sent ?? "—" },
-        { nome: "Fallite", valore: stats?.failed ?? "—", tono: (stats?.failed ?? 0) > 0 ? "critico" : undefined },
-        { nome: "Definitivamente fallite", valore: stats?.permanent ?? "—", tono: (stats?.permanent ?? 0) > 0 ? "critico" : undefined },
+        { nome: "Non riuscite", valore: stats?.failed ?? "—", tono: (stats?.failed ?? 0) > 0 ? "critico" : undefined },
+        { nome: "Abbandonate", valore: stats?.permanent ?? "—", tono: (stats?.permanent ?? 0) > 0 ? "critico" : undefined, spiega: "Email che il sistema ha smesso di riprovare" },
         { nome: "Tentativi in tutto", valore: stats?.total ?? "—" },
       ]} />
 
       {permanentFails.length > 0 && (
-        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{permanentFails.length} email fallite definitivamente — verifica il provider email e risolvi manualmente.</span>
-        </p>
+        <Avviso critico>{permanentFails.length === 1 ? "Un'email non è mai partita" : `${permanentFails.length} email non sono mai partite`}: il sistema ha smesso di riprovare. Senti tu l'azienda, qui sotto trovi quale.</Avviso>
       )}
 
-      <Card><CardContent className="p-3">
-        <h2 className="mb-2 text-sm font-semibold">Parametri</h2>
-        {settingsLoading ? <Skeleton className="h-16 w-full" /> : (
-          <div className="grid items-start gap-3 sm:grid-cols-[repeat(3,minmax(0,14rem))_auto] sm:justify-start">
-                <div className="space-y-1">
-                  <Label htmlFor="grazia" className="text-xs">Giorni grazia (sospensione)</Label>
-                  <Input id="grazia" type="number" min={7} max={30} className="h-9"
-                    value={settingsForm["dunning_grace_days"] ?? settings?.graceDays ?? "14"}
-                    onChange={(e) => setSettingsForm((p) => ({ ...p, dunning_grace_days: e.target.value }))} />
-                  <p className="text-xs text-muted-foreground">Default: 14 giorni</p>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="tentativi" className="text-xs">Tentativi massimi per email</Label>
-                  <Input id="tentativi" type="number" min={1} max={5} className="h-9"
-                    value={settingsForm["dunning_max_retries"] ?? settings?.maxRetries ?? "3"}
-                    onChange={(e) => setSettingsForm((p) => ({ ...p, dunning_max_retries: e.target.value }))} />
-                  <p className="text-xs text-muted-foreground">Default: 3</p>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="ore-retry" className="text-xs">Ore tra retry</Label>
-                  <Input id="ore-retry" type="number" min={1} max={24} className="h-9"
-                    value={settingsForm["dunning_retry_delay_hours"] ?? settings?.retryDelayHours ?? "2"}
-                    onChange={(e) => setSettingsForm((p) => ({ ...p, dunning_retry_delay_hours: e.target.value }))} />
-                  <p className="text-xs text-muted-foreground">Default: 2 ore</p>
-                </div>
-            <Button variant="outline" className="h-9 sm:mt-[22px]"
-              onClick={() => {
-                if (Object.keys(settingsForm).length === 0) return;
-                saveSettings.mutate(settingsForm);
-              }}
-              disabled={saveSettings.isPending || Object.keys(settingsForm).length === 0}>
-              {saveSettings.isPending ? "Salvataggio..." : "Salva parametri"}
-            </Button>
-          </div>
-        )}
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        <h2 className="border-b px-3 py-2 text-sm font-semibold">Cosa parte da solo</h2>
+        <ElencoTabella nome="Cosa parte da solo" righe={passi} chiave={(p) => p.chiave} gruppo={(p) => ({ nome: p.gruppo })}
+          colonne={[
+            { titolo: "Passo", cella: (p) => <span className={cn("inline-flex items-center gap-2 font-medium", p.azione && "text-destructive")}>{p.azione ? <Ban aria-hidden="true" className="h-4 w-4 shrink-0" /> : <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}{p.nome}</span> },
+            { titolo: "Quando", telefono: "destra", cella: (p) => p.quando },
+            { titolo: "Cosa succede", telefono: "intera", classe: "max-w-[26rem] truncate text-muted-foreground", suggerimento: (p) => p.cosa, cella: (p) => p.cosa },
+            { titolo: "Oggetto dell'email", telefono: "intera", classe: "max-w-80 truncate", suggerimento: (p) => p.oggetto, cella: (p) => p.oggetto ?? "—" },
+          ]} />
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground">I testi di queste email sono fissi: quelli in <Link className="underline underline-offset-2" to="/admin/dunning-templates">Modelli di recupero</Link> valgono solo per le procedure automatiche.</p>
       </CardContent></Card>
 
       <Card className="overflow-hidden"><CardContent className="p-0">
-        <h2 className="border-b px-3 py-2 text-sm font-semibold" title="Avviata da Stripe (invoice.payment_failed) e dal cron giornaliero">Sequenza dei solleciti
-          <span className="font-normal text-muted-foreground max-md:hidden"> · parte da Stripe (invoice.payment_failed) e dal cron giornaliero</span>
-        </h2>
-        <Table>
-          <TableHeader>
-            <TableRow className="whitespace-nowrap">
-              <TableHead>Quando</TableHead>
-              <TableHead>Passo</TableHead>
-              <TableHead>Oggetto dell'email</TableHead>
-              <TableHead>Cosa succede</TableHead>
-              <TableHead>Note</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {passi.map((p) => (
-              <TableRow key={p.chiave} className="whitespace-nowrap">
-                <TableCell>{p.quando}</TableCell>
-                <TableCell className={cn("font-medium", p.azione && "text-destructive")}><span className="flex items-center gap-2">{p.azione ? <Ban className="h-4 w-4" /> : <Mail className="h-4 w-4 text-muted-foreground" />}{p.nome}</span></TableCell>
-                <TableCell className="max-w-80 truncate" title={p.oggetto ?? undefined}>{p.oggetto ?? "—"}</TableCell>
-                <TableCell className="max-w-96 truncate text-muted-foreground" title={p.cosa}>{p.cosa}</TableCell>
-                <TableCell className="text-muted-foreground">{p.nota ?? "—"}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent></Card>
-
-      <Card className="overflow-hidden"><CardContent className="p-0">
-        <h2 className="border-b px-3 py-2 text-sm font-semibold">Ultimi 100 tentativi <span className="font-normal text-muted-foreground">· si aggiorna ogni minuto</span></h2>
+        <h2 className="border-b px-3 py-2 text-sm font-semibold">Solleciti mandati <span className="font-normal text-muted-foreground">· gli ultimi 100</span></h2>
         {attemptsLoading ? (
-          <div className="space-y-2 p-3">{[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+          <div className="space-y-2 p-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : attemptsError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-destructive">I solleciti mandati non sono stati letti.{riprova(() => void rileggiAttempts())}</div>
         ) : attempts.length === 0 ? (
-          <StatoVuoto icona={CheckCircle2} titolo="Nessun tentativo registrato" />
+          <StatoVuoto icona={CheckCircle2} titolo="Nessun sollecito mandato finora" />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="whitespace-nowrap">
-                <TableHead>Azienda</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Stato</TableHead>
-                <TableHead>Inviato</TableHead>
-                <TableHead className="text-right">Tentativi</TableHead>
-                <TableHead>Errore</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {attempts.map((a) => {
-                const stato = a.permanently_failed ? { nome: "Fallito definitivo", classe: "font-medium text-destructive" } : STATI[a.status] ?? { nome: a.status };
-                const nome = a.companies?.name ?? a.company_id.slice(0, 8);
-                return (
-                  <TableRow key={a.id} className="whitespace-nowrap">
-                    <TableCell className="max-w-64 truncate font-medium" title={nome}>{nome}</TableCell>
-                    <TableCell className="max-w-56 truncate text-muted-foreground" title={a.companies?.email}>{a.companies?.email || "—"}</TableCell>
-                    <TableCell>{a.dunning_day}</TableCell>
-                    <TableCell className={stato.classe}>{stato.nome}</TableCell>
-                    <TableCell>{a.sent_at ? format(new Date(a.sent_at), "dd/MM HH:mm", { locale: it }) : "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{a.retry_count > 0 ? a.retry_count : "—"}</TableCell>
-                    <TableCell className={cn("max-w-64 truncate", a.error_message && "text-destructive")} title={a.error_message ?? undefined}>{a.error_message ?? "—"}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <ElencoTabella nome="Solleciti mandati" righe={attempts} chiave={(a) => a.id}
+            colonne={[
+              { titolo: "Azienda", classe: "max-w-64 truncate", suggerimento: (a) => a.companies?.name, cella: (a) => <Link className="font-medium hover:underline" to={`/admin/aziende/${a.company_id}`}>{a.companies?.name ?? "Azienda non trovata"}</Link> },
+              { titolo: "Esito", telefono: "destra", cella: (a) => { const stato = a.permanently_failed ? { nome: "Abbandonato", classe: "font-medium text-destructive" } : STATI[a.status] ?? { nome: a.status, classe: undefined }; return <span className={stato.classe}>{stato.nome}</span>; } },
+              { titolo: "Sollecito", cella: (a) => nomeSollecito(a.dunning_day) },
+              { titolo: "Quando", cella: (a) => (a.sent_at ? format(new Date(a.sent_at), "d MMM yyyy, HH:mm", { locale: it }) : "—") },
+              { titolo: "Email", classe: "max-w-56 truncate text-muted-foreground", suggerimento: (a) => a.companies?.email, cella: (a) => a.companies?.email || "—" },
+              { titolo: "Riprove", numero: true, cella: (a) => a.retry_count || "—" },
+              { titolo: "Errore", telefono: "intera", classe: "max-w-64 truncate", suggerimento: (a) => a.error_message, cella: (a) => (a.error_message ? <span className="text-destructive">{a.error_message}</span> : "—") },
+            ]} />
         )}
       </CardContent></Card>
+
+      <Card><CardContent className="space-y-3 p-3">
+        <h2 className="text-sm font-semibold">Impostazioni</h2>
+        <Avviso>Oggi questi valori si salvano ma nessun automatismo li legge: solleciti e sospensione seguono i tempi scritti sopra. Cambiarli qui non cambia nulla per i clienti.</Avviso>
+        {settingsLoading ? <Skeleton className="h-16 w-full" />
+          : settingsError ? <Avviso critico azioni={riprova(() => void rileggiSettings())}>Le impostazioni non sono state lette.</Avviso>
+          : (
+            <div className="grid items-end gap-3 sm:grid-cols-[repeat(3,minmax(0,14rem))_auto] sm:justify-start">
+              {([
+                ["dunning_grace_days", "Giorni prima della sospensione", settings?.graceDays, 7, 30],
+                ["dunning_max_retries", "Riprove per ogni email", settings?.maxRetries, 1, 5],
+                ["dunning_retry_delay_hours", "Ore tra una riprova e l'altra", settings?.retryDelayHours, 1, 24],
+              ] as const).map(([chiave, nome, valore, min, max]) => (
+                <div key={chiave} className="space-y-1">
+                  <Label htmlFor={chiave} className="text-xs">{nome}</Label>
+                  <Input id={chiave} type="number" min={min} max={max} className="h-9" value={settingsForm[chiave] ?? valore ?? ""}
+                    onChange={(e) => setSettingsForm((p) => ({ ...p, [chiave]: e.target.value }))} />
+                </div>
+              ))}
+              <Button variant="outline" className="h-9" onClick={() => saveSettings.mutate(settingsForm)} disabled={saveSettings.isPending || Object.keys(settingsForm).length === 0}>
+                {saveSettings.isPending ? "Salvo…" : "Salva"}
+              </Button>
+            </div>
+          )}
+      </CardContent></Card>
+
+      <AlertDialog open={conferma} onOpenChange={setConferma}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mandare adesso i solleciti?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Partono email vere: a chi non ha pagato e a chi ha la prova in scadenza o finita, se il loro sollecito è dovuto oggi. Di solito lo fa da solo ogni giorno, serve solo se quel giro è saltato.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction onClick={() => triggerDunning.mutate()}>Manda i solleciti</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

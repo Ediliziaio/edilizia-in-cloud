@@ -7,7 +7,7 @@ import {
   buildPeriodComparison,
 } from "@/lib/reporting/commercialTrend";
 
-const EMPTY: Parameters<typeof buildCommercialTrend>[0] = { contacts: [] as never[], quotes: [] as never[], orders: [] as never[] };
+const EMPTY: Parameters<typeof buildCommercialTrend>[0] = { contacts: [] as never[], quotes: [] as never[], vendite: [] as never[] };
 
 describe("buildCommercialTrend smoke (no throw)", () => {
   const cases: Array<[string, Date, Date]> = [

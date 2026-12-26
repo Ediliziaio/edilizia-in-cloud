@@ -6,12 +6,14 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, Box, Info, Loader2, Maximize2, Minimize2, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, Box, Info, Loader2, Maximize2, Minimize2, RotateCcw, Save, Check, CircleDot, MessageSquare, StickyNote } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TestataPlanimetrie } from "@/components/planimetrie/render/TestataPlanimetrie";
 import { chiaviPlanimetrie, creaPlanimetria, salvaNuovaVersione, type AssociazioniPlanimetria, type OrigineVersione } from "@/lib/planimetrie/archivio";
@@ -38,6 +40,16 @@ import { eVistaClienteChat, type VistaClienteChat, type RenderCasaChat } from ".
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RenderCasaDialog = lazy(() => import("./RenderCasaDialog"));
+
+const ICONE_STATO = { chat: MessageSquare, salvando: Loader2, modificata: CircleDot, salvata: Check } as const;
+/** Lo stato del salvataggio accanto a «Salva». Larghezza fissa: cambiando frase i pulsanti restano fermi. */
+function StatoSalvataggio({ stato, testo }: { stato: keyof typeof ICONE_STATO; testo: string }) {
+  const Icona = ICONE_STATO[stato];
+  return <p role="status" title={testo} className={cn("flex shrink-0 items-center justify-end gap-1.5 text-xs font-medium lg:min-w-[10rem]",
+    stato === "salvata" ? "text-emerald-700 dark:text-emerald-400" : stato === "modificata" ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground")}>
+    <Icona className={cn("size-4 shrink-0", stato === "salvando" && "motion-safe:animate-spin")} aria-hidden="true" /><span className="max-lg:sr-only">{testo}</span>
+  </p>;
+}
 
 interface Props {
   companyId: string;
@@ -369,6 +381,7 @@ export function EditorConSalvataggio({
     continua: destinazione => void salva(destinazione),
   } : undefined;
 
+  const statoPianta = anteprimaChat ? tr("Anteprima della chat") : modificata ? tr("Modifiche da salvare") : nuova ? "" : tr("Versione salvata");
   const azioni = (
     <>
       {nuova && (
@@ -385,6 +398,13 @@ export function EditorConSalvataggio({
       {!nelComputo && <Button variant="outline" size="icon" className={intero ? "h-9 w-9" : "h-9 w-9 max-md:hidden"} aria-label={intero ? tr("Esci da schermo intero") : tr("Schermo intero")} title={intero ? tr("Esci da schermo intero (Esc)") : tr("Schermo intero")} onClick={() => setIntero((v) => !v)}>
         {intero ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </Button>}
+      {!nelComputo && iniziale?.riferimenti?.note && <Popover>
+        <PopoverTrigger asChild><Button type="button" variant="outline" size="icon" className="h-9 w-9 max-md:hidden" aria-label={tr("Appunti della pianta")} title={tr("Appunti della pianta")}><StickyNote className="h-4 w-4" aria-hidden="true" /></Button></PopoverTrigger>
+        <PopoverContent align="end" className="w-96 max-w-[calc(100vw-1rem)] text-sm">
+          <p className="font-medium">{tr("Appunti della pianta")}</p>
+          <p className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{iniziale.riferimenti.note}</p>
+        </PopoverContent>
+      </Popover>}
       {!nelComputo && <EffettoPrezzo effetti={effetti} collegati={collegate.data?.length ?? 0} />}
       {!nelComputo && companyId && perPrezzo && allApertura && <TotaleLavori documento={allApertura} proposta={perPrezzo} ambito={dove.ambito} companyId={companyId}
         onLavori={puoModificareDisegno && !anteprimaChat ? () => controlliEditor.current?.apriLavori() : undefined} costi={anteprimaChat ? undefined : passaggioCosti} />}
@@ -395,6 +415,7 @@ export function EditorConSalvataggio({
         <Box className="h-4 w-4" aria-hidden="true" /> <span className="max-md:hidden">{tr("Anteprima 3D")}</span>
       </Button>
       {nelComputo?.annulla && modificata && <Button type="button" variant="ghost" size="sm" className="max-md:min-h-10" disabled={salvando || anteprimaChat} onClick={nelComputo.annulla}>{tr("Annulla modifiche")}</Button>}
+      {!nelComputo && statoPianta && <StatoSalvataggio stato={anteprimaChat ? "chat" : salvando ? "salvando" : modificata ? "modificata" : "salvata"} testo={salvando ? tr("Salvataggio in corso…") : statoPianta} />}
       {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={salvando || !!conflitto || !!bloccoSalvataggio || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
         title={anteprimaChat ? tr("Applica o scarta la proposta prima di salvare") : bloccoSalvataggio ? tr(bloccoSalvataggio) : undefined}>
         {salvando ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Save className="h-4 w-4" />}
@@ -402,20 +423,19 @@ export function EditorConSalvataggio({
       </Button>}
     </>
   );
-  const statoPianta = anteprimaChat ? tr("Anteprima della chat") : modificata ? tr("Modifiche da salvare") : nuova ? "" : tr("Versione salvata");
   return (
     // Sul telefono l'«after» non occupa posto: quando verifiche o chat allungano l'editor oltre la pagina, lascia scorrere la sua fine sopra il menu in fondo.
     <div className={nelComputo ? "quote-wizard-ai-project-editor flex min-w-0 flex-col gap-2" : intero ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 max-lg:overflow-y-auto" : "flex flex-col gap-3 pb-2 md:h-[calc(100dvh-7rem)] md:min-h-[600px] md:[--zoom-destra:4.5rem] max-md:h-[calc(100dvh-11.5rem)] max-md:min-h-[420px] max-md:gap-2 max-md:after:-mt-2 max-md:after:mb-[calc(-7rem-env(safe-area-inset-bottom))] max-md:after:h-[calc(7rem+env(safe-area-inset-bottom))] max-md:after:shrink-0"}>
       {nelComputo ? <div className="flex flex-wrap items-center justify-between gap-2">
         {statoPianta && (!nelComputo.inSilvio || anteprimaChat || modificata) && <p role="status" className="text-xs text-muted-foreground">{statoPianta}</p>}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">{azioni}</div>
-      </div> : <div className="shrink-0 rounded-xl border bg-background px-2.5 py-2.5 shadow-sm sm:px-3">
+      </div> : <div className="shrink-0 rounded-xl border bg-background px-2 py-1.5 shadow-sm">
         <TestataPlanimetrie compatta titoloSoloComputer={nuova} indietro={ritorno}
           titolo={creataQui ? titolo.trim() : titoloPagina}
-          sottotitolo={[creataQui ? "" : sottotitoloPagina, statoPianta].filter(Boolean).join(" · ")} azioni={azioni} />
+          sottotitolo={creataQui ? undefined : sottotitoloPagina || undefined} azioni={azioni} />
       </div>}
 
-      {altraScheda && !conflitto && <p role="status" className="rounded-md border bg-amber-50 px-3 py-2 text-sm">{tr("Questo progetto è aperto in un’altra scheda. Il salvataggio automatico è sospeso.")}</p>}
+      {altraScheda && !conflitto && <p role="status" className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">{tr("Questo progetto è aperto in un’altra scheda. Il salvataggio automatico è sospeso.")}</p>}
       {conflitto && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -427,7 +447,7 @@ export function EditorConSalvataggio({
       )}
 
       {avvisi.length > 0 && (
-        <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="flex gap-2 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <ul className="space-y-0.5">
             {avvisi.map((a) => (
@@ -436,11 +456,6 @@ export function EditorConSalvataggio({
           </ul>
         </div>
       )}
-
-      {!nelComputo && iniziale?.riferimenti?.note && <details className="shrink-0 rounded-lg border bg-card px-3 py-2 text-sm">
-        <summary className="cursor-pointer font-medium">{tr("Appunti della pianta")}</summary>
-        <p className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{iniziale.riferimenti.note}</p>
-      </details>}
 
       {/* Rileggere o confermare la scala riapre l'editor da capo: mentre si salva non si può, o la pianta nascerebbe due volte. */}
       {!creataQui && sopra && <fieldset disabled={salvando} className="contents">{sopra}</fieldset>}

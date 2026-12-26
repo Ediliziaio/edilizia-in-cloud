@@ -536,6 +536,8 @@ export function validateSurveyPhoto(file: File): string | null {
 
 export interface UploadMediaOpts {
   type: SurveyMediaType;
+  /** Id deciso da chi carica (foto in attesa sul telefono): la stessa foto mandata due volte resta una. */
+  id?: string;
   areaId?: string | null;
   elementId?: string | null;
   checklistKey?: string | null;
@@ -582,6 +584,12 @@ export async function uploadMedia(surveyId: string, file: File, opts: UploadMedi
     }
   }
 
+  if (opts.id) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: gia } = await (supabase as any).from("survey_media").select("*").eq("id", opts.id).eq("survey_id", surveyId).maybeSingle();
+    if (gia) return gia as SurveyMediaRow;
+  }
+
   const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "bin";
   const subfolder =
     opts.type === "audio" ? "audio" :
@@ -589,14 +597,15 @@ export async function uploadMedia(surveyId: string, file: File, opts: UploadMedi
     opts.type === "signature" ? "signatures" :
     opts.type === "document" ? "documents" :
     "photos";
-  const filename = `${crypto.randomUUID()}.${ext}`;
+  const filename = `${opts.id ?? crypto.randomUUID()}.${ext}`;
   const storagePath = `${companyId}/${surveyId}/${subfolder}/${filename}`;
 
   await stageCommercialUpload({companyId,bucket:"surveys",path:storagePath,sourceType:"survey",sourceId:surveyId});
   const { error: uploadErr } = await supabase.storage
     .from("surveys")
     .upload(storagePath, file, { contentType: file.type, upsert: false });
-  if (uploadErr) {
+  // Già arrivata al tentativo prima, di cui si era persa la risposta: si prosegue.
+  if (uploadErr && !(opts.id && /already exists|duplicate/i.test(uploadErr.message))) {
     console.error("[surveys] uploadMedia storage failed", uploadErr);
     throw new Error("Upload file fallito");
   }
@@ -612,6 +621,7 @@ export async function uploadMedia(surveyId: string, file: File, opts: UploadMedi
   const { data, error } = await (supabase as any)
     .from("survey_media")
     .insert({
+      ...(opts.id && { id: opts.id }),
       survey_id: surveyId,
       area_id: opts.areaId ?? null,
       element_id: opts.elementId ?? null,
@@ -628,6 +638,8 @@ export async function uploadMedia(surveyId: string, file: File, opts: UploadMedi
     })
     .select("*")
     .single();
+  // Senza codice la risposta si è persa per strada: la riga può esserci già, il file non si tocca. Il prossimo tentativo la trova.
+  if (error && opts.id && (!error.code || error.code === "23505")) throw new Error("Registrazione file fallita");
   if (error) {
     console.error("[surveys] uploadMedia insert failed", error);
     // Rollback: rimuovi il file appena caricato per evitare orfani permanenti

@@ -211,7 +211,7 @@ export function DpiEsterni({
                       {!a.attivo ? ` ${t("· cessato nell’organico")}` : ""}
                     </summary>
                     {!a.consegne.length ? (
-                      <p className="mt-2 text-sm text-amber-800">
+                      <p className="mt-2 text-sm text-orange-800 dark:text-orange-300">
                         {t("Nessuna dotazione registrata per questo operaio.")}
                       </p>
                     ) : (
@@ -330,12 +330,12 @@ function RiferimentoVerbale({
   return (
     <div className="space-y-1">
       {d.verbale_cambiato && (
-        <p className="text-amber-800">
+        <p className="text-orange-800 dark:text-orange-300">
           {t("Verbale modificato: collegamento da riesaminare.")}
         </p>
       )}
       {d.verbale_pertinente !== true ? (
-        <p className="text-amber-800">
+        <p className="text-orange-800 dark:text-orange-300">
           {t("Verbale non disponibile o non pertinente a questo contesto.")}
         </p>
       ) : (

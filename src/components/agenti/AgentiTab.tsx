@@ -17,7 +17,8 @@ import {
   useUpdateUnifiedAgentStatus,
   useDuplicateUnifiedAgent,
 } from "@/hooks/useUnifiedAgents";
-import type { TipoAgente } from "@/types/unifiedAgent.types";
+import type { TipoAgente, UnifiedAgent } from "@/types/unifiedAgent.types";
+import { PrimaDiAttivare } from "./PrimaDiAttivare";
 import { useNavigate } from "react-router-dom";
 import { useAiAgentsBasePath } from "@/hooks/useAiAgentsBasePath";
 import { centralinoHistoryHref } from "@/lib/centralinoNavigation";
@@ -53,6 +54,7 @@ export function AgentiTab() {
   const [showCreate, setShowCreate] = useState(false);
   const [tipoPreselezionato, setTipoPreselezionato] = useState<TipoAgente | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [daAttivare, setDaAttivare] = useState<UnifiedAgent | null>(null);
 
   const navigate = useNavigate();
   // Telefono: gli agenti si guardano, si creano e si modificano da computer o tablet.
@@ -85,20 +87,9 @@ export function AgentiTab() {
       : `${basePath}/${agente.id}?tab=conversazioni`);
   };
 
-  const controlli = agenti.filter(a=>a.stato!=="archiviato").flatMap(a=>{
-    const motivo=a.stato==="bozza"?"Completa la bozza":a.stato==="pausa"?"In pausa · verifica prima di riattivare":
-      !a.system_prompt?.trim()?"Verifica le istruzioni":null;
-    return motivo ? [{a,motivo}] : [];
-  });
   return (
     // Da 768 niente px-6/py-6: il margine lo dà il layout (prima si sommava).
     <div className="max-md:py-3">
-      {controlli.length>0 && !isError && <details className="mb-3 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
-        <summary className="cursor-pointer font-medium">{t("Da verificare")} · {controlli.length} {t("tra gli agenti visualizzati")}</summary>
-        {controlli.map(({a,motivo})=><button key={a.id} onClick={()=>handleNavigate(a)} className="mt-2 flex w-full flex-wrap justify-between gap-2 border-t border-orange-200 pt-2 text-left">
-          <span>{a.nome}</span><span className="font-medium">{t(motivo)} →</span>
-        </button>)}
-      </details>}
       <div className="mb-4 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
         <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full md:max-lg:w-0 md:max-lg:min-w-40 md:max-lg:flex-1")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -159,7 +150,7 @@ export function AgentiTab() {
           <p className="text-2xl font-bold tracking-tight text-[color:var(--blu)] max-md:text-[13px]">
             {filtroTipo !== "tutti"
               ? t("Nessun agente {tipo}", { tipo: t(TIPO_CHIPS.find((c) => c.value === filtroTipo)?.label ?? "").toLowerCase() })
-              : isMobile ? t("Nessun agente creato") : "Che agente ti serve?"}
+              : isMobile ? t("Nessun agente creato") : t("Che agente ti serve?")}
           </p>
           {isMobile
             ? <p className="mt-0.5 text-[11px] text-muted-foreground">{t("si crea da computer o tablet")}</p>
@@ -187,7 +178,7 @@ export function AgentiTab() {
               onClick={() => handleNavigate(agente)}
               onArchive={(id) => updateStatus.mutate({ id, stato: "archiviato" })}
               onDelete={(id) => setDeleteId(id)}
-              onToggleStatus={(id, stato) => updateStatus.mutate({ id, stato })}
+              onToggleStatus={(id, stato) => stato === "attivo" ? setDaAttivare(agente) : updateStatus.mutate({ id, stato })}
               onDuplicate={(id) => duplicateAgent.mutate(id)}
               onNavigateConversations={() => handleNavigateConversations(agente)}
               isToggling={updateStatus.isPending}
@@ -204,6 +195,15 @@ export function AgentiTab() {
           setShowCreate(false);
           navigate(`${basePath}/${id}`);
         }}
+      />
+
+      <PrimaDiAttivare
+        agente={daAttivare}
+        inCorso={updateStatus.isPending}
+        onChiudi={() => setDaAttivare(null)}
+        onApri={() => daAttivare && navigate(`${basePath}/${daAttivare.id}?tab=configurazione`)}
+        onProva={daAttivare?.tools_config?.voice_provider === "fish_audio" ? () => navigate(`${basePath}/${daAttivare.id}?tab=simulazioni`) : undefined}
+        onAttiva={() => daAttivare && updateStatus.mutate({ id: daAttivare.id, stato: "attivo" }, { onSuccess: () => setDaAttivare(null) })}
       />
 
       <AlertDialog open={!!deleteId} onOpenChange={(v) => !v && setDeleteId(null)}>

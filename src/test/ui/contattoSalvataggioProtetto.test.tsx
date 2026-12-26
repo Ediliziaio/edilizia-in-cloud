@@ -51,3 +51,14 @@ it("il campo obbligatorio prevale sulla visibilità rapida e conserva zero", asy
   fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));
   await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.objectContaining({valoriExtra:{zona:"0"}})));
 });
+it("dal telefono un contatto nuovo chiede solo nome e recapito, il resto a un tocco", async () => {
+  const prima = window.innerWidth;
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+  try {
+    setup();
+    await waitFor(() => expect(screen.queryByLabelText("Città")).toBeNull());
+    expect(screen.getByLabelText(/Telefono/)).toHaveAttribute("type", "tel");
+    fireEvent.click(screen.getByRole("button", { name: "Altri dati" }));
+    expect(screen.getByLabelText("Città")).toBeInTheDocument();
+  } finally { Object.defineProperty(window, "innerWidth", { configurable: true, value: prima }); }
+});

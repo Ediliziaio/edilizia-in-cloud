@@ -40,7 +40,7 @@ function SecurityKpi({ icon: Icon, label, value, nota, variant = "default" }: {
   const styles = {
     default: { card: "border", icon: "text-muted-foreground", iconBg: "bg-muted" },
     success: { card: "border-emerald-500/20 bg-emerald-500/5", icon: "text-emerald-600", iconBg: "bg-emerald-500/10" },
-    warning: { card: "border-amber-500/20 bg-amber-500/5", icon: "text-amber-600", iconBg: "bg-amber-500/10" },
+    warning: { card: "border-orange-500/20 bg-orange-500/5", icon: "text-orange-600", iconBg: "bg-orange-500/10" },
     danger: { card: "border-destructive/20 bg-destructive/5", icon: "text-destructive", iconBg: "bg-destructive/10" },
   };
   const s = styles[variant];

@@ -153,7 +153,7 @@ export function useCreateDdtFromUscita() {
       const row = Array.isArray(data) ? data[0] : data;
       if (!row || typeof row.documento_id !== "string" || typeof row.numero_ddt !== "string"
         || !row.documento_id.trim() || !row.numero_ddt.trim()) {
-        throw new Error("Esito DDT non verificato. Controlla l’uscita prima di riprovare: la stessa uscita riapre il documento già creato.");
+        throw new Error("Esito bolla non verificato. Controlla l’uscita prima di riprovare: la stessa uscita riapre il documento già creato.");
       }
       return row as { documento_id: string; numero_ddt: string };
     },

@@ -30,8 +30,10 @@ describe("Invio email variante, simulazioni operative",()=>{
   });
   it("blocco permessi prima di invii e scritture",async()=>{const h=harness({permission:false});expect((await h.run()).status).toBe(403);expect(h.send).not.toHaveBeenCalled();expect(h.update).not.toHaveBeenCalled();});
   it("riusa il token senza cambiare stato e mostra credito negativo, contenuto escapato",async()=>{
-    const h=harness();const response=await h.run();expect(response.status).toBe(200);expect(await response.json()).toMatchObject({success:true,token:"existing-token"});
-    expect(h.update).not.toHaveBeenCalled();const email=h.send.mock.calls[0][0];expect(email.html).toContain("-100,00");expect(email.html).toContain("&lt;img");expect(email.html).not.toContain('<img src="x">');expect(email.html).toContain("Prima riga<br>Seconda riga");
+    const h=harness();const response=await h.run();expect(response.status).toBe(200);
+    // Il link apre il documento col prezzo: sta nell'email al cliente, non nella risposta a chi invia.
+    expect(await response.json()).toEqual({success:true,email_inviata_a:"test@example.invalid"});
+    expect(h.update).not.toHaveBeenCalled();const email=h.send.mock.calls[0][0];expect(email.html).toContain("/firma-odv/existing-token");expect(email.html).toContain("-100,00");expect(email.html).toContain("&lt;img");expect(email.html).not.toContain('<img src="x">');expect(email.html).toContain("Prima riga<br>Seconda riga");
   });
   it("provider in errore non produce successo",async()=>{const h=harness({providerOk:false});const r=await h.run();expect(r.status).toBe(502);expect(await r.json()).not.toHaveProperty("success",true);});
   it("nuovo token solo su variante ancora pendente e solo se il CAS ha confermato",async()=>{

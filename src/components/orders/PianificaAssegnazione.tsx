@@ -284,7 +284,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   const quanti = personeScelte.length + squadreScelte.length;
   const nomiVisibili = persone.filter((p) => visibile(p.label));
   const squadreVisibili = squadre.filter((s) => visibile(s.nome));
-  const elenco = "max-h-52 overflow-y-auto overscroll-contain rounded-lg border p-1";
+  const elenco = "piano-elenco max-h-52 overflow-y-auto overscroll-contain rounded-lg border p-1";
   const avviso = "text-xs font-medium text-orange-800 dark:text-orange-300";
   return (
     <section aria-label={t("Pianifica assegnazione")} className="space-y-3">
@@ -302,7 +302,9 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
       </div>}
       {senzaSottofase && <p role="status" className={avviso}>{t("Per assegnare questa voce agli operai, crea la sottofase dal suo riepilogo oppure seleziona la fase.")}</p>}
       {!previsionale && haVoci && !puoVoci && <p role="status" className={avviso}>{t("Le assegnazioni sulle sottofasi non sono disponibili per questa commessa.")}</p>}
-      <div className="rounded-xl border">
+      {/* Con lo spazio che c'è: a sinistra chi lavora, a destra periodo, ore e costo, senza dover scorrere. */}
+      <div className="piano-contenitore">
+      <div className="piano-assegnazione rounded-xl border">
       <fieldset disabled={inCorso || inRipresa} className="min-w-0">
         <Passo numero={1} titolo={t("Chi ci lavora")} fatto={quanti > 0} manca={!quanti && !variazioni.length}
           nota={quanti === 0 ? t("Spunta persone o squadre") : quanti === 1 ? t("1 scelto") : t("{n} scelti", { n: quanti })}>
@@ -336,9 +338,9 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
         <Passo numero={2} titolo={t("Periodo previsto")} fatto={!!periodo && valido && !mancanoDate} manca={mancanoDate || (!!periodo && !valido)}
           nota={mancanoDate ? t("Manca una data") : periodo ? giorni ? t(giorni === 1 ? "1 giorno di lavoro" : "{n} giorni di lavoro", { n: giorni }) : undefined : t("Facoltativo")}>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-1">{t("Dal")}<Input aria-label={t("Dal")} className="w-full min-w-0 text-foreground sm:w-40" type="date" value={dal} onChange={(e) => setDal(e.target.value)} /></label>
-            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-1">{t("Al")}<Input aria-label={t("Al")} className="w-full min-w-0 text-foreground sm:w-40" type="date" min={dal || undefined} value={al} onChange={(e) => setAl(e.target.value)} /></label>
-            <label className="space-y-1 text-xs text-muted-foreground">{t("Ore al giorno per persona")}<Input className="text-foreground sm:w-28" inputMode="decimal" value={oreGiorno} onChange={(e) => { setOreGiorno(e.target.value); setQuoteScritte({}); }} /></label>
+            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-[1_1_40%]">{t("Dal")}<Input aria-label={t("Dal")} className="w-full min-w-0 text-foreground sm:w-40" type="date" value={dal} onChange={(e) => setDal(e.target.value)} /></label>
+            <label className="min-w-0 space-y-1 text-xs text-muted-foreground max-sm:flex-[1_1_40%]">{t("Al")}<Input aria-label={t("Al")} className="w-full min-w-0 text-foreground sm:w-40" type="date" min={dal || undefined} value={al} onChange={(e) => setAl(e.target.value)} /></label>
+            <label className="space-y-1 text-xs text-muted-foreground max-sm:basis-full">{t("Ore al giorno per persona")}<Input className="text-foreground sm:w-28" inputMode="decimal" value={oreGiorno} onChange={(e) => { setOreGiorno(e.target.value); setQuoteScritte({}); }} /></label>
             <p className="min-w-0 basis-56 text-xs text-muted-foreground sm:flex-1 sm:pb-2">{calendario.sabato ? t("Calendario di cantiere · sabato incluso · festività escluse") : t("Calendario di cantiere · lunedì–venerdì · festività escluse")}</p>
           </div>
           {mostraDateFase && <label className="flex w-fit cursor-pointer items-center gap-2 text-[13px]">
@@ -438,6 +440,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
             nomi={nomi} giorni={giorniDiLavoro} dal={dal} al={al} ore={ore ?? 0} />
         )}
       </Passo>
+      </div>
       </div>
       {esito && <p role="alert" className="rounded-xl border border-orange-200 px-3 py-2 text-[13px] font-medium text-orange-800 dark:border-orange-500/40 dark:text-orange-300">{esito}</p>}
       <AzioniLavorazioni><div className="flex flex-wrap items-center justify-end gap-2">

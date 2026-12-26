@@ -18,6 +18,7 @@
  */
 import React from "react";
 import type { JSX } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -221,31 +222,50 @@ function renderBlocks(text: string, mobileCards = false): React.ReactNode[] {
     if (line.includes("|") && i + 1 < lines.length && /^[\s|:-]+$/.test(lines[i + 1].trim()) && lines[i + 1].includes("|")) {
       flushPara(para); para = [];
       const headerCells = parseTableRow(line);
-      const cards = mobileCards && headerCells.length <= 3;
+      // Su un telefono una tabella fino a sei colonne diventa un elenco di schede: con lo
+      // scorrimento laterale l'importo, che è l'ultima colonna, restava fuori dallo schermo.
+      const cards = mobileCards && headerCells.length <= 6;
+      const allineamenti = parseTableRow(lines[i + 1]);
       const bodyRows: string[][] = [];
       i += 2; // skip header + separator
       while (i < lines.length && lines[i].includes("|") && lines[i].trim().length > 0) {
         bodyRows.push(parseTableRow(lines[i]));
         i++;
       }
+      const colonne = headerCells.map((_, ci) => ({
+        destra: /^-+:$/.test(allineamenti[ci] ?? "") || colonnaDiNumeri(bodyRows, ci),
+        intera: colonnaCorta(bodyRows, ci),
+      }));
+      // Sul telefono l'ultima colonna di numeri (di solito l'importo) sta accanto al nome.
+      const inEvidenza = colonne.reduce((ultima, c, ci) => (ci > 0 && c.destra ? ci : ultima), -1);
       out.push(
-        <div key={`tbl-${key++}`} className="my-2 overflow-x-auto">
-          <table role="table" className={cn("text-xs border-collapse", cards && "w-full sm:[overflow-wrap:normal] max-sm:block max-sm:text-sm")}>
+        <div key={`tbl-${key++}`} className={cn("my-2 overflow-x-auto rounded-lg border border-slate-200", cards && "max-sm:overflow-visible max-sm:rounded-none max-sm:border-0")}>
+          <table role="table" className={cn("tabella-libera w-full border-collapse text-[13px] leading-5 [overflow-wrap:normal]", cards && "max-sm:block max-sm:text-sm")}>
             <thead role="rowgroup" className={cards ? "max-sm:sr-only" : undefined}>
               <tr role="row">
                 {headerCells.map((c, idx) => (
-                  <th role="columnheader" scope="col" key={idx} className="px-2 py-1 border border-slate-300 bg-slate-100 font-semibold text-left">
+                  <th role="columnheader" scope="col" key={idx} className={cn("whitespace-nowrap border-b border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-xs font-medium text-slate-500", colonne[idx].destra && "text-right")}>
                     {renderInline(c)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody role="rowgroup" className={cards ? "max-sm:grid max-sm:gap-2" : undefined}>
+            <tbody role="rowgroup" className={cards ? "max-sm:grid max-sm:divide-y max-sm:divide-slate-200 dark:max-sm:divide-slate-700 max-sm:rounded-lg max-sm:border max-sm:border-slate-200 dark:max-sm:border-slate-700" : undefined}>
               {bodyRows.map((row, ri) => (
-                <tr role="row" key={ri} className={cards ? "max-sm:block max-sm:rounded-lg max-sm:border max-sm:border-slate-200 max-sm:bg-slate-50 max-sm:p-3" : undefined}>
+                <tr role="row" key={ri} className={cn("border-t border-slate-100 dark:border-slate-700 first:border-t-0", cards && "max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:px-3 max-sm:py-2")}>
+                  {cards && inEvidenza > 0 && headerCells.length > 2 && <td aria-hidden="true" className="hidden max-sm:order-2 max-sm:block max-sm:h-0 max-sm:basis-full max-sm:p-0" />}
                   {row.map((c, ci) => (
-                    <td role="cell" key={ci} className={cn("px-2 py-1 border border-slate-200", cards && "max-sm:block max-sm:border-0 max-sm:px-0 max-sm:py-1", cards && ci === 0 && "max-sm:font-semibold max-sm:text-slate-900")}>
-                      {cards && ci > 0 && headerCells[ci] && <span aria-hidden="true" className="hidden max-sm:block max-sm:text-[11px] max-sm:font-medium max-sm:text-slate-500">{renderInline(headerCells[ci])}</span>}
+                    <td role="cell" key={ci} className={cn(
+                      "px-2.5 py-1.5 align-top",
+                      colonne[ci]?.destra && "text-right tabular-nums",
+                      colonne[ci]?.intera && "whitespace-nowrap",
+                      cards && "max-sm:block max-sm:p-0",
+                      cards && ci === 0 && "max-sm:order-first max-sm:min-w-0 max-sm:flex-1 max-sm:basis-1/2 max-sm:font-semibold max-sm:text-slate-900 dark:max-sm:text-slate-100 max-sm:[overflow-wrap:anywhere]",
+                      // L'importo resta sulla riga del nome; order lo porta prima delle altre celle.
+                      cards && ci === inEvidenza && "max-sm:order-1 max-sm:shrink-0 max-sm:font-semibold max-sm:text-slate-900 dark:max-sm:text-slate-100",
+                      cards && ci > 0 && ci !== inEvidenza && "max-sm:order-3 max-sm:text-left max-sm:text-[13px] max-sm:text-slate-600 dark:max-sm:text-slate-300",
+                    )}>
+                      {cards && ci > 0 && ci !== inEvidenza && headerCells[ci] && <span aria-hidden="true" className="text-slate-500 sm:hidden">{renderInline(headerCells[ci])}: </span>}
                       {renderInline(c)}
                     </td>
                   ))}
@@ -332,9 +352,7 @@ function renderInline(text: string): React.ReactNode[] {
       const lm = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
       if (lm) {
         out.push(
-          <a key={`a-${key++}`} href={lm[2]} target="_blank" rel="noopener noreferrer" className="underline text-orange-600 hover:text-orange-700">
-            {lm[1]}
-          </a>,
+          <LinkRisposta key={`a-${key++}`} href={lm[2]}>{lm[1]}</LinkRisposta>,
         );
       } else {
         out.push(tok);
@@ -353,6 +371,43 @@ function renderInline(text: string): React.ReactNode[] {
 function parseTableRow(line: string): string[] {
   const trimmed = line.trim().replace(/^\||\|$/g, "");
   return trimmed.split("|").map((c) => c.trim());
+}
+
+/** Importi, percentuali e quantità: si leggono in colonna solo se allineati a destra. */
+function colonnaDiNumeri(righe: string[][], ci: number): boolean {
+  const valori = righe.map((r) => senzaSegni(r[ci])).filter((v) => v && v !== "—" && v !== "-");
+  return valori.length > 0 && valori.every((v) => /^[€$]?\s*[+\-−]?\s*\d[\d.,\s]*\s*(?:€|%|h|gg|giorni|mq|pz|kg|m|ml)?$/i.test(v));
+}
+
+/** Date, importi e codici non vanno a capo a metà («12/11/2 026»). */
+function colonnaCorta(righe: string[][], ci: number): boolean {
+  return righe.every((r) => {
+    const v = senzaSegni(r[ci]);
+    return v.length <= 16 && /\d/.test(v) || v.length <= 2;
+  });
+}
+
+function senzaSegni(cella: string | undefined): string {
+  return (cella ?? "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim();
+}
+
+/** Le schede dell'app si aprono qui; una scheda nuova del browser serve solo per i siti esterni. */
+function LinkRisposta({ href, children }: { href: string; children: React.ReactNode }) {
+  const conRouter = useInRouterContext();
+  const classe = "font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-700 dark:text-blue-300";
+  const interno = percorsoInterno(href);
+  if (interno && conRouter) return <Link to={interno} className={classe}>{children}</Link>;
+  if (interno) return <a href={interno} className={classe}>{children}</a>;
+  return <a href={href} target="_blank" rel="noopener noreferrer" className={classe}>{children}</a>;
+}
+
+function percorsoInterno(href: string): string | null {
+  if (/^\/(?!\/)/.test(href)) return href;
+  if (typeof window === "undefined") return null;
+  try {
+    const url = new URL(href);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch { return null; }
 }
 
 // ─────────────────────────────────────────────────────────────────────────

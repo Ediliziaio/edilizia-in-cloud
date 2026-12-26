@@ -35,16 +35,17 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
 
   return (
     <nav aria-label={t("Commessa generale")} className="pb-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-2 py-1.5 max-sm:gap-0 max-sm:px-1 max-sm:py-0">
         <Link
           to={`/azienda/ordini/${g.id}`}
-          className="inline-flex min-w-0 max-w-[22rem] items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted" title={[g.codice, g.nome].filter(Boolean).join(" · ")}
+          className="inline-flex min-w-0 max-w-[22rem] items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted max-sm:min-h-12 max-sm:max-w-none max-sm:flex-1 max-sm:gap-2.5" title={[g.codice, g.nome].filter(Boolean).join(" · ")}
         >
-          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <Layers className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {/* Da telefono la freccia non c'è: sotto, accanto al titolo, ce n'è già una che fa un'altra cosa. */}
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0 max-sm:hidden" aria-hidden="true" />
+          <Layers className="h-3.5 w-3.5 shrink-0 text-muted-foreground max-sm:h-5 max-sm:w-5" aria-hidden="true" />
           <span className="truncate">
-            <span className="text-muted-foreground">{def ? t("{tipo}: ", { tipo: t(def.nome) }) : t("Parte di ")}</span>
-            <span className="font-medium">{[g.codice, g.nome].filter(Boolean).join(" · ")}</span>
+            <span className="text-muted-foreground max-sm:block max-sm:truncate">{def ? t("{tipo}: ", { tipo: t(def.nome) }) : t("Parte di ")}</span>
+            <span className="font-medium max-sm:block max-sm:truncate max-sm:text-sm">{[g.codice, g.nome].filter(Boolean).join(" · ")}</span>
           </span>
         </Link>
         {sulValore !== null && (
@@ -52,12 +53,12 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
             {t("{importo} · {perc}% di {valore}", { importo: formattaEuro(figlia!.importo!), perc: Math.round(sulValore), valore: formattaEuro(valore!) })}
           </span>
         )}
-        {g.modello === "appalto" && r?.permessi.importi && <Link to={`/azienda/ordini/${g.id}?scheda=contratto`} className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted"><FileText className="h-3.5 w-3.5" aria-hidden="true" />{t("Contratto della commessa principale")}</Link>}
+        {g.modello === "appalto" && r?.permessi.importi && <Link to={`/azienda/ordini/${g.id}?scheda=contratto`} className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted max-sm:order-last max-sm:min-h-11 max-sm:w-full"><FileText className="h-3.5 w-3.5" aria-hidden="true" />{t("Contratto della commessa principale")}</Link>}
 
         {mostraQuota && (
           // La parte dei costi registrati sulla generale (terreno, oneri, costi di cantiere) che tocca a questa commessa.
           // Sulla stessa riga del percorso (19/12/2026): prima era un riquadro a parte.
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-l pl-3 text-xs [&>span]:whitespace-nowrap">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-l pl-3 text-xs [&>span]:whitespace-nowrap max-sm:order-last max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:px-1.5 max-sm:py-2">
             <span title={t("({perc}% di {totale}, {criterio})", { perc: Math.round(quota!.parte * 1000) / 10, totale: formattaEuro(quote!.totale), criterio: nomeCriterio(quote!.criterio) })}>
               {t("Quota dei costi comuni:")} <span className="font-medium tabular-nums">{formattaEuro(quota!.importo)}</span>
             </span>
@@ -71,7 +72,7 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
         )}
 
         {g.sorelle.length > 1 && indice >= 0 && (
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1 max-sm:gap-0">
             <Button
               variant="ghost" size="icon" className="h-7 w-7"
               disabled={!prima} onClick={() => prima && vai(prima.id)}
@@ -80,7 +81,7 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Select value={orderId} onValueChange={vai}>
-              <SelectTrigger className="h-7 w-auto min-w-[7rem] max-w-[16rem] gap-1 text-xs" aria-label={t("Vai a un altro {cosa}", { cosa: def ? t(def.figlia.una) : t("lavoro") })}>
+              <SelectTrigger className="h-7 w-auto min-w-[7rem] max-w-[16rem] gap-1 text-xs max-sm:min-w-0 max-sm:border-0 max-sm:bg-transparent max-sm:px-1 max-sm:shadow-none" aria-label={t("Vai a un altro {cosa}", { cosa: def ? t(def.figlia.una) : t("lavoro") })}>
                 <SelectValue>
                   {t("{fatti} di {totale}", { fatti: indice + 1, totale: g.sorelle.length })}
                   <span className="hidden sm:inline"> · {def ? t(def.figlia.tante).toLowerCase() : t("commesse")}</span>

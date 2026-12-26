@@ -1,4 +1,5 @@
 /** Il report di un cliente: lo stesso sullo schermo, in stampa e nello storico. Riceve i numeri, non li chiede. */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Avanzamento } from "@/components/agenzia/Avanzamento";
 import { FasiAperte, MotiviPerdita, TabellaVenditori } from "@/components/agenzia/Commerciale";
 import { BENE, GRAVE } from "@/components/agenzia/comuni";
@@ -72,12 +73,12 @@ export function ReportCliente({ dati, dal, al, marchio, commento, storico, spesa
 
       {commento.trim() && <section aria-label="Commento" className="break-inside-avoid rounded-xl border bg-card p-3 sm:p-4"><h2 className="text-sm font-semibold">In breve</h2><p className="mt-1.5 whitespace-pre-wrap break-words text-sm">{commento}</p></section>}
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 print:grid-cols-4">
+      <FasciaNumeri>
         <Numero titolo="Lead" valore={formatCount(cliente.lead)} adesso={cliente.lead} prima={cliente.lead_prec} />
         <Numero titolo="Vendite chiuse" valore={formatCount(cliente.vendite)} nota={cliente.valore_vendite > 0 ? formatCurrency(cliente.valore_vendite) : undefined} />
         <Numero titolo="Spesa pubblicitaria" valore={euro(ix.spesa)} nota={ix.cpl !== null ? `${formatCurrency(ix.cpl)} per lead` : ix.spesa > 0 ? undefined : "Nessuna spesa registrata"} />
         <Numero titolo="Ritorno sulla spesa" valore={ix.ritorno === null ? "—" : `${ix.ritorno.toFixed(1).replace(".", ",")}×`} nota="Tutto il venduto diviso spesa" />
-      </div>
+      </FasciaNumeri>
 
       {storico && storico.righe.length > 0 && <RispettoAlSolito storico={storico} />}
 

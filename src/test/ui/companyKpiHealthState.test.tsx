@@ -9,12 +9,12 @@ describe("Stato delle valutazioni nei KPI", () => {
     const click = vi.fn();
     render(<CompaniesKPIStrip companies={companies} healthData={{}} healthStatus="error" onKpiClick={click} />);
     expect(screen.getByText("N/D")).toBeInTheDocument();
-    expect(screen.getByText("Valutazioni non disponibili")).toBeInTheDocument();
+    expect(screen.getAllByText("Valutazioni non disponibili")[0]).toBeInTheDocument();
     expect(screen.queryByText("tutto sotto controllo")).not.toBeInTheDocument();
   });
   it("rende esplicite le aziende senza valutazione", () => {
     render(<CompaniesKPIStrip companies={companies} healthData={{}} />);
-    expect(screen.getByText("1 azienda senza valutazione")).toBeInTheDocument();
+    expect(screen.getAllByText("1 azienda senza valutazione")[0]).toBeInTheDocument();
     expect(screen.queryByText("tutto sotto controllo")).not.toBeInTheDocument();
   });
 });

@@ -117,7 +117,8 @@ export function validateEmail(email: string): boolean {
  */
 export function normalizeTelefono(tel: string): string {
   const digits = tel.replace(/\D/g, "");
-  if (digits.startsWith("39")) return "+" + digits;
+  // Dieci cifre che cominciano per 39 sono un cellulare (391…, 393…) senza prefisso.
+  if (digits.startsWith("39") && digits.length > 10) return "+" + digits;
   if (!digits.startsWith("0") && digits.length <= 10) return "+39" + digits;
   return digits;
 }
@@ -229,6 +230,7 @@ export function useRunCsvImport() {
       // 2. Valida e prepara le righe
       const errori: ImportError[] = [];
       const righeValide: Array<{
+        row: number;
         name: string;
         email: string;
         sector: TablesInsert<"companies">["sector"] | null;
@@ -266,7 +268,7 @@ export function useRunCsvImport() {
           }
         }
 
-        // Richiediamo almeno name o email
+        // Senza email la riga non si può scrivere; il nome, se manca, è l'email
         const name = mapping.ragione_sociale ? (row[mapping.ragione_sociale] ?? "") : "";
         const email = mapping.email ? (row[mapping.email] ?? "") : "";
 
@@ -278,6 +280,15 @@ export function useRunCsvImport() {
             message: "Riga saltata: né ragione sociale né email valorizzati",
           });
           haErrore = true;
+        } else if (!email) {
+          // Su companies l'email è obbligatoria e unica
+          errori.push({
+            row: rigaNum,
+            field: "email",
+            value: "",
+            message: "Riga saltata: manca l'email, senza non si può creare l'azienda",
+          });
+          haErrore = true;
         }
 
         if (!haErrore) {
@@ -287,6 +298,7 @@ export function useRunCsvImport() {
             return;
           }
           righeValide.push({
+            row: rigaNum,
             name: name || email, // fallback su email come nome
             email,
             sector: z.enum(["serramenti", "infissi", "bagni", "tetti", "fotovoltaico", "pittura", "ristrutturazioni", "altro"]).nullable().parse(settore),
@@ -302,42 +314,53 @@ export function useRunCsvImport() {
         const batch = righeValide.slice(i, i + BATCH_SIZE);
 
         // Costruisce le righe per companies (solo campi che la tabella accetta)
-        const righeDb = batch
-          .filter((r) => r.email) // email è NOT NULL UNIQUE
-          .map((r) => ({
-            name: r.name,
-            email: r.email,
-            ...(r.sector ? { sector: r.sector } : {}),
-          }));
+        const righeDb = batch.map((r) => ({
+          name: r.name,
+          email: r.email,
+          ...(r.sector ? { sector: r.sector } : {}),
+        }));
 
-        if (righeDb.length === 0) continue;
-
-        const { error: insertError } = await supabase
+        // Con ignoreDuplicates tornano solo le righe scritte davvero: le email già presenti non sono import riusciti
+        const { data: scritte, error: insertError } = await supabase
           .from("companies")
-          .upsert(righeDb, { onConflict: "email", ignoreDuplicates: true });
+          .upsert(righeDb, { onConflict: "email", ignoreDuplicates: true })
+          .select("email");
 
         if (insertError) {
           // Segna tutte le righe del batch come fallite
-          batch.forEach((_, batchIdx) => {
+          batch.forEach((r) => {
             errori.push({
-              row: i + batchIdx + 2,
+              row: r.row,
               field: "batch",
               value: "",
               message: "Errore inserimento batch: " + insertError.message,
             });
           });
-        } else {
-          importate += righeDb.length;
+          continue;
         }
+
+        const emailScritte = new Set((scritte ?? []).map((r) => r.email));
+        importate += emailScritte.size;
+        batch.forEach((r) => {
+          // delete: se la stessa email è due volte nel file, solo la prima riga è stata scritta
+          if (emailScritte.delete(r.email)) return;
+          errori.push({
+            row: r.row,
+            field: "email",
+            value: r.email,
+            message: "Riga saltata: esiste già un'azienda con questa email",
+          });
+        });
       }
 
+      errori.sort((a, b) => a.row - b.row);
       const righe_fallite = rows.length - importate;
 
       // 4. Aggiorna il job con i risultati
       await supabase
         .from("csv_import_jobs")
         .update({
-          status: "completed",
+          status: importate > 0 ? "completed" : "failed",
           imported_rows: importate,
           failed_rows: righe_fallite,
           error_log: jsonPayload(errori),

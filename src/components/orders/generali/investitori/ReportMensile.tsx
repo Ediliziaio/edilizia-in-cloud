@@ -232,7 +232,7 @@ export function ReportMensile({
       </header>
       {errore ? <p role="alert" className="border-t p-3 text-sm">{t("Dati del rendiconto non disponibili.")}</p>
         : caricamento ? <p role="status" className="border-t p-3 text-sm text-muted-foreground">{t("Caricamento del rendiconto…")}</p>
-          : !pronto || !f ? <p role="status" className="border-t p-3 text-sm text-amber-800 dark:text-amber-300">
+          : !pronto || !f ? <p role="status" className="border-t p-3 text-sm text-orange-800 dark:text-orange-300">
             {corrente ? t("Completa e approva il budget e il calendario per preparare il rendiconto corrente.")
               : t("Per questo periodo serve una fotografia economica con budget approvato.")}
           </p> : <>

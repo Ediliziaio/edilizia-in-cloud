@@ -249,7 +249,7 @@ export default function Preventivi() {
           {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} />}
 
           {/* I computi salvati sono righe dell'elenco (tipo «Computo»), tra le bozze: non più un riquadro in cima. */}
-          <UnifiedPreventiviList key={companyId} />
+          <UnifiedPreventiviList key={companyId} onNuovo={puoCreare ? () => handleQuoteDialog(true) : undefined} />
           {cestinoOpen && <PreventiviCestinoDialog open onOpenChange={setCestinoOpen} companyId={companyId ?? null} />}
         </>
       )}

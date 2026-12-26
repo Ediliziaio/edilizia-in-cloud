@@ -191,6 +191,16 @@ export function useLinkFatturaOrdine() {
         .select("id", { count: "exact", head: true })
         .eq("fattura_id", fatturaId);
 
+      // Il documento può nascere già collegato (bozza dalla commessa, rata, DDT): ricollegarlo non è un errore.
+      const { data: presente, error: erroreLettura } = await supabase
+        .from("fattura_ordine" as never)
+        .select("id")
+        .eq("fattura_id", fatturaId)
+        .eq("ordine_id", ordineId)
+        .maybeSingle();
+      if (erroreLettura) throw erroreLettura;
+      if (presente) return;
+
       // Insert junction row
       const { error } = await supabase.from("fattura_ordine" as never).insert({
         company_id: companyId,

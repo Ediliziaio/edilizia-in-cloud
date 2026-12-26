@@ -10,6 +10,7 @@ import {
   SezioneImpostazione,
   type VoceIndice,
 } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { LogoUploader } from "@/components/settings/LogoUploader";
 import { CompanyProfileForm } from "@/components/settings/CompanyProfileForm";
 import { CustomerPortalToggle } from "@/components/settings/CustomerPortalToggle";
@@ -61,7 +62,7 @@ export default function SettingsProfile() {
   const attiva = voci.some((voce) => voce.id === richiesta) ? richiesta : "dati-azienda";
 
   return (
-    <div className="max-w-3xl space-y-4 max-sm:space-y-3">
+    <div className="space-y-3">
       {!canEdit && (
         <Alert>
           <AlertDescription>
@@ -70,16 +71,13 @@ export default function SettingsProfile() {
         </Alert>
       )}
 
-      {/* disabled su un fieldset spegne ogni campo e pulsante che contiene (solo lettura onesta). */}
-      <fieldset disabled={!canEdit} className="m-0 min-w-0 space-y-4 border-0 p-0 max-sm:space-y-3">
-        {/* Indice e «Salva» restano in vista mentre si scorre: prima il pulsante stava in fondo a un modulo da sei sezioni. */}
-        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
-          {!isMobile && <nav aria-label={t("Sezioni del profilo aziendale")} className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1">
-            {voci.map((voce) => <a key={voce.id} href={`#${voce.id}`} aria-current={attiva === voce.id ? "page" : undefined} className={`inline-flex min-h-9 items-center self-center rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${attiva === voce.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-muted"}`} onClick={(event) => { event.preventDefault(); vai(voce.id); }}>{t(voce.etichetta)}</a>)}
-          </nav>}
-          <div ref={setAzioni} hidden={!isMobile && attiva !== "dati-azienda"} className="ml-auto flex shrink-0 items-center gap-3" />
-        </div>
+      {/* Fuori dal fieldset: in sola lettura le sezioni si aprono lo stesso. */}
+      <BarraImpostazioni sezioni={isMobile ? undefined : { label: t("Sezioni del profilo aziendale"), voci: voci.map((v) => ({ ...v, etichetta: t(v.etichetta) })), onVai: vai, scelta: attiva }}>
+        <div ref={setAzioni} hidden={!isMobile && attiva !== "dati-azienda"} className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full max-md:flex-nowrap" />
+      </BarraImpostazioni>
 
+      {/* disabled su un fieldset spegne ogni campo e pulsante che contiene (solo lettura onesta). */}
+      <fieldset disabled={!canEdit} className="m-0 min-w-0 space-y-3 border-0 p-0">
         <div hidden={!isMobile && attiva !== "dati-azienda"}>
         <SezioneImpostazione
           id="dati-azienda"

@@ -139,7 +139,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
   const mostraImporti = valorizzate > 0;
   const completo = analisi.progressivo.totaleCompleto;
   const erroreSconto = sconto.errore;
-  const tonoMargine = analisi.marginePerc == null ? "" : analisi.marginePerc < 10 ? "text-red-700" : analisi.marginePerc < 20 ? "text-amber-700" : "text-emerald-700";
+  const tonoMargine = analisi.marginePerc == null ? "" : analisi.marginePerc < 10 ? "text-red-700" : analisi.marginePerc < 20 ? "text-orange-800 dark:text-orange-300" : "text-emerald-700";
   // Quanto si può ancora togliere prima di scendere sotto il 20% (la soglia sotto cui il passo avvisa), per difetto all'euro.
   const spazioSconto = analisi.marginePerc != null && analisi.marginePerc > 20 && analisi.costo > 0 ? Math.floor(analisi.netto - analisi.costo / 0.8) : 0;
   const importo = (n: number | null) => mostraImporti && n != null ? `${formatEuro(n)} €` : "—";
@@ -165,7 +165,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
             <Input id="sconto-descrizione" className="h-9" maxLength={120} placeholder={tTesto("Sconto")} value={s.descrizione} onChange={e => cambiaSconto({ descrizione: e.target.value })} /></div>
         </>}
       </div>
-      {sconto.errore && <p role="alert" className="text-sm text-amber-800">{sconto.errore}</p>}
+      {sconto.errore && <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">{sconto.errore}</p>}
       {sconto.importo > 0 && (sicurezza > 0 || (s.tipo === "importo" && sconto.percentuale != null)) && <p className="text-xs text-muted-foreground">{sicurezza > 0 && <>{tTesto("Calcolato su {valore} €: gli oneri della sicurezza ({sicurezza} €) non sono soggetti a ribasso.", { valore: formatEuro(totale - sicurezza), sicurezza: formatEuro(sicurezza) })}{" "}</>}{sconto.etichetta}: -{formatEuro(sconto.importo)} €{sconto.percentuale != null && s.tipo === "importo" ? tTesto(", pari al {percentuale}% dei lavori", { percentuale: sconto.percentuale.toLocaleString(intlCampo()) }) : ""}.</p>}
     </section>
         <ComputoIva compatto mostraTotali={false} value={bozza} imponibile={netto} onChange={patch => onChange(patch)} />
@@ -181,7 +181,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
             <div className="flex justify-between gap-4"><dt className="text-muted-foreground">IVA{ivaRate != null && fiscale.righeIva.length <= 1 ? ` ${ivaRate.toLocaleString(intlCampo())}%` : ""}</dt><dd className="font-medium">{importo(erroreSconto || fiscale.errore ? null : fiscale.iva)}</dd></div>
             <div className="flex items-baseline justify-between gap-4 border-t border-slate-200 pt-2"><dt className="font-medium">{tTesto(completo ? "Totale cliente" : "Totale parziale")}</dt><dd className="text-xl font-semibold text-blue-900">{importo(erroreSconto || fiscale.errore ? null : fiscale.totale)}</dd></div>
           </dl>
-          {(!completo || fiscale.errore || erroreSconto) && <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+          {(!completo || fiscale.errore || erroreSconto) && <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-200 bg-orange-50 px-2.5 py-2 text-xs text-orange-900">
             <span>{aperte > 0 ? tTesto("Importo da completare · {n} lavorazioni con prezzo o quantità da completare", { n: aperte }) : indicative > 0 ? tTesto("Importi indicativi · {n} lavorazioni da confermare", { n: indicative }) : fiscale.errore}
               {mostraImporti && !completo && <> · {tTesto("Sono mostrati solo gli importi disponibili.")}</>}
               {fiscale.errore && (aperte > 0 || indicative > 0) && <> · {fiscale.errore}</>}
@@ -189,7 +189,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
             </span>
             {!completo && onCompletaPrezzi && <Button type="button" size="sm" variant="outline" className="h-7 bg-white text-xs" onClick={onCompletaPrezzi}>{tTesto("Completa i prezzi")}</Button>}
           </div>}
-          {analisi.progressivo.errors.map(errore => <p role="alert" key={errore} className="mt-2 text-xs text-amber-800">{errore}</p>)}
+          {analisi.progressivo.errors.map(errore => <p role="alert" key={errore} className="mt-2 text-xs text-orange-800 dark:text-orange-300">{errore}</p>)}
         </section>
       </div>
     <div className="relative border-t">
@@ -205,12 +205,12 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         <tbody>{[...capitoli].map(([nome, c]) => {
           const perc = totale > 0 ? c.importo / totale * 100 : 0;
           return <tr key={nome} className="border-b last:border-0">
-            <td className="px-3 py-2"><span className="line-clamp-2" title={nome}>{nome}</span>{!!c.daCompletare && <span className="text-[11px] text-amber-800">{tTesto("{daCompletare} da completare", { daCompletare: String(c.daCompletare ?? "") })}</span>}</td>
+            <td className="px-3 py-2"><span className="line-clamp-2" title={nome}>{nome}</span>{!!c.daCompletare && <span className="text-[11px] text-orange-800 dark:text-orange-300">{tTesto("{daCompletare} da completare", { daCompletare: String(c.daCompletare ?? "") })}</span>}</td>
             <td className="px-2 py-2 text-right tabular-nums">{c.voci}</td>
             <td className="px-1 py-2 text-right tabular-nums text-muted-foreground">{perc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</td>
             <td className="px-3 py-2 text-right font-medium tabular-nums">{c.daCompletare === c.voci ? "—" : `${formatEuro(c.importo)} €`}</td>
             {vediMargini && (() => { const m = analisi.perCapitolo.get(nome); const p = costiDisponibili && m?.completo && m.ricavo > 0 ? (m.ricavo - m.costo) / m.ricavo * 100 : null;
-              return <td className={`px-3 py-2 text-right text-xs tabular-nums ${p == null ? "text-muted-foreground" : p < 10 ? "text-red-700" : p < 20 ? "text-amber-700" : "text-emerald-700"}`}>{p == null ? "—" : `${p.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</td>; })()}
+              return <td className={`px-3 py-2 text-right text-xs tabular-nums ${p == null ? "text-muted-foreground" : p < 10 ? "text-red-700" : p < 20 ? "text-orange-800 dark:text-orange-300" : "text-emerald-700"}`}>{p == null ? "—" : `${p.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</td>; })()}
           </tr>;
         })}</tbody>
         <tfoot><tr className="border-t bg-slate-50 font-semibold"><td className="px-3 py-2" colSpan={3}>{tTesto("Totale dei lavori")}{sicurezza > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{tTesto("di cui oneri della sicurezza {sicurezza} €", { sicurezza: formatEuro(sicurezza) })}</span>}</td><td className="px-3 py-2 text-right tabular-nums">{importo(totale)}</td>{vediMargini && <td />}</tr></tfoot>
@@ -233,7 +233,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
       </div>
       {!rate.length && conPiani(miei => <SceltaPiano miei={miei} pronti={pronti} onScegli={applicaPiano} onAMano={() => cambiaRate([rataVuota("Rata 1")])} />)}
       {!!rate.length && <BarraRate rate={rate} percentuali={analisi.rate.map(r => r.percentuale)} />}
-      {presetDaConfermare && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-950">
+      {presetDaConfermare && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-300 bg-orange-50 px-2 py-1.5 text-xs text-orange-950">
         <span>{!presetDaConfermare.rate.length ? tTesto("Vuoi togliere tutte le rate che hai scritto?") : <>«{presetDaConfermare.nome}{tTesto("» sostituisce")} {rate.length === 1 ? tTesto("la rata che hai scritto") : tTesto("le {n} rate che hai scritto", { n: rate.length })}.</>}</span>
         <span className="flex gap-2">
           <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => setPresetDaConfermare(null)}>{tTesto("Annulla")}</Button>
@@ -282,10 +282,10 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
           {conRitenuta && <td className="self-center tabular-nums lg:pb-1 lg:pt-2.5 lg:text-right"><span className="mr-1.5 text-xs text-muted-foreground lg:hidden">{tTesto("Netto")}</span>{importo == null ? "—" : `${formatEuro(importo - trattenuta)} €`}</td>}
           <td className="max-lg:absolute max-lg:right-1.5 max-lg:top-2.5 lg:py-1 lg:pl-1"><Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label={tTesto("Togli la rata {k}", { k: k + 1 })} onClick={() => cambiaRate(rate.filter(x => x.id !== r.id))}><Trash2 className="h-4 w-4" /></Button></td>
         </tr>; })}</tbody>
-        <tfoot className="max-lg:mt-2 max-lg:block"><tr className="border-t text-sm lg:[&>td]:align-middle max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-2"><td className="py-1.5 font-medium max-lg:col-span-full"><span className="flex items-center justify-between gap-2"><Button type="button" size="sm" variant="outline" className="h-9 lg:h-8" disabled={rate.length >= 24} onClick={() => cambiaRate([...rate, rataVuota(`Rata ${rate.length + 1}`)])}><Plus className="mr-1 h-4 w-4" />{tTesto("Aggiungi rata")}</Button><span className="pr-2 max-lg:hidden">{tTesto("Totale")}</span></span></td><td className={`py-1.5 tabular-nums ${analisi.errorePiano ? "text-amber-700" : ""}`}><span className="lg:hidden">{tTesto("Totale")} </span>{analisi.sommaPercentuali.toLocaleString(intlCampo())}%</td><td colSpan={2} className="py-1.5 text-xs text-muted-foreground empty:max-lg:hidden max-lg:order-last max-lg:col-span-full">{analisi.quotaAMisura > 0 && analisi.rate.some(r => r.rata.base === "avanzamento") ? tTesto("più il {quotaAMisura}% che si paga a misura, sull'avanzamento", { quotaAMisura: analisi.quotaAMisura.toLocaleString(intlCampo()) }) : ""}
+        <tfoot className="max-lg:mt-2 max-lg:block"><tr className="border-t text-sm lg:[&>td]:align-middle max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-2"><td className="py-1.5 font-medium max-lg:col-span-full"><span className="flex items-center justify-between gap-2"><Button type="button" size="sm" variant="outline" className="h-9 lg:h-8" disabled={rate.length >= 24} onClick={() => cambiaRate([...rate, rataVuota(`Rata ${rate.length + 1}`)])}><Plus className="mr-1 h-4 w-4" />{tTesto("Aggiungi rata")}</Button><span className="pr-2 max-lg:hidden">{tTesto("Totale")}</span></span></td><td className={`py-1.5 tabular-nums ${analisi.errorePiano ? "text-orange-800 dark:text-orange-300" : ""}`}><span className="lg:hidden">{tTesto("Totale")} </span>{analisi.sommaPercentuali.toLocaleString(intlCampo())}%</td><td colSpan={2} className="py-1.5 text-xs text-muted-foreground empty:max-lg:hidden max-lg:order-last max-lg:col-span-full">{analisi.quotaAMisura > 0 && analisi.rate.some(r => r.rata.base === "avanzamento") ? tTesto("più il {quotaAMisura}% che si paga a misura, sull'avanzamento", { quotaAMisura: analisi.quotaAMisura.toLocaleString(intlCampo()) }) : ""}
           {rate.some(r => MOMENTI_SAL.includes(r.evento)) && !durata && <span className="block">{tTesto("I SAL si collocano nel tempo col cronoprogramma")}{onCronoprogramma && <> · <button type="button" className="underline" onClick={onCronoprogramma}>{tTesto("crealo")}</button></>}.</span>}</td><td className="py-1.5 text-right font-semibold tabular-nums">{analisi.totaleCliente == null ? "—" : `${formatEuro(analisi.rate.reduce((t, r) => t + (r.importo ?? 0), 0))} €`}</td>{conRitenuta && <td className="py-1.5 text-right font-semibold tabular-nums max-lg:col-span-full"><span className="text-xs font-normal text-muted-foreground lg:hidden">{tTesto("Netto")} </span>{analisi.totaleCliente == null ? "—" : `${formatEuro(analisi.rate.reduce((t, r) => t + ((r.importo ?? 0) - r.trattenuta), 0))} €`}</td>}<td className="max-lg:hidden" /></tr></tfoot>
       </TabellaASchede></div>}
-      {analisi.errorePiano && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-800">
+      {analisi.errorePiano && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-orange-800 dark:text-orange-300">
         <span>{analisi.errorePiano}</span>
         {percentualiLeggibili && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={riportaA100}>{tTesto("Riporta le rate a 100%")}</Button>}
       </div>}
@@ -345,7 +345,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         </Button>}
       </div>}
       {attesaCosti ? <p role="status" className="text-sm text-muted-foreground">{tTesto("Carico i costi dell’analisi…")}</p>
-        : erroreCosti ? <p role="alert" className="text-sm text-amber-800">{erroreCosti}</p>
+        : erroreCosti ? <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">{erroreCosti}</p>
         : analisi.costo <= 0 && !analisi.progressivo.margineCompleto
         ? <p className="text-sm text-muted-foreground">{tTesto("Completa i costi nell’analisi o nelle voci del computo per vedere margini, cassa e rischi.")}</p>
         : <>
@@ -359,7 +359,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
                 {analisi.cassa && analisi.giornoEsposizione != null && <span className="text-xs font-normal text-muted-foreground">{tTesto("al giorno {n} di lavoro", { n: analisi.giornoEsposizione })}</span>}</dd></div>
           </dl>
           {spazioSconto > 0 && <p className="text-xs text-muted-foreground">{tTesto("Se il cliente tratta, puoi togliere ancora {importo} € e restare al 20% di margine.", { importo: formatEuro(spazioSconto) })}</p>}
-          {!!analisi.rischi.length && <ul className="space-y-1">{analisi.rischi.map(r => <li key={r.testo} className={`flex items-start gap-1.5 text-sm ${r.livello === "alto" ? "text-red-800" : "text-amber-800"}`}><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{r.testo}</li>)}</ul>}
+          {!!analisi.rischi.length && <ul className="space-y-1">{analisi.rischi.map(r => <li key={r.testo} className={`flex items-start gap-1.5 text-sm ${r.livello === "alto" ? "text-red-800" : "text-orange-800 dark:text-orange-300"}`}><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{r.testo}</li>)}</ul>}
           {analisi.accontoConsigliato != null && <Button type="button" size="sm" variant="outline" className="h-auto min-h-9 whitespace-normal py-1.5 text-left text-xs"
             onClick={() => cambiaRate(pianoConAcconto(rate, analisi.accontoConsigliato!, analisi.quotaAMisura))}>{tTesto("Porta l'acconto al {accontoConsigliato}% e riproporziona le altre rate", { accontoConsigliato: String(analisi.accontoConsigliato) })}</Button>}
           <details className="rounded-md border bg-white">

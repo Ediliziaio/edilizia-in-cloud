@@ -840,6 +840,16 @@ export default function ReputationManager() {
     setSearchParams(value === "dashboard" ? {} : { tab: value });
   };
 
+  // «Chiedi recensioni» porta al modulo, anche da chi è già in «Richieste»: prima lì il pulsante non faceva niente.
+  const chiediRecensioni = () => {
+    handleTabChange("richieste");
+    window.setTimeout(() => {
+      const nome = document.getElementById("request-name");
+      nome?.scrollIntoView({ block: "center" });
+      nome?.focus({ preventScroll: true });
+    }, 60);
+  };
+
   const filteredReviews = useMemo(() => {
     if (reviewFilter === "da_rispondere") return reviews.filter((review) => review.status === "da_rispondere");
     if (reviewFilter === "critiche") return reviews.filter((review) => review.status === "critica" || review.rating <= 3);
@@ -1280,7 +1290,7 @@ export default function ReputationManager() {
           {tr("Integrazioni")}
         </Button>
       </>}
-      nuovo={<Button size="sm" onClick={() => handleTabChange("richieste")} className={cn(BOTTONE_NUOVO, "icona-propria")}>
+      nuovo={<Button size="sm" onClick={chiediRecensioni} className={cn(BOTTONE_NUOVO, "icona-propria")}>
         <Send />
         {tr("Chiedi recensioni")}
       </Button>}

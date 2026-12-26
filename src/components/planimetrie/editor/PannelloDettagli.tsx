@@ -3,6 +3,8 @@
  * selezionato. Le misure si scrivono qui come sulla pianta.
  */
 import { useState } from "react";
+import { ElencoDaSistemare } from "./DaSistemare";
+import type { VoceDaSistemare } from "@/lib/planimetrie/daSistemare";
 import { ZoomIn, AlertTriangle, Armchair, Check, ChevronDown, Copy, Layers, Paintbrush, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
 import { FinitureStanza } from "./FinitureStanza";
 import type { ConfigPavimentoStanza } from "../../../../shared/render-room/floorSelection.ts";
@@ -95,6 +97,9 @@ interface Props {
   focusNome?: boolean;
   /** Mansarda: altezze sotto le falde, per stanza. */
   sottotetto?: ReadonlyMap<string, AltezzeSottotetto>;
+  /** Cosa non torna nel disegno: si vede quando non è scelto niente. */
+  daSistemare?: readonly VoceDaSistemare[];
+  onDaSistemare?: (v: VoceDaSistemare) => void;
 }
 
 export function PannelloDettagli({ solaLettura, ...props }: Props) {
@@ -102,7 +107,7 @@ export function PannelloDettagli({ solaLettura, ...props }: Props) {
   return solaLettura ? <fieldset disabled className="m-0 min-w-0 border-0 p-0">{dettagli}</fieldset> : dettagli;
 }
 
-function Dettagli({ pianta, dati, sottotetto, latiModificabili, vista, selezione, azioni, essenziale, puoEliminare = !essenziale, solaLettura, focusNome, pavimentoComune }: Props) {
+function Dettagli({ pianta, dati, sottotetto, latiModificabili, vista, selezione, azioni, essenziale, puoEliminare = !essenziale, solaLettura, focusNome, pavimentoComune, daSistemare, onDaSistemare }: Props) {
   if (selezione?.tipo === "locale") {
     const l = dati.locali.find((x) => x.id === selezione.id);
     if (l) {
@@ -148,7 +153,7 @@ function Dettagli({ pianta, dati, sottotetto, latiModificabili, vista, selezione
     const a = (pianta.aree ?? []).find((x) => x.id === selezione.id);
     if (a) return <DettaglioArea key={a.id} vista={vista} area={a} azioni={azioni} />;
   }
-  return <ElencoStanze pianta={pianta} dati={dati} vista={vista} azioni={azioni} />;
+  return <ElencoStanze daSistemare={daSistemare} onDaSistemare={onDaSistemare} pianta={pianta} dati={dati} vista={vista} azioni={azioni} />;
 }
 
 function DettaglioArea({ vista, area: a, azioni }: { vista: Vista; area: AreaLavoro; azioni: AzioniPannello }) {
@@ -205,7 +210,7 @@ function DettaglioElemento({ vista, elemento: e, azioni, essenziale, puoEliminar
         <p className="text-xs text-muted-foreground">{e.trattiSimbolo?.length ? tr("Auto rilevata nella planimetria") : e.alzateCad ? tr("Dalla tavola DWG") : tr("Arredo")}</p>
         <p className="font-semibold">{e.etichetta || nomeDelTipo(e.tipo)}</p>
         {vista === "progetto" && e.stato === "nuovo" && <p className="text-xs text-red-700">{tr("Nuovo, nel progetto")}</p>}
-        {vista === "progetto" && e.stato === "da_demolire" && <p className="text-xs text-amber-700">{tr("Da togliere")}</p>}
+        {vista === "progetto" && e.stato === "da_demolire" && <p className="text-xs text-orange-700">{tr("Da togliere")}</p>}
         {!ok && e.stato === "esistente" && <p className="text-xs text-muted-foreground">{tr("Nel progetto gli arredi di oggi non si spostano: toglilo e mettine uno nuovo.")}</p>}
       </div>
       <div className="space-y-1">
@@ -323,7 +328,7 @@ function DettaglioQuota({ quota: q, daRivedere, azioni }: { quota: QuotaLavoro; 
         <p className="text-xs text-muted-foreground">{t("Quota")}</p>
         <p className="text-lg font-semibold tabular-nums">{scriviMetri(dist(q.p1, q.p2))} m</p>
         <p className="text-xs text-muted-foreground">{q.testoOriginale ? t("Tavola originale · {testoOriginale}", { testoOriginale: String(q.testoOriginale ?? "") }) : q.riferimenti ? t("Misura collegata al disegno") : t("Distanza fra i due punti")}</p>
-        {daRivedere && <p className="text-xs text-amber-800">{t("Misura da ricontrollare. Una delle posizioni misurate è cambiata o è stata rimossa.")}</p>}
+        {daRivedere && <p className="text-xs text-orange-800">{t("Misura da ricontrollare. Una delle posizioni misurate è cambiata o è stata rimossa.")}</p>}
       </div>
       <CampoMisura etichetta={t("Distanza dalla linea (cm)")} valore={Math.abs(q.scostamento)} centimetri
         onConferma={(cm) => azioni.modificaQuota(q.id, { scostamento: q.scostamento < 0 ? -cm : cm })} />
@@ -357,7 +362,7 @@ function DettaglioTesto({ testo: t, azioni }: { testo: TestoLavoro; azioni: Azio
   );
 }
 
-function ElencoStanze({ pianta, dati, vista, azioni }: { pianta: Pianta; dati: DatiVista; vista: Vista; azioni: AzioniPannello }) {
+function ElencoStanze({ pianta, dati, vista, azioni, daSistemare, onDaSistemare }: { pianta: Pianta; dati: DatiVista; vista: Vista; azioni: AzioniPannello } & Pick<Props, "daSistemare" | "onDaSistemare">) {
   const t = useT();
   const locali = dati.locali;
   const [ricerca,cerca]=useState("");
@@ -430,53 +435,12 @@ function ElencoStanze({ pianta, dati, vista, azioni }: { pianta: Pianta; dati: D
           <p className="mt-1.5 text-xs text-foreground/80">{pianta.letturaDocumento ? t("Correggi le misure sul disegno e completa le verifiche in «Confronta foto e pianta». Le quote dubbie restano aperte fino alla conferma.") : t("Una alla volta: si parte dalla stanza più grande; correggi la misura se serve e premi «Misura controllata», si passa da sola alla prossima.")}</p>
         </div>
       )}
-      <DaSistemare pianta={pianta} dati={dati} azioni={azioni} />
-    </div>
-  );
-}
-
-/** I problemi del controllo della fase 1, in parole semplici; un clic porta all'oggetto. */
-function DaSistemare({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVista; azioni: AzioniPannello }) {
-  const t = useT();
-  const problemi = [...dati.problemi].sort((a, b) => (a.gravita === b.gravita ? 0 : a.gravita === "errore" ? -1 : 1));
-  if (!problemi.length) return null;
-  const tipoDi = (id?: string): Selezione["tipo"] | null =>
-    !id
-      ? null
-      : pianta.muri.some((m) => m.id === id)
-        ? "muro"
-        : pianta.aperture.some((a) => a.id === id)
-          ? "apertura"
-          : dati.locali.some((l) => l.id === id)
-            ? "locale"
-            : null;
-  return (
-    <div>
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-        <AlertTriangle className="h-4 w-4 text-amber-600" /> {t("Da controllare")}
-      </h3>
-      <ul className="mt-2 space-y-1">
-        {problemi.slice(0, 8).map((p, i) => {
-          const tipo = tipoDi(p.oggettoId);
-          return (
-            <li key={`${p.codice}-${p.oggettoId ?? i}`}>
-              <button
-                type="button"
-                disabled={!tipo}
-                onClick={() => tipo && p.oggettoId && azioni.seleziona({ tipo, id: p.oggettoId })}
-                className={cn(
-                  "w-full rounded-md border px-2.5 py-1.5 text-left text-xs",
-                  p.gravita === "errore" ? "border-red-200 bg-red-50 text-red-900" : "border-amber-200 bg-amber-50 text-amber-900",
-                  tipo && "hover:brightness-95",
-                )}
-              >
-                {p.messaggio}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {problemi.length > 8 && <p className="mt-1 text-xs text-muted-foreground">{t("e altri {n}.", { n: problemi.length - 8 })}</p>}
+      {!!daSistemare?.length && <div>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+          <AlertTriangle className="h-4 w-4 text-orange-600" /> {t("Da controllare")}
+        </h3>
+        <ElencoDaSistemare voci={daSistemare} onVai={v => onDaSistemare?.(v)} massimo={6} />
+      </div>}
     </div>
   );
 }
@@ -553,7 +517,7 @@ function DettaglioStanza({
         </Select>
       </div>
       {sottotetto && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+        <div className="rounded-md border border-orange-200 bg-orange-50 p-3 text-xs text-orange-950">
           <p className="font-medium">{t("Sotto le falde")}</p>
           <p className="mt-0.5 tabular-nums">{t("Altezza minima {minima} m · massima {massima} m", { minima: scriviMetri(sottotetto.minima), massima: scriviMetri(sottotetto.massima) })} · <strong>{t("media {media} m", { media: String(scriviMetri(sottotetto.media) ?? "") })}</strong></p>
           <p className="tabular-nums">{t("Superficie utile (sopra 1,50 m)")} <strong>{scriviMq(sottotetto.superficieUtile)}</strong> {t("su {superficie} · volume {volume} m³", { superficie: scriviMq(sottotetto.superficie), volume: sottotetto.volume.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}</p>
@@ -580,7 +544,7 @@ function DettaglioStanza({
         const torna = tornaConLaTavola(q.mq, dichiarata);
         const correzioni = misurabile ? correzioniDallaTavola(q.lati, q.mq, dichiarata) : [];
         return (
-          <div className={cn("space-y-1.5 rounded-md border p-2 text-xs", torna ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950")}>
+          <div className={cn("space-y-1.5 rounded-md border p-2 text-xs", torna ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-orange-200 bg-orange-50 text-orange-950")}>
             <p>
               {t("Superficie indicata nella tavola DWG")} <strong className="tabular-nums">{scriviMq(dichiarata)}</strong>
               {torna ? <> · <Check className="inline size-3" /> {t("torna col disegno")}</> : <> · {t("disegnata {mq}", { mq: scriviMq(q.mq) })}</>}
@@ -739,7 +703,7 @@ function DettaglioParete({ vista, muro, azioni, essenziale, puoEliminare, solaLe
         {vista === "progetto" && muro.stato === "da_demolire" && <span className="ml-1 rounded bg-yellow-300 px-1.5 text-xs">{t("da demolire")}</span>}
         {muro.stato === "nuovo" && <span className="ml-1 rounded bg-red-600 px-1.5 text-xs text-white">{t("nuova")}</span>}
       </h3>
-      {funzioneIncerta && !solaLettura && <section aria-label={t("Che parete è?")} className="space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-2 dark:bg-amber-950/30">
+      {funzioneIncerta && !solaLettura && <section aria-label={t("Che parete è?")} className="space-y-1.5 rounded-md border border-orange-300 bg-orange-50 p-2 dark:bg-orange-950/30">
         <p className="text-sm font-medium">{t("Che parete è?")}</p>
         <div className="grid grid-cols-3 gap-1">
           {(["tramezzo", "portante", "esterno"] as const).map(tipo =>
@@ -996,7 +960,7 @@ function DettaglioApertura({ vista, apertura: a, azioni, essenziale, puoEliminar
         )}
       </div>
       <div className="flex flex-wrap gap-2 pt-1">
-        {a.versoDaVerificare && <p className="w-full text-xs text-amber-800">{tr("Verso di apertura da verificare sul documento o sul posto.")}</p>}
+        {a.versoDaVerificare && <p className="w-full text-xs text-orange-800">{tr("Verso di apertura da verificare sul documento o sul posto.")}</p>}
         {a.tipo !== "finestra" && (
           <Button size="sm" variant="outline" onClick={() => azioni.giraApertura(a.id)} disabled={!misurabile}>
             <RotateCw /> {a.versoDaVerificare ? tr("Imposta il verso") : tr("Gira il verso")}

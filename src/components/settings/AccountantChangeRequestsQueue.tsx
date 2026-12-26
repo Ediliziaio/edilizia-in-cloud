@@ -100,10 +100,10 @@ export function AccountantChangeRequestsQueue() {
   }
 
   return (
-    <Card className="border-amber-200 bg-amber-50/30">
+    <Card className="border-orange-200 bg-orange-50/30">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <ListChecks className="h-4 w-4 text-amber-700" aria-hidden="true" />
+          <ListChecks className="h-4 w-4 text-orange-700" aria-hidden="true" />
           {t("Richieste di modifica da approvare")}
           <Badge variant="secondary" className="ml-1">
             {requests.length}

@@ -12,15 +12,15 @@
  * Il conto vero lo fa il database (mezzi_inventario_conta / _chiudi): qui si
  * mostra lo stesso elenco di attesi per vedere a che punto si è.
  */
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronRight, CircleDashed, ClipboardCheck, Loader2, Plus, ScanLine, Search, Undo2,
+  ArrowLeft, CheckCircle2, ChevronRight, CircleDashed, ClipboardCheck, Loader2, ScanLine, Search, Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +48,8 @@ export default function MezziInventario() {
   return id ? <GiroDiConta id={id} /> : <ElencoInventari />;
 }
 
+const COLONNE_GIRI = "sm:grid-cols-[minmax(0,1fr)_7rem_8rem_5rem_6rem_1rem]";
+
 // ── Elenco e nuovo giro ──────────────────────────────────────────────────────
 
 function ElencoInventari() {
@@ -60,24 +62,13 @@ function ElencoInventari() {
   const [nuovo, setNuovo] = useState(false);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 max-sm:space-y-3">
-      {!telefono && <Link to="/azienda/manodopera?tab=mezzi&vista=attrezzature" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Attrezzature")}
-      </Link>}
-      {telefono ? <TestataScheda titolo={t("Inventario")} icona={ScanLine} nuovo={puoModificare ? { etichetta: t("Nuovo giro"), onClick: () => setNuovo(true) } : undefined} /> : <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight max-sm:text-lg">{t("Inventario")}</h1>
-          <p className="text-sm text-muted-foreground max-sm:hidden">
-            {t("Leggi le etichette di quello che trovi: alla fine sai cosa manca, e l'ufficio riceve l'elenco.")}
-          </p>
-        </div>
-        {puoModificare && (
-          <Button onClick={() => setNuovo(true)} className="shrink-0 gap-2 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white hover:from-orange-600 hover:to-amber-600">
-            <Plus className="h-4 w-4" />{t("Nuovo giro")}
-          </Button>
-        )}
-      </div>}
-
+    <PaginaAzienda titolo={t("Inventario")} icona={ClipboardCheck} nuovo={puoModificare ? { etichetta: t("Nuovo giro"), breve: t("Nuovo"), onClick: () => setNuovo(true) } : undefined}
+      accanto={telefono ? undefined : <Link to="/azienda/manodopera?tab=mezzi&vista=attrezzature" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden="true" />{t("Attrezzature")}
+      </Link>}>
+      <p className="text-sm text-muted-foreground max-sm:hidden">
+        {t("Leggi le etichette di quello che trovi: alla fine sai cosa manca, e l'ufficio riceve l'elenco.")}
+      </p>
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <p>{t("Impossibile aggiornare gli inventari. L’eventuale elenco è l’ultimo caricato.")}</p>
@@ -87,38 +78,35 @@ function ElencoInventari() {
       {isLoading ? (
         <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : inventari.length === 0 ? error ? null : (
-        <div className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground max-sm:py-5">
+        <div className="rounded-xl border border-dashed bg-card px-4 py-10 text-center text-sm text-muted-foreground max-sm:py-5">
           <ClipboardCheck className="mx-auto mb-2 h-8 w-8 opacity-40 max-sm:hidden" />
           {t("Nessun inventario fatto finora.")}
         </div>
       ) : (
-        <ul className="space-y-2">
-          {inventari.map((i) => (
-            <li key={i.id}>
-              <Link
-                to={`/azienda/mezzi/inventario/${i.id}`}
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-orange-200 hover:bg-orange-50/30"
-              >
-                <ClipboardCheck className={cn("h-5 w-5 shrink-0", i.chiuso_at ? "text-muted-foreground" : "text-allerta-600")} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{i.titolo}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {formatData(giornoItaliano(i.created_at))} · {i.contati} {i.contati === 1 ? t("contato") : t("contati")}
-                    {i.dove === "magazzino" ? ` ${t("· in magazzino")}` : ` ${t("· ovunque")}`}
-                  </span>
-                </span>
-                <Badge variant="outline" className={cn("shrink-0 text-[11px]", i.chiuso_at ? "" : "border-allerta-200 bg-allerta-50 text-allerta-800")}>
-                  {i.chiuso_at ? t("Chiuso") : t("In corso")}
-                </Badge>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-xl border bg-card text-[13px]">
+          <div aria-hidden className={cn("hidden gap-3 border-b bg-muted/60 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:grid", COLONNE_GIRI)}>
+            <span>{t("Giro")}</span><span>{t("Data")}</span><span>{t("Dove")}</span><span className="text-right">{t("Contati")}</span><span>{t("Stato")}</span><span />
+          </div>
+          <ul className="divide-y">
+            {inventari.map((i) => (
+              <li key={i.id}>
+                <Link to={`/azienda/mezzi/inventario/${i.id}`}
+                  className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 hover:bg-muted/60", COLONNE_GIRI)}>
+                  <span className="truncate font-medium">{i.titolo}</span>
+                  <span className="text-muted-foreground max-sm:order-last max-sm:text-xs">{formatData(giornoItaliano(i.created_at))}</span>
+                  <span className="text-muted-foreground max-sm:hidden">{i.dove === "magazzino" ? t("In magazzino") : t("Ovunque")}</span>
+                  <span className="text-right tabular-nums max-sm:order-last max-sm:text-xs max-sm:text-muted-foreground">{i.contati}<span className="sm:hidden"> {i.contati === 1 ? t("contato") : t("contati")}</span></span>
+                  <span className={i.chiuso_at ? "text-muted-foreground" : "font-medium text-orange-700 dark:text-orange-300"}>{i.chiuso_at ? t("Chiuso") : t("In corso")}</span>
+                  <ChevronRight className="size-4 text-muted-foreground max-sm:hidden" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {nuovo && <DialogNuovoGiro onClose={() => setNuovo(false)} onCreato={(id) => navigate(`/azienda/mezzi/inventario/${id}`)} />}
-    </div>
+    </PaginaAzienda>
   );
 }
 
@@ -303,7 +291,7 @@ function GiroDiConta({ id }: { id: string }) {
     async (testo: string) => {
       const c = leggiCodiceScansionato(testo);
       if (!c) {
-        setUltimo({ testo: "Non riconosco questo codice.", tono: "errore" });
+        setUltimo({ testo: tr("Non riconosco questo codice."), tono: "errore" });
         riapriScanner();
         return;
       }
@@ -321,7 +309,7 @@ function GiroDiConta({ id }: { id: string }) {
         riapriScanner();
       }
     },
-    [conta, esito, riapriScanner, attesiMap],
+    [conta, esito, riapriScanner, attesiMap, tr],
   );
 
   // Allo scanner va una funzione che non cambia: se cambiasse a ogni rendering,
@@ -373,49 +361,45 @@ function GiroDiConta({ id }: { id: string }) {
   </>;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 pb-24 max-sm:space-y-3">
-      {!telefono && <Link to="/azienda/mezzi/inventario" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{tr("Inventari")}
-      </Link>}
-
+    <div className="eic-workspace eic-pagina space-y-3 pb-24">
       {telefono && <TestataScheda titolo={inv.titolo} icona={ScanLine} altre={aperto ? [{ etichetta: tr("Chiudi il giro"), onSelect: () => setChiusura(true) }] : []} />}
-      <div className="rounded-2xl border bg-card p-4 max-sm:p-3">
-        {telefono ? <p className="text-xs text-muted-foreground">{sottotitolo}</p> : <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight max-sm:text-base">{inv.titolo}</h1>
-            <p className="text-sm text-muted-foreground max-sm:text-xs">
-              {sottotitolo}
-            </p>
-          </div>
-          {aperto && (
-            <Button variant="outline" onClick={() => setChiusura(true)} className="shrink-0">{tr("Chiudi il giro")}</Button>
-          )}
-        </div>}
-        <div className="mt-3 flex items-center gap-3">
-          <Progress value={percentuale} className="h-2 flex-1 bg-slate-100" indicatorClassName="bg-emerald-500" aria-label={tr("{percentuale}% trovato", { percentuale: String(percentuale ?? "") })} />
+      {!telefono && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Link to="/azienda/mezzi/inventario" aria-label={tr("Inventari")} title={tr("Inventari")} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Link>
+          <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight">{inv.titolo}</h1>
+          <p className="text-sm text-muted-foreground">{sottotitolo}</p>
+          {aperto && <Button size="sm" variant="outline" onClick={() => setChiusura(true)} className="ml-auto h-8 text-xs">{tr("Chiudi il giro")}</Button>}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3">
+        {telefono && <p className="w-full text-xs text-muted-foreground">{sottotitolo}</p>}
+        <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full">
+          <Progress value={percentuale} className="h-2 flex-1 bg-muted" indicatorClassName="bg-emerald-500" aria-label={tr("{percentuale}% trovato", { percentuale: String(percentuale ?? "") })} />
           <span className="shrink-0 text-sm font-medium tabular-nums">{trovati.length} / {attesiMap.size}</span>
         </div>
+        {aperto && <>
+          <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground max-sm:order-last">
+            <Checkbox checked={continua} onCheckedChange={(c) => setContinua(!!c)} />
+            <span>{tr("Una dopo l'altra")}</span>
+          </label>
+          <Button onClick={() => setScanner(true)} className="gap-2 max-sm:h-12 max-sm:w-full max-sm:text-base" disabled={conta.isPending}>
+            {conta.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ScanLine className="h-5 w-5" />}
+            {tr("Scansiona")}
+          </Button>
+        </>}
       </div>
 
       {aperto && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Button onClick={() => setScanner(true)} className="h-12 flex-1 gap-2 text-base" disabled={conta.isPending}>
-              {conta.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ScanLine className="h-5 w-5" />}
-              {tr("Scansiona")}
-            </Button>
-            <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-              <Checkbox checked={continua} onCheckedChange={(c) => setContinua(!!c)} />
-              <span>{tr("Una dopo l'altra")}</span>
-            </label>
-          </div>
+        <div className="empty:hidden">
           {ultimo && (
             <p
               role="status"
               className={cn(
                 "rounded-lg px-3 py-2 text-sm",
                 ultimo.tono === "ok" && "bg-emerald-50 text-emerald-800",
-                ultimo.tono === "info" && "bg-amber-50 text-amber-900",
+                ultimo.tono === "info" && "bg-orange-50 text-orange-900",
                 ultimo.tono === "errore" && "bg-red-50 text-red-800",
               )}
             >
@@ -428,7 +412,7 @@ function GiroDiConta({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="space-y-2" aria-labelledby="da-trovare">
           <h2 id="da-trovare" className="flex items-center gap-2 text-sm font-semibold">
-            <CircleDashed className="h-4 w-4 text-amber-600" />{tr("Da trovare ({n})", { n: daTrovare.length })}
+            <CircleDashed className="h-4 w-4 text-orange-600" />{tr("Da trovare ({n})", { n: daTrovare.length })}
           </h2>
           {daTrovare.length > 8 && (
             <div className="relative">
@@ -439,7 +423,7 @@ function GiroDiConta({ id }: { id: string }) {
           {daTrovare.length === 0 ? (
             <p className="rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">{tr("Trovato tutto.")}</p>
           ) : (
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y rounded-xl border bg-card">
               {cercati.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 px-3 py-2">
                   <span className="min-w-0 flex-1">
@@ -468,7 +452,7 @@ function GiroDiConta({ id }: { id: string }) {
           {trovati.length + fuoriElenco.length === 0 ? (
             <p className="rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">{tr("Ancora niente.")}</p>
           ) : (
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y rounded-xl border bg-card">
               {[...fuoriElenco, ...trovati].map((c) => {
                 const m = perId.get(c.mezzo_id);
                 const fuori = !attesiMap.has(c.mezzo_id);
@@ -478,7 +462,7 @@ function GiroDiConta({ id }: { id: string }) {
                   <li key={c.id} className="flex items-center gap-3 px-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{m?.nome ?? tr("Attrezzo")}</span>
-                      <span className={cn("block truncate text-xs", fuori || manca ? "text-amber-700" : "text-muted-foreground")}>
+                      <span className={cn("block truncate text-xs", fuori || manca ? "text-orange-700" : "text-muted-foreground")}>
                         {[
                           m?.codice,
                           c.quantita != null ? `contati ${formatQuantita(c.quantita, m?.unita_misura)}${atteso != null ? ` su ${formatQuantita(atteso, m?.unita_misura)}` : ""}` : null,

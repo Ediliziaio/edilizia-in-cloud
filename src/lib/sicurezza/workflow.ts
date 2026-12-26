@@ -19,7 +19,7 @@ export const POS_STAGES = [
     "approvare",
     "Da approvare",
     "Bozze con tutti i campi richiesti compilati",
-    "border-t-amber-500",
+    "border-t-orange-500",
   ),
   s(
     "approvato",
@@ -90,7 +90,7 @@ export const VERBALI_STAGES = [
     "parzialmente_conforme",
     "Parzialmente conformi",
     "Prescrizioni e osservazioni da verificare",
-    "border-t-amber-500",
+    "border-t-orange-500",
   ),
   s(
     "conforme",
@@ -122,7 +122,7 @@ export const DURC_STAGES = [
     "in_scadenza",
     "Entro 30 giorni",
     "Documenti da rinnovare a breve",
-    "border-t-amber-500",
+    "border-t-orange-500",
   ),
   s(
     "in_validita",
@@ -150,7 +150,7 @@ export const SCADENZE_STAGES = [
     "da_fare",
     "Da fare",
     "Attività aperte da pianificare e svolgere",
-    "border-t-amber-500",
+    "border-t-orange-500",
   ),
   s(
     "completato",

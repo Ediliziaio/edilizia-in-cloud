@@ -113,9 +113,6 @@ export default function RenderPergoleGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Pergole")}
-      badgeLabel={t("Galleria pergole")}
-      title={t("Render pergole salvati, organizzati per sistema e CRM.")}
-      description={t("Vedi subito tipologia, copertura, chiusure, autore e collegamenti commerciali di ogni proposta outdoor.")}
       backPath="/azienda/render/pergole"
       newPath="/azienda/render/pergole/new"
       items={items}
@@ -127,7 +124,6 @@ export default function RenderPergoleGallery() {
       emptyDescription={t("I render pergola completati appariranno qui.")}
       searchPlaceholder={t("Cerca pergola, copertura, zona, autore...")}
       emptyIcon={Sun}
-      accentClassName="text-emerald-600"
     />
   );
 }

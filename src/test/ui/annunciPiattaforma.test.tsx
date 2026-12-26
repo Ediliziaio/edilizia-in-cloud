@@ -108,6 +108,11 @@ it("se il database non modifica nessuna riga non dice «aggiornato»", async () 
   demo.salvato = null;
   apri(<Announcements />);
   fireEvent.click(await screen.findByRole("switch", { name: "In onda Avviso" }));
+  const conferma = await screen.findByRole("alertdialog");
+  // Prima di salvare si legge a chi va; finché non si conferma non parte niente.
+  expect(await within(conferma).findByText(/3 aziende/)).toBeTruthy();
+  expect(demo.update).not.toHaveBeenCalled();
+  fireEvent.click(within(conferma).getByRole("button", { name: "Spegni" }));
   await waitFor(() => expect(demo.errore).toHaveBeenCalled());
   expect(demo.successo).not.toHaveBeenCalled();
 });

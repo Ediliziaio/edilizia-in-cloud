@@ -199,7 +199,7 @@ export function TariffaVariantiEditor({ tariffaId, costoDefault, tariffaSquadraI
                     )}
                     <Badge variant="outline" className="text-xs">{modLabel}</Badge>
                     {v.is_default && (
-                      <Badge className="text-xs bg-amber-100 text-amber-800 hover:bg-amber-200">
+                      <Badge className="text-xs bg-orange-100 text-orange-800 hover:bg-orange-200">
                         <Star className="h-3 w-3 mr-0.5" /> {t("Default")}
                       </Badge>
                     )}
@@ -251,7 +251,7 @@ export function TariffaVariantiEditor({ tariffaId, costoDefault, tariffaSquadraI
           })}
 
           {hasVariants && !defaultVar && (
-            <p className="text-xs text-amber-600">
+            <p className="text-xs text-orange-600">
               {t("⚠ Nessuna variante marcata come default: verrà usato il costo della tariffa.")}
             </p>
           )}

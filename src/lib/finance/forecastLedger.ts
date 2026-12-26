@@ -54,6 +54,8 @@ export interface ForecastMovement {
    * voce giusta; il Previsionale non la usa.
    */
   sourceCategory?: string | null;
+  /** Riga di commessa di cui chi guarda non può vedere l'importo: `cents` è 0, si elenca e si conta ma non si somma. */
+  importoNascosto?: boolean;
 }
 export interface BankRow {
   id: string;
@@ -767,6 +769,8 @@ export function buildForecastLedger(
 ): {
   movements: ForecastMovement[];
   collected: ForecastMovement[];
+  /** Le righe senza importo, a parte: chi somma i movimenti non le trova mai a zero. */
+  nascosti?: { movements: ForecastMovement[]; collected: ForecastMovement[] };
   warnings: string[];
 } {
   const ultimoGiorno = moveDay(today, horizon - 1);
@@ -785,6 +789,7 @@ export function buildForecastLedger(
     "/azienda/costi?tab=" + (c.cost_type === "fixed" ? "spese-fisse" : "spese-variabili") + "&costo=" + encodeURIComponent(c.id);
   const movements: ForecastMovement[] = [];
   const collected: ForecastMovement[] = [];
+  const nascosti = { movements: [] as ForecastMovement[], collected: [] as ForecastMovement[] };
   const warnings = new Set<string>();
   const orderMap = new Map(s.orders.map((o) => [o.id, o]));
   const costById = new Map(s.costs.map((c) => [c.id, c]));
@@ -890,8 +895,8 @@ export function buildForecastLedger(
           .join(" "),
       };
     }
-    if (m.cents > 0)
-      (paid ? collected : movements).push({
+    if (m.cents > 0 || m.importoNascosto)
+      (m.importoNascosto ? nascosti[paid ? "collected" : "movements"] : paid ? collected : movements).push({
         ...m,
         date: validDay(m.date),
         orderLabel: m.orderLabel ?? orderLabel(m.orderId),
@@ -935,7 +940,7 @@ export function buildForecastLedger(
   // ancora rate aperte e la fattura non è collegata a nessuna, potrebbe essere già compresa lì:
   // la segnaliamo come «possibile doppione» e la teniamo fuori dal saldo, invece di contarla due volte.
   const ordersWithOpenRate = new Set(
-    countedRate.filter((d) => toCents(d.amount) > 0).map((d) => d.order_id),
+    countedRate.filter((d) => d.amount == null || toCents(d.amount) > 0).map((d) => d.order_id),
   );
   const invoicesOnRate = new Set(
     s.installments.map((r) => r.invoice_id).filter(Boolean),
@@ -1091,6 +1096,7 @@ export function buildForecastLedger(
       category: "clienti",
       direction: "in",
       ...incomeCash(toCents(d.amount), d.order_id, !!d.finanziamento),
+      ...(d.amount == null ? { importoNascosto: true } : {}),
       date: d.expected_date,
       expectedDate: validDay(d.expected_date),
       source: "Rata commessa",
@@ -1125,6 +1131,7 @@ export function buildForecastLedger(
         category: "clienti",
         direction: "in",
         cents: toCents(i.importo),
+        ...(i.importo == null ? { importoNascosto: true } : {}),
         date: i.data,
         expectedDate: validDay(rata?.expected_date),
         source: "Rata commessa",
@@ -2126,6 +2133,7 @@ export function buildForecastLedger(
     collected: collected.sort((a, b) =>
       (b.date ?? "").localeCompare(a.date ?? ""),
     ),
+    ...(nascosti.movements.length + nascosti.collected.length ? { nascosti } : {}),
     warnings: [...warnings],
   };
 }
@@ -2522,7 +2530,7 @@ export function forecastExportRows(
     controparte: m.counterparty,
     categoria: FORECAST_CATEGORIES[m.category],
     direzione: m.direction === "in" ? "Entrata" : "Uscita",
-    importo: (m.cents / 100).toFixed(2),
+    importo: m.importoNascosto ? "" : (m.cents / 100).toFixed(2),
     fonte: m.source,
     stima: m.estimated ? "Sì" : "No",
     inclusione: status,

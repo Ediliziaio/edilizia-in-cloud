@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Shield, KeyRound } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { STILE_BOTTONE, STILE_LINK } from "./accesso/pezzi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TwoFactorVerifyProps {
@@ -49,8 +50,8 @@ export function TwoFactorVerify({ onVerified, onCancel }: TwoFactorVerifyProps) 
   return (
     <div className="space-y-6">
       <div className="text-center space-y-2">
-        <Shield className="h-10 w-10 text-primary mx-auto" />
-        <h2 className="text-2xl font-bold text-foreground">{t("Verifica 2FA")}</h2>
+        <Shield aria-hidden="true" className="h-10 w-10 text-eic-orange mx-auto" />
+        <h1 className="text-2xl font-bold text-foreground">{t("Verifica 2FA")}</h1>
         <p className="text-muted-foreground text-sm">
           {mode === "totp"
             ? t("Inserisci il codice a 6 cifre dalla tua app di autenticazione")
@@ -60,8 +61,11 @@ export function TwoFactorVerify({ onVerified, onCancel }: TwoFactorVerifyProps) 
 
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label>{mode === "totp" ? t("Codice TOTP") : t("Codice di backup")}</Label>
+          <Label htmlFor="codice-2fa">{mode === "totp" ? t("Codice TOTP") : t("Codice di backup")}</Label>
           <Input
+            id="codice-2fa"
+            inputMode={mode === "totp" ? "numeric" : "text"}
+            autoComplete="one-time-code"
             placeholder={mode === "totp" ? "000000" : "abcd-1234"}
             value={code}
             onChange={(e) => {
@@ -72,7 +76,7 @@ export function TwoFactorVerify({ onVerified, onCancel }: TwoFactorVerifyProps) 
               }
             }}
             maxLength={mode === "totp" ? 6 : 9}
-            className="font-mono text-center text-lg tracking-widest h-12"
+            className="font-mono text-center text-lg tracking-widest h-12 focus-visible:ring-1 focus-visible:ring-eic-orange focus-visible:ring-offset-0"
             onKeyDown={(e) => {
               if (e.key === "Enter") handleVerify();
             }}
@@ -81,7 +85,7 @@ export function TwoFactorVerify({ onVerified, onCancel }: TwoFactorVerifyProps) 
         </div>
 
         <Button
-          className="w-full h-11"
+          className={STILE_BOTTONE}
           onClick={handleVerify}
           disabled={isLoading || (mode === "totp" ? code.length !== 6 : code.length < 4)}
         >
@@ -102,7 +106,7 @@ export function TwoFactorVerify({ onVerified, onCancel }: TwoFactorVerifyProps) 
               setMode(mode === "totp" ? "backup" : "totp");
               setCode("");
             }}
-            className="text-xs text-primary hover:underline flex items-center gap-1"
+            className={`${STILE_LINK} flex items-center gap-1 py-2 text-sm`}
           >
             <KeyRound className="h-3 w-3" />
             {mode === "totp" ? t("Usa codice di backup") : t("Usa codice TOTP")}
@@ -110,7 +114,7 @@ export function TwoFactorVerify({ onVerified, onCancel }: TwoFactorVerifyProps) 
           <button
             type="button"
             onClick={onCancel}
-            className="text-xs text-muted-foreground hover:underline"
+            className="py-2 text-sm text-muted-foreground hover:underline"
           >
             {t("Annulla")}
           </button>

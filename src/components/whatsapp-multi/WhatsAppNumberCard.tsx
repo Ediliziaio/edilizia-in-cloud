@@ -41,6 +41,7 @@ import {
   PURPOSE_AUTONOMY,
   PURPOSE_LABELS,
   etichettaStatoNumero,
+  problemiNumero,
   useConnectWANumber,
   useDeleteWANumber,
   type WANumber,
@@ -78,6 +79,9 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
   const [tokenOpen, setTokenOpen] = useState(false);
   const [newToken, setNewToken] = useState("");
 
+  const problemi = problemiNumero(number);
+  // Dove il collegamento non va, «Ricollega» è il gesto da fare: sta per primo e si vede.
+  const daRicollegare = !active && number.stato !== "removed";
   const canReconnect = Boolean(number.phone_number_id && number.waba_id);
 
   // Profilo WhatsApp (foto, info, descrizione…): lo cambia solo chi amministra
@@ -122,22 +126,11 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
                   {t("Attivo")}
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300">
+                <Badge variant="secondary" className="bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
                   <AlertTriangle className="mr-1 h-3 w-3" />
                   {/* prima: stato grezzo ("active" dentro un badge d'allarme se
                       mancava solo il webhook) — ora label parlante, la stessa di Integrazioni */}
                   {etichettaStatoNumero(number.stato, number.webhook_verified)}
-                </Badge>
-              )}
-              {/* Health Meta: quality rating early-warning (prima invisibile:
-                  un numero RED — verso il blocco Meta — appariva come uno GREEN) */}
-              {number.quality_rating && (
-                <Badge variant="outline" className={
-                  number.quality_rating === "GREEN" ? "border-green-300 text-green-700 dark:border-green-800 dark:text-green-400"
-                  : number.quality_rating === "YELLOW" ? "border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400"
-                  : "border-red-300 text-red-700 dark:border-red-800 dark:text-red-400"
-                } title={`${t("Qualità Meta: {valore}", { valore: String(number.quality_rating ?? "") })}${number.messaging_limit_tier ? ` · tier ${number.messaging_limit_tier}` : ""}`}>
-                  {number.quality_rating === "GREEN" ? t("Qualità ✓") : number.quality_rating === "YELLOW" ? t("Qualità ⚠") : t("Qualità ✗")}
                 </Badge>
               )}
             </div>
@@ -162,6 +155,17 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
         <p className="text-xs text-muted-foreground">
           {t(PURPOSE_AUTONOMY[purpose])}
         </p>
+
+        {problemi.length > 0 && (
+          <ul role="status" className="space-y-1.5 border-t pt-3 text-sm leading-snug">
+            {problemi.map(({ testo, grave }) => (
+              <li key={testo} className={`flex items-start gap-2 ${grave ? "text-red-700 dark:text-red-300" : "text-orange-700 dark:text-orange-300"}`}>
+                <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{t(testo)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 pt-2">
           {onOpenSettings && (
@@ -192,11 +196,12 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
             <Button
               variant="outline"
               size="sm"
+              className={daRicollegare ? "order-first border-orange-300 text-orange-700 dark:border-orange-500/50 dark:text-orange-300" : undefined}
               onClick={() => setTokenOpen(true)}
-              aria-label={t("Aggiorna token {nome}", { nome: number.display_name ?? number.numero ?? "" })}
+              aria-label={t("Ricollega {nome}", { nome: number.display_name ?? number.numero ?? "" })}
             >
               <KeyRound className="mr-1 h-4 w-4" />
-              {t("Aggiorna token")}
+              {t("Ricollega")}
             </Button>
           )}
 
@@ -248,20 +253,20 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
       >
         <DialogContent className="w-[calc(100vw-1rem)] max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("Aggiorna access token")}</DialogTitle>
-            <DialogDescription>{t("Incolla un nuovo access token Meta per {numero}. Il numero resta lo stesso (Phone ID e WABA invariati); aggiorniamo solo il token, lo ri-sottoscriviamo e lo riportiamo attivo.", { numero: String(number.numero ?? "") })}</DialogDescription>
+            <DialogTitle>{t("Ricollega il numero")}</DialogTitle>
+            <DialogDescription>{t("Incolla una nuova chiave di accesso di Meta per {numero}. Il numero e le conversazioni restano gli stessi.", { numero: String(number.numero ?? "") })}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
             <Alert>
               <Info className="h-4 w-4" />
               <AlertDescription className="text-xs">
-                {t("Lo trovi in")} <b>{t("Meta Business Manager → WhatsApp → Configurazione API")}</b>{t(". I token temporanei dei numeri di test scadono dopo ~24h: per la produzione usa un token permanente da Utente di sistema.")}
+                {t("Lo trovi in")} <b>{t("Meta Business Manager → WhatsApp → Configurazione API")}</b>{t(". Usa una chiave permanente, creata da un Utente di sistema: quelle temporanee scadono dopo circa 24 ore.")}
               </AlertDescription>
             </Alert>
 
             <div className="space-y-1">
-              <Label htmlFor={`token-${number.id}`}>Access Token</Label>
+              <Label htmlFor={`token-${number.id}`}>{t("Chiave di accesso (access token)")}</Label>
               <Textarea
                 id={`token-${number.id}`}
                 value={newToken}
@@ -284,7 +289,7 @@ export function WhatsAppNumberCard({ number, onOpenSettings }: Props) {
             </Button>
             <Button disabled={!newToken.trim() || connect.isPending} onClick={submitNewToken}>
               {connect.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("Aggiorna e riattiva")}
+              {t("Ricollega e riattiva")}
             </Button>
           </DialogFooter>
         </DialogContent>

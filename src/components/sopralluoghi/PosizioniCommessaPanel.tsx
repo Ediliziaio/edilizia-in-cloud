@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { applicaMisure, posizioniDellaCommessa, type PosizioneCommessa, type VoceMisure } from "@/lib/api/surveys";
 import {
-  differenzeMisure, misureDaCampi, misureInTesto, NOME_ASSE, schedaDellaPosizione,
+  differenzeMisure, misureDaCampi, misureInTesto, NOME_ASSE, numeroMisura, schedaDellaPosizione,
   valoreNelCampo, type SchedaPosizione, type TipoMisura,
 } from "@/lib/surveys/misureRilievo";
-import type { TemplateSchema } from "@/types/surveys";
+import { misuraImprobabile } from "@/lib/surveys/misureImprobabili";
+import type { DimensionUnit, TemplateSchema } from "@/types/surveys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /**
@@ -50,7 +51,7 @@ function scriviBozze(surveyId: string, bozze: Bozze) {
 }
 
 const STATO: Record<string, { testo: string; classe: string }> = {
-  da_rilevare: { testo: "Da rilevare", classe: "border-amber-300 bg-amber-50 text-amber-800" },
+  da_rilevare: { testo: "Da rilevare", classe: "border-orange-300 bg-orange-50 text-orange-800" },
   rilevato: { testo: "Rilevata", classe: "border-blue-300 bg-blue-50 text-blue-800" },
   confermato: { testo: "Confermata", classe: "border-emerald-300 bg-emerald-50 text-emerald-800" },
 };
@@ -131,36 +132,36 @@ export function PosizioniCommessaPanel({ surveyId, schema, canEdit }: Props) {
 
   if (isLoading) {
     return (
-      <p className="flex items-center gap-2 rounded-xl border bg-white p-4 text-sm text-slate-500">
+      <p className="flex items-center gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> {t("Carico le posizioni della commessa…")}
       </p>
     );
   }
-  if (isError) return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{t("Posizioni della commessa non disponibili.")}</p>;
+  if (isError) return <p role="alert" className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm">{t("Posizioni della commessa non disponibili.")}</p>;
   if (righe.length === 0) return null;
 
   const rilevate = righe.filter(({ riga }) => riga.measure_status !== "da_rilevare").length;
   const gioco = Number(data?.gioco_posa_mm ?? 0);
 
   return (
-    <section aria-label={t("Posizioni della commessa")} className="space-y-3 rounded-xl border bg-white p-3 sm:p-4">
+    <section aria-label={t("Posizioni della commessa")} className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-semibold">
           <Ruler className="h-4 w-4 text-orange-500" aria-hidden="true" />
           {t("Posizioni della commessa")}
-          <span className="text-xs font-normal text-slate-500">{t("{n} di {totale} rilevate", { n: rilevate, totale: righe.length })}</span>
+          <span className="text-xs font-normal text-muted-foreground">{t("{n} di {totale} rilevate", { n: rilevate, totale: righe.length })}</span>
         </h3>
         {data?.ruolo_misure && (
           <Badge variant="outline" className="text-[10px]">
-            {data.ruolo_misure === "definitivo" ? t("Misure definitive") : t("Misure preliminari")}
+            {data.ruolo_misure === "definitivo" ? t("Misure definitive") : t("Misure provvisorie")}
           </Badge>
         )}
       </header>
       {gioco > 0 && (
-        <p className="text-xs text-slate-500">{t("Scrivi la misura reale: dal foro l'ufficio toglie {mm} mm di gioco di posa.", { mm: gioco })}</p>
+        <p className="text-xs text-muted-foreground">{t("Scrivi la misura reale: dal foro l'ufficio toglie {mm} mm di gioco di posa.", { mm: gioco })}</p>
       )}
 
-      <ul className="space-y-2">
+      <ul className="divide-y">
         {righe.map(({ riga, scheda }) => (
           <Posizione
             key={riga.id}
@@ -175,11 +176,11 @@ export function PosizioniCommessaPanel({ surveyId, schema, canEdit }: Props) {
       </ul>
 
       {canEdit && (
-        <div className="sticky bottom-0 -mx-3 flex items-center justify-between gap-2 border-t bg-white/95 px-3 py-2 sm:-mx-4 sm:px-4">
-          <span className="text-xs text-slate-500">
+        <div className="sticky bottom-0 -mx-3 flex items-center justify-between gap-2 border-t bg-card/95 px-3 py-2 sm:-mx-4 sm:px-4">
+          <span className="text-xs text-muted-foreground">
             {senzaScelta ? t("Scegli quali misure tenere") : daSalvare.length ? t("{n} da salvare", { n: daSalvare.length }) : t("Scrivi le misure definitive")}
           </span>
-          <Button className="min-h-11" disabled={daSalvare.length === 0 || senzaScelta || salva.isPending} onClick={salvaUnaVolta}>
+          <Button variant={daSalvare.length ? "default" : "outline"} className="min-h-11" disabled={daSalvare.length === 0 || senzaScelta || salva.isPending} onClick={salvaUnaVolta}>
             {salva.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
             {t("Salva misure")}
           </Button>
@@ -213,17 +214,25 @@ function Posizione({
   const misure = altro && bozza ? misureDaCampi(scheda.campi, valori) : null;
   const differenze = misure ? differenzeMisure(riga.misure_rilevate, misure).filter((d) => d.delta) : [];
   const lati = scheda.forma === "LxH" || scheda.forma === "LxPxH";
+  /** Solo su ciò che si sta scrivendo adesso, e solo per larghezza × altezza: è un avviso, si salva lo stesso. */
+  const improbabile = (asse: string) => {
+    const campo = scheda.campi.find((c) => c.asse === asse);
+    const scritto = numeroMisura(valori[asse]);
+    return scheda.forma === "LxH" && campo && scritto != null
+      ? misuraImprobabile({ key: asse.replace(/_mm$/, ""), label: campo.etichetta, unit: campo.unita as DimensionUnit }, scritto)
+      : null;
+  };
 
   return (
-    <li className="rounded-lg border p-3">
+    <li className="py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p dir="auto" className="truncate text-sm font-semibold">{riga.riferimento || riga.name}</p>
-          {riga.riferimento && <p dir="auto" className="truncate text-xs text-slate-500">{riga.name}</p>}
+          {riga.riferimento && <p dir="auto" className="truncate text-xs text-muted-foreground">{riga.name}</p>}
         </div>
         <Badge variant="outline" className={`text-[10px] ${stato.classe}`}>{tr(stato.testo)}</Badge>
       </div>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-xs text-muted-foreground">
         {tr("Provvisoria:")} <span className="tabular-nums">{misureInTesto(riga.misure_preventivo, unita)}</span>
         {altro && <> · {tr("Altro sopralluogo:")} <span className="tabular-nums">{misureInTesto(riga.misure_rilevate, unita)}</span></>}
       </p>
@@ -248,6 +257,7 @@ function Posizione({
                   },
                 })}
               />
+              {improbabile(c.asse) && <p role="alert" className="mt-1 text-xs font-medium text-orange-800 dark:text-orange-300">{tr(improbabile(c.asse)!.frase, improbabile(c.asse)!.dati)}</p>}
             </div>
           );
         })}
@@ -263,8 +273,8 @@ function Posizione({
       </div>
 
       {altro && misure && (
-        <fieldset className="mt-2 rounded-md bg-amber-50 p-2 text-xs">
-          <legend className="font-medium text-amber-900">
+        <fieldset className="mt-2 rounded-md bg-orange-50 p-2 text-xs">
+          <legend className="font-medium text-orange-900">
             {differenze.length
               ? differenze.map((d) => `${tr(NOME_ASSE[d.asse])} ${d.delta! > 0 ? "+" : ""}${d.delta}`).join(" · ")
               : tr("Uguali all'altro sopralluogo")}

@@ -181,7 +181,7 @@ export function CompanyAccessManager({ soloLettura = false }: { soloLettura?: bo
                         {row.profile?.email ?? row.invited_email}
                       </p>
                     </div>
-                    {row.status === "suspended" && <Badge variant="outline" className="text-amber-600 border-amber-300">{t("Sospeso")}</Badge>}
+                    {row.status === "suspended" && <Badge variant="outline" className="text-orange-600 border-orange-300">{t("Sospeso")}</Badge>}
                     {row.status === "invited" && <Badge variant="outline" className="text-blue-600 border-blue-300">{t("Invitato")}</Badge>}
                     <Select
                       value={row.access_role}

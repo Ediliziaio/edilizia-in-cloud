@@ -47,16 +47,11 @@ export default function ListiniFornitoriPage() {
   }
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-4 max-w-6xl">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Listini Serramenti — Fornitori
-        </h1>
-        <p className="text-sm text-muted-foreground">
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
           Configura i tuoi fornitori di infissi, lo sconto di default applicato
           ai listini e le linee prodotto (profili) di ciascun fornitore.
-        </p>
-      </header>
+      </p>
 
       <FornitoriManager />
     </div>

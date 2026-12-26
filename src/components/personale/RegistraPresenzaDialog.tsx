@@ -18,7 +18,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { RegistraAssenzaPresenze } from "./RegistraAssenzaPresenze";
 
 type Persona = { id: string; employee_id: string | null; nome: string; cognome: string; reparto: string | null; attivo: boolean | null; data_assunzione: string | null; data_cessazione: string | null };
-export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, modoIniziale = "presenza", personaIniziale = "" }: {
+export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, modoIniziale = "presenza", personaIniziale = "", orari }: {
+  /** Entrata e uscita già timbrate in quel giorno: si correggono, non si riscrivono. */
+  orari?: { entrata: string | null; uscita: string | null };
   modoIniziale?: "presenza" | "assenza"; personaIniziale?: string;
   dataIniziale: string; oggi: string; onClose: () => void; onSaved: (giorno: string) => void;
 }) {
@@ -47,6 +49,8 @@ export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, m
     ((p.attivo || !!p.data_cessazione) && (!p.data_assunzione || p.data_assunzione <= giorno) && (!p.data_cessazione || p.data_cessazione >= giorno)));
   const scelta = disponibili.find(p => p.id === persona);
   const selezionata = !!scelta;
+  const timbrature = orari && giorno === dataIniziale && persona === personaIniziale
+    ? (["entrata", "uscita"] as const).flatMap((tipo) => orari[tipo] ? [{ id: tipo, profilo_id: persona, data_evento: giorno, tipo, ora_evento: orari[tipo], fonte: null as string | null }] : []) : [];
   const oreCantiere = scelta?.employee_id ? (cantiere.data?.lines ?? []).filter(r => r.employeeId === scelta.employee_id && r.day === giorno) : [];
   if (!allowed) return null;
   return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
@@ -72,7 +76,7 @@ export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, m
         <Button variant="outline" onClick={() => { void profili.refetch(); void giornate.refetch(); }}>{t("Riprova")}</Button></div>
         : profili.isPending || giornate.isPending || (cantiere.allowed && cantiere.loading) && valida ? <p role="status">{t("Caricamento delle presenze…")}</p>
         : valida && selezionata && (modo === "assenza" ? <RegistraAssenzaPresenze key={`${companyId}:${persona}:${giorno}`} company={companyId!} persona={persona} giorno={giorno} oggi={oggi} onPendingChange={setPending} onSaved={() => onSaved(giorno)} /> : <HrMensileRettifica key={`${companyId}:${persona}:${giorno}:${esistente?.updated_at ?? "nuova"}`}
-          profiloId={persona} giorno={giorno} cella={{ giornata: esistente, timbrature: [], richieste: [], oreCantiere }} cantieri={cantieri}
+          profiloId={persona} giorno={giorno} cella={{ giornata: esistente, timbrature, richieste: [], oreCantiere }} cantieri={cantieri}
           inizialmenteAperto onPendingChange={setPending} onCancel={onClose} onSaved={() => onSaved(giorno)} />)}
     </DialogContent>
   </Dialog>;

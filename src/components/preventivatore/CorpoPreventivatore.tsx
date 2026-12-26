@@ -37,7 +37,7 @@ export function CorpoPreventivatore({ children, anteprima, anteprimaNascosta, an
       <div className="min-w-0 space-y-4">{children}<QuoteCustomFieldsPanel /></div>
       {conColonna && (
         <aside aria-label={t("Anteprima del preventivo")} className={cn("hidden min-w-0", anteprimaCompatta ? "lg:block" : "xl:block")}>
-          <div className={cn("sticky max-h-[calc(100dvh-18rem)] overflow-y-auto overscroll-contain", anteprimaCompatta ? "lg:top-[4.25rem]" : STICKY_ANTEPRIMA)}>
+          <div className={cn("sticky max-h-[calc(100dvh-18rem)] overflow-y-auto overscroll-contain", anteprimaCompatta ? "lg:top-[5.25rem]" : STICKY_ANTEPRIMA)}>
             {anteprima}
           </div>
         </aside>

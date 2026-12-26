@@ -65,7 +65,7 @@ const apriAllaVerifica = (ordine: string | null = "p") => {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.change(screen.getByLabelText("Numero DDT"), { target: { value: "DDT-1" } });
+  fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-1" } });
   fireEvent.click(screen.getByRole("button", { name: "Compila ora" }));
   fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "2" } });
 };
@@ -73,7 +73,7 @@ const apriAllaVerifica = (ordine: string | null = "p") => {
 it("senza magazzini e con la commessa dall'ODA la bolla parte per il cantiere (11/11/2026)", async () => {
   m.commessa = { id: "c", order_code: "C-1" };
   apriAllaVerifica();
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ destinazione: "cantiere" });
 });
@@ -88,7 +88,7 @@ it("con i magazzini l'ordine senza commessa entra in magazzino, e si legge quale
   m.magazzini = [{ id: "altro" }, { id: "w", is_default: true }];
   apriAllaVerifica();
   expect(screen.getByText("Magazzino w")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ destinazione: "magazzino", warehouse_id: "w" });
 });
@@ -110,7 +110,7 @@ it("con i magazzini l'ordine di una commessa va in cantiere, come c'è scritto, 
   fireEvent.click(screen.getByRole("button", { name: "In magazzino" }));
   expect(screen.queryByText("Dall'ordine")).not.toBeInTheDocument();
   expect(screen.getByText("Magazzino w")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ destinazione: "magazzino", warehouse_id: "w" });
 });
@@ -119,14 +119,14 @@ it("con i magazzini l'ordine di una commessa va in cantiere, come c'è scritto, 
 // «Atteso (pre-avviso)» con la merce davanti, non c'è più. Resta solo il danno segnalato da chi riceve.
 it("dall'ordine lo stato non si sceglie: resta da confermare, o «non conforme» se c'è un danno", async () => {
   apriAllaVerifica();
-  expect(screen.queryByRole("combobox", { name: "Stato DDT" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  expect(screen.queryByRole("combobox", { name: "Stato bolla" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ stato: "atteso", has_damages: false });
   cleanup();
   apriAllaVerifica();
   fireEvent.click(screen.getByRole("switch", { name: "Danni o non conformità" }));
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(2));
   expect(m.create.mock.calls[1][0]).toMatchObject({ stato: "non_conforme", has_damages: true });
 });
@@ -134,9 +134,9 @@ it("dall'ordine lo stato non si sceglie: resta da confermare, o «non conforme»
 it("senza magazzini la bolla «in magazzino» si registra lo stesso, col carico in sospeso (12/11/2026)", async () => {
   apriAllaVerifica(null);
   expect(screen.getByText(/il carico resta in sospeso finché l'amministratore/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Stato bolla" }));
   fireEvent.click(screen.getByRole("option", { name: "Parziale" }));
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ destinazione: "magazzino", magazzinoFacoltativo: true });
   expect(m.carica).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ it("l'amministratore crea il magazzino dalla bolla, già predefinito", async () 
   fireEvent.click(screen.getByRole("button", { name: "Crea il magazzino" }));
   await waitFor(() => expect(m.creaMagazzino).toHaveBeenCalledWith(expect.objectContaining({ name: "Magazzino principale", is_default: true, is_active: true, type: "main" })));
   expect(await screen.findByText(/Magazzino creato/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ warehouse_id: "nuovo" });
 });

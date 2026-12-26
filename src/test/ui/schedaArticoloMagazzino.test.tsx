@@ -1,5 +1,5 @@
 // La finestra dell'articolo in Magazzino: le bolle confermate stanno in ddt_consegne e le uscite possono non portare la riga.
-// Prima diceva «Ricevuti 0 mq» e «Nessun DDT collegato» accanto a un ordine tutto ricevuto, e veniva voglia di
+// Prima diceva «Ricevuti 0 mq» e «Nessuna bolla collegata» accanto a un ordine tutto ricevuto, e veniva voglia di
 // ricaricare la bolla (23/12/2026).
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -54,7 +54,7 @@ it("ricevuti, usciti e bolle vengono dalle consegne confermate", async () => {
   expect(screen.getByRole("link", { name: "DDT-1" }).getAttribute("href")).toBe("/azienda/ddt/d-DDT-1");
   expect(screen.getByText("10 dic 2026 · 40 mq · In cantiere")).toBeTruthy();
   expect(screen.getByText("10 dic 2026 · 22,5 mq · Magazzino principale")).toBeTruthy();
-  expect(screen.queryByText(/Nessun DDT collegato/)).toBeNull();
+  expect(screen.queryByText(/Nessuna bolla collegata/)).toBeNull();
   const scheda = within(screen.getByRole("region", { name: "Articolo di magazzino" }));
   expect(scheda.getByText("Gres 60×60")).toBeTruthy();
   expect(scheda.getByText("12,5 mq in giacenza")).toBeTruthy();
@@ -96,5 +96,5 @@ it("se le bolle non si leggono lo dice, e non mostra zero", async () => {
   expect(numero("Ricevuti")).toBe("—");
   await waitFor(() => expect(m.filtri.some((f) => f.startsWith("warehouse_movements"))).toBe(true));
   expect(numero("Usciti")).toBe("—");
-  expect(screen.queryByText(/Nessun DDT collegato/)).toBeNull();
+  expect(screen.queryByText(/Nessuna bolla collegata/)).toBeNull();
 });

@@ -1,16 +1,15 @@
 /**
- * @file SmsAutomations.tsx
- * @description Lista automazioni SMS con toggle attiva/disattiva e CRUD.
- * @date 2026-04-07
+ * Le regole SMS scritte qui prima di «Automazioni». Nessuna funzione del server legge `sms_automations`: non partono
+ * mai, qualunque cosa dica l'interruttore. Gli SMS automatici li manda il passo «Invia SMS» dei flussi, quindi qui si
+ * leggono, si correggono e si tolgono, ma non se ne creano altre (25/12/2026).
  */
 
 import { useState } from "react";
-import { format } from "date-fns";
-import { Plus, Pencil, Trash2, Zap } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, Pencil, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,12 +24,12 @@ import { useSmsAutomations } from "@/hooks/useSmsAutomations";
 import { SmsSkeletonLoader } from "@/components/sms/SmsSkeletonLoader";
 import { SmsAutomationForm } from "./SmsAutomationForm";
 import type { SmsAutomation, SmsAutomationFormData } from "@/types/sms";
-import { SMS_AUTOMATION_EVENTO_LABELS, SMS_DESTINATARIO_LABELS } from "@/types/sms";
-import { useT, dateFnsCampo, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { fraseRegolaSms } from "./fraseRegolaSms";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function SmsAutomations() {
   const t = useT();
-  const { automations, isLoading, create, isCreating, update, isUpdating, toggleAttiva, remove } =
+  const { automations, isLoading, update, isUpdating, toggleAttiva, remove } =
     useSmsAutomations();
 
   const [formOpen, setFormOpen] = useState(false);
@@ -43,8 +42,6 @@ export function SmsAutomations() {
         { id: editTarget.id, formData: data },
         { onSuccess: () => { setFormOpen(false); setEditTarget(null); } }
       );
-    } else {
-      create(data, { onSuccess: () => setFormOpen(false) });
     }
   };
 
@@ -62,15 +59,12 @@ export function SmsAutomations() {
 
   return (
     <>
-      {/* Come la scheda Campagne: il bottone sopra a destra e la lista nella
-          card. Via il titolo «Automazioni SMS» (è il nome della scheda), il
-          bottone blu notte diverso da tutti gli altri e il secondo «Crea
-          automazione» nel riquadro vuoto. Questa scheda c'è solo da 768. */}
-      <div className="mb-3 flex justify-end">
-        <Button size="sm" onClick={() => { setEditTarget(null); setFormOpen(true); }}>
-          <Plus className="h-4 w-4 mr-1" />
-          {t("Nuova automazione")}
-        </Button>
+      <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-200">
+        <p className="flex min-w-0 flex-1 basis-80 gap-2">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {t("Le regole di questa scheda non mandano SMS, nemmeno se accese. Gli SMS automatici si creano in Automazioni, col passo «Invia SMS».")}
+        </p>
+        <Button asChild size="sm"><Link to="/azienda/automazioni">{t("Vai ad Automazioni")}</Link></Button>
       </div>
       <Card>
         <CardContent className="p-0">
@@ -79,12 +73,7 @@ export function SmsAutomations() {
               <SmsSkeletonLoader rows={4} variant="cards" />
             </div>
           ) : automations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
-              <Zap aria-hidden="true" className="eic-icona-vuoto" />
-              <p className="text-sm text-center max-w-xs">
-                {t("Nessuna automazione configurata. Crea la prima regola per inviare SMS in automatico sugli eventi della tua azienda.")}
-              </p>
-            </div>
+            <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t("Nessuna regola SMS in questa scheda.")}</p>
           ) : (
             <div className="divide-y">
               {automations.map((a) => (
@@ -100,33 +89,9 @@ export function SmsAutomations() {
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`font-medium text-sm ${!a.attiva ? "text-muted-foreground line-through" : ""}`}>
-                        {a.nome}
-                      </span>
-                      <Badge variant="outline" className="text-xs">
-                        {t(SMS_AUTOMATION_EVENTO_LABELS[a.trigger_evento])}
-                      </Badge>
-                      {a.delay_minuti > 0 && (
-                        <Badge variant="outline" className="text-xs text-blue-600">{t("+{n}min", { n: a.delay_minuti })}</Badge>
-                      )}
-                    </div>
-
-                    <p className="text-xs text-muted-foreground mt-1 truncate max-w-md">
-                      {a.template_body}
-                    </p>
-
-                    <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                      <span>→ {t(SMS_DESTINATARIO_LABELS[a.tipo_destinatario])}</span>
-                      <span>·</span>
-                      <span>{t("{n} invii", { n: new Intl.NumberFormat(intlCampo()).format(a.contatore_invii) })}</span>
-                      {a.ultima_esecuzione && (
-                        <>
-                          <span>·</span>
-                          <span>{t("Ultima: {data}", { data: format(new Date(a.ultima_esecuzione), "dd/MM/yyyy", { locale: dateFnsCampo() }) })}</span>
-                        </>
-                      )}
-                    </div>
+                    <p className="text-sm font-medium">{a.nome}</p>
+                    <p className="mt-0.5 text-[13px]">{fraseRegolaSms(a, t)}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">«{a.template_body}»</p>
                   </div>
 
                   {/* Azioni */}
@@ -143,7 +108,7 @@ export function SmsAutomations() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
                       onClick={() => setDeleteTarget(a)}
                       title={t("Elimina")}
                     >
@@ -162,7 +127,7 @@ export function SmsAutomations() {
         open={formOpen}
         onClose={() => { setFormOpen(false); setEditTarget(null); }}
         onSubmit={handleFormSubmit}
-        isPending={isCreating || isUpdating}
+        isPending={isUpdating}
         defaultValues={editTarget}
       />
 
@@ -178,7 +143,7 @@ export function SmsAutomations() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700 text-white"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleDelete}
             >
               {t("Elimina")}

@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { NuovaRitenutaDialog } from "@/components/ritenute/NuovaRitenutaDialog";
@@ -240,7 +241,7 @@ function RitenuteContent() {
           </Button>
         }
       />
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <FasciaNumeri>
         <FiscalMetric
           label={t("Trattenuto a te")}
           value={money(trattenutoAttivo)}
@@ -308,7 +309,7 @@ function RitenuteContent() {
           active={direzione === "attiva" && status === "svincolata_anno"}
           description={t("Svincolo dichiarato a tuo favore, non prova d’incasso")}
         />
-      </div>
+      </FasciaNumeri>
       <details className="text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer font-medium hover:text-foreground">
           {t("Criteri di lettura e verifica")}

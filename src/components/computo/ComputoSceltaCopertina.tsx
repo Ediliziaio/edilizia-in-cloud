@@ -63,6 +63,6 @@ export function ComputoSceltaCopertina({ modello, colore, coloreSecondario, font
       </button>)}
     </div>
     <p className="mt-1.5 text-xs text-muted-foreground"><span className="font-medium">{corrente?.nome}.</span> {corrente?.descrizione}</p>
-    {!haPaginaCopertina(modello, modello.sezioni.copertina) && <p className="mt-2 text-xs text-amber-700">{t("La pagina di copertina è disattivata. Scegli uno stile per attivarla nell’anteprima e nel PDF.")}</p>}
+    {!haPaginaCopertina(modello, modello.sezioni.copertina) && <p className="mt-2 text-xs text-allerta-700">{t("La pagina di copertina è disattivata. Scegli uno stile per attivarla nell’anteprima e nel PDF.")}</p>}
   </div>;
 }

@@ -57,13 +57,13 @@ export function PreventivoDaAggiornare({ quoteId, companyId, bozza }: { quoteId:
   };
 
   return (
-    <div role="status" className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+    <div role="status" className="flex flex-col gap-3 rounded-lg border border-orange-200 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/10 p-3 text-sm text-orange-950 dark:text-orange-200 sm:flex-row sm:items-center sm:justify-between">
       <div className="space-y-1">
         <p>
           <strong>{tr("Il computo è cambiato dopo questo preventivo")}</strong>: {vecchie.length === 1 ? tr("una riga ha") : tr("{n} righe hanno", { n: vecchie.length })} {tr("una quantità diversa")}
           {totale !== 0 && <>{" "}{tr("({totale} sul totale)", { totale: euro(totale) })}</>}.
         </p>
-        <ul className="text-xs text-amber-900">
+        <ul className="text-xs text-orange-900 dark:text-orange-200">
           {vecchie.slice(0, 4).map((r) => (
             <li key={r.riga.id}>{r.riga.name || tr("Voce")}: {Number(r.riga.quantity).toLocaleString(intlCampo())} → {r.nuova.toLocaleString(intlCampo())}</li>
           ))}

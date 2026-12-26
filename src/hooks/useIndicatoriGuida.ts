@@ -31,6 +31,7 @@ import {
   valutaMargineSicurezza,
   valutaFirmaOrdine,
   valutaPortafoglio,
+  riservato,
   type Indicatore,
 } from "@/lib/indicatoriGuida";
 
@@ -48,19 +49,22 @@ export interface IndicatoriGuidaData {
   firmaOrdine: Indicatore;
 }
 
-/** Risposta di cruscotto_indicatori. Importi IVA esclusa, salvo acconti e saldi (rate, IVA inclusa). */
+/**
+ * Risposta di cruscotto_indicatori. Importi IVA esclusa, salvo acconti e saldi (rate, IVA inclusa).
+ * Un importo `null` non è zero: chi guarda non ha il permesso di vederlo (24/12/2026).
+ */
 interface IndicatoriGrezzi {
-  fatturato_12m: number;
-  note_credito_12m: number;
-  primo_cliente: { nome: string; totale: number } | null;
-  venduto_12m: number;
+  fatturato_12m: number | null;
+  note_credito_12m: number | null;
+  primo_cliente: { nome: string; totale: number | null } | null;
+  venduto_12m: number | null;
   /** venduto ancora da fare sulle commesse aperte, IVA esclusa (20281022110000) */
-  portafoglio: number;
+  portafoglio: number | null;
   portafoglio_commesse: number;
   chiuse_12m: number;
   chiuse_nei_tempi_12m: number;
-  acconti_90: number;
-  saldi_90: number;
+  acconti_90: number | null;
+  saldi_90: number | null;
   giorni_firma_ordine: number[];
 }
 
@@ -149,11 +153,12 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
       margin.totalFixedCostsMonthly,
     );
 
-    const accontiSuSaldi = valutaAccontiSuSaldi(g?.acconti_90 ?? 0, g?.saldi_90 ?? 0);
+    const senzaImporti = g?.venduto_12m === null;
+    const accontiSuSaldi = senzaImporti ? riservato() : valutaAccontiSuSaldi(g?.acconti_90 ?? 0, g?.saldi_90 ?? 0);
 
     const fatturato12m = g?.fatturato_12m ?? 0;
     const primo = g?.primo_cliente ?? null;
-    const quotaPrimoCliente = valutaQuotaPrimoCliente(
+    const quotaPrimoCliente = g?.fatturato_12m === null ? riservato() : valutaQuotaPrimoCliente(
       primo && fatturato12m > 0 ? (primo.totale / fatturato12m) * 100 : null,
       primo?.nome ?? null,
       fatturato12m,
@@ -168,8 +173,8 @@ export function useIndicatoriGuida(): IndicatoriGuidaData {
     const oreSuCommessa = dipendenti.reduce((s, d) => s + d.oreLavorate + d.oreStraordinario, 0);
     const saturazione = valutaSaturazione(oreSuCommessa, oreContrattuali);
 
-    const margineSicurezza = valutaMargineSicurezza(margin.currentMonthlyRevenue, margin.breakEvenRevenue, margin.statoPareggio);
-    const portafoglio = valutaPortafoglio(Number(g?.portafoglio ?? 0), g?.portafoglio_commesse ?? 0, margin.currentMonthlyRevenue);
+    const margineSicurezza = senzaImporti ? riservato() : valutaMargineSicurezza(margin.currentMonthlyRevenue, margin.breakEvenRevenue, margin.statoPareggio);
+    const portafoglio = senzaImporti ? riservato() : valutaPortafoglio(Number(g?.portafoglio ?? 0), g?.portafoglio_commesse ?? 0, margin.currentMonthlyRevenue);
     const firmaOrdine = valutaFirmaOrdine((g?.giorni_firma_ordine ?? []).map(Number));
 
     return {

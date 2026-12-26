@@ -158,7 +158,7 @@ export function StudioBilocaliDialog({ documento, piano, avvio, onChiudi, onCrea
           <div className={cn("grid gap-2", alternativa && "sm:grid-cols-2")} aria-live="polite">
             {[{ n: unita, risultato: esito }, ...(alternativa ? [{ n: altraQuantita, risultato: alternativa }] : [])].map(({ n, risultato }) =>
               <div key={n} className={cn("rounded-md border p-2.5 text-xs", risultato.criticita === 0
-                ? "border-emerald-200 bg-emerald-50/70 text-emerald-950" : "border-amber-200 bg-amber-50/70 text-amber-950")}>
+                ? "border-emerald-200 bg-emerald-50/70 text-emerald-950" : "border-orange-200 bg-orange-50/70 text-orange-950")}>
                 <p className="font-semibold">{tr("{n} bilocali", { n })} {n === unita && <span className="font-normal">{tr("· scenario selezionato")}</span>}</p>
                 <p className="mt-1 leading-relaxed">{risultato.testo}</p>
               </div>
@@ -216,7 +216,7 @@ export function StudioBilocaliDialog({ documento, piano, avvio, onChiudi, onCrea
                   {a === selezionata && <Check className="size-3.5" aria-hidden="true" />}
                 </span>
                 <span className="flex-1 text-sm font-semibold">{a.nome}</span>
-                {a.criticita.length > 0 && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">{tr("{n} criticità", { n: a.criticita.length })}</span>}
+                {a.criticita.length > 0 && <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-900">{tr("{n} criticità", { n: a.criticita.length })}</span>}
               </div>
               <img src={src} alt="" decoding="async" className="block h-44 w-full object-contain px-2 py-2 sm:h-56" />
               <div className="grid grid-cols-2 gap-3 border-t px-3 py-2.5 text-sm">
@@ -248,7 +248,7 @@ export function StudioBilocaliDialog({ documento, piano, avvio, onChiudi, onCrea
             </ul>
             <p className="text-xs text-muted-foreground">{tr("Verifica i titoli prima di assegnare gli spazi esterni alle unità.")}</p>
           </section>}
-          {!!selezionata?.criticita.length && <details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          {!!selezionata?.criticita.length && <details className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950">
             <summary className="cursor-pointer font-semibold">{selezionata.criticita.length === 1 ? tr("Una verifica aperta") : tr("{n} verifiche aperte", { n: selezionata.criticita.length })}</summary>
             <ul className="mt-2 space-y-1">
               {selezionata.criticita.map(c => <li className="flex items-start gap-2" key={c}><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{c}</li>)}
@@ -271,7 +271,7 @@ export function StudioBilocaliDialog({ documento, piano, avvio, onChiudi, onCrea
                   {tr("Bagno {mq} m²", { mq: num(u.bagno.mq) })} · {u.bagno.latoMinimoCm === null ? tr("lato utile da verificare") : tr("lato utile {lato} m", { lato: num(u.bagno.latoMinimoCm / 100) })}
                   {u.bagno.disimpegno ? ` ${tr("· disimpegno disegnato")}` : ` ${tr("· disimpegno da verificare")}`}
                 </p>
-                <p className="text-amber-800">{u.bagno.aerazione === "finestra" ? tr("Conferma la parte apribile del vano da {mq} m²", { mq: num(u.bagno.vanoApribileMq) })
+                <p className="text-orange-800">{u.bagno.aerazione === "finestra" ? tr("Conferma la parte apribile del vano da {mq} m²", { mq: num(u.bagno.vanoApribileMq) })
                   : u.bagno.aerazione === "da_studiare" ? tr("Verifica VMC o aerazione naturale")
                     : tr("Verifica l’aerazione meccanica del bagno")}</p>
               </li>)}
@@ -287,7 +287,7 @@ export function StudioBilocaliDialog({ documento, piano, avvio, onChiudi, onCrea
                 </tr></thead>
                 <tbody>{selezionata.unita.map(u => <tr key={u.sigla} className="border-b last:border-0">
                   <th scope="row" className="px-2 py-2 text-left font-semibold">{u.sigla}</th>
-                  {[u.soggiorno, u.camera].map(l => <td key={l.nome} className={cn("px-2 py-2 tabular-nums", !l.finestre && "font-medium text-amber-800")}>
+                  {[u.soggiorno, u.camera].map(l => <td key={l.nome} className={cn("px-2 py-2 tabular-nums", !l.finestre && "font-medium text-orange-800")}>
                     {num(l.mq)} m² <span className={cn("block text-xs", l.finestre && "text-muted-foreground")}>{l.finestre ? tr("{mq} m² di vani finestrati lordi", { mq: num(l.luceLordaMq) }) : tr("Senza finestra esterna")}</span>
                   </td>)}
                 </tr>)}</tbody>

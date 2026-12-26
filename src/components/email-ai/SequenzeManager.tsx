@@ -35,6 +35,7 @@ import {
   type Sequenza, type SequenzaStepDef,
 } from "@/lib/email-ai/hooks";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 
 const TIPI: { v: Sequenza["tipo"]; label: string }[] = [
   { v: "followup_preventivo", label: "Follow-up preventivo" },
@@ -137,9 +138,12 @@ export function SequenzeManager() {
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-800">{t("Le tue sequenze")}</h3>
-          <Button size="sm" className="h-8 gap-1.5" onClick={() => setEditor(nuovaBozza(companyId))}>
-            <Plus className="h-4 w-4" /> {t("Nuova")}
-          </Button>
+          {/* Da telefono sale nel «+» della testata. */}
+          <NuovoInTestata dati={{ etichetta: t("Nuova sequenza"), onClick: () => setEditor(nuovaBozza(companyId)) }}>
+            <Button size="sm" className="h-8 gap-1.5" onClick={() => setEditor(nuovaBozza(companyId))}>
+              <Plus className="h-4 w-4" /> {t("Nuova")}
+            </Button>
+          </NuovoInTestata>
         </div>
 
         {loadingSeq ? (

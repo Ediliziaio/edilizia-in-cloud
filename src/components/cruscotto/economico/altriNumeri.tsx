@@ -22,6 +22,7 @@ export function altriNumeri({ t, colonne, attesa, nonLette, url, fatture }: {
   fatture: { importo: number; quante: number; attesa: boolean; errore: boolean } | false;
 }) {
   const nonLetto = { valore: "—", nota: t("dato non disponibile") };
+  const riservato = { valore: "—", nota: t("Importi non visibili con i tuoi permessi") };
   const trenta = colonne ? colonne.find((c) => c.id === "30") : undefined;
   const scadute = colonne ? colonne.find((c) => c.id === "scaduto") : undefined;
   const conSoldi = colonne !== false;
@@ -31,7 +32,7 @@ export function altriNumeri({ t, colonne, attesa, nonLette, url, fatture }: {
     "entrate-30": conSoldi && (
       <NumeroChiave
         icona={ArrowDownToLine} tinta={TINTA_DI.soldi} nome={t("Da incassare entro 30 giorni")} attesa={attesa} to={url}
-        {...(nonLette || !trenta ? nonLetto : { valore: formatEuroRiquadro(trenta.entrate), nota: senzaScaduto })}
+        {...(nonLette || !trenta ? nonLetto : trenta.entrate === null ? riservato : { valore: formatEuroRiquadro(trenta.entrate), nota: senzaScaduto })}
       />
     ),
     "uscite-30": conSoldi && (
@@ -43,7 +44,7 @@ export function altriNumeri({ t, colonne, attesa, nonLette, url, fatture }: {
     "saldo-30": conSoldi && (
       <NumeroChiave
         icona={Landmark} tinta={TINTA_DI.acquisito} nome={t("Saldo previsto a 30 giorni")} attesa={attesa} to={url}
-        {...(nonLette || !trenta ? nonLetto : trenta.saldo === null
+        {...(nonLette || !trenta ? nonLetto : trenta.entrate === null ? riservato : trenta.saldo === null
           ? { valore: "—", nota: t("Serve il saldo del conto in banca") }
           : { valore: formatEuroRiquadro(trenta.saldo), nota: t("in banca"), tono: trenta.saldo < 0 ? "male" as const : "neutro" as const })}
       />

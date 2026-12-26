@@ -74,12 +74,13 @@ const SCHEDE_TELEFONO = ["panoramica", "invia", "storico"];
 
 export default function SmsPage({ defaultTab = "panoramica", platformMode = false }: SmsHubPageProps) {
   const t = useT();
-  const initial = TAB_ALIASES[defaultTab] ?? defaultTab;
+  const [params] = useSearchParams();
+  // «?tab=» arriva dai vecchi indirizzi /sms-marketing/…: prima apriva sempre la Panoramica.
+  const initial = TAB_ALIASES[params.get("tab") ?? ""] ?? TAB_ALIASES[defaultTab] ?? defaultTab;
   const [activeTab, setActiveTab] = useState(initial);
   const isMobile = useIsMobile();
   const schedaVisibile = isMobile && !SCHEDE_TELEFONO.includes(activeTab) ? "panoramica" : activeTab;
   const [ricaricaOpen, setRicaricaOpen] = useState(false);
-  const [params] = useSearchParams();
   const esitoRicarica = params.get("ricarica");
   const sessionId = params.get("session_id");
   const sessioneValida = esitoRicarica === "in_attesa" && sessionId && /^cs_(test|live)_[a-zA-Z0-9_]+$/.test(sessionId);

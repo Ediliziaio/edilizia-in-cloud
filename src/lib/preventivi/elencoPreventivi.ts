@@ -101,3 +101,57 @@ export function contaPerStato<T extends { stato_unif: string }>(righe: readonly 
   for (const r of righe) out[r.stato_unif] = (out[r.stato_unif] ?? 0) + 1;
   return { ...out, all: righe.length };
 }
+
+/** Quello che serve per dire a che punto è un preventivo e cosa farne adesso. */
+export interface RigaSituazione extends RigaElenco {
+  fase?: string;
+  /** Quando il cliente ha aperto il link (solo dove si sa). */
+  apertoIl?: string | null;
+  /** Il documento risulta scaduto, anche senza la data. */
+  scaduto?: boolean;
+  /** Accettato ma non ancora diventato commessa. */
+  daTrasformare?: boolean;
+}
+
+export interface SituazionePreventivo {
+  /** Nome da scrivere al posto dello stato, quando dice di più. È solo un'etichetta: lo stato salvato non cambia. */
+  stato: string | null;
+  /** Tocca a chi vende, e aspettare costa: si scrive in arancio. */
+  urgente: boolean;
+  /** La prossima cosa da fare; null se non c'è niente da fare. */
+  cosa: string | null;
+  /** Perché proprio adesso: «scade domani», «fermo da 12 giorni». */
+  perche: string | null;
+}
+
+type Traduci = (frase: string, valori?: Record<string, string | number>) => string;
+
+/**
+ * Stato leggibile e prossima cosa da fare. Uno scaduto resta «in corso» nei dati (decisione del 22/12/2026):
+ * qui si dice soltanto che la validità è passata, e che va rinnovata.
+ */
+export function situazionePreventivo(r: RigaSituazione, t: Traduci, adesso: Date = new Date()): SituazionePreventivo {
+  if (r.stato_unif === "bozza") {
+    return { stato: null, urgente: false, cosa: eBozzaVuota(r) ? t("Completa le voci") : t("Invia al cliente"), perche: null };
+  }
+  if (r.stato_unif === "vinto") return { stato: null, urgente: false, cosa: r.daTrasformare ? t("Crea la commessa") : null, perche: null };
+  if (r.stato_unif !== "in_corso") return { stato: null, urgente: false, cosa: null, perche: null };
+
+  const allaScadenza = giorniAllaScadenza(r, adesso);
+  if (r.scaduto || (allaScadenza != null && allaScadenza < 0)) {
+    const perche = allaScadenza == null || allaScadenza >= 0 ? null : allaScadenza === -1 ? t("scaduto ieri") : t("scaduto da {n} giorni", { n: -allaScadenza });
+    return { stato: t("Scaduto"), urgente: true, cosa: t("Rinnova la validità"), perche };
+  }
+  const inScadenza = eInScadenza(r, adesso);
+  const scade = !inScadenza ? null : allaScadenza === 0 ? t("scade oggi") : allaScadenza === 1 ? t("scade domani") : t("scade tra {n} giorni", { n: allaScadenza ?? 0 });
+  const fermo = eDaSeguire(r, adesso) ? t("fermo da {n} giorni", { n: giorniDa(r.data, adesso) ?? 0 }) : null;
+  // Pronto ma mai mandato: richiamare un cliente che non ha niente in mano non serve.
+  if (r.fase === "pronto") return { stato: null, urgente: !!(scade || fermo), cosa: t("Invia al cliente"), perche: scade ?? fermo };
+  if (scade || fermo) {
+    // Una fase scelta a mano («In trattativa») resta scritta: la cosa da fare la dice la riga accanto.
+    const aMano = r.fase === "trattativa" || r.fase === "attesa";
+    return { stato: aMano ? null : t("Da richiamare"), urgente: true, cosa: t("Richiama il cliente"), perche: scade ?? fermo };
+  }
+  if (r.apertoIl) return { stato: r.fase === "trattativa" || r.fase === "attesa" ? null : t("Visto dal cliente"), urgente: false, cosa: t("Senti cosa ne pensa"), perche: null };
+  return { stato: null, urgente: false, cosa: r.fase ? t("Aspetta la risposta") : null, perche: null };
+}

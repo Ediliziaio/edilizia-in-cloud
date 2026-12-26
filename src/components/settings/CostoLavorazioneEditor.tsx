@@ -42,7 +42,7 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
         <h3 className="font-semibold">{t("Come esegui il lavoro?")}</h3>
         <p className="text-xs text-muted-foreground">{t("Calcola il costo aziendale per")} <strong>1 {unita}</strong>{t(". Il prezzo al cliente si imposta separatamente.")}</p>
       </div>
-      {costoModificato && <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("Il costo è stato modificato da un'altra funzione: manteniamo il valore attuale come costo diretto. Puoi riapplicare uno dei calcoli salvati.")}</p>}
+      {costoModificato && <p role="status" className="rounded-md bg-orange-50 p-2 text-xs text-orange-900">{t("Il costo è stato modificato da un'altra funzione: manteniamo il valore attuale come costo diretto. Puoi riapplicare uno dei calcoli salvati.")}</p>}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label={t("Metodo di costo")}>
         {(["manuale", "interna", "subappalto"] as ModalitaCostoLavorazione[]).map(m => (
           <Button key={m} type="button" variant={value.modalita === m ? "scelta" : "outline"} className="h-auto flex-col items-start gap-1 px-3 py-2.5" aria-pressed={value.modalita === m} onClick={() => onChange({ ...value, modalita: m })}>
@@ -72,7 +72,7 @@ export function CostoLavorazioneEditor({ value, onChange, costoManuale, onCostoM
             <span className="text-sm font-semibold">{calcolo.interno == null ? t("Da calcolare") : `${formatCurrency(calcolo.interno)} / ${unita}`}</span>
           </div>
           <p className="text-xs text-muted-foreground">{t("Ore per persona × operatori × costo orario aziendale, per 1 {unita}. Usa il costo aziendale, non la paga netta. Per una voce a corpo inserisci le ore dell'intero lavoro; per m² le ore necessarie a un solo m².", { unita: String(unita ?? "") })}</p>
-          {erroreDipendenti && <p role="status" className="text-xs text-amber-700">{t("Anagrafica dipendenti non disponibile. Puoi compilare manualmente operatore e costo orario.")}</p>}
+          {erroreDipendenti && <p role="status" className="text-xs text-orange-700">{t("Anagrafica dipendenti non disponibile. Puoi compilare manualmente operatore e costo orario.")}</p>}
           {value.risorse.map((r, index) => (
             <div key={r.id} className="space-y-2 rounded-md border p-3">
               <div className="flex items-center justify-between gap-2">

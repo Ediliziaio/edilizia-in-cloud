@@ -91,7 +91,7 @@ const pagina = () => render(
   <QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${G}&vista_programmazione=lavagna`]}><ProgrammazioneGiornata /></MemoryRouter></QueryClientProvider>,
 );
 const dalMenu = async (voce: string | RegExp) => {
-  fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni", hidden: true }), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Prepara/, hidden: true }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
 };
 /** «Ripeti nei giorni dopo» dal menu della scheda. */
@@ -239,16 +239,40 @@ describe("riposi, feste e chiusure (PRG-07)", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("lun 21 dic");
   });
 
-  it("dal telefono le voci stanno nel menu della scheda: un sottomenu a fianco usciva dallo schermo", async () => {
+  it("dal telefono si ripete dalla scheda aperta, senza menu a fianco", async () => {
     const largo = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
     try {
       pagina();
-      fireEvent.keyDown(screen.getByRole("button", { name: "Azioni Via Tigli" }), { key: "Enter" });
-      expect(await screen.findByRole("menuitem", { name: "Anche lun 21 dic" })).toBeVisible();
-      expect(screen.queryByRole("menuitem", { name: "Ripeti nei giorni dopo" })).toBeNull();
-      fireEvent.click(screen.getByRole("menuitem", { name: "Per 5 giorni, fino a lun 28 dic" }));
+      expect(screen.queryByRole("button", { name: "Azioni Via Tigli" })).toBeNull();
+      fireEvent.click(await screen.findByRole("button", { name: /Via Tigli/, expanded: false }));
+      fireEvent.click(screen.getByRole("button", { name: "Anche altri giorni" }));
+      expect(screen.getByRole("button", { name: "Anche lun 21 dic" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Per 5 giorni, fino a lun 28 dic" }));
       await waitFor(() => expect(Object.keys(scritte())).toEqual(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28"]));
+    } finally { Object.defineProperty(window, "innerWidth", largo); }
+  });
+
+  it("dal telefono si programma in quattro mosse, e si salva solo alla fine", async () => {
+    const largo = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    try {
+      dati({ interventi: [] });
+      pagina();
+      fireEvent.click((await screen.findAllByRole("button", { name: "Programma un lavoro" }))[0]);
+      fireEvent.click(await screen.findByRole("button", { name: /Via Tigli/ }));
+      expect(await screen.findByRole("heading", { name: "Quando?" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+      expect(await screen.findByRole("heading", { name: "Chi ci va?" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: /Luca/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Avanti con 1 persona" }));
+      expect(s.dati.cambia).not.toHaveBeenCalled();
+      const salva = await screen.findByRole("button", { name: "Salva il programma" });
+      await waitFor(() => expect(salva).toBeEnabled());
+      fireEvent.click(salva);
+      await waitFor(() => expect(s.dati.cambia).toHaveBeenCalledTimes(1));
+      const f = vi.mocked(s.dati.cambia as (f: (g: Giornata) => Giornata) => void).mock.calls[0][0];
+      expect(f({ giorno: G, interventi: [ASSISTENZA] }).interventi).toMatchObject([{ orderId: "tigli", persone: ["luca"], inizio: "08:00" }, { titolo: "Assistenza Rossi" }]);
     } finally { Object.defineProperty(window, "innerWidth", largo); }
   });
 

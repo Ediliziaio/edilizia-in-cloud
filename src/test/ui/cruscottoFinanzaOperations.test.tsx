@@ -11,9 +11,9 @@ const renderUI=(ui:ReactNode)=>render(<MemoryRouter>{ui}</MemoryRouter>);
 describe("Cruscotto: scadenze del mese",()=>{
  it("tre voci: rate da incassare, costi da pagare, differenza",()=>{
   renderUI(<FinanzaCashFlow finance={finance} isLoading={false}/>);
-  expect(screen.getByText("Rate commesse da incassare").parentElement).toHaveTextContent("600");
-  expect(screen.getByText("Costi da pagare").parentElement).toHaveTextContent("300");
-  expect(screen.getByText("Differenza prevista").parentElement).toHaveTextContent("300");
+  expect(screen.getByText("Rate commesse da incassare").closest(".dato")).toHaveTextContent("600");
+  expect(screen.getByText("Costi da pagare").closest(".dato")).toHaveTextContent("300");
+  expect(screen.getByText("Differenza prevista").closest(".dato")).toHaveTextContent("300");
  });
  it("non ripete i numeri che il Cruscotto mostra già altrove",()=>{
   renderUI(<FinanzaCashFlow finance={finance} isLoading={false}/>);

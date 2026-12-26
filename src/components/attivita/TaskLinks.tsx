@@ -25,7 +25,7 @@ const catalog = [
   ["quotes","Preventivo","marketing/preventivi","canViewPreventivi","","Clienti e vendite"],
   ["tickets","Ticket","assistenza","canViewTickets","","Clienti e vendite"],
   ["purchase_orders","Ordine di acquisto","ordini-acquisto","canViewOrders","","Acquisti e magazzino"],
-  ["ddt_ricezione","DDT","ddt","canViewOrders","","Acquisti e magazzino"],
+  ["ddt_ricezione","Bolla","ddt","canViewOrders","","Acquisti e magazzino"],
   ["documenti_fiscali","Fattura o documento emesso","documenti","canViewBilling","","Soldi"],
   ["invoices","Fattura importata","documenti/importata","canManagePayments","","Soldi"],
   ["campo_rapportini","Rapportino","ordini","canViewOrders","rapportino","Cantiere"],

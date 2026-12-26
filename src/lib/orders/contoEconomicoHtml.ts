@@ -42,6 +42,8 @@ interface Stampa {
   impegnoAcquisti?: number | null;
   mostraMargini: boolean;
   mostraIncassi: boolean;
+  /** Chi stampa non ha «Venduto e importi»: contratto e venduto delle fasi non arrivano, e valgono «—», non zero. */
+  importiRiservati?: boolean;
   baseSal?: number | null;
   origineBudget?: string;
   esclusi?: number;
@@ -153,7 +155,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   const margini = opzioni.mostraMargini && opzioni.baseSal !== null;
   const incassi = opzioni.mostraIncassi;
   const sal = opzioni.baseSal !== undefined;
-  const maturato = opzioni.baseSal === null ? null : c.ricavoMaturato;
+  const maturato = opzioni.importiRiservati || opzioni.baseSal === null ? null : c.ricavoMaturato;
   const struttura = margini ? c.struttura.consuntivo : null;
   const netto = margini ? c.margineNettoMaturato : null;
   const risultato = margini ? (netto ?? c.margineMaturato) : c.costiConsuntivo;
@@ -228,7 +230,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
       // Budget parziale o senza nessuna fonte: trattino anche nello scarto. Un previsto che ha
       // una fonte e vale zero resta zero. L'app salva 0 sulle assegnazioni senza budget: da solo non è una fonte.
       const senzaBudget = e.costoIncompleto || (!e.fontePrevisto.lavoro && !e.fontePrevisto.materiali);
-      return `<tr><td>${esc(nome)}</td><td>${pct(percentuale)}</td><td>${eur(e.venduto)}</td>
+      return `<tr><td>${esc(nome)}</td><td>${pct(percentuale)}</td><td>${eur(opzioni.importiRiservati ? null : e.venduto)}</td>
  <td>${eur(senzaBudget ? null : e.costoPrevisto)}</td><td><b>${eur(e.costoConsuntivo)}</b></td>
  <td>${scarto(senzaBudget ? null : e.scostamento)}</td>${marginiFasi ? `<td>${pct(e.margineConsuntivoPct)}</td>` : ""}</tr>`;
     },
@@ -317,14 +319,14 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
  ${intestazione("Conto economico")}
  <div class="hero"><div><div class="tag">${margini ? (netto != null ? "Dopo la struttura" : sal ? "Margine su SAL" : "Margine diretto") : "Costi diretti"}</div>
  <div class="big ${margini ? segno(risultato) : ""}">${eur(risultato)}</div>
- <small>${maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
+ <small>${opzioni.importiRiservati ? "Consuntivo" : maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
  <div>${barre}</div></div>
  ${impatti.length?`<div class="focus"><span><b>Principali scarti di costo ad oggi</b></span>${impatti.map(r=>`<span>${esc(r.nome)} · ${scarto(r.delta)}</span>`).join("")}</div>`:""}
  ${opzioni.impegnoAcquisti === null ? "<p>Impegni non verificati. Il consuntivo può includere ordini aperti.</p>" : opzioni.impegnoAcquisti ? `<p><b>Ordini aperti · ${eur(opzioni.impegnoAcquisti)}</b> a finire, esclusi dai costi sostenuti. Costi e impegni · ${eur(costoConImpegni)}</p>` : ""}
  <h2>Preventivo e consuntivo per voce</h2>
  ${tabella(
    ["Voce", "Budget", "Inc.", "Prev. oggi", "Consuntivo", "Inc.", "Scarto oggi"],
-   [totale(sal ? "Ricavi su SAL" : "Ricavi maturati", budgetRicavi, maturato, true, completato ? budgetRicavi : null, true), ...righe],
+   [totale(sal ? "Ricavi su SAL" : "Ricavi maturati", opzioni.importiRiservati ? null : budgetRicavi, maturato, true, completato && !opzioni.importiRiservati ? budgetRicavi : null, true), ...righe],
    somme,
  )}
  <p>Importi al netto IVA. Incidenze sui ricavi iniziali e maturati. Lo scarto confronta il costo sostenuto con il previsto a oggi.

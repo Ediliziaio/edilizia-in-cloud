@@ -100,7 +100,9 @@ describe("una fonte che non risponde", () => {
   it("un'uscita arrivata dopo le mie modifiche si offre anche se la giornata è già salvata", () => {
     dati({ daBozza: false, modificata: true, uscite: [{ id: "sop-1", tipo: "sopralluogo", titolo: "Rossi", codice: null, indirizzo: null, punto: null, inizio: null, fine: null, persone: [], note: null, orderId: null }] });
     pagina();
-    expect(screen.getByText(/1 assistenza o sopralluogo non ancora nella giornata/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "1 assistenza o sopralluogo non ancora nella giornata" }));
+    expect(screen.getByText(/Le assegnazioni già preparate restano conservate/)).toBeVisible();
+    expect(within(screen.getByRole("dialog")).getByRole("listitem")).toHaveTextContent("Rossi");
   });
 });
 
@@ -197,7 +199,7 @@ describe("il promemoria della sera", () => {
 describe("porta al giorno dopo", () => {
   const porta = async () => {
     pagina();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni", hidden: true }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Prepara/, hidden: true }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Porta al giorno dopo…" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Porta 2 a/ }));
   };

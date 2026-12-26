@@ -20,6 +20,8 @@ import {
 import { Plus, Package, Pencil, Trash2, Search } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useFeatureBundles, useCreateFeatureBundle, useUpdateFeatureBundle, useDeleteFeatureBundle, type FeatureBundle, type FeatureBundleInput } from "@/hooks/useFeatureBundles";
 
@@ -31,12 +33,12 @@ interface FlagRow {
 }
 
 export default function FeatureBundles() {
-  const { data: bundles = [], isLoading } = useFeatureBundles();
+  const { data: bundles = [], isLoading, isError, refetch } = useFeatureBundles();
   const createBundle = useCreateFeatureBundle();
   const updateBundle = useUpdateFeatureBundle();
   const deleteBundle = useDeleteFeatureBundle();
 
-  const { data: flags = [] } = useQuery<FlagRow[]>({
+  const { data: flags = [], isError: funzioniNonLette, refetch: rileggiFunzioni } = useQuery<FlagRow[]>({
     queryKey: ["feature-bundles-flags"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -116,7 +118,7 @@ export default function FeatureBundles() {
   const flagsByCategory = useMemo(() => {
     const groups: Record<string, FlagRow[]> = {};
     for (const f of filteredFlags) {
-      const cat = f.category ?? "other";
+      const cat = f.category ?? "Altro";
       if (!groups[cat]) groups[cat] = [];
       groups[cat].push(f);
     }
@@ -128,21 +130,24 @@ export default function FeatureBundles() {
 
   const azioni = (b: FeatureBundle) => (
     <span className="flex shrink-0 items-center justify-end">
-      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Modifica bundle ${b.name}`} title="Modifica" onClick={() => openEdit(b)}><Pencil className="h-4 w-4" /></Button>
-      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" aria-label={`Elimina bundle ${b.name}`} title="Elimina" onClick={() => setDeleteTarget(b)}><Trash2 className="h-4 w-4" /></Button>
+      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Modifica ${b.name}`} title="Modifica" onClick={() => openEdit(b)}><Pencil className="h-4 w-4" /></Button>
+      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" aria-label={`Elimina ${b.name}`} title="Elimina" onClick={() => setDeleteTarget(b)}><Trash2 className="h-4 w-4" /></Button>
     </span>
   );
   const nomi = (b: FeatureBundle) => b.feature_keys.map((k) => flags.find((f) => f.key === k)?.name ?? k).join(", ");
 
   return (
-    <PaginaAzienda titolo="Feature Bundles" icona={Package} nuovo={{ etichetta: "Nuovo bundle", breve: "Bundle", onClick: openCreate }}>
+    <PaginaAzienda titolo="Pacchetti di funzioni" icona={Package} nuovo={{ etichetta: "Nuovo pacchetto", breve: "Pacchetto", onClick: openCreate }}>
+        <p className="text-sm text-muted-foreground">Un pacchetto accende più funzioni insieme a un'azienda, dalla sua scheda. Cambiarlo qui non tocca le aziende che l'hanno già ricevuto.</p>
         <Card className="overflow-hidden"><CardContent className="p-0">
           {isLoading ? (
             <p className="py-12 text-center text-sm text-muted-foreground">Caricamento…</p>
+          ) : isError ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-destructive">I pacchetti non sono stati letti.<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetch()}>Riprova</Button></div>
           ) : bundles.length === 0 ? (
-            <StatoVuoto icona={Package} titolo="Nessun bundle creato"
-              testo={'Crea il tuo primo bundle riutilizzabile. Potrai applicarlo a qualsiasi azienda con un click dalla pagina "Pacchetto custom" del cliente.'}
-              azione={<Button variant="outline" size="sm" onClick={openCreate}><Plus className="mr-1 h-4 w-4" />Crea primo bundle</Button>} />
+            <StatoVuoto icona={Package} titolo="Nessun pacchetto"
+              testo="Metti insieme le funzioni che dai spesso, per accenderle a un'azienda in un colpo solo."
+              azione={<Button variant="outline" size="sm" onClick={openCreate}><Plus className="mr-1 h-4 w-4" />Crea il primo pacchetto</Button>} />
           ) : (
             <>
               <ul className="divide-y md:hidden">
@@ -150,7 +155,7 @@ export default function FeatureBundles() {
                   <li key={b.id} className="flex items-start gap-2 px-3 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{b.name}</p>
-                      <p className="text-xs text-muted-foreground">{b.feature_keys.length} feature · {formatEuro(b.price_monthly)}/mese{b.category ? ` · ${b.category}` : ""}</p>
+                      <p className="text-xs text-muted-foreground">{b.feature_keys.length} funzioni · {b.price_monthly == null ? "senza prezzo" : `${formatEuro(b.price_monthly)} al mese`}{b.category ? ` · ${b.category}` : ""}</p>
                       {b.description && <p className="line-clamp-2 text-xs text-muted-foreground">{b.description}</p>}
                       <p className="line-clamp-2 text-xs text-muted-foreground">{nomi(b)}</p>
                     </div>
@@ -160,11 +165,11 @@ export default function FeatureBundles() {
               </ul>
               <Table wrapperClassName="hidden md:block">
                 <TableHeader><TableRow className="whitespace-nowrap">
-                  <TableHead>Bundle</TableHead>
+                  <TableHead>Pacchetto</TableHead>
                   <TableHead>Descrizione</TableHead>
                   <TableHead>Categoria</TableHead>
                   <TableHead className="text-right">Al mese</TableHead>
-                  <TableHead className="text-right">Feature</TableHead>
+                  <TableHead className="text-right">Funzioni</TableHead>
                   <TableHead>Quali</TableHead>
                   <TableHead><span className="sr-only">Azioni</span></TableHead>
                 </TableRow></TableHeader>
@@ -190,20 +195,20 @@ export default function FeatureBundles() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editTarget ? "Modifica bundle" : "Nuovo bundle"}</DialogTitle>
+            <DialogTitle>{editTarget ? "Modifica pacchetto" : "Nuovo pacchetto"}</DialogTitle>
             <DialogDescription>
-              Configura nome, descrizione e set di feature_keys da abilitare in batch.
+              {editTarget ? "Vale per chi lo riceve da adesso: le aziende che l'hanno già tengono le funzioni di prima." : "Scegli le funzioni da accendere insieme. Nessuna azienda cambia finché non glielo dai."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="b-name">Nome *</Label>
+                <Label htmlFor="b-name">Nome</Label>
                 <Input
                   id="b-name"
                   value={form.name}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="es. Pacchetto Solo Render"
+                  placeholder="Es. Solo render"
                   maxLength={100}
                 />
               </div>
@@ -214,7 +219,7 @@ export default function FeatureBundles() {
                   value={form.description ?? ""}
                   onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                   rows={2}
-                  placeholder="Per quale cliente tipo è questo bundle"
+                  placeholder="Per che tipo di cliente è"
                 />
               </div>
               <div className="space-y-1.5">
@@ -223,11 +228,11 @@ export default function FeatureBundles() {
                   id="b-cat"
                   value={form.category ?? ""}
                   onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                  placeholder="es. serramentista, marketing"
+                  placeholder="Es. serramentisti"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="b-price">Prezzo mensile (€)</Label>
+                <Label htmlFor="b-price">Prezzo al mese, €</Label>
                 <Input
                   id="b-price"
                   type="number"
@@ -235,24 +240,25 @@ export default function FeatureBundles() {
                   min="0"
                   value={form.price_monthly ?? ""}
                   onChange={(e) => setForm((p) => ({ ...p, price_monthly: e.target.value === "" ? null : Number(e.target.value) }))}
-                  placeholder="49.00"
+                  placeholder="49"
                 />
               </div>
             </div>
 
             <div>
               <Label className="text-sm font-semibold mb-2 block">
-                Feature incluse ({form.feature_keys.length} selezionate)
+                Funzioni incluse ({form.feature_keys.length})
               </Label>
               <div className="relative mb-2">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={searchFlag}
                   onChange={(e) => setSearchFlag(e.target.value)}
-                  placeholder="Cerca feature..."
+                  aria-label="Cerca una funzione" placeholder="Cerca una funzione"
                   className="pl-9 h-9 text-sm"
                 />
               </div>
+              {funzioniNonLette && <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void rileggiFunzioni()}>Riprova</Button>}>Le funzioni non sono state lette.</Avviso>}
               <div className="border rounded-md max-h-72 overflow-y-auto p-2 space-y-3">
                 {Object.entries(flagsByCategory).map(([cat, items]) => (
                   <div key={cat}>
@@ -265,10 +271,9 @@ export default function FeatureBundles() {
                           checked={form.feature_keys.includes(f.key)}
                           onCheckedChange={() => toggleFlag(f.key)}
                         />
-                        <span className="flex-1 truncate">{f.name}</span>
-                        <code className="text-xs text-muted-foreground bg-muted px-1 py-0.5 rounded">{f.key}</code>
+                        <span className="flex-1 truncate" title={f.key}>{f.name}</span>
                         {f.price_per_month != null && (
-                          <span className="text-xs text-muted-foreground shrink-0">€{f.price_per_month}/m</span>
+                          <span className="text-xs text-muted-foreground shrink-0">{formatEuro(f.price_per_month)} al mese</span>
                         )}
                       </label>
                     ))}
@@ -288,7 +293,7 @@ export default function FeatureBundles() {
                 updateBundle.isPending
               }
             >
-              {editTarget ? "Salva modifiche" : "Crea bundle"}
+              {editTarget ? "Salva" : "Crea pacchetto"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -298,10 +303,9 @@ export default function FeatureBundles() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Eliminare il bundle "{deleteTarget?.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>Eliminare «{deleteTarget?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
-              Il bundle non sarà più disponibile nei preset. Le aziende che lo hanno già applicato
-              mantengono le feature attive (gli override per-azienda non vengono toccati).
+              Non si potrà più dare ad altre aziende. Chi l'ha già ricevuto tiene le sue funzioni.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

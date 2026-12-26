@@ -55,6 +55,8 @@ interface AnalyzeRequest {
   hint?: string;
   /** Soltanto lettura RLS del risultato richiesto: nessun claim, file o provider. */
   cached_only_analysis_id?: string;
+  /** La persona ha chiesto di ripetere una lettura rimasta senza esito, sapendo che può costare di nuovo. */
+  ripeti_esito_incerto?: boolean;
 }
 
 type AnyRecord = Record<string, unknown>;
@@ -270,6 +272,7 @@ async function buildParserInvocation(
     fileSize?: number;
     mimeType?: string;
     hint?: string;
+    tempoMs: number;
   },
 ): Promise<ParserInvocation | null> {
   const resolvedFileName = params.fileName ?? params.storagePath.split("/").pop() ?? "documento";
@@ -337,7 +340,7 @@ async function buildParserInvocation(
         if (!financeStoragePath.startsWith(`${params.companyId}/`)) return null;
         return {
           functionName: params.parserName,
-          body: { storage_path: financeStoragePath, hint: params.hint ? { note: params.hint } : undefined },
+          body: { storage_path: financeStoragePath, hint: params.hint ? { note: params.hint } : undefined, tempo_ms: params.tempoMs },
         };
       }
 
@@ -355,7 +358,8 @@ async function buildParserInvocation(
         if (!listinoStoragePath.startsWith(`${params.userId}/`)) return null;
         return {
           functionName: params.parserName,
-          body: { storage_path: listinoStoragePath, object_type: "product" },
+          // Il gateway conta 150 secondi da quando è partita l'analisi, non da quando parte il lettore.
+          body: { storage_path: listinoStoragePath, object_type: "product", tempo_ms: params.tempoMs },
         };
       }
 
@@ -378,6 +382,16 @@ async function buildParserInvocation(
   }
 }
 
+/** Le pagine o le fasce che il lettore dichiara di non aver letto per intero; `null` se ha letto tutto. */
+function parteNonLetta(res: AnyRecord): string | null {
+  const l = (res.lettura ?? {}) as { pagine_mancanti?: number[]; pagine_parziali?: number[]; parziale?: boolean };
+  const pagine = [...new Set([...(l.pagine_mancanti ?? []), ...(l.pagine_parziali ?? [])])].sort((a, b) => a - b);
+  const fasce = Array.isArray(res.fasce_mancanti) ? res.fasce_mancanti : [];
+  if (pagine.length) return `Lettura incompleta: controlla le pagine ${pagine.join(", ")}.`;
+  if (fasce.length) return `Lettura incompleta: controlla le fasce ${fasce.join(", ")}.`;
+  return l.parziale ? "Lettura incompleta: il documento non è stato letto fino in fondo." : null;
+}
+
 function normalizeParserResult(
   parserName: string,
   parserRes: unknown,
@@ -395,12 +409,14 @@ function normalizeParserResult(
       rows: res.rows ?? [],
       confidence: res.confidence ?? null,
       detected_supplier: res.detected_supplier ?? null,
+      lettura: res.lettura ?? null,
     };
   } else if (parserName === "ai-tabella-finanziamento-extract") {
     extracted = {
       rows: res.rows ?? [],
       detected: res.detected ?? null,
       confidence: res.confidence ?? null,
+      fasce_mancanti: res.fasce_mancanti ?? [],
     };
   } else {
     extracted = res;
@@ -426,6 +442,12 @@ function campiPubbliciAnalisi(fields: unknown): AnyRecord | null {
 function rispostaRiconciliazione(analysisId: string, cors: Record<string, string>): Response {
   return jsonResponse({ analysis_id: analysisId, status: "processing", code: "analysis_reconciliation_required",
     error: "L'esito della lettura precedente non è ancora certo. Verifica l'analisi prima di ripeterla: non sono state avviate altre chiamate AI." }, 409, cors);
+}
+/** Il lavoro si è chiuso senza sapere com'è andata, oppure è fermo da più tempo di quanto una funzione possa vivere. */
+function senzaEsito(row: AnyRecord): boolean {
+  if (row.status !== "processing") return false;
+  const age = Date.now() - Date.parse(String(row.updated_at ?? ""));
+  return !Number.isFinite(age) || age >= ATTESA_ANALISI_MS || row.error_message === "analysis_outcome_uncertain";
 }
 function rispostaAnalisiEsistente(row: AnyRecord, cors: Record<string, string>): Response | null {
   if (row.status === "success" || row.status === "review_required") {
@@ -461,8 +483,7 @@ function rispostaAnalisiEsistente(row: AnyRecord, cors: Record<string, string>):
     }, 200, cors);
   }
   if (row.status !== "processing") return null;
-  const age = Date.now() - Date.parse(String(row.updated_at ?? ""));
-  if (!Number.isFinite(age) || age >= ATTESA_ANALISI_MS || row.error_message === "analysis_outcome_uncertain") return rispostaRiconciliazione(String(row.id), cors);
+  if (senzaEsito(row)) return rispostaRiconciliazione(String(row.id), cors);
   return jsonResponse({ analysis_id: row.id, status: "processing", retry_after_seconds: 3 }, 202, { ...cors, "Retry-After": "3" });
 }
 
@@ -574,9 +595,12 @@ serve(async (req) => {
         if (visibilityError) return errorResponse("Lettura dell'analisi non disponibile.", visibilityError.code === "42501" ? 403 : 503, cors);
         if (!visible) return errorResponse("Analisi non disponibile o non accessibile.", 404, cors);
         existing = visible;
-        const response = rispostaAnalisiEsistente(existing, cors);
+        // «Ripeti la lettura» lo decide una persona, e solo su un'analisi senza esito: mai un retry automatico, e mai
+        // sopra un lavoro ancora vivo. Il confronto su updated_at qui sotto lascia passare una sola richiesta.
+        const ripeti = body.ripeti_esito_incerto === true && senzaEsito(existing);
+        const response = ripeti ? null : rispostaAnalisiEsistente(existing, cors);
         if (response) return response;
-        if (!["pending", "failed"].includes(existing.status) || typeof existing.updated_at !== "string") return rispostaRiconciliazione(existing.id, cors);
+        if (!ripeti && !["pending", "failed"].includes(existing.status) || typeof existing.updated_at !== "string") return rispostaRiconciliazione(existing.id, cors);
       }
       if (!scritturaVerificata) {
         // Il worker usa service_role per l'audit, quindi la sola RLS non basta.
@@ -725,6 +749,7 @@ serve(async (req) => {
           fileSize: letto.size,
           mimeType: resolvedMimeType,
           hint,
+          tempoMs: 130_000 - (Date.now() - t0),
         });
 
         if (!invocation) {
@@ -763,6 +788,12 @@ serve(async (req) => {
           } else if (parserRes && typeof parserRes === "object") {
             structuredFields = normalizeParserResult(invocation.functionName, parserRes, invocation.metadata);
             parserUsed = invocation.functionName;
+            // Monca si mostra, ma non si salva come riuscita: rimandare lo stesso file la ridarebbe uguale per sempre.
+            const manca = parteNonLetta(parserRes as AnyRecord);
+            if (manca) {
+              parserFallito = true;
+              parserWarnings.push({ code: "parser_partial", severity: "warn", message: manca });
+            }
           }
         }
       } catch (e) {
@@ -801,7 +832,7 @@ serve(async (req) => {
         structured_fields: structuredFields,
         validation_warnings: warnings,
         status: stato.salvato,
-        error_message: parserFallito ? (parserWarnings.find((w) => w.code === "parser_failed" || w.code === "parser_exception")?.message ?? null) : null,
+        error_message: parserFallito ? (parserWarnings.find((w) => w.code === "parser_failed" || w.code === "parser_partial" || w.code === "parser_exception")?.message ?? null) : null,
         pages_count: pageCount,
         processing_time_ms: processingMs,
         cost_eur: costEur,

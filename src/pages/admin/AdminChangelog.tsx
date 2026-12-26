@@ -160,7 +160,7 @@ export default function AdminChangelog() {
   });
 
   return (
-    <PaginaAzienda titolo="Changelog" icona={Sparkles} nuovo={{ etichetta: "Nuova voce", breve: "Nuova", onClick: () => setEditing(EMPTY_FORM) }}>
+    <PaginaAzienda titolo="Novità" icona={Sparkles} nuovo={{ etichetta: "Nuova voce", breve: "Nuova", onClick: () => setEditing(EMPTY_FORM) }}>
       <p className="text-xs text-muted-foreground">
         Gli utenti le vedono in «Cosa c&apos;è di nuovo»: prima quelle in evidenza, poi le più recenti. Le bozze restano nascoste.
       </p>
@@ -309,7 +309,7 @@ export default function AdminChangelog() {
                 <div>
                   <Label htmlFor="cl-pub" className="text-sm">Pubblicato</Label>
                   <p className="text-xs text-muted-foreground">
-                    Visibile agli utenti
+                    {editing.is_published ? "La vedono tutti gli utenti di tutte le aziende" : "Bozza: la vede solo il team"}
                   </p>
                 </div>
                 <Switch
@@ -330,7 +330,7 @@ export default function AdminChangelog() {
               disabled={save.isPending || !editing?.title?.trim() || !editing?.body_md?.trim()}
             >
               {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {editing?.id ? "Salva modifiche" : "Pubblica"}
+              {editing?.id ? "Salva modifiche" : editing?.is_published ? "Pubblica" : "Salva bozza"}
             </Button>
           </DialogFooter>
         </DialogContent>

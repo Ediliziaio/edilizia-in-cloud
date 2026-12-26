@@ -1,6 +1,7 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useForecastLedger } from "@/hooks/useForecastLedger";
+import { letturaCompleta } from "@/lib/finance/caricaPrevisionale";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { useNavigate } from "react-router-dom";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -31,7 +32,7 @@ function Residui({ dal, al }: { dal: string; al: string }) {
   const stimati = righe?.filter((m) => m.estimated).length;
   const testo = isPending
     ? t("Calcolo…")
-    : !righe || isError || data.issues.length
+    : !righe || isError || !letturaCompleta(data)
       ? t("Verifica le fonti")
       : formatEuroRiquadro(righe.reduce((s, m) => s + m.cents, 0) / 100);
   const nota =

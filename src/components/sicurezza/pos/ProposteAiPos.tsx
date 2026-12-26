@@ -65,7 +65,7 @@ export function PerimetroAiPos({ companyId, orderId, posId, inSubappalto, psc, i
           </label>)}
         </fieldset>}
         {query.isLoading && <p className="text-sm text-muted-foreground" role="status">{t("Caricamento delle fasi…")}</p>}
-        {query.isError && <p className="text-sm text-amber-800">{t("Fasi non disponibili. Puoi descrivere qui le lavorazioni.")}</p>}
+        {query.isError && <p className="text-sm text-orange-800 dark:text-orange-300">{t("Fasi non disponibili. Puoi descrivere qui le lavorazioni.")}</p>}
         <div className="space-y-2 rounded-lg border p-2.5">
           <Button size="sm" type="button" variant="ghost" aria-expanded={apriComputo} disabled={occupato}
             onClick={() => setApriComputo(v => !v)}>{t("Capitoli del computo")}{capitoli.length ? ` (${capitoli.length})` : ""}</Button>
@@ -162,11 +162,11 @@ export function RevisioneProposteAiPos({ risultato, modalitaVuota, preesistenti,
           <DialogDescription>{tr("Rivedi i testi proposti. Puoi compilare i campi vuoti di una scheda esistente o aggiungere una lavorazione.")}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-2 overflow-y-auto pr-1">
-          {!!risultato.avvisi?.length && <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+          {!!risultato.avvisi?.length && <div className="flex gap-2 rounded-md border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-2.5 text-xs text-orange-800 dark:text-orange-300">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <ul className="space-y-1">{risultato.avvisi.map(a => <li key={a}>{a}</li>)}</ul>
           </div>}
-          {risultato.copertura_psc && <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+          {risultato.copertura_psc && <div className="flex gap-2 rounded-md border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-2.5 text-xs text-orange-800 dark:text-orange-300">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <CoperturaPscPos copertura={risultato.copertura_psc} />
           </div>}
@@ -201,7 +201,7 @@ export function RevisioneProposteAiPos({ risultato, modalitaVuota, preesistenti,
                 </div>}
                 {giaPresente(l) && !azione && <p className="text-xs text-muted-foreground">{tr("Scheda già in bozza. Scegli come aggiornarla.")}</p>}
                 {l.fonti_scheda && <RiferimentiSchedaPos fonti={l.fonti_scheda} />}
-                {!!l.fonti_scheda?.quesiti?.length && <p className="text-xs text-amber-800">{tr("{n} dettagli da confermare sul cantiere", { n: l.fonti_scheda.quesiti.length })}</p>}
+                {!!l.fonti_scheda?.quesiti?.length && <p className="text-xs text-orange-800 dark:text-orange-300">{tr("{n} dettagli da confermare sul cantiere", { n: l.fonti_scheda.quesiti.length })}</p>}
                 {!!risultato.ditte?.length && !aggiornamenti[l.id] && <label className="block space-y-1 text-xs">
                   <span>{tr("Chi esegue · {titolo}", { titolo: l.titolo || tr("lavorazione") })}</span>
                   <select className="block min-h-9 w-full rounded-md border bg-background px-2" disabled={!scelte.has(l.id)}

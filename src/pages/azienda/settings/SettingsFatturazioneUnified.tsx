@@ -11,6 +11,7 @@
  * URL: /azienda/impostazioni/fatturazione?tab=esterna|nativa (senza: quelle del modo scelto)
  * Redirect: /azienda/impostazioni/fatturazione-nativa → ?tab=nativa; ?tab=cassa → Integrazioni
  */
+import { BarraInArrivo, BarraInCima } from "@/components/impostazioni/BarraImpostazioni";
 import { lazy, Suspense, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -32,9 +33,12 @@ const SettingsBilling = lazy(() => import("@/pages/azienda/settings/SettingsBill
 const ImpostazioniFatturazione = lazy(() => import("@/pages/azienda/fatturazione/ImpostazioniFatturazione"));
 
 const TabFallback = () => (
-  <div className="flex items-center justify-center py-12">
-    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-  </div>
+  <>
+    <BarraInArrivo />
+    <div className="flex items-center justify-center py-12">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  </>
 );
 
 const VALID_TABS = new Set(["esterna", "nativa"]);
@@ -90,7 +94,8 @@ export default function SettingsFatturazioneUnified() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+     <BarraInCima>
       <section className="rounded-xl border bg-card">
         {isChosen && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
@@ -159,7 +164,7 @@ export default function SettingsFatturazioneUnified() {
               Il controllo della modalità resta anche nelle funzioni server. */}
           <fieldset disabled={isLoading || !isNative} ref={(element) => { element?.toggleAttribute("inert", isLoading || !isNative); }} className={isLoading || !isNative ? "m-0 min-w-0 border-0 p-0 opacity-70" : "m-0 min-w-0 border-0 p-0"}>
             <Suspense fallback={<TabFallback />}>
-              <ImpostazioniFatturazione />
+              <ImpostazioniFatturazione soloLettura={isLoading || !isNative} />
             </Suspense>
           </fieldset>
         </div>
@@ -167,6 +172,7 @@ export default function SettingsFatturazioneUnified() {
 
       {/* La partita doppia: solo per chi tiene la contabilità in casa (docs/piano-contabilita-un-posto-solo.md). */}
       <ContabilitaInCasa />
+     </BarraInCima>
     </div>
   );
 }

@@ -118,8 +118,8 @@ function InquadraturaDettaglio({ pianta, vista, localeId, dimensioni, soggetto, 
         <dd className="text-sm font-semibold tabular-nums">{t("{cm} cm", { cm: formato.format(cm) })}</dd>
       </div>)}
     </dl>
-    {soggetto.avviso && <p className="text-sm text-amber-800 dark:text-amber-300">{soggetto.avviso}</p>}
-    {erroreSalvataggio && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("Salvataggio nel browser da riprovare. Puoi scaricare il PNG.")}</p>}
+    {soggetto.avviso && <p className="text-sm text-orange-800 dark:text-orange-300">{soggetto.avviso}</p>}
+    {erroreSalvataggio && <p role="status" className="text-sm text-orange-800 dark:text-orange-300">{t("Salvataggio nel browser da riprovare. Puoi scaricare il PNG.")}</p>}
     {salvata && erroreRender && <p role="alert" className="text-sm text-destructive">{erroreRender}</p>}
     {!angoloDisponibile || erroreVista ? <p role="status" className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
       {erroreVista || t("Lo spazio per la camera è insufficiente. Puoi controllare il dettaglio nella pianta.")}

@@ -35,16 +35,17 @@ export function useGPS(companyId: string | null) {
     status: "idle",
   });
 
-  const requestPosition = useCallback((): Promise<void> => {
-    if (!companyId) return Promise.resolve();
+  /** Restituisce la posizione appena letta (null se non c'è): lo stato dell'hook si aggiorna solo al disegno dopo. */
+  const requestPosition = useCallback((): Promise<GPSResult | null> => {
+    if (!companyId) return Promise.resolve(null);
     if (!navigator.geolocation) {
       setResult((r) => ({ ...r, status: "error" }));
-      return Promise.resolve();
+      return Promise.resolve(null);
     }
 
     setResult((r) => ({ ...r, status: "loading" }));
 
-    return new Promise<void>((resolve) => {
+    return new Promise<GPSResult | null>((resolve) => {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           const lat = pos.coords.latitude;
@@ -100,8 +101,9 @@ export function useGPS(companyId: string | null) {
             // geocoding is best-effort
           }
 
-          setResult({ lat, lng, accuracy, address, in_sede, sede_nome, sede_id, status: "success" });
-          resolve();
+          const letta: GPSResult = { lat, lng, accuracy, address, in_sede, sede_nome, sede_id, status: "success" };
+          setResult(letta);
+          resolve(letta);
         },
         (err) => {
           // GPS denied or error: don't block the UI — resolve anyway
@@ -109,7 +111,7 @@ export function useGPS(companyId: string | null) {
             ...r,
             status: err.code === 1 ? "denied" : "error",
           }));
-          resolve();
+          resolve(err.code === 1 ? { lat: 0, lng: 0, accuracy: 0, in_sede: false, status: "denied" } : null);
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );

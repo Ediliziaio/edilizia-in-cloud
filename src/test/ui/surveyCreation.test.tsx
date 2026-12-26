@@ -273,7 +273,9 @@ describe("Nuovo sopralluogo: flusso e riepilogo", () => {
     render(
       <Page entry="/azienda/sopralluoghi/nuovo?order=order1&client=client1&address=Via%20Cantiere%201" />,
     );
-    await details();
+    // Cliente e commessa ci sono già: dal primo passo si va dritti a luogo e data.
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Continua" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Crea e apri il rilievo" }),
     );

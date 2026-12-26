@@ -70,7 +70,7 @@ describe("il ruolo", () => {
 });
 
 describe("cosa si vede e cosa si apre", () => {
-  const menu = leggi("src/components/layouts/AdminLayout.tsx");
+  const menu = leggi("src/config/adminNav.ts");
   const rotte = leggi("src/routes/adminRoutes.tsx");
 
   it("nel menu, con il solo permesso CRM compaiono tre voci: Contatti, Opportunità e Calendario", () => {
@@ -115,7 +115,7 @@ describe("cosa si vede e cosa si apre", () => {
     const layout = leggi("src/components/layouts/AdminLayout.tsx");
     expect(layout).toContain('const soloCrm = role === "platform_callcenter"');
     expect(layout).toContain("{soloSuperAdmin && <QuickLoginPopover />}");
-    expect(layout).toContain('{!soloCrm && <SilvioFAB mode="admin" />}');
+    expect(layout).toMatch(/\{!soloCrm && <SilvioFAB mode="admin"[^>]*\/>\}/);
     expect(layout).toContain("{!soloCrm && <AdminQuickActions />}");
   });
 });

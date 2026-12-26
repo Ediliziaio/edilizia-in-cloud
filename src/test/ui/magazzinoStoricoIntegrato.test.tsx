@@ -14,7 +14,7 @@ beforeEach(()=>{state.costs=true;state.csv.mockReset();});
 describe('Storico del magazzino: resi, unità e costi',()=>{
  it('distingue il reso e conta i movimenti senza sommare metri e pezzi',()=>{
   mount();expect(screen.getByText('Reso da cantiere')).toBeTruthy();expect(screen.getByText('+1,25 m')).toBeTruthy();expect(screen.getByText('+10 pz')).toBeTruthy();
-  const card=screen.getByText('Carichi e resi · movimenti').parentElement!;expect(card.textContent).toContain('2');expect(card.textContent).not.toContain('11,25');
+  const card=screen.getByText('Carichi e resi · movimenti').closest('.dato')!;expect(card.textContent).toContain('2');expect(card.textContent).not.toContain('11,25');
  });
  it('esporta le unità e non mostra né esporta valori senza il permesso',()=>{
   state.costs=false;mount();expect(screen.queryByText('Valore movimentato')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'CSV'}));

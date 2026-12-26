@@ -51,7 +51,7 @@ export function InstallationEnvelopePanel({
             <div key={m.key}>
               <dt className="text-[10px] text-slate-500">{t(m.label)}</dt>
               <dd
-                className={`text-xs font-medium ${m.value == null ? "text-amber-800" : "text-slate-900"}`}
+                className={`text-xs font-medium ${m.value == null ? "text-orange-800" : "text-slate-900"}`}
               >
                 {m.value == null
                   ? t("Da rilevare")
@@ -64,7 +64,7 @@ export function InstallationEnvelopePanel({
           <p
             key={w}
             role="status"
-            className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"
+            className="rounded-lg border border-orange-200 bg-orange-50 p-2 text-xs text-orange-900"
           >
             {t(w)}
           </p>

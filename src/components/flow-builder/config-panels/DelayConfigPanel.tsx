@@ -34,17 +34,19 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
     <div className="space-y-4">
       {/* Tipo */}
       <div className="space-y-1.5">
-        <Label className="text-xs">{t("Tipo attesa")}</Label>
+        <Label className="text-xs">{t("Aspetta")}</Label>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { val: "attendi", label: t("Attendi per"), icon: Clock },
+            { val: "attendi", label: t("Un certo tempo"), icon: Clock },
             { val: "fino_a", label: t("Fino a un orario"), icon: CalendarDays },
             { val: "prima_appuntamento", label: t("Prima dell'appuntamento"), icon: CalendarClock },
           ].map(opt => {
             const Icon = opt.icon;
             return (
               <button
+                type="button"
                 key={opt.val}
+                aria-current={tipo === opt.val ? "true" : undefined}
                 onClick={() => onPatch({ delay_tipo: opt.val,
                   ...(opt.val === "fino_a" && !config.delay_orario ? { delay_orario: "09:00" } : {}),
                   ...(opt.val === "prima_appuntamento" && config.delay_ore == null ? { delay_ore: 24 } : {}),
@@ -53,7 +55,7 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
                   "flex items-center justify-center gap-1.5 p-2 rounded-lg border text-center text-xs font-medium transition-all",
                   opt.val === "prima_appuntamento" && "col-span-2",
                   tipo === opt.val
-                    ? "bg-primary/10 border-primary text-primary"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "border-border text-muted-foreground hover:bg-accent/50"
                 )}
               >
@@ -71,13 +73,14 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
           <div className="flex gap-2">
             <Input
               type="number"
+              aria-label={t("Quanto")}
               min={1}
               value={displayedDuration}
               onChange={e => onPatch({ delay_durata: e.target.value === "" ? "" : Number(e.target.value), delay_unita: displayedUnit })}
-              className="h-8 text-xs w-20"
+              className="h-9 w-24 text-sm"
             />
             <Select value={displayedUnit} onValueChange={v => onPatch({ delay_unita: v, delay_durata: displayedDuration })}>
-              <SelectTrigger className="h-8 text-xs flex-1">
+              <SelectTrigger aria-label={t("Unità di tempo")} className="h-9 flex-1 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -100,9 +103,10 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
           <Label className="text-xs">{t("Orario specifico")}</Label>
           <Input
             type="time"
+            aria-label={t("Orario specifico")}
             value={config.delay_orario || "09:00"}
             onChange={e => onChange("delay_orario", e.target.value)}
-            className="h-8 text-xs"
+            className="h-9 text-sm"
           />
         </div>
       )}
@@ -114,13 +118,14 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
           <div className="flex gap-2">
             <Input
               type="number"
+              aria-label={t("Quanto")}
               min={1}
               value={valoreApp}
               onChange={e => scriviApp(parseInt(e.target.value) || 1, unitaApp)}
-              className="h-8 text-xs w-20"
+              className="h-9 w-24 text-sm"
             />
             <Select value={unitaApp} onValueChange={u => scriviApp(valoreApp, u)}>
-              <SelectTrigger className="h-8 text-xs flex-1">
+              <SelectTrigger aria-label={t("Unità di tempo")} className="h-9 flex-1 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -129,7 +134,7 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
               </SelectContent>
             </Select>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t("Si conta dal primo appuntamento futuro del contatto. Se l'appuntamento non c'è, o è già passato, il flusso prosegue subito.")}
           </p>
         </div>
@@ -144,6 +149,7 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
             const attivo = giorniAttivi.includes(i);
             return (
               <button
+                type="button"
                 key={i}
                 aria-pressed={attivo}
                 disabled={attivo && giorniAttivi.length === 1}
@@ -155,7 +161,7 @@ export function DelayConfigPanel({ config, onChange, onPatch }: DelayConfigPanel
                   onChange("delay_giorni_settimana", next);
                 }}
                 className={cn(
-                  "w-8 h-8 rounded-lg text-[10px] font-semibold transition-all",
+                  "h-9 w-10 rounded-lg text-xs font-medium transition-colors",
                   attivo
                     ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "bg-muted text-muted-foreground hover:bg-accent"

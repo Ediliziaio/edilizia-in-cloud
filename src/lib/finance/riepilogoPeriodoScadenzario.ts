@@ -28,9 +28,11 @@ export interface RigaRiepilogo {
 }
 
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
+/** Rata di commessa senza importo: chi guarda non può vederlo (24/12/2026). È aperta; i totali che la comprendono mancano. */
+const eNascosta = (r: RigaRiepilogo) => r.amount === null && r.direction === "entrata";
 const residuoDi = (r: RigaRiepilogo) => arrotonda(Number(r.amount || 0) - Number(r.paid_amount || 0));
 const vuota = (): RiepilogoDirezione => ({ totale: { n: 0, importo: 0 }, saldato: { n: 0, importo: 0 }, aperto: { n: 0, importo: 0 }, scaduto: { n: 0, importo: 0 } });
-const somma = (s: Somma, importo: number) => { s.n += 1; s.importo = arrotonda(s.importo + importo); };
+const somma = (s: Somma, importo: number | null) => { s.n += 1; s.importo = s.importo === null || importo === null ? null : arrotonda(s.importo + importo); };
 
 /** Le righe aperte per le linguette: stesso criterio del filtro server (da_pagare/parziale). */
 const eAperta = (r: RigaRiepilogo) => r.status === "da_pagare" || r.status === "parziale";
@@ -53,9 +55,13 @@ export function calcolaRiepilogo(
     const importo = Number(r.amount || 0);
     const pagato = Number(r.paid_amount || 0);
     const residuo = residuoDi(r);
-    somma(d.totale, importo);
+    const nascosta = eNascosta(r);
+    somma(d.totale, nascosta ? null : importo);
     if (pagato > 0) d.saldato.importo = arrotonda(d.saldato.importo + pagato);
-    if (residuo <= 0 || r.status === "pagata") d.saldato.n += 1;
+    if (nascosta && r.status !== "pagata") {
+      somma(d.aperto, null);
+      if (r.due_date && r.due_date < oggi) somma(d.scaduto, null);
+    } else if (residuo <= 0 || r.status === "pagata") d.saldato.n += 1;
     if (residuo > 0 && r.status !== "pagata") {
       somma(d.aperto, residuo);
       const coperto = (r.id && coperti?.perRiga.get(r.id)) || 0;
@@ -70,7 +76,7 @@ export function calcolaRiepilogo(
       linguette.aperte += 1;
       if (r.direction === "entrata") linguette.da_incassare += 1; else linguette.da_pagare += 1;
       // Coperta per intero da assegni non scaduti: non è «scaduta», come nell'elenco.
-      if (r.due_date && r.due_date < oggi && !(coperti && r.id && (coperti.perRiga.get(r.id) ?? 0) >= residuoDi(r) - 0.005)) linguette.scadute += 1;
+      if (r.due_date && r.due_date < oggi && !(!nascosta && coperti && r.id && (coperti.perRiga.get(r.id) ?? 0) >= residuoDi(r) - 0.005)) linguette.scadute += 1;
     }
   }
 
@@ -80,8 +86,8 @@ export function calcolaRiepilogo(
     const u: Somma = { n: 0, importo: 0 };
     for (const r of opz.righeArretrato ?? []) {
       if (r.status === "annullata" || !eAperta(r)) continue;
-      const residuo = residuoDi(r);
-      if (residuo <= 0) continue;
+      const residuo = eNascosta(r) ? null : residuoDi(r);
+      if (residuo !== null && residuo <= 0) continue;
       somma(r.direction === "entrata" ? e : u, residuo);
     }
     arretrato = { entrate: e, uscite: u };

@@ -3,7 +3,10 @@
  * già così (i numeri dati dal programma ce l'hanno, quelli dei fornitori di solito no).
  */
 export function conSigla(sigla: string, numero: string | null | undefined): string {
-  const n = (numero ?? "").trim();
+  // Sotto «Bolla» il numero copiato dal documento può portarsi dietro la sigla: «DDT 12» diventa «Bolla 12».
+  // «DDT-2026-0001» invece è il numero intero di una bolla nostra e resta com'è.
+  let n = (numero ?? "").trim();
+  if (sigla !== "DDT" && sigla !== "ODA") n = n.replace(/^(?:DDT|bolla)[\s.:n°]+(?=\d)/iu, "");
   if (!n) return sigla;
   return new RegExp(`^${sigla}(?!\\p{L})`, "iu").test(n) ? n : `${sigla} ${n}`;
 }

@@ -49,6 +49,8 @@ export interface NewPreventivoMenuProps {
    * (QuoteFromCaptureDialog) — per questo è opt-in e non un default.
    */
   onCreaConAI?: () => void;
+  /** Bordo invece dell'arancione pieno, dove l'azione principale è un'altra (pop-up dell'opportunità). */
+  secondario?: boolean;
 }
 
 export function NewPreventivoMenu({
@@ -58,8 +60,12 @@ export function NewPreventivoMenu({
   opportunityId,
   label = "Nuovo preventivo",
   onCreaConAI,
+  secondario = false,
 }: NewPreventivoMenuProps) {
   const t = useT();
+  const aspetto = secondario
+    ? { variant: "outline" as const, className }
+    : { className: cn(triggerClass(size), className) };
   const navigate = useNavigate();
   const routePrefix = useMarketingRoutePrefix();
   const { moduli } = useModuliVendita();
@@ -104,7 +110,7 @@ export function NewPreventivoMenu({
         onOpenChange={setSceltaAperta}
         params={paramsCollegamento}
         trigger={
-          <Button size={size} className={cn(triggerClass(size), className)}>
+          <Button size={size} {...aspetto}>
             <Plus className="h-4 w-4 mr-1.5" />
             {label}
           </Button>
@@ -117,7 +123,7 @@ export function NewPreventivoMenu({
   // dropdown, solo button diretto al classico.
   if (enabledModuli.length === 0 && !onCreaConAI) {
     return (
-      <Button asChild size={size} className={cn(triggerClass(size), className)}>
+      <Button asChild size={size} {...aspetto}>
         <Link to={classicoHref}>
           <Plus className="h-4 w-4 mr-1.5" />
           {label}
@@ -129,7 +135,7 @@ export function NewPreventivoMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size={size} className={cn(triggerClass(size), className)}>
+        <Button size={size} {...aspetto}>
           <Plus className="h-4 w-4 mr-1.5" />
           {label}
           <ChevronDown className="h-3.5 w-3.5 ml-1 opacity-80" />

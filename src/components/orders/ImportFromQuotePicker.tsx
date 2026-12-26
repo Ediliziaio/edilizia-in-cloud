@@ -85,7 +85,7 @@ export function ImportFromQuotePicker({ onSelect, disabled, customerId }: Import
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" disabled={disabled} className="gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={disabled} className="h-11 gap-1.5 text-xs md:h-9">
           <FileText className="h-4 w-4" />
           {t("Importa da preventivo")}
           <ChevronsUpDown className="h-4 w-4 opacity-50" />

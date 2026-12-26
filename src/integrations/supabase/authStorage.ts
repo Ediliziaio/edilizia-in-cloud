@@ -257,4 +257,27 @@ export function cancellaSessioniSalvate(): void {
   for (const chiave of chiaviSessione()) authStorage.removeItem(chiave);
 }
 
+/**
+ * Un appunto che segue la sessione: stesso cookie comune, così vale su tutti i sottodomini dove vale lei.
+ * Dove il cookie non c'è (localhost, anteprime, cookie negati) sta nella memoria locale, come la sessione.
+ */
+export const appuntoCondiviso = {
+  leggi(nome: string): string | null {
+    return (dominioPerCookie() ? leggiCookie(nome) : null) ?? letturaLocale(nome);
+  },
+  scrivi(nome: string, valore: string): void {
+    const dominio = dominioPerCookie();
+    if (dominio) {
+      scriviCookie(nome, valore, dominio);
+      if (leggiCookie(nome) === valore) { pulisciLocale(nome); return; }
+    }
+    scriviLocale(nome, valore);
+  },
+  togli(nome: string): void {
+    const dominio = dominioPerCookie();
+    if (dominio) cancellaCookie(nome, dominio);
+    pulisciLocale(nome);
+  },
+};
+
 export const _perTest = { dominioPerCookie, leggiDaCookie, scriviSuCookie, chiaviSessione, MAX_PER_COOKIE, MAX_PEZZI };

@@ -39,7 +39,7 @@ function retentionCellStyle(retention: number): CellStyle {
   return { bg: "bg-red-600", text: "text-white" };
 }
 
-// ─── Tooltip personalizzato per il grafico churn ─────────
+// ─── Tooltip personalizzato per il grafico ─────────
 
 interface TooltipProps {
   active?: boolean;
@@ -53,7 +53,7 @@ function ChurnTooltip({ active, payload, label }: TooltipProps) {
     <div className="bg-background border rounded-lg p-3 shadow-lg text-xs">
       <p className="font-semibold mb-1">Mese {label}</p>
       <p className="text-muted-foreground">
-        Retention media: <span className="font-medium text-foreground">{payload[0].value}%</span>
+        Restano in media: <span className="font-medium text-foreground">{payload[0].value}%</span>
       </p>
     </div>
   );
@@ -66,7 +66,7 @@ interface CohortMatrixProps {
 }
 
 function CohortMatrix({ matrix }: CohortMatrixProps) {
-  if (matrix.length === 0) return <Card><CardContent className="p-0"><StatoVuoto icona={BarChart3} titolo="Nessun dato cohort disponibile" /></CardContent></Card>;
+  if (matrix.length === 0) return <Card><CardContent className="p-0"><StatoVuoto icona={BarChart3} titolo="Nessun dato disponibile" /></CardContent></Card>;
 
   // Calcola il massimo periodo presente nei dati (fino a MAX_PERIODS)
   const maxPeriod = Math.min(
@@ -82,7 +82,7 @@ function CohortMatrix({ matrix }: CohortMatrixProps) {
         <Table>
           <TableHeader>
             <TableRow className="whitespace-nowrap">
-              <TableHead className="sticky left-0 z-10">Cohort</TableHead>
+              <TableHead className="sticky left-0 z-10">Entrate nel mese</TableHead>
               <TableHead className="text-right">Aziende</TableHead>
               {periodHeaders.map((m) => <TableHead key={m} className="text-center">Mese {m}</TableHead>)}
             </TableRow>
@@ -158,11 +158,11 @@ interface ChurnChartProps {
 function ChurnLineChart({ rows }: ChurnChartProps) {
   const chartData = buildChurnData(rows);
 
-  if (chartData.length === 0) return <Card><CardContent className="p-0"><StatoVuoto icona={BarChart3} titolo="Nessun dato disponibile per il grafico churn" /></CardContent></Card>;
+  if (chartData.length === 0) return <Card><CardContent className="p-0"><StatoVuoto icona={BarChart3} titolo="Nessun dato disponibile per il grafico" /></CardContent></Card>;
 
   return (
     <Card><CardContent className="p-3">
-      <h2 className="mb-3 text-sm font-semibold">Retention media tra tutte le cohort per mese di attività</h2>
+      <h2 className="mb-3 text-sm font-semibold">Quante aziende restano, mese dopo mese</h2>
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={chartData} margin={{ top: 5, right: 16, left: -8, bottom: 5 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -188,7 +188,7 @@ function ChurnLineChart({ rows }: ChurnChartProps) {
           <Line
             type="monotone"
             dataKey="retention"
-            name="Retention media (%)"
+            name="Restano (%)"
             stroke="#16A34A"
             strokeWidth={2}
             dot={{ r: 4, fill: "#16A34A" }}
@@ -223,7 +223,7 @@ export function CohortChart({ vista }: { vista: VistaCohort }) {
   );
   return (
     <>
-      <NumeriPagina titolo="Cohort" inAttesa={isLoading} numeri={[
+      <NumeriPagina titolo="Chi resta" inAttesa={isLoading} numeri={[
         { nome: "Mesi di arrivo", valore: matrix.length },
         { nome: "Aziende acquisite", valore: acquisite, spiega: "In tutte le cohort" },
         { nome: "Restano dopo 1 mese", valore: pct(retentionAl(1)), tono: tono(retentionAl(1)) },

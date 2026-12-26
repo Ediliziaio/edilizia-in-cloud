@@ -27,7 +27,8 @@ export interface CalendarSal {
 }
 export function calendarFinanceModel(input: {
   order: {
-    total_amount: number;
+    /** Vuoto per chi non ha «Venduto e importi»: non gli arrivano né il contratto, né le varianti, né le rate. */
+    total_amount: number | null;
     vat_rate: number | null;
     financing_cost: number | null;
     financing_cost_mode?: ModalitaCostoFinanziaria | null;
@@ -39,8 +40,10 @@ export function calendarFinanceModel(input: {
   maturity: SalMatura;
 }) {
   const cent = (n: number) => Math.round(n * 100) / 100;
+  // Senza il contratto non si calcola niente: gli importi restano vuoti (24/12/2026), e una rata ricostruita varrebbe zero.
+  const contrattoNoto = input.order.total_amount != null;
   const agreed = agreedContractValue(
-    input.order.total_amount,
+    input.order.total_amount ?? 0,
     input.variations,
   );
   const gross = cent(agreed * (1 + (input.order.vat_rate ?? 22) / 100));
@@ -56,7 +59,7 @@ export function calendarFinanceModel(input: {
   const other = input.rates
     .filter((r) => r.type !== "balance" || r.position !== lastBalance)
     .reduce((n, r) => n + Number(r.amount), 0);
-  const sorted = [...input.rates].sort((a, b) => a.position - b.position);
+  const sorted = contrattoNoto ? [...input.rates].sort((a, b) => a.position - b.position) : [];
   const collections = calculateInstallmentCollections({
     installments: sorted,
     totalAmount: agreed,
@@ -114,8 +117,8 @@ export function calendarFinanceModel(input: {
   return {
     rates,
     sals: input.sals,
-    target,
-    collected,
-    remaining: cent(Math.max(0, target - collected)),
+    target: contrattoNoto ? target : null,
+    collected: contrattoNoto ? collected : null,
+    remaining: contrattoNoto ? cent(Math.max(0, target - collected)) : null,
   };
 }

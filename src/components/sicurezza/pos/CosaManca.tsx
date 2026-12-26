@@ -41,7 +41,7 @@ export function CosaManca({ voci, lavorazioni, ro, onVai, onConfermaProdotti }: 
     const confermabile = ids.length === e.voci.length && ids.every(id => lavorazioni.filter(l => l.id === id).length === 1);
     const identita = JSON.stringify([e.voci, collegate]);
     const nomi = e.voci.map((voce, i) => `«${collegate[i]?.titolo.trim() || (collegate[i] ? `n. ${lavorazioni.indexOf(collegate[i]!) + 1}` : t("Lavorazione"))}»`).join(", ");
-    return <li key={e.gruppo} className="space-y-2 rounded-md border border-amber-200 bg-amber-50/40 p-3 text-sm">
+    return <li key={e.gruppo} className="space-y-2 rounded-md border border-orange-200 dark:border-orange-500/30 bg-orange-50/40 dark:bg-orange-500/10 p-3 text-sm">
       <p className="font-medium">{t(TITOLO_GRUPPO[e.gruppo], { n: e.voci.length })}</p>
       <p className="line-clamp-2 text-xs text-muted-foreground">{nomi}</p>
       <details open={e.voci.some(prossimo)} className="rounded border bg-background/70">

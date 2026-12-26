@@ -58,7 +58,7 @@ export function InlineField({ label, value, onSave, type = "text", options, disa
 
   if (comuneMode) {
     return (
-      <div className="grid grid-cols-[120px_1fr] items-center gap-1 py-0.5">
+      <div className="grid grid-cols-[120px_minmax(0,1fr)] lg:grid-cols-[96px_minmax(0,1fr)] items-center gap-1 py-0.5">
         <Label className="text-xs text-muted-foreground truncate">{label}</Label>
         {editing ? (
           <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) commit(); }}>
@@ -78,12 +78,12 @@ export function InlineField({ label, value, onSave, type = "text", options, disa
         ) : (
           <div className="flex items-center gap-1">
             <p
-              className={`text-xs min-h-[32px] flex items-center rounded px-1 flex-1 ${
+              className={`text-xs min-h-[32px] flex min-w-0 items-center rounded px-1 flex-1 ${
                 disabled ? "cursor-default" : "cursor-pointer hover:bg-muted/50"
               }`}
               onClick={() => !disabled && setEditing(true)}
             >
-              {value || <span className="text-muted-foreground">—</span>}
+              {value ? <span className="min-w-0 break-words [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted-foreground">—</span>}
             </p>
             {saved && <Check className="h-3 w-3 text-emerald-500 animate-in fade-in duration-200" />}
           </div>
@@ -94,7 +94,7 @@ export function InlineField({ label, value, onSave, type = "text", options, disa
 
   if (type === "select" && options) {
     return (
-      <div className="grid grid-cols-[120px_1fr] items-center gap-1 py-0.5">
+      <div className="grid grid-cols-[120px_minmax(0,1fr)] lg:grid-cols-[96px_minmax(0,1fr)] items-center gap-1 py-0.5">
         <Label className="text-xs text-muted-foreground truncate">{label}</Label>
         <Select value={value || ""} onValueChange={onSave} disabled={disabled}>
           <SelectTrigger className="h-7 text-xs border-0 bg-transparent shadow-none px-1 hover:bg-muted/50"><SelectValue placeholder="—" /></SelectTrigger>
@@ -114,7 +114,7 @@ export function InlineField({ label, value, onSave, type = "text", options, disa
   };
 
   return (
-    <div className="grid grid-cols-[120px_1fr] items-center gap-1 py-0.5">
+    <div className="grid grid-cols-[120px_minmax(0,1fr)] lg:grid-cols-[96px_minmax(0,1fr)] items-center gap-1 py-0.5">
       <Label className="text-xs text-muted-foreground truncate">{label}</Label>
       {editing ? (
         <div className="space-y-0.5">
@@ -155,12 +155,12 @@ export function InlineField({ label, value, onSave, type = "text", options, disa
       ) : (
         <div className="flex items-center gap-1">
           <p
-            className={`text-xs min-h-[32px] flex items-center rounded px-1 flex-1 ${
+            className={`text-xs min-h-[32px] flex min-w-0 items-center rounded px-1 flex-1 ${
               disabled ? "cursor-default" : "cursor-pointer hover:bg-muted/50"
             }`}
             onClick={() => { if (disabled) return; indirizzoScelto.current = false; setEditing(true); }}
           >
-            {value || <span className="text-muted-foreground">—</span>}
+            {value ? <span className="min-w-0 break-words [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted-foreground">—</span>}
           </p>
           {saved && <Check className="h-3 w-3 text-emerald-500 animate-in fade-in duration-200" />}
         </div>

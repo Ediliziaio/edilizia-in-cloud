@@ -232,7 +232,7 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
                     {pareti.map(r => <tr className="border-b last:border-0" key={r.id}>
                       <th scope="row" className="px-3 py-2 text-left font-medium">
                         <span className="whitespace-nowrap">{r.codice} · {r.tipo}</span>
-                        {r.funzioneDaVerificare && <p className="text-xs font-normal text-amber-800">{t("Tipo da verificare")}</p>}
+                        {r.funzioneDaVerificare && <p className="text-xs font-normal text-orange-800">{t("Tipo da verificare")}</p>}
                       </th>
                       <td className="px-3 py-2"><Badge variant="outline" className={COLORE_STATO[r.stato] ?? ""}>{r.stato}</Badge></td>
                       <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{r.stimata && <span title={t("Misure stimate")}>≈ </span>}{n2(r.lunghezzaMl)}</td>

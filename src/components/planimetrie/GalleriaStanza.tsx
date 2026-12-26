@@ -54,7 +54,7 @@ export function GalleriaStanza({ aperto, onChiudi, nomeStanza, render, nuovoRend
               )}
               {corrente.salvato && (
                 <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium shadow-sm">
-                  <Star className="h-3 w-3 fill-current text-amber-500" /> {t("In galleria")}
+                  <Star className="h-3 w-3 fill-current text-orange-500" /> {t("In galleria")}
                 </span>
               )}
             </div>

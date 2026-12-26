@@ -2,7 +2,7 @@ import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useQuery } from "@tanstack/react-query";
@@ -10,13 +10,9 @@ import { scaricaTimbratureAdmin } from "@/hooks/useTimbratura";
 import { aRiga, useRegistroGiornate } from "@/hooks/useRegistroGiornate";
 import { RegistroGiornate, useColonneRegistro } from "@/components/personale/RegistroGiornate";
 import { filtraGiornate } from "@/lib/personale/registroGiornate";
-import type { PersonaOggi } from "@/lib/personale/attesiOggi";
-import { useAttesiOggi } from "@/hooks/useAttesiOggi";
-import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { UsciteDimenticate } from "@/components/personale/UsciteDimenticate";
 import { messaggioErrore } from "@/lib/messaggioErrore";
-import { PannelloPresenze } from "./PannelloPresenze";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { filtraTimbrature, valoriDistinti, type Raggruppa } from "@/lib/personale/timbrature";
 import { esportaTimbratureCsv, esportaTimbratureXlsx } from "@/lib/personale/esportaTimbrature";
@@ -36,8 +32,6 @@ import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobi
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const TUTTI = "__tutti__";
-const RegistraPiuPersoneDialog = lazy(() => import("@/components/personale/RegistraPiuPersoneDialog").then((m) => ({ default: m.RegistraPiuPersoneDialog })));
-const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then((m) => ({ default: m.RegistraPresenzaDialog })));
 
 // Timbrature dal cantiere che il trigger DB non ha potuto specchiare nel
 // registro HR (l'operaio non ha un profilo HR collegato). Non spariscono in
@@ -72,11 +66,6 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
   const rangeTo = dateFrom <= dateTo ? dateTo : dateFrom;
 
   const registro = useRegistroGiornate(rangeFrom, rangeTo);
-  const attesi = useAttesiOggi();
-  const permessi = usePermissions();
-  const scrive = !permessi.isLoading && !!permessi.canEditPersone && !permessi.solaLettura;
-  const [daRegistrare, setDaRegistrare] = useState<string | null>(null);
-  const [insieme, setInsieme] = useState<PersonaOggi[] | null>(null);
 
   const { data: orfane = [], isLoading: loadingOrfane } = useQuery({
     queryKey: ["campo-timbrature-orfane", companyId, rangeFrom, rangeTo],
@@ -157,7 +146,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
     {!loadingOrfane && orfaneFiltrate.length > 0 && (
       <AvvisoInRiga largo testo={tr("{n} timbrature senza profilo HR", { n: orfaneFiltrate.length })}>
         <p>
-          {tr("Queste persone hanno timbrato dall'app di cantiere ma non hanno un profilo HR collegato: le loro ore non entrano nelle presenze né nel cedolino. Creane il profilo in")} <span className="font-medium">{tr("Profili")}</span> {tr("(o collega l'utente al dipendente in anagrafica) e le timbrature successive arriveranno da sole.")}
+          {tr("Queste persone hanno timbrato dall'app di cantiere ma non hanno un profilo HR collegato: le loro ore non entrano nelle presenze né nel cedolino. Creane il profilo in")} <span className="font-medium">{tr("Persone")}</span> {tr("(o collega l'utente al dipendente in anagrafica) e le timbrature successive arriveranno da sole.")}
         </p>
         <Table>
           <TableHeader>
@@ -222,14 +211,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
         </DropdownMenu>
       } />
       {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
-      {attesi.isError && uscite}
-      {attesi.isError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={attesi.refetch} />
-        : attesi.isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p>
-        : <PannelloPresenze azioni={uscite} persone={attesi.persone} onRegistra={scrive ? setDaRegistrare : undefined} onRegistraPiu={scrive ? setInsieme : undefined} />}
-      {daRegistrare && <Suspense fallback={null}>
-        <RegistraPresenzaDialog personaIniziale={daRegistrare} modoIniziale="assenza" dataIniziale={today} oggi={today} onClose={() => setDaRegistrare(null)} onSaved={() => setDaRegistrare(null)} />
-      </Suspense>}
-      {insieme && <Suspense fallback={null}><RegistraPiuPersoneDialog persone={insieme} giorno={today} onClose={() => setInsieme(null)} /></Suspense>}
+      {uscite}
 
       {/* Mobile: ricerca per nome e bottone delle date. */}
       <CercaConFiltri

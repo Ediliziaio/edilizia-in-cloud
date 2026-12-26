@@ -8,7 +8,8 @@ interface PerTempo {
   direction: "entrata" | "uscita";
   due_date: string | null;
   status: string;
-  amount: number;
+  /** `null` = importo non visibile a chi guarda. */
+  amount: number | null;
   paid_amount: number;
   paid_date: string | null;
 }
@@ -20,7 +21,7 @@ export function tempoScadenza(s: PerTempo, oggi = oggiIso()): { testo: string; t
   const entrata = s.direction === "entrata";
   if (s.status === "annullata") return { testo: "Annullata", tono: "neutro" };
   const residuo = Math.round((Number(s.amount) - Number(s.paid_amount || 0)) * 100) / 100;
-  if (s.status === "pagata" || residuo <= 0) {
+  if (s.status === "pagata" || (s.amount !== null && residuo <= 0)) {
     const verbo = entrata ? "Incassata" : "Pagata";
     if (!s.paid_date || !s.due_date) return { testo: verbo, tono: "buono" };
     const scarto = -giorniDaOggi(s.due_date, s.paid_date.slice(0, 10));

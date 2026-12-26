@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,13 +16,20 @@ import { SceltaArea, SceltaPerChi } from "./Scelte";
 
 export type SchedaCorso = "contenuti" | "persone" | "impostazioni";
 
+function Passo({ n, fatto }: { n: number; fatto: boolean }) {
+  return fatto ? <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+    : <span aria-hidden="true" className="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-semibold leading-none">{n}</span>;
+}
+
 /** Tutto quello che riguarda un corso, in una finestra. Le modifiche si salvano da sole. */
-export function CorsoDialog({ companyId, userId, corso, scheda, stato, onCambia, onRiprova, onDuplica, onClose }: {
+export function CorsoDialog({ companyId, userId, corso, scheda, stato, assegnati = 0, onCambia, onRiprova, onDuplica, onClose }: {
   companyId: string;
   userId: string | null;
   corso: Corso;
   scheda: SchedaCorso;
   stato: StatoSalvataggio;
+  /** Quante persone ce l'hanno: serve solo alla spunta del terzo passo. */
+  assegnati?: number;
   onCambia: (cambia: (corso: Corso) => Corso) => void;
   onRiprova: () => void;
   onDuplica: () => Promise<void>;
@@ -46,6 +53,8 @@ export function CorsoDialog({ companyId, userId, corso, scheda, stato, onCambia,
   const pubblica = () => {
     onCambia((c) => ({ ...c, status: visibile ? "bozza" : "pubblicato" }));
     toast.success(visibile ? t("Corso di nuovo in bozza: non lo vede più nessuno") : t("Corso pubblicato"));
+    // Il passo dopo la pubblicazione è scegliere chi lo deve fare.
+    if (!visibile) setTab("persone");
   };
   const duplica = async () => {
     setDuplico(true);
@@ -60,10 +69,11 @@ export function CorsoDialog({ companyId, userId, corso, scheda, stato, onCambia,
         <DialogDescription>{[t(AREE[corso.area]), t("Per: {chi}", { chi: t(PER_CHI[corso.audience]) }), visibile ? t("Pubblicato") : t("Bozza")].join(" · ")}</DialogDescription>
       </DialogHeader>
       <Tabs value={tab} onValueChange={(v) => setTab(v as SchedaCorso)} className="flex min-h-0 flex-1 flex-col">
+        {/* I passi, in ordine: cosa c'è dentro, per chi è, chi lo deve fare. La spunta dice quali sono a posto. */}
         <TabsList className="mx-6 w-fit shrink-0">
-          <TabsTrigger value="contenuti">{t("Contenuti")}</TabsTrigger>
-          <TabsTrigger value="persone">{t("Persone")}</TabsTrigger>
-          <TabsTrigger value="impostazioni">{t("Impostazioni")}</TabsTrigger>
+          <TabsTrigger value="contenuti" className="gap-1.5">{!bloccato && <Passo n={1} fatto={!manca.some((m) => m.cosa !== "titolo")} />}{t("Contenuti")}</TabsTrigger>
+          <TabsTrigger value="impostazioni" className="gap-1.5">{!bloccato && <Passo n={2} fatto={!manca.some((m) => m.cosa === "titolo")} />}{t("Impostazioni")}</TabsTrigger>
+          <TabsTrigger value="persone" className="gap-1.5">{!bloccato && <Passo n={3} fatto={visibile && assegnati > 0} />}{t("Persone")}</TabsTrigger>
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
           <TabsContent value="contenuti" className="mt-0"><ContenutiCorso companyId={companyId} corso={corso} bloccato={bloccato} onCambia={onCambia} /></TabsContent>

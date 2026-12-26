@@ -31,7 +31,7 @@ describe("Prove modelli: il traffico del router", () => {
     m.rpc.mockResolvedValue({ data: dati, error: null });
     render(<QueryClientProvider client={new QueryClient()}><ProveModelliRouter /></QueryClientProvider>);
     // La cifra sta nella fascia dei numeri; l'elenco sotto c'è due volte (tabella, e righe compatte da telefono).
-    await waitFor(() => expect(screen.getByTitle("Solo le chiamate che passano dal router")).toHaveTextContent("6,46 $"));
+    await waitFor(() => expect(screen.getByTitle("Costo · Solo le chiamate che passano dal router")).toHaveTextContent("6,46 $"));
     expect(m.rpc).toHaveBeenCalledWith("admin_ai_prove_modelli", { p_giorni: 30 });
     expect(screen.getByText("gemini-2.5-pro fallisce in «planimetria_genera»")).toBeInTheDocument();
     // Il compito fermo è nascosto, ma lo si dice.

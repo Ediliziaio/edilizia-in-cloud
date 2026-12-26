@@ -34,6 +34,8 @@ export interface Indicatore {
   mancanti?: DatoMancante[];
   /** Allarme senza numero che NON è «infinito»: il valore non esiste (es. pareggio non calcolabile). Si mostra «—». */
   valoreAssente?: boolean;
+  /** Con stato "nd": il numero c'è, ma chi guarda non ha il permesso sugli importi. Niente da inserire. */
+  riservato?: boolean;
 }
 
 // ── Soglie (prassi di controllo di gestione edile) ──────────────────────────
@@ -81,6 +83,11 @@ export function mediana(valori: number[]): number | null {
 
 function nd(mancanti: DatoMancante[]): Indicatore {
   return { valore: null, stato: "nd", mancanti };
+}
+
+/** Il database ha risposto senza la cifra: chi guarda non può vedere gli importi (24/12/2026). */
+export function riservato(): Indicatore {
+  return { valore: null, stato: "nd", riservato: true };
 }
 
 // ── Valutatori ──────────────────────────────────────────────────────────────

@@ -178,7 +178,7 @@ function Anticipo({ totale, anticipoPct, onAnticipo, anticipoDalleRate }: Pick<P
       {alleRateDiversoDaQui && anticipoDalleRate != null && (
         <p
           role="status"
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] text-orange-900"
         >
           <span>
             {t("Le rate sopra hanno un anticipo del")} <strong>{percento(anticipoDalleRate)}</strong> ({formatEuro((totale * anticipoDalleRate) / 100)}{t("), qui è del")} {percento(anticipoPct)}{t(": il preventivo dice due cose.")}
@@ -186,7 +186,7 @@ function Anticipo({ totale, anticipoPct, onAnticipo, anticipoDalleRate }: Pick<P
           <button
             type="button"
             onClick={() => onAnticipo(anticipoDalleRate)}
-            className="rounded-full border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-900 transition-colors hover:bg-amber-100 max-md:min-h-9"
+            className="rounded-full border border-orange-300 bg-white px-3 py-1 font-semibold text-orange-900 transition-colors hover:bg-orange-100 max-md:min-h-9"
           >{t("Usa il {anticipoDalleRate}", { anticipoDalleRate: String(percento(anticipoDalleRate) ?? "") })}</button>
         </p>
       )}
@@ -219,15 +219,15 @@ function DurateTabella(p: Props) {
   return (
     <div className="space-y-2.5">
       {p.tabellaId == null ? (
-        <p className="text-[11px] text-amber-700">{tr("Scegli una tabella per vedere le rate.")}</p>
+        <p className="text-[11px] text-orange-700">{tr("Scegli una tabella per vedere le rate.")}</p>
       ) : p.righeInCaricamento ? (
         <p className="text-xs text-muted-foreground">{tr("Carico le rate…")}</p>
       ) : p.durate.length === 0 && p.fasciaMassima != null ? (
-        <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <p role="status" className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900">
           <strong>{tr("Fuori fascia.")}</strong> {tr("L'importo da finanziare (")}{formatEuro(p.importoFinanziato)}{tr(") supera le fasce della tabella (fino a")} {formatEuro(p.fasciaMassima)}{tr("): non c'è nessuna rata da mostrare. Aumenta l'anticipo, scegli un'altra tabella o usa la modalità manuale.")}
         </p>
       ) : p.durate.length === 0 ? (
-        <p className="text-[11px] text-amber-700">
+        <p className="text-[11px] text-orange-700">
           {tabella ? tr("Questa tabella non ha ancora righe") : tr("Tabella senza righe")}{tr(": caricale in Impostazioni → Finanziamenti, oppure usa il piano manuale.")}
         </p>
       ) : (
@@ -272,7 +272,7 @@ function DurateTabella(p: Props) {
             <span className="max-sm:hidden text-orange-700/80"> {tr("· valori letti dalla tabella ufficiale")}</span>
           </p>
         ) : (
-          <p className="text-[11px] text-amber-700">{tr("Scegli le rate: il piano compare nel preventivo.")}</p>
+          <p className="text-[11px] text-orange-700">{tr("Scegli le rate: il piano compare nel preventivo.")}</p>
         )
       )}
     </div>
@@ -290,7 +290,7 @@ function Manuale(p: Props) {
   return (
     <div className="space-y-2">
       {!p.manualeNelPreventivo && (
-        <p className="text-[11px] text-amber-700">
+        <p className="text-[11px] text-orange-700">
           {t("Non ancora nel preventivo: cambia un valore, o l'anticipo, per inserirlo.")}
         </p>
       )}

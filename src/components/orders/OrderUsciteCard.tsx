@@ -24,7 +24,7 @@ type RigaUscita = UscitaRow["righe"][number] & { i: number };
 
 const STATO: Record<UscitaRow["stato"], { label: string; tono: TonoStato }> = {
   registrata: { label: "Registrata", tono: "ambra" },
-  ddt_creato: { label: "DDT creato", tono: "verde" },
+  ddt_creato: { label: "Bolla creata", tono: "verde" },
   annullata: { label: "Annullata", tono: "grigio" },
 };
 
@@ -58,7 +58,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
             <Truck className="h-3 w-3" aria-hidden /> {"ragione_sociale" in u.vettore ? u.vettore.ragione_sociale : t("vettore")}
           </span>
         )}
-        {u.note && <p className="commessa-troncato mt-0.5 text-xs font-normal text-muted-foreground max-sm:hidden" title={u.note}>{u.note}</p>}
+        {u.note && <p className="commessa-troncato mt-0.5 text-xs font-normal text-muted-foreground" title={u.note}>{u.note}</p>}
       </div>
     ) },
     { titolo: t("Data"), cella: (u) => new Date(u.data).toLocaleDateString(intlCampo()) },
@@ -78,11 +78,11 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
     { titolo: t("Azione"), intestazione: <span className="sr-only">{t("Azione")}</span>, destra: true, cella: (u) => (
       u.stato === "registrata" ? (puoCreareDdt ? (
         <Button size="sm" variant="outline" className="commessa-azione h-8" onClick={() => setPerDdt(uscitaPerDdt(u))}>
-          <FileText className="h-3.5 w-3.5" aria-hidden />{t("Crea DDT")}
+          <FileText className="h-3.5 w-3.5" aria-hidden />{t("Crea bolla")}
         </Button>
       ) : null) : u.documento_id ? (
         <Button size="sm" variant="outline" className="commessa-azione h-8" onClick={() => naviga(`/azienda/documenti/${u.documento_id}`)}>
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden />{t("Apri DDT")}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />{t("Apri bolla")}
         </Button>
       ) : null
     ) },

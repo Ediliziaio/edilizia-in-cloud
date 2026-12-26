@@ -18,7 +18,7 @@ export function useWABroadcasts(filter?: { status?: string }) {
       let q = supabase
         .from("whatsapp_broadcasts")
         .select(
-          "id, nome, template_name, wa_number_id, status, scheduled_at, started_at, completed_at, cancelled_at, total_contacts, sent_count, failed_count, replied_count, created_at",
+          "id, nome, template_name, wa_number_id, status, scheduled_at, started_at, completed_at, cancelled_at, total_contacts, sent_count, failed_count, replied_count, created_at, window_start, window_end",
         )
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false })
@@ -125,7 +125,7 @@ export function useCreateBroadcast() {
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["wa", "broadcasts"] });
-      toast.success(`Broadcast schedulato. Destinatari: ${data.recipients}`);
+      toast.success(data.recipients === 1 ? "Invio programmato per 1 persona" : `Invio programmato per ${data.recipients} persone`);
     },
     onError: (err: Error) => toast.error(`Errore: ${err.message}`),
   });
@@ -139,15 +139,15 @@ export function useCancelBroadcast() {
         .from("whatsapp_broadcasts")
         .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
         .eq("id", id)
-        .eq("status", "scheduled")
+        .in("status", ["scheduled", "sending"])
         .select("id");
       if (error) throw error;
-      // prima: 0 righe aggiornate (es. già in invio) → toast di falso successo
-      if (!data?.length) throw new Error("Il broadcast è già in invio o concluso: non è più annullabile.");
+      // prima: 0 righe aggiornate (es. già concluso) → toast di falso successo
+      if (!data?.length) throw new Error("Invio non annullato: è già concluso o non hai il permesso.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["wa", "broadcasts"] });
-      toast.success("Broadcast annullato.");
+      toast.success("Invio annullato.");
     },
     onError: (err: Error) => toast.error(`Errore: ${err.message}`),
   });

@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -38,8 +38,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   AlertTriangle, Loader2, RefreshCcw, Eye, Search, Plus, Pencil, Trash2,
-  Bold, Italic, Variable, Info,
+  Bold, Italic, Variable,
 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { AnteprimaTelefono, messaggioDaModello, type MessaggioTelefono } from "@/components/whatsapp/AnteprimaTelefono";
+import { categoriaModello, nomeModello } from "@/lib/whatsapp/modelli";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Mette pezzi di interfaccia (grassetti, numeri) al posto dei segnaposto di una frase già tradotta. */
@@ -110,14 +116,14 @@ const HEADER_FORMAT: Record<Exclude<HeaderKind, "none" | "text">, string> = {
 function statusColor(status: string | null): string {
   switch ((status ?? "").toUpperCase()) {
     case "APPROVED": return "bg-green-100 text-green-800";
-    case "PENDING": return "bg-amber-100 text-amber-800";
+    case "PENDING": return "bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-500/20 dark:text-orange-200";
     case "REJECTED": return "bg-red-100 text-red-800";
     case "PAUSED": return "bg-gray-200 text-gray-700";
     // stati d'allarme Meta: prima cadevano nel default grigio neutro e un
     // template FLAGGED/DISABLED sembrava uno stato sconosciuto, non un problema
     case "DISABLED": return "bg-red-100 text-red-800";
     case "FLAGGED": return "bg-red-100 text-red-800";
-    case "IN_APPEAL": return "bg-amber-100 text-amber-800";
+    case "IN_APPEAL": return "bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-500/20 dark:text-orange-200";
     case "PENDING_DELETION": return "bg-gray-200 text-gray-700";
     case "REINSTATED": return "bg-green-100 text-green-800";
     default: return "bg-muted text-muted-foreground";
@@ -137,15 +143,6 @@ function statusLabel(status: string | null): string {
     default: return status ?? "—";
   }
 }
-function categoryLabel(cat: string): string {
-  switch ((cat ?? "").toUpperCase()) {
-    case "MARKETING": return "Marketing";
-    case "UTILITY": return "Utility";
-    case "AUTHENTICATION": return "Autenticazione";
-    default: return cat || "—";
-  }
-}
-
 function detectVars(text: string): number[] {
   const nums = [...(text || "").matchAll(/\{\{(\d+)\}\}/g)].map((m) => parseInt(m[1], 10));
   return Array.from(new Set(nums)).sort((a, b) => a - b);
@@ -272,6 +269,7 @@ export default function TemplatesPage() {
 
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<MetaTemplate | null>(null);
+  const [daEliminare, setDaEliminare] = useState<MetaTemplate | null>(null);
   const [editor, setEditor] = useState<{ open: boolean; mode: "create" | "edit"; form: TemplateForm }>(
     { open: false, mode: "create", form: EMPTY_FORM },
   );
@@ -369,8 +367,8 @@ export default function TemplatesPage() {
     },
     onSuccess: () => {
       toast.success(editor.mode === "edit"
-        ? tr("Template aggiornato (torna in approvazione Meta)")
-        : tr("Template inviato per approvazione"));
+        ? tr("Modello aggiornato: ora aspetta di nuovo il sì di Meta")
+        : tr("Modello mandato a Meta: appena lo approva puoi usarlo"));
       setEditor((p) => ({ ...p, open: false }));
       invalidate();
     },
@@ -386,7 +384,7 @@ export default function TemplatesPage() {
       if (data?.error) throw new Error(data.error);
       return data;
     },
-    onSuccess: () => { toast.success(tr("Template eliminato")); invalidate(); },
+    onSuccess: () => { toast.success(tr("Modello eliminato")); invalidate(); },
     onError: (err: Error) => toast.error(tr("Errore eliminazione"), { description: err.message }),
   });
 
@@ -405,14 +403,14 @@ export default function TemplatesPage() {
   // ── Empty state: nessun numero collegato ──
   if (!numbersLoading && usableNumbers.length === 0) {
     return (
-      <div className="space-y-6 p-4 md:p-0">
+      <div className="space-y-3">
         {/* Niente titolo: siamo nella scheda «Template» dell'hub WhatsApp. */}
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             <AlertTriangle aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
             <p className="font-medium">{tr("Nessun numero WhatsApp attivo")}</p>
             <p className="mt-1 text-sm">
-              {tr("Collega e verifica un numero nel Centro WhatsApp per poter creare e gestire i template.")}
+              {tr("Collega un numero nella scheda Numeri: poi qui crei i modelli.")}
             </p>
           </CardContent>
         </Card>
@@ -423,32 +421,13 @@ export default function TemplatesPage() {
   return (
     // Da 768 niente margine proprio: lo dà l'hub (prima si sommava a quello
     // della card che conteneva la pagina).
-    <div className="space-y-6 p-4 md:p-0">
-      {/* Solo le azioni, a destra: il titolo ripeteva la scheda «Template» e la
-          frase («Solo gli APPROVED…») lo dice già lo stato di ogni modello. */}
-      <div className="flex justify-end">
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => sync.mutate(waNumberId ?? undefined, { onSuccess: () => invalidate() })}
-            disabled={sync.isPending}
-          >
-            {sync.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
-            {tr("Sincronizza da Meta")}
-          </Button>
-          <Button onClick={openCreate} disabled={!waNumberId}>
-            <Plus className="mr-2 h-4 w-4" /> {tr("Nuovo template")}
-          </Button>
-        </div>
-      </div>
-
-      {/* ── Selettore numero / WABA ── */}
+    <div className="space-y-3">
       <Card>
-        <CardContent className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">{tr("Numero / Account WhatsApp")}</Label>
+        {/* Una riga: numero, ricerca, azioni. I modelli sono del numero scelto (Meta li tiene per account). */}
+        <CardHeader className="gap-2 space-y-0">
+          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
             <Select value={waNumberId ?? undefined} onValueChange={setWaNumberId}>
-              <SelectTrigger className="w-full md:w-[420px]">
+              <SelectTrigger className="w-full md:w-72" aria-label={tr("Numero WhatsApp")}>
                 <SelectValue placeholder={tr("Seleziona un numero")} />
               </SelectTrigger>
               <SelectContent>
@@ -457,33 +436,30 @@ export default function TemplatesPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          {selectedNumber && (
-            <div className="text-xs text-muted-foreground md:text-right">
-              <div>{tr("WABA:")} <span className="font-mono">{selectedNumber.waba_id}</span></div>
-              {sameWaba.length > 0 && (
-                <div className="mt-1 flex items-center gap-1 text-amber-600">
-                  <Info className="h-3 w-3" />
-                  {tr("Condivide i template con:")} {sameWaba.map((n) => n.numero).join(", ")}
-                </div>
-              )}
+            <div className="relative w-full md:w-64">
+              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" placeholder={tr("Cerca nome, testo, stato...")} aria-label={tr("Cerca nome, testo, stato...")} />
             </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="gap-3 md:flex-row md:items-center md:justify-between">
-          <CardTitle>{tr("Elenco template")}</CardTitle>
-          <div className="relative w-full md:w-72">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-              placeholder={tr("Cerca nome, testo, stato...")}
-            />
+            <div className="flex gap-2 md:ml-auto">
+              <Button
+                variant="outline"
+                title={tr("Rilegge da Meta quali modelli sono stati approvati o rifiutati.")}
+                onClick={() => sync.mutate(waNumberId ?? undefined, { onSuccess: () => invalidate() })}
+                disabled={sync.isPending}
+              >
+                {sync.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                {tr("Aggiorna da Meta")}
+              </Button>
+              <Button onClick={openCreate} disabled={!waNumberId}>
+                <Plus className="mr-2 h-4 w-4" /> {tr("Nuovo modello")}
+              </Button>
+            </div>
           </div>
+          {sameWaba.length > 0 && (
+            <p className="text-xs text-muted-foreground" title={selectedNumber?.waba_id ? `WABA ${selectedNumber.waba_id}` : undefined}>
+              {tr("Gli stessi modelli valgono anche per:")} {sameWaba.map((n) => n.display_name || n.numero).join(", ")}
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           {listQuery.isLoading && (
@@ -494,9 +470,9 @@ export default function TemplatesPage() {
           {!listQuery.isLoading && listQuery.isError && (
             <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-6 text-center">
               <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-destructive" />
-              <p className="font-medium">{tr("Template non caricati")}</p>
+              <p className="font-medium">{tr("Modelli non caricati")}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {(listQuery.error as Error)?.message || tr("Errore nel caricamento dei template Meta.")}
+                {(listQuery.error as Error)?.message || tr("Riprova tra poco.")}
               </p>
               <Button className="mt-4" variant="outline" onClick={() => listQuery.refetch()} disabled={listQuery.isFetching}>
                 <RefreshCcw className={`mr-2 h-4 w-4 ${listQuery.isFetching ? "animate-spin" : ""}`} />
@@ -506,7 +482,7 @@ export default function TemplatesPage() {
           )}
           {!listQuery.isLoading && !listQuery.isError && templates.length === 0 && (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {tr("Nessun template su questo numero. Clicca \"Nuovo template\" per crearne uno.")}
+              {tr("Nessun modello su questo numero. Serve per scrivere a chi non ti ha scritto nelle ultime 24 ore: creane uno con «Nuovo modello».")}
             </div>
           )}
           {!listQuery.isLoading && !listQuery.isError && templates.length > 0 && (
@@ -515,26 +491,23 @@ export default function TemplatesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>{tr("Nome")}</TableHead>
-                    <TableHead>{tr("Lingua")}</TableHead>
+                    <TableHead>{tr("Messaggio")}</TableHead>
                     <TableHead>{tr("Categoria")}</TableHead>
                     <TableHead>{tr("Stato")}</TableHead>
-                    <TableHead>{tr("Variabili")}</TableHead>
                     <TableHead className="text-right">{tr("Azioni")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((t) => {
-                    const vars = detectVars(bodyTextOf(t));
                     return (
-                      <TableRow key={(t.id ?? t.name) + t.language}>
-                        <TableCell className="font-medium">{t.name}</TableCell>
-                        <TableCell className="uppercase">{t.language}</TableCell>
-                        <TableCell>{tr(categoryLabel(t.category))}</TableCell>
+                      <TableRow key={(t.id ?? t.name) + t.language} className="cursor-pointer whitespace-nowrap" onClick={() => setPreview(t)}>
+                        <TableCell className="font-medium" title={t.name}>{nomeModello(t.name)}{t.language !== "it" && <span className="ml-1.5 text-xs font-normal uppercase text-muted-foreground">{t.language}</span>}</TableCell>
+                        <TableCell className="max-w-md truncate text-muted-foreground" title={bodyTextOf(t)}>{bodyTextOf(t)}</TableCell>
+                        <TableCell>{tr(categoriaModello(t.category))}</TableCell>
                         <TableCell>
                           <Badge className={statusColor(t.status)}>{tr(statusLabel(t.status))}</Badge>
                         </TableCell>
-                        <TableCell>{vars.length}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="icon" className="h-8 w-8"
                               onClick={() => setPreview(t)} aria-label={tr("Anteprima {name}", { name: t.name })}>
@@ -549,9 +522,7 @@ export default function TemplatesPage() {
                             <Button variant="ghost" size="icon"
                               className="h-8 w-8 text-destructive hover:text-destructive"
                               disabled={deleteMutation.isPending}
-                              onClick={() => {
-                                if (confirm(tr("Eliminare il template \"{name}\"?", { name: t.name }))) deleteMutation.mutate(t.name);
-                              }}
+                              onClick={() => setDaEliminare(t)}
                               aria-label={tr("Elimina {name}", { name: t.name })}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -564,7 +535,7 @@ export default function TemplatesPage() {
               </Table>
               {filtered.length === 0 && (
                 <div className="py-8 text-center text-sm text-muted-foreground">
-                  {tr("Nessun template corrisponde ai filtri.")}
+                  {tr("Nessun modello corrisponde alla ricerca.")}
                 </div>
               )}
             </div>
@@ -574,17 +545,30 @@ export default function TemplatesPage() {
 
       {/* ── Anteprima ── */}
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-sm overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{tr("Anteprima: {name}", { name: preview?.name ?? "" })}</DialogTitle>
-            <DialogDescription>{tr("Lingua {lingua} — {categoria} — {stato}", { lingua: preview?.language?.toUpperCase() ?? "", categoria: tr(categoryLabel(preview?.category ?? "")), stato: tr(statusLabel(preview?.status ?? "")) })}</DialogDescription>
+            <DialogTitle>{nomeModello(preview?.name)}</DialogTitle>
+            <DialogDescription>{tr(categoriaModello(preview?.category))} · {tr(statusLabel(preview?.status ?? ""))}</DialogDescription>
           </DialogHeader>
-          {preview && <WhatsAppBubblePreview template={preview} />}
-          <pre className="mt-3 rounded-md bg-muted p-4 text-xs overflow-x-auto">
-            {preview ? JSON.stringify(preview.components, null, 2) : "—"}
-          </pre>
+          {preview && <>
+            <AnteprimaTelefono messaggio={messaggioDaModello(preview.components)} mittente={selectedNumber?.display_name ?? selectedNumber?.numero} />
+            {detectVars(bodyTextOf(preview)).length > 0 && <p className="text-center text-xs text-muted-foreground">{tr("Gli spazi tra parentesi graffe si riempiono da soli con i dati del contatto.")}</p>}
+          </>}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!daEliminare} onOpenChange={(aperto) => { if (!aperto) setDaEliminare(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Eliminare il modello «{nome}»?", { nome: nomeModello(daEliminare?.name) })}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("Sparisce anche da Meta. Automazioni e invii che lo usano non partiranno più.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { if (daEliminare) deleteMutation.mutate(daEliminare.name); }}>{tr("Elimina")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ── Editor crea/modifica ── */}
       <TemplateEditorDialog
@@ -595,6 +579,7 @@ export default function TemplatesPage() {
         customFields={customFields}
         companyId={companyId}
         waNumberId={waNumberId}
+        mittente={selectedNumber?.display_name ?? selectedNumber?.numero}
         onOpenChange={(o) => setEditor((p) => ({ ...p, open: o }))}
         onSubmit={(form) => saveMutation.mutate(form)}
       />
@@ -602,58 +587,24 @@ export default function TemplatesPage() {
   );
 }
 
-// ── Anteprima "bolla" WhatsApp del template ──
-function WhatsAppBubblePreview({ template }: { template: MetaTemplate | TemplateForm }) {
-  const t = useT();
-  const isForm = "bodyText" in template;
-  const headerComp = isForm ? null : template.components?.find((c) => c.type === "HEADER");
-  const headerFmt = isForm
-    ? (template.headerKind === "none" ? "" : template.headerKind.toUpperCase())
-    : String(headerComp?.format ?? "").toUpperCase();
-  const headerText = isForm
-    ? (template.headerKind === "text" ? template.headerText : "")
-    : (headerComp?.format === "TEXT" ? headerComp?.text ?? "" : "");
-  const headerMediaUrl = isForm ? template.headerMediaUrl : "";
-  const body = isForm ? template.bodyText : template.components?.find((c) => c.type === "BODY")?.text;
-  const footer = isForm ? template.footerText : template.components?.find((c) => c.type === "FOOTER")?.text;
-  const btnComp = isForm ? null : template.components?.find((c) => c.type === "BUTTONS");
-  const buttons: Array<{ type?: string; text?: string }> = isForm
-    ? template.buttons.filter((b) => b.text.trim()).map((b) => ({ type: b.type, text: b.text }))
-    : (Array.isArray(btnComp?.buttons) ? btnComp!.buttons as Array<{ type?: string; text?: string }> : []);
-  const isMedia = ["IMAGE", "VIDEO", "DOCUMENT"].includes(headerFmt);
-  if (!headerText && !isMedia && !body && !footer && buttons.length === 0) return null;
-  const mediaLabel = headerFmt === "IMAGE" ? `🖼️ ${t("Foto")}` : headerFmt === "VIDEO" ? `🎬 ${t("Video")}` : `📄 ${t("Documento")}`;
-  return (
-    <div className="rounded-lg bg-[#e5ddd5] p-3">
-      <div className="max-w-[85%] overflow-hidden rounded-lg rounded-tl-none bg-white text-sm shadow-sm">
-        {isMedia && (
-          headerFmt === "IMAGE" && headerMediaUrl
-            ? <img src={headerMediaUrl} alt="" className="max-h-40 w-full object-cover" />
-            : <div className="flex items-center justify-center bg-gray-100 px-3 py-4 text-xs text-gray-500">{mediaLabel}</div>
-        )}
-        <div className="px-3 py-2">
-          {headerText && <p className="mb-1 font-semibold">{headerText}</p>}
-          {body && <p className="whitespace-pre-wrap text-gray-800">{body}</p>}
-          {footer && <p className="mt-1 text-xs text-gray-500">{footer}</p>}
-        </div>
-        {buttons.length > 0 && (
-          <div className="border-t">
-            {buttons.map((b, i) => (
-              <div key={i} className="border-t border-gray-100 px-3 py-1.5 text-center text-[13px] font-medium text-[#00a5f4] first:border-t-0">
-                {b.type === "URL" ? "🔗 " : b.type === "PHONE_NUMBER" ? "📞 " : ""}{b.text}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+/** Il modello che si sta scrivendo, come messaggio da mostrare: gli spazi già spiegati prendono il loro esempio. */
+function messaggioDaForm(form: TemplateForm, customFields: CustomFieldLike[]): MessaggioTelefono {
+  const conEsempi = (testo: string) => testo.replace(/\{\{(\d+)\}\}/g, (segno, n: string) => exampleFor(form, Number(n), customFields) || segno);
+  return {
+    titolo: form.headerKind === "text" ? form.headerText : undefined,
+    media: form.headerKind === "none" || form.headerKind === "text" ? null : HEADER_FORMAT[form.headerKind] as MessaggioTelefono["media"],
+    mediaUrl: form.headerMediaUrl,
+    testo: conEsempi(form.bodyText),
+    piede: form.footerText,
+    bottoni: form.buttons,
+  };
 }
 
 // ── Dialog editor (condiviso crea/modifica) ──
 function TemplateEditorDialog({
-  open, mode, initial, isSaving, customFields, companyId, waNumberId, onOpenChange, onSubmit,
+  open, mode, initial, isSaving, customFields, companyId, waNumberId, mittente, onOpenChange, onSubmit,
 }: {
+  mittente?: string | null;
   open: boolean;
   mode: "create" | "edit";
   initial: TemplateForm;
@@ -721,20 +672,21 @@ function TemplateEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto lg:max-w-5xl">
         <DialogHeader>
-          <DialogTitle>{mode === "edit" ? t("Modifica template") : t("Nuovo template")}</DialogTitle>
+          <DialogTitle>{mode === "edit" ? t("Modifica modello") : t("Nuovo modello")}</DialogTitle>
           <DialogDescription>
             {mode === "edit"
-              ? t("Nome e lingua non sono modificabili. Dopo il salvataggio il template torna in approvazione Meta.")
-              : t("Il template viene inviato a Meta per approvazione (Utility più rapida, Marketing 24-48h).")}
+              ? t("Nome e lingua non si cambiano. Dopo il salvataggio Meta deve approvarlo di nuovo.")
+              : t("Meta lo controlla prima di farlo usare: di servizio di solito in poche ore, promozionale in 24-48 ore.")}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div className="space-y-1.5 md:col-span-1">
-              <Label>{t("Nome template *")}</Label>
+              <Label>{t("Nome del modello *")}</Label>
               <Input
                 placeholder={t("es. {esempio}", { esempio: "promemoria_appuntamento" })}
                 value={form.name}
@@ -748,9 +700,9 @@ function TemplateEditorDialog({
               <Select value={form.category} onValueChange={(v) => set({ category: v })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="UTILITY">{t("Utility")}</SelectItem>
-                  <SelectItem value="MARKETING">{t("Marketing")}</SelectItem>
-                  <SelectItem value="AUTHENTICATION">{t("Autenticazione")}</SelectItem>
+                  <SelectItem value="UTILITY">{t("Di servizio")}</SelectItem>
+                  <SelectItem value="MARKETING">{t("Promozionale")}</SelectItem>
+                  <SelectItem value="AUTHENTICATION">{t("Codice di accesso")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -851,7 +803,7 @@ function TemplateEditorDialog({
 
           {vars.length > 0 && (
             <div className="space-y-2 rounded-md border bg-muted/30 p-3">
-              <Label className="text-xs">{t("Variabili — collega ogni {variabile} a un campo del contatto", { variabile: "{{n}}" })}</Label>
+              <Label className="text-xs">{t("Cosa scrivere negli spazi vuoti")}</Label>
               <p className="text-[11px] text-muted-foreground">
                 {t("In fase di invio il valore si compila in automatico dal contatto. Scegli \"Testo fisso\" per usare un valore uguale per tutti.")}
               </p>
@@ -967,10 +919,8 @@ function TemplateEditorDialog({
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">{t("Anteprima")}</Label>
-            <WhatsAppBubblePreview template={form} />
-          </div>
+        </div>
+        <div className="lg:sticky lg:top-0"><AnteprimaTelefono messaggio={messaggioDaForm(form, customFields)} mittente={mittente} /></div>
         </div>
 
         <DialogFooter>

@@ -28,7 +28,7 @@ export function CostoUfficialeManodopera({ ufficiale, costo, nome = "", onUsa }:
         ))}
       </div>
       {differenza >= 0.01 && (
-        <p role="note" className="text-amber-700 dark:text-amber-400">
+        <p role="note" className="text-orange-700 dark:text-orange-400">
           {t("{importo} all'ora in meno del costo ufficiale ({qualifica}).", { importo: formatCurrency(differenza), qualifica: t(riferimento.nome) })}
         </p>
       )}

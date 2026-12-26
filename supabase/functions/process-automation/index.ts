@@ -1,5 +1,6 @@
 import { azioneVersoIlContatto, eLeadDiProva } from "../_shared/leadDiProva.ts";
 import { resolveTriggerEvent } from "../_shared/automationTriggerEvent.ts";
+import { chiusuraAttivita } from "../_shared/chiusuraAttivita.ts";
 import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../_shared/operationsApprovals.ts";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../_shared/operationsAutomationPolicy.ts";
@@ -2676,7 +2677,12 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         const resolvedAssignee = await resolveTaskAssignee(supabase, ncfg.task_assigned_to, entityId, companyId, queueItem?.flow_id);
         if (resolvedAssignee) updateData.assigned_to = resolvedAssignee;
       }
-      if (ncfg.task_status) updateData.status = ncfg.task_status;
+      if (ncfg.task_status) {
+        const chiusura = await chiusuraAttivita(supabase, companyId, taskId, String(ncfg.task_status));
+        if (chiusura.errore) return { success: false, error: chiusura.errore };
+        updateData.status = ncfg.task_status;
+        updateData.completed_at = chiusura.completed_at;
+      }
       if (ncfg.task_due_days != null && String(ncfg.task_due_days).trim() !== "") {
         // Giorno ITALIANO, non UTC (convenzione anti UTC-drift, come create_task).
         const days = Number(ncfg.task_due_days);

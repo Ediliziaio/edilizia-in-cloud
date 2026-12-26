@@ -15,9 +15,13 @@
  *   · secondario («Colore dei bottoni e delle evidenze») → --primary, anelli di focus e la
  *     rampa arancione della piattaforma (orange-*, eic-orange).
  * Secondario vuoto = ricavato dal principale: le variabili sono identiche a prima.
+ *
+ * Il marchio non tocca i colori che dicono qualcosa (avvisi, stati, fasi, grafici): `orange-*` e `blue-*`
+ * sono fissi e seguono il marchio solo dove lo decide src/styles/marchio.css, acceso dall'attributo
+ * `data-marchio` che applyBrandTheme mette su <html>. Senza l'attributo l'app è quella di serie.
  */
 
-import { garantisciContrasto, rampaBrand, rgbToHsl, tintaChiara } from "./brandPalette";
+import { contrasto, garantisciContrasto, hexToRgb, rampaBrand, rgbToHsl, tintaChiara, toniScuri } from "./brandPalette";
 
 export interface BrandThemeColors {
   primaryColor: string;
@@ -99,13 +103,13 @@ const THEME_VARS = [
   "--primary",
   "--primary-foreground",
   "--ring",
-  "--accent",
-  "--accent-foreground",
+  "--primary-testo",
   "--sidebar-primary",
   "--sidebar-primary-foreground",
   "--sidebar-ring",
-  "--sidebar-accent",
-  "--sidebar-accent-foreground",
+  // Fondo e scritta delle voci evidenziate: marchio.css li porta su --accent, solo nel tema chiaro.
+  "--brand-tinta",
+  "--brand-tinta-testo",
   // Il marchio al posto dell'arancione e del blu scuro di EdiliziaInCloud
   // (vedi tailwind.config: orange-*, eic-orange, eic-navy leggono queste variabili).
   ...["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"].map((n) => `--brand-orange-${n}`),
@@ -113,7 +117,9 @@ const THEME_VARS = [
   "--brand-accent-dark",
   "--brand-accent-deep",
   "--brand-accent-soft",
+  "--brand-accent-testo",
   "--brand-testo",
+  ...["400", "500", "600", "700", "testo"].map((n) => `--brand-scuro-${n}`),
   ...["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"].map((n) => `--brand-blu-${n}`),
   "--brand-navy",
   "--brand-navy-deep",
@@ -193,6 +199,16 @@ export function applyBrandTheme(colors: BrandThemeColors): void {
     root.style.setProperty("--brand-accent-soft", rampa.accentSoft);
     // Il testo sui bottoni scelto dall'azienda: su un giallo chiaro il bianco non si legge.
     root.style.setProperty("--brand-testo", fg);
+    root.style.setProperty("--brand-accent-testo", rampa.accentTesto);
+    // Un bottone chiaro (testo scuro) come scritta sul bianco non si legge: `text-primary` prende il tono scurito.
+    if (contrasto(c.primary!, "#FFFFFF") < 4.5) root.style.setProperty("--primary-testo", hexToHslComponents(garantisciContrasto(c.primary!, "#FFFFFF", 4.5))!);
+    const scuro = toniScuri(c.primary!);
+    const rampaScura = rampaBrand(scuro.base)!;
+    for (const n of ["400", "500", "600", "700"] as const) {
+      root.style.setProperty(`--brand-scuro-${n}`, n === "600" ? rampaScura.accentDark : n === "700" ? rampaScura.accentDeep : rampaScura.orange[n]);
+    }
+    root.style.setProperty("--brand-scuro-testo", hexToRgb(scuro.testo).join(" "));
+    root.dataset.marchio = "";
   }
   if (soloSecondario) return;
 
@@ -216,25 +232,17 @@ export function applyBrandTheme(colors: BrandThemeColors): void {
     root.style.setProperty("--brand-navy-tinta", `${Math.round(h)} ${Math.round(s * 100)}%`);
   }
 
-  // Le voci evidenziate (barra laterale, hover) restano coerenti con la tinta
-  // scelta. Nel tema scuro si lasciano i colori del tema: sono fondi scuri.
-  const scuro = root.classList.contains("dark");
-  if (c.sidebarAccent && !scuro) {
-    const accent = hexToHslComponents(c.sidebarAccent);
-    if (accent) {
-      root.style.setProperty("--accent", accent);
-      root.style.setProperty("--sidebar-accent", accent);
-      const accentFg = c.accentText ? hexToHslComponents(c.accentText) : null;
-      if (accentFg) {
-        root.style.setProperty("--accent-foreground", accentFg);
-        root.style.setProperty("--sidebar-accent-foreground", accentFg);
-      }
-    }
-  }
+  // Le voci evidenziate (barra laterale, passaggio del mouse) restano coerenti con la tinta scelta. Nel tema scuro
+  // valgono i fondi del tema: lo decide marchio.css, così cambiando tema a pagina aperta il colore segue.
+  const tinta = c.sidebarAccent ? hexToHslComponents(c.sidebarAccent) : null;
+  const tintaTesto = c.accentText ? hexToHslComponents(c.accentText) : null;
+  if (tinta) root.style.setProperty("--brand-tinta", tinta);
+  if (tinta && tintaTesto) root.style.setProperty("--brand-tinta-testo", tintaTesto);
 }
 
 /** Ripristina il tema di default rimuovendo gli override inline. */
 export function clearBrandTheme(): void {
   const root = document.documentElement;
   for (const v of THEME_VARS) root.style.removeProperty(v);
+  delete root.dataset.marchio;
 }

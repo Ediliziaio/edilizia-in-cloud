@@ -35,10 +35,10 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
   const prezziDaDefinire = (state.righe || []).filter(r => r.prezzo_da_definire).length;
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-2 shadow-sm border-t-[3px] border-t-primary">
-      <Label className="text-[11px] font-bold uppercase tracking-wider text-primary/80">{t("Riepilogo")}</Label>
+    <div className="rounded-xl border bg-card p-4 space-y-2">
+      <Label className="text-sm font-semibold text-foreground">{t("Riepilogo")}</Label>
 
-      {prezziDaDefinire > 0 && <p className="text-xs text-amber-700">{prezziDaDefinire} {t("prezzi da definire: gli importi sono parziali.")}</p>}
+      {prezziDaDefinire > 0 && <p className="text-xs text-orange-700 dark:text-orange-300">{prezziDaDefinire} {t("prezzi da definire: gli importi sono parziali.")}</p>}
       {/* Competenze / Subtotale */}
       <div className="flex justify-between text-xs">
         <span className="text-muted-foreground">{isDDT ? t("Valore merce") : t("Competenze")}</span>
@@ -130,9 +130,9 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
 
       {/* ═══ TOTALE DA PAGARE (non per DDT, che è un documento di trasporto) ═══ */}
       {!isDDT && (
-        <div className="flex justify-between items-center pt-3 mt-1 border-t-2 border-primary/20">
-          <span className="text-sm font-bold text-foreground">{t("Totale da pagare")}</span>
-          <span className="text-lg font-extrabold tabular-nums text-primary">{formatCurrency(state.totale_da_pagare ?? 0)}</span>
+        <div className="flex flex-wrap justify-between items-baseline gap-x-2 pt-3 mt-1 border-t">
+          <span className="text-sm font-semibold text-foreground">{t("Totale da pagare")}</span>
+          <span className="text-xl font-bold tabular-nums text-foreground">{formatCurrency(state.totale_da_pagare ?? 0)}</span>
         </div>
       )}
 
@@ -140,7 +140,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
       {(criticalErrors.length > 0 || warnings.length > 0) && (
         <div className="space-y-1 border-t pt-2" data-testid="mancanze-riepilogo">
           {criticalErrors.length > 0 && (
-            <p className={`text-[10px] font-semibold uppercase tracking-wider ${errorePieno ? "text-destructive" : "text-muted-foreground"}`}>
+            <p className={`text-xs font-semibold ${errorePieno ? "text-destructive" : "text-muted-foreground"}`}>
               {errorePieno ? t("Per emettere manca") : t("Da completare")}
             </p>
           )}
@@ -165,7 +165,7 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
               key={`warn-${i}`}
               onClick={() => onVaiAlCampo?.(e.field)}
               disabled={!onVaiAlCampo}
-              className="flex w-full items-start gap-1 text-left text-[11px] text-amber-600 enabled:hover:underline dark:text-amber-400"
+              className="flex w-full items-start gap-1 text-left text-[11px] text-orange-700 enabled:hover:underline dark:text-orange-300"
             >
               <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
               <span>{e.message}</span>

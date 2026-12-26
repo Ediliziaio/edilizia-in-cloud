@@ -4,6 +4,8 @@ import { MenuColonne } from "@/components/admin/MenuColonne";
 import { VisteSalvate } from "@/components/admin/company/VisteSalvate";
 import { useAndamentoCanoni } from "@/hooks/superadmin/useAndamentoCanoni";
 import { changeClientView, clientDetailHref, clientView, type ClientView } from "@/lib/admin/clientNavigation";
+import { cosaFareAzienda } from "@/lib/admin/cosaFareAzienda";
+import { confermaAccesso, confermaStato } from "@/lib/admin/effettiAzienda";
 import { decodeCompanyOrders, decodeCompanyAccess, loadCompanyUserCounts } from "@/lib/admin/companySecondaryReads";
 import { CompanyDeleteDialog } from "@/components/admin/company/CompanyDeleteDialog";
 import { requestCompanyDeletion, refreshAfterCompanyDeletion } from "@/lib/admin/companyDeletion";
@@ -51,7 +53,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { CompanyPipelineView } from "@/components/admin/company/CompanyPipelineView";
 import { COLONNE_CLIENTI, minimaTabella, useColonneClienti, type ColKey } from "@/components/admin/company/clientColumns";
-import { CanoneCliente, DataCliente, LogoCliente, PianoCliente, SaluteCliente, StatoCliente, TitoloColonna } from "@/components/admin/company/ClientCells";
+import { CanoneCliente, DaFareCliente, DataCliente, LogoCliente, PianoCliente, SaluteCliente, StatoCliente, TitoloColonna } from "@/components/admin/company/ClientCells";
 import { CompanyTagsCell } from "@/components/admin/company/CompanyTagsCell";
 import { CompanyQuickActions } from "@/components/admin/company/CompanyQuickActions";
 import { CompanyExpandedRow } from "@/components/admin/company/CompanyExpandedRow";
@@ -79,7 +81,7 @@ const LastAccessBadge = ({ lastAccess }: { lastAccess: string | null }) => {
     <div className="flex items-center gap-1.5 whitespace-nowrap" title={format(new Date(lastAccess), "d MMMM yyyy, HH:mm", { locale: it })}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
       <span className={`text-xs font-medium ${color}`}>
-        {days <= 0 ? "Oggi" : `${days}gg fa`}
+        {days <= 0 ? "Oggi" : `${days} gg fa`}
       </span>
     </div>
   );
@@ -1073,12 +1075,7 @@ export default function CompaniesList() {
       });
       return;
     }
-    const confirmed = await confirm({
-      title: `Stai per accedere come ${companyName}`,
-      description: "Continua solo se devi fare assistenza o verifica operativa.",
-      confirmLabel: "Accedi",
-    });
-    if (!confirmed) return;
+    if (!(await confirm(confermaAccesso(companyName)))) return;
     const impToken = await impersonateCompany(companyId, permissions);
     if (!impToken) return;
     if (impToken) {
@@ -1194,6 +1191,12 @@ export default function CompaniesList() {
     );
   }
 
+  const daFare = (c: { id: string; status: string | null; trial_ends_at: string | null; payment_method: string | null; stripe_subscription_status: string | null }) =>
+    cosaFareAzienda({
+      id: c.id,
+      status: c.status || "trial", trialEndsAt: c.trial_ends_at, paymentMethod: c.payment_method, stripeStatus: c.stripe_subscription_status,
+      lastAccess: accessAvailable ? lastAccessData[c.id] ?? null : undefined,
+    });
   const filtriAttivi = altriFiltri.length;
   // Le stesse tendine nel pannello del computer e in quello del telefono.
   const filterSelects = (
@@ -1458,6 +1461,7 @@ export default function CompaniesList() {
         <div className="space-y-1.5">
           {pagedCompanies.map((company) => {
             const plan = company.subscription_plans as { id: string; name: string; price_monthly: number } | null;
+            const prima = daFare(company)[0];
             return (
               <Link
                 key={company.id}
@@ -1477,6 +1481,7 @@ export default function CompaniesList() {
                     </span>
                     {accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[company.id] ?? null} /> : <span className="text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>}
                   </span>
+                  {prima && <span className={cn("mt-0.5 block truncate text-xs font-medium", prima.priority === "high" ? "text-destructive" : "text-orange-800 dark:text-orange-300")}>{prima.breve}</span>}
                 </span>
               </Link>
             );
@@ -1516,8 +1521,9 @@ export default function CompaniesList() {
                   </TableHead>
                   <TableHead className="w-8"><span className="sr-only">Espandi dettagli</span></TableHead>
                   <TitoloColonna {...ordina("name")} className="sticky left-0 z-[2] bg-slate-50 dark:bg-slate-900">Azienda</TitoloColonna>
+                  {col("todo") && <TitoloColonna larghezza={largo("todo")} title="La cosa più urgente da fare con l'azienda">Da fare</TitoloColonna>}
                   {col("plan") && <TitoloColonna {...ordina("plan")} larghezza={largo("plan")}>Piano</TitoloColonna>}
-                  {col("mrr") && <TitoloColonna {...ordina("mrr")} larghezza={largo("mrr")} title="Quanto paga al mese (MRR)">Canone</TitoloColonna>}
+                  {col("mrr") && <TitoloColonna {...ordina("mrr")} larghezza={largo("mrr")} title="Quanto paga al mese">Canone</TitoloColonna>}
                   <TitoloColonna {...ordina("status")} larghezza={104}>Stato</TitoloColonna>
                   {col("users") && <TitoloColonna {...ordina("users")} larghezza={largo("users")} centro title="Persone dell'azienda: amministratori, dipendenti, operai, venditori, subappaltatori">Staff</TitoloColonna>}
                   {col("customers") && <TitoloColonna {...ordina("customers")} larghezza={largo("customers")} centro title="Clienti finali registrati nel portale dell'azienda">Clienti</TitoloColonna>}
@@ -1563,18 +1569,19 @@ export default function CompaniesList() {
                             <Link to={clientDetailHref(company.id, indirizzoLista)} onClick={(e) => e.stopPropagation()} title={[company.name, company.email, ...groups.filter(g => g.companyIds.includes(company.id)).map(g => `Gruppo ${g.name}`)].filter(Boolean).join(" · ")}
                               className="truncate rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{company.name}</Link>
                             {groups.filter(g => g.companyIds.includes(company.id)).map(g => <button key={g.name} type="button" className="hidden max-w-24 min-[1600px]:block shrink-0 truncate rounded bg-slate-200 px-1 text-[10px] font-medium leading-4 text-slate-800 dark:bg-slate-700 dark:text-slate-100" onClick={e => { e.stopPropagation(); setFilter({ group: g.name }); }} title={`Mostra le aziende del gruppo ${g.name}`}>{g.name}</button>)}
-                            {resellerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title={`Rivenditore di ${parentNameByChild[company.id] || "—"}`}>Riv.</Badge>}
-                            {accountantIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-teal-300 bg-teal-50 text-teal-700" title={`Studio: ${accountantFirmByCompany[company.id] || "—"}`}>Studio</Badge>}
-                            {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
+                            {resellerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" title={`Rivenditore di ${parentNameByChild[company.id] || "—"}`}>Riv.</Badge>}
+                            {accountantIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" title={`Studio: ${accountantFirmByCompany[company.id] || "—"}`}>Studio</Badge>}
+                            {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
                           </div>
                         </TableCell>
+                        {col("todo") && <TableCell><DaFareCliente cose={daFare(company)} indirizzo={tab => clientDetailHref(company.id, indirizzoLista, tab)} /></TableCell>}
                         {col("plan") && <TableCell><PianoCliente piano={plan} /></TableCell>}
                         {col("mrr") && <TableCell><CanoneCliente azienda={company} importo={monthlyRevenue} conta={countsAsRevenue} /></TableCell>}
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Select
                             value={status}
                             disabled={updateStatusMutation.isPending || !permissions.bulk_actions}
-                            onValueChange={(v) => updateStatusMutation.mutate({ id: company.id, status: v })}
+                            onValueChange={async (v) => { if (v !== status && await confirm(confermaStato(company, v))) updateStatusMutation.mutate({ id: company.id, status: v }); }}
                           >
                             <SelectTrigger aria-label={`Stato di ${company.name}`} className="h-7 w-auto gap-1 border-0 bg-transparent px-0 text-xs shadow-none">
                               <StatoCliente stato={status} />
@@ -1635,6 +1642,7 @@ export default function CompaniesList() {
                                   monthly_revenue: monthlyRevenue,
                                   counts_as_revenue: countsAsRevenue,
                                 } : undefined}
+                                lastAccess={accessAvailable ? lastAccessData[company.id] ?? null : undefined}
                                 latestNote={latestNotes[company.id]}
                                 tags={companyTags[company.id] || []}
                               />

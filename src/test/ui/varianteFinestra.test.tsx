@@ -3,22 +3,22 @@
  * possibile, «in meno» che non promette fasi, bozze nate per sbaglio che si tolgono.
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { VariationLifecycleDialog } from "@/components/orders/VariationLifecycleDialog";
 import { emptyVariationDraft } from "@/lib/orders/variationDraft";
 import type { WorkflowVariation } from "@/hooks/useVariationWorkflow";
 
-const mock = vi.hoisted(() => ({ request: vi.fn(), open: vi.fn(), chiudi: vi.fn(), costi: true as boolean | undefined }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewCosts: mock.costi }) }));
+const mock = vi.hoisted(() => ({ request: vi.fn(), open: vi.fn(), chiudi: vi.fn(), costi: true as boolean | undefined, importi: true as boolean | undefined, sessione: null as { user: { id: string } } | null }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewCosts: mock.costi, canViewOrderAmounts: mock.importi }) }));
 vi.mock("@/hooks/useCondizioniDocumento", () => ({ useCondizioniDocumento: () => ({ disponibile: false, modello: null as null, clausole: [] as unknown[], testo: "", caricamento: false }) }));
 vi.mock("@/hooks/useVariationTemplates", () => ({ useVariationTemplates: () => ({ data: [] as unknown[], isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useVariationWorkflow", () => ({ useVariationWorkflow: () => ({ request: mock.request, open: mock.open, refresh: vi.fn() }) }));
 vi.mock("@/components/orders/OfferteExtra", () => ({ OfferteExtra: (): null => null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: async () => ({ data: true, error: null as null }),
-  auth: { getSession: async () => ({ data: { session: null as null } }) },
+  auth: { getSession: async () => ({ data: { session: mock.sessione } }) },
   functions: { invoke: vi.fn() },
   from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ order: async () => ({ data: [] as unknown[], error: null as null }) }) }) }) }),
 } }));
@@ -33,7 +33,7 @@ const quanto = () => screen.getByLabelText("Quanto cambia").textContent!.replace
 const esistente = (status: string, altro: object = {}) => ({ id: "v1", status, numero_odv: 4, titolo: "Massetto", impatto_economico: -900, ...altro }) as unknown as WorkflowVariation;
 
 beforeEach(() => {
-  vi.clearAllMocks(); mock.costi = true;
+  vi.clearAllMocks(); mock.costi = true; mock.importi = true; mock.sessione = null;
   mock.request.mockImplementation(async (id: string, action: string, payload?: { content?: unknown }) => ({
     success: true, variation: { id, status: "bozza", numero_odv: 4, titolo: "Massetto", impatto_economico: 1250 },
     workspace: { revision: 1, content: payload?.content ?? {} }, document: action === "document" ? { id: "d", source_revision: 1, attachments: [] } : null, eliminabile: true,
@@ -58,6 +58,52 @@ describe("Gli importi", () => {
     cleanup(); mock.costi = false; mostra(); compila("1.000");
     expect(screen.queryByLabelText(/Costo previsto/)).not.toBeInTheDocument();
     expect(quanto()).not.toContain("Margine");
+  });
+});
+
+describe("Chi non ha «Venduto e importi»", () => {
+  const AVVISO = "Il prezzo, il PDF e l'invio al cliente li fa chi vede gli importi di vendita.";
+  /** I comandi che portano un prezzo, stato per stato: chi vede gli importi li trova tutti, chi non li vede nessuno. */
+  const COMANDI = {
+    nuova: ["Avanti: guarda il PDF", "Accettala tu, senza documento"],
+    bozza: ["Avanti: guarda il PDF", "Accettala tu, senza documento"],
+    in_attesa: ["Mandalo al cliente da firmare", "Rivedi il PDF", "Accettala tu, senza documento"],
+    approvato: ["Apri il PDF della variante"],
+    annullato: ["Apri il PDF della variante"],
+  };
+  const apri = async (stato: string) => {
+    // Collegato, e col permesso di approvare.
+    mock.sessione = { user: { id: "u1" } };
+    if (stato !== "nuova") mock.request.mockImplementation(async () => ({ success: true, variation: esistente(stato), eliminabile: false,
+      workspace: { revision: 1, content: { ...emptyVariationDraft(), title: "Massetto", description: "In cucina", pricing: "voci", lines: [{ id: "a", description: "Posa", quantity: "10", unit: "m²", price: "45" }] } },
+      document: { id: "d", source_revision: 1, attachments: [] as never[] } }));
+    mostra(stato !== "nuova");
+    // Il permesso arriva dopo: fino ad allora «Accettala tu» non c'è per nessuno.
+    await act(async () => { await new Promise(fatto => setTimeout(fatto, 40)); });
+  };
+  it.each(Object.entries(COMANDI))("%s: niente cifre e nessun comando che porta un prezzo", async (stato, comandi) => {
+    await apri(stato);
+    for (const nome of comandi) expect(screen.getByRole("button", { name: nome })).toBeInTheDocument();
+    cleanup(); mock.importi = false;
+    await apri(stato);
+    for (const nome of new Set(Object.values(COMANDI).flat())) expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument();
+    // Neanche se il prezzo gli arrivasse: qui la risposta finta ce l'ha.
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/\d\s?€|\d,\d\d/);
+  });
+  it("scrive cosa si fa e salva la bozza", async () => {
+    mock.importi = false; mock.costi = false;
+    mostra(); scrivi("Titolo *", "Massetto"); scrivi("Descrizione dei lavori *", "In cucina");
+    expect(screen.queryByLabelText(/IVA esclusa/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(AVVISO).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Salva bozza e chiudi" }));
+    await waitFor(() => expect(mock.request).toHaveBeenCalled());
+    expect(mock.request.mock.calls.map(c => c[1])).toEqual(["save"]);
+    expect(mock.request.mock.calls[0][2].content).toMatchObject({ title: "Massetto", amount: "" });
+  });
+  it("nelle voci trova quantità e unità, non il prezzo", async () => {
+    mock.importi = false; await apri("bozza");
+    expect(screen.getByLabelText("Quantità")).toHaveValue("10");
+    for (const campo of ["Prezzo unitario €", "Importo voce 1", "Totale delle voci"]) expect(screen.queryByLabelText(campo)).not.toBeInTheDocument();
   });
 });
 

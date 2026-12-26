@@ -76,8 +76,8 @@ export function prepareVariation(draft: VariationDraft): PreparedVariation {
     .filter(Boolean).join("\n\n");
   return { titolo: draft.title.trim(), descrizione: description, motivazione: draft.reason.trim() || null,
     impatto_economico: round(signedAmount), impatto_giorni: days,
-    // Existing customer SELECT policy exposes the whole row, including note_interne.
-    // Until private storage is separated server-side, do not persist private draft data here.
+    // Gli appunti privati della bozza non si scrivono sulla variante: stanno in `order_variation_workspaces`, che legge
+    // solo la funzione. Il cliente del portale riceve la riga (dal 24/12/2026 senza `note_interne`).
     richiesto_da: draft.requester.trim() || null, note_interne: null };
 }
 /** Valgono per ogni variante: stanno nel PDF prima delle condizioni scritte dall'impresa. */

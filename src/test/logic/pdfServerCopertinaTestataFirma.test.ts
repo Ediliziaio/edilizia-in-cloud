@@ -59,7 +59,7 @@ describe("serramenti, versione HTML sul server", () => {
 
   it("il generatore non legge l'email del profilo e porta i lavori nell'Art. 1 (luogo dei lavori, non solo indirizzo del cliente)", () => {
     const src = leggi("supabase/functions/sr-genera-pdf/index.ts");
-    expect(src).toContain('.select("first_name, last_name, phone, role_interno, avatar_url")');
+    expect(src).toContain('.select("first_name, last_name, phone, avatar_url")');
     expect(src).not.toContain("consulente_email");
     expect(src).toContain("[prog.cantiere_indirizzo ?? prog.cliente_indirizzo, prog.cantiere_citta ?? prog.cliente_citta].filter(Boolean).join(\", \")");
   });

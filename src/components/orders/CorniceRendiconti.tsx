@@ -23,7 +23,7 @@ export function CorniceRendiconti({ numeri, periodo, filtri, viste, sotto, child
   const t = useT();
   return (
     <div className="space-y-3">
-      <OperationalSummary compatto fascia label={t("Rendiconti")} title={t("Rendiconti")} icon={FileSpreadsheet} destra={periodo}>
+      <OperationalSummary label={t("Rendiconti")} title={t("Rendiconti")} icon={FileSpreadsheet} destra={periodo}>
         {numeri?.filter((n): n is NumeroBarra => !!n).map((n) => <OperationalSummaryMetric key={n.etichetta} label={n.etichetta} value={n.valore} tone={n.tono === "ambra" ? "amber" : undefined} />)}
       </OperationalSummary>
       <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap" destra={viste} sotto={sotto}>{filtri}</BarraElenco>

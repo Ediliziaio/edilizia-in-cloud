@@ -132,7 +132,7 @@ export function VariationTemplatesPanel({ companyId, canEdit }: { companyId?: st
         {pdf?.snapshot === JSON.stringify(form) && <a href={pdf.url} download="esempio-modello-variante.pdf" className="inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium">{t("Scarica esempio PDF")}</a>}
         <Button variant="ghost" disabled={busy} onClick={() => { if (confirmExit()) { setForm(null); setDirty(false); setPdf(null); } }}>{t("Chiudi editor")}</Button>
       </div>
-      {dirty && <p className="text-sm text-amber-700">{t("Modifiche non salvate")}</p>}
+      {dirty && <p className="text-sm text-orange-700">{t("Modifiche non salvate")}</p>}
       {!dirty && previous && <p role="status" className="text-sm text-green-700">{t("Modello salvato · disponibile nelle commesse dell'azienda.")}</p>}
       {previous?.is_active === false && <p className="text-sm text-muted-foreground">{t("Modello archiviato, in sola lettura. Ripristinalo dalla libreria e riaprilo per modificarlo.")}</p>}
       {companyId && previous?.company_id === companyId ? <VariationTemplateAttachments key={`${companyId}:${previous.id}`} company={companyId} template={previous.id} content={form} canEdit={canEditCurrent} disabled={models.save.isPending || models.archive.isPending || pdfBusy} onBusyChange={setAttachmentBusy} /> : <p className="text-sm text-muted-foreground">{t("Salva prima il modello per aggiungere allegati PDF.")}</p>}

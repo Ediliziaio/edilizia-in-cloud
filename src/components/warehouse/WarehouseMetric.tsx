@@ -26,7 +26,7 @@ export function WarehouseMetrics({ cards }: { cards: WarehouseMetricCard[] }) {
   if (!cards.length) return null;
   if (telefono) return <KpiMobili voci={cards.map((c) => ({ label: c.label, valore: c.isLoading ? "—" : String(c.value), onClick: c.onClick, attivo: c.active, tono: daFare(c) ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]" }))} />;
   return (
-    <OperationalSummary compatto fascia label={t("Riepilogo magazzino")} title={t("Riepilogo")} icon={Warehouse}>
+    <OperationalSummary label={t("Riepilogo magazzino")} title={t("Riepilogo")} icon={Warehouse}>
       {/* In attesa niente suggerimento: «tutto ok» letto prima dei dati sarebbe una bugia. */}
       {cards.map(({ key, accent, hint, ...card }) => <OperationalSummaryMetric key={key} tone={accent} hint={card.isLoading ? undefined : hint} {...card} />)}
     </OperationalSummary>

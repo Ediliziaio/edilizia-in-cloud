@@ -156,7 +156,7 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
           <span aria-live="polite">{tr("Voci incluse")} {incluse}/{righe.length} · {tr("Da quotare")} {mancanti.length}</span>
           <Button size="sm" type="button" variant="outline" aria-pressed={soloMancanti} disabled={inCorso||(!soloMancanti&&!mancanti.length)} onClick={()=>filtra(v=>!v)}>{soloMancanti?tr("Mostra tutte"):tr("Solo senza prezzo")}</Button>
         </div>
-        {!!daConfermare && <p role="status" className="text-xs text-amber-800 dark:text-amber-200">{tr(daConfermare===1 ? "1 prezzo è proposto da noi: controllalo prima di mandare l’offerta." : "{n} prezzi sono proposti da noi: controllali prima di mandare l’offerta.", { n: daConfermare })}</p>}
+        {!!daConfermare && <p role="status" className="text-xs text-orange-800 dark:text-orange-200">{tr(daConfermare===1 ? "1 prezzo è proposto da noi: controllalo prima di mandare l’offerta." : "{n} prezzi sono proposti da noi: controllali prima di mandare l’offerta.", { n: daConfermare })}</p>}
         {incluse<righe.length && <p className="text-xs text-muted-foreground">{tr("Le voci non selezionate sono escluse dal totale. Inserendo un prezzo positivo la voce viene selezionata.")}</p>}
         <div className="max-h-[50vh] overflow-y-auto rounded-md border">
           <table className="w-full text-xs">
@@ -167,7 +167,7 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
               {visibili.map((r) => (
                 <tr key={r.chiave} className={`border-t ${r.inclusa ? "" : "opacity-50"}`}>
                   <td className="p-2"><Checkbox disabled={inCorso} checked={r.inclusa} onCheckedChange={(v) => cambia(r.chiave, { inclusa: !!v })} aria-label={tr("Nel preventivo")} /></td>
-                  <td className="p-2"><span className="font-medium">{r.stanza}</span> — {r.nome}{r.stimata && <span className="block text-amber-700">{tr("Quantità stimata")}</span>}{fonteDaConfermare(r.fonte) && <span className="block text-amber-700">{r.fonte}</span>}</td>
+                  <td className="p-2"><span className="font-medium">{r.stanza}</span> — {r.nome}{r.stimata && <span className="block text-orange-700">{tr("Quantità stimata")}</span>}{fonteDaConfermare(r.fonte) && <span className="block text-orange-700">{r.fonte}</span>}</td>
                   <td className="whitespace-nowrap p-2 text-right tabular-nums">{r.quantita.toLocaleString(intlCampo())} {r.unita}</td>
                   <td className="p-2 text-right">
                     <Input className="ml-auto h-7 w-24 text-right text-xs" inputMode="decimal" aria-label={tr("Prezzo") + " · " + r.nome}

@@ -52,7 +52,7 @@ it("un errore non equivale a zero e la lettura è ripetibile",async()=>{
   const {ripristina}=scheda(true);
   await waitFor(()=>expect(screen.getAllByRole("alert")).toHaveLength(3));
   expect(screen.queryByText("0 pz")).toBeNull();
-  expect(screen.queryByText(/Nessun DDT collegato/)).toBeNull();
+  expect(screen.queryByText(/Nessuna bolla collegata/)).toBeNull();
   expect(screen.queryByText(/Nessun ordine al fornitore/)).toBeNull();
   ripristina();
   screen.getAllByRole("button",{name:"Riprova"}).forEach(b=>fireEvent.click(b));

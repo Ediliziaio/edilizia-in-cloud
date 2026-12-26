@@ -301,7 +301,7 @@ export default function BankAccountSelection({
                   <strong className="flex items-center gap-2">
                     <span
                       aria-hidden="true"
-                      className={`h-2 w-2 shrink-0 rounded-full ${data.selected.includes(a.id) ? "bg-emerald-500" : checked ? "bg-amber-500" : "bg-slate-300"}`}
+                      className={`h-2 w-2 shrink-0 rounded-full ${data.selected.includes(a.id) ? "bg-emerald-500" : checked ? "bg-orange-500" : "bg-slate-300"}`}
                     />
                     {data.banks[a.connection_id!]}
                   </strong>

@@ -175,6 +175,25 @@ export function isGoogleAttributedContact(contact: MetaAttributedContactLike | n
   );
 }
 
+/** Google senza pubblicità: scheda dell'attività, mappe, recensioni, ricerca non a pagamento. */
+const GOOGLE_NON_A_PAGAMENTO = /organic|maps|business|recension|review/;
+
+/**
+ * Da quale piattaforma pubblicitaria arriva il contatto, uguale per tutti i report (25/12/2026): prima «CRM e vendite»
+ * contava anche la fonte «Google» scritta a mano e «Call center» no, e gli stessi lead erano 24 in una scheda e 12 nell'altra.
+ */
+export function piattaformaDelContatto(contact: MetaAttributedContactLike | null | undefined): "meta" | "google" | null {
+  if (!contact) return null;
+  const source = normalize(contact.source), attrSource = normalize(contact.attr_source), medium = normalize(contact.attr_medium);
+  const daGoogle = (v: string) => /google|adwords/.test(v) && !GOOGLE_NON_A_PAGAMENTO.test(v);
+  const google = Boolean(contact.google_campaign_id || contact.google_ad_group_id || contact.google_ad_id || contact.gclid || contact.wbraid || contact.gbraid)
+    || daGoogle(source) || daGoogle(attrSource) || /cpc|ppc|paid[_ ]search/.test(medium);
+  const meta = Boolean(contact.meta_campaign_id || contact.meta_adset_id || contact.meta_ad_id)
+    || /meta|facebook|instagram/.test(source) || /meta|facebook|instagram/.test(attrSource) || /paid[_ ]social/.test(medium);
+  if (google) return !meta || !isMetaAttributedContact(contact) || isGoogleAttributedContact(contact) ? "google" : "meta";
+  return meta || isMetaAttributedContact(contact) ? "meta" : null;
+}
+
 export function isAdsAttributedContact(
   contact: MetaAttributedContactLike | null | undefined,
   provider: AdsAttributionProvider = "all",

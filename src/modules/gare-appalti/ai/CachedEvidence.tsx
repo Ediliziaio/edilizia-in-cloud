@@ -68,12 +68,8 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
     ? findEvidence(reading.data, terms)
     : [];
   return (
-    <section className="space-y-3 rounded-lg border p-4 text-sm">
-      <h3 className="font-semibold">Cerca nei testi già estratti</h3>
-      <p>
-        Consulta una fonte alla volta. Le citazioni sono estratti da
-        ricontrollare sull’originale.
-      </p>
+    <details className="ga-fold-panel text-sm"><summary><span>Cerca una parola nei documenti</span><small>senza AI</small></summary>
+      <div className="space-y-3 p-4">
       <select
         aria-label="Fonte da consultare"
         className="w-full rounded-md border bg-background p-2"
@@ -113,7 +109,7 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
           placeholder="Es. sopralluogo"
         />
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || !doc || query.trim().length < 2}>
+          <Button variant="outline" size="sm" disabled={busy || !doc || query.trim().length < 2}>
             Cerca testo
           </Button>
           <Button
@@ -123,12 +119,11 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
             onClick={suggest}
             disabled={busy || !doc || query.trim().length < 3}
           >
-            {busy ? "Ricerca termini…" : "Espandi con AI gratuita"}
+            {busy ? "Ricerca termini…" : "Suggerisci altre parole"}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Solo “Espandi” invia la domanda a OpenRouter per proporre termini. I
-          documenti restano nell’app. Evita dati riservati.
+          “Suggerisci altre parole” manda all’AI solo quello che hai scritto, mai i documenti. Non metterci dati riservati.
         </p>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -193,6 +188,7 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
           </Button>
         </div>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

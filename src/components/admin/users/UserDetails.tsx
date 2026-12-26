@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useRef, useState, type ReactNode } from "react";
 import { Copy, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,28 +29,20 @@ function Contatto({ etichetta, valore }: { etichetta: keyof typeof COPIATO; valo
   );
 }
 
-function Numero({ titolo, valore, stile }: { titolo: string; valore: ReactNode; stile: string }) {
-  return (
-    <div className={cn("rounded-lg border px-3 py-2", stile)}>
-      <dt className="text-xs">{titolo}</dt>
-      <dd className="text-sm font-semibold sm:text-base">{valore}</dd>
-    </div>
-  );
+function Numero({ titolo, valore, tono }: { titolo: string; valore: ReactNode; tono?: "fare" }) {
+  return <Dato nome={titolo} valore={valore} tono={tono} />;
 }
 
 /** I quattro numeri che si guardano per primi. */
 export function UserNumbers({ utente }: { utente: AdminUserRow }) {
   const attesa = giorniDiAttesa(utente);
-  const fermo = "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
   return (
-    <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-      <Numero titolo="Ultimo accesso" valore={utente.ultimo_accesso ? dataBreve(utente.ultimo_accesso) : attesa === null ? "Mai" : `Mai, ${testoAttesa(attesa)}`} stile="border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200" />
-      <Numero titolo="Sessioni attive" valore={utente.sessioni_attive}
-        stile={utente.sessioni_attive > 0 ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : fermo} />
-      <Numero titolo="Tentativi falliti" valore={utente.tentativi_falliti}
-        stile={utente.tentativi_falliti > 0 ? "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200" : fermo} />
-      <Numero titolo="Creato il" valore={dataBreve(utente.creato_il)} stile="border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200" />
-    </dl>
+    <FasciaNumeri>
+      <Numero titolo="Ultimo accesso" valore={utente.ultimo_accesso ? dataBreve(utente.ultimo_accesso) : attesa === null ? "Mai" : `Mai, ${testoAttesa(attesa)}`}  />
+      <Numero titolo="Sessioni attive" valore={utente.sessioni_attive} />
+      <Numero titolo="Tentativi falliti" valore={utente.tentativi_falliti} tono="fare" />
+      <Numero titolo="Creato il" valore={dataBreve(utente.creato_il)}  />
+    </FasciaNumeri>
   );
 }
 

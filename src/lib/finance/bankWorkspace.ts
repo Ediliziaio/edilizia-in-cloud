@@ -227,26 +227,26 @@ export function bankState(m: BankMovement): {
   if (m.chiuso_senza_documento || m.reconciliation_status === "ignored")
     return {
       label: "Senza fattura",
-      className: "bg-slate-100 text-slate-700 border-slate-200",
+      className: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
     };
   if (m.reconciliation_status === "suggestion")
     return {
       label: "Da verificare",
-      className: "bg-violet-50 text-violet-700 border-violet-200",
+      className: "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-900",
     };
   if (m.reconciliation_status === "reconciled")
     return {
       label: "Riconciliata",
-      className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900",
     };
   if (m.links.matched > 0)
     return {
       label: "Parziale",
-      className: "bg-amber-50 text-amber-700 border-amber-200",
+      className: "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-900",
     };
   return {
     label: "Da collegare",
-    className: "bg-amber-50 text-amber-700 border-amber-200",
+    className: "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-900",
   };
 }
 export function bankJobs(m: BankMovement): BankTarget[] {

@@ -125,12 +125,12 @@ it('mostra il rilievo sui lotti e porta alla checklist senza selezionarli',async
  await mount();
  fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  const report=await screen.findByRole('region',{name:'Risultati del controllo DGUE'});
- const finding=within(report).getByRole('button',{name:/Lotti della Request.*Confermare i lotti effettivi/});
+ const finding=within(report).getByRole('button',{name:/Lotti a cui partecipate.*Confermare i lotti effettivi/});
+ expect(screen.getByRole('button',{name:'Crea il file DGUE'})).toBeDisabled();
  fireEvent.click(finding);
  const lot=screen.getByRole('checkbox',{name:'Lotto 1'});
  await waitFor(()=>expect(lot).toHaveFocus());
  expect(lot).not.toBeChecked();
- expect(screen.getByRole('button',{name:'Genera bozza Response XML'})).toBeDisabled();
  expect(state.local.mock.calls.some(call=>['case-save','case-compile'].includes(call[1]))).toBe(false);
 });
 
@@ -146,7 +146,7 @@ it('apre il criterio e indica solo il campo della ripetizione segnalata',async()
  await mount();
  fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  const report=await screen.findByRole('region',{name:'Risultati del controllo DGUE'});
- fireEvent.click(within(report).getByRole('button',{name:/Dettaglio della prova.*occorrenza aggiuntiva 2.*Risposta obbligatoria/i}));
+ fireEvent.click(within(report).getByRole('button',{name:/Dettaglio della prova.*voce aggiunta 2.*Risposta obbligatoria/i}));
  const field=document.getElementById('dgue-repeat-g:0:0:2:Q2')!;
  expect(field.closest('details')).toHaveAttribute('open');
  const control=within(field).getByRole('textbox',{name:'Dettaglio della prova · Risposta testuale'});
@@ -156,4 +156,25 @@ it('apre il criterio e indica solo il campo della ripetizione segnalata',async()
  expect(document.getElementById('dgue-repeat-g:0:0:1:Q2')).not.toHaveTextContent('Risposta obbligatoria');
  expect(screen.getByDisplayValue('Dato originale')).toBeInTheDocument();
  expect(state.local.mock.calls.some(call=>['case-save','case-compile'].includes(call[1]))).toBe(false);
+});
+
+it('mostra una domanda per volta e tiene le risposte andando avanti e indietro',async()=>{
+ const original=state.local.getMockImplementation()!;
+ const second={...request.questions[0],id:'q2',label:'Sei in regola con i contributi',criterion:'Contributi',criterion_id:'c2',type:'INDICATOR'};
+ state.local.mockImplementation(async(service,operation,body)=>operation==='dgue-inspect'?{...request,questions:[...request.questions,second]}:original(service,operation,body));
+ await mount();
+ expect(screen.queryByRole('heading',{name:second.label})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Avanti'}));
+ expect(screen.getByRole('heading',{name:second.label})).toBeInTheDocument();
+ expect(screen.queryByDisplayValue('Risposta salvata')).not.toBeInTheDocument();
+ // Nessuna risposta scelta da sola; la scelta si può togliere.
+ const yes=screen.getByRole('button',{name:'Sì'});
+ expect(yes).toHaveAttribute('aria-pressed','false');
+ fireEvent.click(yes);expect(yes).toHaveAttribute('aria-pressed','true');
+ fireEvent.click(yes);expect(yes).toHaveAttribute('aria-pressed','false');
+ fireEvent.click(screen.getByRole('button',{name:'No'}));
+ fireEvent.click(screen.getByRole('button',{name:'Indietro'}));
+ expect(screen.getByDisplayValue('Risposta salvata')).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Salva le risposte'}));
+ await waitFor(()=>expect(state.local.mock.calls.find(call=>call[1]==='case-save')?.[2].answers).toEqual({q:'Risposta salvata',q2:'false'}));
 });

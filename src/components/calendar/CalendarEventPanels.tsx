@@ -73,13 +73,13 @@ export function CalendarEventPayments({
         <div>
           <dt className="text-xs text-muted-foreground">{t("Incassato")}</dt>
           <dd className="mt-1 text-lg font-semibold text-emerald-700">
-            {formatCurrency(m.collected)}
+            {m.collected === null ? "—" : formatCurrency(m.collected)}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t("Residuo")}</dt>
           <dd className="mt-1 text-lg font-semibold">
-            {formatCurrency(m.remaining)}
+            {m.remaining === null ? "—" : formatCurrency(m.remaining)}
           </dd>
         </div>
       </dl>
@@ -99,11 +99,13 @@ export function CalendarEventPayments({
                 {date(sal.data_emissione)}
                 {sal.importo_totale != null && <> · {t("Cumulativo netto {importo}", { importo: formatCurrency(sal.importo_totale) })}</>}
               </p>
-              <p className="mt-2 text-xs">
-                {rate
-                  ? `${rate.label}: ${rate.status}`
-                  : t("Nessuna rata collegata: incasso da verificare")}
-              </p>
+              {(rate || m.target !== null) && (
+                <p className="mt-2 text-xs">
+                  {rate
+                    ? `${rate.label}: ${rate.status}`
+                    : t("Nessuna rata collegata: incasso da verificare")}
+                </p>
+              )}
             </article>
           );
         })}
@@ -157,7 +159,7 @@ export function CalendarEventPayments({
         ))}
         {!m.rates.length && (
           <p className="text-sm text-muted-foreground">
-            {t("Nessun piano rate registrato.")}
+            {t(m.target === null ? "Solo chi vede gli importi di vendita" : "Nessun piano rate registrato.")}
           </p>
         )}
       </div>
@@ -239,7 +241,7 @@ export function CalendarEventPresence({
             ))}
           </ul>
           {person.issues > 0 && (
-            <p className="text-xs text-amber-700">
+            <p className="text-xs text-orange-700">
               {t("Timbrature da verificare: le ore non sostituiscono i rapportini approvati.")}
             </p>
           )}
@@ -248,7 +250,7 @@ export function CalendarEventPresence({
       {!!q.data?.unassignedCount && (
         <div
           role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-800"
+          className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-xs leading-relaxed text-orange-800"
         >
           {t("{n} timbrature senza persona associata nel giorno selezionato. Gli orari per persona richiedono un collegamento valido; verifica i dati storici della commessa.", { n: q.data.unassignedCount })}
         </div>

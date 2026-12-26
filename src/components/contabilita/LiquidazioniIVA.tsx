@@ -328,7 +328,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, riapert
 
   return (
     <div className="space-y-3 border-t bg-muted/20 p-3">
-      {r && !r.calcolabile && <p role="alert" className="text-sm text-amber-800">{r.motivo}</p>}
+      {r && !r.calcolabile && <p role="alert" className="text-sm text-orange-800">{r.motivo}</p>}
       {!bloccata && Object.keys(riaperta?.manuali ?? {}).length > 0 && (
         <p className="text-xs text-muted-foreground">{t("Importi ripresi da prima della riapertura: controllali prima di confermare.")}</p>
       )}
@@ -352,7 +352,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, riapert
           calcolo non ha potuto usare, e perché: il motore li conta da sempre e
           nessuno li stampava. */}
       {scartati.motivi.length > 0 && (
-        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+        <div role="alert" className="rounded-md border border-orange-300 bg-orange-50 px-2 py-1.5 text-xs text-orange-900">
           <p className="font-medium">
             {scartati.quanti > 0
               ? scartati.quanti === 1 ? t("Un documento del periodo non entra in questi numeri:")
@@ -417,7 +417,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, riapert
         <p className="text-xs text-muted-foreground">{t("Credito dell'anno precedente ancora disponibile: {valore}.", { valore: formatCurrency(r.credito_anno_disponibile!) })}</p>
       )}
       {r?.avvisi?.map((a) => (
-        <p key={a} className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <p key={a} className="rounded-md bg-orange-50 px-3 py-2 text-xs text-orange-900">
           {a}{a.includes("Registro IVA") && (
             <button type="button" className="ml-1 font-medium underline" onClick={onApriRegistro}>{t("Apri il registro")}</button>
           )}
@@ -437,7 +437,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, riapert
       )}
       {f24 && (
         <p className="flex flex-wrap items-center gap-x-2 text-xs">
-          <span className={f24.stato === "pagato" ? "text-emerald-700" : "text-amber-800"}>
+          <span className={f24.stato === "pagato" ? "text-emerald-700" : "text-orange-800"}>
             {f24.stato === "pagato"
               ? t("F24 di {importo} pagato il {data}", { importo: formatCurrency(Number(f24.importo)), data: formatDate(f24.data_pagamento) })
               : t("F24 di {importo} nel registro, da pagare", { importo: formatCurrency(Number(f24.importo)) })}

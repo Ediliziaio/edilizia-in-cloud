@@ -569,7 +569,7 @@ export function FishOnboardingWizard({
                 !assistanceReady && (
                   <p
                     role="status"
-                    className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+                    className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900"
                   >
                     {t("Collegamento a Silvio in preparazione. Puoi scegliere le impostazioni; la creazione del flusso completo sarà disponibile dopo il collegamento.")}
                     <Button variant="link" onClick={() => assistance.refetch()}>

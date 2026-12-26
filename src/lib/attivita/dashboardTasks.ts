@@ -66,6 +66,16 @@ export function dashboardTaskStats(tasks: TaskForFilters[], today: Date, statuse
   };
 }
 
+/** I numeri delle pillole «Quando», uguali in Le mie e in Progetti: le chiuse contano solo in «Completate». */
+export function conteggiQuando(tasks: TaskForFilters[], today: Date, statuses?: TaskStatusDefinition[]): Record<DashboardTaskFilter, number> {
+  const s = dashboardTaskStats(tasks, today, statuses);
+  return {
+    tutte: s.total, scadute: s.overdue, oggi: s.today, settimana: s.week, "senza-data": s.undated, completate: s.completed,
+    revisione: tasks.filter(t => isTaskReviewStatus(t.status, statuses)).length,
+    attesa: tasks.filter(t => isTaskBlockedStatus(t.status, statuses)).length,
+  };
+}
+
 /** Il giorno selezionato sostituisce solo il filtro temporale, mai persona e ricerca. */
 export function filterDashboardTasks<T extends TaskForFilters>(tasks: T[], filter: DashboardTaskFilter, today: Date, search = "", selectedDate?: string | null, statuses?: TaskStatusDefinition[]): T[] {
   const key = format(today, "yyyy-MM-dd");
@@ -102,17 +112,20 @@ export function filterDashboardTasks<T extends TaskForFilters>(tasks: T[], filte
   });
 }
 
-export type ColonnaOrdine = "title" | "order" | "status" | "due";
+export type ColonnaOrdine = "title" | "order" | "status" | "due" | "person" | "prio";
+const PESO_PRIORITA = ["urgente", "alta", "normale", "bassa"];
 const ordineNaturale = new Intl.Collator("it", { numeric: true, sensitivity: "base" });
 
 /** Ordina per una colonna dell'elenco («-due» = al contrario). A parità resta l'ordine di partenza; chi non ha il dato va in fondo. */
 export function ordinaAttivita<T extends TaskForFilters & { order?: { order_code: string | null } | null }>(rows: T[], ordine: string, statuses: TaskStatusDefinition[] = []): T[] {
   const colonna = ordine.replace(/^-/, "") as ColonnaOrdine;
-  if (!["title", "order", "status", "due"].includes(colonna)) return rows;
+  if (!["title", "order", "status", "due", "person", "prio"].includes(colonna)) return rows;
   const verso = ordine.startsWith("-") ? -1 : 1;
   const valore = (t: T) => colonna === "title" ? t.title
     : colonna === "order" ? t.order?.order_code || null
       : colonna === "due" ? dashboardDateKey(t.due_date)
+        : colonna === "person" ? [t.assignee?.first_name, t.assignee?.last_name].filter(Boolean).join(" ") || null
+          : colonna === "prio" ? String(PESO_PRIORITA.indexOf(t.priority ?? "normale") + 1 || 3)
         : String(statuses.findIndex(s => s.value === t.status) + 1 || 999);
   return rows.map(t => ({ t, v: valore(t) }))
     .sort((a, b) => Number(!a.v) - Number(!b.v) || (a.v && b.v ? verso * ordineNaturale.compare(a.v, b.v) : 0))

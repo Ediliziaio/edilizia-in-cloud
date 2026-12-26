@@ -2,7 +2,7 @@
  * MP-IMP-001 Fase 7 — Search nelle impostazioni con Cmd+K.
  *
  * Trovare "dove configuro i prezzi a mano" in 50 pagine è un incubo. Questo componente offre una ricerca in alto
- * al layout delle impostazioni:
+ * al layout delle impostazioni (dal 25/12/2026 solo dove il menu di sinistra non è in vista: lì la ricerca è la sua):
  *   - Cmd/Ctrl+K la apre ovunque sotto /azienda/impostazioni
  *   - ogni parola scritta deve comparire nella voce (titolo, parole chiave, gruppo, frase), senza badare ad
  *     accenti e maiuscole: «ore lavorate», «iban», «attivita» trovano la pagina giusta
@@ -25,18 +25,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { PIU_CERCATE, cercaImpostazioni, type VoceRicercabile } from "@/lib/impostazioni/indiceImpostazioni";
+import { tastoRicerca } from "@/lib/impostazioni/tastoRicerca";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface SettingsSearchProps {
   /** Se true, mostra solo il dialog senza pulsante (controllato dal parent). */
   hideTrigger?: boolean;
-}
-
-/** Il tasto che apre la ricerca: ⌘ sul Mac, Ctrl sugli altri computer. */
-function tastoRicerca(): string {
-  const piattaforma = typeof navigator === "undefined" ? "" : `${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`;
-  return /mac|iphone|ipad/i.test(piattaforma) ? "⌘K" : "Ctrl K";
 }
 
 export function SettingsSearch({ hideTrigger = false }: SettingsSearchProps) {
@@ -97,6 +92,7 @@ export function SettingsSearch({ hideTrigger = false }: SettingsSearchProps) {
       <ArrowRight className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <span className="block whitespace-normal font-medium">{t(entry.title)}</span>
+        <span className="block whitespace-normal text-xs text-muted-foreground">{entry.percorso.map((p) => t(p)).join(" › ")}</span>
         {entry.description && <span className="block whitespace-normal text-xs text-muted-foreground">{t(entry.description)}</span>}
       </div>
     </CommandItem>

@@ -36,7 +36,7 @@ import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
 import { CostiSostenuti } from "./CostiSostenuti";
 import { OrdiniTardivi } from "./OrdiniTardivi";
 import { oltreFine, verificheMargine } from "@/lib/orders/verificheMargine";
-import { formatCurrency, percentualeSincera } from "@/lib/formatters";
+import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { AvvisiStruttura } from "@/components/costi/MesiStruttura";
@@ -94,7 +94,6 @@ interface OrderEconomicsSummaryProps {
 }
 
 /** Percentuale it-IT a 1 decimale: 36,1 (virgola, non punto). */
-const pct1 = percentualeSincera;
 
 export function OrderEconomicsSummary({
   aperturaConto,
@@ -132,6 +131,8 @@ export function OrderEconomicsSummary({
   // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
   const direttiPerVoce = useCostiDirettiPerVoce(orderId, true);
   const permessi = usePermissions();
+  // Senza «Venduto e importi» contratto e varianti non arrivano: si mostra «—», non 0,00 €.
+  const importiRiservati = permessi.canViewOrderAmounts === false;
   const scarto = scartoDiretti(actual.directCosts, direttiPerVoce.data);
   const maturato = useQuery({
     queryKey: ["company-costs", "sal-incluso", orderId, scarto],
@@ -316,7 +317,7 @@ export function OrderEconomicsSummary({
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
+          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -409,6 +410,9 @@ export function OrderEconomicsSummary({
     consegneAperte: !!daFatturare && (daFatturare.importo > 0 || daFatturare.importoFuori > 0 || daFatturare.righeSenzaValore > 0),
     cassa: !cassaIncerta && permessi.canViewOrderAmounts && permessi.canViewOrderPayables && quadro ? totaliQuadro(quadro) : null,
     fatturato: quadro?.crediti_misura?.fatturato,
+    // Gli importi lordi arrivano solo dalla pagina della commessa: senza, meglio niente che un netto scambiato per lordo.
+    incassi: cassaIncerta || !permessi.canViewOrderAmounts || cashCollected == null || cashTotal == null ? null
+      : { incassato: cashCollected, manca: Math.max(0, cashTotal - cashCollected), a: `/azienda/ordini/${orderId}?tab=finanza&vista_economia=pagamenti` },
   };
 
   // Finché una qualsiasi fonte di costo è in caricamento (articoli dal genitore,
@@ -450,9 +454,7 @@ export function OrderEconomicsSummary({
     <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none">
       <CardHeader className="space-y-0 p-3 sm:px-4">
         <TestataSezione dettoSopra icona={!confronto ? <AlertTriangle /> : confronto.margine >= 0 ? <TrendingUp /> : <TrendingDown />} titolo={t("Conto economico")}
-          avvisi={<span className={cn("text-xs font-semibold tabular-nums", marginColor)}>
-            {confronto ? t("Margine su SAL {percentuale}%", { percentuale: pct1(confronto.pct) }) : t("Margine da verificare")}
-          </span>}
+          avvisi={!confronto && <span className={cn("text-xs font-semibold tabular-nums", marginColor)}>{t("Margine da verificare")}</span>}
           azioni={<Button type="button" variant="outline" size="sm" className="max-sm:hidden" onClick={() => void scaricaConto()} disabled={preparando || structure.isFetching || preventivo.isFetching || impegniOda.isLoading}
             title={t("Conto per voce, fasi, incassi e pagamenti: da stampare o salvare in PDF")}>
             {preparando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t("Scarica conto economico")}
@@ -621,7 +623,7 @@ export function OrderEconomicsSummary({
             dettagliTotali={{
               ricavi: <>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
-                  <span>{t("Contratto iniziale")} <strong>{formatCurrency(actual.baseRevenue)}</strong></span>
+                  <span>{t("Contratto iniziale")} <strong>{importiRiservati ? "—" : formatCurrency(actual.baseRevenue)}</strong></span>
                   <span>{t("SAL confermato")} <strong>{salConfermato == null ? "—" : formatCurrency(salConfermato)}</strong></span>
                 </div>
                 {actual.approvedVariations !== 0 && (
@@ -753,7 +755,7 @@ export function OrderEconomicsSummary({
               ),
             }}
             impegniOda={ordiniPerVoce.impegno} subappaltiDaMaturare={subappaltiDaMaturare}
-            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
+            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} ricaviRiservati={importiRiservati} dettagli={dettagliVoci} />}
         </div>
       </CardContent>
     </Card>

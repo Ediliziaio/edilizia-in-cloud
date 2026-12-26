@@ -42,7 +42,7 @@ describe("Riepilogo del periodo", () => {
   it("incassi e pagamenti separati, col già fatto sul totale, e ogni numero è un filtro", () => {
     const onScegli = vi.fn();
     render(<RiepilogoPeriodo riepilogo={riepilogo} attivo="incassare" conArretrato onScegli={onScegli}
-      settimana={{ incassare: s(1, 250), pagare: s(2, 90), troncato: false }} />);
+      settimana={{ incassare: s(1, 250), pagare: s(2, 90), troncato: false, oggi: 0 }} />);
     const incassare = screen.getByRole("button", { name: /^Da incassare/ });
     expect(incassare).toHaveAttribute("aria-pressed", "true");
     expect(incassare).toHaveTextContent(/800.*300.*scaduti.*Incassati 200.*su 1\.?000/);
@@ -83,7 +83,7 @@ describe("Riepilogo del periodo", () => {
   });
   it("saldo netto atteso e settimana, senza verde", () => {
     const { container } = render(<RiepilogoPeriodo riepilogo={riepilogo} attivo="saldo" conArretrato onScegli={vi.fn()}
-      settimana={{ incassare: s(1, 250), pagare: s(2, 90), troncato: false }} />);
+      settimana={{ incassare: s(1, 250), pagare: s(2, 90), troncato: false, oggi: 0 }} />);
     expect(screen.getByRole("button", { name: /^Saldo netto atteso/ })).toHaveTextContent("+800 €");
     expect(screen.getByRole("button", { name: /^Questa settimana/ })).toHaveTextContent(/Incassare250.*Pagare90/);
     expect(container.innerHTML).not.toMatch(/emerald|green/);

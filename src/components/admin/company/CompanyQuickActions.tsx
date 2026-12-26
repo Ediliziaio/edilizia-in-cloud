@@ -12,13 +12,16 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
+import { confermaStato } from "@/lib/admin/effettiAzienda";
 import type { SuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 
 interface QuickActionsProps {
-  company: { id: string; name: string; email: string; status: string; trial_ends_at: string | null };
+  company: { id: string; name: string; email: string; status: string; trial_ends_at: string | null; payment_method?: string | null };
   permissions: SuperAdminPermissions;
   onDelete?: () => void;
 }
@@ -28,6 +31,11 @@ const statusLabels: Record<string, string> = {
   trial: "In prova",
   suspended: "Sospeso",
   expired: "Scaduto",
+};
+
+const fineProva = (attuale: string | null, giorni: number) => {
+  const fine = attuale ? new Date(attuale).getTime() : 0;
+  return new Date(Math.max(fine, Date.now()) + giorni * 86400000);
 };
 
 export function CompanyQuickActions({ company, permissions, onDelete }: QuickActionsProps) {
@@ -82,16 +90,14 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
   const extendTrialMutation = useMutation({
     mutationFn: async (days: number) => {
       if (!permissions.billing_write) {
-        throw new Error("Permesso negato: non puoi modificare trial o billing");
+        throw new Error("Permesso negato: non puoi modificare prove e abbonamenti");
       }
       if (permissions.allowed_company_ids?.length && !permissions.allowed_company_ids.includes(company.id)) {
         throw new Error("Permesso negato: azienda non autorizzata");
       }
-      // Base = max(oggi, fine trial): un trial scaduto da tempo va esteso da
+      // Base = max(oggi, fine prova): una prova scaduta da tempo si allunga da
       // oggi, non dalla data passata (altrimenti resta scaduto).
-      const stored = company.trial_ends_at ? new Date(company.trial_ends_at) : new Date();
-      const base = stored.getTime() > Date.now() ? stored : new Date();
-      const newEnd = new Date(base.getTime() + days * 86400000);
+      const newEnd = fineProva(company.trial_ends_at, days);
       const { error } = await supabase
         .from("companies")
         .update({
@@ -113,8 +119,11 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
       toast.success(`Prova allungata di ${days} giorni`);
       setConfirmExtend(null);
     },
-    onError: (error: Error) => { toast.error("Errore nell'estensione trial", { description: error.message }); setConfirmExtend(null); },
+    onError: (error: Error) => { toast.error("La prova non è stata allungata", { description: error.message }); setConfirmExtend(null); },
   });
+
+  const domanda = confirmDialog && confermaStato(company, confirmDialog.status);
+  const nuovaFine = confirmExtend === null ? null : fineProva(company.trial_ends_at, confirmExtend);
 
   const statusOptions = [
     { value: "active", label: "Attivo", icon: CheckCircle },
@@ -148,7 +157,7 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
           </DropdownMenuSub>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className="text-xs" disabled={!permissions.billing_write}>
-              <Clock className="h-3.5 w-3.5 mr-2" />Estendi trial
+              <Clock className="h-3.5 w-3.5 mr-2" />Allunga la prova
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               {[7, 14, 30].map((d) => (
@@ -170,9 +179,9 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
       <AlertDialog open={!!confirmDialog} onOpenChange={(o) => !o && setConfirmDialog(null)}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Conferma cambio stato</AlertDialogTitle>
+            <AlertDialogTitle>{domanda?.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              Vuoi cambiare lo stato di <strong>{company.name}</strong> da "{statusLabels[company.status] || company.status}" a "{confirmDialog?.label}"?
+              {domanda?.description}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -180,9 +189,9 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
             <AlertDialogAction
               onClick={() => confirmDialog && statusMutation.mutate(confirmDialog.status)}
               disabled={statusMutation.isPending}
-              className={confirmDialog?.status === "suspended" ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : ""}
+              className={domanda?.variant === "destructive" ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : ""}
             >
-              Conferma
+              {domanda?.confirmLabel}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -192,9 +201,11 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
       <AlertDialog open={confirmExtend !== null} onOpenChange={(o) => !o && setConfirmExtend(null)}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Conferma estensione trial</AlertDialogTitle>
+            <AlertDialogTitle>Allunga la prova di {company.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Vuoi estendere il trial di <strong>{company.name}</strong> di {confirmExtend} giorni?
+              {nuovaFine && <>La prova finirà il <strong>{format(nuovaFine, "d MMMM yyyy", { locale: it })}</strong>. </>}
+              {company.status !== "trial" && <>Lo stato passa da «{statusLabels[company.status] || company.status}» a «In prova». </>}
+              Fino ad allora l’azienda usa l’app senza pagare.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -203,7 +214,7 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
               onClick={() => confirmExtend && extendTrialMutation.mutate(confirmExtend)}
               disabled={extendTrialMutation.isPending}
             >
-              Estendi
+              Allunga di {confirmExtend} giorni
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

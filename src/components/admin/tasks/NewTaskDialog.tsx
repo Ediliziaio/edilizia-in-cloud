@@ -41,12 +41,12 @@ import { cn } from "@/lib/utils";
 // ─── Task type catalog ───────────────────────────────────────────────────
 export const TASK_TYPES = [
   { value: "manual",     label: "Generico",   icon: ListChecks,      tone: "text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300" },
-  { value: "follow_up",  label: "Follow-up",  icon: PhoneCall,       tone: "text-blue-600 bg-blue-100 dark:bg-blue-950 dark:text-blue-300" },
-  { value: "support",    label: "Supporto",   icon: HelpCircle,      tone: "text-orange-600 bg-orange-100 dark:bg-orange-950 dark:text-orange-300" },
-  { value: "onboarding", label: "Onboarding", icon: Sparkles,        tone: "text-violet-600 bg-violet-100 dark:bg-violet-950 dark:text-violet-300" },
+  { value: "follow_up",  label: "Richiamo",  icon: PhoneCall,       tone: "text-blue-600 bg-blue-100 dark:bg-blue-950 dark:text-blue-300" },
+  { value: "support",    label: "Assistenza",  icon: HelpCircle,      tone: "text-orange-600 bg-orange-100 dark:bg-orange-950 dark:text-orange-300" },
+  { value: "onboarding", label: "Avvio", icon: Sparkles,        tone: "text-violet-600 bg-violet-100 dark:bg-violet-950 dark:text-violet-300" },
   { value: "sales",      label: "Vendita",    icon: DollarSign,      tone: "text-emerald-600 bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300" },
-  { value: "retention",  label: "Retention",  icon: Heart,           tone: "text-rose-600 bg-rose-100 dark:bg-rose-950 dark:text-rose-300" },
-  { value: "billing",    label: "Billing",    icon: CreditCard,      tone: "text-cyan-600 bg-cyan-100 dark:bg-cyan-950 dark:text-cyan-300" },
+  { value: "retention",  label: "Fidelizzazione", icon: Heart,           tone: "text-rose-600 bg-rose-100 dark:bg-rose-950 dark:text-rose-300" },
+  { value: "billing",    label: "Pagamenti", icon: CreditCard,      tone: "text-cyan-600 bg-cyan-100 dark:bg-cyan-950 dark:text-cyan-300" },
   { value: "other",      label: "Altro",      icon: MoreHorizontal,  tone: "text-muted-foreground bg-muted" },
 ] as const;
 
@@ -207,7 +207,7 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
       queryClient.invalidateQueries({ queryKey: queryKeys.csTasks.all });
       queryClient.invalidateQueries({ queryKey: ["admin-attivita-tasks"] });
       queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
-      toast.success(isEdit ? "Task aggiornato" : "Task creato", { description: title.trim() });
+      toast.success(isEdit ? "Attività aggiornata" : "Attività creata", { description: title.trim() });
       onCreated?.(id);
       onOpenChange(false);
     },
@@ -241,7 +241,7 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
         <DialogHeader className="px-5 pt-5 pb-3 border-b">
           <DialogTitle className="text-base flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-primary" />
-            {isEdit ? "Modifica Task" : "Nuovo Task"}
+            {isEdit ? "Modifica attività" : "Nuova attività"}
           </DialogTitle>
         </DialogHeader>
 
@@ -421,7 +421,7 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="_none">
-                  <span className="text-muted-foreground">— Task interno (nessuna azienda)</span>
+                  <span className="text-muted-foreground">— Attività interna (nessuna azienda)</span>
                 </SelectItem>
                 {companies.map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
@@ -461,7 +461,7 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
               {createTask.isPending ? (
                 <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {isEdit ? "Salvataggio…" : "Creazione…"}</>
               ) : (
-                <>{isEdit ? "Salva" : "Crea Task"}</>
+                <>{isEdit ? "Salva" : "Crea attività"}</>
               )}
             </Button>
           </div>

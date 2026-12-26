@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useState, useMemo, useCallback } from "react";
 import { subDays, format, differenceInCalendarDays, startOfDay } from "date-fns";
 import type { DashboardStats } from "@/hooks/useMarketingDashboard";
-import { safeNumber } from "@/lib/numberUtils";
+import { importoVisibile, safeNumber, sommaVisibile } from "@/lib/numberUtils";
 import type { ScadutoPerEta } from "@/lib/finance/incassiScaduti";
 import { queryKeys } from "@/lib/queryKeys";
 import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
@@ -29,15 +29,17 @@ export type { ScadutoPerEta };
  * Universo: le sole rate delle commesse. Lo «Scaduto da incassare» in cima al Cruscotto è
  * quello del Previsionale (rate, scadenze e fatture, una volta sola): questo è il ripiego
  * quando il Previsionale non risponde, e lì l'avviso lo dice.
+ *
+ * Una rata senza importo (chi guarda non ha il permesso) si conta, ma il totale manca: `null`, mai zero.
  */
 export function scadutoRate(
-  rate: ReadonlyArray<{ amount: number; expected_date: string | null; finanziamento: boolean }>,
+  rate: ReadonlyArray<{ amount: number | null; expected_date: string | null; finanziamento: boolean }>,
   oggi: string,
-): { importo: number; quante: number } {
-  return scadutoComune(
-    rate.filter((r) => !r.finanziamento).map((r) => ({ residuo: safeNumber(r.amount), scadenza: r.expected_date })),
-    oggi,
-  );
+): { importo: number | null; quante: number } {
+  const delCliente = rate.filter((r) => !r.finanziamento);
+  const lette = scadutoComune(delCliente.map((r) => ({ residuo: safeNumber(r.amount), scadenza: r.expected_date })), oggi);
+  const senzaImporto = delCliente.filter((r) => r.amount === null && !!r.expected_date && r.expected_date < oggi).length;
+  return senzaImporto ? { importo: null, quante: lette.quante + senzaImporto } : lette;
 }
 
 /** «Prossimi 7 giorni» del Cruscotto: oggi compreso, quindi oggi + 6. Una definizione sola (`fineFinestraGiorni`). */
@@ -45,7 +47,7 @@ export function finestraSetteGiorni(oggi: string = giornoLocale()): { da: string
   return { da: oggi, a: fineFinestraGiorni(oggi, 7) };
 }
 
-export function scadutoPerEta(rate: Array<{ amount: number; expected_date: string | null; finanziamento: boolean }>, oggi: string): ScadutoPerEta {
+export function scadutoPerEta(rate: Array<{ amount: number | null; expected_date: string | null; finanziamento: boolean }>, oggi: string): ScadutoPerEta {
   const fasce = [
     { etichetta: "fino a 30 giorni", max: 30, importo: 0, rate: 0 },
     { etichetta: "31–60 giorni", max: 60, importo: 0, rate: 0 },
@@ -81,7 +83,8 @@ export interface OperationsData {
   lateOrders: number;
   openTickets: number;
   overduePayments: number;
-  overdueAmount: number;
+  /** `null` = chi guarda non può vedere gli importi delle rate. */
+  overdueAmount: number | null;
 }
 
 export interface FinanceData {
@@ -93,11 +96,12 @@ export interface FinanceData {
   cashFlowNet: number;
   thisMonthIncome: number;
   thisMonthOutflow: number;
-  pendingRevenue: number;
+  /** `null` = chi guarda non può vedere gli importi delle rate. */
+  pendingRevenue: number | null;
   supplierDebt: number;
-  /** incassato nel periodo del filtro e nel periodo precedente (stessa durata), IVA inclusa */
-  collectedInPeriod?: number;
-  collectedPrevPeriod?: number;
+  /** incassato nel periodo del filtro e nel periodo precedente (stessa durata), IVA inclusa; `null` = non visibile */
+  collectedInPeriod?: number | null;
+  collectedPrevPeriod?: number | null;
   priorReceivables?: number;
   priorPayables?: number;
   collectedUndatedCount?: number;
@@ -118,7 +122,7 @@ export interface WeeklyAgendaData {
 }
 
 export interface TodayData {
-  overdueAmount: number;
+  overdueAmount: number | null;
   overdueCount: number;
   suppliersDueAmount: number;
   suppliersDue: Array<{ id: string; name: string; amount: number; due_date: string; category?: string }>;
@@ -136,7 +140,8 @@ export interface CompanyTargets {
 interface InstallmentRow {
   id: string;
   order_id: string;
-  amount: number;
+  /** Il residuo; `null` = chi guarda non può vedere gli importi. */
+  amount: number | null;
   expected_date: string | null;
   finanziamento: boolean;
 }
@@ -174,12 +179,12 @@ async function leggiRateDaIncassare(companyId: string): Promise<InstallmentRow[]
   // A pagine (08/11/2026): oltre mille rate PostgREST tagliava in silenzio, e gli
   // incassi attesi e lo scaduto sarebbero risultati più bassi. Il previsionale
   // della Tesoreria la legge già così.
-  type RigaRata = { id: string; order_id: string; amount: number | string; expected_date: string | null; finanziamento: boolean };
+  type RigaRata = { id: string; order_id: string; amount: number | string | null; expected_date: string | null; finanziamento: boolean };
   const data = await readAllOrderRows<RigaRata>((from, to) =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (supabase as any).rpc("cruscotto_rate_da_incassare", { p_company_id: companyId }).order("id").range(from, to));
   return data
-    .map((r) => ({ id: r.id, order_id: r.order_id, amount: safeNumber(r.amount), expected_date: r.expected_date, finanziamento: !!r.finanziamento }));
+    .map((r) => ({ id: r.id, order_id: r.order_id, amount: importoVisibile(r.amount), expected_date: r.expected_date, finanziamento: !!r.finanziamento }));
 }
 
 export function useCruscottoData() {
@@ -269,7 +274,7 @@ export function useCruscottoData() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("incassato_rate_periodo", { p_company_id: companyId, p_da: da, p_a: a });
       if (error) throw error;
-      return safeNumber(data);
+      return importoVisibile(data);
     },
   }), [queryClient, companyId]);
 
@@ -384,9 +389,9 @@ export function useCruscottoData() {
       collectedUndatedCount: collectionsQuery.data?.undated ?? 0,
       priorReceivables: flows.priorReceivables,
       priorPayables: flows.priorPayables,
-      collectedInPeriod: base?.collectedInPeriod ?? 0,
-      collectedPrevPeriod: base?.collectedPrevPeriod ?? 0,
-      pendingRevenue: (paymentsData ?? []).reduce((sum, row) => sum + Math.max(0, safeNumber(row.amount)), 0),
+      collectedInPeriod: base ? base.collectedInPeriod : 0,
+      collectedPrevPeriod: base ? base.collectedPrevPeriod : 0,
+      pendingRevenue: sommaVisibile((paymentsData ?? []).map((row) => row.amount === null ? null : Math.max(0, row.amount))),
       supplierDebt: base?.supplierDebt ?? 0,
     };
   }, [rawFinanceData, vendutoPeriodo, vendutoPrima, paymentsData, collectionsQuery.data, monthStart]);

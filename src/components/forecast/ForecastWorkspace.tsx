@@ -52,6 +52,7 @@ import {
   type ForecastScenario,
 } from "@/lib/finance/forecastLedger";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
+import { conRigheNascoste, fontiNonLette } from "@/lib/finance/caricaPrevisionale";
 import { incassiScaduti } from "@/lib/finance/incassiScaduti";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { cn } from "@/lib/utils";
@@ -87,6 +88,12 @@ const fullDate = (date: string): string =>
   });
 const sum = (rows: ForecastMovement[]) =>
   rows.reduce((total, m) => total + m.cents, 0);
+/** Il totale di un elenco: «—» se comprende una rata che chi guarda non può vedere in euro. */
+const totale = (rows: ForecastMovement[]) =>
+  rows.some((m) => m.importoNascosto) ? "—" : money(sum(rows));
+/** L'importo di una riga, col suo segno. */
+const importoRiga = (m: ForecastMovement) =>
+  m.importoNascosto ? "—" : `${m.direction === "in" ? "+" : "−"}${money(m.cents)}`;
 const section = "rounded-xl border bg-card text-card-foreground";
 const selectClass = "h-8 min-w-0 rounded-md border bg-background px-2 text-xs";
 const filtroEtichetta =
@@ -299,7 +306,7 @@ const VIEWS: [MovementView, string][] = [
 ];
 
 export function ForecastWorkspace({
-  data,
+  data: letto,
   onRefresh,
   refreshing = false,
 }: {
@@ -308,6 +315,7 @@ export function ForecastWorkspace({
   refreshing?: boolean;
 }) {
   const tr = useT();
+  const data = useMemo(() => conRigheNascoste(letto), [letto]);
   const telefono = useIsMobile(640);
   const schermoStretto = useIsMobile(1024);
   const dentroTesoreria = useLocation().pathname.includes("/tesoreria");
@@ -429,11 +437,16 @@ export function ForecastWorkspace({
       ),
     [data.movements, f.order, f.category, f.source],
   );
+  // Senza il permesso sugli importi le rate delle commesse sono senza cifra (24/12/2026): entrate, saldi e fabbisogno
+  // verrebbero sbagliati e non si calcolano. Restano le uscite, la disponibilità di oggi, date e conteggi.
+  const riservato = !!data.importiNascosti;
+  const partenza = riservato ? null : data.opening.cents;
+  const visibile = (cents: number | null) => (riservato ? "—" : money(cents));
   const projection = useMemo(
     () =>
       projectForecast(
         movements,
-        data.opening.cents,
+        partenza,
         data.today,
         f.horizon,
         f.threshold,
@@ -441,7 +454,7 @@ export function ForecastWorkspace({
       ),
     [
       movements,
-      data.opening.cents,
+      partenza,
       data.today,
       f.horizon,
       f.threshold,
@@ -465,7 +478,7 @@ export function ForecastWorkspace({
     () =>
       compareForecastScenarios({
         movements,
-        opening: data.opening.cents,
+        opening: partenza,
         today: data.today,
         horizon: f.horizon,
         threshold: f.threshold,
@@ -474,7 +487,7 @@ export function ForecastWorkspace({
       }),
     [
       movements,
-      data.opening.cents,
+      partenza,
       data.today,
       f.horizon,
       f.threshold,
@@ -486,7 +499,7 @@ export function ForecastWorkspace({
     () =>
       projectForecast(
         movements,
-        data.opening.cents,
+        partenza,
         data.today,
         f.horizon,
         f.threshold,
@@ -494,7 +507,7 @@ export function ForecastWorkspace({
       ),
     [
       movements,
-      data.opening.cents,
+      partenza,
       data.today,
       f.horizon,
       f.threshold,
@@ -548,10 +561,11 @@ export function ForecastWorkspace({
         ? tr("Un conto non ha la data di aggiornamento del saldo: verificalo in Tesoreria.")
         : tr("{n} conti non hanno la data di aggiornamento del saldo: verificalo in Tesoreria.", { n: undatedAccounts })
       : null;
-  const incomplete = data.issues.length > 0;
+  const nonLette = fontiNonLette(data);
+  const incomplete = nonLette.length > 0;
   const issues = (
     <SourceIssues
-      issues={data.issues}
+      issues={nonLette}
       onRefresh={onRefresh}
       refreshing={refreshing}
     />
@@ -567,7 +581,7 @@ export function ForecastWorkspace({
   const exportPlan = () => {
     const rows = forecastExportRows(
       projection,
-      data.opening.cents,
+      partenza,
       f.threshold,
       scenario,
     ).map((row) => ({
@@ -582,7 +596,7 @@ export function ForecastWorkspace({
       ]
         .filter(Boolean)
         .join(" · "),
-      qualita_dati: incomplete
+      qualita_dati: data.issues.length
         ? `Incompleto: ${data.issues.join(", ")}`
         : `Fonti caricate; ${projection.undated.length} senza data; ${projection.possibleDuplicates.length} possibili doppioni; ${projection.included.filter((m) => m.estimated).length} stime incluse`,
       iva_stimata:
@@ -712,7 +726,7 @@ export function ForecastWorkspace({
       rows: projection.undated,
       hint: tr("Non entrano nel saldo: aggiungi la scadenza nel documento di origine.") + (projection.undated.length ? " " + tr(
         "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.",
-        { in: money(movementTotals(projection.undated).in), out: money(movementTotals(projection.undated).out) },
+        { in: visibile(movementTotals(projection.undated).in), out: money(movementTotals(projection.undated).out) },
       ) : ""),
       fix: null,
     },
@@ -721,7 +735,7 @@ export function ForecastWorkspace({
       title: tr("Stime incluse"),
       rows: estimatesIncluded,
       hint: tr("Stipendi, ricorrenze, ODA, IVA: verifica importi e date.") + (estimatesIncluded.length ? " " + tr("Stime nel piano: entrate {in} · uscite {out}.", {
-        in: money(movementTotals(estimatesIncluded).in), out: money(movementTotals(estimatesIncluded).out),
+        in: visibile(movementTotals(estimatesIncluded).in), out: money(movementTotals(estimatesIncluded).out),
       }) : ""),
       fix: null,
     },
@@ -773,6 +787,7 @@ export function ForecastWorkspace({
         : null;
   const daSistemare = projection.undated.length + projection.possibleDuplicates.length;
   const apriDaSistemare = () => setFilter({ scheda: "da-sistemare" });
+  const nascosto = riservato ? tr("Importi non visibili con i tuoi permessi") : undefined;
   const numeri = [
     {
       label: tr("Disponibilità oggi"),
@@ -790,7 +805,8 @@ export function ForecastWorkspace({
     },
     {
       label: tr("Entrate"),
-      value: projection.income,
+      value: riservato ? null : projection.income,
+      manca: nascosto,
       hint: countLabel(projection.included.filter((m) => m.direction === "in").length),
       vista: "entrate-piano" as MovementView,
     },
@@ -800,10 +816,11 @@ export function ForecastWorkspace({
       hint: countLabel(projection.included.filter((m) => m.direction === "out").length),
       vista: "uscite-piano" as MovementView,
     },
-    { label: tr("Saldo finale"), value: projection.finalBalance, hint: fullDate(endDate), vista: "piano" as MovementView },
+    { label: tr("Saldo finale"), value: projection.finalBalance, manca: nascosto, hint: fullDate(endDate), vista: "piano" as MovementView },
     {
       label: tr("Ti mancano"),
       value: projection.need,
+      manca: nascosto,
       hint: tr("per restare sopra {soglia}", { soglia: money(f.threshold) }),
       daFare: !!projection.need,
     },
@@ -815,7 +832,7 @@ export function ForecastWorkspace({
   const ritardoIgnoto = f.scenario === "reale" && delay.days === null;
   // Chi non vede i costi non riceve i prezzi d'acquisto: ordini e materiali senza fattura mancano dalle uscite, e lo si dice.
   const senzaAcquisti = letturaSenzaPrezzi();
-  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete || senzaAcquisti) ? (
+  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete || senzaAcquisti || riservato) ? (
     <AvvisoInRiga testo={incomplete ? <span role="alert">{tr("Previsione incompleta.")}</span> : tr("Dati parziali")}>
       {(bankNote || data.opening.warning) && (
         <p>
@@ -837,6 +854,11 @@ export function ForecastWorkspace({
           {tr("Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».")}
         </p>
       )}
+      {riservato && (
+        <p>
+          {nascosto}: {data.issues.filter((fonte) => !nonLette.includes(fonte)).join(", ")}
+        </p>
+      )}
       {issues}
     </AvvisoInRiga>
   ) : null;
@@ -851,9 +873,9 @@ export function ForecastWorkspace({
       ...(daSistemare > 0 ? [{ label: tr("Da sistemare"), valore: daSistemare, tono: "text-orange-700 dark:text-orange-300", onClick: apriDaSistemare }] : []),
     ]} coda={mancanze} />
   ) : (
-    <OperationalSummary compatto fascia label={tr("Previsionale di cassa")} title={tr("Riepilogo")} icon={TrendingUp}>
+    <OperationalSummary label={tr("Previsionale di cassa")} title={tr("Riepilogo")} icon={TrendingUp}>
       {numeri.map((n) => (
-        <OperationalSummaryMetric key={n.label} label={n.label} value={tondo(n.value)} hint={n.value == null ? tr("Non disponibile") : [money(n.value), n.hint].filter(Boolean).join(" · ")} tone={n.daFare ? "orange" : "blue"}
+        <OperationalSummaryMetric key={n.label} label={n.label} value={tondo(n.value)} hint={n.value == null && !n.manca ? tr("Non disponibile") : [n.value == null ? null : money(n.value), n.hint, n.value == null && n.manca].filter(Boolean).join(" · ")} tone={n.daFare ? "orange" : "blue"}
           onClick={n.vista ? () => openMovements(n.vista) : undefined} />
       ))}
       <OperationalSummaryMetric label={tr("Da sistemare")} value={daSistemare} tone="orange" hint={tr("Previsione da verificare")} onClick={apriDaSistemare} active={f.tab === "da-sistemare"} />
@@ -911,8 +933,6 @@ export function ForecastWorkspace({
       <p className="sr-only" role="status" aria-live="polite">
         {refreshing ? tr("Caricamento dei dati in corso…") : quando}
       </p>
-      {incassato ? <NumeriIncassato data={data} delay={delay} avvisi={mancanze} /> : riepilogo}
-
       {/* I filtri valgono per tutte le schede: a sinistra le ipotesi del piano, in «Filtri avanzati» cosa entra
           e quali movimenti guardare. */}
       <div role="group" aria-label={tr("Filtri del previsionale")} className="print:hidden">
@@ -1089,19 +1109,17 @@ export function ForecastWorkspace({
           {!telefono && soglia}
       </BarraElenco>
       </div>
+      {incassato ? <NumeriIncassato data={data} delay={delay} avvisi={mancanze} /> : riepilogo}
 
         {/* ── Panoramica ── */}
         <TabsContent value="panoramica" className="mt-0 space-y-3">
-          <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
-            partial={filtered || !!data.issues.length || !!projection.undated.length}
-            select={(days)=>{
-              setPeriod(null);
-              setChartPeriod(null);
-              setGranularity("giorni");
-              setFilter({giorni:String(days)});
-            }} />
-          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,26%)]">
-            <div className="min-w-0">
+          {riservato ? (
+            <div className={section}>
+              <EmptyState title={tr("Importi non visibili con i tuoi permessi")} hint={tr("Entrate e saldi non si calcolano. Le uscite restano qui sotto.")} />
+            </div>
+          ) : <>
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,27%)]">
+            <div className="min-w-0 [&>section]:h-full">
               <ForecastCashChart
                 rows={chartRows}
                 opening={data.opening.cents}
@@ -1121,23 +1139,20 @@ export function ForecastWorkspace({
                 onTable={() => setFilter({ scheda: "settimane" })}
               />
             </div>
-            <div
-              className={cn(
-                "min-w-0 space-y-4 rounded-xl border bg-card p-4 max-xl:order-first",
-                negative && "border-red-300",
-              )}
-            >
+            {/* A destra la risposta, poi le tre distanze. Sul telefono la risposta sta prima della curva e le distanze dopo. */}
+            <div className="contents min-w-0 xl:flex xl:flex-col xl:gap-3">
+            <div className={cn(section, "min-w-0 space-y-3 p-3 max-xl:order-first sm:p-4")}>
               <div className="space-y-1">
                 <div
                   className={cn(
-                    "mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
+                    "mb-1.5 inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-xs font-semibold",
                     unknown
                       ? "bg-muted"
                       : negative
-                        ? "bg-red-100 text-red-900"
+                        ? "bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-200"
                         : caution
                           ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
-                          : "bg-emerald-100 text-emerald-900",
+                          : "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200",
                   )}
                 >
                   <span className="size-2 rounded-full bg-current" />
@@ -1157,7 +1172,7 @@ export function ForecastWorkspace({
                       )
                     : tr("Piano delle scadenze")}
                 </p>
-                <h2 className="mt-0.5 text-xl leading-tight font-semibold tracking-tight">
+                <h2 className="mt-0.5 text-lg leading-tight font-semibold tracking-tight">
                   {data.opening.cents == null
                     ? tr("Completa il saldo per conoscere la cassa futura")
                     : projection.firstBelow
@@ -1252,34 +1267,18 @@ export function ForecastWorkspace({
                   </p>
                 )}
               </div>
-              <dl className="divide-y border-y text-sm">
-                <div className="py-3">
-                  <dt className="text-xs text-muted-foreground">
-                    {tr("Punto più basso")}{" "}
-                    {projection.minimumDate &&
-                      " · " + shortDate(projection.minimumDate)}
-                  </dt>
-                  <dd className="text-lg font-semibold tabular-nums">
-                    {money(projection.minimum)}
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 text-left text-xs text-muted-foreground hover:underline"
-                      onClick={() => openMovements("incassi-scaduti")}
-                    >
-                      {tr("Incassi scaduti da sollecitare")}
-                      <ArrowRight className="size-4" />
-                    </button>
-                  </dt>
-                  <dd className="text-lg font-semibold tabular-nums">
-                    {money(sum(overdueIncome))}
-                  </dd>
-                </div>
-              </dl>
-              <div className="grid gap-2">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 border-y py-2 text-left text-xs hover:text-primary"
+                onClick={() => openMovements("incassi-scaduti")}
+              >
+                <span className="min-w-0 text-muted-foreground">{tr("Incassi scaduti da sollecitare")}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums">
+                  {money(sum(overdueIncome))}
+                  <ArrowRight className="size-3.5" />
+                </span>
+              </button>
+              <div className="grid grid-cols-2 gap-2 [&>:first-child]:col-span-2">
                 <PaymentPreview
                   plan={projection}
                   threshold={f.threshold}
@@ -1298,9 +1297,17 @@ export function ForecastWorkspace({
                   onClick={() => openMovements("piano")}
                 >
                   {tr("Esamina i movimenti")}
-                  <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
+            </div>
+            <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
+              partial={filtered || !!data.issues.length || !!projection.undated.length}
+              select={(days)=>{
+                setPeriod(null);
+                setChartPeriod(null);
+                setGranularity("giorni");
+                setFilter({giorni:String(days)});
+              }} />
             </div>
           </div>
           <ForecastBreakdown
@@ -1318,50 +1325,61 @@ export function ForecastWorkspace({
               });
             }}
           />
+          </>}
           <div className="grid gap-3 lg:grid-cols-2">
-            <section
-              aria-label={tr("Composizione delle uscite")}
-              className="rounded-xl border bg-card p-3"
-            >
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(["uscite-registrate", "uscite-stimate"] as const).map(
-                  (tipo) => {
-                    const stime = tipo === "uscite-stimate";
-                    const righe = projection.included.filter(
-                      (m) => m.direction === "out" && m.estimated === stime,
-                    );
-                    return (
-                      <button
-                        key={tipo}
-                        type="button"
-                        className="min-w-0 rounded-xl bg-muted/50 p-3 text-left hover:bg-muted"
-                        onClick={() => openMovements(tipo)}
-                      >
-                        <span className="flex items-center justify-between gap-1 text-sm">
-                          {stime
-                            ? tr("Uscite stimate incluse")
-                            : tr("Uscite non stimate incluse")}
-                          <ArrowRight className="size-4" />
-                        </span>
-                        <strong className="text-lg tabular-nums">
-                          {money(sum(righe))}
-                        </strong>{" "}
-                        · {countLabel(righe.length)}
-                      </button>
-                    );
-                  },
-                )}
+            <section aria-label={tr("Composizione delle uscite")} className={cn(section, "p-3 sm:p-4")}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{tr("Certo e previsto nelle uscite")}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {tr(
+                    "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.",
+                  )}
+                </p>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {tr(
-                  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.",
-                )}
-              </p>
+              {(() => {
+                const voci = (["uscite-registrate", "uscite-stimate"] as const).map((tipo) => {
+                  const stime = tipo === "uscite-stimate";
+                  const righe = projection.included.filter((m) => m.direction === "out" && m.estimated === stime);
+                  return { tipo, stime, righe, cents: sum(righe) };
+                });
+                const tutto = voci.reduce((n, v) => n + v.cents, 0);
+                return (
+                  <>
+                    <div aria-hidden className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted">
+                      {tutto > 0 && voci.map((v) => (
+                        <span
+                          key={v.tipo}
+                          className={v.stime ? "bg-[repeating-linear-gradient(135deg,hsl(var(--chart-3))_0_4px,transparent_4px_7px)]" : "bg-primary"}
+                          style={{ width: `${(v.cents * 100) / tutto}%` }}
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-2 divide-y">
+                      {voci.map((v) => (
+                        <button
+                          key={v.tipo}
+                          type="button"
+                          className="flex w-full items-center gap-2 py-2 text-left text-sm hover:text-primary"
+                          onClick={() => openMovements(v.tipo)}
+                        >
+                          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", v.stime ? "bg-orange-500" : "bg-primary")} />
+                          <span className="min-w-0 flex-1 truncate">
+                            {v.stime ? tr("Uscite stimate incluse") : tr("Uscite non stimate incluse")}
+                            <span className="ml-1.5 text-xs text-muted-foreground">{countLabel(v.righe.length)}</span>
+                          </span>
+                          <strong className="shrink-0 tabular-nums">{money(v.cents)}</strong>
+                          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </section>
             {usciteCategoria.length > 1 && (
-              <div className="rounded-xl border bg-card p-4">
+              <div className={cn(section, "p-3 sm:p-4")}>
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
                     {tr("Dove va la cassa")}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -1460,8 +1478,7 @@ export function ForecastWorkspace({
                                   : "text-destructive",
                               )}
                             >
-                              {m.direction === "in" ? "+" : "−"}
-                              {money(m.cents)}
+                              {importoRiga(m)}
                             </span>
                           </li>
                         ))}
@@ -1550,7 +1567,7 @@ export function ForecastWorkspace({
                         "text-destructive",
                     )}
                   >
-                    {money(c.projection?.finalBalance ?? null)}
+                    {visibile(c.projection?.finalBalance ?? null)}
                   </strong>
                 </button>
               ))}
@@ -1599,7 +1616,7 @@ export function ForecastWorkspace({
                         )}
                       </th>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {money(c.projection?.minimum ?? null)}
+                        {visibile(c.projection?.minimum ?? null)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         {c.projection
@@ -1607,17 +1624,17 @@ export function ForecastWorkspace({
                           : tr("Storico insufficiente")}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {money(c.projection?.need ?? null)}
+                        {visibile(c.projection?.need ?? null)}
                       </td>
                       <td className="px-3 py-2 tabular-nums">
                         {c.risk?.daysBelow ?? "—"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {money(c.projection?.finalBalance ?? null)}
+                        {visibile(c.projection?.finalBalance ?? null)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                         {c.projection
-                          ? money(movementTotals(c.projection.outside).in)
+                          ? visibile(movementTotals(c.projection.outside).in)
                           : tr("Non disponibile")}
                       </td>
                       <td className="px-3 py-2">
@@ -1702,7 +1719,7 @@ export function ForecastWorkspace({
                           )}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-success">
-                          {money(w.income)}
+                          {visibile(w.income)}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-destructive">
                           {money(w.expense)}
@@ -1713,10 +1730,10 @@ export function ForecastWorkspace({
                             below && "text-destructive",
                           )}
                         >
-                          {money(w.minimum)}
+                          {visibile(w.minimum)}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">
-                          {money(w.balance)}
+                          {visibile(w.balance)}
                         </td>
                         <td className="pr-2">
                           <Button
@@ -1766,7 +1783,7 @@ export function ForecastWorkspace({
                       />
                     </span>
                     <span className="mt-1 grid grid-cols-3 gap-2 text-xs tabular-nums">
-                      <span className="text-success">+{money(w.income)}</span>
+                      <span className="text-success">{riservato ? "" : "+"}{visibile(w.income)}</span>
                       <span className="text-destructive">
                         −{money(w.expense)}
                       </span>
@@ -1776,7 +1793,7 @@ export function ForecastWorkspace({
                           below && "text-destructive",
                         )}
                       >
-                        {money(w.balance)}
+                        {visibile(w.balance)}
                       </span>
                     </span>
                   </button>
@@ -1877,7 +1894,7 @@ export function ForecastWorkspace({
                     <p className="text-sm font-medium">
                       {t.title}{" "}
                       <span className="tabular-nums text-muted-foreground">
-                        · {t.rows.length} · {money(sum(t.rows))}
+                        · {t.rows.length} · {totale(t.rows)}
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground">{t.hint}</p>
@@ -2078,13 +2095,14 @@ function NumeriIncassato({
     collected.filter((m) => m.date?.slice(0, 7) === data.today.slice(0, 7)),
   );
   const ritardo = delay.days == null ? t("Non disponibile") : t("{days} giorni", { days: delay.days });
+  const nelMese = data.importiNascosti ? "—" : money(month);
   if (telefono) return <KpiMobili voci={[
-    { label: t("Incassato nel mese"), valore: money(month), tono: "text-[color:var(--blu)]" },
+    { label: t("Incassato nel mese"), valore: nelMese, tono: "text-[color:var(--blu)]" },
     { label: t("Ritardo medio reale"), valore: ritardo, tono: "text-[color:var(--blu)]" },
   ]} coda={avvisi} />;
   return (
-    <OperationalSummary compatto fascia label={t("Incassato")} title={t("Riepilogo")} icon={HandCoins}>
-      <OperationalSummaryMetric label={t("Incassato nel mese")} value={money(month)} tone="blue" hint={t("Importi registrati, senza ripetere lo stesso pagamento")} />
+    <OperationalSummary label={t("Incassato")} title={t("Riepilogo")} icon={HandCoins}>
+      <OperationalSummaryMetric label={t("Incassato nel mese")} value={nelMese} tone="blue" hint={data.importiNascosti ? t("Importi non visibili con i tuoi permessi") : t("Importi registrati, senza ripetere lo stesso pagamento")} />
       <OperationalSummaryMetric label={t("Ritardo medio reale")} value={ritardo} tone="blue" hint={t("{n} incassi con scadenza collegata · ultimi 12 mesi", { n: delay.samples })} />
       {avvisi}
     </OperationalSummary>
@@ -2141,8 +2159,8 @@ function MovementList({
   const pages = Math.max(1, Math.ceil(filtered.length / 25));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * 25, currentPage * 25);
-  const income = sum(filtered.filter((m) => m.direction === "in"));
-  const expenses = sum(filtered.filter((m) => m.direction === "out"));
+  const income = totale(filtered.filter((m) => m.direction === "in"));
+  const expenses = totale(filtered.filter((m) => m.direction === "out"));
   const viewport = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   const measure = useCallback(() => {
@@ -2203,7 +2221,7 @@ function MovementList({
         fonte: m.source,
         stato: status(m),
         direzione: m.direction === "in" ? "Entrata" : "Uscita",
-        importo: (m.cents / 100).toFixed(2),
+        importo: m.importoNascosto ? "" : (m.cents / 100).toFixed(2),
         data_attesa: m.expectedDate ?? "",
         note: m.note ?? "",
       })),
@@ -2310,13 +2328,13 @@ function MovementList({
         <span>{t("{n} movimenti", { n: filtered.length })}</span>
         <span>
           {t("Entrate:")}{" "}
-          <strong className="tabular-nums text-success">{money(income)}</strong>
+          <strong className="tabular-nums text-success">{income}</strong>
         </span>
         {!collected && (
           <span>
             {t("Uscite:")}{" "}
             <strong className="tabular-nums text-destructive">
-              {money(expenses)}
+              {expenses}
             </strong>
           </span>
         )}
@@ -2373,7 +2391,7 @@ function MovementList({
                     </td>
                     <td className={cn("text-right text-sm font-semibold tabular-nums",
                       m.direction === "in" ? "text-success" : "text-destructive")}>
-                      {m.direction === "in" ? "+" : "−"}{money(m.cents)}
+                      {importoRiga(m)}
                     </td>
                     <td>{m.counterparty || "—"}</td>
                     <td>{order || "—"}</td>

@@ -2,6 +2,7 @@ import { createClient } from "supabase-js";
 import { requireAuth } from "../_shared/auth.ts";
 import { getCorsHeaders, jsonResponse } from "../_shared/headers.ts";
 import {
+  letturaCompleta,
   loadForecastDataset,
   type ReadClient,
 } from "../../../src/lib/finance/caricaPrevisionale.ts";
@@ -72,8 +73,9 @@ Deno.serve(async (req) => {
       true,
       blocks.read,
     );
+    // Le rate senza importo di chi non ha il permesso non sono una lettura fallita: si conservano così.
     if (
-      result.issues.length ||
+      !letturaCompleta(result) ||
       result.opening.warning?.startsWith("Aggiornamento dei saldi") ||
       result.warnings.some((w) => w.includes("Stima IVA non disponibile"))
     ) return skip();

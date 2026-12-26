@@ -269,7 +269,7 @@ describe("Marginalità cantieri", () => {
     fireEvent.click(within(tabella()).getByText("#SENZACOSTI"));
     const dialogo = await screen.findByRole("dialog");
     expect(within(dialogo).getAllByText("Nessun costo registrato").length).toBeGreaterThan(0);
-    expect(within(dialogo).queryByText("100.0%")).toBeNull();
+    expect(within(dialogo).queryByText("100,0%")).toBeNull();
     expect(within(dialogo).queryByText("Margine lordo")).toBeNull();
   });
 });
@@ -290,7 +290,7 @@ describe("Audit pulsanti e stati limite marginalità", () => {
     expect(screen.queryByText(/Nessuna commessa sotto soglia/)).toBeNull();
     // «Esporta vista» sta nel «⋯» della testata comune (25/11/2026): senza risultati è spenta.
     fireEvent.keyDown(screen.getByRole("button",{name:"Altre azioni"}),{key:"Enter",code:"Enter"});
-    expect(await screen.findByRole("menuitem",{name:"Esporta vista CSV"})).toHaveAttribute("aria-disabled","true");
+    expect(await screen.findByRole("menuitem",{name:"Scarica in CSV"})).toHaveAttribute("aria-disabled","true");
   });
   it("gli scenari sono locali e si possono ripristinare ai valori aziendali", async () => {
     stato.impostazioni={overhead_percentuale:8,margine_target_default:30};
@@ -345,7 +345,7 @@ describe("Audit pulsanti e stati limite marginalità", () => {
     expect(within(tabella).getByRole("columnheader", { name: "Margine diretto stimato" })).toBeTruthy();
     expect(within(tabella).getByText("Stime incomplete")).toBeTruthy();
     expect(within(tabella).getByText("Totale non disponibile")).toBeTruthy();
-    expect(within(d).queryByText("100.0%")).toBeNull();
+    expect(within(d).queryByText("100,0%")).toBeNull();
   });
 });
 
@@ -357,7 +357,7 @@ it("nel dettaglio riporta la stessa quota e il target della vista", async () => 
   const d=await screen.findByRole("dialog");
   const net=within(d).getByRole("region",{name:"Margine dopo struttura"});
   expect(net.textContent).toContain("420,00");
-  expect(net.textContent).toContain("42.0%");
+  expect(net.textContent).toContain("42,0%");
   expect(net.textContent).toContain("target 30%");
   expect(within(d).getByRole("img", { name: "Grafico a torta dei costi diretti" })).toBeTruthy();
   expect(within(d).getByText("Dai ricavi al margine")).toBeTruthy();
@@ -417,7 +417,7 @@ describe("Altre simulazioni per aziende con impostazioni diverse",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Dettaglio margine PARZIALE"}));
   const dialog=await screen.findByRole("dialog");
   expect(within(dialog).getByText("Costi di magazzino da completare")).toBeTruthy();
-  expect(within(dialog).queryByText("90.0%")).toBeNull();
+  expect(within(dialog).queryByText("90,0%")).toBeNull();
  });
  it("suggerisce una causa aperta e non una anomalia già risolta",async()=>{
   stato.tabelle.economia_commesse_azienda=[riga("PERDITA",{consuntivo:1100,margine:-100,margine_perc:-10})];

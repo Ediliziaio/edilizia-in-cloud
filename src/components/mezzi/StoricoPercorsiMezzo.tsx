@@ -83,7 +83,7 @@ export default function StoricoPercorsiMezzo({ company, mezzo, giorno, routing, 
           <Button type="submit" variant="outline" size="sm" className="col-span-2 h-9" disabled={!valido}><CalendarDays className="size-4" /> {t("Applica periodo")}</Button>
         </form>
       </div>
-      {!valido && <p role="alert" className="text-sm text-amber-800">{t("Indica un periodo valido, fino a 366 giorni.")}</p>}
+      {!valido && <p role="alert" className="text-sm text-orange-800">{t("Indica un periodo valido, fino a 366 giorni.")}</p>}
     </div>
     {storico.isPending && <p role="status" className="rounded-lg border p-4 text-sm">{t("Caricamento viaggi del periodo…")}</p>}
     {storico.isError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
@@ -195,7 +195,7 @@ function PercorsiDelPeriodo({ dati, company, actor, routing }: { dati: DatiStori
       </Suspense> : <p className="rounded-lg bg-muted/55 p-4 text-sm text-muted-foreground">{tr("Coordinate assenti per le tappe mostrate. Le tratte e i chilometri restano nell’elenco.")}</p>}
       {mappa.linee.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
         <span><span className="mr-1 text-blue-700" aria-hidden="true">●</span>{tr("Km registrati")}</span>
-        <span><span className="mr-1 text-amber-700" aria-hidden="true">●</span>{tr("Km stimati")}</span>
+        <span><span className="mr-1 text-orange-700" aria-hidden="true">●</span>{tr("Km stimati")}</span>
         <span><span className="mr-1 text-slate-600" aria-hidden="true">●</span>{tr("Km da completare")}</span>
         {mappa.linee.some(l => l.indicativa) && <span>{tr("Tratteggio = collegamento indicativo")}</span>}
       </div>}
@@ -203,7 +203,7 @@ function PercorsiDelPeriodo({ dati, company, actor, routing }: { dati: DatiStori
         onClick={() => richiesto === viaggio.id ? void percorso.refetch() : setRichiesto(viaggio.id)}>
         <Route className="size-4" /> {percorso.isFetching ? tr("Calcolo del percorso…") : percorso.data ? tr("Ricalcola su strada") : tr("Mostra su strada")}
       </Button>}
-      {(percorso.isError || (percorso.data && mappa.linee.some(l => l.indicativa))) && <p role="status" className="text-xs text-amber-800">
+      {(percorso.isError || (percorso.data && mappa.linee.some(l => l.indicativa))) && <p role="status" className="text-xs text-orange-800">
         {tr("Alcune geometrie stradali non sono disponibili. Le tratte interessate restano tratteggiate.")}
       </p>}
       {percorso.data && mappa.linee.some(l => !l.indicativa) &&

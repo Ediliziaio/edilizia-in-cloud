@@ -17,7 +17,7 @@
  *     extra_note?: string (testo opzionale utente)
  *   }
  *
- * Auth: Bearer (utente loggato). Estrae profile.full_name + company.name dal token.
+ * Auth: Bearer (utente loggato). Estrae nome e cognome del profilo + company.name dal token.
  *
  * Output:
  *   { ok: true, ticket_id: uuid, emailed: boolean }
@@ -71,13 +71,14 @@ Deno.serve(async (req) => {
         userEmail = userResp.user.email ?? null;
 
         // Profile + company name
-        const { data: profile } = await supabase
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("full_name, company_id")
+          .select("first_name, last_name, company_id")
           .eq("id", userId)
           .maybeSingle();
+        if (profileError) console.error("[send-error-ticket] profilo non leggibile:", profileError.message);
         if (profile) {
-          userName = profile.full_name as string | null;
+          userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null;
           companyId = profile.company_id as string | null;
           if (companyId) {
             const { data: comp } = await supabase

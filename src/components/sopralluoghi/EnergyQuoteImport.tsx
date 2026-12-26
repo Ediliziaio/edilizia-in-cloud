@@ -155,7 +155,7 @@ export function EnergyQuoteReview({
         </Link>
       </div>
       {(report.missingFields > 0 || report.missingPhotos > 0) && (
-        <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950">{t("Rilievo da completare: {campi} campi e {foto} foto richieste mancanti. L’importazione prepara una bozza, non approva il progetto né autorizza la fornitura.", { campi: report.missingFields, foto: report.missingPhotos })}</p>
+        <p className="rounded-xl bg-orange-50 p-3 text-xs text-orange-950">{t("Rilievo da completare: {campi} campi e {foto} foto richieste mancanti. L’importazione prepara una bozza, non approva il progetto né autorizza la fornitura.", { campi: report.missingFields, foto: report.missingPhotos })}</p>
       )}
       {issue ? (
         <p role="alert" className="text-sm text-red-700">
@@ -239,7 +239,7 @@ export function EnergyQuoteReview({
                 </span>
               </label>
               {r.checks.length ? (
-                <p className="text-xs text-amber-900">{t("Da completare: {campi}", { campi: r.checks.join(" ") })}</p>
+                <p className="text-xs text-orange-900">{t("Da completare: {campi}", { campi: r.checks.join(" ") })}</p>
               ) : (
                 selected.includes(r.key) && (
                   <label className="mt-2 block text-xs">

@@ -144,7 +144,7 @@ describe("Commesse → Rapportini", () => {
     apri();
     expect(stato.chiamate[0]).toEqual(["c1", "2026-09", true]);
     expect(screen.getByText("Settembre 2026")).toBeInTheDocument();
-    const numero = (nome: string) => (within(screen.getByRole("region", { name: "Riepilogo rapportini" })).queryByText(nome, { selector: "span" }) ?? screen.getByText(nome, { selector: "span" })).parentElement!;
+    const numero = (nome: string) => { const voce = (within(screen.getByRole("region", { name: "Riepilogo rapportini" })).queryByText(nome, { selector: "span" }) ?? screen.getByText(nome, { selector: "span" })); return voce.closest<HTMLElement>(".dato") ?? voce.parentElement!; };
     expect(numero("Rapportini")).toHaveTextContent("2");
     expect(within(numero("Ore lavorate")).getByText("14 h")).toBeInTheDocument();
     expect(within(numero("Cantieri")).getByText("2")).toBeInTheDocument();

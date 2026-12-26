@@ -9,6 +9,8 @@ interface DettagliTelefonoProps {
   titolo?: string;
   children: ReactNode;
   className?: string;
+  /** Dove la sezione è già una sola, il gruppo non si richiude. */
+  aperto?: boolean;
 }
 
 /**
@@ -16,12 +18,12 @@ interface DettagliTelefonoProps {
  * già un valore sensato (direzione di posa, fughe, bisellatura…) — in una riga
  * chiusa. Sul computer i figli restano esattamente dove sono, senza contenitore.
  */
-export function DettagliTelefono({ titolo, children, className }: DettagliTelefonoProps) {
+export function DettagliTelefono({ titolo, children, className, aperto: sempreAperto }: DettagliTelefonoProps) {
   const t = useT();
   const isMobile = useIsMobile();
   const [aperto, setAperto] = useState(false);
 
-  if (!isMobile) return <>{children}</>;
+  if (!isMobile || sempreAperto) return <>{children}</>;
 
   return (
     <div className={cn("overflow-hidden rounded-xl border bg-card", className)}>

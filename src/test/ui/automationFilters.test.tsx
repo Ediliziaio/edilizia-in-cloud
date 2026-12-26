@@ -75,7 +75,6 @@ describe("automation filters: usable, read-only UI", () => {
     memory.rows.marketing_contacts = [{ id: "contact", first_name: "Test", last_name: "Locale", email: "test@example.invalid", city: "Roma" }];
     wrap(<TestFlowDialog open onClose={() => {}} flow={null} companyId="company" nodes={[{ id: "trigger", type: "trigger", data: { itemId: "contatto_creato", trigger_filters: { conditions: [{ field: "city", operator: "equals", value: "Roma" }] } } }]} />);
     fireEvent.click(await screen.findByRole("button", { name: /Test Locale/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Verifica percorso e testi" }));
     expect(screen.getByText("Il contatto rispetta i filtri: l'automazione partirebbe.")).toBeInTheDocument();
     expect(memory.calls.every(c => c.table === "marketing_contacts")).toBe(true);
   });
@@ -101,7 +100,8 @@ describe("automation filters: usable, read-only UI", () => {
     memory.rows.marketing_contacts = [{ id: "contact", first_name: "Test", last_name: "Locale" }];
     wrap(<TestFlowDialog open onClose={() => {}} flow={null} companyId="company" nodes={[{ id: "trigger", type: "trigger", data: { itemId: "fattura_scaduta" } }]} />);
     fireEvent.click(await screen.findByRole("button", { name: /Test Locale/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Verifica percorso e testi" }));
-    expect(screen.getByText(/Qui servono i dati dell'evento vero/)).toBeInTheDocument();
+    // La finestra suppone l'evento, e lo scrive: non dice mai che il contatto lo prova.
+    expect(screen.getByText("Supponiamo che sia appena successo a questa persona.")).toBeInTheDocument();
+    expect(screen.queryByText(/rispetta i filtri/)).not.toBeInTheDocument();
   });
 });

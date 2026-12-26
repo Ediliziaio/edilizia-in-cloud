@@ -75,8 +75,7 @@
   .income-unified .commessa-table td button:not(.income-crea-fattura) { min-height: 26px; height: 26px; padding: 0 9px; font-size: 12px; }
   .income-unified .commessa-table-wrap { border-radius: 8px; }
 }
-/* Telefono: numero di fattura e «Crea fattura» restano alti quanto serve al dito, ma in riga con l'etichetta. */
+/* Telefono: numero di fattura e «Crea fattura» restano alti quanto serve al dito. */
 @media (max-width: 639px) {
-  .income-unified .commessa-table td:has(> a, > .income-crea-fattura) { align-items: center; }
   .income-unified .commessa-table td > a { display: inline-flex; align-items: center; }
 }

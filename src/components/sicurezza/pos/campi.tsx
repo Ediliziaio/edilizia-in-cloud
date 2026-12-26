@@ -94,7 +94,7 @@ export function Sezione({ id, numero, titolo, riferimento, mancanti, descrizione
   const aperta = apertura ? apertura.aperta(id) : true;
   const intestazione = (
     <>
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white">{numero}</span>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-bold text-foreground">{numero}</span>
       <span className="min-w-0">{titolo}</span>
       {apertura && <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !aperta && "-rotate-90")} aria-hidden="true" />}
     </>
@@ -118,7 +118,7 @@ export function Sezione({ id, numero, titolo, riferimento, mancanti, descrizione
         </div>
         <div className={cn("flex items-center gap-2 max-sm:shrink-0", azioni && "max-sm:contents")}>
           {mancanti > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 dark:bg-orange-500/10 px-2 py-0.5 text-[11px] font-medium text-orange-800 dark:text-orange-300 ring-1 ring-orange-200 dark:ring-orange-500/30">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               <span className="max-sm:hidden">{mancanti === 1 ? t("1 voce da completare") : t("{mancanti} voci da completare", { mancanti: String(mancanti ?? "") })}</span>
               <span className="sm:hidden">{mancanti}</span>

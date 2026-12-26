@@ -484,6 +484,19 @@ export default function BlogPost() {
                 <a href={`https://www.youtube.com/watch?v=${post.video.youtubeId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-eic-orange underline underline-offset-2">Apri il video su YouTube</a>
               </section>
             )}
+            {post.slug === "come-organizzare-cantiere-edile" && (
+              <aside className="mb-6 rounded-xl border border-gray-200 p-5">
+                <p>Prima di convocare la squadra, assegna a ogni attività un responsabile e una data. Se manca la conferma di una consegna, annota quale lavorazione rischia di fermarsi.</p>
+                <a className="mt-3 block font-semibold underline" href="/checklist-apertura-cantiere.pdf" type="application/pdf">Apri e stampa la checklist di avvio cantiere</a>
+                <Link className="mt-2 block underline" to="/funzionalita/gestione-cantieri/">Organizza le attività nel gestionale di cantiere</Link>
+              </aside>
+            )}
+            {["come-scegliere-software-gestionale-edilizia", "migliori-software-gestionali-edilizia-confronto"].includes(post.slug) && (
+              <p className="mb-6 border-l-4 border-gray-300 pl-4">
+                Come cambia il margine se la squadra impiega più ore del previsto?{" "}
+                <Link className="font-semibold underline" to="/software-gestionale-edilizia/#esempio-operativo">Simula una commessa con materiali e ore extra</Link> e ripeti la prova con gli stessi dati durante la demo.
+              </p>
+            )}
             {post.content.map((section, i) => {
               switch (section.type) {
                 case "intro":

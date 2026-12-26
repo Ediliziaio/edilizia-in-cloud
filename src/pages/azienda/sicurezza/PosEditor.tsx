@@ -46,6 +46,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeaturePreviewContextOptional } from "@/components/feature-preview/useFeaturePreview";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -193,6 +194,7 @@ interface EditorProps {
 
 function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompilazione, fontiNonDisponibili, fontiInCaricamento, rileggiFonti }: EditorProps) {
   const tr = useT();
+  const telefono = useIsMobile();
   const schedaCommessa = useContext(ContestoSchedaCommessa);
   const location = useLocation();
   const companyId = useEffectiveCompanyId();
@@ -493,8 +495,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
     : verificaNegativa ? tr("Bozza, verifica negativa") : tr("Bozza");
   // Rosso con un esito negativo, giallo se resta un passo da fare, verde solo quando firma e verifiche sono registrate.
   const coloreStato = verificaNegativa ? "border-red-200 bg-red-50 text-red-700 max-sm:text-red-700"
-    : !approvato ? "border-slate-200 bg-slate-50 max-sm:text-amber-700"
-    : prossimo ? "border-amber-200 bg-amber-50 text-amber-800 max-sm:text-amber-800"
+    : !approvato ? "border-slate-200 bg-slate-50 max-sm:text-orange-800 dark:max-sm:text-orange-300"
+    : prossimo ? "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-orange-300 max-sm:text-orange-800 dark:max-sm:text-orange-300"
     : "border-emerald-200 bg-emerald-50 text-emerald-700 max-sm:text-emerald-700";
   const baseProps = { d: bozza, modifica, ro };
   const azioneApprovazione = approva.isPending ? etichettaFasePdf(approva.fase) ?? tr("Approvazione…") : tr("Approva e prepara PDF");
@@ -510,7 +512,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   return (
     <div ref={radiceEditor} className={`mx-auto space-y-4 pb-28 [&_section[id^=pos-]]:scroll-mt-[calc(var(--pos-toolbar-offset,5rem)+3rem)] ${anteprimaAffiancata ? "max-w-[1500px]" : "max-w-6xl"}`}>
       <div data-pos-toolbar role={guidaAttiva && !ro ? "region" : undefined} aria-label={guidaAttiva && !ro ? tr("Compilazione guidata del POS") : undefined} className={`rounded-2xl border bg-card p-4 shadow-sm ${guidaAttiva && !ro ? "sticky top-0 z-40" : ""}`}>
-        {!schedaCommessa && <Link to="/azienda/sicurezza-cantiere" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
+        {!schedaCommessa && !telefono && <Link to="/azienda/sicurezza-cantiere" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" />{tr("Sicurezza cantiere")}
         </Link>}
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3 max-sm:mt-0 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch max-sm:gap-2">
@@ -518,6 +520,9 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
             {/* Stato e revisione stanno accanto al titolo: su telefono diventano testo semplice (niente riquadri), prima
                 da telefono non si vedeva né bozza/approvato né la revisione. Un solo elemento per breakpoint: niente testi doppi. */}
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              {!schedaCommessa && telefono && <Link to="/azienda/sicurezza-cantiere" aria-label={tr("Sicurezza cantiere")} className="-my-2 -ml-2 grid size-10 shrink-0 place-items-center self-center">
+                <ArrowLeft className="size-5" aria-hidden="true" />
+              </Link>}
               <h1 aria-label={tr("Piano Operativo di Sicurezza")} className="text-lg font-bold sm:text-xl max-sm:leading-tight"><span aria-hidden="true" className="max-sm:hidden">{tr("Piano Operativo di Sicurezza")}</span><span aria-hidden="true" className="sm:hidden">POS</span></h1>
               <Badge variant="outline" className={`${coloreStato} max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs`}>
                 {statoTesto}
@@ -619,55 +624,55 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
       {erroreApprovazione&&<div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"><p className="font-medium">{tr("POS non approvato")}</p><p>{erroreApprovazione}</p></div>}
 
       {!ro && fontiNonDisponibili && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-3 text-sm text-orange-800 dark:text-orange-300">
           <p>{tr("Le fonti aggiornate della commessa non sono disponibili.")}</p>
           <Button size="sm" variant="outline" onClick={() => setAggiornaAperto(true)}>{tr("Rileggi le fonti")}</Button>
         </div>
       )}
-      {/* Un pannello solo: cosa è cambiato, la decisione sul PSC e i PDF emessi. */}
-      <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
-          puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
-          onRiesamina={descrizione => {
-            if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
-            else setAggiornaAperto(true);
-          }} />
-        <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
-          idImpostazioni="pos-impostazioni-psc" nelPannello
-          vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
-          usaNelPos={!ro ? (riferimento) => {
-            if (bozza.procedure_psc.psc_presente !== !!riferimento || !stessoRiferimentoPsc(bozza.procedure_psc.documento, riferimento)) {
-              modifica((x) => {
-                x.versione_psc = 1;
-                x.procedure_psc.psc_presente = !!riferimento;
-                if (riferimento) x.procedure_psc.documento = riferimento;
-                else {
-                  delete x.procedure_psc.documento;
-                  x.procedure_psc.richieste = false;
-                }
-              });
-            }
-            if (riferimento) vaiASezione("psc");
-          } : undefined} />
-        <EmissioniPos key={`${companyId}:${pos.id}`} companyId={companyId||pos.company_id} posId={pos.id} approvato={approvato}/>
-      </div>
-
-      {avvisi.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-          <ul className="flex-1 space-y-0.5">{avvisi.map((a) => <li key={a}>{a}</li>)}</ul>
-          <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
-        </div>
-      )}
-
-      <div className={`grid gap-4 ${anteprimaAffiancata ? "grid-cols-[minmax(0,1fr)_minmax(340px,40%)]" : "lg:grid-cols-[200px_minmax(0,1fr)]"}`}>
+      <div className={`grid gap-4 ${anteprimaAffiancata ? "grid-cols-[minmax(0,1fr)_minmax(340px,40%)]" : "lg:grid-cols-[232px_minmax(0,1fr)]"}`}>
         <div className={anteprimaAffiancata ? "hidden" : "contents"}>
-          <NavSezioniPos sezioni={sezioniMenu} onVai={vaiASezione}
+          <NavSezioniPos sezioni={sezioniMenu} onVai={vaiASezione} voci={vociGuida} onVoce={vaiAVoce}
             onComprimiComplete={() => sezioniApertura.comprimiComplete((id) => perSezione.get(id) ?? 0)} onEspandiTutto={sezioniApertura.espandiTutto} />
         </div>
 
         <AperturaSezioniContext.Provider value={sezioniApertura}>
         <div className="min-w-0 space-y-4">
+          {/* Nella colonna di destra, così il menu delle sezioni parte subito sotto la testata. Un pannello solo: cosa è cambiato, la decisione sul PSC e i PDF emessi. */}
+          <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
+              puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
+              onRiesamina={descrizione => {
+                if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
+                else setAggiornaAperto(true);
+              }} />
+            <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
+              idImpostazioni="pos-impostazioni-psc" nelPannello
+              vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
+              usaNelPos={!ro ? (riferimento) => {
+                if (bozza.procedure_psc.psc_presente !== !!riferimento || !stessoRiferimentoPsc(bozza.procedure_psc.documento, riferimento)) {
+                  modifica((x) => {
+                    x.versione_psc = 1;
+                    x.procedure_psc.psc_presente = !!riferimento;
+                    if (riferimento) x.procedure_psc.documento = riferimento;
+                    else {
+                      delete x.procedure_psc.documento;
+                      x.procedure_psc.richieste = false;
+                    }
+                  });
+                }
+                if (riferimento) vaiASezione("psc");
+              } : undefined} />
+            <EmissioniPos key={`${companyId}:${pos.id}`} companyId={companyId||pos.company_id} posId={pos.id} approvato={approvato}/>
+          </div>
+
+          {avvisi.length > 0 && (
+            <div className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-800 dark:text-orange-300" aria-hidden="true" />
+              <ul className="flex-1 space-y-0.5">{avvisi.map((a) => <li key={a}>{a}</li>)}</ul>
+              <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+            </div>
+          )}
+
           <SezioneOpera {...baseProps} mancanti={perSezione.get("opera") ?? 0} lettore={ro ? undefined : <LetturaDocumentiPos companyId={pos.company_id}
             posId={pos.id} orderId={pos.order_id} psc={bozza.procedure_psc.psc_presente ? bozza.procedure_psc.documento : undefined}
             salva={sporco ? salvaOra : undefined} onInserisci={(righe, emergenze) => modifica(x => {
@@ -691,7 +696,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
             <header className="border-b px-4 py-3">
               <h2 id="pos-iter-titolo" className="text-sm font-semibold sm:text-base">
                 <button type="button" className="flex items-center gap-2 text-left" aria-expanded={sezioniApertura.aperta("iter")} aria-controls="pos-iter-corpo" onClick={() => sezioniApertura.alterna("iter")}>
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white">11</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-muted text-xs font-bold text-foreground">11</span>
                 {tr("Firme e consegna")}<ChevronDown className={`size-4 ${sezioniApertura.aperta("iter") ? "" : "-rotate-90"}`} aria-hidden />
                 </button>
               </h2>

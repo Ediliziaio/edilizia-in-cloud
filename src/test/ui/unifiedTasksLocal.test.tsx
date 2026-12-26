@@ -3,6 +3,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BarraAttivita } from "@/components/attivita/BarraAttivita";
 import UnifiedTasks from "@/pages/azienda/UnifiedTasks";
 import { taskToday } from "@/lib/attivita/workspace";
 const data = vi.hoisted(() => ({ attesa: null as Promise<void> | null, telefono:false, admin:true, office:false, writes: [] as unknown[], readOnly:false, filters: {} as Record<string,string>, reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
@@ -55,7 +56,7 @@ vi.mock("@/components/tasks/BulkActionsBar", () => ({ BulkActionsBar: ({ scelte 
 afterEach(cleanup); beforeEach(() => { data.attesa = null; data.telefono = false; data.admin = true; data.writes = []; data.office = false; data.readOnly = false; data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
 function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita", withTeam=false) {
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
- const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded teamView={withTeam?<div>Pianificazione della squadra</div>:undefined} /></QueryClientProvider></MemoryRouter>);
+ const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded teamView={withTeam?<div>Pianificazione della squadra<BarraAttivita ricerca={null} /></div>:undefined} /></QueryClientProvider></MemoryRouter>);
  return {...result, client};
 }
 describe("Regia Attività: navigazione veloce senza perdere dati", () => {

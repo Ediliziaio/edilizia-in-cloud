@@ -106,8 +106,8 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress, p
       <div className="riquadro-commessa-testa flex items-center justify-between gap-2 px-4 pb-1 pt-2.5">
         <h2 className="riquadro-commessa-titolo flex items-center"><ListTodo className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Da fare")}</h2>
         <div className="flex shrink-0 items-center gap-1.5">
-          {onNuovaAttivita && <Button aria-label={t("Nuova attività")} variant="outline" size="sm" className="max-sm:px-2" onClick={onNuovaAttivita}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuova attività")}</span><span className="xl:hidden">{t("Attività")}</span></Button>}
-          {!readonly && <Button aria-label={t("Nuovo appuntamento")} variant="outline" size="sm" className="max-sm:px-2" onPointerEnter={finestra.prepara} onFocus={finestra.prepara} onClick={() => {setEditing(null); setDialogOpen(true);}}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuovo appuntamento")}</span><span className="xl:hidden">{t("Appuntamento")}</span></Button>}
+          {onNuovaAttivita && <Button aria-label={t("Nuova attività")} variant="outline" size="sm" className="max-md:min-h-11 max-sm:px-2" onClick={onNuovaAttivita}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuova attività")}</span><span className="xl:hidden">{t("Attività")}</span></Button>}
+          {!readonly && <Button aria-label={t("Nuovo appuntamento")} variant="outline" size="sm" className="max-md:min-h-11 max-sm:px-2" onPointerEnter={finestra.prepara} onFocus={finestra.prepara} onClick={() => {setEditing(null); setDialogOpen(true);}}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuovo appuntamento")}</span><span className="xl:hidden">{t("Appuntamento")}</span></Button>}
         </div>
       </div>
       <div className="divide-y">

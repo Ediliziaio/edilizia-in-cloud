@@ -42,7 +42,7 @@ export function totaleDaConfermare(righe: ReadonlyArray<Pick<Riga, "importo" | "
   return { quante: aperte.length, importo: Math.round(aperte.reduce((s, r) => s + Number(r.importo ?? 0), 0) * 100) / 100 };
 }
 
-export function MezzoFattureSection({ mezzoId, puoModificare, ripartoCarburante = false }: { mezzoId: string; puoModificare: boolean; ripartoCarburante?: boolean }) {
+export function MezzoFattureSection({ mezzoId, puoModificare, ripartoCarburante = false, cercabile = true }: { mezzoId: string; puoModificare: boolean; ripartoCarburante?: boolean; cercabile?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
@@ -104,23 +104,23 @@ export function MezzoFattureSection({ mezzoId, puoModificare, ripartoCarburante 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           <span className="font-semibold">{formatCurrency(totaleConfermato(righe))}</span> <span className="text-muted-foreground">{t("da fatture confermate, imponibile")}</span>
-          {sospese.quante > 0 && <span className="text-amber-700 dark:text-amber-400">{" "}{t("· {importo} da confermare ({quante})", { importo: formatCurrency(sospese.importo), quante: String(sospese.quante ?? "") })}</span>}
+          {sospese.quante > 0 && <span className="text-orange-700 dark:text-orange-400">{" "}{t("· {importo} da confermare ({quante})", { importo: formatCurrency(sospese.importo), quante: String(sospese.quante ?? "") })}</span>}
         </p>
         {puoModificare && (
           <div className="flex gap-2">
             {daConfermare.length > 0 && <Button size="sm" disabled={conferma.isPending} onClick={() => conferma.mutate(daConfermare.map((r) => r.id))}><Check className="mr-1.5 h-3.5 w-3.5" />{t("Conferma tutte ({n})", { n: daConfermare.length })}</Button>}
-            <Button size="sm" variant="outline" disabled={cerca.isPending} onClick={() => cerca.mutate()}><Search className="mr-1.5 h-3.5 w-3.5" />{t("Cerca la targa nelle fatture")}</Button>
+            <Button size="sm" variant="outline" disabled={cerca.isPending || !cercabile} title={cercabile ? undefined : t("Serve una targa o una matricola di almeno 6 caratteri.")} onClick={() => cerca.mutate()}><Search className="mr-1.5 h-3.5 w-3.5" />{t("Cerca la targa nelle fatture")}</Button>
           </div>
         )}
       </div>
-      {righe.some(r => r.importo == null) && <p role="status" className="text-sm text-amber-700">{t("Totale incompleto: {n} associazioni con importo da attribuire.", { n: righe.filter(r => r.importo == null).length })}</p>}
-      {!righe.length && <p className="text-sm text-muted-foreground">{t("Nessuna fattura collegata. Si collegano da sole se la targa è scritta nelle righe, oppure a mano dalla fattura.")}</p>}
-      <div className="divide-y rounded-md border">
+      {righe.some(r => r.importo == null) && <p role="status" className="text-sm text-orange-700">{t("Totale incompleto: {n} associazioni con importo da attribuire.", { n: righe.filter(r => r.importo == null).length })}</p>}
+      {!righe.length && <p className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">{cercabile ? t("Nessuna fattura collegata. Si collegano da sole se la targa è scritta nelle righe, oppure a mano dalla fattura.") : t("Nessuna fattura collegata. Senza targa o matricola si collegano a mano, dalla fattura.")}</p>}
+      {righe.length > 0 && <div className="divide-y rounded-xl border bg-card">
         {righe.map((r) => {
           const f = r.fatture_ricevute;
           return (
-            <div key={r.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
-              <div className="min-w-0 flex-1">
+            <div key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-sm">
+              <div className="min-w-0 flex-1 max-sm:basis-full">
                 <p className="truncate font-medium">{f?.cedente_ragione_sociale ?? t("Fattura")}</p>
                 <p className="text-xs text-muted-foreground">
                   <button type="button" className="inline-flex items-center gap-1 underline-offset-2 hover:underline" onClick={() => setFatturaId(r.fattura_ricevuta_id)} aria-label={t("Apri fattura {numero}", { numero: f?.numero_fattura ?? "" })}><LinkIcon className="h-3 w-3" />{f?.numero_fattura ?? t("Apri fattura")}</button>
@@ -138,7 +138,7 @@ export function MezzoFattureSection({ mezzoId, puoModificare, ripartoCarburante 
             </div>
           );
         })}
-      </div>
+      </div>}
       {fatturaRiparto?.fatture_ricevute && companyId && <Suspense fallback={<p role="status">{t("Carico il riparto…")}</p>}>
         <RipartoCarburanteDialog key={fatturaRiparto.id} companyId={companyId} mezzoId={mezzoId}
           numero={fatturaRiparto.fatture_ricevute.numero_fattura} dataFattura={fatturaRiparto.fatture_ricevute.data_fattura}

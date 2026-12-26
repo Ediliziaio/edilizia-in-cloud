@@ -45,7 +45,7 @@ it("nel magazzino la bolla con la merce confermata non è più «attesa»", asyn
   state.conferma = [{ddt_id: "misto", righe: 2, righe_aperte: 0}];
   mostraMagazzino({stato: "atteso", righe_quantita: righe, consegne: [{tipo: "ingresso", destinazione: "magazzino", quantita: 5, unita_misura: "kg"}]});
   const row = (await screen.findByText("DDT-MISTO")).closest("tr")!;
-  expect(await within(row).findByText("Arrivato")).toBeInTheDocument(); expect(within(row).queryByText(/atteso/i)).not.toBeInTheDocument();
+  expect(await within(row).findByText("Arrivata")).toBeInTheDocument(); expect(within(row).queryByText(/atteso/i)).not.toBeInTheDocument();
 });
 it.each([0,308])("nel DDT collegato all'ordine non presenta %i come totale di unità diverse", scalar => {
   const ddt: DocumentoQuantitaDDT = {quantita_ricevuta: scalar, righe_quantita: righe};

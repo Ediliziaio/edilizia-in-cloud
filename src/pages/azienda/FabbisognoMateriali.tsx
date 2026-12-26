@@ -266,7 +266,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             tono: n > 0 && tono !== "blue" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
           }))} />
         ) : (
-          <OperationalSummary compatto fascia label={t("Filtra per priorità")} title={t("Riepilogo")} icon={PackageSearch}>
+          <OperationalSummary label={t("Filtra per priorità")} title={t("Riepilogo")} icon={PackageSearch}>
             {indicatori.map(({ id, nome, n, tono }) => (
               <OperationalSummaryMetric key={id} label={t(nome)} value={isError ? "—" : n} tone={tono} isLoading={isLoading} active={vista === id} onClick={isError ? undefined : () => scegliVista(id)} />
             ))}
@@ -690,7 +690,7 @@ function VerificaNelFabbisogno({ r }: { r: RigaFabbisogno }) {
   if (r.verifica_acquisto?.stato !== "da_verificare") return null;
   return <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-orange-800">
     <span>{t("Quantità o prodotto da confermare")}</span>
-    {canEditOrders && r.dati_verifica && <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-orange-800" onClick={() => setAperta(true)} aria-label={t("Completa dati di {nome}", { nome: r.name })}>{t("Completa i dati")}</Button>}
+    {canEditOrders && r.dati_verifica && <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] segno-avviso text-orange-800" onClick={() => setAperta(true)} aria-label={t("Completa dati di {nome}", { nome: r.name })}>{t("Completa i dati")}</Button>}
     {aperta && r.dati_verifica && <VerificaDatiMaterialeDialog m={r.dati_verifica} aperto onAperto={setAperta} />}
   </span>;
 }

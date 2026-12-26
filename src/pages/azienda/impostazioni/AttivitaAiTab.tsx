@@ -27,7 +27,7 @@ const iconeFlusso = {
 };
 const gruppi = [
   { chiave: "in_corso", testo: "In corso", Icona: Activity, colore: "text-sky-700 bg-sky-50 dark:bg-sky-950 dark:text-sky-300" },
-  { chiave: "in_attesa", testo: "In attesa", Icona: Clock3, colore: "text-amber-700 bg-amber-50 dark:bg-amber-950 dark:text-amber-300" },
+  { chiave: "in_attesa", testo: "In attesa", Icona: Clock3, colore: "text-orange-700 bg-orange-50 dark:bg-orange-950 dark:text-orange-300" },
   { chiave: "completata", testo: "Completate", Icona: CheckCircle2, colore: "text-emerald-700 bg-emerald-50 dark:bg-emerald-950 dark:text-emerald-300" },
   { chiave: "errore", testo: "Problemi", Icona: CircleAlert, colore: "text-rose-700 bg-rose-50 dark:bg-rose-950 dark:text-rose-300" },
 ] as const;
@@ -110,7 +110,7 @@ export default function AttivitaAiTab({
       </div>
 
       {isError && (
-        <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <div role="status" className="flex items-start gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-200">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {dataUpdatedAt ? t("Attività aggiornata alle {valore}. Riprovo il collegamento quando la pagina è aperta.", { valore: String(oraAttivita(new Date(dataUpdatedAt).toISOString()) ?? "") })
             : t("Il registro non è disponibile. Riprova con il pulsante Aggiorna.")}

@@ -72,7 +72,7 @@ export function Planning({
                 Prepara
               </Button>
             ) : date ? (
-              <span className="text-xs text-amber-800">Data trascorsa</span>
+              <span className="text-xs text-orange-800">Data trascorsa</span>
             ) : null}
           </div>
         );

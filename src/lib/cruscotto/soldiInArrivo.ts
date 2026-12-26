@@ -17,11 +17,11 @@ export const SCENARIO_PREVISIONALE: ForecastScenario = {
 
 export interface ColonnaSoldi {
   id: "scaduto" | "30" | "60" | "90";
-  /** In euro. Le finestre sono «entro»: 60 giorni comprende i primi 30. */
-  entrate: number;
+  /** In euro. Le finestre sono «entro»: 60 giorni comprende i primi 30. `null` = chi guarda non vede gli importi. */
+  entrate: number | null;
   uscite: number;
-  resta: number;
-  /** Saldo in banca previsto a fine finestra; `null` se non si conosce quello di oggi. */
+  resta: number | null;
+  /** Saldo in banca previsto a fine finestra; `null` se non si conosce quello di oggi o quello che entra. */
   saldo: number | null;
 }
 
@@ -29,14 +29,16 @@ export interface FonteSoldi {
   movements: ForecastMovement[];
   today: string;
   opening: { cents: number | null };
+  /** Le rate delle commesse mancano: chi guarda non ha il permesso sugli importi. */
+  importiNascosti?: boolean;
 }
 
 const euro = (voci: readonly ForecastMovement[]) => voci.reduce((s, m) => s + m.cents, 0) / 100;
 
-export function soldiInArrivo({ movements, today, opening }: FonteSoldi): ColonnaSoldi[] {
+export function soldiInArrivo({ movements, today, opening, importiNascosti }: FonteSoldi): ColonnaSoldi[] {
   const uscite = euro(projectForecast(movements, opening.cents, today, 1, 0, SCENARIO_PREVISIONALE).overdueExpense);
   const entrate = euro(incassiScaduti(movements, today));
-  return [
+  const colonne: ColonnaSoldi[] = [
     { id: "scaduto", entrate, uscite, resta: entrate - uscite, saldo: null },
     ...liquidityWindows(movements, opening.cents, today, SCENARIO_PREVISIONALE).map((f) => ({
       id: String(f.days) as ColonnaSoldi["id"],
@@ -46,6 +48,8 @@ export function soldiInArrivo({ movements, today, opening }: FonteSoldi): Colonn
       saldo: f.balance === null ? null : f.balance / 100,
     })),
   ];
+  // Senza le rate il resto delle entrate sembrerebbe il totale: si lascia solo quello che esce.
+  return importiNascosti ? colonne.map((c): ColonnaSoldi => ({ ...c, entrate: null, resta: null, saldo: null })) : colonne;
 }
 
 /** Le uscite dei prossimi `giorni` (oggi compreso), con la stessa regola delle colonne. */

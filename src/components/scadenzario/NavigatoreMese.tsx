@@ -42,6 +42,7 @@ export function ScegliPeriodo({ preset, anno, annoVista, dal, al, onPeriodo, onD
   const mese = leggiMese(preset);
   const oggi = new Date();
   const etichetta = etichettaFissa ?? (mese ? nomeMese(mese.anno, mese.mese)
+    : preset === "oggi" ? t("Oggi")
     : preset === "settimana" ? t("Questa settimana")
     : preset === "30gg" ? t("Prossimi 30 gg")
     : preset === "custom" ? (dal && al ? `${dataIt(dal)} – ${dataIt(al)}` : dal ? t("Dal {dal} in poi", { dal: dataIt(dal) }) : al ? t("Fino al {al}", { al: dataIt(al) }) : t("Scegli le date"))
@@ -55,7 +56,7 @@ export function ScegliPeriodo({ preset, anno, annoVista, dal, al, onPeriodo, onD
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className={cn("h-8 gap-1.5 px-2.5 text-sm font-semibold max-md:h-10 md:max-lg:text-xs", className)}
+        <Button type="button" variant="outline" className={cn("h-8 gap-1.5 px-2.5 text-sm font-semibold max-md:h-11 md:max-lg:text-xs", className)}
           aria-label={t("Scegli il periodo: {periodo}", { periodo: etichetta })}>
           <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />{etichetta}<ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
         </Button>

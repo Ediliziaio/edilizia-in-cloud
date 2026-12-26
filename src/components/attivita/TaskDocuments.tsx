@@ -17,7 +17,7 @@ const routes = [
   ["quotes", "Preventivo", "marketing/preventivi", "canViewPreventivi"],
   ["tickets", "Ticket", "assistenza", "canViewTickets"],
   ["purchase_orders", "Ordine di acquisto", "ordini-acquisto", "canViewOrders"],
-  ["ddt_ricezione", "DDT", "ddt", "canViewOrders"],
+  ["ddt_ricezione", "Bolla", "ddt", "canViewOrders"],
   ["invoices", "Fattura", "fatturazione", "canManagePayments"],
   ["campo_rapportini", "Rapportino", "ordini", "canViewOrders"],
 ] as const;
