@@ -1,3 +1,4 @@
+import { derivedAfterSnapshot } from "../../../scripts/authorization/derived-after-snapshot.mjs";
 import { describe, expect, it } from "vitest";
 import {
   baselinePermissions,
@@ -99,7 +100,7 @@ describe("common permission draft and model compatibility", () => {
         mapDbRowToPermissions({
           ...previewBaseline(sample.permissions, changes),
         }),
-      ).toEqual(sample.expected);
+      ).toEqual({ ...derivedAfterSnapshot(sample.permissions), ...sample.expected });
       expect(changes).not.toHaveProperty("can_view_costs");
       expect(changes).not.toHaveProperty("visible_areas");
       expect(changes).not.toHaveProperty("pipeline_visibili");

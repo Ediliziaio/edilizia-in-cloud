@@ -38,6 +38,8 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email", corni
   const [scheda, setScheda] = useState("giornata");
   // Dopo tutti gli hook: se il permesso cambia a pagina aperta, il loro numero deve restare lo stesso.
   if (!canManage) return <div role="status" className="p-6">{t("Non hai il permesso di gestire le regole e l’assistente email.")}</div>;
+  // Chi ha solo l'azione «regole» vede le sue schede, non l'assistente né i pannelli di sistema.
+  const soloRegole = access.positive && !access.nativeExtras;
   const sezioni = [
     { id: "giornata", label: t("Giornata"), icon: Sun, contenuto: <DigestCard /> },
     { id: "silvio", label: "Silvio", icon: Bot, contenuto: <SilvioHub /> },
@@ -47,7 +49,7 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email", corni
     { id: "bonifica", label: t("Bonifica"), icon: Inbox, contenuto: <BonificaPanel /> },
     { id: "recapito", label: t("Recapito"), icon: ShieldCheck, contenuto: <DeliverabilityPanel /> },
     { id: "sistema", label: t("Sistema"), icon: Activity, contenuto: <EmailPipelineStatus /> },
-  ];
+  ].filter(({ id }) => !soloRegole || !["silvio", "recapito", "sistema"].includes(id));
   const pannelli = sezioni.map(({ id, contenuto }) => <TabsContent key={id} value={id} className="mt-0">{contenuto}</TabsContent>);
 
   if (cornicePagina) return (

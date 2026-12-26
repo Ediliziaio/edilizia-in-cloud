@@ -1,7 +1,7 @@
 import { CollegamentiImpostazioni } from "@/components/impostazioni/CollegamentiImpostazioni";
 import { Suspense } from "react";
 import "@/styles/impostazioni.css";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { SettingsSearch } from "@/components/layouts/SettingsSearch";
 import { Settings } from "lucide-react";
 import { useSidebarFacoltativa } from "@/components/ui/sidebar";

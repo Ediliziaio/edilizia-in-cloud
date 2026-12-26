@@ -45,6 +45,7 @@ const ROTTE_PER_TUTTI = new Set([
  * riconosce. Una riga nuova qui va scritta solo dopo averle provate con un utente vero.
  */
 const TABELLE_VERIFICATE: Record<string, string> = {
+  menu_preferiti: "ognuno legge e scrive solo i propri (user_id = auth.uid()), mai un utente bloccato: provato in menuPreferitiSql.test.ts",
   giornale_eventi: "lettura: staff dell'azienda, mai clienti esterni né utenti bloccati; scrittura: puo_modificare_giornale",
   giornale_invii_dl: "nessun GRANT ad authenticated: la scrivono e leggono solo le funzioni del server",
   voci_materiale_scelte: "nessun GRANT ad authenticated: la usa solo il server",

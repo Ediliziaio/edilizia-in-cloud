@@ -71,33 +71,45 @@ afterEach(() => {
   focusManager.setFocused(undefined);
   vi.restoreAllMocks();
 });
+/** I controlli periodici accesi (uno per sessione): la revoca arriva da lì, senza canali in diretta. */
+const controlli = (timers: { mock: { calls: unknown[][] } }) =>
+  timers.mock.calls.filter(([, ms]) => ms === 30_000).map(([giro]) => giro as () => void);
 it.each([false, true])("due sessioni ricevono la revoca senza duplicare le letture, anteprima %s", async preview => {
+  const timers = vi.spyOn(globalThis, "setInterval"), fermati = vi.spyOn(globalThis, "clearInterval");
+  vi.spyOn(focusManager, "isFocused").mockReturnValue(true);
   state.preview = preview;
   state.read.mockResolvedValue(row(true));
   const a = session(), b = session();
   try {
     await waitFor(() => expect([a,b].every(s => s.result.current.every(p => p.canViewCosts))).toBe(true));
     expect(state.read).toHaveBeenCalledTimes(2);
-    expect(state.filters).toEqual(["user_id=eq.staff", "user_id=eq.staff"]);
+    expect(controlli(timers)).toHaveLength(2);
     state.read.mockResolvedValue(row(false));
-    act(() => { state.subscriptions.forEach(callback => callback()); });
+    act(() => { controlli(timers).forEach(giro => giro()); });
     await waitFor(() => expect([a,b].every(s => s.result.current.every(p =>
       !p.canViewCosts && p.canViewOrders && p.actionPermissionsRevision === 2))).toBe(true));
     expect(state.read).toHaveBeenCalledTimes(4);
   } finally {
     a.unmount(); b.unmount(); a.client.clear(); b.client.clear();
   }
+  const accesi = timers.mock.results.filter((_, i) => timers.mock.calls[i][1] === 30_000).map(r => r.value);
+  accesi.forEach(id => expect(fermati).toHaveBeenCalledWith(id));
   expect(state.subscriptions.size).toBe(0);
 });
-it("una lettura iniziata prima della revoca non sovrascrive i nuovi permessi", async () => {
+it("una lettura lenta iniziata prima della revoca non si raddoppia e viene corretta al giro dopo", async () => {
+  const timers = vi.spyOn(globalThis, "setInterval");
+  vi.spyOn(focusManager, "isFocused").mockReturnValue(true);
   let complete!: (value: ReturnType<typeof row>) => void;
   state.read.mockReturnValueOnce(new Promise(resolve => { complete = resolve; })).mockResolvedValue(row(false));
   const s = session();
   try {
-    await waitFor(() => expect(state.subscriptions.size).toBe(1));
-    act(() => { state.subscriptions.forEach(callback => callback()); });
-    await waitFor(() => expect(s.result.current[0].actionPermissionsRevision).toBe(2));
+    await waitFor(() => expect(state.read).toHaveBeenCalledTimes(1));
+    const [giro] = controlli(timers);
+    act(giro);
+    expect(state.read).toHaveBeenCalledTimes(1);
     await act(async () => { complete(row(true)); });
+    act(giro);
+    await waitFor(() => expect(s.result.current[0].actionPermissionsRevision).toBe(2));
     expect(s.result.current[0].canViewCosts).toBe(false);
     expect(state.read).toHaveBeenCalledTimes(2);
   } finally { s.unmount(); s.client.clear(); }

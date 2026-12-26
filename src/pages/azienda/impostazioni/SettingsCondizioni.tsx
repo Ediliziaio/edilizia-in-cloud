@@ -212,7 +212,7 @@ export default function SettingsCondizioni() {
           onCambia: (v) => setScheda(v as SchedaCondizioni),
         }} />
       </Tabs>
-      {((scheda === "modelli" && attivi.length > 1) || (scheda === "clausole" && puoGestire)) && <div className="flex flex-wrap items-center gap-2">
+      {((scheda === "modelli" && attivi.length > 1) || (scheda === "clausole" && puoCreare)) && <div className="flex flex-wrap items-center gap-2">
         {scheda === "modelli" && attivi.length > 1 && (
           <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

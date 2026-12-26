@@ -165,9 +165,9 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
               { id: "contatti", label: t("Contatti"), icon: Users },
               { id: "template", label: t("Template"), icon: FileText },
               { id: "storico", label: t("Storico"), icon: History },
-            ].filter((voce) => !isMobile || SCHEDE_TELEFONO.includes(voce.id))} onCambia={setActiveTab} />
+            ].filter((voce) => tabAllowed(voce.id) && (!isMobile || SCHEDE_TELEFONO.includes(voce.id)))} onCambia={setActiveTab} />
           </div>
-          {isMobile && <div className="mb-3"><SmsWalletBadge onRicarica={() => setRicaricaOpen(true)} /></div>}
+          {isMobile && access.native && <div className="mb-3"><SmsWalletBadge onRicarica={() => setRicaricaOpen(true)} /></div>}
 
           {tabAllowed("panoramica") && <TabsContent value="panoramica" className="mt-0">
             <SmsMarketingDashboard onRicarica={access.native ? () => setRicaricaOpen(true) : undefined} />

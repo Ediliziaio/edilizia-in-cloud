@@ -88,13 +88,13 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
     disegna();fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
     compila();
     expect(await screen.findByRole("button", { name: "Avanti: guarda il PDF" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /Accettalo tu/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Accettala tu/ })).not.toBeInTheDocument();
   });
   it("il permesso granulare verificato permette l'accettazione senza promuovere il flag nativo", async () => {
     mock.puoApprovare = false;mock.approvalOverride = "allow";
     vi.stubGlobal("confirm", vi.fn(() => true));
     disegna();fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));compila();
-    fireEvent.click(await screen.findByRole("button", { name: /Accettalo tu, senza documento/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Accettala tu, senza documento/ }));
     await waitFor(() => expect(mock.request.mock.calls.map(c => c[1])).toEqual(["save", "approve_interno"]));
     expect(mock.puoApprovare).toBe(false);
   });

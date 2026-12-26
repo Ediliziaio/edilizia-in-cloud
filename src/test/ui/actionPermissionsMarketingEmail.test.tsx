@@ -211,7 +211,7 @@ describe("independent marketing UI actions", () => {
     expect(screen.getByText("Source-bound statistics")).toBeTruthy();
     expect(screen.queryByText("Native campaign list")).toBeNull();
     expect(screen.getByRole("tab", { name: "Campagne" })).toBeDisabled();
-    expect(screen.getByRole("tab", { name: "Modelli" })).toBeDisabled();
+    expect(screen.queryByRole("tab", { name: "Modelli" })).toBeNull();
     const { result } = renderHook(() => useMarketingEmailAccess(), {
       wrapper: wrapper(),
     });

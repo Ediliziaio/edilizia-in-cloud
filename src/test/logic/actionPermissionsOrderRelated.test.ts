@@ -57,7 +57,7 @@ beforeAll(async () => {
    CREATE TABLE public.order_variation_workspaces(variation_id uuid PRIMARY KEY,order_id uuid,company_id uuid,revision int,content jsonb,context jsonb,current_document_id uuid,updated_at timestamptz);
    CREATE TABLE public.order_variation_documents(id uuid PRIMARY KEY,variation_id uuid,company_id uuid,order_id uuid,source_revision int,pdf_path text,pdf_name text,pdf_size int,document_hash text,public_terms jsonb,context jsonb,attachments jsonb,created_by uuid,UNIQUE(variation_id,source_revision));
    CREATE TABLE public.order_variation_evidence(id uuid PRIMARY KEY,variation_id uuid,document_id uuid,company_id uuid,order_id uuid,pdf_path text,file_name text,file_size int,document_hash text,uploaded_by uuid,created_at timestamptz DEFAULT now());
-   CREATE TABLE public.order_attachments(id uuid PRIMARY KEY,order_id uuid,file_name text,file_url text,file_type text,file_size int,uploaded_by uuid,visible_to_customer boolean);
+   CREATE TABLE public.order_attachments(id uuid PRIMARY KEY,order_id uuid,file_name text,file_url text,file_type text,file_size int,uploaded_by uuid,visible_to_customer boolean,access_scope text);
    CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY,order_id uuid,company_id uuid,end_date date);
    CREATE TABLE public.user_action_log(company_id uuid,user_id uuid,azione text,tabella text,record_id text,etichetta text,campi_modificati text[]);
    GRANT USAGE ON SCHEMA public,private,auth TO service_role;
@@ -77,6 +77,9 @@ beforeAll(async () => {
    GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_${oid}(uuid),private.commercial_rls_rpc_${oid}(uuid) TO authenticated`);
   const workflow = readFileSync("supabase/migrations/20290701090000_lavoro_extra_accettato_senza_documento.sql", "utf8");
   await db.exec("CREATE OR REPLACE FUNCTION public.variation_workflow_commit" + workflow.split("CREATE OR REPLACE FUNCTION public.variation_workflow_commit")[1]);
+  // Come in produzione dal 25/12/2026: i documenti della variante dicono chi li può leggere.
+  const ambito = readFileSync("supabase/migrations/20300129213000_ambito_documenti_dal_server.sql", "utf8");
+  await db.exec("do $variante$" + ambito.split("do $variante$")[1].split("$variante$;")[0] + "$variante$;");
   for (const file of ["20290912165000_action_permissions_order_payment_status.sql", "20290912166000_action_permissions_variation_approvals.sql", "20290912166900_action_permissions_order_related_delegation_contract.sql"]) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   expect(await scalar("SELECT count(*)::int FROM private.authorization_actions WHERE action_id=ANY($1) AND binding_ready", [[status, evidence, approval]])).toBe(0);
   await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id=ANY($1)", [[status, evidence, approval, "can_view_orders.1"]]);

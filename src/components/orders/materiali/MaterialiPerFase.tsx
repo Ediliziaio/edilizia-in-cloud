@@ -467,7 +467,10 @@ function RigaMateriale({
             ? <span className="truncate text-foreground/80 sm:max-w-[12rem]">{nomeFornitore}</span>
             : info.stato === "da_ordinare" ? <span>{t("Fornitore da scegliere")}</span> : null);
   const dettagli = <>
-          {m.specifiche && <span className="min-w-0 truncate !shrink">{m.specifiche}</span>}
+          {onSpecifiche && modificabile
+            ? <Input aria-label={t("Specifiche di {nome}", { nome: m.name })} className="h-7 min-w-32 max-w-sm text-xs" key={m.specifiche ?? ""} defaultValue={m.specifiche ?? ""}
+                onBlur={(e) => { if (e.currentTarget.value !== (m.specifiche ?? "")) onSpecifiche(e.currentTarget.value); }} />
+            : m.specifiche && <span className="min-w-0 truncate !shrink">{m.specifiche}</span>}
           {descrizione && (
             <Suggerimento testo={descrizione} lato="bottom"><span tabIndex={0} className="min-w-0 truncate !shrink">{descrizione}</span></Suggerimento>
           )}
