@@ -153,7 +153,7 @@ export const settoriServizi = [
     "survey": "Capitolato, responsabilità e scadenze",
     "start": "Verbale di avvio delle attività",
     "end": "Quantità riconosciute e SAL",
-    "extra": "Varianti fuori capitolato",
+    "extra": "Lavori extra fuori capitolato",
     "items": [
       {
         "id": "subappalti-subappalto-di-sola-manodopera",
@@ -261,7 +261,7 @@ export const settoriServizi = [
       },
       {
         "id": "subappalti-variante-in-subappalto",
-        "title": "Variante in subappalto",
+        "title": "Lavoro extra in subappalto",
         "focus": "Voci sostituite e differenza netta",
         "unit": "corpo",
         "quantity": 1,

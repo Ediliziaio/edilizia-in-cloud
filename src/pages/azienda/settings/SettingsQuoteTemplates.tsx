@@ -1484,7 +1484,7 @@ export function QuoteTemplatesLegacy({ unificato = false }: { unificato?: boolea
                       onChange={(html) => updateForm({ body_html: html, body_format: 'html' })}
                       placeholder={
                         formKind === 'condizioni'
-                          ? "Condizioni contrattuali: oggetto, prezzi e pagamenti, tempi, varianti, garanzia… poi termini legali: privacy, recesso, foro. Usa i titoli per le sezioni e {{cliente.nome_completo}}, {{azienda.ragione_sociale}} per i dati che cambiano."
+                          ? "Condizioni contrattuali: oggetto, prezzi e pagamenti, tempi, lavori extra, garanzia… poi termini legali: privacy, recesso, foro. Usa i titoli per le sezioni e {{cliente.nome_completo}}, {{azienda.ragione_sociale}} per i dati che cambiano."
                           : tr("Contenuto della sezione (es. Chi siamo, Garanzie, Come lavoriamo)…")
                       }
                       minHeight={360}

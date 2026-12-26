@@ -553,7 +553,7 @@ export function AuthorizationWorkspace({
       if (variationIssues.length)
         throw new Error(
           t(
-            "La gestione delle varianti richiede anche la modifica completa delle commesse.",
+            "La gestione dei lavori extra richiede anche la modifica completa delle commesse.",
           ),
         );
       if (billingIssues.length)
@@ -814,7 +814,7 @@ export function AuthorizationWorkspace({
         <Alert variant="destructive">
           <AlertDescription>
             {t(
-              "La gestione delle varianti richiede anche la modifica completa delle commesse.",
+              "La gestione dei lavori extra richiede anche la modifica completa delle commesse.",
             )}
             {canEditBaseline && (
               <Button variant="link" onClick={() => setPanel("baseline")}>

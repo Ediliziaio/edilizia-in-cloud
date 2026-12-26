@@ -26,14 +26,14 @@ export function LavoriExtraPopup({ orderId, companyId, context, onArea, onOpenDo
   return (
     <>
       <Button size="sm" variant="outline" className={className ?? "min-h-9 font-semibold"} onClick={() => setAperto(true)}>
-        <GitBranch className="mr-1 h-4 w-4" />{t("Varianti")}
+        <GitBranch className="mr-1 h-4 w-4" />{t("Lavori extra")}
       </Button>
       <Dialog open={aperto} onOpenChange={setAperto}>
         <DialogContent onInteractOutside={event => event.preventDefault()} className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 sm:w-[96vw] sm:max-w-[1440px]">
           <DialogHeader className="shrink-0 border-b px-5 py-3 pr-12 text-left">
-            <DialogTitle>{t("Varianti della commessa")}</DialogTitle>
+            <DialogTitle>{t("Lavori extra della commessa")}</DialogTitle>
             <DialogDescription>
-              {t("Scrivi la variante, falla firmare e segui la sua fase in cantiere.")}
+              {t("Scrivi il lavoro extra, fallo firmare e segui la sua fase in cantiere.")}
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">

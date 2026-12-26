@@ -30,9 +30,9 @@ Deno.serve(async (req) => {
     const { data: allowed, error: permissionError } = await supabaseAdmin.rpc("has_permission_for_company",{
       _user_id:userId,_permission:"can_edit_orders",_company_id:odv.company_id,
     });
-    if (permissionError || allowed !== true) return errorResponse("Non hai il permesso di inviare varianti",403,corsH);
+    if (permissionError || allowed !== true) return errorResponse("Non hai il permesso di inviare lavori extra",403,corsH);
     // Sending is NOT a lifecycle transition: never reopen an approved/rejected/cancelled document.
-    if (!pendingVariation(odv)) return errorResponse("La variante non è in attesa di approvazione o la commessa non corrisponde",409,corsH);
+    if (!pendingVariation(odv)) return errorResponse("Il lavoro extra non è in attesa di approvazione o la commessa non corrisponde",409,corsH);
     if (odv.link_revoked_at || new Date(odv.link_expires_at ?? new Date(new Date(odv.created_at).getTime()+30*86400000).toISOString()).getTime() <= Date.now()) return errorResponse("Link scaduto o revocato: prepara una nuova proposta prima dell'invio",409,corsH);
 
     // Recupera dati azienda
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
         .update({ firma_token: firmaToken })
         .eq("id", odv_id).eq("company_id",odv.company_id).eq("status","in_attesa").is("firma_token",null)
         .select("id,firma_token").maybeSingle();
-      if (tokenError || updated?.firma_token !== firmaToken) return errorResponse("Variante modificata nel frattempo: aggiorna e riprova",409,corsH);
+      if (tokenError || updated?.firma_token !== firmaToken) return errorResponse("Lavoro extra modificato nel frattempo: aggiorna e riprova",409,corsH);
     }
 
     // Branding dinamico
@@ -80,16 +80,16 @@ Deno.serve(async (req) => {
   </div>
   <div style="background: #f8f9fa; padding: 24px; border: 1px solid #e0e0e0;">
     <p>Gentile ${safeCustomer},</p>
-    <p>Le inviamo in approvazione l'<strong>Ordine di Variazione #${odv.numero_odv}</strong>:</p>
+    <p>Le inviamo in approvazione il <strong>lavoro extra n. ${odv.numero_odv}</strong>:</p>
     <div style="background: white; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin: 16px 0;">
       <h3 style="margin: 0 0 8px 0; color: #1E3A5F;">${safeTitle}</h3>
       <p style="margin: 0; color: #666; font-size: 14px;">${safeDescription}</p>
       <p style="margin: 12px 0 0 0; font-size: 18px; font-weight: bold; color: #E87722;">Variazione del prezzo, IVA esclusa: ${safeAmount}</p>
     </div>
-    <p>Per approvare o rifiutare questa variazione, clicchi sul pulsante qui sotto:</p>
+    <p>Per approvare o rifiutare questo lavoro extra, clicchi sul pulsante qui sotto:</p>
     <div style="text-align: center; margin: 24px 0;">
       <a href="${safeUrl}" style="background: #E87722; color: white; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
-        Visualizza e Firma OdV
+        Visualizza e firma
       </a>
     </div>
     <p style="font-size: 12px; color: #888;">
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
       companyId:    odv.company_id,
       stream:       "transactional",
       to:           [customerEmail],
-      subject:      `Approvazione richiesta: OdV #${odv.numero_odv} — ${odv.titolo} | ${aziendaNome}`,
+      subject:      `Approvazione richiesta: lavoro extra n. ${odv.numero_odv} — ${odv.titolo} | ${aziendaNome}`,
       html:         htmlBody,
       templateName: "odv_send",
       skipCredits:  false,

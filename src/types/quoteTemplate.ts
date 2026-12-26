@@ -234,7 +234,7 @@ export const KIND_META: Record<QuoteTemplateKind, {
   condizioni: {
     label: 'Condizioni e termini legali',
     emoji: '📜',
-    description: 'Un unico blocco in coda al PDF: clausole contrattuali (garanzia, varianti, penali) e termini legali (privacy GDPR, recesso, foro competente).',
+    description: 'Un unico blocco in coda al PDF: clausole contrattuali (garanzia, lavori extra, penali) e termini legali (privacy GDPR, recesso, foro competente).',
     color: 'text-blue-700',
     bgColor: 'bg-blue-50',
     borderColor: 'border-blue-200',

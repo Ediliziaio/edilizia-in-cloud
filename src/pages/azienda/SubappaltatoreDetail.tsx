@@ -1338,7 +1338,7 @@ export default function SubappaltatoreDetail() {
             </Button>)}
             </div>)}
           </div>
-          {avvisoSal&&conti&&<p className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-sm">{conti.valore>0&&conti.residuo===0?t("L’importo dei lavori è interamente contabilizzato. Controlla eventuali varianti prima di aggiungere un SAL."):t("Controlla lo stato del contratto e le varianti prima di aggiungere un SAL.")}</p>}
+          {avvisoSal&&conti&&<p className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-sm">{conti.valore>0&&conti.residuo===0?t("L’importo dei lavori è interamente contabilizzato. Controlla eventuali lavori extra prima di aggiungere un SAL."):t("Controlla lo stato del contratto e i lavori extra prima di aggiungere un SAL.")}</p>}
           {!contratto&&!contratti.length&&!caricoContratti&&!erroreContratti&&(
             <Alert className="border-amber-500/40 bg-amber-50/50 dark:bg-amber-900/10">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -1619,7 +1619,7 @@ export default function SubappaltatoreDetail() {
             <p className="text-sm break-words">{[selezionato?.commessa?.order_code,selezionato?.descrizione_lavori].filter(Boolean).join(" · ")}</p>
             {(!contratto||contratto.id!==salDestinazione||salErrore)&&<p role="alert">{t("Verifica il contratto. Riapri il SAL dopo aver aggiornato la pagina.")}</p>}
             {conti&&<div className="rounded-lg border bg-muted/30 p-3 text-sm">{t("Residuo lavori")} <strong>{conti.valore>0?euroSub(conti.residuo):t("Importo contrattuale non definito")}</strong>
-              {supera&&<p role="alert" className="font-medium text-amber-800">{t("Il SAL supera il residuo. Verifica importi ed eventuali varianti.")}</p>}</div>}
+              {supera&&<p role="alert" className="font-medium text-amber-800">{t("Il SAL supera il residuo. Verifica importi ed eventuali lavori extra.")}</p>}</div>}
             {avvisoDurc() && (
               <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{avvisoDurc()}</p>
             )}

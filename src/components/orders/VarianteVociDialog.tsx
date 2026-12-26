@@ -66,10 +66,10 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
 
   const salva = useMutation({
     mutationFn: async () => {
-      if (quadro.isError || quadro.data === undefined) throw new Error(t("Verifica il quadro lavori prima di registrare la variante."));
+      if (quadro.isError || quadro.data === undefined) throw new Error(t("Verifica il quadro lavori prima di registrare il lavoro extra."));
       if (senzaQuadro) {
         const base = vociDaAllegato(elencoContratto, importo);
-        if (!base) throw new Error(t("L'elenco lavori del contratto non si legge: imposta misure e SAL da «Condizioni e firma», poi la variante."));
+        if (!base) throw new Error(t("L'elenco lavori del contratto non si legge: imposta misure e SAL da «Condizioni e firma», poi il lavoro extra."));
         const { error: e1 } = await db.rpc("subappalto_quadro_registra", {
           p_company: companyId, p_contratto: contrattoId, p_id: crypto.randomUUID(), p_voci: base, p_maturazione: maturazione,
           p_giorni: null, p_motivo: "Elenco lavori dal contratto firmato", p_importo_atteso: importo,
@@ -81,8 +81,8 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
       if (error) throw new Error(error.message);
       return data as { importo: number; differenza: number; revisione: number };
     },
-    onSuccess: (r) => { toast.success(t("Variante registrata: lavori aggiornati a {importo} (revisione {n} delle voci).", { importo: formatCurrency(Number(r.importo)), n: r.revisione })); onFatto(); },
-    onError: (e: Error) => toast.error(e.message || t("Variante non registrata.")),
+    onSuccess: (r) => { toast.success(t("Lavoro extra registrato: lavori aggiornati a {importo} (revisione {n} delle voci).", { importo: formatCurrency(Number(r.importo)), n: r.revisione })); onFatto(); },
+    onError: (e: Error) => toast.error(e.message || t("Lavoro extra non registrato.")),
   });
 
   const pronta = righe.length > 0 && !errori.length && motivo.trim().length >= 5 && !quadro.isFetching && !quadro.isError && quadro.data !== undefined && (!senzaQuadro || !!maturazione);
@@ -90,9 +90,9 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
     <Dialog open onOpenChange={(o) => !o && !salva.isPending && onChiudi()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
         <DialogHeader>
-          <DialogTitle>{t("Variante sulle voci · {ditta}", { ditta: nomeDitta })}</DialogTitle>
+          <DialogTitle>{t("Lavori extra sulle voci · {ditta}", { ditta: nomeDitta })}</DialogTitle>
           <DialogDescription>
-            {t("Cambia le quantità (e i prezzi delle voci non ancora misurate) o aggiungi voci già affidate alla ditta. Le misure fatte restano valide; una voce non scende sotto quanto già misurato. Il contratto firmato resta com'è: la variante si aggiunge.")}
+            {t("Cambia le quantità (e i prezzi delle voci non ancora misurate) o aggiungi voci già affidate alla ditta. Le misure fatte restano valide; una voce non scende sotto quanto già misurato. Il contratto firmato resta com'è: il lavoro extra si aggiunge.")}
           </DialogDescription>
         </DialogHeader>
         {quadro.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
@@ -146,7 +146,7 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
         </div>
         {senzaQuadro && (
           <label className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
-            <span className="min-w-0 flex-1">{t("Prima variante: l'elenco per misure e SAL si crea adesso dal contratto. Quando matura il compenso?")}</span>
+            <span className="min-w-0 flex-1">{t("Primo lavoro extra: l'elenco per misure e SAL si crea adesso dal contratto. Quando matura il compenso?")}</span>
             <UniformSelect aria-label={t("Quando matura il compenso")} className="h-8 rounded-md border bg-background px-2 text-sm" value={maturazione} onChange={(e) => setMaturazione(e.target.value)}>
               <option value="">{t("Scegli…")}</option>
               <option value="saldo">{t("Saldo a fine lavoro")}</option>
@@ -155,7 +155,7 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
             </UniformSelect>
           </label>
         )}
-        <Textarea aria-label={t("Motivo della variante")} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={t("Motivo della variante (es. muri in più al piano terra)")} rows={2} />
+        <Textarea aria-label={t("Motivo del lavoro extra")} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={t("Motivo del lavoro extra (es. muri in più al piano terra)")} rows={2} />
         <p className="text-sm" role="status">
           {t("Lavori {importo}", { importo: formatCurrency(importo) })} → <strong>{formatCurrency(cent(importo + differenza))}</strong>
           {righe.length > 0 && <span className={differenza >= 0 ? "text-emerald-700" : "text-amber-800"}> ({differenza >= 0 ? "+" : ""}{formatCurrency(differenza)}, {t(righe.length === 1 ? "{n} voce" : "{n} voci", { n: righe.length })})</span>}
@@ -165,7 +165,7 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
         <DialogFooter>
           <Button variant="ghost" disabled={salva.isPending} onClick={onChiudi}>{t("Annulla")}</Button>
           <Button disabled={!pronta || salva.isPending} onClick={() => salva.mutate()}>
-            {salva.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t("Registra la variante")}
+            {salva.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t("Registra il lavoro extra")}
           </Button>
         </DialogFooter>
       </DialogContent>

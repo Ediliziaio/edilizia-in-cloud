@@ -49,7 +49,7 @@ export function VariationTemplateAttachments({ company, template, content, canEd
   };
   return <section className="space-y-3 rounded-lg border p-3" aria-label={t("Allegati del modello")}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-medium">{t("Allegati PDF")}</h4>{canEdit && <Button size="sm" variant="outline" disabled={busy || disabled || files.isLoading || files.isError} onClick={() => input.current?.click()}>{t("Aggiungi PDF")}</Button>}</div>
-    <p className="text-xs text-muted-foreground">{t("Schede tecniche e condizioni, separati dalla variante. Fino a 10 PDF da 10 MB. Un file caricato non vale come firma o approvazione.")}</p>
+    <p className="text-xs text-muted-foreground">{t("Schede tecniche e condizioni, separati dal lavoro extra. Fino a 10 PDF da 10 MB. Un file caricato non vale come firma o approvazione.")}</p>
     <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label={t("Carica allegato PDF")} disabled={!canEdit || busy || disabled} onChange={e => {
       const file = e.currentTarget.files?.[0]; e.currentTarget.value = "";
       if (file && canEdit) void run(async () => { await uploadVariationFile(company, template, file); await client.invalidateQueries({ queryKey }); if (alive.current) setMessage(t("Allegato aggiunto al modello.")); });
@@ -58,7 +58,7 @@ export function VariationTemplateAttachments({ company, template, content, canEd
     {files.isError && <p role="alert" className="text-sm text-destructive">{t("Allegati non disponibili.")} <Button size="sm" variant="outline" onClick={() => void files.refetch()}>{t("Riprova")}</Button></p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {message && <p role="status" className="text-sm text-green-700">{message}</p>}
-    {!files.isLoading && !files.isError && !files.data?.length && <p className="text-sm text-muted-foreground">{t("Nessun allegato. Il PDF della variante si può scaricare anche da solo.")}</p>}
+    {!files.isLoading && !files.isError && !files.data?.length && <p className="text-sm text-muted-foreground">{t("Nessun allegato. Il PDF del lavoro extra si può scaricare anche da solo.")}</p>}
     <ul className="space-y-2">{(files.data ?? []).map(file => <li key={file.id} className="rounded border p-2"><p className="break-words text-sm font-medium">{file.file_name}</p><p className="text-xs text-muted-foreground">{(file.file_size / 1024).toFixed(0)} KB · {t("PDF privato")}</p><div className="mt-1 flex flex-wrap gap-1">
       <Button size="sm" variant="ghost" disabled={busy || disabled} onClick={() => setSelected(file)}>{t("Mostra PDF")}</Button>
       <Button size="sm" variant="ghost" disabled={busy || disabled} onClick={() => void run(async () => { const blob = await downloadVariationFile(file, company, template); await prepareDownload(blob, variationPackageName(file.file_name, 1), snapshot); })}>{t("Scarica")}</Button>
@@ -87,7 +87,7 @@ export function VariationTemplateAttachments({ company, template, content, canEd
       const blob = await zip.generateAsync({ type: "blob" });
       await prepareDownload(blob, "esempio-variante-e-allegati.zip", snapshotFor(currentFiles));
     })}>{busy ? t("Operazione in corso…") : t("Scarica esempio e allegati (ZIP)")}</Button>}
-    {ready?.snapshot === snapshot && !busy && !files.isError && <div className="rounded border bg-muted/30 p-3"><p role="status" className="text-sm">{ready.name.endsWith(".zip") ? t("Pacchetto pronto: PDF e allegati separati, non una variante firmata.") : t("Allegato pronto per il download.")}</p><a className="inline-flex min-h-11 items-center text-sm font-medium underline" href={ready.url} download={ready.name}>{ready.name.endsWith(".zip") ? t("Scarica ZIP pronto") : t("Scarica allegato pronto")}</a></div>}
+    {ready?.snapshot === snapshot && !busy && !files.isError && <div className="rounded border bg-muted/30 p-3"><p role="status" className="text-sm">{ready.name.endsWith(".zip") ? t("Pacchetto pronto: PDF e allegati separati, non un lavoro extra firmato.") : t("Allegato pronto per il download.")}</p><a className="inline-flex min-h-11 items-center text-sm font-medium underline" href={ready.url} download={ready.name}>{ready.name.endsWith(".zip") ? t("Scarica ZIP pronto") : t("Scarica allegato pronto")}</a></div>}
     {selected && <div className="space-y-2"><div className="flex flex-wrap justify-between gap-2"><p className="break-words text-sm">{t("Anteprima: {nome}", { nome: selected.file_name })}</p><Button size="sm" variant="ghost" onClick={() => setSelected(null)}>{t("Chiudi allegato")}</Button></div><div className="h-[65dvh] min-h-[400px]"><AttachmentPreview key={selected.id} row={selected} company={company} template={template} /></div></div>}
   </section>;
 }

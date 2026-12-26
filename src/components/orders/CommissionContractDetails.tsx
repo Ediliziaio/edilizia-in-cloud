@@ -50,7 +50,7 @@ export function CommissionContractDetails({ orderId }: { orderId: string }) {
       </div>
       {query.data?.original.id !== order.id && <p className="text-xs text-muted-foreground">{t("L'intervento {codice} fa riferimento a questo contratto per i pagamenti.", { codice: query.data?.original.order_code })}</p>}
       <div className="grid gap-3 rounded-xl border bg-muted/20 p-4 text-sm sm:grid-cols-3">
-        <div><p className="text-xs text-muted-foreground">{t("Valore contratto, IVA esclusa")}</p><p className="mt-1 font-semibold">{formatCurrency(figures.agreed)}</p><p className="mt-1 text-xs text-muted-foreground">{t("Incluse le varianti approvate · IVA {iva}%", { iva: figures.vat })}</p></div>
+        <div><p className="text-xs text-muted-foreground">{t("Valore contratto, IVA esclusa")}</p><p className="mt-1 font-semibold">{formatCurrency(figures.agreed)}</p><p className="mt-1 text-xs text-muted-foreground">{t("Inclusi i lavori extra approvati · IVA {iva}%", { iva: figures.vat })}</p></div>
         <div><p className="text-xs text-muted-foreground">{t("Modalità pagamento cliente")}</p><p className="mt-1 font-medium">{order.payment_type === "financing" ? t("Finanziamento") : order.payment_type === "standard" ? t("Acconti e saldo") : t("Da verificare")}</p><p className="mt-1 text-xs text-muted-foreground">{t("Commessa inserita il {data}", { data: date(order.created_at) })}</p></div>
         <div><p className="text-xs text-muted-foreground">{t("Descrizione contratto")}</p><p className="mt-1">{order.description || t("Non indicata")}</p></div>
       </div>

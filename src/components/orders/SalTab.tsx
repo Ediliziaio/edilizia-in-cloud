@@ -775,7 +775,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             : <Button size="sm" disabled={blocked || bozzaVecchia} title={bozzaVecchia ? tr("Elimina prima la bozza del SAL n. {n}", { n: bozzaAperta?.numero_sal ?? "" }) : undefined} onClick={() => openComposer()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />{salList.length === 0 ? tr("Crea verbale") : tr("Nuovo verbale")}</Button>)}
         </>}
         numeri={ultimo && vedeImporti ? <NumeriCosti etichetta={tr("Riepilogo dei SAL")} voci={[
-          { titolo: tr("Contratto con le varianti"), valore: contratto, nota: tr("IVA esclusa") },
+          { titolo: tr("Contratto con i lavori extra"), valore: contratto, nota: tr("IVA esclusa") },
           { titolo: tr("Eseguito a tutto l'ultimo SAL"), valore: eseguito, nota: contratto > 0 ? tr("{pct}% · verbale {n}", { pct: campoSal((eseguito / contratto) * 100, 1), n: ultimo.numero_sal }) : tr("verbale {n}", { n: ultimo.numero_sal }) },
           ...(certificatiEmessi.length > 0 ? [{ titolo: tr("Netto dei certificati"), valore: nettoCertificati, nota: ritenutaAOggi > 0 ? tr("ritenuta a oggi {importo}", { importo: formatCurrency(ritenutaAOggi) }) : undefined }] : []),
           { titolo: tr("Resta da eseguire"), valore: Math.max(0, Math.round((contratto - eseguito) * 100) / 100) },
@@ -1032,7 +1032,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                   </div>}
                   {oltre.length > 0 && <div className="sal-scheda-riga sal-scheda-avviso">
                     <span>{oltre.slice(0, 3).map(({ nome, o }) => <span key={nome} className="block">{`${nome}: ${fraseOltre(o)}`}</span>)}</span>
-                    {onApriVarianti && <span className="sal-scheda-riga-azioni"><Button type="button" variant="outline" size="sm" onClick={onApriVarianti}>{tr("Vai alle varianti")}</Button></span>}
+                    {onApriVarianti && <span className="sal-scheda-riga-azioni"><Button type="button" variant="outline" size="sm" onClick={onApriVarianti}>{tr("Vai ai lavori extra")}</Button></span>}
                   </div>}
                 </SalScheda>
               );
@@ -1100,11 +1100,11 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             <div data-rettifica={daPagare !== null && daPagare < 0}><span>{daPagare !== null && daPagare < 0 ? tr("Rettifica") : tr("Da pagare per questo SAL")}</span><strong>{daPagare === null ? tr("Da verificare") : formatCurrency(daPagare)}</strong><small>{tr("IVA esclusa")}</small></div>
           </div>
             {!review && <>
-            {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border p-3 text-sm text-orange-800 dark:text-orange-300">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e le eventuali varianti prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
+            {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border p-3 text-sm text-orange-800 dark:text-orange-300">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e gli eventuali lavori extra prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
 
             {orderTotalAmount > 0 && contrattualeVoci < orderTotalAmount - .01 && <p className="sal-contract-gap" role="note">{tr("{importo} del contratto netto ancora da ripartire nelle lavorazioni. Verifica gli importi prima dell’emissione.", { importo: formatCurrency(orderTotalAmount - contrattualeVoci) })}</p>}
             {/* Le voci valgono più del contratto ma i lavori riconosciuti ancora no: prima lo si scopriva solo al salvataggio. */}
-            {orderTotalAmount > 0 && contrattualeVoci > orderTotalAmount + .01 && Math.round(totalDialogImporto * 100) <= Math.round(orderTotalAmount * 100) && <p className="sal-contract-gap" data-avviso role="note">{tr("Le voci valgono {differenza} in più del contratto con le varianti approvate ({contratto}): correggi gli importi, altrimenti il verbale non si salva.", { differenza: formatCurrency(contrattualeVoci - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
+            {orderTotalAmount > 0 && contrattualeVoci > orderTotalAmount + .01 && Math.round(totalDialogImporto * 100) <= Math.round(orderTotalAmount * 100) && <p className="sal-contract-gap" data-avviso role="note">{tr("Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.", { differenza: formatCurrency(contrattualeVoci - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
             {/* Un numero negativo da solo spaventa e non spiega: si dice perché e che cosa fare. */}
             {nuoviLavori < 0 && <p className="sal-contract-gap" data-avviso role="note">{precedentiVoci.numero !== null && !voci.some((v) => percentualePrecedenteVoce(v, precedentiVoci) !== null)
               ? tr("Il SAL n. {numero} non era diviso in queste lavorazioni, quindi il confronto è solo sul totale: a oggi riconosci {importo} in meno. Controlla le percentuali, o prosegui se è una rettifica.", { numero: precedentiVoci.numero, importo: formatCurrency(-nuoviLavori) })
@@ -1334,7 +1334,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                 return <tr key={i}><td>{v.descrizione}{!!v.sottofasi?.length && <small className="block text-muted-foreground">{tr(v.sottofasi.length === 1 ? "{n} voce nel verbale" : "{n} voci nel verbale", { n: v.sottofasi.length })}</small>}</td><td data-etichetta={tr("SAL precedente")}>{prima === null ? "—" : `${virgola(prima)}%`}</td><td data-etichetta={tr("A oggi")}>{virgola(v.percentuale_avanzamento)}%</td><td data-etichetta={tr("Eseguito netto")}>{formatCurrency(computedImporto(v))}</td></tr>;
               })}</tbody>
             </table></div>
-            <p className="text-xs text-muted-foreground">{tr("Salva una bozza per il controllo interno, oppure emetti il verbale per fissare il contratto e le varianti approvate a oggi.")}</p>
+            <p className="text-xs text-muted-foreground">{tr("Salva una bozza per il controllo interno, oppure emetti il verbale per fissare il contratto e i lavori extra approvati a oggi.")}</p>
           </section>}
           </div>
           </div>
@@ -1359,7 +1359,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                 className="h-auto whitespace-normal max-sm:min-h-11 max-sm:flex-1"
                 onClick={async () => {
                   if (saving.current) return;
-                  const ok = await confirm({ title: tr("Emettere il SAL n. {n}?", { n: numeroNuovo }), description: tr("Il verbale conserva il contratto e le varianti approvate al momento dell’emissione. L’eventuale rata segue il piano pagamenti della commessa."), confirmLabel: tr("Emetti") });
+                  const ok = await confirm({ title: tr("Emettere il SAL n. {n}?", { n: numeroNuovo }), description: tr("Il verbale conserva il contratto e i lavori extra approvati al momento dell’emissione. L’eventuale rata segue il piano pagamenti della commessa."), confirmLabel: tr("Emetti") });
                   if (!ok || saving.current) return;
                   saving.current = true; createSalMutation.mutate({ emetti: true });
                 }}

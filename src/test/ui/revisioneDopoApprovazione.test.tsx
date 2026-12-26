@@ -69,7 +69,7 @@ describe("dopo l'approvazione", () => {
     fireEvent.change(screen.getAllByLabelText("scelta")[1], { target: { value: "approvato" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     expect(await screen.findByText("Computo approvato: e la commessa?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Apri una variante" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apri un lavoro extra" }));
     expect(screen.getByTestId("dove").textContent).toBe("/azienda/ordini/o1?tab=finanza&vista_economia=varianti");
   });
 });

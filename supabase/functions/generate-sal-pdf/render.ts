@@ -247,7 +247,7 @@ export function buildCertificatoHtml(c: CertificatoPdf, aliquota: number | null,
     <table class="doc-tabella sal-conto">
       <tbody>
         ${periodo ? rigaConto("Lavori di questo SAL", periodo.lavori, "forte") : rigaConto("Lavori eseguiti a tutto il presente SAL", lordo, "forte")}
-        ${!periodo && n(c.varianti) ? rigaConto("di cui varianti ed extra", n(c.varianti), "sotto") : ""}
+        ${!periodo && n(c.varianti) ? rigaConto("di cui lavori extra", n(c.varianti), "sotto") : ""}
         ${detrazioni.length ? `<tr class="capoverso"><td colspan="2">${periodo ? "Detrazioni e conguagli del periodo" : "A dedurre, a tutto oggi"}</td></tr>` : ""}
         ${detrazioni.map(([t, v]) => rigaConto(t, v, "sotto")).join("")}
         ${rigaConto("Netto di questo certificato", n(c.netto), iva != null ? "forte filo" : "totale")}
@@ -458,7 +458,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
     campoSal("Committente", cliente ? `${escHtml(cliente)}${recapitoCliente ? `<div class="nota">${escHtml(recapitoCliente)}</div>` : ""}` : null),
     campoSal("Commessa", order ? `${order.order_code ? `${escHtml(order.order_code)} — ` : ""}${escHtml(order.description)}` : null),
     campoSal("Cantiere", indirizzoCantiere ? escHtml(indirizzoCantiere) : null),
-    campoSal("Contratto", datiContratto ? escHtml(datiContratto) : contrattoTot != null ? `Importo dei lavori ${fmtEur(contrattoTot)}${extra.importoVariantiApprovate ? `<div class="nota">incluse varianti approvate ${fmtEur(extra.importoVariantiApprovate)}</div>` : ""}` : null),
+    campoSal("Contratto", datiContratto ? escHtml(datiContratto) : contrattoTot != null ? `Importo dei lavori ${fmtEur(contrattoTot)}${extra.importoVariantiApprovate ? `<div class="nota">inclusi lavori extra approvati ${fmtEur(extra.importoVariantiApprovate)}</div>` : ""}` : null),
   ].filter(Boolean);
   // La veste propria (Vulcano): logo grande, piè in EB Garamond su ogni foglio. Larghezza utile: A4 meno i margini laterali.
   const veste = vesteHtml(sal.company_id, 210 - 2 * MARGINE_LATERALE_MM);

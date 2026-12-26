@@ -61,7 +61,7 @@ export function createFullFacTemplate(base: FacBranding & { company_id: string }
     diario: block("Le fasi da documentare", "La documentazione fotografica è da concordare. Questo modello non contiene fotografie di un cantiere reale.", [
       ["Prima", `Zone interessate da ${FAC_MODULE_TITLES[id].toLowerCase()} e parti conservate.`],
       ["Durante", `Preparazioni e dettagli previsti: ${c.specs[1][0].toLowerCase()}.`],
-      ["Dopo", "Porzioni eseguite, eventuali riserve e riferimenti alle varianti approvate."],
+      ["Dopo", "Porzioni eseguite, eventuali riserve e riferimenti ai lavori extra approvati."],
     ]),
     testata_garanzie: { occhiello: "Condizioni da verificare", titolo: "Materiali, impegni e limiti", intro: "Riferimenti da completare con i documenti dell'offerta effettiva." },
     testata_domande: { occhiello: FAC_MODULE_TITLES[id], titolo: "Prima di decidere", intro: "Otto risposte per chiarire il perimetro dell'intervento." },
@@ -114,7 +114,7 @@ export function createFullFacTemplate(base: FacBranding & { company_id: string }
     pdf_cover_overlay_opacity: 78, pdf_cover_overlay_style: "gradient", pdf_cover_text_align: "left", pdf_cover_text_vertical: "bottom",
     pdf_cover_show_decoration: false, pdf_cover_decoration_style: "none", pdf_cover_show_client_card: true,
     cover_logo_position: "top_left", cover_text_color: "#ffffff", cover_overlay_opacity: 78, cover_title_size: 34, cover_text_align: "left",
-    esigenze: items(c.needs), soluzione: items(c.solution), usp: items([["Perimetro leggibile", "Quantità, esclusioni e varianti esplicitate prima della conferma."]]),
+    esigenze: items(c.needs), soluzione: items(c.solution), usp: items([["Perimetro leggibile", "Quantità, esclusioni e lavori extra esplicitati prima della conferma."]]),
     percorso: items(c.stages), show_percorso: true,
     cronoprogramma: c.stages.map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })), show_cronoprogramma: true,
     garanzie: items([["Prodotti identificati", "Condizioni del produttore da verificare sui materiali effettivamente forniti."], ["Ambito definito", "Obblighi e limiti dell'intervento da riportare nell'offerta confermata, senza durate aggiuntive presunte."]]),

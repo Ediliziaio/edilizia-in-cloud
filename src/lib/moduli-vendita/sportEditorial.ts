@@ -69,7 +69,7 @@ function edition(s: Sport): TetEditorialContent {
       [s.question, s.answer],
       ["Cosa portare al sopralluogo?", "Se disponibili, portate una planimetria, il calendario delle attività e le schede dei materiali già presenti."],
       ["Quando si può riprendere l’attività?", "Prima di riaprire le prenotazioni, concordate con il referente dei lavori la data di riconsegna e gli eventuali tempi di attesa indicati dai produttori."],
-      ["Come si gestiscono le varianti?", "Prima di procedere concordiamo costi e tempi delle modifiche. Una voce distinta chiarisce se la proposta comprende " + s.option + "."],
+      ["Come si gestiscono i lavori extra?", "Prima di procedere concordiamo costi e tempi delle modifiche. Una voce distinta chiarisce se la proposta comprende " + s.option + "."],
       ["Cosa si verifica alla consegna?", "Tra i riscontri da concordare figurano " + s.check + ". Eventuali collaudi richiedono un incarico specifico."],
       ["Come programmare la manutenzione?", "La frequenza dipende dalle ore di utilizzo e dalle indicazioni sui materiali. Nel piano di cura consideriamo " + s.care + "."],
     ],

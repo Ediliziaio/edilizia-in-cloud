@@ -46,7 +46,7 @@ export function rstCopyChoices(id: FullRstModuleId, defaults: RstTemplatePdf): I
     choice("soluzione-breve", "Soluzione", "Essenziale", "soluzione", id === "computo" ? [
       { titolo: "Capitoli chiari", descrizione: "Voci raggruppate per lavorazione e ambito." },
       { titolo: "Importi leggibili", descrizione: "Dettaglio delle opere e riepilogo economico coerenti." },
-      { titolo: "Conferme scritte", descrizione: "Perimetro e varianti riconoscibili nelle revisioni." },
+      { titolo: "Conferme scritte", descrizione: "Perimetro e lavori extra riconoscibili nelle revisioni." },
     ] : id === "spazi" ? [
       { titolo: "Layout condiviso", descrizione: "Pareti, aperture e parti conservate riconoscibili." },
       { titolo: "Opere collegate", descrizione: "Impianti e ripristini riferiti alle sole zone interessate." },

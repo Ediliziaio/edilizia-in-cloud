@@ -47,7 +47,7 @@ const typeConfig = {
   stato:      { Icon: RefreshCw, color: 'bg-blue-500',   label: 'Stati' },
   lavori:     { Icon: Hammer,    color: 'bg-orange-500', label: 'Lavori' },
   sal:        { Icon: Euro,      color: 'bg-green-600',  label: 'SAL' },
-  variante:   { Icon: GitBranch, color: 'bg-purple-600', label: 'Varianti' },
+  variante:   { Icon: GitBranch, color: 'bg-purple-600', label: 'Lavori extra' },
   // sono i rapportini d'intervento firmati (assistenza): «Rapportino» qui si
   // confondeva con i Rapportini Campo, che stanno nella scheda sopra.
   rapportino: { Icon: Wrench,    color: 'bg-slate-600',  label: 'Interventi' },
@@ -129,7 +129,7 @@ function RigaEvento({ ev }: { ev: TimelineEvent }) {
         {/* Importo della variante approvata */}
         {ev.amount != null && ev.type === 'variante' && (
           <p className="mt-1.5 text-xs font-medium text-green-700">
-            {t("Importo variante: {importo}", { importo: `${ev.amount > 0 ? '+' : ''}${formatCurrency(ev.amount)}` })}
+            {t("Importo lavoro extra: {importo}", { importo: `${ev.amount > 0 ? '+' : ''}${formatCurrency(ev.amount)}` })}
           </p>
         )}
 
@@ -318,7 +318,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
         id: `odv-${v.id}`,
         type: 'variante' as EventType,
         date: (v.firmato_il ?? v.richiesto_il) as string,
-        title: v.titolo ?? tr("Variante commessa"),
+        title: v.titolo ?? tr("Lavoro extra commessa"),
         badge: tr(variationStatusLabel(v.status)),
         badgeColor: v.status === 'approvato' ? '#16A34A' : '#DC2626',
         amount: v.status === 'approvato' ? (v.impatto_economico ?? undefined) : undefined,
@@ -404,7 +404,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
           {riepilogo.varianti > 0 && (
             <div>
               <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                {tr(riepilogo.varianti === 1 ? "Variante approvata ({n})" : "Varianti approvate ({n})", { n: riepilogo.varianti })}
+                {tr(riepilogo.varianti === 1 ? "Lavoro extra approvato ({n})" : "Lavori extra approvati ({n})", { n: riepilogo.varianti })}
               </dt>
               <dd className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">
                 {riepilogo.impattoVarianti == null ? "—" : `${riepilogo.impattoVarianti > 0 ? '+' : ''}${formatCurrency(riepilogo.impattoVarianti)}`}

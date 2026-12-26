@@ -69,7 +69,7 @@ export function buildStandardTextTemplate(module: StandardTemplateModule, style:
   const percorso = [
     { titolo: "1. Conosciamoci", descrizione: "Raccogliamo obiettivi, priorità e vincoli del progetto." },
     { titolo: "2. Rilievo e proposta", descrizione: "Verifichiamo gli spazi e costruiamo una proposta leggibile." },
-    { titolo: "3. Conferma", descrizione: "Rivediamo insieme voci, tempi, condizioni e varianti." },
+    { titolo: "3. Conferma", descrizione: "Rivediamo insieme voci, tempi, condizioni e lavori extra." },
     { titolo: "4. Realizzazione", descrizione: "Coordiniamo le attività e aggiorniamo il cliente sui passaggi importanti." },
     { titolo: "5. Verifica finale", descrizione: "Controlliamo il risultato e consegniamo quanto previsto." },
   ];
@@ -84,7 +84,7 @@ export function buildStandardTextTemplate(module: StandardTemplateModule, style:
     { domanda: "Posso confrontare più soluzioni?", risposta: "Sì. Possiamo presentare alternative con differenze di prestazioni, finiture, tempi e investimento." },
     { domanda: "Cosa succede dopo l'accettazione?", risposta: "Confermiamo dati, materiali, calendario e condizioni prima di avviare la lavorazione." },
     { domanda: "Cosa è escluso dal prezzo?", risposta: "Le esclusioni sono indicate nel dettaglio economico e nelle condizioni del preventivo: chiedici ogni dubbio prima della firma." },
-    { domanda: "Come gestite eventuali varianti?", risposta: "Le valutiamo prima dell'esecuzione e le formalizziamo con relativo aggiornamento dell'offerta." },
+    { domanda: "Come gestite eventuali lavori extra?", risposta: "Le valutiamo prima dell'esecuzione e le formalizziamo con relativo aggiornamento dell'offerta." },
   ];
 
   return {
@@ -98,7 +98,7 @@ export function buildStandardTextTemplate(module: StandardTemplateModule, style:
     percorso: short ? percorso.slice(0, 4) : percorso,
     cronoprogramma: short ? cronoprogramma.slice(0, 3) : cronoprogramma,
     faq: short ? faq.slice(0, 4) : faq,
-    payment_terms_text: "Il pagamento segue le milestone indicate nel preventivo. Eventuali lavorazioni aggiuntive o varianti vengono concordate e approvate prima dell'esecuzione.",
+    payment_terms_text: "Il pagamento segue le milestone indicate nel preventivo. Eventuali lavorazioni aggiuntive o lavori extra vengono concordati e approvati prima dell'esecuzione.",
     validity_text: "Offerta valida 30 giorni, salvo diversa indicazione riportata nel preventivo. Materiali, disponibilità e tempi vengono confermati al momento dell'ordine.",
     footer_text: "Grazie per averci coinvolto nel progetto. Per chiarimenti o per fissare il prossimo passo, contatta il tuo referente.",
   };

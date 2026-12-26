@@ -116,11 +116,11 @@ export function createTettiModuleTemplate(base: TetTemplatePdf, id: TettiTemplat
     cover_text_align: "left", cover_title_size: 34, cover_subtitle_size: 13, cover_eyebrow_size: 10,
     cover_show_decoration: false, cover_show_client_card: true,
     esigenze: items(module.needs), soluzione: items(module.works),
-    usp: items(["Lavorazioni descritte voce per voce", "Inclusioni ed esclusioni esplicite", "Varianti da concordare prima dell'esecuzione"]),
+    usp: items(["Lavorazioni descritte voce per voce", "Inclusioni ed esclusioni esplicite", "Lavori extra da concordare prima dell'esecuzione"]),
     percorso: items(["Sopralluogo e rilievo", "Definizione dell'offerta", "Pianificazione e lavorazioni", "Verifica e consegna"]),
     cronoprogramma: module.works.map((fase): TetCronoFase => ({ fase, durata: "Da concordare", descrizione: null })),
     faq: [{ domanda: module.question, risposta: module.answer }, {
-      domanda: "Come vengono gestiti gli imprevisti?", risposta: "Se emergono lavorazioni non incluse, si definiscono per iscritto ambito, prezzo e tempi prima di procedere con la variante.",
+      domanda: "Come vengono gestiti gli imprevisti?", risposta: "Se emergono lavorazioni non incluse, si definiscono per iscritto ambito, prezzo e tempi prima di procedere con il lavoro extra.",
     }],
     testimonianze: [], gallery_lavori: [], garanzie: [], finanziamento_promo: null,
     default_detrazione_pct: 0, show_margine: false, show_garanzie: true, show_percorso: true, show_cronoprogramma: true,

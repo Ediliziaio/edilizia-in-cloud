@@ -31,7 +31,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /** Gli importi del modulo, nell'ordine in cui si legge il conto: i lavori, poi quello che si toglie. */
 const IMPORTI = [
   ["lavori_contrattuali", "Lavori contrattuali eseguiti", ""],
-  ["varianti", "Varianti ed extra eseguiti", "+"],
+  ["varianti", "Lavori extra eseguiti", "+"],
   ["ritenuta", "Ritenuta (totale a oggi)", "−"],
   ["recupero_anticipazione", "Recupero anticipazione", "−"],
   ["altre_detrazioni", "Altre detrazioni", "−"],

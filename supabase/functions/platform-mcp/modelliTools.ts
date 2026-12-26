@@ -90,7 +90,7 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
     name: "simula_margine_preventivo",
     scope: "quotes:read",
     description:
-      "Simula il prezzo minimo per un margine percentuale sul ricavo netto IVA, distinto dal ricarico sul costo. Usa costi complessivi confermati e, se disponibile, il prezzo finale già scontato senza IVA. Per il computo indica bozza_id e revisione al posto della vendita. Per una variante di manodopera indica ore_extra e costo_orario_eur. Massimo due decimali. Non modifica il preventivo e non stima costi mancanti.",
+      "Simula il prezzo minimo per un margine percentuale sul ricavo netto IVA, distinto dal ricarico sul costo. Usa costi complessivi confermati e, se disponibile, il prezzo finale già scontato senza IVA. Per il computo indica bozza_id e revisione al posto della vendita. Per un lavoro extra di manodopera indica ore_extra e costo_orario_eur. Massimo due decimali. Non modifica il preventivo e non stima costi mancanti.",
     inputSchema: {
       type: "object",
       properties: {

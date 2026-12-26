@@ -35,12 +35,12 @@ export function completeRifacimentoTemplate(seed: TetTemplatePdf, base: TetTempl
     soluzione: list([
       ["Un perimetro verificato", "La proposta identifica falde, superfici, punti singolari e rimozioni comprese. La struttura non si considera sostituita se non descritta."],
       ["Strati e dettagli riconoscibili", "Supporto, isolante quando previsto, membrane, manto e raccordi sono descritti secondo la soluzione progettata."],
-      ["Un computo collegato al programma", "Quantità e lavorazioni si leggono insieme alle fasi del cantiere, alle esclusioni e alla gestione delle varianti."],
+      ["Un computo collegato al programma", "Quantità e lavorazioni si leggono insieme alle fasi del cantiere, alle esclusioni e alla gestione dei lavori extra."],
     ]),
     usp: list([
       ["Offerta leggibile", "Ogni voce identifica ciò che viene rimosso, conservato o realizzato, con quantità e criteri di misura."],
       ["Dettagli prima della chiusura", "Le verifiche e le fotografie concordate documentano i punti che saranno coperti dagli strati successivi."],
-      ["Decisioni tracciate", "Le condizioni non visibili e le varianti vengono condivise con ambito, prezzo e tempi prima dell'esecuzione."],
+      ["Decisioni tracciate", "Le condizioni non visibili e i lavori extra vengono condivisi con ambito, prezzo e tempi prima dell'esecuzione."],
     ]),
     percorso: list([
       ["01 · Rilievo e progetto", "Si definiscono stato del tetto, falde interessate, soluzione tecnica e approfondimenti necessari."],
@@ -50,7 +50,7 @@ export function completeRifacimentoTemplate(seed: TetTemplatePdf, base: TetTempl
     ]),
     garanzie: list([
       ["Materiali identificati", "I prodotti impiegati sono riconoscibili nelle schede e nella documentazione disponibile della fornitura."],
-      ["Ambito documentato", "Il riepilogo distingue opere nuove, elementi conservati e varianti concordate durante i lavori."],
+      ["Ambito documentato", "Il riepilogo distingue opere nuove, elementi conservati e lavori extra concordati durante i lavori."],
       ["Condizioni esplicite", "Coperture, durate e modalità di assistenza sono quelle dei documenti applicabili; non si presumono garanzie aggiuntive."],
       ["Manutenzione conoscibile", "Le indicazioni di cura e controllo seguono i materiali e le caratteristiche della copertura realizzata."],
     ]),
@@ -109,7 +109,7 @@ export function completeRifacimentoTemplate(seed: TetTemplatePdf, base: TetTempl
         ["Riserve", "Annotare completamenti, variazioni e parti non verificate nel riepilogo finale."],
       ]),
       documenti: block("Le scelte del tuo tetto, *da conservare*.", "La documentazione deve permettere di riconoscere ciò che è stato realizzato e come richiedere assistenza.", [
-        ["Opere eseguite", "Perimetro, quantità e varianti concordate, con riferimenti al computo confermato."],
+        ["Opere eseguite", "Perimetro, quantità e lavori extra concordati, con riferimenti al computo confermato."],
         ["Materiali", "Prodotti e schede disponibili e applicabili ai componenti effettivamente utilizzati."],
         ["Verifiche", "Controlli e prove concordate, con esiti, riserve ed eventuali approfondimenti residui."],
         ["Cura e assistenza", "Indicazioni di manutenzione, condizioni applicabili e contatti per le segnalazioni."],

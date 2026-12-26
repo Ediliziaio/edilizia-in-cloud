@@ -52,9 +52,9 @@ interface OdVSectionProps {
 const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
   bozza: { label: "Bozza", tono: "grigio" },
   in_attesa: { label: "In attesa", tono: "ambra" },
-  approvato: { label: "Approvata", tono: "verde" },
-  rifiutato: { label: "Rifiutata", tono: "rosso" },
-  annullato: { label: "Annullata", tono: "grigio" },
+  approvato: { label: "Approvato", tono: "verde" },
+  rifiutato: { label: "Rifiutato", tono: "rosso" },
+  annullato: { label: "Annullato", tono: "grigio" },
 };
 
 /** Niente da dire: un trattino. */
@@ -122,7 +122,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
   });
   const stati = [
     ["tutti", "Tutte"], ["bozza", "Bozze"], ["in_attesa", "In attesa di firma"],
-    ["approvato", "Approvate"], ["completati", "Fasi completate"], ["archivio", "Rifiutate e annullate"],
+    ["approvato", "Approvati"], ["completati", "Fasi completate"], ["archivio", "Rifiutati e annullati"],
   ];
   const corrisponde = (o: WorkflowVariation, stato: string) => stato === "tutti" || o.status === stato ||
     (stato === "completati" && o.status === "approvato" && fasiDaVarianti.data?.get(o.id)?.status === "completata") ||
@@ -135,7 +135,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     mutationFn: async (id: string) => {
       const { data, error } = await (supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("variante_crea_lavori_da_ufficio", { p_variante: id });
       if (error) throw new Error(/does not exist|schema cache/i.test(error.message) ? t("La creazione della fase non è ancora attiva su questo database.") : error.message);
-      if (!data) throw new Error(t("Questa variante non crea lavori (è una riduzione o un importo negativo)."));
+      if (!data) throw new Error(t("Questo lavoro extra non crea lavori (è una riduzione o un importo negativo)."));
     },
     onSuccess: () => {
       toast.success(t("Fase creata nelle Lavorazioni"));
@@ -173,7 +173,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     catch (e) { toast.error(e instanceof Error ? t(e.message) : t("Bozza non eliminata. Riprova."), { id: avviso }); }
   };
   const colonne: ColonnaTabella<WorkflowVariation>[] = [
-    { titolo: t("Variante"), principale: true, cella: odv => (
+    { titolo: t("Lavoro extra"), principale: true, cella: odv => (
       <div className="min-w-0">
         <p className="font-medium sm:truncate" title={odv.titolo}><span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground">#{odv.numero_odv}</span>{odv.titolo}</p>
       </div>
@@ -246,27 +246,27 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
 
   return (
     <div className="commessa-cost-workspace commessa-varianti">
-      <RiquadroCommessa vista={vista} icona={<GitBranch aria-hidden />} titolo={t("Registro varianti")} conteggio={odvList.length}
+      <RiquadroCommessa vista={vista} icona={<GitBranch aria-hidden />} titolo={t("Registro lavori extra")} conteggio={odvList.length}
         azioni={permissions.canEditOrders ? <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" disabled={!pronto}><FileInput className="h-4 w-4" />{t("Importa")}<ChevronDown className="h-3.5 w-3.5" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setLeggiDocumento(true)}><Sparkles className="mr-2 h-4 w-4" />{t("Variante da PDF, foto o email")}</DropdownMenuItem>
-              {importa?.daPreventivo && <DropdownMenuItem onSelect={importa.daPreventivo}><FileInput className="mr-2 h-4 w-4" />{t("Variante da un preventivo accettato")}</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => setLeggiDocumento(true)}><Sparkles className="mr-2 h-4 w-4" />{t("Lavoro extra da PDF, foto o email")}</DropdownMenuItem>
+              {importa?.daPreventivo && <DropdownMenuItem onSelect={importa.daPreventivo}><FileInput className="mr-2 h-4 w-4" />{t("Lavoro extra da un preventivo accettato")}</DropdownMenuItem>}
               {importa?.daContratto && <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={importa.daContratto}><ScanText className="mr-2 h-4 w-4" />{t("Importo, voci e rate dal contratto")}</DropdownMenuItem>
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" disabled={!pronto} onClick={nuova}><Plus className="h-4 w-4" />{t("Nuova variante")}</Button>
+          <Button size="sm" disabled={!pronto} onClick={nuova}><Plus className="h-4 w-4" />{t("Nuovo lavoro extra")}</Button>
         </> : undefined}
         numeri={pronto ? (
-          <NumeriCosti etichetta={t("Riepilogo varianti")} voci={[
+          <NumeriCosti etichetta={t("Riepilogo lavori extra")} voci={[
             { titolo: t("Contratto iniziale"), valore: contrattoIniziale == null ? "—" : contrattoIniziale },
-            { titolo: t("Varianti approvate ({n})", { n: approvate.length }), valore: totaleApprovato === null ? "—" : `${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`,
+            { titolo: t("Lavori extra approvati ({n})", { n: approvate.length }), valore: totaleApprovato === null ? "—" : `${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`,
               tono: totaleApprovato === null ? undefined : totaleApprovato < 0 ? "rosso" : totaleApprovato > 0 ? "verde" : undefined,
               nota: giorniApprovati > 0 ? t("+{n} giorni dichiarati", { n: giorniApprovati }) : undefined },
             { titolo: t("In attesa di firma ({n})", { n: inAttesa.length }), valore: totaleInAttesa ?? "—", tono: inAttesa.length > 0 && totaleInAttesa !== null ? "ambra" : undefined,
@@ -274,22 +274,22 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
             { titolo: t("Contratto aggiornato"), valore: contrattoAggiornato == null ? "—" : contrattoAggiornato, nota: t("iniziale + approvate, IVA esclusa") },
           ]} />
         ) : undefined}>
-        {isError ? <div role="alert" className="text-sm text-destructive">{t("Varianti non disponibili.")} <Button variant="outline" size="sm" onClick={() => refetch()}>{t("Riprova")}</Button></div> : isLoading ? (
+        {isError ? <div role="alert" className="text-sm text-destructive">{t("Lavori extra non disponibili.")} <Button variant="outline" size="sm" onClick={() => refetch()}>{t("Riprova")}</Button></div> : isLoading ? (
           <div className="space-y-2">
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
         ) : odvList.length === 0 ? (
           <EmptyRow icon={GitBranch}>
-            {t("Nessuna variante registrata.")}<span className="max-sm:hidden"> {t("Un lavoro in più, uno in meno o un cambio di materiale: scrivi cosa cambia e quanto costa, il cliente firma e l'importo entra nel contratto.")}</span>
+            {t("Nessun lavoro extra registrato.")}<span className="max-sm:hidden"> {t("Un lavoro in più, uno in meno o un cambio di materiale: scrivi cosa cambia e quanto costa, il cliente firma e l'importo entra nel contratto.")}</span>
           </EmptyRow>
         ) : (
           <div className="min-w-0">
             {fasiDaVarianti.isError && <p role="alert" className="mb-2 text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
-            <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id}
+            <TabellaCommessa etichetta={t("Lavori extra della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id}
               barra={<>
-                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca varianti")} suggerimento={t("Numero, titolo, fase o richiedente")} />
-                <FiltriPillola etichetta={t("Filtra le varianti per stato")} attivo={filtro} onScegli={(k) => setFiltro(k ?? "tutti")}
+                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca lavori extra")} suggerimento={t("Numero, titolo, fase o richiedente")} />
+                <FiltriPillola etichetta={t("Filtra i lavori extra per stato")} attivo={filtro} onScegli={(k) => setFiltro(k ?? "tutti")}
                   voci={stati.map(([id, nome]) => ({ chiave: id, etichetta: t(nome), sempre: id === "tutti", avviso: id === "in_attesa",
                     valore: (odvList as WorkflowVariation[]).filter(o => corrisponde(o, id)).length }))} />
               </>}
@@ -302,7 +302,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
         onBozza={(bozza) => { const id = crypto.randomUUID(); setBozzaAi({ id, bozza }); setEditing({ id, existing: false }); }} />}
       <Dialog open={!!campiDi} onOpenChange={aperto => { if (!aperto) setCampiDi(null); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{t("Campi personalizzati")}</DialogTitle><DialogDescription>{t("I campi che l'azienda ha aggiunto alle varianti.")}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{t("Campi personalizzati")}</DialogTitle><DialogDescription>{t("I campi che l'azienda ha aggiunto ai lavori extra.")}</DialogDescription></DialogHeader>
           {campiDi && <EntityCustomFieldsSection entityType="ordini_variazione" entityId={campiDi} />}
         </DialogContent>
       </Dialog>

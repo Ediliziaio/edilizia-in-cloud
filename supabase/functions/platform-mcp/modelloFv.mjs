@@ -701,7 +701,7 @@ function edition(s) {
       [s.question, s.answer],
       ["Cosa portare al sopralluogo?", "Se disponibili, portate una planimetria, il calendario delle attivit\xE0 e le schede dei materiali gi\xE0 presenti."],
       ["Quando si pu\xF2 riprendere l\u2019attivit\xE0?", "Prima di riaprire le prenotazioni, concordate con il referente dei lavori la data di riconsegna e gli eventuali tempi di attesa indicati dai produttori."],
-      ["Come si gestiscono le varianti?", "Prima di procedere concordiamo costi e tempi delle modifiche. Una voce distinta chiarisce se la proposta comprende " + s.option + "."],
+      ["Come si gestiscono i lavori extra?", "Prima di procedere concordiamo costi e tempi delle modifiche. Una voce distinta chiarisce se la proposta comprende " + s.option + "."],
       ["Cosa si verifica alla consegna?", "Tra i riscontri da concordare figurano " + s.check + ". Eventuali collaudi richiedono un incarico specifico."],
       ["Come programmare la manutenzione?", "La frequenza dipende dalle ore di utilizzo e dalle indicazioni sui materiali. Nel piano di cura consideriamo " + s.care + "."]
     ],
@@ -897,7 +897,7 @@ var settoriServizi = [
     "survey": "Capitolato, responsabilit\xE0 e scadenze",
     "start": "Verbale di avvio delle attivit\xE0",
     "end": "Quantit\xE0 riconosciute e SAL",
-    "extra": "Varianti fuori capitolato",
+    "extra": "Lavori extra fuori capitolato",
     "items": [
       {
         "id": "subappalti-subappalto-di-sola-manodopera",
@@ -1005,7 +1005,7 @@ var settoriServizi = [
       },
       {
         "id": "subappalti-variante-in-subappalto",
-        "title": "Variante in subappalto",
+        "title": "Lavoro extra in subappalto",
         "focus": "Voci sostituite e differenza netta",
         "unit": "corpo",
         "quantity": 1,

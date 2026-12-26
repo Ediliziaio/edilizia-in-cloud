@@ -71,7 +71,7 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
       ...gruppi.map(k => [categoria(k), criteri[k] ?? "attuale"]),
       ...Object.entries(verifica.differenze).map(([k,v]) => ["Scarto unità meno piano",k,v]),
       ...stime.map(r => ["Da stimare",r.etichetta]),
-      ["Unità","Stato","Netto","Costo registrato","Costo stimato","Margine stimato","Margine %","Netto simulato","Costo simulato","Margine simulato","Netto obiettivo incluse varianti"],
+      ["Unità","Stato","Netto","Costo registrato","Costo stimato","Margine stimato","Margine %","Netto simulato","Costo simulato","Margine simulato","Netto obiettivo inclusi i lavori extra"],
       ...righe.map(r => {
         const s = perId.get(r.u.orderId)!;
         return [r.u.sigla,r.u.stato,r.prezzo,r.registrato,r.stimato,r.margine,r.prezzo && r.margine != null ? 100*r.margine/r.prezzo : null,s.ricavo,s.costo,s.margine,s.minimo];
@@ -173,8 +173,8 @@ function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano
         <summary>{tr("Costi e criteri di calcolo")} <ChevronDown size={15}/></summary>
         <div className="space-y-2 pb-3 leading-relaxed text-muted-foreground">
           <p>{tr("Costi registrati")} {euro(t.reale)}{t.pagato > 0 && <> (di cui pagati {euro(t.pagato)})</>} + a finire {euro(t.aFinire)} = <b>{euro(t.stima)}</b>. Scostamento dal budget <span className={t.scostamento > 0 ? "font-medium text-destructive" : t.scostamento < 0 ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}>{t.scostamento > 0 ? "+" : ""}{euro(t.scostamento)}</span>{t.scostamento > 0 ? " (costi oltre il budget)" : t.scostamento < 0 ? " (costi sotto il budget)" : ""}.</p>
-          <p>Il prezzo obiettivo include le varianti e assume pesi invariati. Con il riparto per prezzo, a parità di condizioni il margine percentuale è uguale per tutte le unità.</p>
-          <p>Gli importi sono netti. Restano fissi i costi registrati, le varianti e le vendite confermate. I residui specifici seguono la commessa collegata. Le modifiche ai criteri simulano una nuova distribuzione dei soli costi comuni residui.</p>
+          <p>Il prezzo obiettivo include i lavori extra e assume pesi invariati. Con il riparto per prezzo, a parità di condizioni il margine percentuale è uguale per tutte le unità.</p>
+          <p>Gli importi sono netti. Restano fissi i costi registrati, i lavori extra e le vendite confermate. I residui specifici seguono la commessa collegata. Le modifiche ai criteri simulano una nuova distribuzione dei soli costi comuni residui.</p>
         </div>
       </details>
       <details>

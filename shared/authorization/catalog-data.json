@@ -86,7 +86,7 @@
   {
     "id": "can_approve_variations.2",
     "resource": "Registra approvazioni varianti",
-    "label": "Confermare approvazione variante",
+    "label": "Confermare approvazione lavoro extra",
     "area": "Cantieri e operatività",
     "legacyView": "canApproveVariations",
     "legacyEdit": null,

@@ -291,9 +291,9 @@ describe("Contratto, varianti e quantità", () => {
     disegna([]);
     const ultima = await scheda(2);
     // 20 m² × 18 €/m²
-    expect(ultima).toHaveTextContent(/Posa gres: 20 m² oltre il contratto \(360,00\s*€\): non entra nel SAL, serve una variante\./);
+    expect(ultima).toHaveTextContent(/Posa gres: 20 m² oltre il contratto \(360,00\s*€\): non entra nel SAL, serve un lavoro extra\./);
     expect(await scheda(1)).not.toHaveTextContent("oltre il contratto");
-    fireEvent.click(within(ultima).getByRole("button", { name: "Vai alle varianti" }));
+    fireEvent.click(within(ultima).getByRole("button", { name: "Vai ai lavori extra" }));
     expect(apriVarianti).toHaveBeenCalledTimes(1);
   });
 
@@ -302,7 +302,7 @@ describe("Contratto, varianti e quantità", () => {
     stato.sal = [verbale(1, "emesso", posa(1020))];
     disegna([]);
     const s = await scheda(1);
-    expect(s).toHaveTextContent("Posa gres: 20 m² oltre il contratto: non entra nel SAL, serve una variante.");
+    expect(s).toHaveTextContent("Posa gres: 20 m² oltre il contratto: non entra nel SAL, serve un lavoro extra.");
     expect(s).not.toHaveTextContent("€");
   });
 

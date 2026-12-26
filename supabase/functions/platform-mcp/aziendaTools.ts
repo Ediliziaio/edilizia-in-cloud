@@ -1046,7 +1046,7 @@ export const COMPLETI_TOOLS: ToolDef[] = [
       const { data: testata } = await admin.from("quotes").select("status").eq("id", p.id).eq("company_id", az.id).maybeSingle();
       const statoPreventivo = String((testata as { status?: string } | null)?.status ?? "");
       if (["accettata", "convertita", "firmata"].includes(statoPreventivo)) {
-        throw new ToolError(`Il preventivo è «${statoPreventivo}»: è già un contratto e le voci non si cambiano da qui. Per un lavoro in più usa una variante dalla commessa, oppure duplica il preventivo dall'app.`);
+        throw new ToolError(`Il preventivo è «${statoPreventivo}»: è già un contratto e le voci non si cambiano da qui. Per un lavoro in più aggiungi un lavoro extra dalla commessa, oppure duplica il preventivo dall'app.`);
       }
       // Il preventivo non ha un'aliquota di testata: vale quella più usata dalle sue voci.
       const conteggio = new Map<number, number>();

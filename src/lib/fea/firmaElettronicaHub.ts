@@ -135,7 +135,7 @@ export const TIPO_DOC_LABEL: Record<string, string> = {
   sessione: "Documento custom",
   quote: "Preventivo",
   order: "Ordine",
-  odv: "Variante",
+  odv: "Lavoro extra",
   subappalto: "Subappalto",
   sal: "SAL",
   rendiconto: "Rendiconto",

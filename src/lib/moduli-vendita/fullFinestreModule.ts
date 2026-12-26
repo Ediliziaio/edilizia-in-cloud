@@ -13,7 +13,7 @@ export const finestreContent: SrEditorialContent = {
     ["Un nodo di posa da verificare", "Supporto, controtelaio e raccordi con il muro vengono valutati prima di confermare le lavorazioni."],
     ["Prestazioni documentate", "I valori del prodotto scelto si leggono nelle schede. Il risultato nell'edificio dipende anche dal progetto e dall'esecuzione."],
   ],
-  usp: ["Una scheda leggibile per ogni vano", "Fornitura e lavorazioni distinte", "Varianti condivise prima di eseguirle"],
+  usp: ["Una scheda leggibile per ogni vano", "Fornitura e lavorazioni distinte", "Lavori extra condivisi prima di eseguirli"],
   phases: [
     ["Rilievo degli ambienti", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]],
     ["Scelta dei serramenti", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
@@ -46,7 +46,7 @@ export const finestreContent: SrEditorialContent = {
     protezione: { title: "Cambiare gli infissi, *organizzare gli spazi*.", intro: "Accessi, protezioni e rimozioni si concordano prima di intervenire nelle aperture della casa.", items: [
       ["Ambienti", "Concordare aree libere, passaggi e protezione di pavimenti, arredi e superfici vicine ai vani."],
       ["Rimozioni", "Definire come gestire i vecchi infissi e i materiali rimossi, quando il servizio è incluso."],
-      ["Supporti", "Segnalare degrado o difetti emersi, distinguendo le lavorazioni già comprese dalle varianti necessarie."],
+      ["Supporti", "Segnalare degrado o difetti emersi, distinguendo le lavorazioni già comprese dai lavori extra necessari."],
       ["Chiusura delle fasi", "Pianificare le aperture interessate e le eventuali protezioni temporanee secondo il lavoro concordato."],
     ] },
     controlli: { title: "Il riscontro, *vano per vano*.", intro: "La consegna verifica la configurazione installata e le lavorazioni previste, annotando ciò che resta da completare.", items: [

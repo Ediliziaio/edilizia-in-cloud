@@ -565,7 +565,7 @@ function SidebarContent({
         </CollapsibleSection>
 
         {/* ── Importo ──────────────────────────────────────── */}
-        <CollapsibleSection title={t("Contratto senza varianti (€)")} defaultOpen={false}>
+        <CollapsibleSection title={t("Contratto senza lavori extra (€)")} defaultOpen={false}>
           <div className="space-y-2">
             <div>
               <Label className="text-xs text-gray-500 mb-1 block">{t("Minimo")}</Label>

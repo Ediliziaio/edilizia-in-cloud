@@ -137,6 +137,6 @@ export const actionSection = (resource: string) =>
       "Elimina Ordini": "Eliminazione",
       "Importi di vendita": "Importi e dati di vendita",
       "Solo stato degli incassi": "Stato degli incassi",
-      "Registra approvazioni varianti": "Varianti firmate",
+      "Registra approvazioni varianti": "Lavori extra firmati",
     }) as Record<string, string>
   )[resource] ?? resource;

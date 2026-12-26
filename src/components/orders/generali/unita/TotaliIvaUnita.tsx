@@ -33,7 +33,7 @@ export function TotaliIvaUnita({ righe, iva }: Props) {
         <span className="whitespace-nowrap">= Totale con IVA {scenario} <strong>{euro(lordo)}</strong></span>
       </div>
       <p className="mt-1 text-muted-foreground">
-        Include le unità libere a listino. Usa il prezzo di trattativa o rogito quando presente e somma le varianti accettate.
+        Include le unità libere a listino. Usa il prezzo di trattativa o rogito quando presente e somma i lavori extra accettati.
         {iva !== "scheda" && " Aliquota simulata su tutte le unità."}
       </p>
       {lordo == null && <p className="mt-2">Verifica i prezzi e le aliquote mancanti.</p>}

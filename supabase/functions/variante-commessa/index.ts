@@ -87,9 +87,9 @@ Deno.serve(async req => {
     const {data:canEdit,error:permissionError} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_edit_orders",_company_id:order.company_id});
     if (permissionError) return errorResponse("Permessi non verificabili",403,cors);
     if (canEdit!==true) {
-      if (body.action!=="open") return errorResponse("Non hai il permesso di modificare le varianti",403,cors);
+      if (body.action!=="open") return errorResponse("Non hai il permesso di modificare i lavori extra",403,cors);
       const {data:canView,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_view_orders",_company_id:order.company_id});
-      if (error || canView!==true) return errorResponse("Non hai il permesso di consultare la variante",403,cors);
+      if (error || canView!==true) return errorResponse("Non hai il permesso di consultare il lavoro extra",403,cors);
     }
     if (["upload_evidence","approve_offline","approve_interno"].includes(body.action)) {
       const {data:allowed,error} = await caller.rpc("authorization_variation_permissions",{_company:order.company_id});
@@ -124,7 +124,7 @@ Deno.serve(async req => {
     const scope={company:order.company_id,order:order.id,id:body.id};
     const getVariation=async()=>{
       const {data,error}=await admin.from("ordini_variazione").select("*").eq("id",scope.id).eq("order_id",scope.order).eq("company_id",scope.company).maybeSingle();
-      if(error)throw new Error("Variante non disponibile");return data;
+      if(error)throw new Error("Lavoro extra non disponibile");return data;
     };
     // La bozza intera: serve ai conti e al PDF. A chi legge arriva solo attraverso `mostra`.
     const getWorkspace=async()=>{
@@ -138,7 +138,7 @@ Deno.serve(async req => {
     };
     const invoke=async(action:string,payload:unknown,revision=body.revision??0)=>{
       const {data,error}=await admin.rpc("variation_workflow_commit",{p_action:action,p_actor:userId,p_order:scope.order,p_id:scope.id,p_revision:revision,p_payload:payload});
-      if(error||!data?.variation?.id)throw new Error(error?.message??"Esito non confermato: riapri la variante prima di riprovare");
+      if(error||!data?.variation?.id)throw new Error(error?.message??"Esito non confermato: riapri il lavoro extra prima di riprovare");
       if(data.variation.id!==scope.id||data.variation.company_id!==scope.company||data.variation.order_id!==scope.order)throw new Error("Ambito della risposta non verificabile");
       return data;
     };
@@ -181,16 +181,16 @@ Deno.serve(async req => {
       return await response(data.variation,data.workspace,null);
     }
     const variation=await getVariation();
-    if(!variation)return errorResponse("Variante non trovata",404,cors);
+    if(!variation)return errorResponse("Lavoro extra non trovato",404,cors);
     const workspace=canEdit===true?await getWorkspace():null;
     const document=await getDocument(variation.current_document_id);
     if(body.action==="load")return await response(variation,workspace,document);
     if(body.action==="open"){
-      if(!document)return errorResponse("Questa variante precedente non ha un originale conservato. Usa la ristampa della proposta",422,cors);
+      if(!document)return errorResponse("Questo lavoro extra precedente non ha un originale conservato. Usa la ristampa della proposta",422,cors);
       let path=document.pdf_path,name=document.pdf_name,expected=document.document_hash;
       const attachment=body.file_id&&body.file_id!=="proposal"?(document.attachments??[]).find((item:{id:string})=>item.id===body.file_id):undefined;
       // La proposta e le copie firmate hanno il prezzo stampato; gli allegati del modello no.
-      if(!vedeImporti&&!attachment)return errorResponse("Il PDF della variante riporta il prezzo: lo apre chi vede gli importi di vendita",403,cors);
+      if(!vedeImporti&&!attachment)return errorResponse("Il PDF del lavoro extra riporta il prezzo: lo apre chi vede gli importi di vendita",403,cors);
       if(body.file_id&&body.file_id!=="proposal"){
         if(attachment){path=attachment.path;name=attachment.name;expected=attachment.hash;}
         else if(uuid(body.file_id)){
@@ -205,13 +205,13 @@ Deno.serve(async req => {
       return mostra({url:url.signedUrl,name:safeFileName(name),hash:expected,document});
     }
     if(body.action==="delete_draft"){
-      if(variation.status!=="bozza")return errorResponse("Si eliminano solo le bozze: questa variante puoi annullarla",409,cors);
+      if(variation.status!=="bozza")return errorResponse("Si eliminano solo le bozze: questo lavoro extra puoi annullarlo",409,cors);
       if(!await bozzaSenzaPdf(variation))return errorResponse("Di questa bozza c'è già un PDF nei Documenti della commessa: puoi annullarla, non eliminarla",409,cors);
       // Lo stato e il PDF si ricontrollano nella cancellazione: se nel frattempo è stata preparata o mandata, non si tocca.
       const {data:tolte,error}=await admin.from("ordini_variazione").delete().eq("id",scope.id).eq("order_id",scope.order).eq("company_id",scope.company).eq("status","bozza").is("current_document_id",null).select("id");
       if(error)throw new Error("Bozza non eliminata. Riprova");
       if((tolte??[]).length!==1)return errorResponse("La bozza è cambiata nel frattempo. Riaprila",409,cors);
-      const {error:registro}=await admin.from("user_action_log").insert({company_id:scope.company,user_id:userId,azione:"delete",tabella:"ordini_variazione",record_id:scope.id,etichetta:`Variante #${variation.numero_odv} · bozza eliminata`,campi_modificati:["delete_draft"]});
+      const {error:registro}=await admin.from("user_action_log").insert({company_id:scope.company,user_id:userId,azione:"delete",tabella:"ordini_variazione",record_id:scope.id,etichetta:`Lavoro extra #${variation.numero_odv} · bozza eliminata`,campi_modificati:["delete_draft"]});
       if(registro)console.error("variante-commessa: eliminazione non registrata",registro.message);
       return mostra({variation,workspace:null,document:null,evidence:[]});
     }
@@ -263,7 +263,7 @@ Deno.serve(async req => {
         }
         const uploaded=await admin.storage.from(bucket).upload(path,bytes,{contentType:"application/pdf",upsert:false});
         if(uploaded.error)throw new Error("Conservazione del PDF non riuscita");uploads.push(path);
-        const data=await invoke("document",{id:docId,pdf_path:path,pdf_name:variationPdfFilename(order.order_code,`OdV-${variation.numero_odv}-${terms.titolo}`),pdf_size:bytes.byteLength,document_hash:hash,public_terms:terms,attachments},workspace.revision);
+        const data=await invoke("document",{id:docId,pdf_path:path,pdf_name:variationPdfFilename(order.order_code,`${variation.numero_odv}-${terms.titolo}`),pdf_size:bytes.byteLength,document_hash:hash,public_terms:terms,attachments},workspace.revision);
         // Concurrent preparation can win with another immutable file: discard only our unused upload.
         if(data.document?.id!==docId)await admin.storage.from(bucket).remove(uploads);
         return await response(data.variation,data.workspace,data.document);
@@ -285,7 +285,7 @@ Deno.serve(async req => {
       if(receiptError)throw new Error("Esito precedente non verificabile");
       if(existing){if(existing.document_hash!==hash||existing.document_id!==document.id)return errorResponse("Identificativo della copia già utilizzato",409,cors);return mostra({variation,document,evidence:existing});}
       const upload=await admin.storage.from(bucket).upload(path,bytes,{contentType:"application/pdf",upsert:false});
-      if(upload.error)throw new Error("Caricamento non confermato. Riapri la variante prima di riprovare");
+      if(upload.error)throw new Error("Caricamento non confermato. Riapri il lavoro extra prima di riprovare");
       try{return mostra(await invoke("evidence",{id:body.evidence_id,pdf_path:path,file_name:safeFileName(body.file_name),file_size:bytes.byteLength,document_hash:hash,proposal_hash:document.document_hash}));}
       catch(error){const receipt=await admin.from("order_variation_evidence").select("id").eq("id",body.evidence_id).eq("variation_id",scope.id).eq("company_id",scope.company).maybeSingle();if(!receipt.error&&!receipt.data)await admin.storage.from(bucket).remove([path]);throw error;}
     }

@@ -23,7 +23,7 @@ const labels: Record<string, string> = {
   employees: "Dipendente",
   warehouse_stock: "Magazzino",
   quotes: "Preventivo",
-  ordini_variazione: "Variante",
+  ordini_variazione: "Lavoro extra",
   giornale_lavori: "Giornale lavori",
   duvri_documents: "DUVRI",
 };

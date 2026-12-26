@@ -74,7 +74,7 @@ export interface CampoDaCorreggere { campo: string; frase: string; n?: number }
  * `prepareVariation`, che però non sa dire DOVE. Si passa la bozza già pulita.
  */
 export function campoDaCorreggere(draft: VariationDraft): CampoDaCorreggere | null {
-  if (!draft.title.trim()) return { campo: "variation-title", frase: "Scrivi il titolo della variante." };
+  if (!draft.title.trim()) return { campo: "variation-title", frase: "Scrivi il titolo del lavoro extra." };
   if (!draft.description.trim()) return { campo: "variation-description", frase: "Descrivi cosa cambia rispetto al contratto." };
   if (draft.pricing === "voci") {
     if (!draft.lines.length) return { campo: "variation-add-line", frase: "Aggiungi almeno una voce, oppure scegli un prezzo a corpo." };

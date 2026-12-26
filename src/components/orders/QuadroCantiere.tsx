@@ -314,7 +314,7 @@ export function QuadroCantiere({
     {
       nome: "Contratto",
       val: euro(conto.ricavi),
-      nota: "Varianti incluse",
+      nota: "Lavori extra inclusi",
       Icon: ReceiptText,
     },
     {

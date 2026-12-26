@@ -1,3 +1,4 @@
+// 26/12/2026: ripubblicata perché cambiano i testi condivisi del controllo fattura («lavori extra»).
 /**
  * subappalti-collega-fatture — il giro del cron (ogni 15 minuti) che collega da sole le fatture
  * dei subappaltatori «unico e verificato», solo dove l'azienda ha acceso il collegamento

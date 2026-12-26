@@ -31,7 +31,7 @@ export const bagnoCompletoContent: TetEditorialContent = {
   guarantees: [
     ["Scelte definite", "Materiali e prodotti sono quelli identificati nella proposta confermata."],
     ["Ambito scritto", "Il rifacimento riguarda il bagno e le opere collegate espressamente comprese."],
-    ["Varianti concordate", "Condizioni emerse e nuove scelte si valutano con costi e tempi prima della conferma."],
+    ["Lavori extra concordati", "Condizioni emerse e nuove scelte si valutano con costi e tempi prima della conferma."],
     ["Consegna documentata", "Indicazioni e riscontri si riferiscono alle opere effettivamente realizzate."],
   ],
   schedule: [
@@ -79,7 +79,7 @@ export const bagnoCompletoContent: TetEditorialContent = {
       ["Consegna", "Registrare osservazioni, istruzioni e attività residue."],
     ] },
     documenti: { title: "Il bagno consegnato. *Le informazioni che restano*.", intro: "La documentazione deve corrispondere a ciò che è stato eseguito e fornito, senza promettere incarichi non compresi.", items: [
-      ["Opere concordate", "Proposta e varianti con il perimetro finale confermato."],
+      ["Opere concordate", "Proposta e lavori extra con il perimetro finale confermato."],
       ["Prodotti", "Schede e istruzioni delle dotazioni installate, quando pertinenti."],
       ["Impianti", "Documenti previsti per le lavorazioni effettivamente realizzate."],
       ["Manutenzione", "Indicazioni dei materiali e riepilogo dei riscontri finali."],

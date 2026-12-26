@@ -262,11 +262,11 @@ Deno.serve(async (req: Request) => {
         return errore(409, "La riduzione supera il residuo del contratto. Chiedi all’impresa una proposta aggiornata.");
       }
       if (firmaErr?.code === "PVA02" || (!firmaErr && !firmata)) {
-        return errore(409, "La variante non è più da firmare. Ricarica il documento prima di procedere.");
+        return errore(409, "Il lavoro extra non è più da firmare. Ricarica il documento prima di procedere.");
       }
       if (firmaErr) {
-        console.error("Firma della variante non confermata:", firmaErr.code);
-        return errore(503, "Firma della variante non registrata. Riprova tra qualche istante.");
+        console.error("Firma del lavoro extra non confermata:", firmaErr.code);
+        return errore(503, "Firma del lavoro extra non registrata. Riprova tra qualche istante.");
       }
     } else {
       const { data: firmata, error: firmaErr } = await supabaseAdmin

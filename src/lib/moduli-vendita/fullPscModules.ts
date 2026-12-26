@@ -50,7 +50,7 @@ export function createFullPscTemplate(base: PisTemplatePdf, id: FullPscModuleId)
     ], protection),
     controlli: block("I riscontri. *Prima della consegna*.", "Le verifiche riguardano le lavorazioni previste e vengono riferite alle condizioni effettivamente riscontrate.", c.checks, checkPhoto),
     documenti: block("Le informazioni. *Restano con te*.", "Un fascicolo riferito alla fornitura e alle attività effettive, senza attestazioni generiche.", [
-      ["Perimetro e componenti", `${c.title}: riepilogo di attività, prodotti e parti conservate, con le varianti eventualmente concordate.`],
+      ["Perimetro e componenti", `${c.title}: riepilogo di attività, prodotti e parti conservate, con i lavori extra eventualmente concordati.`],
       ["Verifiche effettuate", `${c.checks[0][0]} e altri riscontri previsti: registrare esiti, data e anomalie da affrontare.`],
       ["Istruzioni e gestione", "Schede e manuali dei prodotti forniti, indicazioni di uso e manutenzione e documentazione tecnica applicabile alle opere effettuate."],
       ["Assistenza e attività residue", "Contatti, condizioni di garanzia dei prodotti e delle opere, attività ancora da completare e servizi successivi concordati."],

@@ -173,7 +173,7 @@ export const INTERVENTION_LIMITS: Record<string, string> = {
   "bagni/vasca-doccia":
     "Il cambio vasca-doccia non equivale al rifacimento completo degli impianti o dei rivestimenti del bagno.",
   "bagni/doccia":
-    "L'intervento riguarda la zona doccia indicata; danni o difetti nascosti possono richiedere una variante concordata.",
+    "L'intervento riguarda la zona doccia indicata; danni o difetti nascosti possono richiedere un lavoro extra concordato.",
   "bagni/sanitari":
     "Si verificano attacchi e compatibilità prima dell'ordine. Le reti incassate non vengono sostituite salvo voce esplicita.",
   "bagni/accessibilita":
@@ -255,7 +255,7 @@ export const INTERVENTION_LIMITS: Record<string, string> = {
   "pavimenti/sovrapposizione":
     "La posa è subordinata alla compatibilità del supporto. Rettifiche di porte, soglie e quote vanno valutate.",
   "pavimenti/rifacimento":
-    "Le condizioni dei sottofondi emergono dopo le rimozioni. Ripristini non prevedibili richiedono una variante.",
+    "Le condizioni dei sottofondi emergono dopo le rimozioni. Ripristini non prevedibili richiedono un lavoro extra.",
   "pavimenti/resina":
     "Il ciclo dipende dal supporto e dall'uso. Microfessure, umidità e giunti vanno valutati prima dell'applicazione.",
   "pavimenti/parquet":
@@ -420,7 +420,7 @@ export function createModuleDocument(
           ],
           ["Da valutare separatamente", limit],
           [
-            "Gestione delle varianti",
+            "Gestione dei lavori extra",
             "Ogni modifica viene descritta e concordata per iscritto prima dell'esecuzione, con relativo prezzo ed effetto sui tempi.",
           ],
         ],
@@ -531,7 +531,7 @@ export function documentTextVariants(
     perimetro: [
       "Cosa è previsto, cosa resta escluso e come concordare eventuali modifiche.",
       "Vogliamo che tu sappia cosa stai scegliendo: separiamo il lavoro proposto dalle opzioni e dagli interventi aggiuntivi.",
-      "Perimetro delle opere, esclusioni esplicite e procedura per autorizzare varianti con impatti economici e temporali.",
+      "Perimetro delle opere, esclusioni esplicite e procedura per autorizzare lavori extra con impatti economici e temporali.",
     ],
     percorso: [
       "Verifica, conferma delle scelte, programmazione e consegna.",
@@ -546,7 +546,7 @@ export function documentTextVariants(
     faq: [
       "Le risposte ai dubbi più frequenti, prima della conferma.",
       "Se qualcosa non è chiaro, parliamone: le risposte aiutano a scegliere senza dare per scontati costi e lavorazioni.",
-      "Chiarimenti su fattibilità, limiti di fornitura, compatibilità e condizioni che possono richiedere una variante.",
+      "Chiarimenti su fattibilità, limiti di fornitura, compatibilità e condizioni che possono richiedere un lavoro extra.",
     ],
     chiusura: [
       "Rivedi la proposta, condividi i dubbi e concordiamo i dettagli finali.",

@@ -25,7 +25,7 @@ describe("Documento di anteprima variante",()=>{
     expect(parti.righe.map(r=>r.importo)).toEqual([222,660]);
     const pdf=await variationProposalPdf(prepareVariation(draft),{companyName:"Impresa Vulcano S.r.l.",companyDetails:"Via Marconi 35, Lonate Pozzolo\nP.IVA 06923340969",customerName:"Giulia Longo",customerAddress:"Via Mazzolari 3, Magnago",siteAddress:"Via Mazzolari 3, Magnago",orderCode:"ORD-2026-034",currentNet:22133,vatRate:22,proposalNumber:7,proposalRegisteredAt:"2026-11-03T08:30:00Z",archivedOriginal:true,parti});
     const t=pdf.output();
-    for(const x of ["Demolizione pavimento","IMPORTO","222,00","Materiali scelti dal committente","Pagamento dei lavori extra","Firma cliente per approvazione","OdV #7","Variante al contratto","Preventivo PRE-2026-015"])expect(t).toContain(x);
+    for(const x of ["Demolizione pavimento","IMPORTO","222,00","Materiali scelti dal committente","Pagamento dei lavori extra","Firma cliente per approvazione","N. 7","Lavori extra al contratto","Preventivo PRE-2026-015"])expect(t).toContain(x);
     expect(t).toContain(CONDIZIONI_STANDARD_VARIANTE[0].slice(0,40));
     expect(t).not.toContain("Dettaglio economico");
     if(process.env.VARIATION_TABLE_PDF_PROOF)writeFileSync(process.env.VARIATION_TABLE_PDF_PROOF,Buffer.from(pdf.output("arraybuffer")));
@@ -41,12 +41,12 @@ describe("Documento di anteprima variante",()=>{
   it("richiede le parti per il documento da inviare, ma mantiene l'anteprima disponibile",async()=>{
     const p=prepareVariation({...emptyVariationDraft(),title:"Prova",description:"Lavori",amount:"10"});
     expect(()=>variationProposalPdf(p,{})).toThrow("Completa impresa e cliente");
-    expect(variationPdfFilename("ORD/2026/1","Extra <script>/../../")).toBe("variante-ORD-2026-1-Extra-script.pdf");
+    expect(variationPdfFilename("ORD/2026/1","Extra <script>/../../")).toBe("lavoro-extra-ORD-2026-1-Extra-script.pdf");
   });
   it("ristampa identifica OdV e registrazione, recupera i giorni delle vecchie varianti senza inventarne l'unità",async()=>{
     const pdf=await variationProposalPdf({titolo:"Extra registrato",descrizione:"Opere extra concordate in proposta",motivazione:null,richiesto_da:null,impatto_economico:500,impatto_giorni:3},
       {companyName:"Impresa DEMO",customerName:"Cliente DEMO",orderCode:"ORD-DEMO-001",proposalNumber:4,proposalRegisteredAt:"2026-10-09T08:30:00Z",currentNet:22000,vatRate:10});
-    const s=pdf.output();expect(s).toContain("OdV #4");expect(s).toContain("9/10/2026");expect(s).toContain("3 giorni");expect(s).toContain("non specifica");expect(s).toContain("originale inviato");expect(s).not.toContain("Documento firmato");
+    const s=pdf.output();expect(s).toContain("N. 4");expect(s).toContain("9/10/2026");expect(s).toContain("3 giorni");expect(s).toContain("non specifica");expect(s).toContain("originale inviato");expect(s).not.toContain("Documento firmato");
     if(process.env.VARIATION_REPRINT_PDF_PROOF)writeFileSync(process.env.VARIATION_REPRINT_PDF_PROOF,Buffer.from(pdf.output("arraybuffer")));
   });
   it("i giorni malformati sono respinti anche quando la descrizione contiene già i tempi",async()=>{

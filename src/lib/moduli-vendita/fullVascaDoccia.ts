@@ -20,7 +20,7 @@ export const vascaDocciaContent: TetEditorialContent = {
   usp: [
     ["Configurazione prima dell'ordine", "Ingombri e compatibilità si verificano sulle condizioni reali."],
     ["Confini chiari", "L'offerta distingue area trasformata e parti conservate."],
-    ["Varianti esplicite", "Condizioni nascoste e ripristini aggiuntivi si valutano prima di procedere."],
+    ["Lavori extra espliciti", "Condizioni nascoste e ripristini aggiuntivi si valutano prima di procedere."],
   ],
   journey: [
     ["01 · Rilevare", "Misure, accessi, scarico e parti da mantenere."],
@@ -79,7 +79,7 @@ export const vascaDocciaContent: TetEditorialContent = {
       ["Primo utilizzo", "Chiarire attese, pulizia e manutenzione dei materiali impiegati."],
     ] },
     documenti: { title: "La nuova zona doccia. *Informazioni da conservare*.", intro: "Prodotti installati, ambito e indicazioni d'uso devono restare riconoscibili. La documentazione non estende l'intervento a tutto il bagno.", items: [
-      ["Configurazione finale", "Proposta e varianti con le dotazioni effettivamente scelte."],
+      ["Configurazione finale", "Proposta e lavori extra con le dotazioni effettivamente scelte."],
       ["Schede prodotto", "Istruzioni pertinenti a piatto, chiusura e rubinetteria forniti."],
       ["Opere eseguite", "Documenti previsti per gli interventi effettivamente compresi."],
       ["Uso e manutenzione", "Indicazioni e riepilogo delle osservazioni alla consegna."],

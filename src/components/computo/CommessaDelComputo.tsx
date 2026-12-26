@@ -61,7 +61,7 @@ export function CommessaDelComputo({ companyId, draftId, disabilitato, vuoto, to
           const ok = await conferma({
             title: t("Il computo è cambiato dopo il vinto"),
             description: `${t("Il preventivo vinto è di {vinto} €, qui ora il totale è {ora} €. La commessa nasce con {vinto} €.", { vinto: formatEuro(vinto), ora: formatEuro(totale) })} ${data.signed_at
-              ? t("Le modifiche dopo la firma si aggiungono come variante nella commessa.")
+              ? t("Le modifiche dopo la firma si aggiungono come lavoro extra nella commessa.")
               : t("Per usare i nuovi importi annulla e riapri il preventivo dallo stato.")}`,
             confirmLabel: t("Crea lo stesso"),
           });

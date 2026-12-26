@@ -118,7 +118,7 @@ export function ripassoCopyChoices(defaults: TetTemplatePdf): InterventionCopyCh
     list("solution-tecnica", "Soluzione", "Tecnica", "soluzione", [
       { titolo: "Rilievo delle zone", descrizione: "Identificazione delle falde e dei tratti accessibili; segnalazione delle parti non verificabili." },
       { titolo: "Computo distinto", descrizione: "Separazione tra riordino a superficie, ricambi a elemento e raccordi a sviluppo o a corpo." },
-      { titolo: "Riscontro delle opere", descrizione: "Confronto delle quantità eseguite con il computo e registrazione delle varianti concordate." },
+      { titolo: "Riscontro delle opere", descrizione: "Confronto delle quantità eseguite con il computo e registrazione dei lavori extra concordati." },
     ]),
     list("percorso-completo", "Percorso", "Quattro fasi spiegate", "percorso", defaults.percorso),
     list("percorso-breve", "Percorso", "Essenziale", "percorso", [
@@ -131,7 +131,7 @@ export function ripassoCopyChoices(defaults: TetTemplatePdf): InterventionCopyCh
     list("usp-brevi", "Perché sceglierci", "Essenziale", "usp", [
       { titolo: "Recupero ragionato", descrizione: "Conservare gli elementi idonei, sostituire quelli previsti." },
       { titolo: "Limiti dichiarati", descrizione: "Ciò che non rientra nel ripasso è indicato separatamente." },
-      { titolo: "Nessuna variante implicita", descrizione: "Gli interventi aggiuntivi si definiscono prima di eseguirli." },
+      { titolo: "Nessun lavoro extra implicito", descrizione: "Gli interventi aggiuntivi si definiscono prima di eseguirli." },
     ]),
   ];
 }

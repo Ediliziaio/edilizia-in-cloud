@@ -127,7 +127,7 @@ export function riepilogoContratto(
     scoperto += Math.max(0, periodoSal(s) - recupero - Math.max(0,collegato));
   }
   const maturatoNonFatturato = tondo(Math.max(0, scoperto - senzaSal));
-  if (valore > 0 && eseguito > valore + 0.01) avvisi.push(`I SAL (${euro(eseguito)}) superano il valore del contratto (${euro(valore)}): serve una variante o un SAL va corretto.`);
+  if (valore > 0 && eseguito > valore + 0.01) avvisi.push(`I SAL (${euro(eseguito)}) superano il valore del contratto (${euro(valore)}): serve un lavoro extra o un SAL va corretto.`);
   if (fatturato > approvato + anticipoAperto + 0.01) avvisi.push(`Fatturato ${euro(fatturato)} più dei SAL approvati (${euro(approvato)})${anticipoAperto > 0 ? ` e dell'acconto da recuperare (${euro(anticipoAperto)})` : ""}: approva i SAL o verifica la fattura.`);
   if (acconto > 0 && accontoFatturato > acconto + 0.01) avvisi.push(`Le fatture d'acconto (${euro(accontoFatturato)}) superano l'acconto del contratto (${euro(acconto)}).`);
   if (accontoDaRecuperare > 0.01 && valore > 0 && accontoDaRecuperare > tondo(Math.max(0, valore - eseguito)) + 0.01) avvisi.push(`Restano da recuperare ${euro(accontoDaRecuperare)} di acconto, più dei lavori che mancano (${euro(tondo(Math.max(0, valore - eseguito)))}).`);

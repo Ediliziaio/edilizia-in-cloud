@@ -84,7 +84,7 @@ export function CustomerFinancialSummary({
         <div className="pt-3 border-t space-y-2">
           {totaleAggiornato != null && (
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("Totale con le varianti approvate")}</span>
+              <span className="text-muted-foreground">{t("Totale con i lavori extra approvati")}</span>
               <span className="font-medium">{formatCurrency(totaleAggiornato)}</span>
             </div>
           )}

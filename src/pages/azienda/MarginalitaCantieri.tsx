@@ -650,7 +650,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     if (fascia === "a_rischio") {
       return {
         label: tr("A rischio perdita"),
-        detail: tr("Con i costi che mancano a fine lavori la stima è sotto zero ({percento}%): controlla costi previsti e varianti.", { percento: formatNumero(margineNetto) }),
+        detail: tr("Con i costi che mancano a fine lavori la stima è sotto zero ({percento}%): controlla costi previsti e lavori extra.", { percento: formatNumero(margineNetto) }),
         tone: "red" as const,
         recoveryAmount,
       };
@@ -685,8 +685,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       return {
         label: tr("Da monitorare"),
         detail: conStruttura
-          ? tr("Margine dopo struttura {percento}%: controlla costi e varianti per mantenere il margine.", { percento: formatNumero(margineNetto) })
-          : tr("Margine {percento}%: controlla costi e varianti per mantenere il margine.", { percento: formatNumero(margineNetto) }),
+          ? tr("Margine dopo struttura {percento}%: controlla costi e lavori extra per mantenere il margine.", { percento: formatNumero(margineNetto) })
+          : tr("Margine {percento}%: controlla costi e lavori extra per mantenere il margine.", { percento: formatNumero(margineNetto) }),
         tone: "amber" as const,
         recoveryAmount,
       };
@@ -694,7 +694,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     if (consuntivo > preventivoTotale * 0.75) {
       return {
         label: tr("Costi alti"),
-        detail: tr("Consuntivo oltre il 75% del ricavo: controlla acquisti e varianti."),
+        detail: tr("Consuntivo oltre il 75% del ricavo: controlla acquisti e lavori extra."),
         tone: "amber" as const,
         recoveryAmount,
       };

@@ -33,7 +33,7 @@ export const bagnoAccessibileContent: TetEditorialContent = {
   guarantees: [
     ["Ambito condiviso", "Le opere comprese sono identificate prima della conferma."],
     ["Prodotti definiti", "Caratteristiche e istruzioni appartengono ai prodotti realmente forniti."],
-    ["Varianti concordate", "Limiti dei supporti o delle quote vengono valutati prima di estendere le opere."],
+    ["Lavori extra concordati", "Limiti dei supporti o delle quote vengono valutati prima di estendere le opere."],
     ["Consegna documentata", "Si raccolgono i riscontri e i documenti pertinenti all'intervento eseguito."],
   ],
   schedule: [
@@ -81,7 +81,7 @@ export const bagnoAccessibileContent: TetEditorialContent = {
       ["Uso e manutenzione", "Illustrare comandi, limiti e istruzioni delle dotazioni fornite."],
     ] },
     documenti: { title: "Scelte e istruzioni. *Da conservare*.", intro: "Il fascicolo distingue le opere eseguite dalle valutazioni specialistiche. Schede e istruzioni si riferiscono alle dotazioni effettive, non ai prodotti raffigurati nelle foto illustrative.", items: [
-      ["Configurazione finale", "Riepilogo di prodotti, posizioni e varianti concordate."],
+      ["Configurazione finale", "Riepilogo di prodotti, posizioni e lavori extra concordati."],
       ["Schede e istruzioni", "Documentazione pertinente ai modelli installati."],
       ["Opere realizzate", "Documenti previsti per le lavorazioni comprese."],
       ["Incarichi dedicati", "Eventuali elaborati e attestazioni previsti da accordi specifici."],

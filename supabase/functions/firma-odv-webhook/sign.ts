@@ -25,7 +25,7 @@ export async function signVariation(body: unknown, rpc: Rpc): Promise<Result> {
   const { data, error } = await rpc({ p_token: token, p_firma_base64: signature, p_firmato_da: name, p_document_hash: hash, p_accepted: true });
   if (error) return { success: false, status: 500, message: "Firma non registrata. Riprova." };
   if (!(data as { success?: boolean } | null)?.success) {
-    return { success: false, status: 409, message: "Variante non più firmabile. Ricarica la pagina per verificarne lo stato." };
+    return { success: false, status: 409, message: "Lavoro extra non più firmabile. Ricarica la pagina per verificarne lo stato." };
   }
   return { success: true };
 }

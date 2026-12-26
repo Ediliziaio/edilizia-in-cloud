@@ -571,7 +571,7 @@ function edition(s) {
       [s.question, s.answer],
       ["Cosa portare al sopralluogo?", "Se disponibili, portate una planimetria, il calendario delle attivit\xE0 e le schede dei materiali gi\xE0 presenti."],
       ["Quando si pu\xF2 riprendere l\u2019attivit\xE0?", "Prima di riaprire le prenotazioni, concordate con il referente dei lavori la data di riconsegna e gli eventuali tempi di attesa indicati dai produttori."],
-      ["Come si gestiscono le varianti?", "Prima di procedere concordiamo costi e tempi delle modifiche. Una voce distinta chiarisce se la proposta comprende " + s.option + "."],
+      ["Come si gestiscono i lavori extra?", "Prima di procedere concordiamo costi e tempi delle modifiche. Una voce distinta chiarisce se la proposta comprende " + s.option + "."],
       ["Cosa si verifica alla consegna?", "Tra i riscontri da concordare figurano " + s.check + ". Eventuali collaudi richiedono un incarico specifico."],
       ["Come programmare la manutenzione?", "La frequenza dipende dalle ore di utilizzo e dalle indicazioni sui materiali. Nel piano di cura consideriamo " + s.care + "."]
     ],
@@ -767,7 +767,7 @@ var settoriServizi = [
     "survey": "Capitolato, responsabilit\xE0 e scadenze",
     "start": "Verbale di avvio delle attivit\xE0",
     "end": "Quantit\xE0 riconosciute e SAL",
-    "extra": "Varianti fuori capitolato",
+    "extra": "Lavori extra fuori capitolato",
     "items": [
       {
         "id": "subappalti-subappalto-di-sola-manodopera",
@@ -875,7 +875,7 @@ var settoriServizi = [
       },
       {
         "id": "subappalti-variante-in-subappalto",
-        "title": "Variante in subappalto",
+        "title": "Lavoro extra in subappalto",
         "focus": "Voci sostituite e differenza netta",
         "unit": "corpo",
         "quantity": 1,
@@ -5121,7 +5121,7 @@ var bagnoCompletoContent = {
   guarantees: [
     ["Scelte definite", "Materiali e prodotti sono quelli identificati nella proposta confermata."],
     ["Ambito scritto", "Il rifacimento riguarda il bagno e le opere collegate espressamente comprese."],
-    ["Varianti concordate", "Condizioni emerse e nuove scelte si valutano con costi e tempi prima della conferma."],
+    ["Lavori extra concordati", "Condizioni emerse e nuove scelte si valutano con costi e tempi prima della conferma."],
     ["Consegna documentata", "Indicazioni e riscontri si riferiscono alle opere effettivamente realizzate."]
   ],
   schedule: [
@@ -5169,7 +5169,7 @@ var bagnoCompletoContent = {
       ["Consegna", "Registrare osservazioni, istruzioni e attivit\xE0 residue."]
     ] },
     documenti: { title: "Il bagno consegnato. *Le informazioni che restano*.", intro: "La documentazione deve corrispondere a ci\xF2 che \xE8 stato eseguito e fornito, senza promettere incarichi non compresi.", items: [
-      ["Opere concordate", "Proposta e varianti con il perimetro finale confermato."],
+      ["Opere concordate", "Proposta e lavori extra con il perimetro finale confermato."],
       ["Prodotti", "Schede e istruzioni delle dotazioni installate, quando pertinenti."],
       ["Impianti", "Documenti previsti per le lavorazioni effettivamente realizzate."],
       ["Manutenzione", "Indicazioni dei materiali e riepilogo dei riscontri finali."]
@@ -5206,7 +5206,7 @@ var vascaDocciaContent = {
   usp: [
     ["Configurazione prima dell'ordine", "Ingombri e compatibilit\xE0 si verificano sulle condizioni reali."],
     ["Confini chiari", "L'offerta distingue area trasformata e parti conservate."],
-    ["Varianti esplicite", "Condizioni nascoste e ripristini aggiuntivi si valutano prima di procedere."]
+    ["Lavori extra espliciti", "Condizioni nascoste e ripristini aggiuntivi si valutano prima di procedere."]
   ],
   journey: [
     ["01 \xB7 Rilevare", "Misure, accessi, scarico e parti da mantenere."],
@@ -5265,7 +5265,7 @@ var vascaDocciaContent = {
       ["Primo utilizzo", "Chiarire attese, pulizia e manutenzione dei materiali impiegati."]
     ] },
     documenti: { title: "La nuova zona doccia. *Informazioni da conservare*.", intro: "Prodotti installati, ambito e indicazioni d'uso devono restare riconoscibili. La documentazione non estende l'intervento a tutto il bagno.", items: [
-      ["Configurazione finale", "Proposta e varianti con le dotazioni effettivamente scelte."],
+      ["Configurazione finale", "Proposta e lavori extra con le dotazioni effettivamente scelte."],
       ["Schede prodotto", "Istruzioni pertinenti a piatto, chiusura e rubinetteria forniti."],
       ["Opere eseguite", "Documenti previsti per gli interventi effettivamente compresi."],
       ["Uso e manutenzione", "Indicazioni e riepilogo delle osservazioni alla consegna."]
@@ -5303,7 +5303,7 @@ var zonaDocciaContent = {
   usp: [
     ["Oltre la superficie", "L'offerta distingue finiture e lavorazioni sui supporti interessati."],
     ["Ci\xF2 che resta \xE8 chiaro", "Parti conservate e raccordi hanno un perimetro riconoscibile."],
-    ["Decisioni documentate", "Prodotti, varianti e osservazioni restano leggibili nella proposta."]
+    ["Decisioni documentate", "Prodotti, lavori extra e osservazioni restano leggibili nella proposta."]
   ],
   journey: [
     ["01 \xB7 Rilevare", "Doccia esistente, misure, condizioni visibili e obiettivi."],
@@ -5314,7 +5314,7 @@ var zonaDocciaContent = {
   guarantees: [
     ["Ambito identificato", "Si distinguono doccia interessata, raccordi e parti escluse."],
     ["Materiali riconoscibili", "La proposta identifica prodotti e finiture effettivamente forniti."],
-    ["Varianti concordate", "Condizioni nascoste e lavorazioni ulteriori si valutano prima di eseguirle."],
+    ["Lavori extra concordati", "Condizioni nascoste e lavorazioni ulteriori si valutano prima di eseguirle."],
     ["Consegna documentata", "Riscontri e istruzioni riguardano le opere realmente eseguite."]
   ],
   schedule: [
@@ -5362,7 +5362,7 @@ var zonaDocciaContent = {
       ["Osservazioni", "Registrare quanto emerso e le indicazioni per il primo utilizzo."]
     ] },
     documenti: { title: "Le scelte restano. *Anche dopo i lavori*.", intro: "Si conserva un riepilogo comprensibile della zona rinnovata e dei prodotti forniti. Documenti e istruzioni non estendono la proposta a parti escluse.", items: [
-      ["Configurazione finale", "Offerta e varianti con opere, prodotti e parti mantenute."],
+      ["Configurazione finale", "Offerta e lavori extra con opere, prodotti e parti mantenute."],
       ["Schede e istruzioni", "Informazioni pertinenti alle dotazioni e ai materiali forniti."],
       ["Opere interessate", "Documenti previsti per gli interventi effettivamente eseguiti."],
       ["Consegna", "Riscontri concordati, osservazioni e indicazioni di manutenzione."]
@@ -5459,7 +5459,7 @@ var sanitariContent = {
       ["Utilizzo", "Chiarire funzionamento, pulizia e indicazioni dei produttori."]
     ] },
     documenti: { title: "I prodotti scelti. *Le informazioni da conservare*.", intro: "La documentazione rende riconoscibili fornitura e montaggio. Schede e istruzioni si riferiscono ai prodotti effettivi, non agli esempi fotografici del modello.", items: [
-      ["Elenco finale", "Quantit\xE0, modelli e finiture concordate, incluse eventuali varianti."],
+      ["Elenco finale", "Quantit\xE0, modelli e finiture concordate, inclusi eventuali lavori extra."],
       ["Schede prodotto", "Informazioni e istruzioni pertinenti alle dotazioni fornite."],
       ["Opere eseguite", "Documenti previsti per le lavorazioni effettivamente comprese."],
       ["Consegna", "Riepilogo delle osservazioni e indicazioni di manutenzione."]
@@ -5507,7 +5507,7 @@ var bagnoAccessibileContent = {
   guarantees: [
     ["Ambito condiviso", "Le opere comprese sono identificate prima della conferma."],
     ["Prodotti definiti", "Caratteristiche e istruzioni appartengono ai prodotti realmente forniti."],
-    ["Varianti concordate", "Limiti dei supporti o delle quote vengono valutati prima di estendere le opere."],
+    ["Lavori extra concordati", "Limiti dei supporti o delle quote vengono valutati prima di estendere le opere."],
     ["Consegna documentata", "Si raccolgono i riscontri e i documenti pertinenti all'intervento eseguito."]
   ],
   schedule: [
@@ -5555,7 +5555,7 @@ var bagnoAccessibileContent = {
       ["Uso e manutenzione", "Illustrare comandi, limiti e istruzioni delle dotazioni fornite."]
     ] },
     documenti: { title: "Scelte e istruzioni. *Da conservare*.", intro: "Il fascicolo distingue le opere eseguite dalle valutazioni specialistiche. Schede e istruzioni si riferiscono alle dotazioni effettive, non ai prodotti raffigurati nelle foto illustrative.", items: [
-      ["Configurazione finale", "Riepilogo di prodotti, posizioni e varianti concordate."],
+      ["Configurazione finale", "Riepilogo di prodotti, posizioni e lavori extra concordati."],
       ["Schede e istruzioni", "Documentazione pertinente ai modelli installati."],
       ["Opere realizzate", "Documenti previsti per le lavorazioni comprese."],
       ["Incarichi dedicati", "Eventuali elaborati e attestazioni previsti da accordi specifici."]
@@ -5603,7 +5603,7 @@ var rinnovoBagnoContent = {
   guarantees: [
     ["Finiture definite", "Materiali e colori si riferiscono alle scelte confermate."],
     ["Preparazioni descritte", "I trattamenti previsti non sostituiscono interventi sulle cause di anomalie."],
-    ["Varianti condivise", "Problemi dei supporti o adattamenti ulteriori vengono valutati prima di procedere."],
+    ["Lavori extra condivisi", "Problemi dei supporti o adattamenti ulteriori vengono valutati prima di procedere."],
     ["Indicazioni di cura", "Uso, pulizia e tempi di utilizzo seguono i prodotti effettivi."]
   ],
   schedule: [
@@ -5654,7 +5654,7 @@ var rinnovoBagnoContent = {
       ["Palette finale", "Riferimenti dei colori e delle finiture concordate."],
       ["Prodotti", "Schede e istruzioni pertinenti ai materiali utilizzati."],
       ["Dotazioni", "Elenco e indicazioni degli arredi o accessori forniti."],
-      ["Varianti", "Modifiche confermate e parti mantenute riconoscibili."]
+      ["Lavori extra", "Modifiche confermate e parti mantenute riconoscibili."]
     ] },
     diario: { title: "Un nuovo aspetto. *Un confronto reale*.", intro: "Quando previsto, foto del bagno reale documentano il cambiamento. Le immagini illustrative del modello non costituiscono un prima/dopo aziendale o una promessa di risultato identico.", items: [
       ["Prima", "Superfici e dettagli interessati dal rinnovo."],
@@ -6219,7 +6219,7 @@ function contenutoSettore(s) {
         excluded: [
           ["Esclusioni salvo diverso accordo", limit],
           [
-            "Varianti",
+            "Lavori extra",
             "Se vuoi cambiare una voce, chiedi prima il nuovo importo."
           ]
         ]
@@ -6288,13 +6288,13 @@ var ristrutturazioneCompletaContent = {
   ],
   usp: [
     ["Un quadro leggibile", "Opere edili, impianti e finiture restano distinguibili nel riepilogo e nel computo."],
-    ["Decisioni tracciate", "Scelte e varianti hanno riferimenti condivisi, insieme agli eventuali effetti su prezzo e calendario."],
+    ["Decisioni tracciate", "Scelte e lavori extra hanno riferimenti condivisi, insieme agli eventuali effetti su prezzo e calendario."],
     ["Consegna organizzata", "Documenti, riscontri ed eventuali attivit\xE0 residue vengono raccolti in un riepilogo finale."]
   ],
   journey: [
     ["01 \xB7 Esigenze e rilievo", "Ambienti, priorit\xE0, stato accessibile e perimetro della proposta."],
     ["02 \xB7 Scelte e conferma", "Soluzione, materiali, computo e condizioni da approvare."],
-    ["03 \xB7 Cantiere", "Fasi coordinate e aggiornamento sulle decisioni o varianti necessarie."],
+    ["03 \xB7 Cantiere", "Fasi coordinate e aggiornamento sulle decisioni o lavori extra necessari."],
     ["04 \xB7 Consegna", "Riscontri previsti, documentazione e attivit\xE0 residue concordate."]
   ],
   guarantees: [
@@ -6348,7 +6348,7 @@ var ristrutturazioneCompletaContent = {
       ["Consegna", "Riepilogare controlli eseguiti, documenti e attivit\xE0 ancora da definire."]
     ] },
     documenti: { title: "La casa rinnovata. *I riferimenti da conservare*.", intro: "La documentazione segue la fornitura reale. Ogni documento va riferito all'ambito e al soggetto che lo rilascia.", items: [
-      ["Opere e varianti", "Riepilogo delle lavorazioni e delle modifiche approvate."],
+      ["Opere e lavori extra", "Riepilogo delle lavorazioni e delle modifiche approvate."],
       ["Prodotti", "Schede e indicazioni disponibili dei materiali e componenti forniti."],
       ["Impianti e verifiche", "Documenti applicabili alle opere eseguite e riscontri previsti."],
       ["Uso e assistenza", "Istruzioni pertinenti, condizioni applicabili e contatti di riferimento."]
@@ -6445,7 +6445,7 @@ var ristrutturazioneParzialeContent = {
     ] },
     documenti: { title: "Solo le opere eseguite. *Tutti i riferimenti*.", intro: "La documentazione deve rendere riconoscibile l'ambito dell'intervento, senza attribuire alle parti conservate caratteristiche mai verificate.", items: [
       ["Perimetro finale", "Riepilogo degli ambienti e delle lavorazioni effettivamente comprese."],
-      ["Scelte e varianti", "Materiali confermati e modifiche approvate durante l'intervento."],
+      ["Scelte e lavori extra", "Materiali confermati e modifiche approvate durante l'intervento."],
       ["Documenti applicabili", "Schede e documentazione pertinente alle forniture e opere reali."],
       ["Uso e assistenza", "Indicazioni disponibili per le nuove parti e contatti di riferimento."]
     ] },
@@ -6491,7 +6491,7 @@ var ristrutturazioneCommercialeContent = {
   ],
   guarantees: [
     ["Ambito scritto", "L'offerta distingue lavorazioni comprese, forniture del cliente e incarichi separati."],
-    ["Varianti riconoscibili", "Le modifiche si descrivono con impatto su prezzo e calendario prima della conferma."],
+    ["Lavori extra riconoscibili", "Le modifiche si descrivono con impatto su prezzo e calendario prima della conferma."],
     ["Verifiche pertinenti", "I riscontri riguardano le opere e gli impianti effettivamente interessati."],
     ["Riferimenti alla consegna", "Documenti e assistenza sono riferiti alle forniture eseguite e alle condizioni applicabili."]
   ],
@@ -6540,14 +6540,14 @@ var ristrutturazioneCommercialeContent = {
       ["Attivit\xE0 residue", "Registrare riserve, completamenti e responsabilit\xE0 alla consegna."]
     ] },
     documenti: { title: "Una consegna leggibile. *Ruoli distinti*.", intro: "Documenti delle opere e adempimenti dell'attivit\xE0 non sono la stessa cosa. Ogni voce deve indicare che cosa viene consegnato e da chi. La foto illustra la consultazione di elaborati in un cantiere generico, non il locale o i documenti consegnati al cliente.", photo: "/pdf-stock/ristrutturazione/cantiere.jpg", items: [
-      ["Ambito finale", "Lavorazioni eseguite, varianti e parti rimaste escluse."],
+      ["Ambito finale", "Lavorazioni eseguite, lavori extra e parti rimaste escluse."],
       ["Forniture", "Schede e indicazioni disponibili per i materiali installati."],
       ["Impianti", "Documentazione applicabile ai soli interventi realizzati."],
       ["Incarichi separati", "Elenco delle attivit\xE0 esterne ancora necessarie o da verificare."]
     ] },
     diario: { title: "Seguire le fasi. *Documentare le scelte*.", intro: "Quando concordato, il diario raccoglie foto reali delle zone interessate. Le immagini illustrative del modello non documentano il tuo locale.", items: [
       ["Prima dei lavori", "Stato delle aree accessibili e parti da conservare."],
-      ["Durante le fasi", "Passaggi utili, predisposizioni e varianti concordate."],
+      ["Durante le fasi", "Passaggi utili, predisposizioni e lavori extra concordati."],
       ["Alla consegna", "Opere terminate e dettagli collegati alle eventuali riserve."]
     ] }
   }
@@ -6588,7 +6588,7 @@ var ristrutturazioneSpaziContent = {
   guarantees: [
     ["Layout condiviso", "Le lavorazioni fanno riferimento alla disposizione e alle scelte confermate."],
     ["Zone interessate", "Pareti, aperture e impianti interessati vengono distinti dalle parti conservate."],
-    ["Varianti concordate", "Nuove esigenze o condizioni emerse si valutano con prezzo e tempi prima della conferma."],
+    ["Lavori extra concordati", "Nuove esigenze o condizioni emerse si valutano con prezzo e tempi prima della conferma."],
     ["Consegna documentata", "Riscontri e documenti riguardano le opere eseguite e gli incarichi effettivamente previsti."]
   ],
   schedule: [
@@ -6605,7 +6605,7 @@ var ristrutturazioneSpaziContent = {
     ["Sono inclusi pavimenti, soffitti e tinteggiature?", "Soltanto entro le superfici e le lavorazioni indicate. Raccordi locali e rifacimenti integrali sono ambiti diversi, da confermare prima dell'esecuzione."],
     ["Le nuove finiture saranno uguali a quelle esistenti?", "Disponibilit\xE0, usura e lotti possono creare differenze. Materiali, soglie e modalit\xE0 di raccordo si scelgono prima della posa e si descrivono nella proposta."],
     ["Posso abitare la casa durante i lavori?", "Dipende da accessi, polvere, rumore, utenze e fasi. Aree utilizzabili ed eventuali interruzioni si concordano in base alle condizioni reali, senza automatismi."],
-    ["Che cosa succede se cambio il layout dopo la conferma?", "La variante viene valutata rispetto alle opere gi\xE0 eseguite e alle forniture ordinate. Nuovo perimetro, costi e calendario devono essere confermati prima di procedere."]
+    ["Che cosa succede se cambio il layout dopo la conferma?", "Il lavoro extra viene valutato rispetto alle opere gi\xE0 eseguite e alle forniture ordinate. Nuovo perimetro, costi e calendario devono essere confermati prima di procedere."]
   ],
   blocks: {
     comeFunziona: { title: "Una nuova disposizione. *Ogni opera al suo posto*.", intro: "Spostare una parete pu\xF2 cambiare anche la posizione di porte, prese e punti luce. Confronta la nuova pianta con l\u2019arredo che vuoi mantenere e con i passaggi tra le stanze.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
@@ -6637,7 +6637,7 @@ var ristrutturazioneSpaziContent = {
     ] },
     documenti: { title: "La nuova disposizione. *I suoi riferimenti*.", intro: "La documentazione deve chiarire che cosa \xE8 stato eseguito e quali incarichi sono compresi. Gli elaborati non vengono sostituiti dalle foto del modello.", items: [
       ["Elaborati condivisi", "Riferimenti del layout e delle revisioni confermate."],
-      ["Varianti", "Modifiche concordate con il relativo ambito finale."],
+      ["Lavori extra", "Modifiche concordate con il relativo ambito finale."],
       ["Opere e impianti", "Documenti pertinenti alle sole lavorazioni realizzate."],
       ["Attivit\xE0 esterne", "Incarichi separati e adempimenti ancora da verificare."]
     ] },
@@ -6673,7 +6673,7 @@ var ristrutturazioneComputoContent = {
   usp: [
     ["Dettaglio utile", "Una voce descrive cosa viene offerto e dove, non soltanto un importo."],
     ["Confronto consapevole", "Inclusioni, quantit\xE0 e caratteristiche aiutano a confrontare offerte con lo stesso ambito."],
-    ["Scelte tracciabili", "Riferimenti, esclusioni e varianti mantengono riconoscibile il perimetro concordato."]
+    ["Scelte tracciabili", "Riferimenti, esclusioni e lavori extra mantengono riconoscibile il perimetro concordato."]
   ],
   journey: [
     ["01 \xB7 Raccogliere", "Rilievi disponibili, elaborati, esigenze e ambito da quotare."],
@@ -6684,7 +6684,7 @@ var ristrutturazioneComputoContent = {
   guarantees: [
     ["Perimetro scritto", "Le lavorazioni incluse sono quelle descritte nella proposta confermata."],
     ["Quantit\xE0 riconoscibili", "Unit\xE0 di misura e quantit\xE0 sono esplicitate dove utilizzate per il prezzo."],
-    ["Varianti condivise", "Opere aggiuntive o cambiamenti richiedono una valutazione economica e temporale."],
+    ["Lavori extra condivisi", "Opere aggiuntive o cambiamenti richiedono una valutazione economica e temporale."],
     ["Riscontri finali", "Le attivit\xE0 eseguite e le eventuali riserve sono riepilogate alla consegna."]
   ],
   schedule: [
@@ -6698,7 +6698,7 @@ var ristrutturazioneComputoContent = {
     ["Le quantit\xE0 sono definitive?", "Dipende dai riferimenti e dai rilievi disponibili. Le quantit\xE0 stimate o da verificare devono essere riconoscibili; il criterio di conferma e di contabilizzazione va concordato nella proposta."],
     ["Che differenza c'\xE8 tra prezzo unitario e importo?", "Per una voce a quantit\xE0, l'importo deriva dalla quantit\xE0 e dal prezzo unitario, tenendo conto degli eventuali sconti della voce. Il riepilogo distingue poi gli altri sconti e l'IVA applicata."],
     ["Una voce a corpo comprende qualsiasi lavorazione?", "No. Si riferisce al perimetro descritto in quella voce. Materiali, prestazioni, limiti ed eventuali esclusioni vanno precisati anche quando il prezzo \xE8 complessivo."],
-    ["Il totale \xE8 fisso o pu\xF2 cambiare?", "Il solo elenco delle voci non definisce le condizioni economiche. Prezzo a corpo, a misura, quantit\xE0 da riscontrare e gestione delle varianti devono essere concordati espressamente."],
+    ["Il totale \xE8 fisso o pu\xF2 cambiare?", "Il solo elenco delle voci non definisce le condizioni economiche. Prezzo a corpo, a misura, quantit\xE0 da riscontrare e gestione dei lavori extra devono essere concordati espressamente."],
     ["Posso sostituire materiali o aggiungere opere?", "La richiesta viene valutata rispetto a forniture, lavorazioni e tempi gi\xE0 confermati. La revisione deve chiarire cosa cambia e il relativo effetto economico prima di procedere."],
     ["Le immagini fanno parte delle forniture comprese?", "Le immagini del modello sono illustrative. Soltanto le descrizioni e le specifiche confermate identificano materiali e opere offerti; fotografie e arredi non aggiungono prestazioni al computo."],
     ["Progettazione, pratiche e documenti sono inclusi?", "Soltanto quelli espressamente elencati con ambito e responsabilit\xE0. Il preventivo economico non sostituisce gli elaborati, le verifiche o gli incarichi necessari al singolo intervento."]
@@ -6733,7 +6733,7 @@ var ristrutturazioneComputoContent = {
     ] },
     documenti: { title: "Una proposta ricostruibile. *Anche alla consegna*.", intro: "I documenti mantengono collegati ambito iniziale, modifiche e opere eseguite. Non sono inclusi incarichi o attestazioni non previsti.", items: [
       ["Computo confermato", "Versione e riferimenti dell'elenco delle lavorazioni accettato."],
-      ["Revisioni", "Varianti concordate con descrizione e impatto economico."],
+      ["Revisioni", "Lavori extra concordati con descrizione e impatto economico."],
       ["Specifiche", "Schede e indicazioni pertinenti alle forniture incluse."],
       ["Consegna", "Riscontri finali e documentazione prevista per le opere realizzate."]
     ] },
@@ -8431,7 +8431,7 @@ var facciataCappottoContent = {
     ] },
     documenti: { title: "Il sistema posato. *Le informazioni da tenere*.", intro: "La documentazione \xE8 riferita ai prodotti e alle opere effettivamente forniti.", items: [
       ["Materiali", "Schede del sistema e dei prodotti effettivamente forniti, secondo disponibilit\xE0."],
-      ["Dettagli", "Elenco delle scelte approvate e delle eventuali varianti."],
+      ["Dettagli", "Elenco delle scelte approvate e degli eventuali lavori extra."],
       ["Uso e manutenzione", "Indicazioni pertinenti alla finitura installata; attestazioni solo se dovute e incluse nell'incarico."]
     ] },
     diario: { title: "La facciata, *prima e dopo*.", intro: "Quando concordato, il diario usa foto reali. Le immagini del modello restano illustrative.", items: [
@@ -8522,7 +8522,7 @@ var facciataRifacimentoContent = {
     ] },
     documenti: { title: "Il ciclo eseguito. *Le informazioni da tenere*.", intro: "La documentazione \xE8 riferita ai prodotti e alle opere effettivamente forniti.", items: [
       ["Ciclo scelto", "Elenco dei prodotti e schede disponibili."],
-      ["Quantit\xE0 finali", "Riepilogo delle superfici effettivamente concordate e delle varianti."],
+      ["Quantit\xE0 finali", "Riepilogo delle superfici effettivamente concordate e dei lavori extra."],
       ["Manutenzione", "Indicazioni per osservare e mantenere le finiture eseguite."]
     ] },
     diario: { title: "La facciata, *prima e dopo*.", intro: "Quando concordato, il diario usa foto reali. Le immagini del modello restano illustrative.", items: [
@@ -8567,7 +8567,7 @@ var facciataBalconiContent = {
     ["Elenco verificabile", "Le lavorazioni sono riferite a elementi numerati e quantit\xE0 dichiarate."],
     ["Materiali documentati", "Schede dei prodotti e indicazioni di manutenzione restano a te."],
     ["Limiti scritti", "Strutture, tenuta e parapetti esclusi sono indicati chiaramente."],
-    ["Varianti concordate", "Un degrado pi\xF9 esteso si documenta e si quota prima di procedere."]
+    ["Lavori extra concordati", "Un degrado pi\xF9 esteso si documenta e si quota prima di procedere."]
   ],
   faq: [
     ["Il ripristino certifica la sicurezza del balcone?", "No. Questo modello non sostituisce una valutazione strutturale n\xE9 certifica la portata dell'elemento."],
@@ -8577,7 +8577,7 @@ var facciataBalconiContent = {
     ["Si pu\xF2 usare il balcone durante i lavori?", "Limitazioni e tempi di accesso vanno concordati in funzione delle lavorazioni e delle protezioni previste."],
     ["I parapetti sono inclusi?", "No, salvo voce specifica. La protezione del parapetto esistente non equivale alla sua riparazione o sostituzione."],
     ["Come sono conteggiati frontalini e intradossi?", "Con unit\xE0 di misura dichiarate e riferimenti agli elementi: metri lineari o metri quadrati secondo la voce."],
-    ["Cosa succede se il degrado \xE8 pi\xF9 esteso?", "Si documenta la condizione e si concordano approfondimenti, quantit\xE0 e varianti prima di estendere l'intervento."]
+    ["Cosa succede se il degrado \xE8 pi\xF9 esteso?", "Si documenta la condizione e si concordano approfondimenti, quantit\xE0 e lavori extra prima di estendere l'intervento."]
   ],
   schedule: [
     ["Rilievo degli elementi", "Numerazione e valutazioni preliminari del degrado."],
@@ -8977,7 +8977,7 @@ var facciataVentilataContent = {
     ] },
     documenti: { title: "Il sistema posato. *Le informazioni da tenere*.", intro: "La documentazione \xE8 riferita ai materiali e ai dettagli concordati.", items: [
       ["Sistema", "Schede di sottostruttura, isolante e rivestimento forniti."],
-      ["Dettagli", "Elenco delle scelte approvate e delle eventuali varianti."],
+      ["Dettagli", "Elenco delle scelte approvate e degli eventuali lavori extra."],
       ["Manutenzione", "Indicazioni per l'ispezione del rivestimento e la cura della finitura."]
     ] },
     diario: { title: "La facciata, *prima e dopo*.", intro: "Quando concordato, il diario usa foto reali. Le immagini del modello restano illustrative.", items: [
@@ -9506,12 +9506,12 @@ function createTettiModuleTemplate(base2, id) {
     cover_show_client_card: true,
     esigenze: items(module.needs),
     soluzione: items(module.works),
-    usp: items(["Lavorazioni descritte voce per voce", "Inclusioni ed esclusioni esplicite", "Varianti da concordare prima dell'esecuzione"]),
+    usp: items(["Lavorazioni descritte voce per voce", "Inclusioni ed esclusioni esplicite", "Lavori extra da concordare prima dell'esecuzione"]),
     percorso: items(["Sopralluogo e rilievo", "Definizione dell'offerta", "Pianificazione e lavorazioni", "Verifica e consegna"]),
     cronoprogramma: module.works.map((fase) => ({ fase, durata: "Da concordare", descrizione: null })),
     faq: [{ domanda: module.question, risposta: module.answer }, {
       domanda: "Come vengono gestiti gli imprevisti?",
-      risposta: "Se emergono lavorazioni non incluse, si definiscono per iscritto ambito, prezzo e tempi prima di procedere con la variante."
+      risposta: "Se emergono lavorazioni non incluse, si definiscono per iscritto ambito, prezzo e tempi prima di procedere con il lavoro extra."
     }],
     testimonianze: [],
     gallery_lavori: [],
@@ -29674,7 +29674,7 @@ var ELT_EDITORIAL = {
       ["Finiture coordinate", "Serie civile, placche, quote e allineamenti si concordano con le finiture. La presenza di un punto luce non comprende automaticamente l'apparecchio illuminante."]
     ],
     stages: [["Rilievo e dotazioni", "Raccogliamo le esigenze per ambiente, i carichi previsti e i vincoli degli spazi."], ["Disegno dei percorsi", "Confermiamo punti, circuiti, posizione del quadro e confini delle opere murarie."], ["Posa e collegamenti", "Coordiniamo canalizzazioni, cavi, apparecchi e quadro con l'avanzamento delle finiture."], ["Verifiche e consegna", "Registriamo i riscontri previsti, identifichiamo i circuiti e spieghiamo comandi e documenti."]],
-    checks: [["Corrispondenza al progetto", "Riscontro di punti e circuiti con l'elenco concordato, segnalando le varianti autorizzate."], ["Misure dell'impianto", "Verifiche strumentali e funzionali previste per le opere, svolte da personale qualificato e documentate."], ["Comandi e utenze", "Prova dei punti serviti e identificazione delle linee nel quadro."], ["Consegna comprensibile", "Etichette, istruzioni e indicazioni sulle sole parti effettivamente realizzate."]],
+    checks: [["Corrispondenza al progetto", "Riscontro di punti e circuiti con l'elenco concordato, segnalando i lavori extra autorizzati."], ["Misure dell'impianto", "Verifiche strumentali e funzionali previste per le opere, svolte da personale qualificato e documentate."], ["Comandi e utenze", "Prova dei punti serviti e identificazione delle linee nel quadro."], ["Consegna comprensibile", "Etichette, istruzioni e indicazioni sulle sole parti effettivamente realizzate."]],
     faq: [["Quanti punti sono compresi?", "Quelli indicati per ambiente nel computo. Prese aggiuntive e spostamenti successivi devono essere concordati."], ["Sono comprese le tracce?", "Aperture, chiusure, rasatura e pittura sono fasi diverse: la proposta precisa quali sono incluse."], ["Posso scegliere le placche?", "S\xEC, prima dell'ordine, tra serie e finiture quotate. Un cambio di gamma pu\xF2 modificare il prezzo."], ["Il contatore viene sostituito?", "Le attivit\xE0 sul contatore e la potenza contrattuale non sono comprese nell'impianto interno."], ["La casa pu\xF2 restare abitata?", "Dipende da estensione e sequenza dei lavori. Accessi e periodi senza alimentazione vanno concordati."], ["Sono compresi lampadari e faretti?", "Solo gli apparecchi elencati: predisporre un punto luce e fornire un corpo illuminante sono attivit\xE0 distinte."], ["Il livello \xE8 gi\xE0 stabilito?", "No. Dotazioni e livello vengono confermati con i dati dell'abitazione e il progetto della fornitura."], ["Quali documenti ricever\xF2?", "Elenco delle opere, documentazione applicabile, identificazione dei circuiti e istruzioni dei componenti installati."]],
     rows: [["Distribuzione", "Canalizzazioni e linee dei circuiti della configurazione dimostrativa", 2800], ["Dotazioni", "Prese, comandi e serie civile per gli ambienti del progetto dimostrativo", 1900], ["Quadro e consegna", "Quadro, collegamenti, verifiche previste e documentazione delle opere", 1450]]
   },
@@ -29703,7 +29703,7 @@ var ELT_EDITORIAL = {
     specs: [["Punti riconoscibili", "Ogni presa, comando o uscita luce \xE8 associata a un ambiente e a una posizione; si precisano numero di moduli e funzione."], ["Percorso della linea", "Distanza, attraversamenti e modalit\xE0 di posa incidono sul lavoro. Un percorso esistente si riusa solo se accessibile e compatibile."], ["Carico da alimentare", "Un elettrodomestico dedicato richiede la valutazione del circuito e delle protezioni, non soltanto una nuova presa."], ["Serie e ripristini", "Compatibilit\xE0 delle placche, colore e finitura sono definiti prima dell'acquisto, insieme al confine delle opere murarie."]],
     stages: [["Posizioni e utilizzi", "Segniamo i punti richiesti sulla disposizione degli arredi."], ["Percorsi e quantit\xE0", "Confermiamo linee, accessibilit\xE0, finiture e quantit\xE0 dei componenti."], ["Posa localizzata", "Programmiamo l'interruzione del circuito ed eseguiamo i tratti concordati."], ["Prova dei punti", "Controlliamo le funzioni previste e riepiloghiamo le modifiche effettuate."]],
     checks: [["Posizione", "Riscontro delle quote e della destinazione dei punti rispetto all'accordo."], ["Collegamenti", "Verifica dei tratti modificati e della loro integrazione nel circuito."], ["Funzioni", "Prova di prese, comandi e uscite luce previste nell'intervento."], ["Finitura", "Controllo di placche, fissaggi e soli ripristini compresi."]],
-    faq: [["Che cosa conta come punto?", "La definizione dipende dalla voce: presa, comando e uscita luce vanno identificati con moduli e dotazione."], ["La linea \xE8 compresa nel punto?", "Occorre leggere lunghezza e percorso inclusi. Tratti aggiuntivi possono avere una voce separata."], ["\xC8 possibile evitare le tracce?", "Si valuta l'uso di canalizzazioni esistenti o una posa a vista concordata, senza promettere percorsi non verificati."], ["La presa pu\xF2 alimentare il forno?", "Carico, circuito e protezione devono essere verificati prima di destinare il punto a quell'utilizzo."], ["La placca sar\xE0 uguale alle altre?", "Si controllano serie e disponibilit\xE0. Componenti fuori produzione possono richiedere una soluzione concordata."], ["\xC8 inclusa la pittura?", "Solo se indicata separatamente: chiudere una traccia non equivale a ritinteggiare la parete."], ["Posso cambiare posizione durante i lavori?", "Prima si verificano nuovi percorsi, tempi e costi, poi si conferma la variante."], ["Viene controllato l'intero impianto?", "Le verifiche riguardano l'intervento e le parti necessarie alla sua valutazione; un esame completo richiede un incarico specifico."]],
+    faq: [["Che cosa conta come punto?", "La definizione dipende dalla voce: presa, comando e uscita luce vanno identificati con moduli e dotazione."], ["La linea \xE8 compresa nel punto?", "Occorre leggere lunghezza e percorso inclusi. Tratti aggiuntivi possono avere una voce separata."], ["\xC8 possibile evitare le tracce?", "Si valuta l'uso di canalizzazioni esistenti o una posa a vista concordata, senza promettere percorsi non verificati."], ["La presa pu\xF2 alimentare il forno?", "Carico, circuito e protezione devono essere verificati prima di destinare il punto a quell'utilizzo."], ["La placca sar\xE0 uguale alle altre?", "Si controllano serie e disponibilit\xE0. Componenti fuori produzione possono richiedere una soluzione concordata."], ["\xC8 inclusa la pittura?", "Solo se indicata separatamente: chiudere una traccia non equivale a ritinteggiare la parete."], ["Posso cambiare posizione durante i lavori?", "Prima si verificano nuovi percorsi, tempi e costi, poi si conferma il lavoro extra."], ["Viene controllato l'intero impianto?", "Le verifiche riguardano l'intervento e le parti necessarie alla sua valutazione; un esame completo richiede un incarico specifico."]],
     rows: [["Punti", "Aggiunta di prese e comandi nelle posizioni della configurazione dimostrativa", 420], ["Linee", "Tratti di alimentazione sui percorsi accessibili indicati", 310], ["Finiture e prova", "Placche, fissaggi e riscontro funzionale dei punti modificati", 170]]
   },
   quadro: {
@@ -29962,7 +29962,7 @@ function createFullEltTemplate(base2, id) {
       documenti: block5(
         "Le informazioni. *Da ritrovare nel tempo*.",
         "Un fascicolo riferito all'intervento effettivo e alle funzioni consegnate.",
-        [["Opere e configurazione", `Riepilogo di ${c.title.toLowerCase()}, componenti installati e varianti concordate.`], ["Esiti e limitazioni", c.checks[3][1]], ["Documenti tecnici", "Schemi, dichiarazioni e allegati applicabili alle opere eseguite, insieme alle istruzioni dei prodotti."], ["Uso e assistenza", "Comandi, condizioni dei produttori e recapiti per le segnalazioni; credenziali e accessi si consegnano separatamente."]],
+        [["Opere e configurazione", `Riepilogo di ${c.title.toLowerCase()}, componenti installati e lavori extra concordati.`], ["Esiti e limitazioni", c.checks[3][1]], ["Documenti tecnici", "Schemi, dichiarazioni e allegati applicabili alle opere eseguite, insieme alle istruzioni dei prodotti."], ["Uso e assistenza", "Comandi, condizioni dei produttori e recapiti per le segnalazioni; credenziali e accessi si consegnano separatamente."]],
         documents
       ),
       diario: block5(
@@ -30717,7 +30717,7 @@ function createFullPavTemplate(base2, id) {
     modulo_intervento: id,
     modulo_foto: [.../* @__PURE__ */ new Set([c.cover, c.detail, materials, protection, checks, documents, closing])].map((url2) => ({ url: url2, nome: `${c.title} \xB7 illustrativa` })),
     comeFunziona: block5("La superficie. *Dal supporto alla finitura*.", introduzioni5[id], c.specs, c.detail),
-    compreso: block5("Il perimetro. *Voce per voce*.", c.scope, c.rows.map(([title, text]) => [title, text.replace(/dimostrativa/g, "concordata").replace(/dimostrativo/g, "concordato")]), materials, [["Lavorazioni aggiuntive", c.scope], ["Quantit\xE0 e varianti", "Superfici, riparazioni e opere emerse dopo l'apertura si verificano e si concordano prima dell'esecuzione."]]),
+    compreso: block5("Il perimetro. *Voce per voce*.", c.scope, c.rows.map(([title, text]) => [title, text.replace(/dimostrativa/g, "concordata").replace(/dimostrativo/g, "concordato")]), materials, [["Lavorazioni aggiuntive", c.scope], ["Quantit\xE0 e lavori extra", "Superfici, riparazioni e opere emerse dopo l'apertura si verificano e si concordano prima dell'esecuzione."]]),
     protezione: block5("Preparare gli spazi. *Proteggere ci\xF2 che resta*.", "Prima dell'avvio concordiamo aree disponibili, accessi e protezioni in funzione delle lavorazioni previste.", c.protection, protection),
     controlli: block5("Il risultato. *Da verificare insieme*.", "I riscontri riguardano le superfici e le lavorazioni effettivamente comprese nella proposta.", c.checks, checks),
     documenti: block5("Le scelte. *Da conservare*.", "Raccogliamo i riferimenti dei materiali impiegati e le indicazioni utili alla cura della superficie.", c.documents, documents),
@@ -30859,7 +30859,7 @@ var PSC_EDITORIAL = {
     subtitle: "Conservare ci\xF2 che funziona. Rinnovare struttura, superfici e impianti dove serve.",
     cover: "/pdf-stock/piscine/risultato.jpg",
     detail: "/pdf-stock/piscine/installazione.jpg",
-    scope: "Il rinnovo riguarda le porzioni di vasca, le finiture e i componenti indicati. Una nuova superficie non risolve automaticamente lesioni strutturali o perdite delle tubazioni. Le parti conservate vengono distinte dalle parti sostituite e le anomalie emerse durante le rimozioni richiedono una variante concordata.",
+    scope: "Il rinnovo riguarda le porzioni di vasca, le finiture e i componenti indicati. Una nuova superficie non risolve automaticamente lesioni strutturali o perdite delle tubazioni. Le parti conservate vengono distinte dalle parti sostituite e le anomalie emerse durante le rimozioni richiedono un lavoro extra concordato.",
     specs: [["Leggere lo stato esistente", "Raccogliere storia delle perdite, riparazioni precedenti e anomalie osservate. Il rilievo distingue vasca, bordo, raccordi e impianti accessibili."], ["Conservare con criterio", "Individuare supporti e componenti riutilizzabili, motivando le sostituzioni. La compatibilit\xE0 tra vecchio e nuovo si verifica prima della posa."], ["Raccordare le superfici", "Preparazione, ripristini e finitura seguono un sistema coerente. Scale, spigoli, giunti e attraversamenti richiedono dettagli dedicati."], ["Rimettere in funzione", "Definire il percorso di riempimento e riavvio con i controlli previsti sulle parti interessate. Le reti nascoste conservate restano fuori dal rinnovo salvo voce specifica."]],
     stages: [["Rilievo e diagnosi", "Documentare le condizioni iniziali e circoscrivere le verifiche necessarie prima di definire le opere."], ["Rimozioni selettive", "Programmare messa fuori servizio, rimozioni e gestione dei materiali, proteggendo ci\xF2 che viene mantenuto."], ["Ripristino coordinato", "Eseguire le riparazioni concordate, adeguare i raccordi previsti e posare le nuove superfici."], ["Riapertura e consegna", "Verificare le lavorazioni rinnovate, registrare quanto resta esistente e consegnare le indicazioni per il riavvio."]],
     checks: [["Supporti dopo le rimozioni", "Confrontare lo stato emerso con quello previsto e registrare eventuali opere ulteriori prima di eseguirle."], ["Raccordi tra vecchio e nuovo", "Controllare i dettagli concordati presso bocchette, scarichi, scala e bordo."], ["Tenuta delle parti lavorate", "Documentare le verifiche previste dal sistema, senza estendere l'esito alle reti non ispezionate."], ["Ritorno in servizio", "Concordare riempimento e regolazioni; registrare eventuali difetti residui estranei al perimetro dei lavori."]],
@@ -30974,7 +30974,7 @@ function createFullPscTemplate(base2, id) {
     ], protection),
     controlli: block5("I riscontri. *Prima della consegna*.", "Le verifiche riguardano le lavorazioni previste e vengono riferite alle condizioni effettivamente riscontrate.", c.checks, checkPhoto),
     documenti: block5("Le informazioni. *Restano con te*.", "Un fascicolo riferito alla fornitura e alle attivit\xE0 effettive, senza attestazioni generiche.", [
-      ["Perimetro e componenti", `${c.title}: riepilogo di attivit\xE0, prodotti e parti conservate, con le varianti eventualmente concordate.`],
+      ["Perimetro e componenti", `${c.title}: riepilogo di attivit\xE0, prodotti e parti conservate, con i lavori extra eventualmente concordati.`],
       ["Verifiche effettuate", `${c.checks[0][0]} e altri riscontri previsti: registrare esiti, data e anomalie da affrontare.`],
       ["Istruzioni e gestione", "Schede e manuali dei prodotti forniti, indicazioni di uso e manutenzione e documentazione tecnica applicabile alle opere effettuate."],
       ["Assistenza e attivit\xE0 residue", "Contatti, condizioni di garanzia dei prodotti e delle opere, attivit\xE0 ancora da completare e servizi successivi concordati."]
@@ -31392,7 +31392,7 @@ function createSerramentiModuleTemplate(base2, id) {
     pdf_cover_logo_url: null,
     esigenze_default: m.needs.map((titolo) => ({ titolo, descrizione: "" })),
     soluzione_default: m.works.map((titolo) => ({ titolo, descrizione: "" })),
-    perche_noi_default: ["Scelte e finiture riepilogate per iscritto", "Prodotti e lavorazioni distinti nell'offerta", "Varianti da concordare prima dell'esecuzione"],
+    perche_noi_default: ["Scelte e finiture riepilogate per iscritto", "Prodotti e lavorazioni distinti nell'offerta", "Lavori extra da concordare prima dell'esecuzione"],
     incluso_default: [...m.works],
     prossimi_passi_default: ["Confermiamo misure e scelte", "Verifichiamo insieme l'offerta", "Concordiamo tempi e modalit\xE0 di intervento"],
     pdf_cta_finale_titolo: "Definiamo insieme il prossimo passo",
@@ -31636,12 +31636,12 @@ function completeRifacimentoTemplate(seed, base2) {
     soluzione: list([
       ["Un perimetro verificato", "La proposta identifica falde, superfici, punti singolari e rimozioni comprese. La struttura non si considera sostituita se non descritta."],
       ["Strati e dettagli riconoscibili", "Supporto, isolante quando previsto, membrane, manto e raccordi sono descritti secondo la soluzione progettata."],
-      ["Un computo collegato al programma", "Quantit\xE0 e lavorazioni si leggono insieme alle fasi del cantiere, alle esclusioni e alla gestione delle varianti."]
+      ["Un computo collegato al programma", "Quantit\xE0 e lavorazioni si leggono insieme alle fasi del cantiere, alle esclusioni e alla gestione dei lavori extra."]
     ]),
     usp: list([
       ["Offerta leggibile", "Ogni voce identifica ci\xF2 che viene rimosso, conservato o realizzato, con quantit\xE0 e criteri di misura."],
       ["Dettagli prima della chiusura", "Le verifiche e le fotografie concordate documentano i punti che saranno coperti dagli strati successivi."],
-      ["Decisioni tracciate", "Le condizioni non visibili e le varianti vengono condivise con ambito, prezzo e tempi prima dell'esecuzione."]
+      ["Decisioni tracciate", "Le condizioni non visibili e i lavori extra vengono condivisi con ambito, prezzo e tempi prima dell'esecuzione."]
     ]),
     percorso: list([
       ["01 \xB7 Rilievo e progetto", "Si definiscono stato del tetto, falde interessate, soluzione tecnica e approfondimenti necessari."],
@@ -31651,7 +31651,7 @@ function completeRifacimentoTemplate(seed, base2) {
     ]),
     garanzie: list([
       ["Materiali identificati", "I prodotti impiegati sono riconoscibili nelle schede e nella documentazione disponibile della fornitura."],
-      ["Ambito documentato", "Il riepilogo distingue opere nuove, elementi conservati e varianti concordate durante i lavori."],
+      ["Ambito documentato", "Il riepilogo distingue opere nuove, elementi conservati e lavori extra concordati durante i lavori."],
       ["Condizioni esplicite", "Coperture, durate e modalit\xE0 di assistenza sono quelle dei documenti applicabili; non si presumono garanzie aggiuntive."],
       ["Manutenzione conoscibile", "Le indicazioni di cura e controllo seguono i materiali e le caratteristiche della copertura realizzata."]
     ]),
@@ -31711,7 +31711,7 @@ function completeRifacimentoTemplate(seed, base2) {
         ["Riserve", "Annotare completamenti, variazioni e parti non verificate nel riepilogo finale."]
       ]),
       documenti: block("Le scelte del tuo tetto, *da conservare*.", "La documentazione deve permettere di riconoscere ci\xF2 che \xE8 stato realizzato e come richiedere assistenza.", [
-        ["Opere eseguite", "Perimetro, quantit\xE0 e varianti concordate, con riferimenti al computo confermato."],
+        ["Opere eseguite", "Perimetro, quantit\xE0 e lavori extra concordati, con riferimenti al computo confermato."],
         ["Materiali", "Prodotti e schede disponibili e applicabili ai componenti effettivamente utilizzati."],
         ["Verifiche", "Controlli e prove concordate, con esiti, riserve ed eventuali approfondimenti residui."],
         ["Cura e assistenza", "Indicazioni di manutenzione, condizioni applicabili e contatti per le segnalazioni."]
@@ -31868,7 +31868,7 @@ var riparazioniContent = {
     ] },
     documenti: { title: "Un riepilogo della *zona riparata*.", intro: "La consegna deve rendere riconoscibili il problema segnalato, l'ambito lavorato e quanto resta da approfondire.", items: [
       ["Segnalazione iniziale", "Riferimenti della zona e informazioni disponibili all'avvio."],
-      ["Opere e materiali", "Lavorazioni eseguite e componenti utilizzati, comprese le varianti concordate."],
+      ["Opere e materiali", "Lavorazioni eseguite e componenti utilizzati, compresi i lavori extra concordati."],
       ["Esiti e limiti", "Riscontri effettuati, eventuali prove e parti escluse dalle verifiche."],
       ["Assistenza", "Condizioni applicabili, contatti e indicazioni per le segnalazioni successive."]
     ] },
@@ -31898,7 +31898,7 @@ var isolamentoContent = {
   solution: [
     ["Superfici identificate", "La proposta riporta dove si interviene, quali parti restano invariate e le condizioni del supporto da verificare."],
     ["Materiali e dettagli definiti", "Prodotti, spessori, raccordi e altri strati previsti si collegano alla soluzione progettata."],
-    ["Un computo comprensibile", "Preparazioni, posa, dettagli e finiture hanno voci riconoscibili, con esclusioni e varianti esplicite."]
+    ["Un computo comprensibile", "Preparazioni, posa, dettagli e finiture hanno voci riconoscibili, con esclusioni e lavori extra espliciti."]
   ],
   usp: [
     ["Scelte motivate", "La soluzione viene descritta rispetto alla superficie e all'uso previsto, senza considerare equivalenti interventi diversi."],
@@ -31962,7 +31962,7 @@ var isolamentoContent = {
       ["Finiture", "Registrare protezioni, percorsi e completamenti ancora necessari."]
     ] },
     documenti: { title: "Le caratteristiche della *soluzione scelta*.", intro: "I documenti devono collegare la superficie isolata ai materiali e alle opere ricevute.", items: [
-      ["Perimetro", "Superfici e lavorazioni, con eventuali varianti approvate."],
+      ["Perimetro", "Superfici e lavorazioni, con eventuali lavori extra approvati."],
       ["Prodotti", "Schede disponibili e applicabili dei materiali effettivamente utilizzati."],
       ["Riscontri", "Controlli concordati ed eventuali parti non verificabili dopo la chiusura."],
       ["Uso e assistenza", "Indicazioni applicabili per protezioni, accessi e manutenzione, con i contatti di riferimento."]
@@ -32000,7 +32000,7 @@ var impermeabilizzazioneContent = {
   usp: [
     ["Oltre la superficie", "Il computo distingue le lavorazioni sul piano dai dettagli che richiedono voci specifiche."],
     ["Uso e finiture espliciti", "Protezione, pavimentazione e accessibilit\xE0 non vengono lasciate implicite nella parola impermeabilizzazione."],
-    ["Varianti riconoscibili", "Se emergono strati o difetti non verificabili prima, soluzione, prezzo e tempi aggiuntivi vengono concordati."]
+    ["Lavori extra riconoscibili", "Se emergono strati o difetti non verificabili prima, soluzione, prezzo e tempi aggiuntivi vengono concordati."]
   ],
   journey: [
     ["01 \xB7 Rilievo", "Superfici, supporti, dettagli e uso previsto della copertura."],
@@ -32059,7 +32059,7 @@ var impermeabilizzazioneContent = {
       ["Consegna", "Raccogliere esiti, riserve e indicazioni per le attivit\xE0 o verifiche successive."]
     ] },
     documenti: { title: "Conoscere il sistema. *Anche dopo la posa*.", intro: "La documentazione deve collegare le superfici lavorate ai materiali utilizzati e alle relative indicazioni applicabili.", items: [
-      ["Perimetro", "Superfici e dettagli realizzati, con le eventuali varianti concordate."],
+      ["Perimetro", "Superfici e dettagli realizzati, con gli eventuali lavori extra concordati."],
       ["Materiali", "Riferimenti e schede disponibili dei prodotti effettivamente utilizzati."],
       ["Riscontri", "Controlli e prove concordate, con esiti e limitazioni registrati."],
       ["Uso e assistenza", "Indicazioni pertinenti per accessi, manutenzione e contatti successivi."]
@@ -32505,7 +32505,7 @@ function createFullTettiTemplate(base2, id) {
     usp: entries([
       ["Quantit\xE0 leggibili", "Superfici, elementi da sostituire e tratti di raccordo hanno voci distinte: puoi comprendere a cosa si riferisce il prezzo."],
       ["Scelte documentate", "Materiali recuperati e ricambi vengono identificati, senza promettere un'uniformit\xE0 cromatica impossibile da verificare prima della scelta."],
-      ["Varianti concordate", "Se l'apertura localizzata rivela altri problemi, si definiscono lavorazioni, prezzo e tempi aggiuntivi prima di proseguire."]
+      ["Lavori extra concordati", "Se l'apertura localizzata rivela altri problemi, si definiscono lavorazioni, prezzo e tempi aggiuntivi prima di proseguire."]
     ]),
     percorso: entries([
       ["01 \xB7 Verifica e perimetro", "Si rilevano le aree accessibili, i difetti visibili e gli accessi necessari. Il computo chiarisce i limiti dell'intervento."],
@@ -32571,7 +32571,7 @@ function createFullTettiTemplate(base2, id) {
         ["Criticit\xE0 residue", "Annotazione delle anomalie che richiedono approfondimenti o lavorazioni esterne al perimetro."]
       ]),
       documenti: block2("Un riepilogo utile, *anche dopo i lavori*.", "I documenti da consegnare vengono concordati nell'offerta e riferiti ai materiali e alle opere effettivamente forniti.", [
-        ["Ambito eseguito", "Elenco delle zone trattate e delle lavorazioni, comprese le varianti concordate."],
+        ["Ambito eseguito", "Elenco delle zone trattate e delle lavorazioni, compresi i lavori extra concordati."],
         ["Materiali impiegati", "Identificazione dei ricambi e schede disponibili dei materiali utilizzati."],
         ["Riscontro finale", "Riepilogo dei controlli previsti e delle eventuali riserve o criticit\xE0 residue."],
         ["Contatti e manutenzione", "Riferimento per le segnalazioni e indicazioni applicabili alla copertura esistente."]
@@ -32781,7 +32781,7 @@ var finestreContent = {
     ["Un nodo di posa da verificare", "Supporto, controtelaio e raccordi con il muro vengono valutati prima di confermare le lavorazioni."],
     ["Prestazioni documentate", "I valori del prodotto scelto si leggono nelle schede. Il risultato nell'edificio dipende anche dal progetto e dall'esecuzione."]
   ],
-  usp: ["Una scheda leggibile per ogni vano", "Fornitura e lavorazioni distinte", "Varianti condivise prima di eseguirle"],
+  usp: ["Una scheda leggibile per ogni vano", "Fornitura e lavorazioni distinte", "Lavori extra condivisi prima di eseguirli"],
   phases: [
     ["Rilievo degli ambienti", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]],
     ["Scelta dei serramenti", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
@@ -32814,7 +32814,7 @@ var finestreContent = {
     protezione: { title: "Cambiare gli infissi, *organizzare gli spazi*.", intro: "Accessi, protezioni e rimozioni si concordano prima di intervenire nelle aperture della casa.", items: [
       ["Ambienti", "Concordare aree libere, passaggi e protezione di pavimenti, arredi e superfici vicine ai vani."],
       ["Rimozioni", "Definire come gestire i vecchi infissi e i materiali rimossi, quando il servizio \xE8 incluso."],
-      ["Supporti", "Segnalare degrado o difetti emersi, distinguendo le lavorazioni gi\xE0 comprese dalle varianti necessarie."],
+      ["Supporti", "Segnalare degrado o difetti emersi, distinguendo le lavorazioni gi\xE0 comprese dai lavori extra necessari."],
       ["Chiusura delle fasi", "Pianificare le aperture interessate e le eventuali protezioni temporanee secondo il lavoro concordato."]
     ] },
     controlli: { title: "Il riscontro, *vano per vano*.", intro: "La consegna verifica la configurazione installata e le lavorazioni previste, annotando ci\xF2 che resta da completare.", items: [
@@ -32961,7 +32961,7 @@ var porteIngressoContent = {
       ["Accessi e movimentazione", "Concordare spazi di manovra, passaggi e gestione degli ingombri prima della rimozione."],
       ["Protezioni", "Individuare pavimenti, pareti e arredi vicini da proteggere secondo le lavorazioni previste."],
       ["Continuit\xE0 dell'accesso", "Definire tempi e modalit\xE0 della sostituzione e le eventuali chiusure temporanee necessarie."],
-      ["Ripristini", "Precisare gestione della vecchia porta, adattamenti e finiture incluse; gli imprevisti richiedono varianti concordate."]
+      ["Ripristini", "Precisare gestione della vecchia porta, adattamenti e finiture incluse; gli imprevisti richiedono lavori extra concordati."]
     ] },
     controlli: { title: "Una consegna chiara, *anche nei dettagli*.", intro: "I riscontri riguardano la porta installata e le lavorazioni concordate, senza attribuire prestazioni non documentate.", items: [
       ["Configurazione", "Verificare modello, verso di apertura, rivestimenti, maniglie e accessori rispetto alla scheda approvata."],
@@ -33002,7 +33002,7 @@ var porteInterneContent = {
     ["Supporti verificati", "Spessore del muro, stato del vano e quota del pavimento si controllano prima di confermare fornitura e posa."],
     ["Lavorazioni riconoscibili", "Rimozione, telai, coprifili e gli eventuali ripristini sono riportati nelle voci, senza inclusioni implicite."]
   ],
-  usp: ["Aperture scelte in base agli spazi reali", "Anta, telaio e maniglia coordinati", "Varianti e ripristini chiariti prima dei lavori"],
+  usp: ["Aperture scelte in base agli spazi reali", "Anta, telaio e maniglia coordinati", "Lavori extra e ripristini chiariti prima dei lavori"],
   phases: [
     ["Rilievo", ["Misure dei vani", "Pareti e pavimenti", "Passaggi e ingombri"]],
     ["Scelta", ["Battente o scorrevole", "Finiture e campioni", "Maniglie e accessori"]],
@@ -33021,7 +33021,7 @@ var porteInterneContent = {
     ["Le maniglie sono comprese?", "Solo quelle identificate nella fornitura. Modello, finitura e gli eventuali accessori di chiusura devono comparire nella scheda."],
     ["Posso scegliere finiture diverse tra le stanze?", "Se disponibili per il sistema scelto. Ogni vano deve riportare la configurazione approvata; si confrontano campioni e non soltanto fotografie."],
     ["Il controtelaio a scomparsa \xE8 incluso?", "Solo se descritto. Controtelaio, modifiche alla parete e ripristini sono voci distinte da anta e accessori."],
-    ["Il pavimento deve essere gi\xE0 finito?", "Quota e stato del pavimento si concordano prima del rilievo definitivo. Cambiamenti successivi possono richiedere verifiche e varianti alla fornitura."],
+    ["Il pavimento deve essere gi\xE0 finito?", "Quota e stato del pavimento si concordano prima del rilievo definitivo. Cambiamenti successivi possono richiedere verifiche e modifiche alla fornitura."],
     ["La porta offre prestazioni acustiche o antincendio?", "Non si presumono dal tipo di finitura o dall'aspetto. Le esigenze specifiche si confrontano con la documentazione del prodotto e della configurazione proposta."],
     ["Cosa controlliamo alla consegna?", "Modello, finitura, apertura, movimento, chiusura, maniglie e coprifili previsti. Eventuali regolazioni o ripristini residui vengono annotati."]
   ],
@@ -33190,7 +33190,7 @@ var portoniGarageContent = {
       ["Accessi e spazio", "Concordare manovra, deposito e gestione dei mezzi durante la rimozione e la posa."],
       ["Alimentazione", "Pianificare la linea elettrica per il motore e le eventuali predisposizioni."],
       ["Rimozioni", "Definire la gestione del vecchio portone e dei materiali rimossi, quando inclusa."],
-      ["Ripristini", "Precisare controtelaio, adattamenti del vano e finiture; gli imprevisti richiedono varianti concordate."]
+      ["Ripristini", "Precisare controtelaio, adattamenti del vano e finiture; gli imprevisti richiedono lavori extra concordati."]
     ] },
     controlli: { title: "Una consegna verificabile, *anche in sicurezza*.", intro: "I riscontri riguardano il portone installato e le sicurezze previste, senza attribuire funzioni non documentate.", items: [
       ["Configurazione", "Verifica di tipo, misure, pannelli, colore e accessori rispetto alla scheda approvata."],

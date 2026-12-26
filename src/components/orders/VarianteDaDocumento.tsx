@@ -74,7 +74,7 @@ export function VarianteDaDocumento({ companyId, orderId, context, onBozza, aper
       if (data?.error) throw new Error(String(data.error));
       const letta = leggiVarianteDaAi(data?.extracted ?? data);
       if (!letta.titolo && !letta.descrizione && letta.voci.length === 0) {
-        throw new Error(t("Nel documento non ho trovato lavori da aggiungere o togliere. Controlla il file o scrivi la variante a mano."));
+        throw new Error(t("Nel documento non ho trovato lavori da aggiungere o togliere. Controlla il file o scrivi il lavoro extra a mano."));
       }
       const { bozza, avvisi } = bozzaVarianteDaDocumento(letta, {
         ...emptyVariationDraft(),
@@ -83,7 +83,7 @@ export function VarianteDaDocumento({ companyId, orderId, context, onBozza, aper
       });
       setLeggo(false); onAperto(false); setFile(null); setScritto(""); setErrore(null);
       onBozza(bozza);
-      toast.success(t("Variante scritta dal documento: controllala"), avvisi.length
+      toast.success(t("Lavoro extra scritto dal documento: controllalo"), avvisi.length
         ? { description: avvisi.join(" "), duration: 15000 }
         : { description: t("Chiudendo resta come bozza: al cliente parte solo quando la mandi tu.") });
     } catch (e) {
@@ -97,8 +97,8 @@ export function VarianteDaDocumento({ companyId, orderId, context, onBozza, aper
       <Dialog open={aperto} onOpenChange={(o) => !o && chiudi()}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("Variante da un documento")}</DialogTitle>
-            <DialogDescription>{t("Carica il PDF o la foto della richiesta, oppure incolla il testo della mail. L'AI scrive la variante come bozza; tu la controlli prima di mandarla.")}</DialogDescription>
+            <DialogTitle>{t("Lavoro extra da un documento")}</DialogTitle>
+            <DialogDescription>{t("Carica il PDF o la foto della richiesta, oppure incolla il testo della mail. L'AI scrive il lavoro extra come bozza; tu lo controlli prima di mandarlo.")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">
             <div className="space-y-1">
@@ -123,7 +123,7 @@ export function VarianteDaDocumento({ companyId, orderId, context, onBozza, aper
             <Button variant="outline" disabled={leggo} onClick={chiudi}>{t("Annulla")}</Button>
             <Button disabled={leggo || (!file && !scritto.trim())} onClick={() => void leggi()}>
               {leggo ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1.5 h-4 w-4" />}
-              {leggo ? t("Leggo…") : t("Leggi e scrivi la variante")}
+              {leggo ? t("Leggo…") : t("Leggi e scrivi il lavoro extra")}
             </Button>
           </DialogFooter>
         </DialogContent>

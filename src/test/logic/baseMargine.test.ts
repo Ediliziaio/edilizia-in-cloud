@@ -69,7 +69,7 @@ describe("la base del margine è scritta in ogni elenco e riepilogo", () => {
   it("riquadro dell'elenco e metrica della dashboard dicono la base", () => {
     expect(CATALOGO_RIQUADRI.find((r) => r.id === "margine")?.spiegazione).toMatch(/^Contratto meno costi registrati finora/);
     expect(leggi("src/components/orders/OrdinePDF.tsx")).toContain(">Contratto meno costi registrati</Text>");
-    expect(leggi("src/lib/dashboardBuilder/metricRegistry.ts")).toContain("contratto e varianti meno i costi registrati finora");
+    expect(leggi("src/lib/dashboardBuilder/metricRegistry.ts")).toContain("contratto e lavori extra meno i costi registrati finora");
   });
   it("le frasi nuove esistono in tutte le lingue, coi loro parametri", () => {
     expect(NUOVE_FRASI).toContain(TITOLO_CONTRATTO_MENO_COSTI);

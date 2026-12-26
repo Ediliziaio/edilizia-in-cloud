@@ -92,7 +92,7 @@ export async function statoCantiere(
     `📊 *${nome}*${cantiere.client_name ? ` — ${cantiere.client_name}` : ""}`,
     `Stato: ${cantiere.status ?? "n/d"} — SAL: ${sal}%`,
     "",
-    `💰 Valore commessa (con varianti): ${fmtEur(valore)}`,
+    `💰 Valore commessa (con lavori extra): ${fmtEur(valore)}`,
     `📈 Lavorato (SAL): ${fmtEur(valoreLavorato)}`,
     `⏱️ Ore cumulate: ${oreTotali.toFixed(1)}h`,
     typeof marginPct === "string" && marginPct !== "n/d"

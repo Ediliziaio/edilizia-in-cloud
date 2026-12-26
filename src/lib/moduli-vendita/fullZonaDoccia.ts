@@ -22,7 +22,7 @@ export const zonaDocciaContent: TetEditorialContent = {
   usp: [
     ["Oltre la superficie", "L'offerta distingue finiture e lavorazioni sui supporti interessati."],
     ["Ciò che resta è chiaro", "Parti conservate e raccordi hanno un perimetro riconoscibile."],
-    ["Decisioni documentate", "Prodotti, varianti e osservazioni restano leggibili nella proposta."],
+    ["Decisioni documentate", "Prodotti, lavori extra e osservazioni restano leggibili nella proposta."],
   ],
   journey: [
     ["01 · Rilevare", "Doccia esistente, misure, condizioni visibili e obiettivi."],
@@ -33,7 +33,7 @@ export const zonaDocciaContent: TetEditorialContent = {
   guarantees: [
     ["Ambito identificato", "Si distinguono doccia interessata, raccordi e parti escluse."],
     ["Materiali riconoscibili", "La proposta identifica prodotti e finiture effettivamente forniti."],
-    ["Varianti concordate", "Condizioni nascoste e lavorazioni ulteriori si valutano prima di eseguirle."],
+    ["Lavori extra concordati", "Condizioni nascoste e lavorazioni ulteriori si valutano prima di eseguirle."],
     ["Consegna documentata", "Riscontri e istruzioni riguardano le opere realmente eseguite."],
   ],
   schedule: [
@@ -81,7 +81,7 @@ export const zonaDocciaContent: TetEditorialContent = {
       ["Osservazioni", "Registrare quanto emerso e le indicazioni per il primo utilizzo."],
     ] },
     documenti: { title: "Le scelte restano. *Anche dopo i lavori*.", intro: "Si conserva un riepilogo comprensibile della zona rinnovata e dei prodotti forniti. Documenti e istruzioni non estendono la proposta a parti escluse.", items: [
-      ["Configurazione finale", "Offerta e varianti con opere, prodotti e parti mantenute."],
+      ["Configurazione finale", "Offerta e lavori extra con opere, prodotti e parti mantenute."],
       ["Schede e istruzioni", "Informazioni pertinenti alle dotazioni e ai materiali forniti."],
       ["Opere interessate", "Documenti previsti per gli interventi effettivamente eseguiti."],
       ["Consegna", "Riscontri concordati, osservazioni e indicazioni di manutenzione."],

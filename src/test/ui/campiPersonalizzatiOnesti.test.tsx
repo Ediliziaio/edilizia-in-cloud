@@ -257,7 +257,7 @@ describe("la finestra «Nuovo campo»", () => {
     const voci = (await screen.findAllByRole("option")).map((o) => o.textContent);
     expect(voci).toEqual([
       "Contatto", "Cliente e committente", "Opportunità", "Appuntamento", "Commessa", "Preventivo", "Assistenza", "Attività",
-      "Dipendente", "Magazzino", "Fornitore", "Ordine di Variazione", "Giornale dei Lavori", "DUVRI – Sicurezza", "Impianto Cliente", "Subappaltatore",
+      "Dipendente", "Magazzino", "Fornitore", "Lavori extra", "Giornale dei Lavori", "DUVRI – Sicurezza", "Impianto Cliente", "Subappaltatore",
     ]);
   });
 

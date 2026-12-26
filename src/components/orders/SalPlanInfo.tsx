@@ -15,6 +15,6 @@ export function SalPlanInfo({companyId,installments,creating=false,senzaTitolo=f
     <p className="text-xs text-muted-foreground">{rule===null ? t("Regola aziendale non verificata: nessuna maturazione viene presunta.") : rule==="approvato" ? t("La rata collegata matura quando registri l'approvazione oppure il cliente firma il SAL.") : t("La rata collegata matura quando il SAL viene emesso.")} {t("La scelta vale per tutte le commesse dell'azienda.")}</p>
     {rule===null && <Button variant="outline" size="sm" onClick={()=>void qc.invalidateQueries({queryKey:["sal-matura",companyId]})}>{t("Rileggi regola SAL")}</Button>}
     {permissions.canViewSettingsOrders && <a href="/azienda/impostazioni/modelli-pagamento#sal" className="inline-block text-xs text-primary underline">{t("Impostazioni SAL e modelli di pagamento")}</a>}
-    {creating && <p className="text-xs text-muted-foreground">{t("Dopo la creazione: Economia → Varianti, SAL e documenti → Crea verbale. Le fasi suggeriscono le voci; l'ufficio verifica prezzi e avanzamento.")}</p>}
+    {creating && <p className="text-xs text-muted-foreground">{t("Dopo la creazione: Economia → Lavori extra, SAL e documenti → Crea verbale. Le fasi suggeriscono le voci; l'ufficio verifica prezzi e avanzamento.")}</p>}
   </div>;
 }

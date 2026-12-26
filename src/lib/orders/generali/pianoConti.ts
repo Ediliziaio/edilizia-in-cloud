@@ -739,8 +739,8 @@ export function conVariantiAcquirenti(c: Confronto, v: InputPiano["varianti"]): 
   });
   return {
     ...c,
-    ricavi: v.ricavo !== 0 ? [...c.ricavi, riga("ricavo", v.ricavo, "Varianti accettate dagli acquirenti")] : c.ricavi,
-    costi: v.costo !== 0 ? [...c.costi, riga("costo", v.costo, "Costo previsto delle varianti accettate")] : c.costi,
+    ricavi: v.ricavo !== 0 ? [...c.ricavi, riga("ricavo", v.ricavo, "Lavori extra accettati dagli acquirenti")] : c.ricavi,
+    costi: v.costo !== 0 ? [...c.costi, riga("costo", v.costo, "Costo previsto dei lavori extra accettati")] : c.costi,
     totali: {
       ricavi: piu(c.totali.ricavi, v.ricavo),
       costi: piu(c.totali.costi, v.costo),

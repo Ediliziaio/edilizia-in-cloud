@@ -47,7 +47,7 @@ export const porteIngressoContent: SrEditorialContent = {
       ["Accessi e movimentazione", "Concordare spazi di manovra, passaggi e gestione degli ingombri prima della rimozione."],
       ["Protezioni", "Individuare pavimenti, pareti e arredi vicini da proteggere secondo le lavorazioni previste."],
       ["Continuità dell'accesso", "Definire tempi e modalità della sostituzione e le eventuali chiusure temporanee necessarie."],
-      ["Ripristini", "Precisare gestione della vecchia porta, adattamenti e finiture incluse; gli imprevisti richiedono varianti concordate."],
+      ["Ripristini", "Precisare gestione della vecchia porta, adattamenti e finiture incluse; gli imprevisti richiedono lavori extra concordati."],
     ] },
     controlli: { title: "Una consegna chiara, *anche nei dettagli*.", intro: "I riscontri riguardano la porta installata e le lavorazioni concordate, senza attribuire prestazioni non documentate.", items: [
       ["Configurazione", "Verificare modello, verso di apertura, rivestimenti, maniglie e accessori rispetto alla scheda approvata."],

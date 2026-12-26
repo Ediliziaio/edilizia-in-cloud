@@ -192,7 +192,7 @@ export function siteHealthDirectAnswer(text: string, preflight: Awaited<ReturnTy
   }
   if (question.includes("budget")) {
     lines.push("", `**Budget non verificabile**: ${data.budget?.motivo ?? "dati non disponibili"}`);
-    if (data.budget?.numero_superamenti_ricavi > 0) lines.push(`Separatamente, ${data.budget.numero_superamenti_ricavi} commesse hanno costi registrati superiori ai ricavi: verifica costi e varianti nel dettaglio economico. Non è uno scostamento dal budget dei costi.`);
+    if (data.budget?.numero_superamenti_ricavi > 0) lines.push(`Separatamente, ${data.budget.numero_superamenti_ricavi} commesse hanno costi registrati superiori ai ricavi: verifica costi e lavori extra nel dettaglio economico. Non è uno scostamento dal budget dei costi.`);
   }
   return lines.join("\n").trim();
 }

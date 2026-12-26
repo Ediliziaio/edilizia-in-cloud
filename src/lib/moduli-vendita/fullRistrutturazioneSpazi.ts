@@ -34,7 +34,7 @@ export const ristrutturazioneSpaziContent: TetEditorialContent = {
   guarantees: [
     ["Layout condiviso", "Le lavorazioni fanno riferimento alla disposizione e alle scelte confermate."],
     ["Zone interessate", "Pareti, aperture e impianti interessati vengono distinti dalle parti conservate."],
-    ["Varianti concordate", "Nuove esigenze o condizioni emerse si valutano con prezzo e tempi prima della conferma."],
+    ["Lavori extra concordati", "Nuove esigenze o condizioni emerse si valutano con prezzo e tempi prima della conferma."],
     ["Consegna documentata", "Riscontri e documenti riguardano le opere eseguite e gli incarichi effettivamente previsti."],
   ],
   schedule: [
@@ -51,7 +51,7 @@ export const ristrutturazioneSpaziContent: TetEditorialContent = {
     ["Sono inclusi pavimenti, soffitti e tinteggiature?", "Soltanto entro le superfici e le lavorazioni indicate. Raccordi locali e rifacimenti integrali sono ambiti diversi, da confermare prima dell'esecuzione."],
     ["Le nuove finiture saranno uguali a quelle esistenti?", "Disponibilità, usura e lotti possono creare differenze. Materiali, soglie e modalità di raccordo si scelgono prima della posa e si descrivono nella proposta."],
     ["Posso abitare la casa durante i lavori?", "Dipende da accessi, polvere, rumore, utenze e fasi. Aree utilizzabili ed eventuali interruzioni si concordano in base alle condizioni reali, senza automatismi."],
-    ["Che cosa succede se cambio il layout dopo la conferma?", "La variante viene valutata rispetto alle opere già eseguite e alle forniture ordinate. Nuovo perimetro, costi e calendario devono essere confermati prima di procedere."],
+    ["Che cosa succede se cambio il layout dopo la conferma?", "Il lavoro extra viene valutato rispetto alle opere già eseguite e alle forniture ordinate. Nuovo perimetro, costi e calendario devono essere confermati prima di procedere."],
   ],
   blocks: {
     comeFunziona: { title: "Una nuova disposizione. *Ogni opera al suo posto*.", intro: "Spostare una parete può cambiare anche la posizione di porte, prese e punti luce. Confronta la nuova pianta con l’arredo che vuoi mantenere e con i passaggi tra le stanze.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
@@ -83,7 +83,7 @@ export const ristrutturazioneSpaziContent: TetEditorialContent = {
     ] },
     documenti: { title: "La nuova disposizione. *I suoi riferimenti*.", intro: "La documentazione deve chiarire che cosa è stato eseguito e quali incarichi sono compresi. Gli elaborati non vengono sostituiti dalle foto del modello.", items: [
       ["Elaborati condivisi", "Riferimenti del layout e delle revisioni confermate."],
-      ["Varianti", "Modifiche concordate con il relativo ambito finale."],
+      ["Lavori extra", "Modifiche concordate con il relativo ambito finale."],
       ["Opere e impianti", "Documenti pertinenti alle sole lavorazioni realizzate."],
       ["Attività esterne", "Incarichi separati e adempimenti ancora da verificare."],
     ] },

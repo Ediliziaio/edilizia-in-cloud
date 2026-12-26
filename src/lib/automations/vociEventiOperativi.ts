@@ -83,12 +83,12 @@ const VOCI: TriggerDefinition[] = [
     configSchema: [],
   },
   {
-    id: "variante_stato_cambiato", label: "Variante: cambio di stato",
-    description: "Scatta quando una variante nasce, viene mandata al cliente, approvata, rifiutata o annullata",
+    id: "variante_stato_cambiato", label: "Lavoro extra: cambio di stato",
+    description: "Scatta quando un lavoro extra nasce, viene mandato al cliente, approvato, rifiutato o annullato",
     icon: "FileText", categoria: "cantieri", dbEvent: "UPDATE",
     outputVariables: [
       ...cantiere,
-      { id: "variante.id", label: "ID Variante", type: "uuid" },
+      { id: "variante.id", label: "ID lavoro extra", type: "uuid" },
       { id: "variante.numero", label: "Numero", type: "number" },
       { id: "variante.titolo", label: "Titolo", type: "string" },
       { id: "variante.stato", label: "Stato", type: "string" },

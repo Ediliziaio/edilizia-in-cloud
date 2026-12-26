@@ -74,7 +74,7 @@ export const INIZIO_IN_FRASE: Record<string, [string, string?, string?]> = {
   cantiere_in_ritardo: ["un cantiere supera la data di fine"],
   lavorazione_in_ritardo: ["una lavorazione è in ritardo"],
   rapportino_corretto: ["un rapportino è corretto dopo l'approvazione"],
-  variante_stato_cambiato: ["una variante cambia stato"],
+  variante_stato_cambiato: ["un lavoro extra cambia stato"],
   misure_cambiate_dopo_conferma: ["le misure cambiano dopo la conferma"],
   collaudo_chiuso: ["si chiude un verbale di collaudo"],
   collaudo_firmato: ["il cliente firma il collaudo"],

@@ -7,7 +7,7 @@ type PublicVariation=Pick<ReturnType<typeof prepareVariation>,"titolo"|"descrizi
 export interface VariationPdfContext {companyId?:string;orderCode?:string;customerName?:string;currentNet?:number;vatRate?:number;companyName?:string;companyDetails?:string;customerAddress?:string;siteAddress?:string;proposalNumber?:number;proposalRegisteredAt?:string;documentHeading?:string;primaryColor?:string;archivedOriginal?:boolean;parti?:VariationDocumentParts;logo?:string;societarie?:string[]}
 export function variationPdfFilename(orderCode:string|undefined,title:string){
   const part=(value:string)=>value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,65);
-  return `variante-${part(orderCode||"commessa")}-${part(title)||"lavori-extra"}.pdf`;
+  return `lavoro-extra-${part(orderCode||"commessa")}-${part(title)||"lavori-extra"}.pdf`;
 }
 /** Offline proposal: no token, network, persistence, approval or invented signature. */
 export function variationProposalPdf(variation:PublicVariation,context:VariationPdfContext){
@@ -21,7 +21,7 @@ async function buildVariationPdf(variation:PublicVariation,context:VariationPdfC
   if (variation.impatto_giorni !== undefined && (
     [...variation.descrizione.matchAll(/Tempo aggiuntivo richiesto: (\d+) giorni/g)].some(match => Number(match[1]) !== variation.impatto_giorni) ||
     (variation.impatto_giorni > 0 && variation.descrizione.includes("Nessuna estensione dei tempi richiesta."))
-  )) throw new Error("Tempi incoerenti tra descrizione e giorni registrati: verifica la variante.");
+  )) throw new Error("Tempi incoerenti tra descrizione e giorni registrati: verifica il lavoro extra.");
   const impact = variationImpact(context.currentNet,variation.impatto_economico,context.vatRate);
   if (impact?.revisedNet !== null && impact?.revisedNet !== undefined && (context.currentNet! < 0 || impact.revisedNet < 0)) throw new Error("La riduzione supera il valore del contratto: verifica l'importo.");
   const { jsPDF } = await import("jspdf");
@@ -50,9 +50,9 @@ async function buildVariationPdf(variation:PublicVariation,context:VariationPdfC
   const font=(size:number,bold=false,color:[number,number,number]=INK)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(...color);};
   const lines=(text:string,width:number)=>doc.splitTextToSize(clean(text),width) as string[];
   const parts=context.parti;
-  const heading=context.documentHeading?.trim().slice(0,120) || (mode==="proposta" ? "Variante al contratto" : "Lavori extra e varianti");
+  const heading=context.documentHeading?.trim().slice(0,120) || (mode==="proposta" ? "Lavori extra al contratto" : "Lavori extra");
   const number_odv=context.proposalNumber;
-  if (number_odv !== undefined && (!Number.isSafeInteger(number_odv) || number_odv < 1)) throw new Error("Numero OdV non valido.");
+  if (number_odv !== undefined && (!Number.isSafeInteger(number_odv) || number_odv < 1)) throw new Error("Numero del lavoro extra non valido.");
   const registeredDate=variationEventDate(context.proposalRegisteredAt);
   const today=new Date().toLocaleDateString("it-IT",{timeZone:"Europe/Rome"});
 
@@ -61,7 +61,7 @@ async function buildVariationPdf(variation:PublicVariation,context:VariationPdfC
     doc.addPage();
     const top=mm(pagina.margineAlto);
     font(8,true);doc.text(lines(context.companyName || heading,110)[0],LEFT,top);
-    font(8,false,GREY);doc.text(clean([heading,context.orderCode,number_odv!==undefined?`OdV #${number_odv}`:""].filter(Boolean).join(" - ")),RIGHT,top,{align:"right"});
+    font(8,false,GREY);doc.text(clean([heading,context.orderCode,number_odv!==undefined?`N. ${number_odv}`:""].filter(Boolean).join(" - ")),RIGHT,top,{align:"right"});
     doc.setDrawColor(...accent);doc.setLineWidth(mm(testata.filettoSpessore));doc.line(LEFT,top+2.5,RIGHT,top+2.5);doc.setLineWidth(.2);y=top+2.5+mm(testata.spazioDopo);
   };
   const room=(height:number)=>{if(y+height>BOTTOM)continuation();};
@@ -102,7 +102,7 @@ async function buildVariationPdf(variation:PublicVariation,context:VariationPdfC
   const titoloRighe=lines(heading,WIDTH*0.5);
   titoloRighe.forEach((r,i)=>doc.text(r,RIGHT,yd+i*mm(testata.titoloCorpo*1.2),{align:"right"}));
   yd+=(titoloRighe.length-1)*mm(testata.titoloCorpo*1.2)+mm(testata.sottotitoloCorpo)*1.5;
-  font(testata.sottotitoloCorpo,false,GREY);doc.text(clean(number_odv!==undefined?`OdV #${number_odv} del ${registeredDate ?? today}`:`del ${today}`),RIGHT,yd,{align:"right"});
+  font(testata.sottotitoloCorpo,false,GREY);doc.text(clean(number_odv!==undefined?`N. ${number_odv} del ${registeredDate ?? today}`:`del ${today}`),RIGHT,yd,{align:"right"});
   yd+=5.2;
   etichetta(mode==="proposta" ? "Da approvare - Documento non firmato" : "Anteprima bozza - Non salvata, non inviata, non firmata",RIGHT,yd);
   yd+=1.6;

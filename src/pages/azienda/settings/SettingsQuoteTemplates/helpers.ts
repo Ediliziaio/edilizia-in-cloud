@@ -33,7 +33,7 @@ export function descrizioneTipo(kind: QuoteTemplateKind): string {
   switch (kind) {
     case "offerta":    return "Il modello completo del preventivo: mette insieme copertina, prodotti e condizioni.";
     case "copertina":  return "Prima pagina del PDF: immagine, titolo e sottotitolo.";
-    case "condizioni": return "Un unico blocco in coda al PDF: clausole del contratto (garanzia, varianti, penali) e termini legali (privacy, recesso, foro competente).";
+    case "condizioni": return "Un unico blocco in coda al PDF: clausole del contratto (garanzia, lavori extra, penali) e termini legali (privacy, recesso, foro competente).";
     case "legali":     return "Blocco di una volta. Oggi privacy, recesso e foro competente stanno nel blocco «Condizioni e termini legali».";
     case "prodotto":   return "Un prodotto da riusare nelle offerte: immagine, caratteristiche e prezzo indicativo.";
     case "sezione":    return "Un blocco libero da riusare («Chi siamo», «Garanzie», testimonianze).";

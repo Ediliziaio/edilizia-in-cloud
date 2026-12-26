@@ -53,7 +53,7 @@ export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, da
           <DialogTitle>{t(TITLES[type])}</DialogTitle>
           <DialogDescription>
             {type === "revenue"
-              ? <><span className="font-semibold tabular-nums text-foreground">{t(acquisito.length === 1 ? "{n} commessa" : "{n} commesse", { n: acquisito.length })} · {formatEuroRiquadro(acquisito.reduce((somma, r) => somma + r.lordo, 0))}</span> · {t("Contratto più varianti approvate, IVA inclusa.")}</>
+              ? <><span className="font-semibold tabular-nums text-foreground">{t(acquisito.length === 1 ? "{n} commessa" : "{n} commesse", { n: acquisito.length })} · {formatEuroRiquadro(acquisito.reduce((somma, r) => somma + r.lordo, 0))}</span> · {t("Contratto più lavori extra approvati, IVA inclusa.")}</>
               : t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}
           </DialogDescription>
         </DialogHeader>

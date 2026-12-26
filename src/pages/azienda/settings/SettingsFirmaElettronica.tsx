@@ -256,7 +256,7 @@ export default function SettingsFirmaElettronica() {
       <SezioneImpostazione
         id="ripensamento"
         titolo={t("Firma con il codice")}
-        descrizione={t("Preventivi fotovoltaici, ordini, varianti e documenti di cantiere che mandi a firmare con il codice.")}
+        descrizione={t("Preventivi fotovoltaici, ordini, lavori extra e documenti di cantiere che mandi a firmare con il codice.")}
         ambito={<AmbitoImpostazione>{t("Clienti privati")}</AmbitoImpostazione>}
         evidenziata={evidenziata === "ripensamento"}
       >

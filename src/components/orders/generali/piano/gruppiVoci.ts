@@ -12,7 +12,7 @@ export const rigaPiena = (r: RigaConfronto) =>
 
 const ORDINE_CATEGORIE: string[] = [...CATEGORIE_RICAVO, ...CATEGORIE_COSTO];
 export const nomeCategoria = (c: string) =>
-  c === CATEGORIA_VARIANTI ? "Varianti degli acquirenti" : CATEGORIE_PIANO[c as CategoriaPiano]?.nome ?? CHIAVI_REALI[c] ?? c;
+  c === CATEGORIA_VARIANTI ? "Lavori extra degli acquirenti" : CATEGORIE_PIANO[c as CategoriaPiano]?.nome ?? CHIAVI_REALI[c] ?? c;
 
 export interface GruppoVoci {
   categoria: string;

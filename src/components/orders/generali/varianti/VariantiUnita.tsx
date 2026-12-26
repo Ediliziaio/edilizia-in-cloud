@@ -43,7 +43,7 @@ export function VariantiUnita({ generaleId, unita: u, elenco, gestisci }: Props)
   const [aperta, setAperta] = useState<{ id: string; esistente: boolean } | null>(null);
   const d = elenco.varianti;
   if (!d) {
-    return <p className="text-sm text-muted-foreground">{tr("Non riesco a leggere le varianti di questa unità. Riprova tra poco.")}</p>;
+    return <p className="text-sm text-muted-foreground">{tr("Non riesco a leggere i lavori extra di questa unità. Riprova tra poco.")}</p>;
   }
   const varianti = d.varianti.filter((v) => v.orderId === u.orderId).sort((a, b) => a.numero - b.numero);
   const t = totaliVarianti(varianti.filter((v) => !v.inBozza), d.permessi);
@@ -71,15 +71,15 @@ export function VariantiUnita({ generaleId, unita: u, elenco, gestisci }: Props)
       <header className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-3">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <GitBranch className="size-4 text-blue-700 dark:text-blue-300" aria-hidden="true" /> {tr("Varianti di")} {u.sigla}
+            <GitBranch className="size-4 text-blue-700 dark:text-blue-300" aria-hidden="true" /> {tr("Lavori extra di")} {u.sigla}
           </h3>
           {varianti.length > 0 && <p className="text-xs text-muted-foreground">
-            {varianti.length === 1 ? tr("1 variante") : tr("{n} varianti", { n: varianti.length })}
+            {varianti.length === 1 ? tr("1 lavoro extra") : tr("{n} lavori extra", { n: varianti.length })}
             {bozze > 0 && ` · ${bozze === 1 ? tr("1 bozza") : tr("{n} bozze", { n: bozze })}`}
           </p>}
         </div>
         {puoScrivere && <Button size="sm" className="gap-1.5" onClick={() => setAperta({ id: crypto.randomUUID(), esistente: false })}>
-          <Plus className="size-4" aria-hidden="true" /> {tr("Nuova variante")}
+          <Plus className="size-4" aria-hidden="true" /> {tr("Nuovo lavoro extra")}
         </Button>}
       </header>
       {d.permessi.importi && (t.numeroAccettate > 0 || t.numeroProposte > 0) && (
@@ -90,7 +90,7 @@ export function VariantiUnita({ generaleId, unita: u, elenco, gestisci }: Props)
             <dd className="text-[11px] text-muted-foreground">{tr("entrano nel prezzo")}</dd>
           </div>
           <div className="rounded-md border px-2.5 py-1.5">
-            <dt className="text-xs text-muted-foreground">{tr("Prezzo con varianti")}</dt>
+            <dt className="text-xs text-muted-foreground">{tr("Prezzo con lavori extra")}</dt>
             <dd className="font-medium tabular-nums">{prezzo === null ? "—" : euro(prezzo + (t.accettate ?? 0))}</dd>
           </div>
           <div className="rounded-md border px-2.5 py-1.5">
@@ -103,7 +103,7 @@ export function VariantiUnita({ generaleId, unita: u, elenco, gestisci }: Props)
 
       {varianti.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-muted/25 px-4 py-5 text-sm">
-          <p className="font-medium">{tr("Nessuna variante registrata")}</p>
+          <p className="font-medium">{tr("Nessun lavoro extra registrato")}</p>
           {puoScrivere && <p className="mt-1 text-xs text-muted-foreground">{tr("Puoi preparare una proposta per finiture extra e modifiche richieste dall’acquirente.")}</p>}
         </div>
       ) : (
@@ -117,7 +117,7 @@ export function VariantiUnita({ generaleId, unita: u, elenco, gestisci }: Props)
 
       {d.permessi.costi && t.numeroAccettate > 0 && t.costoAccettate !== null && t.accettate !== null && (
         <p className="text-xs text-muted-foreground">
-          {tr("Costo previsto delle accettate {costo}: margine delle varianti {margine}.", { costo: euro(t.costoAccettate), margine: euro(t.accettate - t.costoAccettate) })}{" "}
+          {tr("Costo previsto degli accettati {costo}: margine dei lavori extra {margine}.", { costo: euro(t.costoAccettate), margine: euro(t.accettate - t.costoAccettate) })}{" "}
           {tr("I costi veri arrivano sulla commessa dell'unità, come gli altri.")}
         </p>
       )}
@@ -149,7 +149,7 @@ function RigaVariante({ generaleId, v, vedeImporti, vedeCosti, puoScrivere, onAp
   return (
     <li className="space-y-1.5 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-mono text-xs text-muted-foreground">{t("OdV {numero}", { numero: v.numero })}</span>
+        <span className="font-mono text-xs text-muted-foreground">{t("N. {numero}", { numero: v.numero })}</span>
         <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{v.titolo}</span>
         <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", v.inBozza ? STILE.annullata : STILE[v.stato])}>{v.inBozza ? t("Bozza") : t(NOMI_STATO_VARIANTE[v.stato])}</span>
       </div>

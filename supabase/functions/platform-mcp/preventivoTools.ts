@@ -62,7 +62,7 @@ export const PREVENTIVO_TOOLS: ToolDef[] = [
       const q = await testata(admin, az.id, p.id);
       soloClassico(q);
       if (!APERTI.includes(q.status)) {
-        throw new ToolError(`Il preventivo è «${q.status}»: è già un contratto e non si ritocca. Per un lavoro in più usa una variante dalla commessa.`);
+        throw new ToolError(`Il preventivo è «${q.status}»: è già un contratto e non si ritocca. Per un lavoro in più aggiungi un lavoro extra dalla commessa.`);
       }
       const cambi: Record<string, unknown> = {};
       const testo = (chiave: string, colonna: string, massimo: number) => {
