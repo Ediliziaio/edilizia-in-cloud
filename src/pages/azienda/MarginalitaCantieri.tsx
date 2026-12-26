@@ -1,4 +1,4 @@
-import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import { maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
@@ -22,7 +22,10 @@ import { SedeMargineCard } from "@/components/sedi/SedeMargineCard";
 import { useSediAnalytics } from "@/hooks/useSediAnalytics";
 import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructure";
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
-import { calculateOrderStructureImpact } from "@/lib/controlloGestione/strutturaCommessa";
+import { calculateOrderStructureImpact, strutturaResidua } from "@/lib/controlloGestione/strutturaCommessa";
+import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
+import { lavoroFinito, margineFineLavori } from "@/lib/marginalita/statoLavoro";
+import { CompletaDatiMargine } from "@/components/marginalita/CompletaDatiMargine";
 import { useSedeFilter } from "@/store/sedeFilterStore";
 import { toast } from "sonner";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
@@ -268,13 +271,15 @@ function MargineColorClass(perc: number): string {
 
 
 
-function MargineBadge({ perc }: { perc: number }) {
+/** `neutro`: il lavoro è aperto e il numero può solo scendere, un verde sarebbe una promessa. */
+function MargineBadge({ perc, neutro }: { perc: number; neutro?: boolean }) {
   return (
     <Badge
       className={cn(
         "text-xs font-semibold tabular-nums",
-        perc >= 25 && "bg-green-100 text-green-800 border-green-200 border",
-        perc >= 10 && perc < 25 && "bg-orange-100 text-orange-800 border-orange-200 border",
+        neutro && perc >= 10 && "border border-slate-200 bg-slate-100 text-slate-700",
+        !neutro && perc >= 25 && "bg-green-100 text-green-800 border-green-200 border",
+        !neutro && perc >= 10 && perc < 25 && "bg-orange-100 text-orange-800 border-orange-200 border",
         perc < 10 && "bg-red-100 text-red-800 border-red-200 border",
       )}
     >
@@ -283,22 +288,26 @@ function MargineBadge({ perc }: { perc: number }) {
   );
 }
 
-function MarginHealthBadge({ perc, target }: { perc: number; target: number }) {
+/** Nome e colori di ogni stato: gli stessi nella tabella e nell'elenco da telefono. */
+const STATO_MARGINE: Record<FasciaMargine, { nome: string; pillola: string; tono: TonoStato }> = {
+  perdita: { nome: "In perdita", pillola: "border-red-200 bg-red-100 text-red-800", tono: "rosso" },
+  a_rischio: { nome: "A rischio perdita", pillola: "border-red-200 bg-red-50 text-red-700", tono: "rosso" },
+  sotto_target: { nome: "Sotto target", pillola: "border-allerta-200 bg-allerta-100 text-allerta-800", tono: "arancio" },
+  provvisorio: { nome: "Provvisorio", pillola: "border-slate-200 bg-slate-100 text-slate-700", tono: "grigio" },
+  da_monitorare: { nome: "Da monitorare", pillola: "border-orange-200 bg-orange-100 text-orange-800", tono: "arancio" },
+  sano: { nome: "Sano", pillola: "border-green-200 bg-green-100 text-green-800", tono: "verde" },
+  incompleto: { nome: "Dati incompleti", pillola: "border-allerta-200 bg-allerta-50 text-allerta-700", tono: "arancio" },
+};
+
+function MarginHealthBadge({ fascia }: { fascia: FasciaMargine }) {
   const t = useT();
-  const fascia = fasciaMargine({ affidabile: true, nettoPct: perc, targetPct: target });
-  if (fascia === "perdita") {
-    return <Badge className="border border-red-200 bg-red-100 text-red-800">{t("In perdita")}</Badge>;
-  }
-  if (fascia === "sotto_target") {
-    return <Badge className="border border-allerta-200 bg-allerta-100 text-allerta-800">{t("Sotto target")}</Badge>;
-  }
-  if (fascia === "da_monitorare") {
-    return <Badge className="border border-orange-200 bg-orange-100 text-orange-800">{t("Da monitorare")}</Badge>;
-  }
-  return <Badge className="border border-green-200 bg-green-100 text-green-800">{t("Sano")}</Badge>;
+  return <Badge className={cn("whitespace-nowrap border", STATO_MARGINE[fascia].pillola)}>{t(STATO_MARGINE[fascia].nome)}</Badge>;
 }
 
-const STATI_MARGINE = ["perdita", "sotto_target", "da_monitorare", "sano", "incompleto"] as const satisfies readonly FasciaMargine[];
+/** Un lavoro provvisorio non è un problema da risolvere: non entra tra quelli «da controllare». */
+const daControllare = (tone: string) => tone !== "green" && tone !== "slate";
+
+const STATI_MARGINE = ["perdita", "a_rischio", "sotto_target", "provvisorio", "da_monitorare", "sano", "incompleto"] as const satisfies readonly FasciaMargine[];
 
 export default function MarginalitaCantieri() {
   const companyId = useEffectiveCompanyId();
@@ -479,6 +488,39 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     };
   }, [overheadPct, structure.data]);
 
+  // Il costo previsto serve solo dove il lavoro è aperto e il margine si può calcolare.
+  const daStimare = useMemo(
+    () => (commesseCdg.data ? rows.filter((row) => hasReliableMargin(row) && !lavoroFinito(row, avanzamentoPerCommessa.get(row.id))).map((row) => row.id).sort() : []),
+    [rows, commesseCdg.data, avanzamentoPerCommessa],
+  );
+  const { data: previsti, error: previstiError, refetch: refetchPrevisti } = useQuery({
+    queryKey: ["marginalita-costo-previsto", companyId, daStimare],
+    queryFn: () => leggiCostoPrevistoCommesse(daStimare),
+    enabled: !!companyId && daStimare.length > 0,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  /** Stato della commessa: uno solo per tabella, filtri, elenco da telefono, azioni e frase in testata. */
+  const statoMargine = useCallback((row: MarginalitaRow) => {
+    const avanzamento = avanzamentoPerCommessa.get(row.id);
+    const adjusted = getAdjustedMargin(row);
+    const affidabile = hasReliableMargin(row);
+    const aperto = !lavoroFinito(row, avanzamento);
+    const fineLavoriPct = margineFineLavori(row, avanzamento, previsti?.get(row.id));
+    const ricavo = safeNumber(row.preventivo_totale);
+    // Alla struttura di oggi si aggiunge quella che manca fino alla fine lavori, se le date la dicono.
+    const futura = adjusted.source === "automatic" && ricavo > 0
+      ? strutturaResidua(row.work_start_date, row.work_end_date, structure.data?.today ?? "", structure.data?.monthlyPerActiveOrder ?? null, !aperto) ?? 0
+      : 0;
+    const stimaNettaPct = fineLavoriPct === null ? null : fineLavoriPct - adjusted.structurePct - (futura > 0 ? (futura / ricavo) * 100 : 0);
+    return {
+      adjusted, aperto, fineLavoriPct,
+      /** Il margine su cui si giudica: la stima a fine lavori se c'è, altrimenti quello di oggi. */
+      giudicatoPct: stimaNettaPct === null ? adjusted.adjustedMarginPct : Math.min(stimaNettaPct, adjusted.adjustedMarginPct),
+      fascia: fasciaMargine({ affidabile, nettoPct: adjusted.adjustedMarginPct, targetPct: targetMarginPct, aperto, stimaNettaPct }),
+    };
+  }, [avanzamentoPerCommessa, getAdjustedMargin, previsti, structure.data, targetMarginPct]);
+
   const {
     data: anomalies = [],
     isFetching: isFetchingAnomalies,
@@ -569,8 +611,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
   const getMarginDecision = useCallback((row: MarginalitaRow, tr: Traduttore = italiano) => {
     const preventivoTotale = safeNumber(row.preventivo_totale);
     const consuntivo = safeNumber(row.consuntivo);
-    const adjusted = getAdjustedMargin(row);
-    const margineNetto = adjusted.adjustedMarginPct;
+    const { adjusted, fascia, giudicatoPct: margineNetto } = statoMargine(row);
     const conStruttura = adjusted.source !== "none";
     const anomaly = getOrderAnomalySummary(row.id);
     const targetGapPct = Math.max(0, targetMarginPct - margineNetto);
@@ -594,7 +635,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         recoveryAmount: 0,
       };
     }
-    if (margineNetto < 0) {
+    if (fascia === "perdita") {
       return {
         label: tr("Perdita netta"),
         detail: anomaly?.topCause
@@ -602,6 +643,14 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
           : adjusted.source === "none"
             ? tr("I costi diretti superano il ricavo.")
             : tr("Costi diretti e struttura stimata superano il ricavo."),
+        tone: "red" as const,
+        recoveryAmount,
+      };
+    }
+    if (fascia === "a_rischio") {
+      return {
+        label: tr("A rischio perdita"),
+        detail: tr("Con i costi che mancano a fine lavori la stima è sotto zero ({percento}%): controlla costi previsti e varianti.", { percento: formatNumero(margineNetto) }),
         tone: "red" as const,
         recoveryAmount,
       };
@@ -614,7 +663,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         recoveryAmount,
       };
     }
-    if (margineNetto < targetMarginPct) {
+    if (fascia === "sotto_target") {
       return {
         label: tr("Sotto target"),
         detail: conStruttura
@@ -624,7 +673,15 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         recoveryAmount,
       };
     }
-    if (fasciaMargine({ affidabile: true, nettoPct: margineNetto, targetPct: targetMarginPct }) === "da_monitorare") {
+    if (fascia === "provvisorio") {
+      return {
+        label: tr("Provvisorio"),
+        detail: tr("Lavoro aperto senza stima a fine lavori: mancano i costi ancora da sostenere. Aggiorna l'avanzamento o i costi previsti."),
+        tone: "slate" as const,
+        recoveryAmount: 0,
+      };
+    }
+    if (fascia === "da_monitorare") {
       return {
         label: tr("Da monitorare"),
         detail: conStruttura
@@ -648,7 +705,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       tone: "green" as const,
       recoveryAmount,
     };
-  }, [getAdjustedMargin, getOrderAnomalySummary, targetMarginPct]);
+  }, [statoMargine, getOrderAnomalySummary, targetMarginPct]);
 
   // ── Anni disponibili per il filtro ───────────────────────────
   const anniDisponibili = useMemo(() => {
@@ -673,11 +730,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     }
     result = result.filter((r) => {
       if (healthFilter === "tutti") return true;
-      return fasciaMargine({
-        affidabile: hasReliableMargin(r),
-        nettoPct: getAdjustedMargin(r).adjustedMarginPct,
-        targetPct: targetMarginPct,
-      }) === healthFilter;
+      return statoMargine(r).fascia === healthFilter;
     });
     const getSortValue = (row: MarginalitaRow, key: MarginalitaSortKey) => {
       const adjusted = getAdjustedMargin(row);
@@ -687,7 +740,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         case "cliente":
           return row.cliente_nome ?? "";
         case "stato":
-          return hasReliableMargin(row) ? adjusted.adjustedMarginPct : -Infinity;
+          return hasReliableMargin(row) ? statoMargine(row).giudicatoPct : -Infinity;
         case "preventivo":
           return safeNumber(row.preventivo_totale);
         case "consuntivo":
@@ -719,7 +772,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       const order = compareSortValues(getSortValue(a, sort.key), getSortValue(b, sort.key));
       return sort.direction === "asc" ? order : -order;
     });
-  }, [rows, annoFilter, search, healthFilter, targetMarginPct, sort, getAdjustedMargin]);
+  }, [rows, annoFilter, search, healthFilter, sort, getAdjustedMargin, statoMargine]);
 
   // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste che c'era già.
   // Materiali ed errori restano dietro «Dettagli costi», come prima.
@@ -777,6 +830,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       "Anomalie aperte",
       "Motivo rischio",
       "Azione",
+      "Stato",
+      "Margine a fine lavori %",
     ];
     const righe = filtered.map((row) => {
       const preventivoTotale = safeNumber(row.preventivo_totale);
@@ -808,6 +863,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         anomaliesError || isFetchingAnomalies ? null : anomaly?.openCount ?? 0,
         decision.label,
         decision.detail,
+        STATO_MARGINE[statoMargine(row).fascia].nome,
+        statoMargine(row).fineLavoriPct,
       ];
     });
     const vista = [{ chiave: "cantieri", titolo: "Marginalità cantieri", dati: null as unknown, tabelle: [{ titolo: "Marginalità cantieri", colonne, righe: righe.map((x) => x.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))) }] }];
@@ -833,8 +890,13 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const avgMargineNettoPerc = structuredRevenue > 0 ? (adjustedMarginTotal / structuredRevenue) * 100 : 0;
     const incompleteCount = filtered.length - reliableRows.length;
     // Stessa regola dell'elenco «Azioni operative» e della frase in testata.
-    const riskCount = filtered.filter((r) => getMarginDecision(r).tone !== "green").length;
-    const inPerdita = reliableRows.filter((r) => fasciaMargine({ affidabile: true, nettoPct: getAdjustedMargin(r).adjustedMarginPct, targetPct: targetMarginPct }) === "perdita").length;
+    const riskCount = filtered.filter((r) => daControllare(getMarginDecision(r).tone)).length;
+const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita");
+    const inPerdita = perdite.length;
+    // La frase in testata nomina la struttura solo se la quota è stata calcolata per tutte le commesse in perdita.
+    const perditeConStruttura = perdite.filter((r) => getAdjustedMargin(r).source !== "none").length;
+    const aRischio = reliableRows.filter((r) => statoMargine(r).fascia === "a_rischio").length;
+    const provvisorie = reliableRows.filter((r) => statoMargine(r).fascia === "provvisorio").length;
     const errorCost = filtered.reduce((s, r) => s + safeNumber(r.costo_errori), 0);
     const purchaseCost = filtered.reduce(
       (s, r) => s + safeNumber(r.costo_acquisti) + safeNumber(r.costo_materiali_magazzino),
@@ -871,6 +933,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       incompleteCount,
       riskCount,
       inPerdita,
+      perditeConStruttura,
+      aRischio,
+      provvisorie,
       errorCost,
       purchaseCost,
       vehicleEstimateTotal,
@@ -881,26 +946,28 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       openAnomalyCost,
       openAnomalyCount,
     };
-  }, [filtered, vehicleEstimateByOrder, quotaMezzi, getAdjustedMargin, getMarginDecision, getOrderAnomalySummary, targetMarginPct]);
+  }, [filtered, vehicleEstimateByOrder, quotaMezzi, getAdjustedMargin, getMarginDecision, getOrderAnomalySummary, statoMargine]);
 
   const marginControl = useMemo(() => {
     const riskRows = filtered
       .map((row) => {
         const decision = getMarginDecision(row, t);
-        const margineNetto = getAdjustedMargin(row).adjustedMarginPct;
+        const margineNetto = statoMargine(row).giudicatoPct;
         return { row, decision, margineNetto };
       })
-      .filter((item) => item.decision.tone !== "green")
+      .filter((item) => daControllare(item.decision.tone))
       .sort((a, b) => b.decision.recoveryAmount - a.decision.recoveryAmount || a.margineNetto - b.margineNetto);
 
     const insight = filtered.length === 0
       ? t("Nessuna commessa nella vista corrente. Modifica i filtri per visualizzare i risultati.")
       : riskRows.length > 0
       ? `${t(riskRows.length === 1 ? "{n} commessa richiede attenzione." : "{n} commesse richiedono attenzione.", { n: riskRows.length })} ${kpi.reliableCount > 0 ? t("Gap economico calcolabile rispetto al target dopo struttura {percento}%: {importo}.", { percento: formatNumero(targetMarginPct), importo: formatCurrency(kpi.targetRecovery) }) : t("Gap non calcolabile con dati incompleti.")}${kpi.incompleteCount > 0 ? ` ${t("{n} senza costi completi.", { n: kpi.incompleteCount })}` : ""}`
+      : kpi.provvisorie > 0
+      ? t(kpi.provvisorie === 1 ? "{n} lavoro aperto è ancora provvisorio: mancano i costi da sostenere." : "{n} lavori aperti sono ancora provvisori: mancano i costi da sostenere.", { n: kpi.provvisorie })
       : t("Le commesse filtrate sono sopra il target dopo struttura {percento}%.", { percento: formatNumero(targetMarginPct) });
 
     return { riskRows: riskRows.slice(0, 5), insight };
-  }, [filtered, targetMarginPct, kpi.incompleteCount, kpi.reliableCount, kpi.targetRecovery, getAdjustedMargin, getMarginDecision, t]);
+  }, [filtered, targetMarginPct, kpi.incompleteCount, kpi.reliableCount, kpi.provvisorie, kpi.targetRecovery, statoMargine, getMarginDecision, t]);
 
   const { sediSelezionate, periodo, tipoSede } = useSedeFilter();
   const { data: sediData, error: sediError, refetch: refetchSediData } = useSediAnalytics({
@@ -942,6 +1009,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       .sort((a, b) => b.margine_pct - a.margine_pct);
   }, [piuSedi, sedePerCommessa, rows, periodo, sediData, sediSelezionate, tipoSede]);
 
+  const rigaDettaglio = drillRow ? rows.find((row) => row.id === drillRow.id) ?? drillRow : null;
+  const dettaglio = rigaDettaglio ? statoMargine(rigaDettaglio) : null;
+
   return (
     <div className="space-y-3">
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta vista» nel «⋯»; «Aggiorna dati»
@@ -961,6 +1031,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                 ]);
                 await structure.refetch();
                 await commesseCdg.refetch();
+                if (daStimare.length > 0) await refetchPrevisti();
               } finally { setRefreshing(false); }
             }}
             disabled={isFetching || refreshing}
@@ -999,14 +1070,26 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       {anomaliesError && <p role="alert" className="text-xs text-orange-700 dark:text-orange-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
       {!isLoading && !error && filtered.length > 0 && (
         <Risposta
-          tono={kpi.inPerdita > 0 ? "male" : kpi.reliableCount === 0 ? "manca" : "bene"}
+          tono={kpi.inPerdita > 0 ? "male" : kpi.aRischio > 0 ? "attenzione" : kpi.reliableCount === kpi.provvisorie ? "manca" : "bene"}
           frase={kpi.inPerdita > 0
-            ? kpi.inPerdita === 1 ? t("Un cantiere su {tot} perde soldi, contando anche la struttura.", { tot: filtered.length }) : t("{n} cantieri su {tot} perdono soldi, contando anche la struttura.", { n: kpi.inPerdita, tot: filtered.length })
+            ? kpi.perditeConStruttura === kpi.inPerdita
+              ? kpi.inPerdita === 1 ? t("Un cantiere su {tot} perde soldi, contando anche la struttura.", { tot: filtered.length }) : t("{n} cantieri su {tot} perdono soldi, contando anche la struttura.", { n: kpi.inPerdita, tot: filtered.length })
+              : kpi.inPerdita === 1 ? t("Un cantiere su {tot} perde soldi.", { tot: filtered.length }) : t("{n} cantieri su {tot} perdono soldi.", { n: kpi.inPerdita, tot: filtered.length })
+            : kpi.aRischio > 0 ? kpi.aRischio === 1 ? t("Un cantiere su {tot} rischia di chiudere in perdita.", { tot: filtered.length }) : t("{n} cantieri su {tot} rischiano di chiudere in perdita.", { n: kpi.aRischio, tot: filtered.length })
             : kpi.reliableCount === 0 ? t("Non si può ancora dire: mancano i costi o i lavori sono appena iniziati.") : t("Nessun cantiere perde soldi, con i costi registrati finora.")}
-          perche={t("Lo stato conta anche l'affitto, l'ufficio e gli altri costi fissi: per questo un cantiere può essere in perdita con un margine positivo.")}
-          to={kpi.inPerdita > 0 && healthFilter !== "perdita" ? "?tab=marginalita&margine_stato=perdita" : undefined} cta={t("Vedi solo quelli in perdita")}
+          perche={<>
+            {kpi.structuredCount + kpi.simulatedCount > 0
+              ? t("Lo stato conta anche l'affitto, l'ufficio e gli altri costi fissi: per questo un cantiere può essere in perdita con un margine positivo.")
+              : kpi.reliableCount > 0 ? t("Affitto, ufficio e altri costi fissi non sono contati: mancano le date dei lavori o la percentuale dell'azienda.") : null}
+            {kpi.provvisorie > 0 && ` ${t(kpi.provvisorie === 1 ? "{n} lavoro aperto è ancora provvisorio: mancano i costi da sostenere." : "{n} lavori aperti sono ancora provvisori: mancano i costi da sostenere.", { n: kpi.provvisorie })}`}
+          </>}
+          {...(kpi.inPerdita > 0 && healthFilter !== "perdita"
+            ? { to: "?tab=marginalita&margine_stato=perdita", cta: t("Vedi solo quelli in perdita") }
+            : kpi.inPerdita === 0 && kpi.aRischio > 0 && healthFilter !== "a_rischio"
+              ? { to: "?tab=marginalita&margine_stato=a_rischio", cta: t("Vedi solo quelli a rischio") } : {})}
         />
       )}
+      {previstiError && <p role="alert" className="text-xs text-orange-700 dark:text-orange-300">{t("Costi previsti non caricati: la stima a fine lavori usa solo l'avanzamento. Premi Aggiorna dati per riprovare.")}</p>}
       <FasciaNumeri label={t("Riepilogo marginalità")} titolo={t("Marginalità della vista")} nota={t("Importi imponibili · percentuali ponderate sui ricavi")}
         destra={<span className="text-xs">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</span>}>
         <Dato nome={t("Contratto − costi")} icona={BarChart3}
@@ -1054,7 +1137,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             {[
               { key: "tutti", label: t("Tutti gli stati") },
               { key: "perdita", label: t("In perdita") },
+              { key: "a_rischio", label: t("A rischio perdita") },
               { key: "sotto_target", label: t("Sotto target") },
+              { key: "provvisorio", label: t("Provvisori") },
               { key: "da_monitorare", label: t("Da monitorare") },
               { key: "sano", label: t("Sani") },
               { key: "incompleto", label: t("Dati incompleti") },
@@ -1218,6 +1303,12 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         </details>
       </div>
 
+      {!isLoading && !error && <CompletaDatiMargine
+        righe={filtered} avanzamenti={avanzamentoPerCommessa} oggi={structure.data?.today ?? new Date().toLocaleDateString("en-CA")}
+        senzaPercentuale={!!righeLette && !marginSettingsError && marginSettings !== undefined && configuredOverheadPct == null}
+        senzaObiettivo={!!righeLette && !marginSettingsError && marginSettings !== undefined && configuredTargetMarginPct == null}
+      />}
+
       {/* ── Performance per Sede ───────────────────────────── */}
       {sediError && <p role="alert" className="text-sm text-orange-800">{t("Analisi delle sedi non caricata. Premi Aggiorna dati per riprovare.")}</p>}
       {piuSedi && (
@@ -1343,7 +1434,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                   const costoAcquisti = safeNumber(row.costo_acquisti);
                   const costoMagazzino = safeNumber(row.costo_materiali_magazzino);
                   const costoErrori = safeNumber(row.costo_errori);
-                  const adjusted = getAdjustedMargin(row);
+                  const { adjusted, fascia, fineLavoriPct } = statoMargine(row);
+                  const neutro = fascia === "provvisorio" || fascia === "a_rischio";
                   const margineNetto = adjusted.adjustedMarginPct;
                   const margineNettoAbs = adjusted.adjustedMargin;
                   const overheadAllocato = adjusted.structureAmount;
@@ -1377,7 +1469,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                       <TableCell className="text-right tabular-nums text-muted-foreground" title={notaAvanzamento(cdg) ?? undefined}>{!aperta ? "—" : `${Math.round(aperta.pct_avanzamento * 100)}%`}</TableCell>
                         ),
                         fineLavori: (
-                      <TableCell className="text-right tabular-nums text-muted-foreground">{aperta && notaAvanzamento(aperta) && aperta.margine_atteso_perc !== null ? `${aperta.margine_atteso_perc.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}</TableCell>
+                      <TableCell className={cn("text-right tabular-nums", fineLavoriPct !== null && fineLavoriPct < 0 ? "text-red-700" : "text-muted-foreground")}>{fineLavoriPct !== null ? `${fineLavoriPct.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}</TableCell>
                         ),
                         cliente: (
                       <TableCell><span title={row.cliente_nome || undefined} className="block max-w-[200px] truncate text-muted-foreground">{row.cliente_nome || "–"}</span></TableCell>
@@ -1385,9 +1477,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         stato: (
                       <TableCell>
                         <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="flex items-center gap-1.5 [&_.inline-flex]:text-[10px]">
-                          {reliable
-                            ? <MarginHealthBadge perc={margineNetto} target={targetMarginPct} />
-                            : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
+                          <MarginHealthBadge fascia={fascia} />
                           {reliable && marginePerc > 0 && margineNetto < 0 && <span className="whitespace-nowrap text-[11px] text-muted-foreground">{t("{percento}% dopo struttura", { percento: margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }) })}</span>}
                           {anomaly?.openCount ? <span className="text-[11px] text-orange-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}</span> : null}
                         </div>
@@ -1400,7 +1490,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                       <TableCell className="whitespace-nowrap text-right tabular-nums">{formatCurrency(consuntivo)}</TableCell>
                         ),
                         margine: (
-                      <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(marginePerc))}>
+                      <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", neutro && marginePerc >= 10 ? "text-foreground" : MargineColorClass(marginePerc))}>
                         {reliable ? formatCurrency(margine) : "—"}
                       </TableCell>
                         ),
@@ -1417,7 +1507,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         ),
                         marginePerc: (
                       <TableCell className="text-center">
-                        {reliable ? <MargineBadge perc={marginePerc} /> : <span className="text-muted-foreground">—</span>}
+                        {reliable ? <MargineBadge perc={marginePerc} neutro={neutro} /> : <span className="text-muted-foreground">—</span>}
                       </TableCell>
                         ),
                         struttura: (
@@ -1439,12 +1529,12 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                       </TableCell>
                         ),
                         dopoStruttura: (
-                      <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(margineNetto))}>
+                      <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", neutro && margineNetto >= 10 ? "text-foreground" : MargineColorClass(margineNetto))}>
                         {reliable && adjusted.source !== "none" ? formatCurrency(margineNettoAbs) : "—"}
                       </TableCell>
                         ),
                         dopoStrutturaPerc: (
-                      <TableCell className={cn("text-right tabular-nums", MargineColorClass(margineNetto))}>
+                      <TableCell className={cn("text-right tabular-nums", neutro && margineNetto >= 10 ? "text-foreground" : MargineColorClass(margineNetto))}>
                         {reliable && adjusted.source !== "none" ? `${margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%` : "—"}
                       </TableCell>
                         ),
@@ -1499,16 +1589,18 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
           <ElencoTelefono etichetta={t("Commesse")}>
             {filtered.map((row) => {
               const marginePerc = safeNumber(row.margine_perc);
-              const adjusted = getAdjustedMargin(row);
+              const { adjusted, fascia } = statoMargine(row);
+              const neutro = fascia === "provvisorio" || fascia === "a_rischio";
               const reliable = hasReliableMargin(row);
               const conStruttura = reliable && adjusted.source !== "none";
               return (
                 <RigaElenco key={row.id} onApri={() => setDrillRow(row)} etichetta={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}
                   titolo={row.description || (row.order_code ? `#${row.order_code}` : "–")}
-                  nota={note(row.order_code && `#${row.order_code}`, `${t("Contratto − costi")} ${reliable ? formatCurrency(safeNumber(row.margine)) : "—"}`)}
-                  altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
-                  valore={reliable ? <MargineBadge perc={marginePerc} /> : undefined}
-                  stato={reliable ? undefined : <StatoRiga tono="arancio">{t("Dati incompleti")}</StatoRiga>} />
+                  nota={note(row.order_code && `#${row.order_code}`, reliable ? `${formatCurrency(safeNumber(row.margine))} ${t("Contratto − costi")}` : `${t("Contratto − costi")} —`)}
+                  // L'importo prima dell'etichetta: se accanto allo stato manca posto si taglia la parola, non la cifra.
+                  altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura && !(neutro && adjusted.adjustedMarginPct >= 10) ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
+                  valore={reliable ? <MargineBadge perc={marginePerc} neutro={neutro} /> : undefined}
+                  stato={<StatoRiga tono={STATO_MARGINE[fascia].tono}>{t(STATO_MARGINE[fascia].nome)}</StatoRiga>} />
               );
             })}
           </ElencoTelefono>
@@ -1520,8 +1612,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         open={!!drillRow}
         onClose={() => setDrillRow(null)}
         row={rows.find((row) => row.id === drillRow?.id) ?? null}
-        structureImpact={drillRow ? getAdjustedMargin(rows.find((row) => row.id === drillRow.id) ?? drillRow) : undefined}
+        structureImpact={dettaglio?.adjusted}
         targetMarginPct={targetMarginPct}
+        stato={dettaglio ? { fascia: dettaglio.fascia, fineLavoriPct: dettaglio.fineLavoriPct } : undefined}
       />
     </div>
   );
