@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
 import type { QuadroPagamenti } from "@/lib/orders/quadroPagamenti";
 import { previsioneAFinire } from "@/lib/orders/previsioneAFinire";
+import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { isValidElement } from "react";
 import { createOrdinePDFDocument } from "@/components/orders/OrdinePDF";
@@ -60,6 +61,23 @@ describe("dossier economico della commessa", () => {
     expect(html).toContain("4.631,33");
     expect(html).toContain("Ordini aperti · 11.748,00");
     expect(html).toContain("Costi e impegni · 16.379,33");
+  });
+  it("la trattenuta bancaria è una riga del conto, non della cassa", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    const stampa = (trattenuta?: TrattenutaConto) => htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true, trattenuta });
+    const colonne = { budget: 2000, consuntivo: 1685.53, aFinire: 314.47, finale: 2000, delta: 0 };
+    expect(stampa()).not.toContain("Trattenuta bancaria");
+    const con = stampa({ colonne, daVerificare: false });
+    expect(con).toContain("Trattenuta bancaria<small>costo senza fattura</small>");
+    expect(con).toContain("1.685,53");
+    expect(con).toContain("Margine dopo trattenuta");
+    expect(con).toContain('Saldo di cassa</small><b class="">18.694,07');
+  });
+  it("chiusa senza SAL e fatturata: la stampa parla di contratto, non di SAL", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true, baseSal: d.conto.ricavi, baseContratto: true });
+    expect(html).toContain("Contratto fatturato");
+    expect(html).not.toMatch(/Margine su SAL|Ricavi su SAL|sul SAL confermato/);
   });
   it("non stampa percentuali di fase su un venduto superiore al contratto", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");

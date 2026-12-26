@@ -1,3 +1,4 @@
+import { baseTrattenuta, margineDopoTrattenuta, notaTrattenuta, type TrattenutaConto } from "./ritenutaCommessa";
 import type { CostoDellaVoce } from "./filtroDettaglioConto";
 import type { PrevisioneAFinire } from "./previsioneAFinire";
 
@@ -69,7 +70,7 @@ export function scenarioFinale(
   };
 }
 
-export function righeExport(p: PrevisioneAFinire, mostraMargini: boolean) {
+export function righeExport(p: PrevisioneAFinire, mostraMargini: boolean, tr?: TrattenutaConto | null) {
   const riga = (label: string, c: typeof p.ricavi) => [
     label,
     c.budget,
@@ -96,5 +97,7 @@ export function righeExport(p: PrevisioneAFinire, mostraMargini: boolean) {
           ...limite("Margine dopo struttura · massimo possibile", p.margineDopoStruttura, p.margineDopoStrutturaMassimo),
         ]
       : []),
+    ...(tr ? [riga(`Trattenuta bancaria · ${notaTrattenuta(tr)}`, tr.colonne)] : []),
+    ...(tr && mostraMargini ? [riga("Margine dopo trattenuta", margineDopoTrattenuta(baseTrattenuta(p), tr.colonne))] : []),
   ];
 }

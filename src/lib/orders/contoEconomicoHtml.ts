@@ -1,3 +1,4 @@
+import { baseTrattenuta, margineDopoTrattenuta, notaTrattenuta, type TrattenutaConto } from "./ritenutaCommessa";
 import { graficoRisultato } from "./graficoRisultato";
 import type { ColonnePrevisione, PrevisioneAFinire } from "./previsioneAFinire";
 import { verificaRipartoFasi } from "./verificheMargine";
@@ -45,6 +46,10 @@ interface Stampa {
   /** Chi stampa non ha «Venduto e importi»: contratto e venduto delle fasi non arrivano, e valgono «—», non zero. */
   importiRiservati?: boolean;
   baseSal?: number | null;
+  /** `baseSal` è il contratto fatturato per intero di una commessa chiusa senza SAL. */
+  baseContratto?: boolean;
+  /** Trattenuta della banca sui bonifici per i bonus: costo senza fattura, sotto i margini. */
+  trattenuta?: TrattenutaConto | null;
   origineBudget?: string;
   esclusi?: number;
   verificaPersonale?: string;
@@ -125,7 +130,7 @@ function tabella(titoli: string[], righe: string[], totali = "", classe = "") {
  * Ad oggi, a finire e a fine lavori, come nella scheda. Se manca una stima si scrive il limite già
  * certo (≥ sui costi, ≤ sui margini): senza un SAL era l'unico posto dove si vedeva la perdita prevista.
  */
-function sezionePrevisione(p: PrevisioneAFinire): string {
+function sezionePrevisione(p: PrevisioneAFinire, tr?: TrattenutaConto | null): string {
   const riga = (nome: string, c: ColonnePrevisione, limite?: number | null, margine = false) =>
     `<tr class="${margine ? "total" : ""}"><td>${nome}</td><td>${eur(c.budget)}</td><td>${eur(c.consuntivo)}</td><td>${eur(c.aFinire)}</td>
  <td class="${margine && (c.finale ?? limite ?? 0) < 0 ? "bad" : ""}"><b>${c.finale == null && limite != null ? `${margine ? "≤" : "≥"} ${eur(limite)}` : eur(c.finale)}</b></td></tr>`;
@@ -142,6 +147,12 @@ function sezionePrevisione(p: PrevisioneAFinire): string {
             riga("Margine previsto dopo struttura", p.margineDopoStruttura, p.margineDopoStrutturaMassimo, true),
           ]
         : []),
+      ...(tr
+        ? [
+            riga("Trattenuta bancaria", tr.colonne),
+            riga("Margine previsto dopo trattenuta", margineDopoTrattenuta(baseTrattenuta(p), tr.colonne), null, true),
+          ]
+        : []),
     ],
   )}${p.vociDaStimare.length ? `<p>Mancano le stime di ${esc(p.vociDaStimare.join(", "))}. I costi finali non possono essere più bassi, il margine non può essere più alto.</p>` : ""}`;
 }
@@ -155,6 +166,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   const margini = opzioni.mostraMargini && opzioni.baseSal !== null;
   const incassi = opzioni.mostraIncassi;
   const sal = opzioni.baseSal !== undefined;
+  const nomeMargine = opzioni.baseContratto ? "Margine finale" : sal ? "Margine su SAL" : "Margine diretto";
   const maturato = opzioni.importiRiservati || opzioni.baseSal === null ? null : c.ricavoMaturato;
   const struttura = margini ? c.struttura.consuntivo : null;
   const netto = margini ? c.margineNettoMaturato : null;
@@ -174,7 +186,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   })
     .map(
       (r) =>
-        `<div class="bar"><span>${sal && r.key === "margineDiretto" ? "Margine su SAL" : r.nome}</span><div class="track"><i style="left:${r.sinistra}%;width:${r.larghezza}%;background:${r.colore}"></i></div><b>${eur(r.valore)}</b></div>`,
+        `<div class="bar"><span>${sal && r.key === "margineDiretto" ? nomeMargine : r.nome}</span><div class="track"><i style="left:${r.sinistra}%;width:${r.larghezza}%;background:${r.colore}"></i></div><b>${eur(r.valore)}</b></div>`,
     )
     .join("");
   const costoPrevistoOggi =
@@ -202,6 +214,10 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
     );
   const impatti=c.righe.map(r=>({nome:r.label,delta:r.scostamento??(r.preventivo==null&&costoPrevistoOggi!=null?r.consuntivo:0)}))
     .filter(r=>Math.abs(r.delta)>=0.005).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,3);
+  const tr = opzioni.trattenuta;
+  const nomeTrattenuta = tr ? `Trattenuta bancaria<small>${notaTrattenuta(tr)}</small>` : "";
+  const budgetFinale = netto != null ? c.margineNettoPreventivo : c.haPreventivo ? c.marginePreventivo : null;
+  const meno = (a: number | null, b: number | null) => (a == null || b == null ? null : Math.round((a - b) * 100) / 100);
   const somme =
     totale(
       "Costi diretti",
@@ -217,6 +233,12 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
           ? totale("Quota struttura", c.struttura.preventivo, struttura, false, completato ? c.struttura.preventivo : null) +
             totale("Margine dopo struttura (stima)", c.margineNettoPreventivo, netto, true,
               completato ? c.margineNettoPreventivo : null, true)
+          : "")
+      : "") +
+    (tr
+      ? totale(nomeTrattenuta, tr.colonne.budget, tr.colonne.consuntivo) +
+        (margini
+          ? totale("Margine dopo trattenuta", meno(budgetFinale, tr.colonne.budget), meno(risultato, tr.colonne.consuntivo), true)
           : "")
       : "");
   const { eccesso: eccessoFasi, dichiarato, daRipartire } = verificaRipartoFasi(c.ricavi, d.fasi.map(f => f.economia.venduto));
@@ -317,23 +339,23 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
   return `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Conto economico ${esc(d.ordine.codice)}</title>
  <style>:root{--blu:${colore}}${stile}</style></head><body><main>
  ${intestazione("Conto economico")}
- <div class="hero"><div><div class="tag">${margini ? (netto != null ? "Dopo la struttura" : sal ? "Margine su SAL" : "Margine diretto") : "Costi diretti"}</div>
+ <div class="hero"><div><div class="tag">${margini ? (netto != null ? "Dopo la struttura" : nomeMargine) : "Costi diretti"}</div>
  <div class="big ${margini ? segno(risultato) : ""}">${eur(risultato)}</div>
- <small>${opzioni.importiRiservati ? "Consuntivo" : maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
+ <small>${opzioni.importiRiservati ? "Consuntivo" : maturato == null ? "SAL non disponibile" : margini ? `${pct(su(risultato, maturato))} ${opzioni.baseContratto ? "sul contratto fatturato" : sal ? "sul SAL confermato" : "sul maturato"}` : "Consuntivo"}</small></div>
  <div>${barre}</div></div>
  ${impatti.length?`<div class="focus"><span><b>Principali scarti di costo ad oggi</b></span>${impatti.map(r=>`<span>${esc(r.nome)} · ${scarto(r.delta)}</span>`).join("")}</div>`:""}
  ${opzioni.impegnoAcquisti === null ? "<p>Impegni non verificati. Il consuntivo può includere ordini aperti.</p>" : opzioni.impegnoAcquisti ? `<p><b>Ordini aperti · ${eur(opzioni.impegnoAcquisti)}</b> a finire, esclusi dai costi sostenuti. Costi e impegni · ${eur(costoConImpegni)}</p>` : ""}
  <h2>Preventivo e consuntivo per voce</h2>
  ${tabella(
    ["Voce", "Budget", "Inc.", "Prev. oggi", "Consuntivo", "Inc.", "Scarto oggi"],
-   [totale(sal ? "Ricavi su SAL" : "Ricavi maturati", opzioni.importiRiservati ? null : budgetRicavi, maturato, true, completato && !opzioni.importiRiservati ? budgetRicavi : null, true), ...righe],
+   [totale(opzioni.baseContratto ? "Contratto fatturato" : sal ? "Ricavi su SAL" : "Ricavi maturati", opzioni.importiRiservati ? null : budgetRicavi, maturato, true, completato && !opzioni.importiRiservati ? budgetRicavi : null, true), ...righe],
    somme,
  )}
  <p>Importi al netto IVA. Incidenze sui ricavi iniziali e maturati. Lo scarto confronta il costo sostenuto con il previsto a oggi.
  ${margini && (c.risorseDedicate.preventivo || c.risorseDedicate.consuntivo) ? `Margine prima della squadra interna · ${eur(c.margineContribuzione.maturato)}. Squadra già inclusa nei costi diretti.` : ""}
  ${margini && struttura == null ? "Quota di struttura non disponibile." : ""}</p>
  ${note ? `<p><b>${note}</b></p>` : ""}
- ${opzioni.previsione ? sezionePrevisione(opzioni.previsione) : opzioni.previsione === null ? "<p><b>Previsione a fine lavori non disponibile.</b></p>" : ""}
+ ${opzioni.previsione ? sezionePrevisione(opzioni.previsione, tr) : opzioni.previsione === null ? "<p><b>Previsione a fine lavori non disponibile.</b></p>" : ""}
  ${vociStruttura ? `<h2>Struttura ripartita sui giorni di attività</h2>${vociStruttura}` : ""}
  ${
    fasi.length

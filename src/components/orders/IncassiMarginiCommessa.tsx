@@ -8,9 +8,8 @@ import { useRitenuteGaranzia } from "@/hooks/useRitenuteGaranzia";
 import { useRitenuteClienteCommessa } from "@/components/ritenute/RitenuteClienteCommessa";
 import { calculateStoredCommissionNet } from "@/lib/commissions";
 import { formatCurrency } from "@/lib/formatters";
-import { isDocumentoEmesso, isNotaCredito, isTipoVendita } from "@/lib/fatturazione/registroVendite";
 import { saldiIvaCommessa, type saldoIva } from "@/lib/orders/ivaCommessa";
-import { quadraturaCassaCommessa, riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
+import { fattureConBonifico, quadraturaCassaCommessa, riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
 import type { FatturaCommessa } from "@/lib/orders/fattureCommessa";
 import type { OrderDetailSection } from "@/lib/orders/detailNavigation";
 import type { Installment } from "@/lib/orderUtils";
@@ -81,8 +80,7 @@ export function IncassiMarginiCommessa({
   const garanzia = useRitenuteClienteCommessa(orderId);
   const subappalti = useRitenuteGaranzia(orderId);
   const commerciali = useCommercialiCommessa(conCommerciali ? orderId : undefined).data ?? [];
-  const fattureNative = documenti.filter(doc => doc.origine !== "importata" && isTipoVendita(doc.tipo) &&
-    !isNotaCredito(doc.tipo) && isDocumentoEmesso(doc.stato) && doc.stato !== "stornata");
+  const fattureNative = fattureConBonifico(documenti);
   const bancarie = useRitenuteBonificiCommessa(fattureNative.map(doc => doc.id), conRitenuteBancarie && statoIncassi === "pronto");
   const ivaCommessa = !iva.isError ? iva.data : null;
   const importiGaranzia = garanzia.permissions.isAdmin && garanzia.q.isSuccess;

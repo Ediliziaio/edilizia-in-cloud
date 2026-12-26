@@ -1,5 +1,11 @@
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
-import { pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { fatturataPerIntero, pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
+import { quotaBonificoParlante } from "@/lib/orders/bonusFiscali";
+import { ritenutaCommessa, trattenutaConto } from "@/lib/orders/ritenutaCommessa";
+import { fattureConBonifico, riepilogoBonificiCommessa } from "@/lib/orders/quadraturaCassaCommessa";
+import { calculateGrossFromNet } from "@/lib/vatUtils";
+import { useRitenuteBonificiCommessa } from "@/hooks/useRitenuteBonifici";
+import { useOrderBonusLines } from "@/hooks/useOrderBonusLines";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
@@ -870,6 +876,12 @@ function OrderDetailInner() {
     order?.id === id && order?.company_id === companyId;
   const fattureCommessaQuery = useFattureByOrdine(leggiIncassi ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
+  // La trattenuta della banca sui bonifici parlanti: dal registro per chi può leggerlo, altrimenti si calcola. Si vede solo nel conto economico.
+  const registroBonificiLeggibile = permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota);
+  const fattureBonifico = fattureConBonifico(fattureCollegate);
+  const bonificiCommessa = useRitenuteBonificiCommessa(fattureBonifico.map(f => f.id),
+    registroBonificiLeggibile && permissions.canViewOrderAmounts && fattureBonifico.some(f => Number(f.importo_pagato) > 0));
+  const righeBonus = useOrderBonusLines(id, schedaPronta && !!order?.has_building_bonus && permissions.canViewOrderAmounts);
   const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling && schedaServe("finanza"));
   // Le finestre che leggono dati propri: si montano quando servono, non con la pagina.
   const finestraNote = useFinestraPigra(notesOpen);
@@ -1539,6 +1551,18 @@ function OrderDetailInner() {
   const usaPiano = !aMisura && !incassiUnita.data?.cassa && !incassiUnita.data?.permute &&
     incassiAffidabili && pianoQuadrato(totaliFatture, incassiRate.incassatoLordo);
   const collectedGross = usaPiano ? incassiRate.incassatoLordo : incassi.incassatoLordo;
+  const quotaParlante = righeBonus.isSuccess ? quotaBonificoParlante(righeBonus.data) : righeBonus.isError ? 1 : null;
+  const ritenutaBanca = !permissions.canViewOrderAmounts ? null : ritenutaCommessa({
+    incassato: collectedGross,
+    conBonus: !!order.has_building_bonus,
+    quotaParlante,
+    registro: cassaIncerta ? "errore" : !registroBonificiLeggibile ? "riservato" : bonificiCommessa.isError ? "errore" : bonificiCommessa.isLoading ? "in_caricamento"
+      : riepilogoBonificiCommessa(fattureBonifico, bonificiCommessa.data ?? []),
+    rate: displayInstallments,
+  });
+  const chiusaEFatturata = order.fulfillment_status === "completed" && !aMisura && permissions.canViewOrderAmounts && fattureCommessaQuery.isSuccess && !fattureSoloNative &&
+    !!quadro && quadro.sal_cliente.length === 0 &&
+    fatturataPerIntero(totaliFatture, inputIncassi.totalePattuitoLordo ?? calculateGrossFromNet(agreedAmount, order.vat_rate ?? 22).grossAmount);
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
   const avvisoQuoteFatture = incassiRiservati ? <p role="status" className="px-1 text-sm text-muted-foreground">{t("Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».")}</p>
     : fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
@@ -1575,6 +1599,15 @@ function OrderDetailInner() {
   </div>);
 
   const cashTotalGross = Math.max(0,incassi.totaleLordo-nettoUnitaInLordo(incassiUnita.data?.permute??0,order.vat_rate??22));
+  const trattenuta = !permissions.canViewOrderAmounts ? null : trattenutaConto({
+    ritenuta: ritenutaBanca,
+    conBonus: !!order.has_building_bonus,
+    quotaParlante,
+    incassato: collectedGross,
+    totaleLordo: cashTotalGross,
+    quotaIniziale: agreedAmount > 0 ? Number(order.total_amount ?? 0) / agreedAmount : 1,
+    rate: displayInstallments,
+  });
   // Stessa base della lista. La media locale serve se il dato di commessa manca.
   const avanzamentoPct = avanzamentoDellaCommessa(order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
 
@@ -1720,6 +1753,8 @@ function OrderDetailInner() {
     aperturaConto,
     quoteId: order.quote_id,
     salConfermato: salConfermato,
+    fatturataPerIntero: chiusaEFatturata,
+    trattenuta,
     orderId: id!,
     totalAmount: order.total_amount,
     vatRate: order.vat_rate ?? 22,
@@ -1843,6 +1878,7 @@ function OrderDetailInner() {
           rateSal={quadro && permissions.canViewOrderAmounts && salDellaCommessa.data?.legami && !aMisura
             ? rateSal(quadro.sal_cliente, salDellaCommessa.data.legami, quadro.rate) : null}
           salConfermato={salConfermato}
+          fatturataPerIntero={chiusaEFatturata}
           subappaltiNonMaturati={quadro ? subappaltiNonMaturati(quadro.uscite) : null}
           quadro={pagamentiQuadro}
           fatture={permissions.canViewBilling && fattureCollegate.length ? totaliFatture : null}
@@ -2254,6 +2290,7 @@ function OrderDetailInner() {
                     paymentType={(order.payment_type as PaymentType) || "standard"}
                     installments={displayInstallments}
                     hasBuildingBonus={order.has_building_bonus}
+                    bonusLines={righeBonus.data}
                     financingCostMode={order.financing_cost_mode}
               financingCost={order.financing_cost ?? undefined}
                     collectedAmount={collectedAmount}
@@ -2315,7 +2352,7 @@ function OrderDetailInner() {
                   residuoContratto={Math.max(0, Math.round((cashTotalGross - collectedGross) * 100) / 100)}
                   incassato={collectedGross}
                   conCommerciali={permissions.canViewMargins}
-                  conRitenuteBancarie={permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota)}
+                  conRitenuteBancarie={registroBonificiLeggibile}
                   apriRegistroBancario={permissions.canViewPrimaNota}
                   vaiA={vaiAllaFinanza} />
               </ErrorBoundary>

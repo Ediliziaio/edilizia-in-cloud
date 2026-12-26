@@ -5,6 +5,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { scenarioFinale } from "@/lib/orders/analisiPrevisione";
 import type { PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
+import type { TrattenutaConto } from "@/lib/orders/ritenutaCommessa";
 import type { TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 
 const euro = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(n));
@@ -64,9 +65,9 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
   );
 }
 
-async function esporta(p: PrevisioneAFinire, note: string[]) {
+async function esporta(p: PrevisioneAFinire, note: string[], trattenuta?: TrattenutaConto | null) {
   const { libroPrevisione } = await import("@/lib/orders/libroPrevisione");
-  const libro = libroPrevisione(p,note);
+  const libro = libroPrevisione(p, note, trattenuta);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([await libro.xlsx.writeBuffer()]));
   link.download = "previsione-fine-lavori.xlsx";
@@ -204,10 +205,12 @@ export function StrumentiPrevisione({
   p,
   mensile,
   note,
+  trattenuta,
 }: {
   p: PrevisioneAFinire;
   mensile: number | null;
   note: string[];
+  trattenuta?: TrattenutaConto | null;
 }) {
   const [aperto, apri] = useState(false);
   const [stato, set] = useState<"ok" | "attesa" | "errore">("ok");
@@ -223,7 +226,7 @@ export function StrumentiPrevisione({
         disabled={stato === "attesa"}
         onClick={() => {
           set("attesa");
-          void esporta(p, note).then(
+          void esporta(p, note, trattenuta).then(
             () => set("ok"),
             () => set("errore"),
           );

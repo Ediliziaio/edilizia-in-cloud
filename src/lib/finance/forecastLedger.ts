@@ -72,6 +72,8 @@ export interface OrderRow {
   client_company?: string | null;
   deleted_at?: string | null;
   has_building_bonus?: boolean | null;
+  /** Quota pagata con bonifico parlante (0-1): solo su quella la banca trattiene. Assente = tutta. */
+  quota_parlante?: number;
 }
 export interface InstallmentRow {
   id: string;
@@ -908,7 +910,7 @@ export function buildForecastLedger(
     financing = false,
   ) =>
     orderId && orderMap.get(orderId)?.has_building_bonus && !financing
-      ? Math.round(cents * withholdingFactor)
+      ? Math.round(cents * (1 - (1 - withholdingFactor) * (orderMap.get(orderId)?.quota_parlante ?? 1)))
       : cents;
   const incomeCash = (
     gross: number,

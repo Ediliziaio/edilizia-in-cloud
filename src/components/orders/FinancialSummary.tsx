@@ -3,7 +3,7 @@ import { FinancingCostModeField } from "./FinancingCostModeField";
 import { costoTrattenuto, type ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanziaria";
 import { useState, useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ritenutaSuLordo, IVA_SCORPORO_BANCA } from "@/lib/orders/bonusFiscali";
+import { quotaBonificoParlante, ritenutaSuLordo, IVA_SCORPORO_BANCA } from "@/lib/orders/bonusFiscali";
 import { formatCurrency } from "@/lib/formatters";
 import { incassiDellaCommessa } from "@/lib/orders/incassiCommessa";
 import { calculateInstallmentCollections, type VarianteDatata } from "@/lib/commissions";
@@ -844,13 +844,15 @@ export function FinancialSummary({
             <span>{t("Totale con IVA")}</span>
             <span>{ivaConfermata ? formatCurrency(totalWithVat) : t("Da definire dopo conferma IVA")}</span>
           </div>
-          {hasBuildingBonus && (() => {
+          {hasBuildingBonus && quotaBonificoParlante(bonusLines) > 0 && (() => {
             // Il /1.22 di prima era GIUSTO: la banca non conosce l'aliquota
             // della fattura e per prassi scorpora sempre al 22% (circolare AdE
             // 40/E/2010). Sostituirlo con l'IVA vera gonfiava la trattenuta su
             // ogni lavoro al 10% o al 4%.
-            const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
-            const bankWithholding = ritenutaSuLordo(totalWithVat);
+            // Solo la parte pagata con bonifico parlante: mobili e verde arrivano interi.
+            const lordoParlante = totalWithVat * quotaBonificoParlante(bonusLines);
+            const bankTaxableBase = lordoParlante / (1 + IVA_SCORPORO_BANCA);
+            const bankWithholding = ritenutaSuLordo(lordoParlante);
             return (
               <div className="mt-2 space-y-1 rounded-md border bg-card p-2">
                 <p className="flex items-center gap-1 text-xs font-medium">
@@ -1047,6 +1049,8 @@ interface FinancialSummaryReadOnlyProps {
   paymentType: PaymentType;
   installments: Installment[];
   hasBuildingBonus?: boolean;
+  /** La ripartizione tra i bonus: mobili e verde non passano dal bonifico parlante. */
+  bonusLines?: BonusLine[];
   financingCost?: number;
   financingCostMode?: ModalitaCostoFinanziaria | null;
   onInstallmentPaidToggle?: (installment: Installment, paid: boolean) => void;
@@ -1072,6 +1076,7 @@ export function FinancialSummaryReadOnly({
   paymentType,
   installments,
   hasBuildingBonus,
+  bonusLines,
   financingCost,
   financingCostMode,
   onInstallmentPaidToggle,
@@ -1318,7 +1323,8 @@ export function FinancialSummaryReadOnly({
           <span>{t("Contratto: imponibile")} <span className="tabular-nums text-foreground">{formatCurrency(totalAmount)}</span> + {etichettaIva} <span className="tabular-nums">{formatCurrency(vatAmount)}</span></span>
           <span>{t("Totale")} <strong className="tabular-nums text-foreground">{formatCurrency(totalWithVat)}</strong> {t("IVA inclusa")}</span>
         </p>;
-  const notePiano = (salPayment || conCostoFinanziaria || vatSplit || hasBuildingBonus) ? <div className="space-y-3">
+  const lordoParlante = hasBuildingBonus ? totalWithVat * quotaBonificoParlante(bonusLines) : 0;
+  const notePiano = (salPayment || conCostoFinanziaria || vatSplit || lordoParlante > 0) ? <div className="space-y-3">
         {salPayment && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50/40 p-3 text-sm">{t("{piano}: i pagamenti maturano dai lavori certificati. Il residuo del contratto non è una scadenza da incassare oggi.", { piano: salPayment.mode==="advance_sal"?t("Acconto + SAL"):t("Solo SAL") })}</p>}
         {conCostoFinanziaria && (
           <p className="flex justify-between text-sm">
@@ -1328,14 +1334,14 @@ export function FinancialSummaryReadOnly({
         )}
 
         {vatSplit && <QuoteIvaMista value={vatSplit} readOnly onChange={() => {}} />}
-        {hasBuildingBonus && (
+        {lordoParlante > 0 && (
           // Base della banca: lordo scorporato al 22% convenzionale, non con
           // l'aliquota del documento (circolare AdE 40/E/2010).
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border px-3 py-2 text-xs text-orange-800 dark:text-orange-300">
             <Building2 className="h-3.5 w-3.5 shrink-0 self-center" aria-hidden />
             <strong className="font-semibold">{t("Ritenuta Bonus Edilizio")}</strong>
-            <span>{t("Ritenuta 11%")} <strong className="tabular-nums">{formatCurrency(ritenutaSuLordo(totalWithVat))}</strong></span>
-            <span>{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toLocaleString(intlCampo(), { minimumFractionDigits: 2 }) })} <span className="tabular-nums">{formatCurrency(totalWithVat / (1 + IVA_SCORPORO_BANCA))}</span></span>
+            <span>{t("Ritenuta 11%")} <strong className="tabular-nums">{formatCurrency(ritenutaSuLordo(lordoParlante))}</strong></span>
+            <span>{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toLocaleString(intlCampo(), { minimumFractionDigits: 2 }) })} <span className="tabular-nums">{formatCurrency(lordoParlante / (1 + IVA_SCORPORO_BANCA))}</span></span>
             <span className="basis-full">{t("Importo trattenuto dalla banca — recuperabile in dichiarazione")}</span>
           </p>
         )}
