@@ -6,7 +6,7 @@ import { SEZIONI } from "@/lib/sezioni/catalogo";
 
 const [A, B] = ["10000000-0000-4000-a000-000000000001", "10000000-0000-4000-a000-000000000002"];
 const [CAPO, OPERAIO, PIATTAFORMA, ALTRO] = [1, 2, 3, 4].map((n) => `20000000-0000-4000-a000-00000000000${n}`);
-const SQL = readFileSync("supabase/migrations-pending/azienda_sezioni_spente.sql", "utf8");
+const SQL = readFileSync("supabase/migrations/20300130140000_azienda_sezioni_spente.sql", "utf8");
 let db: PGlite;
 
 beforeAll(async () => {

@@ -2,7 +2,6 @@
 --
 -- Non è un permesso e non sostituisce il piano: spegnere nasconde menu, schede e pagine, i dati restano dove sono.
 -- L'elenco delle sezioni sta nell'app (src/lib/sezioni/catalogo.ts). Finché la tabella non c'è l'app mostra tutto.
--- Da applicare PRIMA di pubblicare il codice: poi spostare il file in supabase/migrations/ con la sua versione.
 SET LOCAL lock_timeout = '3s';
 
 CREATE TABLE IF NOT EXISTS public.azienda_sezioni_spente (

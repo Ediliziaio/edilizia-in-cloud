@@ -9,7 +9,7 @@ export interface SezioneSpenta { sezione: string; spenta_da_nome: string | null;
 
 export const chiaveSezioni = (companyId: string | undefined) => ["azienda-sezioni-spente", companyId] as const;
 
-// La tabella non è ancora in types.ts: ci entra quando la migrazione `azienda_sezioni_spente` viene applicata.
+// La tabella non è ancora in types.ts: ci entra alla prossima rigenerazione dei tipi dal database.
 export function useSezioniDi(companyId: string | undefined) {
   return useQuery({
     queryKey: chiaveSezioni(companyId),
