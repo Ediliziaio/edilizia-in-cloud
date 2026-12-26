@@ -93,6 +93,20 @@ BEGIN
  PERFORM pg_temp.salva(ids,'deny');PERFORM pg_temp.salva(NULL,'deny','{"can_view_orders":false}');PERFORM pg_temp.salva(ids,'inherit');ora:=pg_temp.riga();
  IF ora->>'can_view_orders'<>'false' OR ora->>'can_edit_orders'<>'false' THEN RAISE EXCEPTION 'EIC_INTERRUTTORE_RIAPERTO_DA_SOLO %',ora;END IF;
  PERFORM pg_temp.salva(NULL,'deny','{"can_view_orders":true,"can_edit_orders":true}');
+ -- spento a mano nello stesso momento in cui il divieto sparisce: resta spento
+ PERFORM pg_temp.salva(ids,'deny');
+ UPDATE public.staff_permissions SET can_edit_orders=false,action_permissions=NULL WHERE user_id='af400000-0000-4000-a000-000000000011';ora:=pg_temp.riga();
+ IF ora->>'can_view_orders'<>'true' OR ora->>'can_edit_orders'<>'false' THEN RAISE EXCEPTION 'EIC_INTERRUTTORE_SPENTO_A_MANO %',ora;END IF;
+ PERFORM pg_temp.salva(NULL,'deny','{"can_edit_orders":true}');
+ -- la vecchia scheda salva tutte le colonne: ciò che conferma spento resta spento
+ PERFORM pg_temp.salva(ids,'deny');SET LOCAL ROLE authenticated;
+ UPDATE public.staff_permissions SET can_view_orders=false,can_edit_orders=false WHERE user_id='af400000-0000-4000-a000-000000000011';
+ RESET ROLE;PERFORM pg_temp.salva(ids,'inherit');ora:=pg_temp.riga();
+ IF ora->>'can_view_orders'<>'false' OR ora->>'can_edit_orders'<>'false' OR ora->>'can_view_costs'<>'true' THEN RAISE EXCEPTION 'EIC_INTERRUTTORE_VECCHIA_SCHEDA %',ora;END IF;
+ PERFORM pg_temp.salva(NULL,'deny','{"can_view_orders":true,"can_edit_orders":true}');
+ -- ogni interruttore ha il suo controllo: una colonna can_* nuova va aggiunta
+ IF EXISTS(SELECT 1 FROM pg_attribute a WHERE attrelid='public.staff_permissions'::regclass AND attname ~ '^can_' AND atttypid='boolean'::regtype AND NOT attisdropped
+  AND NOT EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid=a.attrelid AND t.tgname='zx_spento_'||a.attname)) THEN RAISE EXCEPTION 'EIC_INTERRUTTORE_SENZA_CONTROLLO';END IF;
  -- la sola lettura messa durante il divieto resta
  PERFORM pg_temp.salva(ids,'deny');PERFORM pg_temp.salva(NULL,'deny','{"sola_lettura":true}');PERFORM pg_temp.salva(ids,'inherit');ora:=pg_temp.riga();
  IF ora->>'can_view_orders'<>'true' OR ora->>'can_edit_orders'<>'false' THEN RAISE EXCEPTION 'EIC_INTERRUTTORE_SOLA_LETTURA %',ora;END IF;

@@ -28,7 +28,7 @@ INSERT INTO public.orders(id,company_id,description,order_code,total_amount,vat_
  VALUES('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000001','Synthetic order','LAB-ORDER',427000,22,'af210000-0000-4000-a000-000000000020','Before edit'),
  ('af210000-0000-4000-a000-000000000031','af210000-0000-4000-a000-000000000002','Foreign order','LAB-OTHER',999,22,'af210000-0000-4000-a000-000000000022','Private');
 SET LOCAL session_replication_role=origin;
-CREATE TEMP TABLE order_staff_baseline AS SELECT to_jsonb(s)-ARRAY['action_permissions','action_permissions_revision','updated_at'] AS saved
+CREATE TEMP TABLE order_staff_baseline AS SELECT private.authorization_interruttori_visibili(to_jsonb(s))-ARRAY['action_permissions','action_permissions_revision','updated_at'] AS saved
  FROM public.staff_permissions s WHERE user_id='af210000-0000-4000-a000-000000000010';
 CREATE TABLE private.order_chain_frames_probe(n integer);
 CREATE FUNCTION private.order_chain_frames_probe() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
@@ -586,7 +586,9 @@ BEGIN
  IF exposed THEN RAISE EXCEPTION 'Generic economic projection bypassed explicit order consultation denial';END IF;
  BEGIN bootstrap:=public.scheda_commessa(o,c,true,false);EXCEPTION WHEN insufficient_privilege THEN bootstrap:=NULL;END;
  IF bootstrap IS NOT NULL THEN RAISE EXCEPTION 'Full economic detail bootstrap bypassed consultation denial';END IF;
- IF NOT private.office_visible_order(o) THEN RAISE EXCEPTION 'Order workspace denial altered the native source predicate';END IF;
+ -- Since 20300131040000 the denial also switches off the coarse order permission, so the shared
+ -- predicate closes too (it feeds quotes, purchase orders and SAL). What was granted separately must stay.
+ IF private.office_visible_order(o) THEN RAISE EXCEPTION 'Order workspace denial left the shared order predicate open';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.prima_nota_entries WHERE id='af210000-0000-4000-a000-000000000091') THEN
   RAISE EXCEPTION 'Order workspace denial hid a separately authorized native ledger source';END IF;
  IF public.authorization_ledger_group_reversal_access(ARRAY[g])->g::text->>'allowed'<>'true' THEN
@@ -604,7 +606,7 @@ BEGIN
  OR (SELECT current_status_id FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'af210000-0000-4000-a000-000000000021'::uuid
  OR (SELECT deleted_at FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030') IS NOT NULL THEN
   RAISE EXCEPTION 'Denied operation changed an order or financial data';END IF;
- IF (SELECT to_jsonb(s)-ARRAY['action_permissions','action_permissions_revision','updated_at'] FROM public.staff_permissions s WHERE user_id='af210000-0000-4000-a000-000000000010')
+ IF (SELECT private.authorization_interruttori_visibili(to_jsonb(s))-ARRAY['action_permissions','action_permissions_revision','updated_at'] FROM public.staff_permissions s WHERE user_id='af210000-0000-4000-a000-000000000010')
  IS DISTINCT FROM(SELECT saved FROM order_staff_baseline) THEN RAISE EXCEPTION 'Legacy staff permissions were changed';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_orders_frames) OR EXISTS(SELECT 1 FROM private.authorization_order_causes) THEN
   RAISE EXCEPTION 'Order authority context leaked after a native callback';END IF;

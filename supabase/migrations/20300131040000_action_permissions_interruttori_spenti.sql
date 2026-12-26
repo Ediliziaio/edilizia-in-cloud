@@ -119,24 +119,25 @@ CREATE TRIGGER zy_authorization_interruttori BEFORE INSERT OR UPDATE ON public.s
  FOR EACH ROW WHEN(NEW.action_permissions IS NOT NULL OR NEW.action_permissions_sospesi IS NOT NULL)
  EXECUTE FUNCTION private.authorization_interruttori_applica();
 
--- Chi salva gli interruttori dalla vecchia scheda li vede spenti e li conferma spenti: da quel momento lo sono
--- davvero, e togliere il divieto non li riaccende. Il salvataggio verificato (definer) segue invece la sua strada.
-CREATE OR REPLACE FUNCTION private.authorization_interruttori_scelta_diretta()
+-- Spegnere di proposito un interruttore già sospeso vale: resta spento anche quando il divieto verrà tolto.
+-- Un trigger per colonna perché solo «UPDATE OF colonna» distingue «messo a no» da «non toccato».
+CREATE OR REPLACE FUNCTION private.authorization_interruttore_spento_a_mano()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=''
 AS $fn$
 BEGIN
- IF current_user NOT IN('postgres','supabase_admin') THEN NEW.action_permissions_sospesi:=NULL;END IF;
+ NEW.action_permissions_sospesi:=array_remove(NEW.action_permissions_sospesi,TG_ARGV[0]);
  RETURN NEW;
 END $fn$;
-REVOKE ALL ON FUNCTION private.authorization_interruttori_scelta_diretta() FROM PUBLIC,anon,authenticated,service_role;
-DROP TRIGGER IF EXISTS zx_authorization_scelta_diretta ON public.staff_permissions;
+REVOKE ALL ON FUNCTION private.authorization_interruttore_spento_a_mano() FROM PUBLIC,anon,authenticated,service_role;
 DO $trg$
-DECLARE colonne text;
+DECLARE c text;
 BEGIN
- SELECT string_agg(quote_ident(attname),',' ORDER BY attnum) INTO STRICT colonne FROM pg_attribute
- WHERE attrelid='public.staff_permissions'::regclass AND attnum>0 AND NOT attisdropped AND atttypid='boolean'::regtype AND attname ~ '^can_';
- EXECUTE 'CREATE TRIGGER zx_authorization_scelta_diretta BEFORE UPDATE OF '||colonne||' ON public.staff_permissions
-  FOR EACH ROW WHEN(OLD.action_permissions_sospesi IS NOT NULL) EXECUTE FUNCTION private.authorization_interruttori_scelta_diretta()';
+ FOR c IN SELECT attname FROM pg_attribute WHERE attrelid='public.staff_permissions'::regclass AND attnum>0 AND NOT attisdropped
+  AND atttypid='boolean'::regtype AND attname ~ '^can_' ORDER BY attnum LOOP
+  EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.staff_permissions','zx_spento_'||c);
+  EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OF %I ON public.staff_permissions FOR EACH ROW
+   WHEN(NOT NEW.%I AND NEW.action_permissions_sospesi @> ARRAY[%L]::text[]) EXECUTE FUNCTION private.authorization_interruttore_spento_a_mano(%L)','zx_spento_'||c,c,c,c,c);
+ END LOOP;
 END $trg$;
 
 -- Salvataggio e scheda della persona ragionano sulla scelta dell'amministratore, non sul valore sospeso.
@@ -146,8 +147,6 @@ BEGIN
  FOR r IN SELECT * FROM(VALUES
   ('public.authorization_save_user(uuid,uuid,bigint,jsonb,jsonb)','before_data:=to_jsonb(existing);',
    'before_data:=private.authorization_interruttori_visibili(to_jsonb(existing));'),
-  ('public.authorization_save_user(uuid,uuid,bigint,jsonb,jsonb)','SET %s, action_permissions=$4 FROM',
-   'SET %s, action_permissions=$4, action_permissions_sospesi=(SELECT array_agg(k) FROM unnest(p.action_permissions_sospesi) k WHERE ($1->k) IS DISTINCT FROM ''''false''''::jsonb) FROM'),
   ('public.authorization_save_user(uuid,uuid,bigint,jsonb,jsonb)',' -- Check subject eligibility against the prospective row.',
    E' after_data:=private.authorization_interruttori_visibili(after_data);\n -- Check subject eligibility against the prospective row.'),
   ('private.authorization_workspace_payload(uuid,uuid,jsonb)',E'BEGIN\n SELECT coalesce(jsonb_object_agg(key,value)',
