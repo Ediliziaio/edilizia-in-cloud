@@ -1,7 +1,7 @@
 # Permessi per azione: messa in produzione
 
 Stato all'11/12/2026. Ramo `codex/permessi-completi-20261203`: 181 migrazioni `2029091*`
-(da `20290911100000` a `20290914390000`),
+(da `20300131001000` a `20300131030100`),
 65 edge function, circa 865 file del frontend. In produzione non c'è ancora niente
 (ultima migrazione applicata `20290827100000`, nessun trigger `zz_authorization_*`).
 

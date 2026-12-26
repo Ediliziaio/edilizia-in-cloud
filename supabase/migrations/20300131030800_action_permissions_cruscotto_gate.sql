@@ -1,6 +1,6 @@
 -- Cruscotto economico (can_view_cruscotto.1): la gamba «cruscotto» di puo_vedere_finanza / puo_vedere_metrica /
 -- puo_vedere_scadenze segue il «no» sulla consultazione. Filtri (.2) e approfondimenti (.3) sono schermata:
--- non tolgono dati dal database. Stesso principio di 20290914450000.
+-- non tolgono dati dal database. Stesso principio di 20300131030700.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='60s';

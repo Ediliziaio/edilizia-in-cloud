@@ -65,14 +65,14 @@ export async function authorizationEmailConfirmationDatabase() {
   );
   for (
     const name of [
-      "183000_action_permissions_email_private_resources",
-      "184000_action_permissions_email_personal_grants",
-      "185000_action_permissions_email_document_receipts",
-      "187000_action_permissions_email_confirmations",
+      "011900_action_permissions_email_private_resources",
+      "012000_action_permissions_email_personal_grants",
+      "012100_action_permissions_email_document_receipts",
+      "012300_action_permissions_email_confirmations",
     ]
   ) {
     await db.exec(
-      readFileSync(`supabase/migrations/20290912${name}.sql`, "utf8"),
+      readFileSync(`supabase/migrations/20300131${name}.sql`, "utf8"),
     );
   }
   return db;

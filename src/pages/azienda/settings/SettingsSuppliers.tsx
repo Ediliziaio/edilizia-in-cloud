@@ -437,7 +437,7 @@ export default function SettingsSuppliers() {
   // (il database li rifiuterebbe: la policy di `suppliers` chiede can_edit_settings_suppliers).
   // Boolean(): i componenti sotto hanno `true` come valore di partenza, e un permesso mancante (undefined) non deve
   // diventare «sì».
-  // Sopra il permesso, i «nega» della Configurazione fornitori (20290914160000).
+  // Sopra il permesso, i «nega» della Configurazione fornitori (20300131023800).
   const configurazione = useConfigurazioneFornitoriAuthorization();
   const puoModificare = Boolean(
     role === "company_admin" ||

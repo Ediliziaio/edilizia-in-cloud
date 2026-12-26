@@ -65,7 +65,7 @@ export default function SettingsEsportaDati() {
   // L'archivio contiene contatti e anagrafiche dei clienti: oltre alla voce
   // Sicurezza (che apre la pagina) serve «Esporta Clienti».
   const { canExportClients: nativoEsporta, isAdmin } = usePermissions();
-  // E il «nega» di «Esportare archivio aziendale» (20290914260000), che ricontrolla il registro.
+  // E il «nega» di «Esportare archivio aziendale» (20300131024800), che ricontrolla il registro.
   const sicurezza = useSicurezzaAuthorization();
   const canExportClients = nativoEsporta && sicurezza.archivio;
   const companyId = effectiveCompany?.id;

@@ -136,7 +136,7 @@ export default function SicurezzaCantiere() {
   const canWrite =
     (permissions.canViewSicurezzaCantiere || permissions.isAdmin) &&
     !permissions.solaLettura;
-  // Le azioni di Sicurezza Cantiere (20290914091000): verbali e documenti
+  // Le azioni di Sicurezza Cantiere (20300131022900): verbali e documenti
   // «caricare», adempimenti «scadenze», DUVRI «POS/PSC». Senza regole esplicite
   // valgono quanto canWrite.
   const azioniSicurezza = useSicurezzaCantiereAuthorization();

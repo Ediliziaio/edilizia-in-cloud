@@ -171,7 +171,7 @@ function ScadenzarioContenuto() {
   // Lo studio registra scadenze solo con la delega operativa: con le altre il database rifiuta.
   const studio = permessi.studioDelegato === true && !permessi.studioOperativo;
   const soloLettura = permessi.solaLettura || studio;
-  // 20290914360000: scadenze manuali, .2 crearle, .3 modificarle o annullarle (il database fa lo stesso).
+  // 20300131025800: scadenze manuali, .2 crearle, .3 modificarle o annullarle (il database fa lo stesso).
   const puoCreare = !soloLettura && !azioneNegata(permessi, "can_view_scadenzario.2");
   const puoModificare = !soloLettura && !azioneNegata(permessi, "can_view_scadenzario.3");
   const { effectiveCompany, role } = useAuth();

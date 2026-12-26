@@ -60,7 +60,7 @@ peggioramento di RLS sulle tabelle grandi), poi replay completo e CI.
 
 - Copertura: **410 attività su 410** con un contratto registrato (`node scripts/authorization/coverage.mjs` → `release_ready: true`).
   Verifica CI 71 verde (`d6b1ba717`).
-- Costi, margini, previsionale, report finanziari, cruscotto: migrazioni 20290914410000-460000, client e fixture
+- Costi, margini, previsionale, report finanziari, cruscotto: migrazioni 20300131030300-460000, client e fixture
   `action-permissions-costs-margins-chain.sql`.
 - Registrati in blocco 26 moduli già costruiti nel ramo (mezzi, ticket, interventi, manutenzione, sicurezza cantiere,
   subappaltatori, firma, fornitori, acquisti, magazzino, impostazioni, portale) e 10 gruppi di consultazioni, vendite,

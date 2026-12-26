@@ -125,7 +125,7 @@ export default function PosEditor() {
   const { data: pos, isLoading, error, refetch } = usePos(id);
   // The plan preview blocks automated and keyboard writes too, not only clicks.
   const azioniSicurezza = useSicurezzaCantiereAuthorization();
-  // POS: azione «gestire POS/PSC» (20290914091000).
+  // POS: azione «gestire POS/PSC» (20300131022900).
   const puoScrivere = (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura && azioniSicurezza.psc && !featurePreview?.isPreview;
   const [compilazioneManuale, setCompilazioneManuale] = useState<string | null>(null);
   const identita = `${companyId}:${id}`;

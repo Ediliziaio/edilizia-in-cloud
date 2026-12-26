@@ -11,7 +11,7 @@
         "trasversale.1.5",
         "trasversale.1.6"
       ],
-      "migration": "supabase/migrations/20290911040000_action_permissions_resource_bindings.sql",
+      "migration": "supabase/migrations/20300131000400_action_permissions_resource_bindings.sql",
       "surfaces": [
         "supabase/functions/gestisci-sede/index.ts",
         "supabase/functions/get-sede-analytics/index.ts",
@@ -38,7 +38,7 @@
         "trasversale.2.6",
         "trasversale.2.7"
       ],
-      "migration": "supabase/migrations/20290912070000_action_permissions_hr_sites.sql",
+      "migration": "supabase/migrations/20300131003000_action_permissions_hr_sites.sql",
       "surfaces": [
         "src/hooks/useHrSedi.ts",
         "src/hooks/useHrSiteReferences.ts",
@@ -76,7 +76,7 @@
         "trasversale.11.4",
         "trasversale.11.5"
       ],
-      "migration": "supabase/migrations/20290912080000_action_permissions_qr_settings.sql",
+      "migration": "supabase/migrations/20300131003100_action_permissions_qr_settings.sql",
       "surfaces": [
         "src/pages/azienda/settings/SettingsQrCodici.tsx",
         "src/hooks/useQrSettingsAuthorization.ts",
@@ -111,33 +111,33 @@
         "can_view_orders.6",
         "can_delete_orders.1"
       ],
-      "migration": "supabase/migrations/20290912120000_action_permissions_orders.sql",
+      "migration": "supabase/migrations/20300131003200_action_permissions_orders.sql",
       "surfaces": [
-        "supabase/migrations/20290912121000_action_permissions_order_native_entries.sql",
-        "supabase/migrations/20290912122000_action_permissions_order_save.sql",
-        "supabase/migrations/20290912122500_action_permissions_order_status.sql",
-        "supabase/migrations/20290912123000_action_permissions_order_create.sql",
-        "supabase/migrations/20290912124000_action_permissions_order_trash.sql",
-        "supabase/migrations/20290912125000_action_permissions_order_reads.sql",
-        "supabase/migrations/20290912126000_action_permissions_order_creation_receipt.sql",
-        "supabase/migrations/20290912127000_action_permissions_order_references.sql",
-        "supabase/migrations/20290912128000_action_permissions_order_quote_conversion.sql",
-        "supabase/migrations/20290912129000_action_permissions_order_initial_links.sql",
-        "supabase/migrations/20290912129500_action_permissions_order_inherited_fastpath.sql",
-        "supabase/migrations/20290912130000_action_permissions_order_closure.sql",
-        "supabase/migrations/20290912131000_action_permissions_order_quote_source.sql",
-        "supabase/migrations/20290912140000_action_permissions_ledger_policies.sql",
-        "supabase/migrations/20290912141000_action_permissions_ledger_manual_commands.sql",
-        "supabase/migrations/20290912150000_action_permissions_email_context.sql",
-        "supabase/migrations/20290912151000_action_permissions_email_rpc_fences.sql",
-        "supabase/migrations/20290912153000_action_permissions_personal_mailboxes.sql",
-        "supabase/migrations/20290912160000_action_permissions_order_initial_setup.sql",
-        "supabase/migrations/20290912161000_action_permissions_order_quote_schedule.sql",
-        "supabase/migrations/20290912162000_action_permissions_order_consultation_dependency.sql",
-        "supabase/migrations/20290912163000_action_permissions_order_delegation_capacity.sql",
-        "supabase/migrations/20290912164000_action_permissions_order_explicit_consultation_denial.sql",
-        "supabase/migrations/20290912166500_action_permissions_order_generic_read_gate.sql",
-        "supabase/migrations/20290912166700_action_permissions_order_commission_callback.sql",
+        "supabase/migrations/20300131003300_action_permissions_order_native_entries.sql",
+        "supabase/migrations/20300131003400_action_permissions_order_save.sql",
+        "supabase/migrations/20300131003500_action_permissions_order_status.sql",
+        "supabase/migrations/20300131003600_action_permissions_order_create.sql",
+        "supabase/migrations/20300131003700_action_permissions_order_trash.sql",
+        "supabase/migrations/20300131003800_action_permissions_order_reads.sql",
+        "supabase/migrations/20300131003900_action_permissions_order_creation_receipt.sql",
+        "supabase/migrations/20300131004000_action_permissions_order_references.sql",
+        "supabase/migrations/20300131004100_action_permissions_order_quote_conversion.sql",
+        "supabase/migrations/20300131004200_action_permissions_order_initial_links.sql",
+        "supabase/migrations/20300131004300_action_permissions_order_inherited_fastpath.sql",
+        "supabase/migrations/20300131004400_action_permissions_order_closure.sql",
+        "supabase/migrations/20300131004500_action_permissions_order_quote_source.sql",
+        "supabase/migrations/20300131004600_action_permissions_ledger_policies.sql",
+        "supabase/migrations/20300131004700_action_permissions_ledger_manual_commands.sql",
+        "supabase/migrations/20300131004800_action_permissions_email_context.sql",
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131005100_action_permissions_order_initial_setup.sql",
+        "supabase/migrations/20300131005200_action_permissions_order_quote_schedule.sql",
+        "supabase/migrations/20300131005300_action_permissions_order_consultation_dependency.sql",
+        "supabase/migrations/20300131005400_action_permissions_order_delegation_capacity.sql",
+        "supabase/migrations/20300131005500_action_permissions_order_explicit_consultation_denial.sql",
+        "supabase/migrations/20300131005800_action_permissions_order_generic_read_gate.sql",
+        "supabase/migrations/20300131005900_action_permissions_order_commission_callback.sql",
         "src/lib/authorization/orderAccess.ts",
         "src/lib/authorization/orders.ts",
         "src/hooks/useOrderAuthorization.ts",
@@ -171,11 +171,11 @@
         "can_approve_variations.2",
         "can_view_order_payment_status.1"
       ],
-      "migration": "supabase/migrations/20290912165000_action_permissions_order_payment_status.sql",
+      "migration": "supabase/migrations/20300131005600_action_permissions_order_payment_status.sql",
       "surfaces": [
-        "supabase/migrations/20290912166000_action_permissions_variation_approvals.sql",
-        "supabase/migrations/20290912166800_action_permissions_variation_storage_parent.sql",
-        "supabase/migrations/20290912166900_action_permissions_order_related_delegation_contract.sql",
+        "supabase/migrations/20300131005700_action_permissions_variation_approvals.sql",
+        "supabase/migrations/20300131010000_action_permissions_variation_storage_parent.sql",
+        "supabase/migrations/20300131010100_action_permissions_order_related_delegation_contract.sql",
         "src/lib/authorization/orderRelatedAccess.ts",
         "src/components/orders/OrderPaymentStatus.tsx",
         "src/components/orders/VariationLifecycleDialog.tsx",
@@ -202,9 +202,9 @@
         "can_view_order_amounts.2",
         "can_view_order_amounts.3"
       ],
-      "migration": "supabase/migrations/20290912167000_action_permissions_order_money_projection.sql",
+      "migration": "supabase/migrations/20300131010200_action_permissions_order_money_projection.sql",
       "surfaces": [
-        "supabase/migrations/20290912168000_action_permissions_order_money_readers.sql",
+        "supabase/migrations/20300131010300_action_permissions_order_money_readers.sql",
         "src/lib/authorization/orderMoneyAccess.ts",
         "src/hooks/useOrderMoneyAuthorization.ts",
         "src/components/orders/OrderAuthorizedMoney.tsx",
@@ -235,15 +235,15 @@
         "trasversale.5.7",
         "trasversale.5.8"
       ],
-      "migration": "supabase/migrations/20290912010000_action_permissions_field_atomic_photos.sql",
+      "migration": "supabase/migrations/20300131002400_action_permissions_field_atomic_photos.sql",
       "surfaces": [
-        "supabase/migrations/20290912020000_action_permissions_native_quantity_command.sql",
-        "supabase/migrations/20290912030000_action_permissions_native_quantity_total.sql",
-        "supabase/migrations/20290912040000_action_permissions_field_report_progress.sql",
-        "supabase/migrations/20290912050000_action_permissions_native_quantity_basis.sql",
-        "supabase/migrations/20290912060000_action_permissions_field_progress_permissions.sql",
-        "supabase/migrations/20290912169000_action_permissions_field_administration_and_photos.sql",
-        "supabase/migrations/20290912169500_action_permissions_field_insert_and_whatsapp.sql",
+        "supabase/migrations/20300131002500_action_permissions_native_quantity_command.sql",
+        "supabase/migrations/20300131002600_action_permissions_native_quantity_total.sql",
+        "supabase/migrations/20300131002700_action_permissions_field_report_progress.sql",
+        "supabase/migrations/20300131002800_action_permissions_native_quantity_basis.sql",
+        "supabase/migrations/20300131002900_action_permissions_field_progress_permissions.sql",
+        "supabase/migrations/20300131010400_action_permissions_field_administration_and_photos.sql",
+        "supabase/migrations/20300131010500_action_permissions_field_insert_and_whatsapp.sql",
         "src/pages/campo/CampoAvanzamento.tsx",
         "src/hooks/campo/useFieldPhotoAuthorization.ts",
         "src/hooks/campo/useFieldProgressPermissions.ts",
@@ -276,19 +276,19 @@
         "can_view_prima_nota.4",
         "can_view_prima_nota.5"
       ],
-      "migration": "supabase/migrations/20290912140000_action_permissions_ledger_policies.sql",
+      "migration": "supabase/migrations/20300131004600_action_permissions_ledger_policies.sql",
       "surfaces": [
-        "supabase/migrations/20290912141000_action_permissions_ledger_manual_commands.sql",
-        "supabase/migrations/20290912170000_action_permissions_ledger_split_commands.sql",
-        "supabase/migrations/20290912171000_action_permissions_ledger_reversal_commands.sql",
-        "supabase/migrations/20290912172000_action_permissions_ledger_source_reads.sql",
-        "supabase/migrations/20290912173000_action_permissions_ledger_group_source_guard.sql",
-        "supabase/migrations/20290912174000_action_permissions_ledger_storage.sql",
-        "supabase/migrations/20290912175000_action_permissions_ledger_links.sql",
-        "supabase/migrations/20290912175500_action_permissions_ledger_delete_lock.sql",
-        "supabase/migrations/20290912176000_action_permissions_ledger_consultation_dependency.sql",
-        "supabase/migrations/20290912177000_action_permissions_ledger_grant_capacity.sql",
-        "supabase/migrations/20290912178000_action_permissions_ledger_bank_callbacks.sql",
+        "supabase/migrations/20300131004700_action_permissions_ledger_manual_commands.sql",
+        "supabase/migrations/20300131010600_action_permissions_ledger_split_commands.sql",
+        "supabase/migrations/20300131010700_action_permissions_ledger_reversal_commands.sql",
+        "supabase/migrations/20300131010800_action_permissions_ledger_source_reads.sql",
+        "supabase/migrations/20300131010900_action_permissions_ledger_group_source_guard.sql",
+        "supabase/migrations/20300131011000_action_permissions_ledger_storage.sql",
+        "supabase/migrations/20300131011100_action_permissions_ledger_links.sql",
+        "supabase/migrations/20300131011200_action_permissions_ledger_delete_lock.sql",
+        "supabase/migrations/20300131011300_action_permissions_ledger_consultation_dependency.sql",
+        "supabase/migrations/20300131011400_action_permissions_ledger_grant_capacity.sql",
+        "supabase/migrations/20300131011500_action_permissions_ledger_bank_callbacks.sql",
         "src/pages/azienda/PrimaNota.tsx",
         "src/hooks/useLedgerAuthorization.ts",
         "src/lib/authorization/ledgerAccess.ts"
@@ -330,21 +330,21 @@
         "email_operativa.10",
         "email_operativa.11"
       ],
-      "migration": "supabase/migrations/20290912150000_action_permissions_email_context.sql",
+      "migration": "supabase/migrations/20300131004800_action_permissions_email_context.sql",
       "surfaces": [
-        "supabase/migrations/20290912151000_action_permissions_email_rpc_fences.sql",
-        "supabase/migrations/20290912153000_action_permissions_personal_mailboxes.sql",
-        "supabase/migrations/20290912180000_action_permissions_email_boundaries.sql",
-        "supabase/migrations/20290912181000_action_permissions_email_rpc_dependencies.sql",
-        "supabase/migrations/20290912182000_action_permissions_email_settings_commands.sql",
-        "supabase/migrations/20290912183000_action_permissions_email_private_resources.sql",
-        "supabase/migrations/20290912184000_action_permissions_email_personal_grants.sql",
-        "supabase/migrations/20290912185000_action_permissions_email_document_receipts.sql",
-        "supabase/migrations/20290912186000_action_permissions_email_receipt_projection.sql",
-        "supabase/migrations/20290912187000_action_permissions_email_confirmations.sql",
-        "supabase/migrations/20290912187500_action_permissions_email_confirmation_reading.sql",
-        "supabase/migrations/20290912188000_action_permissions_email_rules_commands.sql",
-        "supabase/migrations/20290912189000_action_permissions_email_cleanup_commands.sql",
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131011600_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20300131011700_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20300131011800_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20300131011900_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20300131012000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20300131012100_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20300131012200_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20300131012300_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20300131012400_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20300131012500_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
         "src/lib/authorization/emailAccess.ts",
         "src/pages/azienda/email/EmailClientPage.tsx",
         "src/pages/azienda/email/components/EmailComposeDialog.tsx",
@@ -397,21 +397,21 @@
         "email_caselle.5",
         "email_caselle.6"
       ],
-      "migration": "supabase/migrations/20290912150000_action_permissions_email_context.sql",
+      "migration": "supabase/migrations/20300131004800_action_permissions_email_context.sql",
       "surfaces": [
-        "supabase/migrations/20290912151000_action_permissions_email_rpc_fences.sql",
-        "supabase/migrations/20290912153000_action_permissions_personal_mailboxes.sql",
-        "supabase/migrations/20290912180000_action_permissions_email_boundaries.sql",
-        "supabase/migrations/20290912181000_action_permissions_email_rpc_dependencies.sql",
-        "supabase/migrations/20290912182000_action_permissions_email_settings_commands.sql",
-        "supabase/migrations/20290912183000_action_permissions_email_private_resources.sql",
-        "supabase/migrations/20290912184000_action_permissions_email_personal_grants.sql",
-        "supabase/migrations/20290912185000_action_permissions_email_document_receipts.sql",
-        "supabase/migrations/20290912186000_action_permissions_email_receipt_projection.sql",
-        "supabase/migrations/20290912187000_action_permissions_email_confirmations.sql",
-        "supabase/migrations/20290912187500_action_permissions_email_confirmation_reading.sql",
-        "supabase/migrations/20290912188000_action_permissions_email_rules_commands.sql",
-        "supabase/migrations/20290912189000_action_permissions_email_cleanup_commands.sql",
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131011600_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20300131011700_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20300131011800_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20300131011900_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20300131012000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20300131012100_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20300131012200_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20300131012300_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20300131012400_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20300131012500_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
         "src/hooks/useEmailSettingsAction.ts",
         "src/lib/authorization/emailAccess.ts",
         "src/pages/azienda/email/EmailDeliveryPage.tsx",
@@ -446,21 +446,21 @@
         "email_documenti.2",
         "email_documenti.3"
       ],
-      "migration": "supabase/migrations/20290912150000_action_permissions_email_context.sql",
+      "migration": "supabase/migrations/20300131004800_action_permissions_email_context.sql",
       "surfaces": [
-        "supabase/migrations/20290912151000_action_permissions_email_rpc_fences.sql",
-        "supabase/migrations/20290912153000_action_permissions_personal_mailboxes.sql",
-        "supabase/migrations/20290912180000_action_permissions_email_boundaries.sql",
-        "supabase/migrations/20290912181000_action_permissions_email_rpc_dependencies.sql",
-        "supabase/migrations/20290912182000_action_permissions_email_settings_commands.sql",
-        "supabase/migrations/20290912183000_action_permissions_email_private_resources.sql",
-        "supabase/migrations/20290912184000_action_permissions_email_personal_grants.sql",
-        "supabase/migrations/20290912185000_action_permissions_email_document_receipts.sql",
-        "supabase/migrations/20290912186000_action_permissions_email_receipt_projection.sql",
-        "supabase/migrations/20290912187000_action_permissions_email_confirmations.sql",
-        "supabase/migrations/20290912187500_action_permissions_email_confirmation_reading.sql",
-        "supabase/migrations/20290912188000_action_permissions_email_rules_commands.sql",
-        "supabase/migrations/20290912189000_action_permissions_email_cleanup_commands.sql",
+        "supabase/migrations/20300131004900_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20300131005000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20300131011600_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20300131011700_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20300131011800_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20300131011900_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20300131012000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20300131012100_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20300131012200_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20300131012300_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20300131012400_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20300131012500_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
         "supabase/functions/_shared/authorizationEmail.ts",
         "src/hooks/useInviiEmailScheda.ts",
         "src/components/documentiOperativi/DocumentoEmailDialog.tsx",
@@ -499,7 +499,7 @@
         "can_view_billing.8",
         "can_view_billing.9"
       ],
-      "migration": "supabase/migrations/20290913200000_action_permissions_billing_context.sql",
+      "migration": "supabase/migrations/20300131012900_action_permissions_billing_context.sql",
       "surfaces": [
         "scripts/authorization/billing-native-cluster.mjs",
         "scripts/authorization/billing.vitest.config.mjs",
@@ -531,20 +531,20 @@
         "supabase/functions/whatsapp-ai-processor/billingCapability.ts",
         "supabase/functions/whatsapp-ai-processor/index.ts",
         "supabase/functions/whatsapp-ai-processor/tools/ufficio/apri_fatture_cliente.ts",
-        "supabase/migrations/20290913200005_action_permissions_billing_grants.sql",
-        "supabase/migrations/20290913200010_action_permissions_billing_storage.sql",
-        "supabase/migrations/20290913201000_action_permissions_billing_create.sql",
-        "supabase/migrations/20290913202000_action_permissions_billing_edit.sql",
-        "supabase/migrations/20290913203000_action_permissions_billing_emit.sql",
-        "supabase/migrations/20290913204000_action_permissions_billing_delete_commands.sql",
-        "supabase/migrations/20290913205000_action_permissions_billing_source_constructors.sql",
-        "supabase/migrations/20290913205500_action_permissions_billing_conversion_command.sql",
-        "supabase/migrations/20290913206000_action_permissions_billing_artifact_and_service_reads.sql",
-        "supabase/migrations/20290913207000_action_permissions_billing_artifact_storage.sql",
-        "supabase/migrations/20290913208000_action_permissions_billing_attachment_access.sql",
-        "supabase/migrations/20290913290000_action_permissions_scadenze_policy_contract.sql",
+        "supabase/migrations/20300131013000_action_permissions_billing_grants.sql",
+        "supabase/migrations/20300131013100_action_permissions_billing_storage.sql",
+        "supabase/migrations/20300131013200_action_permissions_billing_create.sql",
+        "supabase/migrations/20300131013300_action_permissions_billing_edit.sql",
+        "supabase/migrations/20300131013400_action_permissions_billing_emit.sql",
+        "supabase/migrations/20300131013500_action_permissions_billing_delete_commands.sql",
+        "supabase/migrations/20300131013600_action_permissions_billing_source_constructors.sql",
+        "supabase/migrations/20300131013700_action_permissions_billing_conversion_command.sql",
+        "supabase/migrations/20300131013800_action_permissions_billing_artifact_and_service_reads.sql",
+        "supabase/migrations/20300131013900_action_permissions_billing_artifact_storage.sql",
+        "supabase/migrations/20300131014000_action_permissions_billing_attachment_access.sql",
+        "supabase/migrations/20300131020800_action_permissions_scadenze_policy_contract.sql",
         "src/hooks/useInvoiceReceiptHistoryRpc.ts",
-        "supabase/migrations/20290913211800_action_permissions_billing_receipt_history.sql",
+        "supabase/migrations/20300131014700_action_permissions_billing_receipt_history.sql",
         "src/hooks/useIncassiFattura.ts"
       ],
       "checks": [
@@ -621,7 +621,7 @@
         "can_view_giornale_lavori.8",
         "can_view_giornale_lavori.9"
       ],
-      "migration": "supabase/migrations/20290913220000_action_permissions_work_reports.sql",
+      "migration": "supabase/migrations/20300131015200_action_permissions_work_reports.sql",
       "surfaces": [
         "src/components/layouts/CompanyLayout.tsx",
         "src/components/orders/AzioniRapportino.tsx",
@@ -648,9 +648,9 @@
         "supabase/functions/giornale-invia-dl/index.ts",
         "supabase/functions/whatsapp-ai-processor/tools/operaio/aggiungi_attivita_rapportino.ts",
         "supabase/functions/whatsapp-ai-processor/tools/operaio/crea_rapportino.ts",
-        "supabase/migrations/20290913221000_action_permissions_work_reports_surfaces.sql",
-        "supabase/migrations/20290913222000_action_permissions_work_reports_whatsapp.sql",
-        "supabase/migrations/20290913223000_action_permissions_work_reports_office_commands.sql"
+        "supabase/migrations/20300131015300_action_permissions_work_reports_surfaces.sql",
+        "supabase/migrations/20300131015400_action_permissions_work_reports_whatsapp.sql",
+        "supabase/migrations/20300131015500_action_permissions_work_reports_office_commands.sql"
       ],
       "checks": [
         "scripts/fixtures/action-permissions-work-reports-chain.sql",
@@ -686,7 +686,7 @@
         "can_view_marketing_email.3",
         "can_view_marketing_email.4"
       ],
-      "migration": "supabase/migrations/20290912189100_action_permissions_marketing_email_context.sql",
+      "migration": "supabase/migrations/20300131012700_action_permissions_marketing_email_context.sql",
       "surfaces": [
         "src/components/email-marketing/CampaignAbResults.tsx",
         "src/components/email-marketing/CampaignCreateDropdown.tsx",
@@ -709,7 +709,7 @@
         "supabase/functions/process-email-outbox/index.ts",
         "supabase/functions/send-email-campaign/index.ts",
         "supabase/functions/send-test-email/index.ts",
-        "supabase/migrations/20290912189200_action_permissions_marketing_email_commands.sql"
+        "supabase/migrations/20300131012800_action_permissions_marketing_email_commands.sql"
       ],
       "checks": [
         "scripts/fixtures/action-permissions-marketing-email-chain.sql",
@@ -731,7 +731,7 @@
         "can_view_sms_marketing.2",
         "can_view_sms_marketing.3"
       ],
-      "migration": "supabase/migrations/20290913230000_action_permissions_sms_context.sql",
+      "migration": "supabase/migrations/20300131015600_action_permissions_sms_context.sql",
       "surfaces": [
         "src/components/layouts/CompanyLayout.tsx",
         "src/components/marketing/ContactSmsLog.tsx",
@@ -760,8 +760,8 @@
         "supabase/functions/send-contact-message/index.ts",
         "supabase/functions/telnyx-proxy/index.ts",
         "supabase/functions/telnyx-send-sms/index.ts",
-        "supabase/migrations/20290913231000_action_permissions_sms_send.sql",
-        "supabase/migrations/20290913232000_action_permissions_sms_conversations.sql"
+        "supabase/migrations/20300131015700_action_permissions_sms_send.sql",
+        "supabase/migrations/20300131015800_action_permissions_sms_conversations.sql"
       ],
       "checks": [
         "scripts/fixtures/action-permissions-sms-chain.sql",
@@ -786,7 +786,7 @@
         "can_validate_bom.4",
         "can_validate_bom.5"
       ],
-      "migration": "supabase/migrations/20290913250000_action_permissions_bom.sql",
+      "migration": "supabase/migrations/20300131020300_action_permissions_bom.sql",
       "surfaces": [
         "src/components/orders/OrderMeasureControl.tsx",
         "src/components/orders/materiali/ConfrontoTavoleAcquisti.tsx",
@@ -799,10 +799,10 @@
         "src/lib/authorization/bomCommands.ts",
         "src/lib/distinta/statiFase.ts",
         "src/pages/azienda/ScomposizioniVoce.tsx",
-        "supabase/migrations/20290913251000_action_permissions_bom_commands.sql",
-        "supabase/migrations/20290913252000_action_permissions_bom_reads.sql",
-        "supabase/migrations/20290913253000_action_permissions_bom_native_fences.sql",
-        "supabase/migrations/20290913254000_action_permissions_bom_decomposition_reader.sql",
+        "supabase/migrations/20300131020400_action_permissions_bom_commands.sql",
+        "supabase/migrations/20300131020500_action_permissions_bom_reads.sql",
+        "supabase/migrations/20300131020600_action_permissions_bom_native_fences.sql",
+        "supabase/migrations/20300131020700_action_permissions_bom_decomposition_reader.sql",
         "src/routes/companyRoutes.tsx",
         "src/components/layouts/CompanyLayout.tsx"
       ],
@@ -827,7 +827,7 @@
         "can_view_marketing_whatsapp.3",
         "can_view_marketing_whatsapp.4"
       ],
-      "migration": "supabase/migrations/20290913240000_action_permissions_whatsapp_context.sql",
+      "migration": "supabase/migrations/20300131015900_action_permissions_whatsapp_context.sql",
       "surfaces": [
         "dev/company-openwa-local/server.ts",
         "dev/company-openwa-local/whatsappAuthorization.ts",
@@ -857,9 +857,9 @@
         "supabase/functions/whatsapp-profilo/index.ts",
         "supabase/functions/whatsapp-send/index.ts",
         "supabase/functions/whatsapp-templates/index.ts",
-        "supabase/migrations/20290913241000_action_permissions_whatsapp_commands.sql",
-        "supabase/migrations/20290913242000_action_permissions_whatsapp_broadcast_fence.sql",
-        "supabase/migrations/20290913243000_action_permissions_whatsapp_storage.sql",
+        "supabase/migrations/20300131020000_action_permissions_whatsapp_commands.sql",
+        "supabase/migrations/20300131020100_action_permissions_whatsapp_broadcast_fence.sql",
+        "supabase/migrations/20300131020200_action_permissions_whatsapp_storage.sql",
         "supabase/config.toml",
         "src/routes/companyRoutes.tsx",
         "src/lib/authorization/whatsappNavigation.ts"
@@ -894,7 +894,7 @@
         "can_view_controllo_gestione.2",
         "can_view_controllo_gestione.3"
       ],
-      "migration": "supabase/migrations/20290914400000_action_permissions_controllo_gestione.sql",
+      "migration": "supabase/migrations/20300131030200_action_permissions_controllo_gestione.sql",
       "surfaces": [
         "src/lib/authorization/controlloGestioneAccess.ts",
         "src/hooks/useControlloGestioneAuthorization.ts",
@@ -915,10 +915,10 @@
         "can_view_costs.2",
         "can_view_costs.3"
       ],
-      "migration": "supabase/migrations/20290914410000_action_permissions_costs_margins.sql",
+      "migration": "supabase/migrations/20300131030300_action_permissions_costs_margins.sql",
       "surfaces": [
-        "supabase/migrations/20290914420000_action_permissions_costs_detail_gate.sql",
-        "supabase/migrations/20290914430000_action_permissions_costs_tables.sql",
+        "supabase/migrations/20300131030400_action_permissions_costs_detail_gate.sql",
+        "supabase/migrations/20300131030500_action_permissions_costs_tables.sql",
         "src/lib/authorization/costsMarginsAccess.ts",
         "src/hooks/useCostsMarginsAuthorization.ts",
         "src/components/orders/ContractCosts.tsx"
@@ -938,9 +938,9 @@
         "can_view_margins.2",
         "can_view_margins.3"
       ],
-      "migration": "supabase/migrations/20290914440000_action_permissions_margins_gate.sql",
+      "migration": "supabase/migrations/20300131030600_action_permissions_margins_gate.sql",
       "surfaces": [
-        "supabase/migrations/20290914410000_action_permissions_costs_margins.sql",
+        "supabase/migrations/20300131030300_action_permissions_costs_margins.sql",
         "src/lib/authorization/costsMarginsAccess.ts",
         "src/hooks/useCostsMarginsAuthorization.ts",
         "src/components/orders/ContractCosts.tsx"
@@ -959,7 +959,7 @@
         "can_view_forecast.1",
         "can_view_forecast.2"
       ],
-      "migration": "supabase/migrations/20290914450000_action_permissions_forecast_reports_gate.sql",
+      "migration": "supabase/migrations/20300131030700_action_permissions_forecast_reports_gate.sql",
       "surfaces": [
         "src/lib/authorization/forecastReportsAccess.ts",
         "src/hooks/useForecastReportsAuthorization.ts",
@@ -980,7 +980,7 @@
         "can_view_financial_reports.2",
         "can_view_financial_reports.3"
       ],
-      "migration": "supabase/migrations/20290914450000_action_permissions_forecast_reports_gate.sql",
+      "migration": "supabase/migrations/20300131030700_action_permissions_forecast_reports_gate.sql",
       "surfaces": [
         "src/lib/authorization/forecastReportsAccess.ts",
         "src/hooks/useForecastReportsAuthorization.ts",
@@ -1001,7 +1001,7 @@
         "can_view_cruscotto.2",
         "can_view_cruscotto.3"
       ],
-      "migration": "supabase/migrations/20290914460000_action_permissions_cruscotto_gate.sql",
+      "migration": "supabase/migrations/20300131030800_action_permissions_cruscotto_gate.sql",
       "surfaces": [
         "src/lib/authorization/cruscottoAccess.ts",
         "src/hooks/useCruscottoAuthorization.ts",
@@ -1025,11 +1025,11 @@
         "can_view_mezzi.5",
         "can_view_mezzi.6"
       ],
-      "migration": "supabase/migrations/20290914050000_action_permissions_mezzi.sql",
+      "migration": "supabase/migrations/20300131022000_action_permissions_mezzi.sql",
       "surfaces": [
         "src/lib/authorization/mezziAccess.ts",
         "src/hooks/useMezziAuthorization.ts",
-        "supabase/migrations/20290914051000_action_permissions_mezzi_guards.sql"
+        "supabase/migrations/20300131022100_action_permissions_mezzi_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsMezzi.test.ts",
@@ -1048,11 +1048,11 @@
         "can_view_tickets.4",
         "can_view_tickets.5"
       ],
-      "migration": "supabase/migrations/20290914060000_action_permissions_tickets.sql",
+      "migration": "supabase/migrations/20300131022200_action_permissions_tickets.sql",
       "surfaces": [
         "src/lib/authorization/ticketsAccess.ts",
         "src/hooks/useTicketsAuthorization.ts",
-        "supabase/migrations/20290914061000_action_permissions_tickets_guards.sql"
+        "supabase/migrations/20300131022300_action_permissions_tickets_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsTickets.test.ts",
@@ -1071,11 +1071,11 @@
         "can_view_interventi.4",
         "can_view_interventi.5"
       ],
-      "migration": "supabase/migrations/20290914070000_action_permissions_interventi.sql",
+      "migration": "supabase/migrations/20300131022400_action_permissions_interventi.sql",
       "surfaces": [
         "src/lib/authorization/interventiAccess.ts",
         "src/hooks/useInterventiAuthorization.ts",
-        "supabase/migrations/20290914071000_action_permissions_interventi_guards.sql"
+        "supabase/migrations/20300131022500_action_permissions_interventi_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsInterventi.test.ts",
@@ -1094,11 +1094,11 @@
         "can_view_manutenzione.4",
         "can_view_manutenzione.5"
       ],
-      "migration": "supabase/migrations/20290914080000_action_permissions_manutenzione.sql",
+      "migration": "supabase/migrations/20300131022600_action_permissions_manutenzione.sql",
       "surfaces": [
         "src/lib/authorization/manutenzioneAccess.ts",
         "src/hooks/useManutenzioneAuthorization.ts",
-        "supabase/migrations/20290914081000_action_permissions_manutenzione_guards.sql"
+        "supabase/migrations/20300131022700_action_permissions_manutenzione_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsManutenzione.test.ts",
@@ -1116,11 +1116,11 @@
         "can_view_sicurezza_cantiere.3",
         "can_view_sicurezza_cantiere.4"
       ],
-      "migration": "supabase/migrations/20290914090000_action_permissions_sicurezza_cantiere.sql",
+      "migration": "supabase/migrations/20300131022800_action_permissions_sicurezza_cantiere.sql",
       "surfaces": [
         "src/lib/authorization/sicurezzaCantiereAccess.ts",
         "src/hooks/useSicurezzaCantiereAuthorization.ts",
-        "supabase/migrations/20290914091000_action_permissions_sicurezza_cantiere_guards.sql"
+        "supabase/migrations/20300131022900_action_permissions_sicurezza_cantiere_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsSicurezzaCantiere.test.ts",
@@ -1139,11 +1139,11 @@
         "can_view_subappaltatori_amministrazione.4",
         "can_view_subappaltatori_amministrazione.5"
       ],
-      "migration": "supabase/migrations/20290914100000_action_permissions_subappaltatori_mensili.sql",
+      "migration": "supabase/migrations/20300131023000_action_permissions_subappaltatori_mensili.sql",
       "surfaces": [
         "src/lib/authorization/subappaltatoriMensiliAccess.ts",
         "src/hooks/useSubappaltatoriMensiliAuthorization.ts",
-        "supabase/migrations/20290914101000_action_permissions_subappaltatori_mensili_guards.sql"
+        "supabase/migrations/20300131023100_action_permissions_subappaltatori_mensili_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsSubappaltatoriMensili.test.ts",
@@ -1162,11 +1162,11 @@
         "can_view_firma_elettronica.4",
         "can_view_firma_elettronica.5"
       ],
-      "migration": "supabase/migrations/20290914110000_action_permissions_firma_elettronica.sql",
+      "migration": "supabase/migrations/20300131023200_action_permissions_firma_elettronica.sql",
       "surfaces": [
         "src/lib/authorization/firmaElettronicaAccess.ts",
         "src/hooks/useFirmaElettronicaAuthorization.ts",
-        "supabase/migrations/20290914111000_action_permissions_firma_elettronica_guards.sql"
+        "supabase/migrations/20300131023300_action_permissions_firma_elettronica_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsFirmaElettronica.test.ts",
@@ -1184,7 +1184,7 @@
         "can_view_subappaltatori.3",
         "can_view_subappaltatori.4"
       ],
-      "migration": "supabase/migrations/20290914120000_action_permissions_subappaltatori.sql",
+      "migration": "supabase/migrations/20300131023400_action_permissions_subappaltatori.sql",
       "surfaces": [
         "src/lib/authorization/subappaltatoriAccess.ts",
         "src/hooks/useSubappaltatoriAuthorization.ts"
@@ -1205,7 +1205,7 @@
         "can_manage_suppliers.3",
         "can_manage_suppliers.4"
       ],
-      "migration": "supabase/migrations/20290914130000_action_permissions_fornitori.sql",
+      "migration": "supabase/migrations/20300131023500_action_permissions_fornitori.sql",
       "surfaces": [
         "src/lib/authorization/fornitoriAccess.ts",
         "src/hooks/useFornitoriAuthorization.ts"
@@ -1225,7 +1225,7 @@
         "can_manage_warehouse_items.2",
         "can_manage_warehouse_items.3"
       ],
-      "migration": "supabase/migrations/20290914140000_action_permissions_articoli_magazzino.sql",
+      "migration": "supabase/migrations/20300131023600_action_permissions_articoli_magazzino.sql",
       "surfaces": [
         "src/lib/authorization/articoliMagazzinoAccess.ts",
         "src/hooks/useArticoliMagazzinoAuthorization.ts"
@@ -1250,7 +1250,7 @@
         "can_manage_purchasing.7",
         "can_manage_purchasing.8"
       ],
-      "migration": "supabase/migrations/20290914150000_action_permissions_ufficio_acquisti.sql",
+      "migration": "supabase/migrations/20300131023700_action_permissions_ufficio_acquisti.sql",
       "surfaces": [
         "src/lib/authorization/ufficioAcquistiAccess.ts",
         "src/hooks/useUfficioAcquistiAuthorization.ts"
@@ -1269,7 +1269,7 @@
         "can_view_settings_suppliers.1",
         "can_view_settings_suppliers.2"
       ],
-      "migration": "supabase/migrations/20290914160000_action_permissions_configurazione_fornitori.sql",
+      "migration": "supabase/migrations/20300131023800_action_permissions_configurazione_fornitori.sql",
       "surfaces": [
         "src/lib/authorization/configurazioneFornitoriAccess.ts",
         "src/hooks/useConfigurazioneFornitoriAuthorization.ts"
@@ -1290,7 +1290,7 @@
         "can_view_reputazione.3",
         "can_view_reputazione.4"
       ],
-      "migration": "supabase/migrations/20290914170000_action_permissions_reputazione.sql",
+      "migration": "supabase/migrations/20300131023900_action_permissions_reputazione.sql",
       "surfaces": [
         "src/lib/authorization/reputazioneAccess.ts",
         "src/hooks/useReputazioneAuthorization.ts"
@@ -1312,7 +1312,7 @@
         "can_view_settings_scontistica.2",
         "can_view_settings_scontistica.3"
       ],
-      "migration": "supabase/migrations/20290914180000_action_permissions_scontistica.sql",
+      "migration": "supabase/migrations/20300131024000_action_permissions_scontistica.sql",
       "surfaces": [
         "src/lib/authorization/approvaScontiAccess.ts",
         "src/lib/authorization/scontisticaAccess.ts",
@@ -1334,7 +1334,7 @@
         "can_view_settings_finanziamenti.2",
         "can_view_settings_finanziamenti.3"
       ],
-      "migration": "supabase/migrations/20290914190000_action_permissions_finanziamenti.sql",
+      "migration": "supabase/migrations/20300131024100_action_permissions_finanziamenti.sql",
       "surfaces": [
         "src/lib/authorization/finanziamentiAccess.ts",
         "src/hooks/useFinanziamentiAuthorization.ts"
@@ -1355,7 +1355,7 @@
         "can_view_settings_bundle.3",
         "can_view_settings_bundle.4"
       ],
-      "migration": "supabase/migrations/20290914200000_action_permissions_kit.sql",
+      "migration": "supabase/migrations/20300131024200_action_permissions_kit.sql",
       "surfaces": [
         "src/lib/authorization/kitAccess.ts",
         "src/hooks/useKitAuthorization.ts"
@@ -1377,7 +1377,7 @@
         "can_view_condizioni.4",
         "can_riscrivere_condizioni.1"
       ],
-      "migration": "supabase/migrations/20290914210000_action_permissions_condizioni.sql",
+      "migration": "supabase/migrations/20300131024300_action_permissions_condizioni.sql",
       "surfaces": [
         "src/lib/authorization/condizioniAccess.ts",
         "src/hooks/useCondizioniAuthorization.ts"
@@ -1398,7 +1398,7 @@
         "can_export_clients.3",
         "can_export_clients.4"
       ],
-      "migration": "supabase/migrations/20290914220000_action_permissions_esporta_clienti.sql",
+      "migration": "supabase/migrations/20300131024400_action_permissions_esporta_clienti.sql",
       "surfaces": [
         "src/lib/authorization/esportaClientiAccess.ts",
         "src/hooks/useEsportaClientiAuthorization.ts"
@@ -1418,7 +1418,7 @@
         "can_view_settings_people.2",
         "can_view_settings_people.3"
       ],
-      "migration": "supabase/migrations/20290914230000_action_permissions_persone.sql",
+      "migration": "supabase/migrations/20300131024500_action_permissions_persone.sql",
       "surfaces": [
         "src/lib/authorization/personeAccess.ts",
         "src/hooks/usePersoneAuthorization.ts"
@@ -1441,7 +1441,7 @@
         "can_view_settings_customization.5",
         "can_view_settings_customization.6"
       ],
-      "migration": "supabase/migrations/20290914240000_action_permissions_personalizzazione.sql",
+      "migration": "supabase/migrations/20300131024600_action_permissions_personalizzazione.sql",
       "surfaces": [
         "src/lib/authorization/personalizzazioneAccess.ts",
         "src/hooks/usePersonalizzazioneAuthorization.ts"
@@ -1463,7 +1463,7 @@
         "can_view_settings_profile.4",
         "can_view_settings_profile.5"
       ],
-      "migration": "supabase/migrations/20290914250000_action_permissions_profilo.sql",
+      "migration": "supabase/migrations/20300131024700_action_permissions_profilo.sql",
       "surfaces": [
         "src/lib/authorization/profiloAccess.ts",
         "src/hooks/useProfiloAuthorization.ts"
@@ -1484,7 +1484,7 @@
         "can_view_settings_security.3",
         "can_view_settings_security.4"
       ],
-      "migration": "supabase/migrations/20290914260000_action_permissions_sicurezza.sql",
+      "migration": "supabase/migrations/20300131024800_action_permissions_sicurezza.sql",
       "surfaces": [
         "src/lib/authorization/sicurezzaAccess.ts",
         "src/hooks/useSicurezzaAuthorization.ts"
@@ -1507,7 +1507,7 @@
         "can_view_settings_pricing.5",
         "can_view_settings_pricing.6"
       ],
-      "migration": "supabase/migrations/20290914270000_action_permissions_listino.sql",
+      "migration": "supabase/migrations/20300131024900_action_permissions_listino.sql",
       "surfaces": [
         "src/lib/authorization/listinoAccess.ts",
         "src/hooks/useListinoAuthorization.ts"
@@ -1527,7 +1527,7 @@
         "can_view_render_ai.2",
         "can_view_render_ai.3"
       ],
-      "migration": "supabase/migrations/20290914280000_action_permissions_render_ai.sql",
+      "migration": "supabase/migrations/20300131025000_action_permissions_render_ai.sql",
       "surfaces": [
         "src/lib/authorization/renderAiAccess.ts",
         "src/hooks/useRenderAiAuthorization.ts"
@@ -1549,7 +1549,7 @@
         "can_manage_portal.4",
         "can_manage_portal.5"
       ],
-      "migration": "supabase/migrations/20290914290000_action_permissions_portale.sql",
+      "migration": "supabase/migrations/20300131025100_action_permissions_portale.sql",
       "surfaces": [
         "src/lib/authorization/portaleAccess.ts",
         "src/hooks/usePortaleAuthorization.ts"
@@ -1572,12 +1572,12 @@
         "can_view_warehouse.5",
         "can_view_warehouse.6"
       ],
-      "migration": "supabase/migrations/20290914040000_action_permissions_magazzino.sql",
+      "migration": "supabase/migrations/20300131021700_action_permissions_magazzino.sql",
       "surfaces": [
         "src/lib/authorization/magazzinoAccess.ts",
         "src/hooks/useMagazzinoAuthorization.ts",
-        "supabase/migrations/20290914041000_action_permissions_magazzino_commands.sql",
-        "supabase/migrations/20290914042000_action_permissions_magazzino_reads.sql"
+        "supabase/migrations/20300131021800_action_permissions_magazzino_commands.sql",
+        "supabase/migrations/20300131021900_action_permissions_magazzino_reads.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsMagazzino.test.ts",
@@ -1612,10 +1612,10 @@
         "can_view_all_team_calendar.1",
         "can_view_all_team_calendar.2"
       ],
-      "migration": "supabase/migrations/20290914300000_action_permissions_consultazioni.sql",
+      "migration": "supabase/migrations/20300131025200_action_permissions_consultazioni.sql",
       "surfaces": [
         "src/lib/authorization/consultazioniAccess.ts",
-        "supabase/migrations/20290914340000_action_permissions_consultazioni_economiche.sql"
+        "supabase/migrations/20300131025600_action_permissions_consultazioni_economiche.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsConsultazioni.test.ts"
@@ -1634,7 +1634,7 @@
         "can_view_employees.2",
         "can_view_employees.3"
       ],
-      "migration": "supabase/migrations/20290914310000_action_permissions_operai_dipendenti.sql",
+      "migration": "supabase/migrations/20300131025300_action_permissions_operai_dipendenti.sql",
       "surfaces": [
         "src/lib/authorization/consultazioniAccess.ts"
       ],
@@ -1678,7 +1678,7 @@
         "can_view_team_tasks.1",
         "can_view_team_tasks.2"
       ],
-      "migration": "supabase/migrations/20290914330000_action_permissions_commerciali.sql",
+      "migration": "supabase/migrations/20300131025500_action_permissions_commerciali.sql",
       "surfaces": [
         "src/lib/authorization/commercialiAccess.ts",
         "src/hooks/useCommercialiCommessa.ts"
@@ -1720,7 +1720,7 @@
         "can_view_marketing_activities.4",
         "can_view_marketing_activities.5"
       ],
-      "migration": "supabase/migrations/20290914370000_action_permissions_vendite.sql",
+      "migration": "supabase/migrations/20300131025900_action_permissions_vendite.sql",
       "surfaces": [
         "src/lib/authorization/consultazioniAccess.ts"
       ],
@@ -1754,7 +1754,7 @@
         "can_view_settings_integrations.5",
         "can_view_settings_integrations.6"
       ],
-      "migration": "supabase/migrations/20290914350000_action_permissions_impostazioni_persone.sql",
+      "migration": "supabase/migrations/20300131025700_action_permissions_impostazioni_persone.sql",
       "surfaces": [
         "src/lib/authorization/consultazioniAccess.ts"
       ],
@@ -1780,7 +1780,7 @@
         "can_reconcile_bank_transactions.2",
         "can_reconcile_bank_transactions.3"
       ],
-      "migration": "supabase/migrations/20290914360000_action_permissions_scadenzario_tesoreria.sql",
+      "migration": "supabase/migrations/20300131025800_action_permissions_scadenzario_tesoreria.sql",
       "surfaces": [
         "src/lib/authorization/consultazioniAccess.ts"
       ],
@@ -1806,7 +1806,7 @@
         "trasversale.9.3",
         "trasversale.10.3"
       ],
-      "migration": "supabase/migrations/20290914380000_action_permissions_trasversale_documenti_provvigioni.sql",
+      "migration": "supabase/migrations/20300131030000_action_permissions_trasversale_documenti_provvigioni.sql",
       "surfaces": [
         "src/lib/authorization/consultazioniAccess.ts"
       ],
@@ -1834,7 +1834,7 @@
         "creazione_corsi.2",
         "creazione_corsi.3"
       ],
-      "migration": "supabase/migrations/20290914320000_action_permissions_chat_silvio_corsi.sql",
+      "migration": "supabase/migrations/20300131025400_action_permissions_chat_silvio_corsi.sql",
       "surfaces": [
         "src/lib/authorization/chatSilvioAccess.ts"
       ],
@@ -1855,14 +1855,14 @@
         "can_view_marketing_contacts.5",
         "can_view_marketing_contacts.7"
       ],
-      "migration": "supabase/migrations/20290914020000_action_permissions_crm_context.sql",
+      "migration": "supabase/migrations/20300131020900_action_permissions_crm_context.sql",
       "surfaces": [
         "src/hooks/useCrmContactsAccess.ts",
-        "supabase/migrations/20290914021000_action_permissions_crm_contacts_commands.sql",
-        "supabase/migrations/20290914022000_action_permissions_crm_contacts_atomic_delete.sql",
-        "supabase/migrations/20290914023000_action_permissions_crm_contacts_readers.sql",
-        "supabase/migrations/20290914024000_action_permissions_crm_contacts_import.sql",
-        "supabase/migrations/20290914025000_action_permissions_crm_contacts_registration.sql"
+        "supabase/migrations/20300131021000_action_permissions_crm_contacts_commands.sql",
+        "supabase/migrations/20300131021100_action_permissions_crm_contacts_atomic_delete.sql",
+        "supabase/migrations/20300131021200_action_permissions_crm_contacts_readers.sql",
+        "supabase/migrations/20300131021300_action_permissions_crm_contacts_import.sql",
+        "supabase/migrations/20300131021400_action_permissions_crm_contacts_registration.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsCrmContacts.test.ts",
@@ -1881,18 +1881,18 @@
         "can_manage_payments.4",
         "can_manage_payments.5"
       ],
-      "migration": "supabase/migrations/20290913210000_action_permissions_payments_context.sql",
+      "migration": "supabase/migrations/20300131014100_action_permissions_payments_context.sql",
       "surfaces": [
         "src/lib/authorization/paymentsAccess.ts",
         "src/hooks/usePaymentsAuthorization.ts",
-        "supabase/migrations/20290913210500_action_permissions_payments_sources.sql",
-        "supabase/migrations/20290913210600_action_permissions_payments_grants.sql",
-        "supabase/migrations/20290913211000_action_permissions_payments_native_commands.sql",
-        "supabase/migrations/20290913211200_action_permissions_payments_fiscal_callbacks.sql",
-        "supabase/migrations/20290913211500_action_permissions_payments_finite_commands.sql",
-        "supabase/migrations/20290913212000_action_permissions_payments_origin_callback.sql",
-        "supabase/migrations/20290913212500_action_permissions_payments_source_commands.sql",
-        "supabase/migrations/20290913213000_action_permissions_payments_effect_guards.sql"
+        "supabase/migrations/20300131014200_action_permissions_payments_sources.sql",
+        "supabase/migrations/20300131014300_action_permissions_payments_grants.sql",
+        "supabase/migrations/20300131014400_action_permissions_payments_native_commands.sql",
+        "supabase/migrations/20300131014500_action_permissions_payments_fiscal_callbacks.sql",
+        "supabase/migrations/20300131014600_action_permissions_payments_finite_commands.sql",
+        "supabase/migrations/20300131014800_action_permissions_payments_origin_callback.sql",
+        "supabase/migrations/20300131014900_action_permissions_payments_source_commands.sql",
+        "supabase/migrations/20300131015000_action_permissions_payments_effect_guards.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsPayments.test.ts",
@@ -1937,9 +1937,9 @@
         "trasversale.10.2",
         "trasversale.10.4"
       ],
-      "migration": "supabase/migrations/20290914380000_action_permissions_trasversale_documenti_provvigioni.sql",
+      "migration": "supabase/migrations/20300131030000_action_permissions_trasversale_documenti_provvigioni.sql",
       "surfaces": [
-        "supabase/migrations/20290911010000_action_permissions_compatibility.sql"
+        "supabase/migrations/20300131000100_action_permissions_compatibility.sql"
       ],
       "checks": [
         "src/test/logic/actionPermissionsTrasversale.test.ts"

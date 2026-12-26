@@ -79,7 +79,7 @@ export function SequenzeManager() {
   const { data: esecuzioni } = useSequenzeEsecuzioni();
   const { data: inAttesa } = useInviiInAttesa();
   const salva = useSalvaSequenza();
-  // Il «nega» di «Gestire sequenze» (20290914240000): niente bozze, modifiche né attivazioni.
+  // Il «nega» di «Gestire sequenze» (20300131024600): niente bozze, modifiche né attivazioni.
   const personalizzazione = usePersonalizzazioneAuthorization();
   const approva = useApprovaAttivaSequenza();
   const gestisci = useGestisciInvioSequenza();

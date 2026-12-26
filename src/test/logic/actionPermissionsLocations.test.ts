@@ -67,14 +67,14 @@ beforeAll(async () => {
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationLocationsFixture);
   for (const [v, n] of [
-    ["010000", "compatibility"],
-    ["020000", "runtime"],
-    ["030000", "delegation"],
-    ["040000", "resource_bindings"],
+    ["000100", "compatibility"],
+    ["000200", "runtime"],
+    ["000300", "delegation"],
+    ["000400", "resource_bindings"],
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20300131${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );

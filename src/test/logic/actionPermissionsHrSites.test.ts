@@ -173,11 +173,11 @@ beforeAll(async () => {
     INSERT INTO hr_profili(id,company_id,nome,cognome) VALUES('${PERSON}','${A}','Persona','Azienda'),('${FOREIGN}','${B}','Persona','Esterna');
   `);
   for (const [v, n] of [
-    ["20290911010000", "compatibility"],
-    ["20290911020000", "runtime"],
-    ["20290911030000", "delegation"],
-    ["20290911040000", "resource_bindings"],
-    ["20290912070000", "hr_sites"],
+    ["20300131000100", "compatibility"],
+    ["20300131000200", "runtime"],
+    ["20300131000300", "delegation"],
+    ["20300131000400", "resource_bindings"],
+    ["20300131003000", "hr_sites"],
   ])
     await db.exec(
       readFileSync(

@@ -64,7 +64,7 @@ beforeAll(async () => {
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290912189000_action_permissions_email_cleanup_commands.sql",
+      "supabase/migrations/20300131012600_action_permissions_email_cleanup_commands.sql",
       "utf8",
     ),
   );

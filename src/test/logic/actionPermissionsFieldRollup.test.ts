@@ -77,27 +77,27 @@ beforeAll(async () => {
       authorizationFieldRollupFenceFixture,
   );
   for (const [v, n] of [
-    ["010000", "compatibility"],
-    ["020000", "runtime"],
-    ["030000", "delegation"],
-    ["040000", "resource_bindings"],
-    ["050000", "field_scopes"],
-    ["060000", "preserve_inherited"],
-    ["070000", "field_reads"],
-    ["080000", "field_children"],
-    ["090000", "field_assignment_batch"],
-    ["100000", "field_progress_reads"],
-    ["110000", "field_progress_children"],
-    ["120000", "field_existing_phase_rpc"],
-    ["130000", "field_existing_quantities_rpc"],
-    ["140000", "field_existing_role_rpc"],
-    ["150000", "field_raw_reads"],
-    ["160000", "field_state_commands"],
-    ["170000", "field_report_scope"],
+    ["000100", "compatibility"],
+    ["000200", "runtime"],
+    ["000300", "delegation"],
+    ["000400", "resource_bindings"],
+    ["000500", "field_scopes"],
+    ["000600", "preserve_inherited"],
+    ["000700", "field_reads"],
+    ["000800", "field_children"],
+    ["000900", "field_assignment_batch"],
+    ["001000", "field_progress_reads"],
+    ["001100", "field_progress_children"],
+    ["001200", "field_existing_phase_rpc"],
+    ["001300", "field_existing_quantities_rpc"],
+    ["001400", "field_existing_role_rpc"],
+    ["001500", "field_raw_reads"],
+    ["001600", "field_state_commands"],
+    ["001700", "field_report_scope"],
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20300131${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
@@ -171,7 +171,7 @@ beforeAll(async () => {
   await owner();
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290911180000_action_permissions_field_progress_rollup.sql",
+      "supabase/migrations/20300131001800_action_permissions_field_progress_rollup.sql",
       "utf8",
     ),
   );

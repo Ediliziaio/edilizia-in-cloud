@@ -55,7 +55,7 @@ CREATE POLICY authorization_billing_read ON public.documenti_fiscali AS RESTRICT
 CREATE POLICY authorization_billing_positive_read ON public.documenti_fiscali FOR SELECT TO authenticated
  USING(CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'granted')::boolean,false)
   THEN company_id=(SELECT public.get_my_company_id()) AND public.commercial_ancestor_access(company_id,to_jsonb(documenti_fiscali),'view') ELSE false END);
--- Le due regole di invoices e la verifica dello scadenzario sono atomiche in 20290913290000.
+-- Le due regole di invoices e la verifica dello scadenzario sono atomiche in 20300131020800.
 -- Nullable overlay: NULL preserves the exact existing endpoint decision.
 -- Actual row visibility is always required when an override is present.
 CREATE FUNCTION public.authorization_billing_document_check(_company uuid,_document uuid,_action text)

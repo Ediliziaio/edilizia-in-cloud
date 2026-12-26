@@ -68,7 +68,7 @@ export function DocumentiMensiliSub({
 }) {
   const t = useT();
   const p = usePermissions();
-  // Azioni dei documenti mensili (20290914101000).
+  // Azioni dei documenti mensili (20300131023100).
   const azioni = useSubappaltatoriMensiliAuthorization();
   const [contrattoId, setContrattoId] = useState(() =>
     contratti.length === 1 ? contratti[0].id : "",

@@ -88,28 +88,28 @@ beforeAll(async () => {
   await db.exec(authorizationFieldFixture);
   await db.exec(authorizationFieldReportFixture);
   for (const [v, n] of [
-    ["010000", "compatibility"],
-    ["020000", "runtime"],
-    ["050000", "field_scopes"],
-    ["070000", "field_reads"],
-    ["150000", "field_raw_reads"],
-    ["170000", "field_report_scope"],
+    ["000100", "compatibility"],
+    ["000200", "runtime"],
+    ["000500", "field_scopes"],
+    ["000700", "field_reads"],
+    ["001500", "field_raw_reads"],
+    ["001700", "field_report_scope"],
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20300131${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290912040000_action_permissions_field_report_progress.sql",
+      "supabase/migrations/20300131002700_action_permissions_field_report_progress.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290912060000_action_permissions_field_progress_permissions.sql",
+      "supabase/migrations/20300131002900_action_permissions_field_progress_permissions.sql",
       "utf8",
     ),
   );

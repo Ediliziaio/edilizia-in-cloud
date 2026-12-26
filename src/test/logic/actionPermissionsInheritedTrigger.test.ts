@@ -15,7 +15,7 @@ import { DEFAULT_PERMISSIONS } from "@/components/users/permissionsDefaults";
 let db: PGlite;
 const migration = () =>
   readFileSync(
-    "supabase/migrations/20290911060000_action_permissions_preserve_inherited.sql",
+    "supabase/migrations/20300131000600_action_permissions_preserve_inherited.sql",
     "utf8",
   );
 const value = async (sql: string, args: unknown[] = []) =>
@@ -76,15 +76,15 @@ beforeAll(async () => {
   await db.exec(authorizationLocationsFixture);
   await db.exec(authorizationLegacyTriggerFixture());
   for (const [v, n] of [
-    ["010000", "compatibility"],
-    ["020000", "runtime"],
-    ["030000", "delegation"],
-    ["040000", "resource_bindings"],
-    ["060000", "preserve_inherited"],
+    ["000100", "compatibility"],
+    ["000200", "runtime"],
+    ["000300", "delegation"],
+    ["000400", "resource_bindings"],
+    ["000600", "preserve_inherited"],
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20300131${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );

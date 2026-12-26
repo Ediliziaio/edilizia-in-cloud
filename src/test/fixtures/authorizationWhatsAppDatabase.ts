@@ -23,10 +23,10 @@ export async function authorizationWhatsAppDatabase(database?: PGlite) {
   await db.exec(authorizationLocationsFixture);
   for (
     const [v, n] of [
-      ["20290911010000", "compatibility"],
-      ["20290911020000", "runtime"],
-      ["20290911030000", "delegation"],
-      ["20290911040000", "resource_bindings"],
+      ["20300131000100", "compatibility"],
+      ["20300131000200", "runtime"],
+      ["20300131000300", "delegation"],
+      ["20300131000400", "resource_bindings"],
     ]
   ) {
     await db.exec(
@@ -181,20 +181,20 @@ grant delete on public.ai_whatsapp_numbers to authenticated;
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290913240000_action_permissions_whatsapp_context.sql",
+      "supabase/migrations/20300131015900_action_permissions_whatsapp_context.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290913241000_action_permissions_whatsapp_commands.sql",
+      "supabase/migrations/20300131020000_action_permissions_whatsapp_commands.sql",
       "utf8",
     ),
   );
   for (
     const file of [
-      "20290913242000_action_permissions_whatsapp_broadcast_fence.sql",
-      "20290913243000_action_permissions_whatsapp_storage.sql",
+      "20300131020100_action_permissions_whatsapp_broadcast_fence.sql",
+      "20300131020200_action_permissions_whatsapp_storage.sql",
     ]
   ) await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
   await db.exec(

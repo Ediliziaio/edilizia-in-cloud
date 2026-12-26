@@ -267,7 +267,7 @@ CREATE TRIGGER zz_authorization_magazzino_articolo BEFORE INSERT OR UPDATE OR DE
 
 -- Segni di comando: trasferimenti (.4) e rettifiche (.5), strade nuove e
 -- vecchie. Impronta del corpo (produzione o ricostruzione da zero, dopo
--- 20290914030000 per le strade vecchie), punto d'innesto unico, proprietario,
+-- 20300131021500 per le strade vecchie), punto d'innesto unico, proprietario,
 -- modo e diritti identici.
 DO $segni$
 DECLARE
