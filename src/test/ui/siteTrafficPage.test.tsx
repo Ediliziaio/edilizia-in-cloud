@@ -154,18 +154,24 @@ describe("SiteTrafficPage", () => {
     expect(testo).toContain("Senza confronto con il periodo precedente");
   });
 
-  it("passa il periodo selezionato al riepilogo Google e al link di dettaglio", async () => {
+  it("passa il periodo scelto ai siti e a Google, nella stessa pagina", async () => {
     await rendi();
     const periodo = [...contenitore.querySelectorAll("button")].find(b => b.textContent === "28 giorni");
     await act(async () => periodo?.click());
-    await apriScheda("Dati Google");
+    await apriScheda("Siti e Google");
     expect(rpc).toHaveBeenCalledWith("admin_siti_metriche", { p_giorni: 28 });
-    expect([...contenitore.querySelectorAll("a")].map(a => a.getAttribute("href")))
-      .toContain("/admin/siti?giorni=28&sito=ediliziaincloud.com&traffico=organico");
+    expect(rpc).not.toHaveBeenCalledWith("admin_siti_metriche", { p_giorni: 30 });
+    const fine = Date.now() + 10_000;
+    while (!contenitore.querySelector('table[aria-label="Prestazioni per sito e fonte Google"]')) {
+      if (Date.now() > fine) throw new Error("Elenco dei siti non caricato");
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    }
+    // Una fascia di numeri sola: quella del traffico lascia il posto a quella dei siti.
+    expect(contenitore.textContent).not.toContain("Pagine a visita");
   });
   it("mostra i due valori confrontabili nel tab Google, accanto ai totali per fonte", async () => {
     await rendi();
-    await apriScheda("Dati Google");
+    await apriScheda("Siti e Google");
     const fine = Date.now() + 10_000;
     const confronto = () => contenitore.querySelector('[aria-label="Confronto Google organico"]');
     while (!confronto()?.textContent?.includes("2 giorni confrontabili")) {
@@ -201,11 +207,11 @@ describe("SiteTrafficPage", () => {
       return rispostaBase(nome, parametri);
     });
     await rendi();
-    await apriScheda("Dati Google");
+    await apriScheda("Siti e Google");
     await vi.waitFor(() => expect(contenitore.textContent).toContain("Andamento giornaliero"));
     const bottone = (nome: string) => [...contenitore.querySelectorAll("button")].find(b => b.textContent === nome);
     await act(async () => bottone("Mostra dati giornalieri")?.click());
-    const righe = () => [...contenitore.querySelectorAll("tbody tr")];
+    const righe = () => [...contenitore.querySelectorAll("table:not([aria-label='Prestazioni per sito e fonte Google']) tbody tr")];
     expect(righe()).toHaveLength(3);
     expect(righe()[0].querySelectorAll('[aria-label="Dato non disponibile"]')).toHaveLength(2);
     expect([...righe()[1].querySelectorAll("td")].map(td => td.textContent)).toEqual(["0", "0"]);

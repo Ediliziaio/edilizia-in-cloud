@@ -58,7 +58,7 @@ export default function AdminAIHub() {
       id: "monitor" as const,
       label: "Controllo",
       icon: BarChart3,
-      description: "Consumi e costi, prove modelli, salute AI",
+      description: "Consumi e costi, prove modelli",
     },
     {
       id: "config" as const,

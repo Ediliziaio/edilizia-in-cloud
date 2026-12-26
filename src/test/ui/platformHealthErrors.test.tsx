@@ -33,6 +33,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from: (tabel
   catena.range = (da: number, a: number) => { pagina = [da, a]; return catena; };
   return catena;
 } } }));
+vi.mock("@/hooks/useSuperAdminPermissions", () => ({ useSuperAdminPermissions: () => ({ permissions: { can_view_platform_stats: true } }) }));
 vi.mock("@/components/admin/RenderAiChiavi", () => ({ RenderAiChiavi: (): null => null }));
 import PlatformHealthPage, { ErroriRecenti } from "@/pages/admin/PlatformHealthPage";
 afterEach(() => { cleanup(); rpc.mockReset(); tabelle.righe = {}; tabelle.errori = {}; tabelle.erroreVecchi = false; });
@@ -98,6 +99,13 @@ describe("Salute piattaforma", () => {
       <MemoryRouter initialEntries={[indirizzo]}><PlatformHealthPage /></MemoryRouter>
     </QueryClientProvider>);
   };
+
+  it("chi non è super admin non apre le connessioni, nemmeno dall'indirizzo", async () => {
+    apri(salute, "/admin/salute?tab=connessioni");
+    expect(await screen.findByRole("tab", { name: /Panoramica/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: "Connessioni" })).toBeNull();
+    expect(rpc).not.toHaveBeenCalledWith("admin_stato_connessioni");
+  });
 
   it("mostra la sonda fallita e apre direttamente i lavori che falliscono", async () => {
     const guasto = { ...riga, job: "job-con-errori-ripetuti", falliti: 4, ultimo_errore: "Errore di prova" };

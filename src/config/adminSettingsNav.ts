@@ -12,7 +12,7 @@ export interface AdminSettingsItem {
   description: string;
   icon: LucideIcon;
   url: string;
-  permission?: "can_manage_admins" | "can_manage_plans" | "can_view_platform_stats";
+  permission?: "can_manage_admins" | "can_manage_companies" | "can_manage_plans" | "can_view_platform_stats";
   badge?: string;
   /** Il nome nel menu, quando la voce raccoglie più pagine o il titolo è troppo lungo. */
   voce?: string;
@@ -200,13 +200,13 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
       },
       {
         id: "operazioni",
-        label: "Operazioni",
-        description: "Sincronizzazioni, import CSV, GDPR",
+        label: "Dati e privacy",
+        description: "Import CSV e richieste GDPR",
         icon: Wrench,
         // dentro le impostazioni: prima /admin/operazioni usciva dal menu delle impostazioni
         url: "/admin/impostazioni/operazioni",
-        permission: "can_view_platform_stats",
-        voce: "Dati e privacy",
+        permission: "can_manage_companies",
+        parole: "operazioni importare csv privacy",
       },
     ],
   },

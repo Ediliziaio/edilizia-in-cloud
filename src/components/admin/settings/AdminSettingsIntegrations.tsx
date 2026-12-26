@@ -314,7 +314,7 @@ export default function AdminSettingsIntegrations() {
     avvisi.push({
       scheda: "siti-google",
       messaggio: `${sitiInErrore.slice(0, 3).map((s) => s.nome).join(", ")}${sitiInErrore.length > 3 ? ` e altri ${sitiInErrore.length - 3}` : ""}: l'ultimo aggiornamento da Google non è riuscito.`,
-      azione: "Apri", onAzione: () => navigate("/admin/siti"),
+      azione: "Apri", onAzione: () => navigate("/admin/sito?scheda=google"),
     });
   }
 

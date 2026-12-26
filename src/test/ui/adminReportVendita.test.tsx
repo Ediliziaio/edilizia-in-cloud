@@ -17,10 +17,12 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from: (nome:
   },
 }) } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "super_admin" }) }));
+vi.mock("@/components/admin/crm-dashboard/CrmSegmentBars", () => ({ CrmFunnelCard: (): null => null }));
+vi.mock("@/components/admin/crm-dashboard/CrmSegmentDonuts", () => ({ CrmWinLossCard: (): null => null }));
 vi.mock("@/hooks/useAdminMarketing", () => ({ useAdminMarketing: () => ({ hasAccess: true, permLoading: false }) }));
 vi.mock("@/components/admin/PlatformCompanyProvider", () => ({ PlatformCompanyProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/pages/azienda/ReportisticaPage", () => ({ default: (): null => null }));
-import AdminMarketingReportistica from "@/pages/admin/marketing/AdminMarketingReportistica";
+import AdminAndamento from "@/pages/admin/marketing/AdminAndamento";
 import type { Persona } from "@/components/admin/report-lead/dati";
 import { gruppoVideo, mediana, nomeSettimana, presenza, serieVideo, settimanaDi, tempi, type Abbonamento, type Trattativa, type Vendita, type Videochiamata } from "@/components/admin/report-vendita/dati";
 
@@ -47,7 +49,7 @@ function apri(sezione: string, vendita: Partial<Vendita> = {}, persone: Persona[
   rpc.mockImplementation((nome: string, dati?: unknown) => nome === "admin_annulla_spostamento" ? Promise.resolve(annullaRpc(dati)) : ({ abortSignal: () => Promise.resolve(nome === "admin_report_lead" ? { data: { dal: fa(730), al, persone, senza_contatto: [] }, error: null }
     : errore ? { data: null, error: new Error("no") } : { data: { al, passi, trattative: [], videochiamate: [], aziende: [], ...vendita }, error: null }) }));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: 0, retryDelay: 1 } } })}>
-    <MemoryRouter initialEntries={["/admin/marketing/reportistica" + sezione]}><AdminMarketingReportistica /><Indirizzo /></MemoryRouter>
+    <MemoryRouter initialEntries={["/admin/marketing/dashboard" + sezione]}><AdminAndamento /><Indirizzo /></MemoryRouter>
   </QueryClientProvider>);
 }
 function Indirizzo() { return <output data-testid="url">{useLocation().search}</output>; }
@@ -82,7 +84,7 @@ it("i tempi usano la mediana e saltano chi manca", () => {
 });
 
 it("il riepilogo mostra cosa fare e parte dalla vendita del software", async () => {
-  apri("", {
+  apri("?sezione=riepilogo", {
     videochiamate: [video({ nome: "Anna" }), video({ percorso: "Altro percorso" }), video({ esito: "futura", giorno: "2026-12-24" })],
     trattative: [trattativa({ nel_passo_dal: fa(20) }), trattativa({ passo: "b", nel_passo_dal: fa(30) }), trattativa({ nel_passo_dal: fa(14) })],
     aziende: [abbonamento({ scade: new Date(Date.parse(al) + 3 * 86_400_000).toISOString() }), abbonamento({ situazione: "insoluto" }), abbonamento({ situazione: "pagante", canone: 127 })],
@@ -219,7 +221,7 @@ const regole = (inneschi: Record<string, unknown>[] = []) => {
 const passiVeri = [["a", "Lead Nuovo"], ["b", "Demo Fissata"], ["c", "No show"], ["d", "Perso"]].map(([id, nome], posizione) => ({ id, nome, percorso: saas, posizione }));
 const salvaTutte = (_v: unknown, f: { id: string[] }) => ({ data: f.id.map((id) => ({ id })), error: null as unknown });
 async function apriFerme(trattative: Trattativa[]) {
-  apri("", { passi: passiVeri, trattative });
+  apri("?sezione=riepilogo", { passi: passiVeri, trattative });
   fireEvent.click(await screen.findByRole("button", { name: "Trattative ferme al primo passo: " + trattative.length }));
   const d = within(screen.getByRole("dialog"));
   fireEvent.click(d.getByRole("checkbox", { name: "Scegli tutte (" + trattative.length + ")" }));
@@ -259,7 +261,7 @@ it("chiude come perse con il motivo e tiene scelte quelle non salvate", async ()
 
 it("se non può controllare le automazioni non lascia spostare", async () => {
   tabelle.automation_nodes = { data: null, error: new Error("rete") };
-  apri("", { passi: passiVeri, trattative: [trattativa({ nel_passo_dal: fa(40) }), trattativa({ nel_passo_dal: fa(30) })] });
+  apri("?sezione=riepilogo", { passi: passiVeri, trattative: [trattativa({ nel_passo_dal: fa(40) }), trattativa({ nel_passo_dal: fa(30) })] });
   fireEvent.click(await screen.findByRole("button", { name: "Trattative ferme al primo passo: 2" }));
   const d = within(screen.getByRole("dialog"));
   fireEvent.click(d.getByRole("checkbox", { name: "Scegli tutte (2)" }));

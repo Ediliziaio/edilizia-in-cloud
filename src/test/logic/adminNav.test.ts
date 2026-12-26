@@ -25,7 +25,7 @@ describe("menu del superadmin", () => {
     const raggiungibili = new Set([...TUTTE_LE_VOCI.map((v) => v.url), ...ADMIN_SETTINGS_NAV.flatMap((g) => g.items.map((v) => v.url.split("?")[0]))]);
     const orfane = rotte.flatMap((riga) => {
       const via = /<Route\s+path="([^"]+)"/.exec(riga)?.[1]?.replace(/\/\*$/, "");
-      if (!via || via === "*" || via === "/admin" || via.includes(":") || /<Navigate|Redirect/.test(riga) || via in FUORI_DAL_MENU) return [];
+      if (!via || via === "*" || via === "/admin" || via.includes(":") || /<Navigate|Redirect|<RimandoAndamento/.test(riga) || via in FUORI_DAL_MENU) return [];
       return raggiungibili.has(`/admin/${via}`) ? [] : [via];
     });
     expect(orfane).toEqual([]);
@@ -49,7 +49,7 @@ describe("menu del superadmin", () => {
   });
 
   it("chi cerca il nome di prima trova la pagina col nome nuovo", () => {
-    const prima = { "elenco clienti": "/admin/aziende", outreach: "/admin/marketing", "sales os": "/admin/marketing/sales-os", "coorti di ricavo": "/admin/cohort", "lead scraper": "/admin/marketing/lead-scraper", "form builder": "/admin/marketing/form-builder", "email marketing": "/admin/marketing/email", "prodotti & servizi": "/admin/impostazioni/prodotti-servizi" };
+    const prima = { "elenco clienti": "/admin/aziende", outreach: "/admin/marketing", "sales os": "/admin/marketing/dashboard?sezione=previsioni", connessioni: "/admin/salute?tab=connessioni", "dashboard crm": "/admin/marketing/dashboard", sincronizzazioni: "/admin/salute?tab=sync", "coorti di ricavo": "/admin/cohort", "lead scraper": "/admin/marketing/lead-scraper", "form builder": "/admin/marketing/form-builder", "email marketing": "/admin/marketing/email", "prodotti & servizi": "/admin/impostazioni/prodotti-servizi" };
     for (const [nome, url] of Object.entries(prima)) expect(cercaNelMenu(nome, tutti).map((v) => v.url), nome).toContain(url);
   });
 
@@ -60,7 +60,7 @@ describe("menu del superadmin", () => {
       const [via, query = ""] = p.url.split("?");
       expect(paginaDi(via, query)?.url, p.url).toBe(p.url);
       const schede = schedeDellaVoce(via, query, tutti);
-      if (voce.pagine.length < 2 || p.schedeSue) expect(schede, p.url).toBeNull();
+      if (voce.pagine.length < 2) expect(schede, p.url).toBeNull();
       else expect(schede?.pagine.map((x) => x.url), p.url).toEqual(voce.pagine.map((x) => x.url));
     }
     for (const voce of vociImpostazioni(ADMIN_SETTINGS_NAV.flatMap((g) => g.items), () => true)) for (const p of voce.pagine) {
@@ -82,7 +82,8 @@ describe("menu del superadmin", () => {
     const voci = vociDelMenu(TUTTE_LE_VOCI, solo("can_view_platform_stats"));
     expect(voci.find((v) => v.title === "Fatturato")?.url).toBe("/admin/cohort");
     expect(voci.map((v) => v.title)).not.toContain("Librerie comuni");
-    expect(schedeDellaVoce("/admin/sito", "", solo("can_view_platform_stats"))?.pagine.map((p) => p.nome)).toEqual(["Traffico", "Siti e Google"]);
+    expect(schedeDellaVoce("/admin/sito", "", solo("can_view_platform_stats"))).toBeNull();
+    expect(schedeDellaVoce("/admin/sito", "", solo("can_view_platform_stats", "can_manage_marketing"))?.pagine.map((p) => p.nome)).toEqual(["Traffico", "Moduli"]);
     expect(vociDelMenu(TUTTE_LE_VOCI, solo("crm_operatore")).map((v) => v.title)).toEqual(["Contatti", "Trattative", "Calendario"]);
   });
 

@@ -7,6 +7,7 @@ import { RequireAdminPermission } from "@/components/auth/RequireAdminPermission
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { RequireSuperAdmin } from "@/components/auth/RequireSuperAdmin";
 import { PreserveQueryRedirect } from "@/components/routing/PreserveQueryRedirect";
+import { RimandoAndamento, RimandoOperazioni } from "@/components/routing/RimandiAdmin";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { AdminLayout } from "@/components/layouts/AdminLayout";
 import { ADMIN_PLATFORM_ROLES } from "@/types/auth";
@@ -37,9 +38,7 @@ const UsersList = lazy(() => import("@/pages/admin/UsersList"));
 const PlatformHealthPage = lazy(() => import("@/pages/admin/PlatformHealthPage"));
 const ConsumiAziendePage = lazy(() => import("@/pages/admin/ConsumiAziendePage"));
 const SiteTrafficPage = lazy(() => import("@/pages/admin/SiteTrafficPage"));
-const SitiGooglePage = lazy(() => import("@/pages/admin/SitiGooglePage"));
 const InsolutiPage = lazy(() => import("@/pages/admin/InsolutiPage"));
-const ConnessioniPage = lazy(() => import("@/pages/admin/ConnessioniPage"));
 // AdminSettingsProfile rimosso: sostituito da AdminMioProfilo (tab Profilo/
 // Sicurezza/Calendari/Email/Notifiche). Vecchia route /admin/impostazioni/
 // profilo redirige a /mio-profilo per back-compat.
@@ -52,7 +51,6 @@ const AdminSettingsSuperAdmins = lazy(() => import("@/pages/admin/settings/Admin
 const AdminChangelog = lazy(() => import("@/pages/admin/AdminChangelog"));
 const AdminSettingsEmail = lazy(() => import("@/pages/admin/settings/AdminSettingsEmail"));
 // Silvio Superadmin (co-founder AI per Florin)
-const SilvioAdminPage = lazy(() => import("@/pages/admin/SilvioAdminPage"));
 // AI Test Lab (confronto costi/latency/quality per modello) — usato come tab dentro AIMonitorPage
 // Silvio Hub (approvazioni + queue + policies) — usato come tab dentro AIOperatePage
 // ============================================================================
@@ -95,7 +93,7 @@ const AdminSettingsBanking = lazy(() => import("@/pages/admin/settings/AdminSett
 const AdminSettingsWebhooks = lazy(() => import("@/pages/admin/settings/AdminSettingsWebhooks"));
 const AdminSettingsWebhookLogs = lazy(() => import("@/pages/admin/settings/AdminSettingsWebhookLogs"));
 const AdminMarketingDashboard = lazy(() => import("@/pages/admin/marketing/AdminMarketingDashboard"));
-const AdminMarketingCommercialDashboard = lazy(() => import("@/pages/admin/marketing/AdminMarketingCommercialDashboard"));
+const AdminAndamento = lazy(() => import("@/pages/admin/marketing/AdminAndamento"));
 const AdminMarketingContacts = lazy(() => import("@/pages/admin/marketing/AdminMarketingContacts"));
 const AdminLeadScraper = lazy(() => import("@/pages/admin/marketing/AdminLeadScraper"));
 const AdminMarketingOpportunities = lazy(() => import("@/pages/admin/marketing/AdminMarketingOpportunities"));
@@ -113,8 +111,6 @@ const AdminCampaignEditor = lazy(() => import("@/pages/admin/marketing/AdminCamp
 const AdminDragDropEmailBuilder = lazy(() => import("@/pages/admin/marketing/AdminDragDropEmailBuilder"));
 const AdminCampaignSendSettings = lazy(() => import("@/pages/admin/marketing/AdminCampaignSendSettings"));
 const AdminFormBuilder = lazy(() => import("@/pages/admin/marketing/AdminFormBuilder"));
-const AdminMarketingReportistica = lazy(() => import("@/pages/admin/marketing/AdminMarketingReportistica"));
-const AdminSalesOS = lazy(() => import("@/pages/admin/marketing/AdminSalesOS"));
 const AdminRoiSimulator = lazy(() => import("@/pages/admin/marketing/AdminRoiSimulator"));
 const AdminPreventivi = lazy(() => import("@/pages/admin/marketing/AdminPreventivi"));
 const AdminQuoteBuilder = lazy(() => import("@/pages/admin/marketing/AdminQuoteBuilder"));
@@ -137,7 +133,6 @@ const NotFound = lazy(() => import("@/pages/NotFound"));
 const SmsSuperAdminPage = lazy(() => import("@/pages/admin/sms/SmsSuperAdminPage"));
 const AdminServiceClients = lazy(() => import("@/pages/admin/AdminServiceClients"));
 // Campagne AB Test (Feature 7)
-const CampaignAnalyticsPage = lazy(() => import("@/pages/admin/CampaignAnalyticsPage"));
 // Cohort Chart (Feature 3)
 const CohortPage = lazy(() => import("@/pages/admin/CohortPage"));
 // Dunning Templates (Feature 4)
@@ -240,14 +235,14 @@ export default function AdminRoutesContainer() {
         <Route path="salute" element={<RequireAdminPermission permission="can_view_platform_stats"><PlatformHealthPage /></RequireAdminPermission>} />
         <Route path="consumi" element={<RequireSuperAdmin><ConsumiAziendePage /></RequireSuperAdmin>} />
         <Route path="sito" element={<RequireAdminPermission permission="can_view_platform_stats"><SiteTrafficPage /></RequireAdminPermission>} />
-        <Route path="siti" element={<RequireAdminPermission permission="can_view_platform_stats"><SitiGooglePage /></RequireAdminPermission>} />
+        <Route path="siti" element={<PreserveQueryRedirect to="/admin/sito" addParams="scheda=google" />} />
         {/* La voce di menu si chiama «Siti e Google»: è l'indirizzo che viene naturale scrivere. */}
-        <Route path="siti-google" element={<Navigate to="/admin/siti" replace />} />
+        <Route path="siti-google" element={<Navigate to="/admin/sito?scheda=google" replace />} />
         {/* Insoluti: chi non paga, quanto e da quando. Prima serviva una query SQL a mano. */}
         <Route path="insoluti" element={<RequireAdminPermission permission="billing_read"><InsolutiPage /></RequireAdminPermission>} />
         {/* Connessioni: integrazioni, chiavi API e webhook. Prima nessuna
             schermata diceva quale integrazione avesse smesso di funzionare. */}
-        <Route path="connessioni" element={<RequireSuperAdmin><ConnessioniPage /></RequireSuperAdmin>} />
+        <Route path="connessioni" element={<Navigate to="/admin/salute?tab=connessioni" replace />} />
         <Route path="aziende/nuova" element={<RequireSuperAdmin><CreateCompany /></RequireSuperAdmin>} />
         <Route path="aziende/:id" element={<RequireSuperAdmin><CompanyDetail /></RequireSuperAdmin>} />
         {/* /admin/ticket → redirect verso tab "assistenza" dentro hub CS (più sotto) */}
@@ -297,7 +292,7 @@ export default function AdminRoutesContainer() {
         <Route path="silvio/approvazioni" element={<Navigate to="/admin/ai?tab=approvals" replace />} />
 
         {/* Silvio Admin chat (entry point chat dedicata, separata) */}
-        <Route path="silvio" element={<RequireSuperAdmin><SilvioAdminPage /></RequireSuperAdmin>} />
+        <Route path="silvio" element={<Navigate to="/admin?vista=Silvio" replace />} />
 
         {/* Le vecchie pagine AI montate a parte erano doppioni dell'hub: ora rimandano lì. */}
         <Route path="legacy/*" element={<Navigate to="/admin/ai" replace />} />
@@ -343,13 +338,13 @@ export default function AdminRoutesContainer() {
         <Route path="cs" element={<RequireAdminPermission permission="can_manage_companies"><AdminCustomerSuccessHub /></RequireAdminPermission>} />
         {/* Hub Operazioni: dentro le Impostazioni (prima, aprendolo dal loro
             menu, la barra laterale delle impostazioni spariva). */}
-        <Route path="impostazioni/operazioni" element={<RequireAdminPermission permission="can_view_platform_stats"><AdminOperazioniHub /></RequireAdminPermission>} />
+        <Route path="impostazioni/operazioni" element={<RimandoOperazioni><RequireAdminPermission permission="can_manage_companies"><AdminOperazioniHub /></RequireAdminPermission></RimandoOperazioni>} />
         <Route path="operazioni" element={<PreserveQueryRedirect to="/admin/impostazioni/operazioni" />} />
         {/* Route legacy CS → redirect verso tab corrispondente. */}
         <Route path="lifecycle" element={<Navigate to="/admin/cs?tab=lifecycle" replace />} />
         <Route path="customer-success" element={<Navigate to="/admin/cs?tab=onboarding" replace />} />
         {/* Route legacy Operazioni → redirect verso tab corrispondente. */}
-        <Route path="sync-logs" element={<Navigate to="/admin/impostazioni/operazioni?tab=sync" replace />} />
+        <Route path="sync-logs" element={<Navigate to="/admin/salute?tab=sync" replace />} />
         <Route path="annunci" element={<RequireAdminPermission permission="can_view_platform_stats"><Announcements /></RequireAdminPermission>} />
         {/* Cruscotto top section: Attività & Chat (replicate dalla sidebar Azienda).
             La gestione completa task vive ora dentro Attività come tab "Tutte le
@@ -368,7 +363,7 @@ export default function AdminRoutesContainer() {
         <Route path="chat" element={<RequireAdminPermission permission="can_manage_companies"><AdminTeamChat /></RequireAdminPermission>} />
         <Route path="gdpr" element={<Navigate to="/admin/impostazioni/operazioni?tab=gdpr" replace />} />
         <Route path="marketing" element={<RequireAdminPermission permission="can_manage_marketing"><AdminMarketingDashboard /></RequireAdminPermission>} />
-        <Route path="marketing/dashboard" element={<RequireAdminPermission permission="can_manage_marketing"><AdminMarketingCommercialDashboard /></RequireAdminPermission>} />
+        <Route path="marketing/dashboard" element={<RequireAdminPermission permission="can_manage_marketing"><AdminAndamento /></RequireAdminPermission>} />
         <Route path="marketing/clienti-servizio" element={<RequireAdminPermission permission="can_manage_marketing"><AdminServiceClients /></RequireAdminPermission>} />
         <Route path="marketing/contatti" element={<RequireAdminPermission permission="crm_operatore"><AdminMarketingContacts /></RequireAdminPermission>} />
         <Route path="marketing/contatti/:id" element={<RequireAdminPermission permission="crm_operatore"><AdminMarketingContactDetail /></RequireAdminPermission>} />
@@ -388,8 +383,8 @@ export default function AdminRoutesContainer() {
         {/* I moduli Facebook dei brand stanno in Impostazioni → Integrazioni: il vecchio indirizzo porta lì. */}
         <Route path="marketing/lead-forms" element={<Navigate to="/admin/impostazioni/integrazioni?apri=meta" replace />} />
         <Route path="marketing/form-builder" element={<RequireAdminPermission permission="can_manage_marketing"><AdminFormBuilder /></RequireAdminPermission>} />
-        <Route path="marketing/reportistica" element={<RequireAdminPermission permission="can_manage_marketing"><AdminMarketingReportistica /></RequireAdminPermission>} />
-        <Route path="marketing/sales-os" element={<RequireAdminPermission permission="can_manage_marketing"><AdminSalesOS /></RequireAdminPermission>} />
+        <Route path="marketing/reportistica" element={<RimandoAndamento da="report" />} />
+        <Route path="marketing/sales-os" element={<RimandoAndamento da="sales-os" />} />
         <Route path="marketing/simulatore-roi" element={<RequireAdminPermission permission="can_manage_marketing"><AdminRoiSimulator /></RequireAdminPermission>} />
         <Route path="marketing/preventivi" element={<RequireAdminPermission permission="can_manage_marketing"><AdminPreventivi /></RequireAdminPermission>} />
         <Route path="marketing/preventivi/nuovo" element={<RequireAdminPermission permission="can_manage_marketing"><AdminQuoteBuilder /></RequireAdminPermission>} />
@@ -416,15 +411,15 @@ export default function AdminRoutesContainer() {
         <Route path="crm" element={<Navigate to="/admin/marketing/contatti" replace />} />
         {/* Le vecchie campagne leggevano una tabella vuota: l'email marketing è qui. */}
         <Route path="campagne" element={<Navigate to="/admin/marketing/email" replace />} />
-        <Route path="campagne/:id/analytics" element={<RequireAdminPermission permission="can_manage_marketing"><CampaignAnalyticsPage /></RequireAdminPermission>} />
+        <Route path="campagne/:id/analytics" element={<Navigate to="/admin/marketing/email" replace />} />
         {/* Playbook Automatici — ora dentro hub CS come tab "playbook". */}
         <Route path="playbooks" element={<Navigate to="/admin/cs?tab=playbook" replace />} />
         {/* Ticket assistenza → tab "assistenza" dentro hub CS. */}
         <Route path="ticket" element={<Navigate to="/admin/cs?tab=assistenza" replace />} />
         {/* Operazioni — redirect verso tab corrispondente nell'hub. */}
         <Route path="csv-import" element={<Navigate to="/admin/impostazioni/operazioni?tab=import" replace />} />
-        <Route path="audit-log" element={<Navigate to="/admin/impostazioni/operazioni?tab=audit" replace />} />
-        <Route path="failure-alerts" element={<Navigate to="/admin/impostazioni/operazioni?tab=alert" replace />} />
+        <Route path="audit-log" element={<Navigate to="/admin/impostazioni/audit" replace />} />
+        <Route path="failure-alerts" element={<Navigate to="/admin/salute" replace />} />
         {/* Cohort Chart — Feature 3 */}
         <Route path="cohort" element={<RequireAdminPermission permission="can_view_platform_stats"><CohortPage /></RequireAdminPermission>} />
         {/* Dunning Templates — Feature 4 */}
