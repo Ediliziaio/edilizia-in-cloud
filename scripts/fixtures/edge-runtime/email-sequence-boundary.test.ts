@@ -50,7 +50,11 @@ function transport(s: Scenario) {
     calls.push({ path: u.pathname, method: r.method, body });
     const json = (data: unknown) => Response.json(data);
     if (u.pathname === "/rest/v1/sequenze_esecuzioni") {
-      if (r.method !== "GET") return json(null);
+      const id = u.searchParams.get("id")?.replace("eq.", "");
+      // Presa in carico del passo: restituisce la riga acquisita.
+      if (r.method !== "GET") return json(id ? { id, updated_at: "t1" } : null);
+      // Rilettura prima dell'invio: la riga è ancora in carico a questo giro.
+      if (id) return json([{ id }]);
       const e = {
         id: E,
         company_id: C,
@@ -97,12 +101,12 @@ function transport(s: Scenario) {
         : json(r.method === "POST" && !s.missingLog ? { id: "invio" } : null);
     }
     if (u.pathname === "/rest/v1/email_oauth_connections") {
-      return json({
+      return json([{
         id: CONN,
         user_id: U,
         company_id: C,
         email_address: "owner@example.test",
-      });
+      }]);
     }
     if (
       u.pathname === "/rest/v1/rpc/authorization_email_sequence_execution_check"

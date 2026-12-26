@@ -165,7 +165,10 @@ function transport(s: Scenario = {}) {
         unsubscribed: false,
         optout_email: false,
       }];
-      return json(u.searchParams.has("id") ? contacts[0] : contacts);
+      // Prima di ogni gruppo il codice rilegge i contatti con id=in.(…): è un elenco.
+      return json(
+        u.searchParams.get("id")?.startsWith("eq.") ? contacts[0] : contacts,
+      );
     }
     if (
       u.pathname === "/rest/v1/company_email_preferences" ||
@@ -187,6 +190,17 @@ function transport(s: Scenario = {}) {
         is_enabled: true,
         is_free: !s.paid,
         price_per_unit_eur: 1,
+      });
+    }
+    // Quota mensile: zero email comprese, così l'invio a pagamento scala davvero il credito.
+    if (u.pathname === "/rest/v1/rpc/get_company_email_quota") {
+      return json({
+        company_id: C,
+        is_free: !s.paid,
+        wallet_sends_blocked: false,
+        remaining: 0,
+        effective_price_eur: 1,
+        wallet_balance_eur: 10,
       });
     }
     if (
