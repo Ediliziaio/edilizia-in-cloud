@@ -348,6 +348,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/LocalLeadTrialPage.tsx",
     "src/pages/azienda/LocalPhoneTrialPage.tsx",
     "src/pages/azienda/MarginalitaCantieri.tsx",
+    "src/components/marginalita/CompletaDatiMargine.tsx",
     "src/pages/azienda/NumeriAppalto.tsx",
     "src/pages/azienda/RapportiniCommesse.tsx",
     "src/pages/azienda/RenderBagnoGallery.tsx",

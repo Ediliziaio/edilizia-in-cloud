@@ -6,7 +6,7 @@
 /** Da qui in su una commessa è «Sana», salvo un target aziendale più alto. */
 export const SOGLIA_SANO_PCT = 25;
 
-export type FasciaMargine = "incompleto" | "perdita" | "sotto_target" | "da_monitorare" | "sano";
+export type FasciaMargine = "incompleto" | "perdita" | "a_rischio" | "sotto_target" | "provvisorio" | "da_monitorare" | "sano";
 
 function numero(value: number | null | undefined): number {
   const n = Number(value ?? 0);
@@ -18,11 +18,20 @@ export function margineAffidabile(row: { preventivo_totale: number | null; consu
   return numero(row.preventivo_totale) > 0 && numero(row.consuntivo) > 0 && numero(row.movimenti_magazzino_senza_costo) <= 0;
 }
 
-export function fasciaMargine(opts: { affidabile: boolean; nettoPct: number; targetPct: number }): FasciaMargine {
+/**
+ * `aperto`: il lavoro non è finito, `nettoPct` è il contratto meno i costi di oggi e può solo scendere. Allora decide la
+ * stima a fine lavori: sotto zero è «a rischio», non ancora una perdita. Senza stima è una perdita o sotto il target
+ * solo se lo è già oggi, altrimenti è provvisorio.
+ */
+export function fasciaMargine(opts: { affidabile: boolean; nettoPct: number; targetPct: number; aperto?: boolean; stimaNettaPct?: number | null }): FasciaMargine {
   if (!opts.affidabile) return "incompleto";
   if (opts.nettoPct < 0) return "perdita";
-  if (opts.nettoPct < opts.targetPct) return "sotto_target";
-  if (opts.nettoPct < Math.max(SOGLIA_SANO_PCT, opts.targetPct)) return "da_monitorare";
+  const stima = opts.aperto ? opts.stimaNettaPct ?? null : null;
+  const pct = stima === null ? opts.nettoPct : Math.min(stima, opts.nettoPct);
+  if (pct < 0) return "a_rischio";
+  if (pct < opts.targetPct) return "sotto_target";
+  if (opts.aperto && stima === null) return "provvisorio";
+  if (pct < Math.max(SOGLIA_SANO_PCT, opts.targetPct)) return "da_monitorare";
   return "sano";
 }
 
