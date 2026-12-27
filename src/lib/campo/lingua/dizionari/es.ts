@@ -43840,7 +43840,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": en ese caso",
   "disattivala": "desactívala",
   "invece di eliminarla, così lo storico resta intatto.": "en lugar de eliminarla, así el historial queda intacto.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "No se ha detectado ninguna actividad vinculada a esta sede. La operación no se puede deshacer.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "La eliminación es definitiva. Revisa primero los vínculos de la sede. Para conservar el historial, desactívala.",
   "Showroom": "Showroom",
   "Il tuo abbonamento": "Tu suscripción",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "No podemos cargar los detalles del plan en este momento. Aun así puedes gestionar el pago y la cancelación desde el portal seguro.",

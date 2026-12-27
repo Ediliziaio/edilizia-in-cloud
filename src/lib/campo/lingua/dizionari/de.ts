@@ -43840,7 +43840,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": in diesem Fall",
   "disattivala": "deaktiviere ihn",
   "invece di eliminarla, così lo storico resta intatto.": "statt ihn zu löschen, so bleibt der Verlauf erhalten.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "Keine verknüpften Aktivitäten an diesem Standort gefunden. Der Vorgang kann nicht rückgängig gemacht werden.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "Das Löschen ist endgültig. Prüfe zuerst die Verknüpfungen der Niederlassung. Deaktiviere sie, um den Verlauf zu erhalten.",
   "Showroom": "Showroom",
   "Il tuo abbonamento": "Dein Abonnement",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "Wir können die Details deines Tarifs gerade nicht laden. Zahlung und Kündigung kannst du trotzdem über das sichere Portal verwalten.",

@@ -25,6 +25,7 @@ const sede = (n: number, extra: Record<string, unknown> = {}) => ({
 
 const stato = vi.hoisted(() => ({
   sedi: [] as Record<string, unknown>[],
+  analytics: {} as { data?: { sedi: Record<string, unknown>[] }; isLoading?: boolean; isError?: boolean },
   puoModificare: true,
   chiamate: [] as { nome: string; body: Record<string, unknown> }[],
   rispostaFunzione: null as null | { error: unknown },
@@ -36,7 +37,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: stato.puoModificare, canEditSettingsOrders: stato.puoModificare }) }));
 vi.mock("@/hooks/useSediAnalytics", () => ({
   useSediList: () => ({ data: stato.sedi, isLoading: false }),
-  useSediAnalytics: () => ({ data: undefined as unknown }),
+  useSediAnalytics: () => stato.analytics,
 }));
 vi.mock("sonner", () => ({ toast: { success: stato.successo, error: stato.errore } }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -60,6 +61,7 @@ function apri() {
 
 beforeEach(() => {
   stato.sedi = [sede(1), sede(2)];
+  stato.analytics = {};
   stato.puoModificare = true;
   stato.chiamate.length = 0;
   stato.rispostaFunzione = null;
@@ -195,6 +197,45 @@ describe("Sedi: il modulo", () => {
     fireEvent.change(within(finestra).getByLabelText("CAP"), { target: { value: "12" } });
     fireEvent.click(within(finestra).getByRole("button", { name: "Crea sede" }));
     expect(await within(finestra).findByText("CAP non valido")).toBeInTheDocument();
+    expect(stato.chiamate).toHaveLength(0);
+  });
+});
+
+describe("Sedi: conferma di eliminazione", () => {
+  const dati = (extra: Record<string, unknown>) => ({
+    data: { sedi: [{ sede_id: "sede-2", n_preventivi: 0, ricavi: 0, n_lead: 0, margine_pct: 0, ...extra }] },
+  });
+
+  async function dialogo() {
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Elimina sede Sede 2" }));
+    return screen.findByRole("alertdialog");
+  }
+
+  it.each([
+    ["statistiche non disponibili", {}],
+    ["caricamento", { isLoading: true }],
+    ["lettura fallita con dati precedenti", { ...dati({ n_preventivi: 2 }), isError: true }],
+    ["sede assente dal riepilogo", { data: { sedi: [] } }],
+    ["solo lead", dati({ n_lead: 3 })],
+    ["conteggi a zero", dati({})],
+    ["ricavi senza conteggio preventivi", dati({ ricavi: 50, n_preventivi: undefined })],
+  ] satisfies [string, typeof stato.analytics][])("non esclude collegamenti con %s", async (_, analytics) => {
+    stato.analytics = analytics;
+    const finestra = await dialogo();
+    expect(finestra).not.toHaveTextContent(/nessuna attività collegata/i);
+    expect(finestra).toHaveTextContent("L’eliminazione è definitiva.");
+    expect(finestra).toHaveTextContent("Verifica prima i collegamenti della sede.");
+    expect(within(finestra).getByRole("button", { name: "Elimina" })).toBeEnabled();
+    fireEvent.click(within(finestra).getByRole("button", { name: "Annulla" }));
+    expect(stato.chiamate).toHaveLength(0);
+  });
+
+  it("mantiene l’avviso quando il riepilogo mostra preventivi", async () => {
+    stato.analytics = dati({ n_preventivi: 2 });
+    const finestra = await dialogo();
+    expect(finestra).toHaveTextContent("collegata ad attività");
+    expect(finestra).toHaveTextContent("2 preventivi");
     expect(stato.chiamate).toHaveLength(0);
   });
 });

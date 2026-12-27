@@ -43840,7 +43840,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": in that case",
   "disattivala": "deactivate it",
   "invece di eliminarla, così lo storico resta intatto.": "instead of deleting it, so the history stays intact.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "No linked activity found on this branch. This cannot be undone.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "Deletion is permanent. First check what is linked to this branch. To keep its history, deactivate it instead.",
   "Showroom": "Showroom",
   "Il tuo abbonamento": "Your subscription",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "We can't load the plan details right now. You can still manage payment and cancellation from the secure portal.",

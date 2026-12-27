@@ -43933,7 +43933,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": în acest caz",
   "disattivala": "dezactivează-l",
   "invece di eliminarla, così lo storico resta intatto.": "în loc să-l ștergi, astfel istoricul rămâne intact.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "Nicio activitate legată găsită pe acest sediu. Operațiunea nu poate fi anulată.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "Ștergerea este definitivă. Verifică mai întâi ce este asociat sediului. Pentru a păstra istoricul, dezactivează sediul.",
   "Showroom": "Showroom",
   "Il tuo abbonamento": "Abonamentul tău",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "Nu putem încărca detaliile planului în acest moment. Poți totuși gestiona plata și anularea din portalul securizat.",

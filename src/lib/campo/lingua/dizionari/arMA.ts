@@ -43840,7 +43840,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": فهاد الحالة",
   "disattivala": "طفيه",
   "invece di eliminarla, così lo storico resta intatto.": "بلاصة ما تمسحو، هكا التاريخ كيبقى كامل.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "ما تلقى حتى نشاط مربوط بهاد المقر. هاد العملية ما يمكنش ترجع فيها.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "الحذف نهائي. راجع اللول المعطيات المرتبطة بالفرع. إلا بغيتي تحتافظ بالسجل، عطّل الفرع.",
   "Showroom": "الشوروم",
   "Il tuo abbonamento": "الاشتراك ديالك",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "ماقدرناش نشارجيو التفاصيل ديال البلان دابا. تقدر على أي حال تدبر الخلاص والإلغاء من البورطاي الآمن.",
