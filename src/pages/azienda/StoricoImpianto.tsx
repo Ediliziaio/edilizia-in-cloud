@@ -224,7 +224,47 @@ function TimelineItem({
   );
 }
 
-// ─── Main component ─────────────────────────────────────────────────────────
+// Una pagina senza risposta non equivale a un elenco vuoto, neanche dopo i primi 250 record.
+function leggiStorico<T>(carica: (da: number, a: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  return leggiPagine<T>(async (da, a) => {
+    const pagina = await carica(da, a);
+    if (!pagina.error && !Array.isArray(pagina.data)) throw new Error("Storico non disponibile");
+    return pagina;
+  });
+}
+
+function NumeriStorico({ rapportini }: { rapportini: RapportinoStorico[] }) {
+  const tr = useT();
+  const documenti = rapportini.filter(r => !r.id.startsWith("ticket-"));
+  const totaleInterventi = new Set(rapportini.map(r => r.ticket_id ?? r.id)).size;
+  const oreTotali = rapportini.reduce((acc, r) => {
+    return acc + (r.ore_lavoro_effettive ?? r.ore_lavoro ?? 0);
+  }, 0);
+  const firmati = rapportini.filter((r) => !!r.firma_tecnico_url).length;
+  const percentualeFirmati =
+    documenti.length > 0 ? Math.round((firmati / documenti.length) * 100) : 0;
+
+  const ultimoIntervento =
+    rapportini.length > 0
+      ? format(new Date(rapportini[0].created_at), "dd MMM yy", { locale: dateFnsCampo() })
+      : "—";
+
+  return (
+    <FasciaNumeri>
+      <Dato nome={tr("Interventi totali")} valore={totaleInterventi} />
+      <Dato
+        nome={tr("Ore lavorate")}
+        valore={oreTotali > 0 ? `${oreTotali.toFixed(1)}h` : "—"}
+      />
+      <Dato
+        nome={tr("% Firmati")}
+        valore={documenti.length > 0 ? `${percentualeFirmati}%` : "—"}
+        spiega={`${firmati} su ${documenti.length} rapportini`}
+      />
+      <Dato nome={tr("Ultima attività")} valore={ultimoIntervento} />
+    </FasciaNumeri>
+  );
+}
 
 export default function StoricoImpianto() {
   const tr = useT();
@@ -255,40 +295,28 @@ export default function StoricoImpianto() {
   });
 
   // ── Query rapportini per impianto ─────────────────────────────────────────
-  const { data: rapportini = [], isLoading: rapportiniLoading, isError: rapportiniError } = useQuery({
+  const storico = useQuery({
     queryKey: ["storico-rapportini-impianto", impiantoId, ...scope],
     queryFn: async () => {
       const campi = "id,ticket_id,created_at,stato,stato_chiusura,note_chiusura,ore_lavoro,ore_lavoro_effettive,firma_tecnico_url,foto_chiusura,foto_urls";
       const base = () => supabase.from("rapportini_intervento").select(campi).eq("company_id",azienda!).order("id");
       const [tickets, rapporti] = await Promise.all([
-        leggiPagine((da,a) => supabase.from("tickets").select("id,subject,status,created_at")
+        leggiStorico((da,a) => supabase.from("tickets").select("id,subject,status,created_at")
           .eq("company_id",azienda!).eq("impianto_id",impiantoId!).order("id").range(da,a)),
-        leggiPagine((da,a) => base().eq("impianto_id",impiantoId!).range(da,a)),
+        leggiStorico((da,a) => base().eq("impianto_id",impiantoId!).range(da,a)),
       ]);
       for (let i=0;i<tickets.length;i+=100) {
         const ids = tickets.slice(i,i+100).map(t => t.id);
-        rapporti.push(...await leggiPagine((da,a) => base().is("impianto_id",null).in("ticket_id",ids).range(da,a)));
+        rapporti.push(...await leggiStorico((da,a) => base().is("impianto_id",null).in("ticket_id",ids).range(da,a)));
       }
       return ricostruisciStorico(tickets,rapporti as RapportinoStorico[]);
     },
     enabled: !!impiantoId && !!azienda,
   });
 
-  // ── KPI calculation ───────────────────────────────────────────────────────
-
-  const documenti = rapportini.filter(r => !r.id.startsWith("ticket-"));
-  const totaleInterventi = new Set(rapportini.map(r => r.ticket_id ?? r.id)).size;
-  const oreTotali = rapportini.reduce((acc, r) => {
-    return acc + (r.ore_lavoro_effettive ?? r.ore_lavoro ?? 0);
-  }, 0);
-  const firmati = rapportini.filter((r) => !!r.firma_tecnico_url).length;
-  const percentualeFirmati =
-    documenti.length > 0 ? Math.round((firmati / documenti.length) * 100) : 0;
-
-  const ultimoIntervento =
-    rapportini.length > 0
-      ? format(new Date(rapportini[0].created_at), "dd MMM yy", { locale: dateFnsCampo() })
-      : "—";
+  // Anche dopo un aggiornamento fallito React Query può conservare il risultato precedente.
+  const rapportini = storico.isSuccess && !storico.isPlaceholderData && storico.fetchStatus === "idle"
+    ? storico.data : null;
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -302,7 +330,7 @@ export default function StoricoImpianto() {
 
   // ── Loading state ─────────────────────────────────────────────────────────
 
-  const isLoading = impiantoLoading || rapportiniLoading;
+  const isLoading = impiantoLoading || storico.isLoading;
 
   if (isLoading) {
     return (
@@ -410,33 +438,28 @@ export default function StoricoImpianto() {
         </CardContent>
       </Card>
 
-      {/* KPI row */}
-      <FasciaNumeri>
-        <Dato nome={tr("Interventi totali")} valore={totaleInterventi} />
-        <Dato
-          nome={tr("Ore lavorate")}
-          valore={oreTotali > 0 ? `${oreTotali.toFixed(1)}h` : "—"}
-        />
-        <Dato
-          nome={tr("% Firmati")}
-          valore={documenti.length > 0 ? `${percentualeFirmati}%` : "—"}
-          spiega={`${firmati} su ${documenti.length} rapportini`}
-        />
-        <Dato nome={tr("Ultima attività")} valore={ultimoIntervento} />
-      </FasciaNumeri>
+      {rapportini && <NumeriStorico rapportini={rapportini} />}
 
       {/* Timeline */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-gray-800">{tr("Cronologia interventi")}</h2>
-          <span className="text-xs text-gray-400">{tr("{totaleInterventi} record", { totaleInterventi: String(rapportini.length) })}</span>
+          {rapportini && (
+            <span className="text-xs text-gray-400">{tr("{totaleInterventi} record", { totaleInterventi: String(rapportini.length) })}</span>
+          )}
         </div>
 
-        {rapportiniError ? (
+        {storico.isError ? (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>{tr("Errore nel caricamento. Riprova.")}</AlertDescription>
+            <Button type="button" className="mt-2" size="sm" variant="outline"
+              disabled={storico.isFetching} onClick={() => void storico.refetch()}>
+              {tr("Riprova")}
+            </Button>
           </Alert>
+        ) : !rapportini ? (
+          <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento…")}</p>
         ) : rapportini.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
