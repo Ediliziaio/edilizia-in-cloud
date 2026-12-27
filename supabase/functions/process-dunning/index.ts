@@ -6,9 +6,9 @@
  *
  * Dunning sequence (days after expiry):
  *   Day 0  → "Abbonamento scaduto" soft notification
- *   Day 3  → "Accesso sospeso a breve" urgent reminder
+ *   Day 3  → sollecito (parla di sospensione solo se è accesa)
  *   Day 7  → "Ultimo avviso" final warning
- *   Day 7  → annullamento: account sospeso automaticamente (comped/regalati ESENTI)
+ *   Day 7  → annullamento: account sospeso, solo se dunning_auto_suspend_enabled è acceso (comped/regalati ESENTI)
  *
  * Trial expiry sequence:
  *   Day -3 → "Il tuo trial scade fra 3 giorni" upsell
@@ -22,6 +22,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
+import { fraseSollecito, GRACE_DAYS, oggettoSollecito } from "../_shared/testiSollecito.ts";
 
 const APP_URL = Deno.env.get("APP_URL") || Deno.env.get("SITE_URL") || "https://app.ediliziaincloud.com";
 // Stesso numero del bottone WhatsApp del sito pubblico (WhatsAppFab.tsx):
@@ -31,10 +32,6 @@ const SUPPORT_WHATSAPP = "393501780908";
 const SUPPORT_PHONE = "+39 02 8719 8520";
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 2 * 60 * 60 * 1000; // 2 hours
-// Grace period (giorni) dopo la scadenza abbonamento prima dell'annullamento
-// (sospensione accesso). Gli account "comped"/regalati sono ESENTI.
-const GRACE_DAYS = 7;
-
 // Oltre questa eta' un sollecito di trial scaduto non si manda piu'.
 const TRIAL_STALE_DAYS = 14;
 
@@ -126,27 +123,14 @@ function buildExpiredEmail(
     ? (opts.importo ? `Paga ${opts.importo} ora` : "Paga ora")
     : "Rinnova abbonamento";
 
-  // Quanti giorni mancano DAVVERO alla sospensione. Prima era `7 - daysExpired`
-  // senza pavimento: a giorno 10 l'email diceva "sospeso tra -3 giorni".
-  const giorniAllaSospensione = Math.max(0, GRACE_DAYS - daysExpired);
-  const quando = giorniAllaSospensione === 0
-    ? "oggi"
-    : giorniAllaSospensione === 1
-    ? "domani"
-    : `fra ${giorniAllaSospensione} giorni`;
-
-  // Se l'annullamento automatico e' spento non si promette una sospensione che
-  // non arrivera': si dice che l'accesso e' a rischio, che e' vero.
-  const frase = opts.sospensioneAttiva === false
-    ? "Il tuo accesso è a rischio sospensione."
-    : `Il tuo accesso verrà sospeso ${quando}.`;
+  const frase = fraseSollecito(daysExpired, opts.sospensioneAttiva === true);
 
   const urgencyBlock =
     daysExpired >= GRACE_DAYS
-      ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin:20px 0;"><p style="margin:0;font-family:sans-serif;font-size:15px;font-weight:bold;color:#dc2626;">Ultimo avviso. ${frase}</p></div>`
+      ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin:20px 0;"><p style="margin:0;font-family:sans-serif;font-size:15px;font-weight:bold;color:#dc2626;">${frase}</p></div>`
       : daysExpired >= 3
       ? `<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:16px;margin:20px 0;"><p style="margin:0;font-family:sans-serif;font-size:15px;font-weight:bold;color:#ea580c;">${frase}</p></div>`
-      : `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin:20px 0;"><p style="margin:0;font-family:sans-serif;font-size:15px;color:#1e40af;">Il tuo abbonamento è scaduto. Rinnova ora per continuare senza interruzioni.</p></div>`;
+      : `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin:20px 0;"><p style="margin:0;font-family:sans-serif;font-size:15px;color:#1e40af;">${frase}</p></div>`;
 
   const rigaImporto = opts.importo
     ? `<p style="margin:0 0 4px;font-family:sans-serif;font-size:14px;color:#6b7280;">Importo da saldare: <strong>${opts.importo}</strong></p>`
@@ -446,13 +430,9 @@ Deno.serve(async (req) => {
               importo: pagamento.importo,
               sospensioneAttiva: autoSuspendEnabled,
             });
-            const conImporto = pagamento.importo ? ` di ${pagamento.importo}` : "";
-            const subjects: Record<string, string> = {
-              dunning_day0: `Pagamento${conImporto} non riuscito — rinnova l'abbonamento`,
-              dunning_day3: `Sollecito: abbonamento scaduto, il tuo accesso è a rischio`,
-              dunning_day7: `Ultimo avviso: abbonamento scaduto da ${daysExpired} giorni`,
-            };
-            subject = subjects[attempt.dunning_day] || "Abbonamento — serve la tua attenzione";
+            subject = oggettoSollecito(attempt.dunning_day, {
+              importo: pagamento.importo, daysExpired, sospensioneAttiva: autoSuspendEnabled,
+            });
           }
 
           const retryResult = await sendEmailUnified({
@@ -542,21 +522,15 @@ Deno.serve(async (req) => {
             importo: pagamento.importo,
             sospensioneAttiva: autoSuspendEnabled,
           });
-          // Oggetti: dicono cosa e' successo e quanto, senza promettere una
-          // sospensione con un numero di giorni sbagliato.
-          const conImporto = pagamento.importo ? ` di ${pagamento.importo}` : "";
-          const subjects: Record<string, string> = {
-            dunning_day0: `Pagamento${conImporto} non riuscito — rinnova l'abbonamento`,
-            dunning_day3: `Sollecito: abbonamento scaduto, il tuo accesso è a rischio`,
-            dunning_day7: `Ultimo avviso: abbonamento scaduto da ${daysExpired} giorni`,
-          };
           try {
             const sendResult = await sendEmailUnified({
               companyId:    company.id,
               stream:       "transactional",
               platformSender: true,
               to:           [company.email],
-              subject:      subjects[emailType],
+              subject:      oggettoSollecito(emailType, {
+                importo: pagamento.importo, daysExpired, sospensioneAttiva: autoSuspendEnabled,
+              }),
               html,
               templateName: `dunning_${emailType}`,
               // La paga la piattaforma, non il cliente. Addebitare il sollecito
