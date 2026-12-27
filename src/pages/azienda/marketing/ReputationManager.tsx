@@ -1262,10 +1262,9 @@ export default function ReputationManager() {
       name: "Google Business Profile",
       status: googleBusinessProfileReady ? "Collegato" : "Setup richiesto",
       connected: googleBusinessProfileReady,
-      // Lettura reale di recensioni/rating non ancora implementata (serve un OAuth
-      // GBP dedicato): niente numeri finti — 0 finché non c'è il dato vero.
-      reviews: 0,
-      rating: 0,
+      // Il collegamento non fornisce ancora conteggio e voto delle recensioni esterne.
+      reviews: null,
+      rating: null,
       detail: tr("Serve un OAuth Google Business Profile dedicato: Google Ads non basta per leggere e rispondere alle recensioni."),
       icon: BadgeCheck,
       color: "text-emerald-700",
@@ -1274,8 +1273,8 @@ export default function ReputationManager() {
       name: "Facebook Reviews",
       status: metaConnected ? "Meta base collegato" : "Setup richiesto",
       connected: false,
-      reviews: 0,
-      rating: 0,
+      reviews: null,
+      rating: null,
       detail: metaConnected
         ? tr("La connessione Meta esiste, ma servono permessi review/rating dedicati prima di leggere le recensioni.")
         : tr("Richiede connessione Meta e permessi pagina per recensioni."),
@@ -1398,9 +1397,9 @@ export default function ReputationManager() {
                         <p className="mt-3 text-sm font-semibold text-slate-900 max-sm:order-1 max-sm:mt-0 max-sm:min-w-0 max-sm:flex-1 max-sm:truncate max-sm:text-[13px]">{source.name}</p>
                         <div className="mt-2 flex items-center justify-between text-sm max-sm:order-3 max-sm:mt-0.5 max-sm:basis-full max-sm:text-[11px]">
                           <span className="text-muted-foreground">
-                            {source.connected ? tr("{reviews} recensioni", { reviews: String(source.reviews ?? "") }) : tr("Non collegato")}
+                            {source.reviews === null ? tr("Recensioni non disponibili") : tr("{reviews} recensioni", { reviews: String(source.reviews) })}
                           </span>
-                          {source.connected ? (
+                          {source.rating !== null ? (
                             <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", ratingClass(source.rating))}>
                               {source.rating.toFixed(1)}
                             </span>
@@ -1944,7 +1943,7 @@ export default function ReputationManager() {
                     <p className="text-sm text-muted-foreground">{source.detail}</p>
                     <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
                       <span className="text-sm text-muted-foreground">{tr("Rating")}</span>
-                      <span className="font-semibold">{source.connected ? source.rating.toFixed(1) : "N/D"}</span>
+                      <span className="font-semibold">{source.rating === null ? tr("Non disponibile") : source.rating.toFixed(1)}</span>
                     </div>
                     <Button
                       variant={source.connected ? "outline" : "default"}

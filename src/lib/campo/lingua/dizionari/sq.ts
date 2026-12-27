@@ -25188,6 +25188,7 @@ const dizionario: Dizionario = {
   "Andamento sintetico da recensioni pubbliche, feedback privati e campagne.": "Ecuri përmbledhëse nga vlerësimet publike, komentet private dhe fushatat.",
   "{reviews} recensioni": "{reviews} vlerësime",
   "Non collegato": "I palidhur",
+  "Recensioni non disponibili": "Vlerësimet nuk janë të disponueshme",
   "dati non live": "të dhëna jo live",
   "Sentiment positivo": "Sentiment pozitiv",
   "Le recensioni critiche generano alert operativo e bozza risposta AI.": "Vlerësimet kritike krijojnë një alarm operativ dhe një draft përgjigjeje AI.",

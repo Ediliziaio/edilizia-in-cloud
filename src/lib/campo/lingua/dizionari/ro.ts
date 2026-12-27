@@ -25188,6 +25188,7 @@ const dizionario: Dizionario = {
   "Andamento sintetico da recensioni pubbliche, feedback privati e campagne.": "Evoluție sintetică din recenzii publice, feedback privat și campanii.",
   "{reviews} recensioni": "{reviews} recenzii",
   "Non collegato": "Neconectat",
+  "Recensioni non disponibili": "Recenzii indisponibile",
   "dati non live": "date care nu sunt live",
   "Sentiment positivo": "Sentiment pozitiv",
   "Le recensioni critiche generano alert operativo e bozza risposta AI.": "Recenziile critice generează o alertă operativă și o ciornă de răspuns AI.",

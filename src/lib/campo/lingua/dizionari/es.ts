@@ -25111,6 +25111,7 @@ const dizionario: Dizionario = {
   "Andamento sintetico da recensioni pubbliche, feedback privati e campagne.": "Tendencia resumida de reseñas públicas, opiniones privadas y campañas.",
   "{reviews} recensioni": "{reviews} reseñas",
   "Non collegato": "No conectado",
+  "Recensioni non disponibili": "Reseñas no disponibles",
   "dati non live": "datos no en directo",
   "Sentiment positivo": "Sentimiento positivo",
   "Le recensioni critiche generano alert operativo e bozza risposta AI.": "Las reseñas críticas generan una alerta operativa y un borrador de respuesta IA.",

@@ -9,12 +9,13 @@ const db = vi.hoisted(() => ({
   offline: false,
   company: { id: "11111111-1111-4111-8111-111111111111", name: "Azienda test" },
   empty: [] as unknown[],
+  integrations: [] as { provider: string; status: string }[],
   azioni: { read: true, prepara: true, pubblica: true, gestisci: true, hasOverride: false, loading: false },
 }));
 vi.mock("@/hooks/useReputazioneAuthorization", () => ({ useReputazioneAuthorization: () => db.azioni }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: db.company, profile: null as null, user: null as null }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "reputation-public-link" ? db.row : db.empty, isLoading: false, isError: false }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "reputation-public-link" ? db.row : queryKey[0] === "reputation-integrations" ? db.integrations : db.empty, isLoading: false, isError: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => {
     const query = {
@@ -33,7 +34,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   },
 } }));
 import ReputationManager from "@/pages/azienda/marketing/ReputationManager";
-beforeEach(() => { db.azioni = { read: true, prepara: true, pubblica: true, gestisci: true, hasOverride: false, loading: false }; db.row = null; db.attempts = 0; db.offline = false; localStorage.clear(); db.company.id = "11111111-1111-4111-8111-111111111111"; });
+beforeEach(() => { db.azioni = { read: true, prepara: true, pubblica: true, gestisci: true, hasOverride: false, loading: false }; db.integrations = []; db.row = null; db.attempts = 0; db.offline = false; localStorage.clear(); db.company.id = "11111111-1111-4111-8111-111111111111"; });
 afterEach(cleanup);
 function open(tab = "integrazioni") { render(<MemoryRouter initialEntries={[`/azienda/marketing/reputazione?tab=${tab}`]}><ReputationManager /></MemoryRouter>); }
 it("aprire Reputazione non riattiva né rinomina un link disabilitato", async () => {
@@ -89,4 +90,25 @@ it("nel fallback locale elimina solo gli esempi noti e conserva i contenuti azie
   open("recensioni");
   await waitFor(() => expect(screen.getByText("Contenuto aziendale")).toBeInTheDocument());
   expect(screen.queryByText("Esempio vecchio")).not.toBeInTheDocument();
+});
+
+it.each(["google", "google_business", "gbp"])("dashboard con %s collegato: il conteggio esterno resta indisponibile e lo zero del sito è distinto", async (provider) => {
+  db.integrations = [{ provider, status: "connected" }, { provider: "meta", status: "connected" }];
+  open("dashboard");
+  await waitFor(() => expect(db.attempts).toBeGreaterThan(0));
+  expect(screen.getByText("Collegato")).toBeInTheDocument();
+  expect(screen.getByText("Meta base collegato")).toBeInTheDocument();
+  expect(screen.getAllByText("Recensioni non disponibili")).toHaveLength(2);
+  expect(screen.getAllByText("dati non live")).toHaveLength(2);
+  expect(screen.getAllByText("0 recensioni")).toHaveLength(1);
+});
+
+it.each([true, false])("integrazioni con collegamenti presenti = %s: voti esterni indisponibili e voto locale invariato", async (collegati) => {
+  db.company.id = "d2000000-0000-4000-a000-000000000002";
+  if (collegati) db.integrations = [{ provider: "gbp", status: "connected" }, { provider: "meta", status: "connected" }];
+  open("integrazioni");
+  await waitFor(() => expect(db.attempts).toBeGreaterThan(0));
+  expect(screen.getAllByText("Non disponibile")).toHaveLength(2);
+  expect(screen.queryByText("0.0")).not.toBeInTheDocument();
+  expect(screen.getByText("5.0")).toBeInTheDocument();
 });
