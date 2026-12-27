@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
+import { filtriRicercaCommesse } from "@/lib/orders/ricercaCommesse";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, differenceInDays } from "date-fns";
 import { BadgeGenerale, RigaAppartenenza } from "@/components/orders/generali/BadgeGerarchia";
@@ -167,7 +167,7 @@ export function OrderSelectCombobox({
         q = q.or("workflow_kind.eq.generale,commessa_generale_id.not.is.null");
       }
 
-      for (const condition of filtriRicercaParole(debouncedSearch, ["order_code", "client_name", "client_company", "indirizzo_lavori", "work_address", "description"])) q = q.or(condition);
+      for (const condition of await filtriRicercaCommesse(companyId, debouncedSearch, ["order_code", "client_name", "client_company", "indirizzo_lavori", "work_address", "description"])) q = q.or(condition);
 
       // Tra i prossimi lavori prima il più vicino; altrimenti prima la commessa più recente, non quelle di anni fa.
       q =

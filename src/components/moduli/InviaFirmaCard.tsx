@@ -273,7 +273,7 @@ export function InviaFirmaCard(props: PropsInvio) {
         <DialogHeader>
           <DialogTitle>{t("Invia per firma")}</DialogTitle>
           <DialogDescription className="max-sm:sr-only">
-            {t("Genera il PDF aggiornato e lo invia a {nome} con il link di firma.", { nome: props.clientName || t("il cliente") })}
+            {t("Controlla i dati: niente parte finché non premi «Invia ora». Allora {nome} riceve il PDF aggiornato e il link di firma.", { nome: props.clientName || t("il cliente") })}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">

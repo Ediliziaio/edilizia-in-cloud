@@ -111,7 +111,7 @@ export function RegistroCommessa({ voci, nomeFile, titoloCommessa }: Props) {
       doc.setFontSize(9);
       doc.text(doc.splitTextToSize(titoloCommessa, pageWidth - margin * 2)[0], margin, y);
       y += 12;
-      doc.text(`Esportato il ${format(new Date(), "dd/MM/yyyy HH:mm")} - ${rows.length} voci`, margin, y);
+      doc.text(`Esportato il ${format(new Date(), "dd/MM/yyyy HH:mm")} - ${rows.length} ${rows.length === 1 ? "voce" : "voci"}`, margin, y);
       y += 22;
       rows.forEach((row, index) => {
         const block = [

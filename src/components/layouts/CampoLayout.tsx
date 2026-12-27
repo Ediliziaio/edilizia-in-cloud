@@ -133,6 +133,7 @@ export default function CampoLayout() {
   const initials = (profile?.first_name?.[0] ?? "") + (profile?.last_name?.[0] ?? "");
   const previewSession = usePreviewToken();
   const roleLabel = isTecnico ? t("Tecnico") : isOperaio ? t("Operaio") : t("Subappaltatore");
+  const nomeArea = isTecnico ? t("Area Tecnico") : isOperaio ? t("Area Operaio") : t("Area Subappaltatore");
   const home = isTecnico ? percorsoCantiereTecnico() : "/campo";
 
   // Chi non timbra dall'app non ha la voce Timbratura (useTimbraDallApp, 26/11/2026).
@@ -219,7 +220,7 @@ export default function CampoLayout() {
               </div>
               <div className="overflow-hidden group-data-[collapsible=icon]:hidden">
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider leading-none">
-                  {isOperaio ? t("Area Operaio") : t("Area Subappaltatore")}
+                  {nomeArea}
                 </p>
                 <p className="text-sm font-semibold truncate leading-tight">
                   {profile?.first_name} {profile?.last_name}
@@ -236,7 +237,7 @@ export default function CampoLayout() {
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupLabel>
-                {isTecnico ? t("Area Tecnico") : isOperaio ? t("Area Operaio") : t("Area Subappaltatore")}
+                {nomeArea}
               </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
@@ -336,7 +337,7 @@ export default function CampoLayout() {
             )}
             {/* Solo l'area in alto; il logo (dell'azienda, se l'ha) apre la scelta dell'azienda a chi ne ha più
                 d'una o passa anche dall'ufficio (26/11/2026). */}
-            <TestataAziendaCampo home={home} area={isOperaio ? t("Area Operaio") : t("Area Subappaltatore")} />
+            <TestataAziendaCampo home={home} area={nomeArea} />
             <CampanellaCampo tecnico={isTecnico} />
             {isTecnico && <Button asChild variant="ghost" size="icon" className="h-11 w-11 shrink-0">
               <Link to="/campo/invii" aria-label={t("Invii e bozze")}><CloudUpload className="size-4" aria-hidden="true" /></Link>
@@ -356,7 +357,7 @@ export default function CampoLayout() {
           <header className="hidden md:flex h-14 border-b bg-secondary items-center gap-3 px-4 sticky top-0 z-40">
             <div className="flex items-center gap-2 text-sm text-secondary-foreground/80">
               <HardHat className="h-4 w-4" />
-              <span>{isOperaio ? t("Area Operaio") : t("Area Subappaltatore")}</span>
+              <span>{nomeArea}</span>
               {activeCompany?.name && (
                 <>
                   <span className="text-secondary-foreground/40">&middot;</span>

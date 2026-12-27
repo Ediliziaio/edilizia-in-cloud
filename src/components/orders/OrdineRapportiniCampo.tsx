@@ -13,6 +13,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
+import { percentualiFasi } from "@/lib/orders/percentualiFasi";
 import { quantitaContateConApprovazione } from "@/lib/rendiconti/avanzamentoDelGiorno";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
 import { useNomiVociCommessa, usePrevistoMateriali } from "@/hooks/useRapportiniMese";
@@ -456,6 +457,10 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                     const stato = statoDi(r);
                     const aperto = expandedId === r.id;
                     const pct = r.percentuale_avanzamento == null ? null : Math.min(100, Math.max(0, Number(r.percentuale_avanzamento) || 0));
+                    // Lo zero è il campo «avanzamento della commessa» lasciato vuoto: se nel rapportino è stata dichiarata
+                    // la percentuale di una fase si mostra quella, col nome nel suggerimento.
+                    const fasiDichiarate = pct ? [] : percentualiFasi(r.fasi_lavorate, nomiFasi, t("fase"));
+                    const pctVista = pct || (fasiDichiarate.length === 1 ? fasiDichiarate[0].percentuale : null);
                     const autore = [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || t("Registrazione manuale");
                     const nFoto = Array.isArray(r.foto_urls) ? r.foto_urls.length : 0;
                     const apri = () => {
@@ -511,12 +516,14 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                           )}
                         </td>,
                         avanzamento: <td className="whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
-                          {pct == null ? "—" : (
-                            <span className="inline-flex items-center gap-1.5" title={t("Avanzamento dichiarato nel rapportino")}>
+                          {pctVista == null ? (fasiDichiarate.length > 1
+                            ? <span title={fasiDichiarate.map((f) => `${f.nome}: ${f.percentuale}%`).join(" · ")}>{t("{n} fasi", { n: fasiDichiarate.length })}</span>
+                            : "—") : (
+                            <span className="inline-flex items-center gap-1.5" title={fasiDichiarate[0] ? `${fasiDichiarate[0].nome}: ${pctVista}%` : t("Avanzamento dichiarato nel rapportino")}>
                               <span className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-200">
-                                <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                                <span className="block h-full rounded-full bg-primary" style={{ width: `${pctVista}%` }} />
                               </span>
-                              <span className="tabular-nums">{t("{pct}%", { pct })}</span>
+                              <span className="tabular-nums">{t("{pct}%", { pct: pctVista })}</span>
                             </span>
                           )}
                         </td>,

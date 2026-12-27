@@ -9416,7 +9416,7 @@ const dizionario: Dizionario = {
   "Link di firma copiato": "Link de firma copiado",
   "Link di firma pronto": "Link de firma listo",
   "Diventato commessa": "Convertido en proyecto",
-  "Genera il PDF aggiornato e lo invia a {nome} con il link di firma.": "Generá el PDF actualizado y lo envía a {nome} con el link de firma.",
+  "Controlla i dati: niente parte finché non premi «Invia ora». Allora {nome} riceve il PDF aggiornato e il link di firma.": "Revisá los datos: no se envía nada hasta que toques «Enviar ahora». Ahí {nome} recibe el PDF actualizado y el link de firma.",
   "L'email sembra di un'azienda: se firma per un'impresa scegli «Azienda», così non gli chiediamo il recesso di 14 giorni dei consumatori.": "El mail parece de una empresa: si firma por una empresa elegí «Empresa», así no le pedimos el derecho de desistimiento de 14 días de los consumidores.",
   "Email del cointestatario": "Mail del cotitular",
   "Ognuno riceve il suo link: il preventivo è accettato quando firmano tutti e due.": "Cada uno recibe su link: el presupuesto se acepta cuando firman los dos.",

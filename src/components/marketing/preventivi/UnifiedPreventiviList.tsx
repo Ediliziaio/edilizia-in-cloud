@@ -277,6 +277,11 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
   // La pagina di modifica del fotovoltaico chiede anche il permesso sulle opportunità.
   const puoModificareFv = canEditPreventivi && canEditMarketingOpportunities && !solaLettura;
   const queryClient = useQueryClient();
+  // Tornando da un documento appena salvato l'elenco restava quello di prima fino alla ricarica della pagina:
+  // le righe già in memoria si vedono subito, ma si rileggono sempre.
+  useEffect(() => {
+    void queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("unified-prev") && q.state.data !== undefined });
+  }, [queryClient]);
   const sel = useTableSelection();
   const { moduli } = useModuliVendita();
   const colonne = useColonneTabella("preventivi-v2", COLONNE_PREVENTIVI);
@@ -479,12 +484,12 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
       const visti = new Set(cloud.map(c => c.id));
       const locali = user?.id ? (() => { try { return elencaComputiPreventivo(localStorage, companyId!, user.id).filter(l => !visti.has(l.id)); } catch { return []; } })() : [];
       return [
-        ...cloud.map(c => ({ id: c.id, titolo: c.titolo, cliente: c.committente, voci: c.numeroVoci ?? 0, data: c.updatedAt, firma: firma.get(c.id) ?? null, locale: false, importo: c.totale })),
+        ...cloud.map(c => ({ id: c.id, titolo: c.titolo, cliente: c.committente, voci: c.numeroVoci ?? 0, data: c.updatedAt, firma: firma.get(c.id) ?? null, locale: false, importo: c.totale, numero: c.numero ?? null })),
         // La bozza sul computer non ha una data: senza firma resta «—» e va in fondo, invece di sembrare toccata oggi.
         // L'importo si calcola dalla bozza intera, che qui c'è (come il totale salvato dei computi nel gestionale).
         ...locali.map(l => {
           const f = firma.get(l.id) ?? null;
-          return { id: l.id, titolo: l.bozza.titolo, cliente: l.bozza.committente, voci: l.bozza.voci.length, data: f?.updated_at ?? "", firma: f, locale: true,
+          return { id: l.id, titolo: l.bozza.titolo, cliente: l.bozza.committente, voci: l.bozza.voci.length, data: f?.updated_at ?? "", firma: f, locale: true, numero: l.bozza.numero?.trim() || null,
             importo: totaleElencoComputo(l.bozza) };
         }),
       ];
@@ -991,7 +996,8 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
     for (const c of computoData) {
       rows.push({
         id: c.id, tipo: "computo",
-        numero: c.firma?.quote_number || "Computo",
+        // Il numero sta nel documento anche prima dell'invio: senza, in elenco c'era «Computo» e cercandolo non usciva niente.
+        numero: c.firma?.quote_number || c.numero || "Computo",
         // «solo su questo PC» nel titolo, non nella colonna Commerciale, che sotto i 1280 px non si vede.
         titolo: [c.titolo.trim() || "Computo metrico", c.voci ? `${c.voci} ${c.voci === 1 ? "voce" : "voci"}` : null, c.locale ? "solo su questo PC" : null].filter(Boolean).join(" · "),
         cliente: c.cliente.trim() || "—",

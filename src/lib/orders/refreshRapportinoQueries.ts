@@ -8,10 +8,13 @@ const ORDER_FIRST = new Set([
   "order-campo-rapportini", "campo-rapportini-ordine", "order-diary-audit",
   "cronoprogramma-rapportini", "order-material-usage", "order-campo-fasi-nomi",
   "campo-lavoro-rapportino-oggi", "campo-ore-gia-registrate",
+  "commessa-costi-da-completare", "previsto-reale-economia", "previsto-reale-rapportini", "rapportini-sottofase",
 ]);
 const COMPANY_FIRST = new Set([
   "order-events", "costi-materiali-fasi", "campo-rapportino-gia-oggi",
   "campo-materiali-consegnati-rapportino", "campo-materiali-cantiere", "mezzi-arrivi-rapportini",
+  // «Quanto è affidabile il conto» conta le ore ancora da approvare, la scheda del lavoro gli ultimi rapportini.
+  "affidabilita-conto", "scheda-lavoro-rapportini",
 ]);
 const WITH_COMPANY_SUFFIX = new Set([
   "consumi-materiali", "campo-materiali-gia-usati",

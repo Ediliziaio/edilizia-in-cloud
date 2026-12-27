@@ -375,14 +375,25 @@ function conRiferimentiAnagrafica(state: EditorState, anagraficaId: string | und
 
 // ─── Reducer ─────────────────────────────────────────────────
 
+/**
+ * Una riga salvata senza `id` appariva sbiadita, come se la si stesse trascinando, e «Modifica la riga» le apriva
+ * tutte insieme: a chi manca se ne dà uno, che resta in pagina. Il documento non risulta modificato.
+ */
+function conIdentitaRighe(doc: DocumentoFiscale): DocumentoFiscale {
+  if (!doc.righe?.some((r) => !r.id)) return doc;
+  return { ...doc, righe: doc.righe.map((r) => (r.id ? r : { ...r, id: crypto.randomUUID() })) };
+}
+
 export function editorReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
-    case "INIT":
+    case "INIT": {
+      const documento = conIdentitaRighe(action.payload);
       // Un documento emesso conserva i valori salvati. Aprire il calendario
       // non deve ricalcolare importi storici o cambiare i campi fiscali.
-      return action.payload.stato === "bozza"
-        ? recalculate({ ...action.payload, cliente_snapshot: action.payload.cliente_snapshot ? normalizzaSede(action.payload.cliente_snapshot) : action.payload.cliente_snapshot, _initialized: true })
-        : { ...action.payload, _initialized: true };
+      return documento.stato === "bozza"
+        ? recalculate({ ...documento, cliente_snapshot: documento.cliente_snapshot ? normalizzaSede(documento.cliente_snapshot) : documento.cliente_snapshot, _initialized: true })
+        : { ...documento, _initialized: true };
+    }
     case "VERSIONE_SALVATA":
       return { ...state, version: action.version };
 

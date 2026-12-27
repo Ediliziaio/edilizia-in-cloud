@@ -25,6 +25,9 @@ export async function compressImage(file: File, maxWidth = 1280, quality = 0.75,
     canvas.height = ruota ? larghezza : altezza;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("canvas 2d context unavailable");
+    // Il JPEG non ha trasparenza: senza un fondo bianco una PNG trasparente usciva nera.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (ruota) ctx.setTransform(0, 1, -1, 0, altezza, 0);
     ctx.drawImage(img, 0, 0, larghezza, altezza);
 
