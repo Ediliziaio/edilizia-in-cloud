@@ -3,7 +3,7 @@
  *
  * Banner sticky in alto che notifica stati critici dell'abbonamento:
  *   - trial (con countdown + warning ultimi 3gg + expired)
- *   - past_due (pagamento fallito) → CTA aggiorna metodo via Stripe Portal
+ *   - past_due (pagamento fallito, solo per company_admin) → CTA aggiorna metodo via Stripe Portal
  *   - cancellation_pending (sub cancellata, attiva fino X) → CTA riattiva
  *   - suspended → CTA contatta supporto
  *   - expired → CTA rinnova
@@ -17,6 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useOpenBillingPortal } from "@/hooks/useBilling";
 import { useBillingActivationGate } from "@/hooks/useBillingActivationGate";
 import { useSospensioneAutomatica } from "@/hooks/useSospensioneAutomatica";
+import { pagamentoNonRiuscito } from "@/lib/paymentStatus";
 import { useState } from "react";
 import { AlertTriangle, Clock, XCircle, CreditCard, Loader2, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,9 @@ export function SubscriptionBanner() {
   const { companyStatus, trialDaysLeft, trialExpired } = useSubscriptionLimits({ includeUsageCounts: false });
   const { needsBillingData, canManage } = useBillingActivationGate();
   const openPortal = useOpenBillingPortal();
-  const stato: string = companyStatus;
+  // Il pagamento fallito lo vede solo l'amministratore dell'azienda: operai,
+  // tecnici e ufficio non possono farci niente.
+  const stato: string = canManage && pagamentoNonRiuscito(effectiveCompany) ? "past_due" : companyStatus;
   const sospensioneAttiva = useSospensioneAutomatica(stato === "past_due" && !!effectiveCompany && !isImpersonating);
 
   if (isImpersonating) return null;
@@ -198,7 +201,8 @@ function AvvisoAbbonamentoMobile({
 
   return (
     <Sheet open={aperto} onOpenChange={(o) => { if (!o) chiudi(); }}>
-      <SheetContent side="bottom" className="rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      {/* I pannelli dal basso sul telefono sono pagine intere: per due righe di avviso è troppo, resta alto quanto il testo. */}
+      <SheetContent side="bottom" className="rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:top-auto max-sm:h-auto max-sm:rounded-t-2xl max-sm:px-5 max-sm:pt-5" closeButtonClassName="max-sm:top-4">
         <SheetHeader className="text-left space-y-2">
           <div className={`flex items-center gap-2 ${grave ? "text-destructive" : "text-orange-600"}`}>
             {config.icon}
