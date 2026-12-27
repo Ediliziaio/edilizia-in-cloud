@@ -18897,6 +18897,7 @@ const dizionario: Dizionario = {
   "Es. inizio a marzo, il cliente vuole giocare entro giugno": "P.sh. fillim në mars, klienti do ta gëzojë shtëpinë brenda qershorit",
   "Rifallo con Silvio": "Ribëje me Silvio",
   "Proposta di Silvio": "Propozimi i Silvio",
+  "Le fasi dei capitoli sostituiranno quelle attuali e le relative note. Cambierà anche la nota sotto il cronoprogramma. La data di inizio resterà invariata e il cronoprogramma sarà incluso nel PDF.": "Fazat nga kapitujt do të zëvendësojnë fazat aktuale dhe shënimet e tyre. Do të ndryshojë edhe shënimi poshtë planit kohor. Data e fillimit do të mbetet e njëjtë dhe plani do të përfshihet në PDF.",
   "Parti dai capitoli": "Nis nga kapitujt",
   "{avviso} Questa nota la vedi solo tu, nel PDF non esce.": "{avviso} Këtë shënim e sheh vetëm ti, nuk del në PDF.",
   "Scrivi la data come 15/03/2027.": "Shkruaje datën si 15/03/2027.",
