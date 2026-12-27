@@ -98,6 +98,8 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
   const [exportDateFrom, setExportDateFrom] = useState("");
   const [exportDateTo, setExportDateTo] = useState("");
   const [exportFormat, setExportFormat] = useState("csv");
+  const dateInvertite = !!exportDateFrom && !!exportDateTo && exportDateFrom > exportDateTo;
+  const exportDisabilitato = isExportingContabile || !exportDateFrom || !exportDateTo || dateInvertite;
 
   // ─── Onboarding Fatturazione Elettronica (registrazione cedente openapi) ──
   const companyId = effectiveCompany?.id;
@@ -1051,11 +1053,19 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <Input
                     id="export-date-to"
                     type="date"
+                    aria-invalid={dateInvertite}
+                    aria-describedby={dateInvertite ? "export-date-error" : undefined}
                     value={exportDateTo}
                     onChange={(e) => setExportDateTo(e.target.value)}
                   />
                 </div>
               </div>
+
+              {dateInvertite && (
+                <p id="export-date-error" role="alert" className="text-sm text-destructive">
+                  {t("La data finale deve essere uguale o successiva a quella iniziale.")}
+                </p>
+              )}
 
               {/* Quick presets */}
               <div className="flex gap-2 flex-wrap">
@@ -1096,12 +1106,9 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               {/* Export button */}
               <Button
                 className="w-full gap-2"
-                disabled={isExportingContabile || !exportDateFrom || !exportDateTo}
+                disabled={exportDisabilitato}
                 onClick={async () => {
-                  if (!exportDateFrom || !exportDateTo) {
-                    toast.error(t("Seleziona un intervallo di date"));
-                    return;
-                  }
+                  if (exportDisabilitato) return;
                   setIsExportingContabile(true);
                   try {
                     const { data, error } = await supabase.functions.invoke("export-contabile", {
