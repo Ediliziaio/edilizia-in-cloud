@@ -16,6 +16,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOpenBillingPortal } from "@/hooks/useBilling";
 import { useBillingActivationGate } from "@/hooks/useBillingActivationGate";
+import { useSospensioneAutomatica } from "@/hooks/useSospensioneAutomatica";
 import { useState } from "react";
 import { AlertTriangle, Clock, XCircle, CreditCard, Loader2, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ export function SubscriptionBanner() {
   const { companyStatus, trialDaysLeft, trialExpired } = useSubscriptionLimits({ includeUsageCounts: false });
   const { needsBillingData, canManage } = useBillingActivationGate();
   const openPortal = useOpenBillingPortal();
+  const sospensioneAttiva = useSospensioneAutomatica(companyStatus === "past_due" && !!effectiveCompany && !isImpersonating);
 
   if (isImpersonating) return null;
   if (!effectiveCompany) return null;
@@ -78,7 +80,7 @@ export function SubscriptionBanner() {
   // Lo stato dell'abbonamento viene prima: un pagamento fallito conta più
   // dell'anagrafica da completare.
   const config =
-    resolveBannerConfig(companyStatus, trialDaysLeft, trialExpired, t) ??
+    resolveBannerConfig(companyStatus, trialDaysLeft, trialExpired, sospensioneAttiva, t) ??
     (needsBillingData && canManage ? bannerDatiFatturazione(t) : null);
   if (!config) return null;
 
@@ -229,6 +231,7 @@ function resolveBannerConfig(
   status: string,
   trialDaysLeft: number | null,
   trialExpired: boolean,
+  sospensioneAttiva: boolean,
   t: Traduci,
 ): BannerConfig | null {
   if (status === "trial") {
@@ -267,13 +270,20 @@ function resolveBannerConfig(
     };
   }
   if (status === "past_due") {
+    // Si parla di sospensione solo se è accesa davvero.
     return {
       variant: "danger",
       icon: <CreditCard className="h-4 w-4 shrink-0" />,
-      message: t("Errore pagamento — pagamento non riuscito. Aggiorna il metodo entro 7 giorni per evitare la sospensione."),
+      message: sospensioneAttiva
+        ? t("Errore pagamento — pagamento non riuscito. Aggiorna il metodo entro 7 giorni per evitare la sospensione.")
+        : t("Errore pagamento — pagamento non riuscito. Aggiorna il metodo di pagamento."),
       titolo: t("Pagamento non riuscito"),
-      dettaglio: t("Aggiorna il metodo di pagamento entro 7 giorni per evitare la sospensione."),
-      dettaglioMobile: t("Aggiorna il metodo di pagamento dal computer entro 7 giorni per evitare la sospensione."),
+      dettaglio: sospensioneAttiva
+        ? t("Aggiorna il metodo di pagamento entro 7 giorni per evitare la sospensione.")
+        : t("Aggiorna il metodo di pagamento per saldare l'abbonamento."),
+      dettaglioMobile: sospensioneAttiva
+        ? t("Aggiorna il metodo di pagamento dal computer entro 7 giorni per evitare la sospensione.")
+        : t("Aggiorna il metodo di pagamento dal computer per saldare l'abbonamento."),
       ctaLabel: t("Aggiorna pagamento"),
       ctaAction: "portal",
     };
