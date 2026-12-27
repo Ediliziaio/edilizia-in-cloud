@@ -16,6 +16,8 @@ export const CampoDataSalvata = forwardRef<HTMLInputElement, Props>(function Cam
   const salvata = valore ?? "";
   /** La data intera scritta e non ancora salvata: chiudendo la finestra con Esc il campo sparisce senza che se ne esca. */
   const inAttesa = useRef<string | null>(null);
+  // Se la data cambia da fuori il campo riparte da quella: ciò che non si vede più non si salva.
+  useEffect(() => { inAttesa.current = null; }, [salvata]);
   const onSalvaRef = useRef(onSalva);
   useEffect(() => { onSalvaRef.current = onSalva; });
   useEffect(() => () => {

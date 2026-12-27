@@ -598,7 +598,8 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAll
       // Il confronto deve partire dai valori letti, prima della normalizzazione in bozza.
       persistitoRef.current = buildSavePayload(azione.payload);
       if (azione.payload.cliente_snapshot) persistitoRef.current.cliente_snapshot = azione.payload.cliente_snapshot;
-      originaleRef.current = azione.payload;
+      // Com'è nel database, senza gli id dati qui: serve a capire se qualcun altro ha davvero cambiato il documento.
+      originaleRef.current = ricevuta.type === "INIT" ? ricevuta.payload : azione.payload;
       conflittoRef.current = false;
       setConflitto(false);
       letturaRef.current += 1;

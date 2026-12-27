@@ -45,6 +45,12 @@ it("chiudendo con la data scritta (Esc) si salva lo stesso, una volta sola", () 
   fireEvent.change(screen.getByLabelText("Inizio"), { target: { value: "0202-01-11" } });
   altra.unmount();
   expect(salva).toHaveBeenCalledTimes(1);
+  // Cambiata da fuori mentre si scriveva: nel campo c'è la nuova, e la vecchia scrittura non parte.
+  const terza = render(<CampoDataSalvata aria-label="Inizio" valore={null} onSalva={salva} />);
+  fireEvent.change(screen.getByLabelText("Inizio"), { target: { value: "2027-01-11" } });
+  terza.rerender(<CampoDataSalvata aria-label="Inizio" valore="2027-02-01" onSalva={salva} />);
+  terza.unmount();
+  expect(salva).toHaveBeenCalledTimes(1);
 });
 
 it("la ricerca delle commesse guarda anche il cliente collegato, parola per parola", () => {

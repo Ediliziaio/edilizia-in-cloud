@@ -20,7 +20,7 @@ let primaDelRetry: (() => Promise<void>) | undefined;
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`create role authenticated; create table documenti_fiscali(id text primary key,company_id text,version int not null default 1,
-   stato text default 'bozza',tipo text default 'fattura',note_interne text,pdf_url text,data_scadenza date,scadenze_pagamento jsonb default '[]',totale_documento numeric default 65141.87,totale_da_pagare numeric default 65141.87,deleted_at timestamptz,updated_at timestamptz default now());
+   stato text default 'bozza',tipo text default 'fattura',note_interne text,pdf_url text,data_scadenza date,scadenze_pagamento jsonb default '[]',righe jsonb default '[]',totale_documento numeric default 65141.87,totale_da_pagare numeric default 65141.87,deleted_at timestamptz,updated_at timestamptz default now());
    create function versione_riga()returns trigger language plpgsql as $$begin
     if NEW.version is distinct from OLD.version then raise exception 'Conflitto' using errcode='PT409';end if;
     NEW.version:=OLD.version+1;return NEW;end;$$;
@@ -134,6 +134,16 @@ it("un PDF rigenerato fra apertura e salvataggio non blocca la modifica e recupe
   await act(async () => { await h.result.current.mutateAsync({ id:"d1",version:1,originale,note_interne:"Nota salvata" }); });
   expect(await leggi()).toMatchObject({ version:3,note_interne:"Nota salvata",pdf_url:'https://esempio.invalid/anteprima.pdf' });
   expect(sqlWrites).toBe(2);
+});
+it("righe senza id e PDF rigenerato da fuori: si salva, senza un conflitto finto", async () => {
+  await db.query("update documenti_fiscali set righe=$1 where id='d1'", [JSON.stringify([{ descrizione: "Posa", quantita: 1, prezzo_unitario: 10 }])]);
+  const aperta = await leggi();
+  const h = renderHook(() => useEditorState(aperta), { wrapper });
+  await db.exec("update documenti_fiscali set pdf_url='rigenerato' where id='d1'");
+  act(() => h.result.current.dispatch({ type: "SET_FIELD", field: "note_interne", value: "Salvata" }));
+  await act(async () => { await h.result.current.saveNow(); });
+  expect((await leggi()).note_interne).toBe("Salvata");
+  expect(h.result.current.conflitto).toBe(false);
 });
 it("il confronto conserva un vero conflitto: non sovrascrive una modifica di un collega", async () => {
  const originale = await leggi();
