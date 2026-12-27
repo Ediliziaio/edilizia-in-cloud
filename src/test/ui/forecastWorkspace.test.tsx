@@ -87,6 +87,25 @@ afterEach(() => {
 });
 
 describe("previsionale: schede e filtri comuni", () => {
+  it("apre solo le stime incluse nel piano e conserva la vista di tutte le stime", () => {
+    mount({
+      ...forecastFixture,
+      movements: [
+        ...forecastFixture.movements,
+        { ...overdueSupplier, id: "entro", description: "Stima inclusa", date: "2026-10-15", estimated: true },
+        { ...overdueSupplier, id: "oltre", description: "Stima futura", date: "2027-01-15", estimated: true },
+      ],
+    }, "/?giorni=30");
+    click(screen.getByRole("tab", { name: /Da sistemare/ }));
+    click(screen.getByRole("button", { name: "Vedi Stime incluse" }));
+    const fonti = () => screen.getAllByRole("link", { name: /Apri fonte:/ })
+      .map((link) => link.getAttribute("aria-label"));
+    expect(fonti()).toEqual(["Apri fonte: Stima inclusa"]);
+    changeFormControl(screen.getByRole("combobox", { name: "Movimenti da mostrare" }), {
+      target: { value: "stime" },
+    });
+    expect(fonti().sort()).toEqual(["Apri fonte: Stima futura", "Apri fonte: Stima inclusa"]);
+  });
   it("opens and dismisses chart movements in a side panel", () => {
     mount();
     click(screen.getAllByRole("button", { name: "Grafico di verifica" })[0]);
