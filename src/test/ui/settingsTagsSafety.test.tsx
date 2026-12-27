@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   readError: false,
   writeError: false,
   zeroRighe: false,
+  inseriti: undefined as number | undefined,
   writes: [] as Array<{ table: string; op: string; payload?: unknown }>,
   chiamateFunzione: [] as Array<{ funzione: string; argomenti: unknown }>,
   intervalliOpportunita: [] as Array<[number, number]>,
@@ -46,11 +47,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       );
     },
     from: (table: string) => {
+      let count: number | null = null;
       let write: string | null = null;
       let intervallo: [number, number] | null = null;
       const result = () => {
         if (write) {
-          return { data: (state.zeroRighe ? [] : [{ id: "t1" }]) as unknown, count: null as number | null, error: state.writeError ? { message: "errore simulato" } : null };
+          return { data: (state.zeroRighe ? [] : [{ id: "t1" }]) as unknown, count, error: state.writeError ? { message: "errore simulato" } : null };
         }
         if (table === "marketing_tags") {
           return {
@@ -88,7 +90,10 @@ vi.mock("@/integrations/supabase/client", () => ({
         insert: (payload: unknown) => registra("insert", payload),
         update: (payload: unknown) => registra("update", payload),
         delete: () => registra("delete"),
-        upsert: (payload: unknown) => registra("upsert", payload),
+        upsert: (payload: unknown, options?: { count?: string }) => {
+          if (options?.count === "exact" && Array.isArray(payload)) count = state.inseriti ?? payload.length;
+          return registra("upsert", payload);
+        },
         then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve),
       };
       return builder;
@@ -113,6 +118,7 @@ beforeEach(() => {
   state.readError = false;
   state.writeError = false;
   state.zeroRighe = false;
+  state.inseriti = undefined;
   state.writes.length = 0;
   state.chiamateFunzione.length = 0;
   state.intervalliOpportunita.length = 0;
@@ -319,6 +325,17 @@ describe("Tag: quelli che contatti e opportunità hanno già ma non sono nell'el
     expect(screen.queryByText("Tag catalogo")).toBeNull();
     expect(screen.queryByText("Tag non usati")).toBeNull();
   });
+
+  it.each([[1, "Tag aggiunto all'elenco"], [0, "0 tag aggiunti all'elenco"]] as const)(
+    "esclude dal conteggio i tag già recuperati da un collega (%i inseriti)",
+    async (inseriti, messaggio) => {
+      state.inseriti = inseriti;
+      open();
+      fireEvent.click(await screen.findByRole("button", { name: "Aggiungi tutti (2)" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Sì, aggiungili" }));
+      await waitFor(() => expect(state.success).toHaveBeenCalledWith(messaggio));
+    },
+  );
 
   it("«Aggiungi tutti» scrive solo nell'elenco dei tag, mai sui contatti né sulle opportunità", async () => {
     open();
