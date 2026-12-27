@@ -5,6 +5,7 @@ import { indisponibile } from "../_shared/originaleSdi.ts";
 // col solo riepilogo HTML e il cliente non trovava niente in allegato (Impresa Vulcano,
 // due fatture spedite il 30/11 e due clienti che hanno chiamato). Vedi _shared/fatturaPdfAllegato.ts.
 import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
+// Il luogo di consegna del DDT nell'allegato: shared/ddtLuogoConsegna.ts (28/12/2026).
 import { allegatoFatturaPdf, datiPdfDaDocumento, leggiLogoDocumento } from "../_shared/fatturaPdfAllegato.ts";
 import { emailDocumentoHtml } from "../_shared/emailDocumentoHtml.ts";
 import { messaggioEmail, oggettoEmail } from "../_shared/emailDocumentoTesto.ts";

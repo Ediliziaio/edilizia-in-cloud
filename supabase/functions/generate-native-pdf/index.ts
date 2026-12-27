@@ -5,7 +5,8 @@ import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { errorResponse, getCorsHeaders } from "../_shared/headers.ts";
 import { getBrandingForCompany } from "../_shared/getBranding.ts";
 import { logoDiRiserva } from "../_shared/logoAzienda.ts";
-// La pagina del documento (contenuto e aspetto) sta in documentoHtml.ts.
+// La pagina del documento (contenuto e aspetto) sta in documentoHtml.ts; il luogo di consegna del DDT in
+// shared/ddtLuogoConsegna.ts (28/12/2026: a mano o scelto dai suggerimenti usciva «Consegna: —»).
 import { documentoHtml } from "./documentoHtml.ts";
 import { allegatoFatturaPdf, datiPdfDaDocumento, leggiLogoDocumento } from "../_shared/fatturaPdfAllegato.ts";
 
