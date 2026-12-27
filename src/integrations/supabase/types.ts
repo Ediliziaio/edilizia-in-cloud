@@ -147387,6 +147387,10 @@ export type Database = {
       }
     }
     Views: {
+      action_proposals_audit_search: {
+        Row: Omit<Database["public"]["Tables"]["action_proposals_audit_log"]["Row"], "user_agent">
+        Relationships: []
+      }
       calendar_google_origins: {
         Row: { appointment_id: string; company_id: string }
         Relationships: []
