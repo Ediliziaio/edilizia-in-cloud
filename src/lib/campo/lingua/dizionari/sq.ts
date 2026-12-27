@@ -23878,6 +23878,8 @@ const dizionario: Dizionario = {
   "CTA copiata": "CTA u kopjua",
   "Script completo copiato negli appunti": "Skripti i plotë u kopjua në clipboard",
   "Copia script completo": "Kopjo skriptin e plotë",
+  "Libreria asset non disponibile.": "Biblioteka e materialeve nuk është e disponueshme.",
+  "La libreria e i filtri considerano solo i 48 file più recenti.": "Biblioteka dhe filtrat marrin parasysh vetëm 48 skedarët më të fundit.",
   "Libreria asset": "Biblioteka e materialeve",
   "Nessun asset ancora · genera o carica": "Ende asnjë material · gjenero ose ngarko",
   "{n} asset · {n2} AI · {n3} upload": "{n} materiale · {n2} AI · {n3} të ngarkuara",

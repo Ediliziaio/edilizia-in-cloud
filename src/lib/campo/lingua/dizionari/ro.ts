@@ -23878,6 +23878,8 @@ const dizionario: Dizionario = {
   "CTA copiata": "CTA copiat",
   "Script completo copiato negli appunti": "Script complet copiat în clipboard",
   "Copia script completo": "Copiază scriptul complet",
+  "Libreria asset non disponibile.": "Biblioteca de materiale nu este disponibilă.",
+  "La libreria e i filtri considerano solo i 48 file più recenti.": "Biblioteca și filtrele iau în considerare doar cele mai recente 48 de fișiere.",
   "Libreria asset": "Biblioteca de materiale",
   "Nessun asset ancora · genera o carica": "Încă niciun material · generează sau încarcă",
   "{n} asset · {n2} AI · {n3} upload": "{n} materiale · {n2} AI · {n3} încărcate",

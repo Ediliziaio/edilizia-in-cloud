@@ -23801,6 +23801,8 @@ const dizionario: Dizionario = {
   "CTA copiata": "الـCTA اتنسخت",
   "Script completo copiato negli appunti": "السكريبت كامل اتنسخ في الحافظة",
   "Copia script completo": "انسخ السكريبت كامل",
+  "Libreria asset non disponibile.": "مكتبة الوسائط غير متاحة.",
+  "La libreria e i filtri considerano solo i 48 file più recenti.": "تقتصر المكتبة والفلاتر على أحدث 48 ملفًا.",
   "Libreria asset": "مكتبة الأصول",
   "Nessun asset ancora · genera o carica": "لسه مفيش أصول · ولّد أو ارفع",
   "{n} asset · {n2} AI · {n3} upload": "{n} أصول · {n2} AI · {n3} مرفوعة",

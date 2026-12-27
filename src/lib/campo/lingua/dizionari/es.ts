@@ -23801,6 +23801,8 @@ const dizionario: Dizionario = {
   "CTA copiata": "CTA copiada",
   "Script completo copiato negli appunti": "Guion completo copiado al portapapeles",
   "Copia script completo": "Copiar guion completo",
+  "Libreria asset non disponibile.": "Biblioteca de recursos no disponible.",
+  "La libreria e i filtri considerano solo i 48 file più recenti.": "La biblioteca y los filtros solo tienen en cuenta los 48 archivos más recientes.",
   "Libreria asset": "Biblioteca de recursos",
   "Nessun asset ancora · genera o carica": "Todavía no hay recursos · genera o sube",
   "{n} asset · {n2} AI · {n3} upload": "{n} recursos · {n2} AI · {n3} subidos",
