@@ -55,6 +55,10 @@ const typeConfig = {
 
 const ORDINE_TIPI: EventType[] = ['stato', 'lavori', 'sal', 'variante', 'rapportino'];
 
+function datiValidi<T>(query: { isSuccess: boolean; isPaused: boolean; isPlaceholderData: boolean; data?: T[] }): T[] {
+  return query.isSuccess && !query.isPaused && !query.isPlaceholderData ? query.data ?? [] : [];
+}
+
 function safeParseDate(dateStr: string): Date | null {
   try {
     const d = parseISO(dateStr);
@@ -175,10 +179,10 @@ function RigaEvento({ ev }: { ev: TimelineEvent }) {
 
 export function TimelineCantiere({ orderId, companyId, adminView = false }: TimelineCantiereProp) {
   const tr = useT();
-  const [filtro, setFiltro] = useState<EventType | 'tutti'>('tutti');
+  const [filtroScelto, setFiltro] = useState<EventType | 'tutti'>('tutti');
   const [visibili, setVisibili] = useState(10);
   // 1. Fetch status history
-  const { data: statusHistory = [], isLoading: loadingStati } = useQuery({
+  const queryStati = useQuery({
     queryKey: ['timeline-stati', orderId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -193,7 +197,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
   });
 
   // 2. Fetch giornale lavori (+ foto)
-  const { data: giornale = [], isLoading: loadingGiornale } = useQuery({
+  const queryGiornale = useQuery({
     queryKey: ['timeline-lavori', orderId, adminView],
     queryFn: async () => {
       let q = supabase
@@ -214,7 +218,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
   });
 
   // 3. Fetch SAL records (stati visibili)
-  const { data: sal = [], isLoading: loadingSal } = useQuery({
+  const querySal = useQuery({
     queryKey: ['timeline-sal', orderId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -230,7 +234,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
   });
 
   // 4. Fetch varianti: al cliente quelle già decise, all'ufficio anche le bozze. Quelle da firmare hanno il loro riquadro.
-  const { data: varianti = [], isLoading: loadingVarianti } = useQuery({
+  const queryVarianti = useQuery({
     queryKey: ['timeline-varianti', orderId, adminView],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -247,7 +251,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
 
   // 5. Fetch rapportini intervento firmati con foto
   // Join in 2 step: rapportini.ticket_id -> tickets.order_id
-  const { data: rapportini = [], isLoading: loadingRapportini } = useQuery({
+  const queryRapportini = useQuery({
     queryKey: ['timeline-rapportini', orderId, companyId],
     queryFn: async () => {
       if (!companyId) return [];
@@ -257,7 +261,8 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
         .select('id')
         .eq('order_id', orderId)
         .eq('company_id', companyId);
-      if (tErr || !ticketRows?.length) return [];
+      if (tErr) throw tErr;
+      if (!ticketRows?.length) return [];
       const ticketIds = ticketRows.map((t: { id: string }) => t.id);
       // Step B: rapportini firmati di quei ticket con foto
       const { data, error } = await (supabase as any)
@@ -273,10 +278,23 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
     staleTime: 2 * 60 * 1000,
   });
 
-  const isLoading = loadingStati || loadingGiornale || loadingSal || loadingVarianti || loadingRapportini;
+  const fonti = {
+    stato: queryStati, lavori: queryGiornale, sal: querySal,
+    variante: queryVarianti, rapportino: queryRapportini,
+  };
+  const errori = ORDINE_TIPI.filter(tipo => fonti[tipo].isError && !fonti[tipo].isPaused);
+  const sospese = ORDINE_TIPI.filter(tipo => fonti[tipo].isPaused);
+  const isLoading = ORDINE_TIPI.some(tipo => fonti[tipo].isLoading);
+
+  // Un aggiornamento fallito può lasciare in cache eventi e importi della lettura precedente.
+  const statusHistory = datiValidi(queryStati);
+  const giornale = datiValidi(queryGiornale);
+  const sal = datiValidi(querySal);
+  const varianti = datiValidi(queryVarianti);
+  const rapportini = datiValidi(queryRapportini);
 
   // Merge e sort tutti gli eventi — memoizzato per evitare re-sort ad ogni render (PRIMA del guard)
-  const events: TimelineEvent[] = useMemo(() => isLoading ? [] : [
+  const events: TimelineEvent[] = useMemo(() => [
     ...statusHistory.map(s => ({
       id: `stato-${s.id}`,
       type: 'stato' as EventType,
@@ -338,7 +356,10 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
     .filter(e => !!e.date)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
 
-  [isLoading, statusHistory, giornale, sal, varianti, rapportini, tr]);
+  [statusHistory, giornale, sal, varianti, rapportini, tr]);
+
+  // Se sparisce la categoria selezionata, i dati delle altre fonti restano consultabili.
+  const filtro = events.some(e => e.type === filtroScelto) ? filtroScelto : 'tutti';
 
   // Riepilogo economico, filtro per tipo e raggruppamento per mese.
   const { riepilogo, tipiPresenti, gruppi, totaleFiltrati } = useMemo(() => {
@@ -376,7 +397,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
   }, [events, varianti, sal, filtro, visibili, tr]);
 
   // Guard loading DOPO gli hooks
-  if (isLoading) {
+  if (isLoading && !events.length) {
     return (
       <div className="space-y-4">
         {[1, 2, 3].map(i => (
@@ -389,7 +410,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
     );
   }
 
-  if (events.length === 0) {
+  if (events.length === 0 && !errori.length && !sospese.length) {
     return (
       /* Riga compatta: py-10 centrato faceva 186px di vuoto accanto ai rapportini. */
       <EmptyRow icon={RefreshCw}>{tr("Nessun aggiornamento su questa commessa")}</EmptyRow>
@@ -398,6 +419,22 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
 
   return (
     <div className="space-y-4">
+      {errori.length > 0 && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{tr("Alcuni dati non si sono caricati.")} {errori.map(tipo => tr(typeConfig[tipo].label)).join(", ")}</span>
+          <Button type="button" variant="outline" size="sm"
+            disabled={errori.some(tipo => fonti[tipo].isFetching)}
+            onClick={() => { for (const tipo of errori) void fonti[tipo].refetch(); }}>
+            {tr("Riprova")}
+          </Button>
+        </div>
+      )}
+      {sospese.length > 0 && (
+        <p role="status" className="text-sm">
+          {tr("Connessione assente. L’elenco si aggiornerà al ripristino della rete.")} {sospese.map(tipo => tr(typeConfig[tipo].label)).join(", ")}
+        </p>
+      )}
+      {isLoading && <p role="status" className="text-sm">{tr("Caricamento…")}</p>}
       {/* Solo per l'ufficio: quanto pesano varianti e SAL sulla commessa. */}
       {adminView && (riepilogo.varianti > 0 || riepilogo.sal > 0) && (
         <dl className="flex flex-wrap gap-x-8 gap-y-3">
