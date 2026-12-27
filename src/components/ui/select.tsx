@@ -167,7 +167,12 @@ const SelectContent = React.forwardRef<
         // finiva lì (un prezzo «1000N6»). I tasti veri sono già presi qui sotto.
         onFocusCapture={(e) => {
           onFocusCapture?.(e);
-          if (e.target !== cercaRef.current) window.getSelection()?.removeAllRanges();
+          if (e.target === cercaRef.current) return;
+          const selezione = window.getSelection();
+          // Un testo selezionato in un editor resta: la tendina dei caratteri serve proprio a lui.
+          const nodo = selezione?.anchorNode;
+          const editor = (nodo instanceof Element ? nodo : nodo?.parentElement)?.closest("[contenteditable]");
+          if (!editor) selezione?.removeAllRanges();
         }}
         onKeyDownCapture={(e) => {
           onKeyDownCapture?.(e);

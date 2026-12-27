@@ -4,7 +4,7 @@
 -- row-level security policy») e il preventivo non diventava né vinto né commessa.
 -- L'origine c'è già: è il progetto scritto nel nome del file. Ora viene riconosciuta, e il permesso lo decide lei
 -- (stessa azienda del percorso, stesso accesso al progetto). Un progetto che non esiste o è nel cestino non dà
--- origine: vale la regola di prima. Nessuna policy, nessun GRANT e nessun dato cambiano.
+-- origine: vale la regola di prima, che resta anche nelle aziende senza i permessi avanzati. Nessuna policy, nessun GRANT e nessun dato cambiano.
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 DO $moduli$
@@ -17,7 +17,8 @@ DECLARE
    IF base~'^(fv|sr|rst|bagni|tetti|clm|ele|idr|pav|pis|computo)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?[.]pdf$' THEN
     kind:=CASE split_part(base,'-',1) WHEN 'bagni' THEN 'bgn_progetti' WHEN 'tetti' THEN 'tet_progetti' WHEN 'computo' THEN 'computo_preventivo_drafts' ELSE split_part(base,'-',1)||'_progetti' END;
     id:=substring(base from length(split_part(base,'-',1))+2 for 36)::uuid;
-    IF to_regclass('public.'||kind) IS NOT NULL THEN
+    -- Solo dove i permessi commerciali avanzati sono accesi: nelle altre aziende il file resta di chi ci lavora, come oggi.
+    IF to_regclass('public.'||kind) IS NOT NULL AND company IS NOT NULL AND private.commercial_storage_advanced(company) THEN
      EXECUTE format('SELECT EXISTS(SELECT 1 FROM public.%I x WHERE x.id=$1 AND to_jsonb(x)->>''deleted_at'' IS NULL)',kind) INTO progetto_vivo USING id;
     END IF;
     IF progetto_vivo IS NOT TRUE THEN id:=NULL;kind:=NULL;END IF;
