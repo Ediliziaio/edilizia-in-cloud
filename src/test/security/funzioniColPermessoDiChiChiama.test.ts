@@ -246,6 +246,18 @@ describe("le altre funzioni riservate", () => {
     const r = await chiama("send-transactional-v2", corpo);
     expect(fermato(r), r.testo).toBe(false);
   });
+
+  // La chat manda oggetto e testo già scritti, senza modello: dal 01/09/2026 riceveva sempre 400.
+  it("l'email scritta nella chat, senza modello, non viene rifiutata", async () => {
+    const corpo = { companyId: AZIENDA, to: "a@finto.it", precomputedSubject: "Prova", precomputedHtml: "<p>x</p>", precomputedText: "x" };
+    entra({ ruoli: ["customer"] });
+    expect(await chiama("send-transactional-v2", corpo)).toSatisfy(fermato);
+    entra(personale({}));
+    const r = await chiama("send-transactional-v2", corpo);
+    expect(fermato(r), r.testo).toBe(false);
+    expect(r.testo).not.toContain("templateName required");
+    expect((await chiama("send-transactional-v2", { ...corpo, precomputedSubject: " " })).testo).toContain("templateName required");
+  });
 });
 
 describe("le letture AI sono per chi lavora in azienda", () => {
