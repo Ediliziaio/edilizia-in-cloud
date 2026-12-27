@@ -199,7 +199,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCalendar, setEditingCalendar] = useState<MarketingCalendar | null>(null);
   const [sharingCalendar, setSharingCalendar] = useState<MarketingCalendar | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [calendarToDelete, setCalendarToDelete] = useState<Pick<MarketingCalendar, "id" | "name"> | null>(null);
   const selectedCalendarId = urlSearchParams.get("calendarId");
   // La scheda aperta è quella dell'indirizzo (?tab=…): una sola fonte, senza copiarla in uno stato.
   const activeTab = normalizeSettingsTab(urlSearchParams.get("tab"));
@@ -654,7 +654,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
     onSuccess: () => {
       toast.success(t("Calendario eliminato"));
       invalidaCalendari();
-      setDeleteId(null);
+      setCalendarToDelete(null);
     },
     onError: (e: Error) => toast.error(e.message || t("Impossibile eliminare il calendario")),
   });
@@ -950,7 +950,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
               onCondividi={conCalendario(setSharingCalendar)}
               onCopia={conCalendario((cal) => void copyText(buildBookingUrl(cal.booking_slug ?? ""), t("Link")))}
               onModifica={apriModifica}
-              onElimina={setDeleteId}
+              onElimina={conCalendario(setCalendarToDelete)}
               onShowroom={advancedBooking ? setWizardCalendarId : undefined}
             />
           )}
@@ -1391,15 +1391,15 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+      <AlertDialog open={!!calendarToDelete} onOpenChange={() => setCalendarToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Eliminare il calendario?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("Il calendario e i suoi orari vengono eliminati e non si possono recuperare. Se ha appuntamenti attivi non si elimina: disattivalo.")} Gli appuntamenti annullati restano, senza calendario.</AlertDialogDescription>
+            <AlertDialogTitle className="break-words">{t("Eliminare il calendario «{name}»?", { name: calendarToDelete?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("Il calendario e i suoi orari vengono eliminati e non si possono recuperare. Se ha appuntamenti attivi non si elimina: disattivalo.")} {t("Gli appuntamenti annullati restano, senza calendario.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleteId && deleteCalendar.mutate(deleteId)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction onClick={() => calendarToDelete && deleteCalendar.mutate(calendarToDelete.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               {t("Elimina")}
             </AlertDialogAction>
           </AlertDialogFooter>
