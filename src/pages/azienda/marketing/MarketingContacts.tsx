@@ -922,7 +922,7 @@ export default function MarketingContacts() {
           .order("position").order("id").range(da, a);
         if (error || !Array.isArray(data)) throw error ?? new Error();
         return data;
-      }).catch(() => null);
+      }).catch((): null => null);
       if (!campi || campi.some(c => {
         const regola = c?.anagrafica;
         return typeof c?.id !== "string" || typeof c.name !== "string"
