@@ -167,7 +167,7 @@ export function MetaTroubleshootDialog({
             </AccordionTrigger>
             <AccordionContent className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                {t("Recupera manualmente i lead ricevuti dai tuoi moduli. I lead già presenti non vengono duplicati. Quelli compilati più di 24 ore fa entrano in pipeline marcati «recuperato», con la data vera della richiesta, e non fanno partire notifiche o messaggi automatici: chi ha scritto settimane fa non deve ricevere un «ti ricontattiamo subito».")}
+                {t("Prima di recuperare le richieste dei moduli, controlla le automazioni. Le richieste delle ultime 72 ore e quelle senza data valida possono attivare notifiche o messaggi automatici. Quelle più vecchie vengono registrate come recuperate, senza questi invii.")}
               </p>
               {moduliAttivi.length > 0 && (
                 <div className="space-y-1">
