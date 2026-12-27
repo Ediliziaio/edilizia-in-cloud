@@ -227,9 +227,15 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
   const reports = useMemo(() => reportsQuery.data || [], [reportsQuery.data]);
   const reportsByCandidate = useMemo(() => new Map(reports.map((report) => [report.candidate_id, report])), [reports]);
   const roleNames = useMemo(() => Object.keys(ROLE_PROFILES_V5), []);
+  // Una lettura incompleta o fallita non dimostra che manchino report.
+  const confrontoPronto = candidatesQuery.isSuccess && reportsQuery.isSuccess
+    && candidatesQuery.fetchStatus === "idle" && reportsQuery.fetchStatus === "idle"
+    && !candidatesQuery.isPlaceholderData && !reportsQuery.isPlaceholderData;
   const completedWithoutReports = useMemo(
-    () => candidates.filter((candidate) => candidate.status === "completed" && !reportsByCandidate.has(candidate.id)),
-    [candidates, reportsByCandidate],
+    () => confrontoPronto
+      ? candidates.filter((candidate) => candidate.status === "completed" && !reportsByCandidate.has(candidate.id))
+      : [],
+    [confrontoPronto, candidates, reportsByCandidate],
   );
 
   const autoGenerateMissingReports = useMutation({

@@ -38,6 +38,8 @@ const stato = vi.hoisted(() => ({
   contattiTotali: null as number | null,
   listeTotali: 0,
   companyId: "azienda-1",
+  campiCache: [] as unknown[],
+  leggiCampi: vi.fn<() => Promise<Risposta>>(),
   contattiInAttesa: null as Promise<void> | null,
   emailContatto: "elide@example.it",
   mostraRighe: false,
@@ -62,6 +64,10 @@ vi.mock("@/integrations/supabase/client", () => {
     marketing_contacts: [
       { id: "c1", first_name: "Elide", last_name: "Ruggiata", email: "elide@example.it", phone: "3331112222", tags: [], created_at: "2026-09-20T10:00:00Z" },
       { id: "c2", first_name: "Mario", last_name: "Rossi", email: "mario@example.it", phone: "", tags: ["infissi"], created_at: "2026-09-21T10:00:00Z" },
+    ],
+    marketing_contact_field_values: [
+      { contact_id: "c1", field_id: "prima", value: "da escludere" },
+      { contact_id: "c1", field_id: "ora", value: "confermata" },
     ],
     marketing_opportunities: [
       {
@@ -90,8 +96,14 @@ vi.mock("@/integrations/supabase/client", () => {
     }
     // Nessuna riga finta è il documento di firma di un preventivatore: il database vero non la darebbe.
     b.like = (colonna: unknown) => { if (colonna === "source") soloModuli = true; return b; };
+    let ids: string[] | undefined;
+    b.in = (colonna: string, valori: string[]) => {
+      if (colonna === "id") ids = valori;
+      return b;
+    };
     b.maybeSingle = b.single = () => { singola = true; return b; };
     b.then = (ok: (v: Risposta) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(risposta())
+      .then((r) => ids && Array.isArray(r.data) ? { ...r, data: r.data.filter(row => ids?.includes(row.id)) } : r)
       .then((r) => soloModuli ? { ...r, data: [] } : r)
       .then((r) => singola && Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r).then(ok, ko);
     return b;
@@ -103,6 +115,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (tabella: string) => costruttore(async () => {
+        if (tabella === "marketing_custom_fields") return stato.leggiCampi();
         if (tabella === "staff_permissions") return { data: stato.rigaPermessi, error: null };
         if (tabella === "marketing_contacts" && stato.contattiInAttesa) await stato.contattiInAttesa;
         const righe = (RIGHE[tabella] ?? []).map((r) => {
@@ -163,12 +176,14 @@ vi.mock("@/lib/csvExport", async (importOriginal) => ({
 
 // Contatti: la tabella e i pannelli non c'entrano con l'esportazione.
 vi.mock("@/components/marketing/ContactsTable", () => ({
-  ContactsTable: ({ contacts, onOpenPreview, onPageChange }: {
+  ContactsTable: ({ contacts, onOpenPreview, onPageChange, onToggleSelect }: {
     contacts: Array<{ id: string; email: string }>;
+    onToggleSelect: (id: string) => void;
     onOpenPreview: (contact: unknown) => void;
     onPageChange: (page: number) => void;
   }) => stato.mostraRighe ? <div data-testid="righe-contatti">
     {contacts.map((c) => <button key={c.id} onClick={() => onOpenPreview(c)}>{c.email}</button>)}
+    <button onClick={() => onToggleSelect("c1")}>Seleziona primo contatto</button>
     <button onClick={() => onPageChange(2)}>Pagina successiva test</button>
   </div> : null,
   loadVisibleColumns: () => new Set<string>(),
@@ -189,7 +204,7 @@ vi.mock("@/components/marketing/ContactFiltersSheet", () => ({
   countActiveContactFilters: () => 0,
 }));
 vi.mock("@/hooks/useOpportunityDetailData", () => ({
-  useContactCustomFields: () => ({ data: [] as unknown[] }),
+  useContactCustomFields: () => ({ data: stato.campiCache }),
   useOpportunityCustomFields: () => ({ data: [] as unknown[] }),
 }));
 vi.mock("@/hooks/useTagSync", () => ({ syncTagsToOpportunities: vi.fn(), removeTagFromOpportunities: vi.fn() }));
@@ -305,6 +320,8 @@ beforeEach(() => {
   stato.contattiTotali = null;
   stato.listeTotali = 0;
   stato.companyId = "azienda-1";
+  stato.campiCache = [];
+  stato.leggiCampi.mockReset().mockResolvedValue({ data: [], error: null });
   stato.contattiInAttesa = null;
   stato.emailContatto = "elide@example.it";
   stato.mostraRighe = false;
@@ -467,6 +484,57 @@ describe("Contatti: «Esporta» segue «Esporta Clienti»", () => {
     monta(<MarketingContacts />, "/azienda/marketing/contatti");
     await pronta();
     expect(screen.queryByRole("button", { name: /Esporta/ })).toBeNull();
+  });
+
+  it.each(["csv", "xlsx"] as const)("attende le impostazioni correnti prima di esportare in %s", async (formato) => {
+    stato.ruolo = "company_admin";
+    stato.mostraRighe = true;
+    stato.campiCache = [{ id: "prima", name: "Precedente", anagrafica: { esporta: true } }];
+    let completa!: (r: Risposta) => void;
+    stato.leggiCampi.mockReturnValueOnce(new Promise<Risposta>(resolve => { completa = resolve; }));
+    monta(<MarketingContacts />, "/azienda/marketing/contatti");
+    await pronta();
+    const selezione = formato === "xlsx";
+    if (selezione) fireEvent.click(await screen.findByText("Seleziona primo contatto"));
+    const bottone = screen.getByRole("button", { name: selezione ? "Esporta (1)" : "Esporta" });
+    await waitFor(() => abilitato(bottone));
+    apriMenu(bottone);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Esporta " + formato.toUpperCase() }));
+    await waitFor(() => expect(stato.leggiCampi).toHaveBeenCalledOnce());
+    expect(stato.sequenza).toEqual([]);
+    completa({ data: [
+      { id: "prima", name: "Precedente", anagrafica: { esporta: false } },
+      { id: "ora", name: "Visita", anagrafica: {} },
+    ], error: null });
+    await waitFor(() => expect(file[formato]).toHaveBeenCalledOnce());
+    const [righe, colonne] = file[formato].mock.calls[0];
+    expect(righe).toHaveLength(selezione ? 1 : 2);
+    expect(righe[0]).toMatchObject({ cf_ora: "confermata" });
+    expect(righe[0]).not.toHaveProperty("cf_prima");
+    expect(colonne).toContainEqual({ key: "cf_ora", label: "Visita" });
+    expect(colonne).not.toContainEqual(expect.objectContaining({ key: "cf_prima" }));
+    expect(stato.sequenza).toEqual(["registro", "file"]);
+  });
+
+  it.each([
+    { caso: "errore di lettura", data: null, error: { message: "errore di lettura" } },
+    { caso: "regola non valida", data: [{ id: "c", name: "Campo", anagrafica: { esporta: "false" } }], error: null },
+  ])("seconda pagina dei campi con $caso: niente cache o file parziali", async ({ data, error }) => {
+    stato.ruolo = "company_admin";
+    stato.campiCache = [{ id: "prima", name: "Precedente" }];
+    stato.leggiCampi
+      .mockResolvedValueOnce({ data: Array.from({ length: 200 }, (_, i) => ({ id: String(i), name: "Campo " + i, anagrafica: {} })), error: null })
+      .mockResolvedValueOnce({ data, error });
+    monta(<MarketingContacts />, "/azienda/marketing/contatti");
+    await pronta();
+    const bottone = screen.getByRole("button", { name: "Esporta" });
+    await waitFor(() => abilitato(bottone));
+    apriMenu(bottone);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Esporta CSV" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Impossibile caricare i campi."));
+    expect(stato.leggiCampi).toHaveBeenCalledTimes(2);
+    expect(stato.sequenza).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("staff col permesso: prima il registro, poi il file", async () => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useMyHrProfilo, useMyTodayTimbrature, useTimbra } from "@/hooks/useTimbratura";
 import { useGPS } from "@/hooks/useGPS";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -40,7 +40,10 @@ export default function TimbraturaKiosk() {
   const tr = useT();
   const companyId = useEffectiveCompanyId();
   const { data: profilo, isLoading: loadingProfilo } = useMyHrProfilo();
-  const { data: timbrature = [], isLoading: loadingTimb } = useMyTodayTimbrature(profilo?.id);
+  const registro = useMyTodayTimbrature(profilo?.id);
+  const timbrature = registro.data ?? [];
+  const nonDisponibile = registro.isError || registro.failureCount > 0 || registro.isPaused || !registro.data;
+  const bloccato = nonDisponibile || registro.isFetching;
   const gps = useGPS(companyId);
   const timbraMutation = useTimbra();
   // Il GPS può impiegare secondi: due tocchi non devono fare due timbrature.
@@ -67,8 +70,14 @@ export default function TimbraturaKiosk() {
     return () => clearInterval(interval);
   }, [timbrature.length, state]);
 
+  // Scarta la lettura GPS se nel frattempo cambia il profilo, cambia l’ultimo evento
+  // o il registro diventa indisponibile, anche se una successiva riprova riesce.
+  const versione = useRef(0);
+  useLayoutEffect(() => () => { versione.current++; }, [companyId, profilo?.id, lastTimbratura?.id, nonDisponibile]);
+
   const handleTimbra = async (tipo: TimbraturaTipo) => {
-    if (!profilo || !companyId) return;
+    if (!profilo || !companyId || bloccato) return;
+    const iniziale = versione.current;
 
     if (invio.current) return;
     invio.current = true;
@@ -76,6 +85,7 @@ export default function TimbraturaKiosk() {
     try {
       // La posizione di adesso, non quella dell'ultimo disegno: prima la prima timbratura partiva sempre senza.
       const letta = await gps.requestPosition();
+      if (iniziale !== versione.current) return;
       const posizione = letta?.status === "success" ? letta : null;
       await timbraMutation.mutateAsync({
         companyId,
@@ -108,7 +118,7 @@ export default function TimbraturaKiosk() {
   const minuti = minutiTimbrati(timbrature, adesso);
   const hoursStr = `${Math.floor(minuti / 60)}h ${minuti % 60}m`;
 
-  if (loadingProfilo || loadingTimb) {
+  if (loadingProfilo || registro.isLoading) {
     return (
       <div className="mx-auto w-full max-w-md space-y-4 py-6">
         <div className="flex flex-col items-center gap-3">
@@ -128,6 +138,17 @@ export default function TimbraturaKiosk() {
         <AlertTriangle className="h-12 w-12 text-orange-500" />
         <h2 className="text-lg font-semibold">{tr("Profilo HR non trovato")}</h2>
         <p className="text-sm text-muted-foreground">{tr("Il tuo account non è collegato a un profilo HR attivo.")}</p>
+      </div>
+    );
+  }
+
+  if (nonDisponibile) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-6 text-center">
+        <p role="alert" className="font-semibold">{tr("Timbrature non caricate")}</p>
+        <Button variant="outline" disabled={registro.isFetching} onClick={() => void registro.refetch()}>
+          {tr("Riprova")}
+        </Button>
       </div>
     );
   }
@@ -174,7 +195,7 @@ export default function TimbraturaKiosk() {
                 className="h-24 w-full text-xl [&_svg]:size-7"
                 size="lg"
                 onClick={() => handleTimbra("entrata")}
-                disabled={inCorso}
+                disabled={inCorso || bloccato}
               >
                 {inCorso ? (
                   <Loader2 className="h-6 w-6 mr-2 animate-spin" />
@@ -206,7 +227,7 @@ export default function TimbraturaKiosk() {
                   variant="destructive"
                   className="col-span-2 h-24 w-full text-xl [&_svg]:size-7"
                   onClick={() => handleTimbra("uscita")}
-                  disabled={inCorso}
+                  disabled={inCorso || bloccato}
                 >
                   <LogOut className="h-5 w-5 mr-2" />
                   {tr("Timbra Uscita")}
@@ -215,7 +236,7 @@ export default function TimbraturaKiosk() {
                   variant="outline"
                   className="col-span-2 h-16 w-full text-lg [&_svg]:size-6"
                   onClick={() => handleTimbra("pausa_inizio")}
-                  disabled={inCorso}
+                  disabled={inCorso || bloccato}
                 >
                   <Coffee className="h-5 w-5 mr-2" />
                   {tr("Inizia Pausa")}
@@ -242,7 +263,7 @@ export default function TimbraturaKiosk() {
               <Button
                 className="h-24 w-full text-xl [&_svg]:size-7"
                 onClick={() => handleTimbra("pausa_fine")}
-                disabled={inCorso}
+                disabled={inCorso || bloccato}
               >
                 <Play className="h-5 w-5 mr-2" />
                 {tr("Fine Pausa — Riprendi")}

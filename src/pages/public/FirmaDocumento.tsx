@@ -182,10 +182,15 @@ export default function FirmaDocumento() {
     </Button>}
   </div>;
 
-  /** Cursore sulla prima cifra, se chi firma non sta già scrivendo: riportarlo indietro faceva perdere una cifra. */
-  const puntaPrimaCifra = () => setTimeout(() => {
-    if (!inputRefs.current.includes(document.activeElement as HTMLInputElement)) inputRefs.current[0]?.focus();
-  }, 100);
+  // Il fuoco ritardato appartiene ai campi OTP. Se si cambia schermata o si esce, va annullato.
+  useEffect(() => {
+    if (step !== 'otp' || invioOtpInCorso || verificaOtpInCorso) return;
+    const id = setTimeout(() => {
+      // Chi ha già iniziato a digitare deve restare sulla cifra corrente.
+      if (!inputRefs.current.includes(document.activeElement as HTMLInputElement)) inputRefs.current[0]?.focus();
+    }, 100);
+    return () => clearTimeout(id);
+  }, [step, invioOtpInCorso, verificaOtpInCorso, otpError]);
 
   const inviaOtp = async () => {
     setInvioOtpInCorso(true);
@@ -204,7 +209,6 @@ export default function FirmaDocumento() {
       setTentativiRimasti(null);
       setOtpDigits(['', '', '', '', '', '']);
       setStep('otp');
-      puntaPrimaCifra();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Codice non inviato. Riprova.');
     } finally {
@@ -244,7 +248,6 @@ export default function FirmaDocumento() {
       setOtpDigits(['', '', '', '', '', '']);
       setOtpError('');
       setStep('otp');
-      puntaPrimaCifra();
       return;
     }
     await inviaOtp();
@@ -296,7 +299,6 @@ export default function FirmaDocumento() {
       setOtpError(msg);
       setOtpDigits(['', '', '', '', '', '']);
       (document.activeElement as HTMLElement | null)?.blur?.();
-      puntaPrimaCifra();
     } finally {
       setVerificaOtpInCorso(false);
     }
