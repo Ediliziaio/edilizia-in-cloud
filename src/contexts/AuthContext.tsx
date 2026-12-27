@@ -1,3 +1,4 @@
+import { dimenticaAccesso } from "@/lib/utenti/accessoAppenaCreato";
 import { bindQueryCacheIdentity, storedQueryCacheIdentity, removeIdentityQueryCache } from "@/lib/queryPersister";
 import { pulisciAltriAttori } from "@/lib/primaNota/richiestaManualeInSospeso";
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
@@ -1291,6 +1292,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const nextIdentity = session?.user?.id ?? null;
       if (event === "SIGNED_OUT" || (nextIdentity && nextIdentity !== queryIdentityRef.current)) {
+        // La password di un utente appena creato non aspetta chi esce: resta solo in memoria, e qui finisce.
+        dimenticaAccesso();
         try { pulisciAltriAttori(event === "SIGNED_OUT" ? null : nextIdentity); } catch { /* Il deposito non deve impedire logout o cambio identità. */ }
         const previousIdentity = queryIdentityRef.current;
         resolvedRoleRef.current = null;

@@ -37,6 +37,6 @@ const ascolta = (ascoltatore: () => void) => {
 };
 
 export function useAccessoAppenaCreato(chiave: string): AccessoAppenaCreato | null {
-  const accesso = useSyncExternalStore(ascolta, () => corrente, () => null);
+  const accesso = useSyncExternalStore(ascolta, () => corrente, (): null => null);
   return accesso?.chiave === chiave ? accesso : null;
 }
