@@ -30,6 +30,7 @@ import { elencaRichiesteOfferta, leggiContestoRisorse, quantitaRichiesta } from 
 import { leggiImpostazioniSilvio, type ImpostazioniSilvio } from "@/lib/silvio-commessa/autonomia";
 import type { ClientBozze } from "@/lib/silvio-commessa/bozze";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
+import { leggiPreventiviImportabili } from "@/lib/preventivi/leggiPreventiviImportabili";
 import { supabase } from "@/integrations/supabase/client";
 import type { StatoDellAzienda } from "./presentazione";
 import { readInvokeError } from "@/lib/readInvokeError";
@@ -66,7 +67,7 @@ export interface SaldoAI {
 }
 
 export interface ServiziSilvioCommessa {
-  elencaPreventivi(companyId: string): Promise<PreventivoDaScegliere[]>;
+  elencaPreventivi(companyId: string, orderId?: string | null): Promise<PreventivoDaScegliere[]>;
   frammentiPreventivo(quoteId: string, inizio?: string | null): Promise<Frammento[]>;
   frammentoComputo(companyId: string, draftId: string, inizio?: string | null): Promise<Frammento | null>;
   leggiFile(file: File, opz: OpzioniLettura): Promise<EsitoLettura>;
@@ -112,15 +113,8 @@ async function invoca<T>(funzione: string, body: Record<string, unknown> | FormD
 }
 
 export const serviziVeri: ServiziSilvioCommessa = {
-  // Come ImportFromQuotePicker: solo i preventivi di questa azienda, i più recenti.
-  elencaPreventivi: async (companyId) => {
-    const { data, error } = await supabase.from("quotes")
-      .select("id, quote_number, title, client_name, status, total")
-      .eq("company_id", companyId).is("deleted_at", null)
-      .order("created_at", { ascending: false }).limit(100);
-    if (error) throw new Error(`Non riesco a leggere i preventivi: ${error.message}`);
-    return (data ?? []) as PreventivoDaScegliere[];
-  },
+  // Come ImportFromQuotePicker: solo i vinti mai usati (e, a commessa aperta, il suo preventivo di origine).
+  elencaPreventivi: (companyId, orderId) => leggiPreventiviImportabili(companyId, { orderId, massimo: 100 }),
   frammentiPreventivo: leggiFrammentiPreventivo,
   frammentoComputo: leggiFrammentoComputo,
   leggiFile: (file, opz) => leggiDocumento(file, opz),

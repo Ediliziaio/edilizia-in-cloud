@@ -210,7 +210,7 @@ describe("ogni elenco filtra l'azienda", () => {
 
   it("i casi del 23/09 filtrano davvero l'azienda", () => {
     const leggi = (f: string) => readFileSync(join(ROOT, f), "utf8");
-    expect(leggi("src/components/orders/ImportFromQuotePicker.tsx")).toContain('.eq("company_id", companyId!)');
+    expect(leggi("src/lib/preventivi/leggiPreventiviImportabili.ts")).toContain('.eq("company_id", companyId)');
     expect(leggi("src/hooks/controlloGestione/useBudget.ts")).toContain('.eq("company_id", companyId)');
     expect(leggi("src/modules/ai-agents/hooks/useAgentCredits.ts")).toMatch(/from\("ai_credits" as never\)\s*\.select\("\*"\)\s*\.eq\("company_id"/);
   });

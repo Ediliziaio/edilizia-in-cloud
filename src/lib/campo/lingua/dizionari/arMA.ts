@@ -11420,6 +11420,7 @@ const dizionario: Dizionario = {
   "Cerca per numero, cliente, titolo…": "قلّب بالرقم، الكليان، العنوان…",
   "Carico i preventivi…": "كنشارجي الدوفيات…",
   "Nessun preventivo accettato e non ancora usato per questo committente.": "حتى دوفي مقبول وباقي ما تستعملش لهاد مول المشروع.",
+  "Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.": "ما كاين حتى دوفي مربوح باش تستوردو. هنا غير اللي مقبولين وباقي ما تستعملوش فشي شونطي.",
   "Nessun preventivo trovato.": "حتى دوفي ما تلقى.",
   "Inviata": "مصيفطة",
   "Convertita": "محوّلة",

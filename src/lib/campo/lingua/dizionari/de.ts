@@ -11420,6 +11420,7 @@ const dizionario: Dizionario = {
   "Cerca per numero, cliente, titolo…": "Nach Nummer, Kunde, Titel suchen…",
   "Carico i preventivi…": "Lade Angebote…",
   "Nessun preventivo accettato e non ancora usato per questo committente.": "Kein angenommenes und noch nicht verwendetes Angebot für diesen Auftraggeber.",
+  "Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.": "Kein gewonnenes Angebot zum Importieren. Hier stehen nur angenommene und noch nicht für einen Auftrag verwendete Angebote.",
   "Nessun preventivo trovato.": "Kein Angebot gefunden.",
   "Inviata": "Gesendet",
   "Convertita": "Umgewandelt",

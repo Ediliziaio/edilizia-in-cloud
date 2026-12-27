@@ -170,16 +170,16 @@ function SchedaFonte({ f, onRiprova, onTogli, collega, onComeDocumento }: {
 
 type Elenco = "preventivo" | "computo" | null;
 
-function ElencoDaScegliere({ tipo, companyId, servizi, onScegli, onChiudi }: {
-  tipo: "preventivo" | "computo"; companyId: string; servizi: ServiziSilvioCommessa;
+function ElencoDaScegliere({ tipo, companyId, orderId, servizi, onScegli, onChiudi }: {
+  tipo: "preventivo" | "computo"; companyId: string; orderId?: string | null; servizi: ServiziSilvioCommessa;
   onScegli: (f: FonteDaAggiungere) => void; onChiudi: () => void;
 }) {
   const t = useT();
   const [cerca, setCerca] = useState("");
   const idRicerca = useId();
   const preventivi = useQuery({
-    queryKey: ["silvio-commessa", "preventivi", companyId], enabled: tipo === "preventivo", staleTime: 60_000,
-    queryFn: () => servizi.elencaPreventivi(companyId),
+    queryKey: ["silvio-commessa", "preventivi", companyId, orderId ?? null], enabled: tipo === "preventivo", staleTime: 0,
+    queryFn: () => servizi.elencaPreventivi(companyId, orderId),
   });
   const computi = useQuery({
     queryKey: ["silvio-commessa", "computi", companyId], enabled: tipo === "computo", staleTime: 60_000,
@@ -219,7 +219,7 @@ function ElencoDaScegliere({ tipo, companyId, servizi, onScegli, onChiudi }: {
       <ul className="mt-2 max-h-56 overflow-y-auto" aria-label={tipo === "preventivo" ? t("Preventivi") : t("Computi")}>
         {caricamento && <li className="flex items-center gap-2 p-2 text-sm lg:text-[13px] text-slate-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t("Carico…")}</li>}
         {errore && <li className="p-2 text-sm lg:text-[13px] text-red-700">{erroreLeggibile(errore, t("Elenco non disponibile: riprova tra poco."))}</li>}
-        {!caricamento && !errore && !righe.length && <li className="p-2 text-sm lg:text-[13px] text-slate-500">{t("Niente da mostrare.")}</li>}
+        {!caricamento && !errore && !righe.length && <li className="p-2 text-sm lg:text-[13px] text-slate-500">{tipo === "preventivo" && !q ? t("Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.") : t("Niente da mostrare.")}</li>}
         {righe.map((r) => (
           <li key={r.id}>
             <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-white focus-visible:bg-white lg:min-h-0"
@@ -343,7 +343,7 @@ export function ColonnaFonti({
         </Button>
       </div>
       {elenco && (
-        <ElencoDaScegliere tipo={elenco} companyId={companyId} servizi={servizi} onChiudi={() => setElenco(null)}
+        <ElencoDaScegliere tipo={elenco} companyId={companyId} orderId={orderId} servizi={servizi} onChiudi={() => setElenco(null)}
           onScegli={(f) => { onAggiungi([f]); setElenco(null); }} />
       )}
 

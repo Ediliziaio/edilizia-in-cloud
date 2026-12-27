@@ -12375,6 +12375,7 @@ const dizionario: Dizionario = {
   "Cerca per numero, cliente, titolo…": "Kërko sipas numrit, klientit, titullit…",
   "Carico i preventivi…": "Po ngarkoj preventivat…",
   "Nessun preventivo accettato e non ancora usato per questo committente.": "Asnjë preventiv i pranuar dhe ende i papërdorur për këtë porositës.",
+  "Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.": "Asnjë preventiv i fituar për të importuar. Këtu gjen vetëm ata të pranuar dhe ende të papërdorur për një punë.",
   "Nessun preventivo trovato.": "Asnjë preventiv i gjetur.",
   "Inviata": "E dërguar",
   "Convertita": "E konvertuar",

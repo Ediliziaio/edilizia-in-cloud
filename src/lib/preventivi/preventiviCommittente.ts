@@ -11,6 +11,7 @@
  */
 import type { QuoteItemPro } from "@/types/quoteItem";
 import type { VariationDraft } from "@/lib/orders/variationDraft";
+import { normalizzaStatoPreventivo } from "../../../supabase/functions/_shared/statoPreventivo";
 
 /* ─── Dati del committente nel preventivo ─────────────────────────── */
 
@@ -354,5 +355,5 @@ export function preventiviImportabili<T extends Pick<PreventivoCommittente, "id"
 ): T[] {
   const usati = new Set<string>();
   for (const id of usatiDaCommesse) if (id) usati.add(id);
-  return lista.filter((q) => (q.status ?? "") === "accettata" && !q.variante_id && !usati.has(q.id));
+  return lista.filter((q) => normalizzaStatoPreventivo(q.status) === "accettata" && !q.variante_id && !usati.has(q.id));
 }

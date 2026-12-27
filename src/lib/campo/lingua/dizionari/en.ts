@@ -11420,6 +11420,7 @@ const dizionario: Dizionario = {
   "Cerca per numero, cliente, titolo…": "Search by number, client, title…",
   "Carico i preventivi…": "Loading quotes…",
   "Nessun preventivo accettato e non ancora usato per questo committente.": "No accepted and not yet used quotes for this client.",
+  "Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.": "No won quotes to import. Only accepted quotes not yet used for a job are listed here.",
   "Nessun preventivo trovato.": "No quotes found.",
   "Inviata": "Sent",
   "Convertita": "Converted",

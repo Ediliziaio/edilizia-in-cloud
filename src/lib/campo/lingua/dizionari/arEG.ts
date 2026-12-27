@@ -11420,6 +11420,7 @@ const dizionario: Dizionario = {
   "Cerca per numero, cliente, titolo…": "دوّر بالرقم، العميل، العنوان…",
   "Carico i preventivi…": "بحمّل عروض الأسعار…",
   "Nessun preventivo accettato e non ancora usato per questo committente.": "مفيش عرض سعر مقبول ولسه متستخدمش لصاحب الشغل ده.",
+  "Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.": "مفيش عرض سعر كسبان تستورده. هنا بس العروض المقبولة اللي لسه متستخدمتش في شغلانة.",
   "Nessun preventivo trovato.": "ملقيناش عروض أسعار.",
   "Inviata": "متبعتة",
   "Convertita": "متحوّلة",
