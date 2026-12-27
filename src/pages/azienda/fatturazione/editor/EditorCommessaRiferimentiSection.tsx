@@ -85,7 +85,7 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
   const riferimenti = useMemo(() => normalizzaRiferimenti(state.riferimenti_pa), [state.riferimenti_pa]);
 
   // Commesse collegate: la principale (ordine_id) e le altre (fattura_ordine).
-  const { data: altreLegate = [] } = useQuery({
+  const collegamenti = useQuery({
     queryKey: ["fattura-ordini-pa", fatturaId, companyId],
     enabled: !!fatturaId && !!companyId,
     queryFn: async () => {
@@ -94,6 +94,7 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
       return (data ?? []).map((l) => l.ordine_id);
     },
   });
+  const { data: altreLegate = [] } = collegamenti;
   const idsCommesse = useMemo(() => [...new Set([state.ordine_id, ...altreLegate].filter((x): x is string => !!x))], [state.ordine_id, altreLegate]);
   const { data: commesse = [] } = useQuery({
     queryKey: ["fattura-commesse-pa", idsCommesse.join(","), companyId],
@@ -109,7 +110,7 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
   // Ricerca commesse
   const [cerca, setCerca] = useState("");
   const [popover, setPopover] = useState<null | "cambia" | "aggiungi">(null);
-  const { data: risultati = [] } = useSearchOrders(companyId, cerca);
+  const ordini = useSearchOrders(companyId, cerca);
 
   // Dialoghi
   const [conflitti, setConflitti] = useState<null | { commessa: CommessaBreve; proposti: RiferimentoPaFattura[]; lista: ConflittoRiferimento[]; base: RiferimentoPaFattura[]; principale: boolean; avvisoCliente: string | null }>(null);
@@ -253,6 +254,42 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
   }
 
   const righe = (state.righe ?? []).map((r) => ({ id: r.id, descrizione: r.descrizione }));
+  const esitoRicerca = (modo: "cambia" | "aggiungi") => {
+    const stile = "py-3 text-center text-xs text-muted-foreground";
+    if (!companyId) return <p role="alert" className={stile}>{tr("Azienda non disponibile")}</p>;
+    if (ordini.isPaused || collegamenti.isPaused) {
+      return <p role="status" className={stile}>{tr("Ricerca sospesa. Controlla la connessione.")}</p>;
+    }
+    // Durante un nuovo tentativo non proporre righe della lettura precedente.
+    if (ordini.isPending || ordini.isFetching || ordini.isPlaceholderData ||
+        collegamenti.isPending || collegamenti.isFetching || collegamenti.isPlaceholderData) {
+      return <p role="status" className={stile}>{tr("Ricerca in corso…")}</p>;
+    }
+    if (ordini.isError || collegamenti.isError) {
+      return <div role="alert" className={stile}>
+        <p>{collegamenti.isError ? tr("Non riesco a verificare i collegamenti della fattura.") : tr("Ricerca delle commesse non disponibile.")}</p>
+        <Button type="button" variant="outline" size="sm" onClick={() => {
+          if (collegamenti.isError) void collegamenti.refetch();
+          if (ordini.isError) void ordini.refetch();
+        }}>{tr("Riprova")}</Button>
+      </div>;
+    }
+    const disponibili = ordini.data.filter((o) => !idsCommesse.includes(o.id));
+    if (!disponibili.length) {
+      return <p role="status" className={stile}>
+        {ordini.data.length ? tr("I risultati della ricerca sono già collegati. Cerca per codice.") :
+          cerca ? tr("Nessuna commessa trovata") : tr("Scrivi per cercare")}
+      </p>;
+    }
+    return disponibili.map((o) => (
+      <button key={o.id} type="button" className="w-full space-y-0.5 rounded-md p-2 text-left text-xs hover:bg-accent"
+        onClick={() => void scegli({ id: o.id, order_code: o.order_code, description: o.description, customer_id: o.customer?.id ?? null }, modo === "cambia")}>
+        <span className="font-medium">{o.order_code ?? tr("Senza codice")}</span>
+        <p className="truncate text-muted-foreground">{o.description?.slice(0, 60)}</p>
+        {o.customer && <p className="text-muted-foreground">{o.customer.first_name} {o.customer.last_name}</p>}
+      </button>
+    ));
+  };
   const ricerca = (modo: "cambia" | "aggiungi", etichetta: string) => (
     <Popover open={popover === modo} onOpenChange={(o) => setPopover(o ? modo : null)}>
       <PopoverTrigger asChild>
@@ -264,15 +301,7 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
       <PopoverContent className="w-80 p-2" align="start">
         <Input placeholder={tr("Cerca per codice o descrizione…")} value={cerca} onChange={(e) => setCerca(e.target.value)} className="mb-2 h-8 text-xs" autoFocus />
         <div className="max-h-56 space-y-1 overflow-y-auto">
-          {risultati.filter((o) => !idsCommesse.includes(o.id)).map((o) => (
-            <button key={o.id} type="button" className="w-full space-y-0.5 rounded-md p-2 text-left text-xs hover:bg-accent"
-              onClick={() => void scegli({ id: o.id, order_code: o.order_code, description: o.description, customer_id: o.customer?.id ?? null }, modo === "cambia")}>
-              <span className="font-medium">{o.order_code ?? tr("Senza codice")}</span>
-              <p className="truncate text-muted-foreground">{o.description?.slice(0, 60)}</p>
-              {o.customer && <p className="text-muted-foreground">{o.customer.first_name} {o.customer.last_name}</p>}
-            </button>
-          ))}
-          {risultati.length === 0 && <p className="py-3 text-center text-xs text-muted-foreground">{cerca ? tr("Nessuna commessa trovata") : tr("Scrivi per cercare")}</p>}
+          {esitoRicerca(modo)}
         </div>
       </PopoverContent>
     </Popover>
