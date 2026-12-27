@@ -1,4 +1,5 @@
 import { GuideAzienda, PulsanteGuide } from "@/components/guide/Guide";
+import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useVociPerGuide } from "@/components/guide/vociMenu";
 import { IndietroApp } from "@/components/shared/TestataTelefono";
 import { AssistenzaApp } from "@/lib/navigazione/assistenzaApp";
@@ -1297,6 +1298,8 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
   const isMobile = useIsMobile();
   const showSupport = permissions.canViewTickets && isModuleEnabled("tickets");
+  // I corsi seguono la stessa funzione della loro pagina (FeatureRoute «hr_personale»), non un modulo del piano.
+  const { isEnabled: corsiAttivi } = useFeatureAccess("hr_personale");
   useCustomCSS();
   const navigate = useNavigate();
   // null indica che l'utente non ha ancora aperto il pannello. Dopo il primo
@@ -1431,7 +1434,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
       accesso={{
         impostazioni: !isCommercialistaMode,
         formazione: permissions.canViewFormazione && !isCommercialistaMode && isCompanyPathAvailable(effectiveCompany?.management_mode, "/azienda/formazione"),
-        corsi: !isMobile && permissions.canCreateCourses && isModuleEnabled("hr_personale") && !isCommercialistaMode && isCompanyPathAvailable(effectiveCompany?.management_mode, "/azienda/corsi"),
+        corsi: !isMobile && permissions.canCreateCourses && corsiAttivi && !isCommercialistaMode && isCompanyPathAvailable(effectiveCompany?.management_mode, "/azienda/corsi"),
         assistenza: showSupport,
       }}
       assistenzaAperta={!!(channelDialogOpen || supportOpen)}
