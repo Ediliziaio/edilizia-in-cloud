@@ -1,6 +1,7 @@
 import { PREFISSO_LEAD_DI_PROVA } from "../_shared/leadDiProva.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decrypt, getEncryptionKey } from "../_shared/encryption.ts";
+import { verificaScollegamento } from "../_shared/verificaScollegamento.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { inviaMessaggioSocial, iscriviPaginaMeta, messaggiSocialAttivi } from "../_shared/socialMessaggiMeta.ts";
 import { sincronizzaStatisticheSocial } from "../_shared/statisticheSocialMeta.ts";
@@ -697,36 +698,48 @@ Deno.serve(async (req) => {
         // Si scollega solo questa azienda: niente DELETE /me/permissions. Quella
         // chiamata toglie l'app all'intero profilo Facebook e invalida i token di
         // tutte le aziende collegate con lo stesso profilo (successo il 09/11/2026).
-        await adminClient
-          .from("integrations")
-          .update({
-            status: "disconnected",
-            health: "ok",
-            last_error_code: null,
-            last_error_message: null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", integration_id);
-
-        await adminClient
-          .from("integration_credentials")
-          .delete()
-          .eq("integration_id", integration_id);
-
-        await adminClient
-          .from("meta_lead_forms")
-          .update({ status: "inactive" })
-          .eq("integration_id", integration_id)
-          .eq("company_id", company_id);
-
-        await adminClient.from("integration_audit_log").insert({
-          company_id,
-          actor_user_id: authUser.id,
-          action: "integration_disconnected",
-          entity_type: "integration",
-          entity_id: integration_id,
-          metadata: { provider: "meta" },
-        });
+        const errore = await verificaScollegamento(req, [
+          [
+            "Scollegamento non confermato. Aggiorna la pagina e verifica la connessione.",
+            () => adminClient
+              .from("integrations")
+              .update({
+                status: "disconnected",
+                health: "ok",
+                last_error_code: null,
+                last_error_message: null,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", integration_id),
+          ],
+          [
+            "Scollegamento parziale. Rimozione delle credenziali non confermata.",
+            () => adminClient
+              .from("integration_credentials")
+              .delete()
+              .eq("integration_id", integration_id),
+          ],
+          [
+            "Scollegamento parziale. Disattivazione dei moduli Meta non confermata.",
+            () => adminClient
+              .from("meta_lead_forms")
+              .update({ status: "inactive" })
+              .eq("integration_id", integration_id)
+              .eq("company_id", company_id),
+          ],
+          [
+            "Esito parziale. Registrazione dello scollegamento nel log delle attività non confermata.",
+            () => adminClient.from("integration_audit_log").insert({
+              company_id,
+              actor_user_id: authUser.id,
+              action: "integration_disconnected",
+              entity_type: "integration",
+              entity_id: integration_id,
+              metadata: { provider: "meta" },
+            }),
+          ],
+        ]);
+        if (errore) return errore;
 
         result = { success: true };
         break;

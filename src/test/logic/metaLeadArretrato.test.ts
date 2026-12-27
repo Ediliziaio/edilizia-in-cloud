@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { giorniDiRitardo, isLeadArretrato, notaArretrato } from "../../../supabase/functions/_shared/metaLeadArretrato";
+import testo from "../../components/integrations/MetaTroubleshootDialog.tsx?raw";
+import { ORE_LEAD_FRESCO, giorniDiRitardo, isLeadArretrato, notaArretrato } from "../../../supabase/functions/_shared/metaLeadArretrato";
 
 const ADESSO = new Date("2026-09-12T09:00:00Z");
 
 describe("isLeadArretrato", () => {
+  it("mostra nel recupero manuale la soglia effettiva di attivazione delle automazioni", () => {
+    expect(testo).toContain(`ultime ${ORE_LEAD_FRESCO} ore`);
+    expect(testo).toContain("senza data valida");
+    const limite = ADESSO.getTime() - ORE_LEAD_FRESCO * 3_600_000;
+    expect(isLeadArretrato(new Date(limite).toISOString(), ADESSO)).toBe(false);
+    expect(isLeadArretrato(new Date(limite - 1).toISOString(), ADESSO)).toBe(true);
+    expect(isLeadArretrato("data non valida", ADESSO)).toBe(false);
+  });
+
   it("un lead di oggi è fresco", () => {
     expect(isLeadArretrato("2026-09-12T07:30:00Z", ADESSO)).toBe(false);
   });

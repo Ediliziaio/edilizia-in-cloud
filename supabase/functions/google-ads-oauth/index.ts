@@ -18,6 +18,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { getEncryptionKey, encrypt } from "../_shared/encryption.ts";
+import { verificaScollegamento } from "../_shared/verificaScollegamento.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 
 // 2026-05-27: aggiunto "openid email profile" — senza questi scope il chiamata
@@ -397,9 +398,19 @@ async function handleSelectCustomer(req: Request, _userId: string, companyId: st
 
 async function handleDisconnect(req: Request, _userId: string, companyId: string): Promise<Response> {
   const db = admin();
-  await db.from("google_ads_connections").delete().eq("company_id", companyId);
-  await db.from("integrations").update({ status: "disconnected" })
-    .eq("company_id", companyId).eq("provider", "google_ads");
+  const errore = await verificaScollegamento(req, [
+    [
+      "Scollegamento non confermato. Aggiorna la pagina e verifica la connessione.",
+      () => db.from("google_ads_connections").delete().eq("company_id", companyId),
+    ],
+    [
+      "Scollegamento parziale. Aggiornamento dello stato dell’integrazione non confermato.",
+      () => db.from("integrations").update({ status: "disconnected" })
+        .eq("company_id", companyId).eq("provider", "google_ads"),
+    ],
+  ]);
+  if (errore) return errore;
+
   return new Response(JSON.stringify({ ok: true }), {
     headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
   });

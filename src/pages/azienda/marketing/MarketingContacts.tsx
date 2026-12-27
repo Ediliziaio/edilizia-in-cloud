@@ -1,5 +1,6 @@
 import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
 import { crmCommand } from "@/lib/authorization/crmAdapter";
+import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
 import { regole } from "@/lib/custom-fields/anagrafica";
 import { COLUMNS, DEFAULT_VISIBLE } from "@/components/marketing/colonneContatti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -912,8 +913,27 @@ export default function MarketingContacts() {
         { key: "created_at", label: "Data Creazione" },
       ];
 
-      // Add custom field columns
-      const esportabili = contactCustomFields.filter(c => regole(c).esporta !== false);
+      // La cache della pagina può contenere colonne appena escluse. Rileggiamo
+      // le regole per questa azienda dopo aver raccolto tutte le righe.
+      const campi = await readDefinitionPages(async (da, a) => {
+        const { data, error } = await supabase.from("marketing_custom_fields")
+          .select("id, name, anagrafica")
+          .eq("company_id", companyId).eq("object_type", "contact").is("deleted_at", null)
+          .order("position").order("id").range(da, a);
+        if (error || !Array.isArray(data)) throw error ?? new Error();
+        return data;
+      }).catch((): null => null);
+      if (!campi || campi.some(c => {
+        const regola = c?.anagrafica;
+        return typeof c?.id !== "string" || typeof c.name !== "string"
+          || !regola || typeof regola !== "object" || Array.isArray(regola)
+          || ("esporta" in regola && typeof regola.esporta !== "boolean");
+      })) {
+        toast.error(t("Impossibile caricare i campi."));
+        return;
+      }
+      const esportabili = campi.filter(c => regole(c).esporta !== false)
+        .map(c => ({ id: String(c.id), name: String(c.name) }));
       const cfColumns = esportabili.map(f => ({ key: `cf_${f.id}`, label: f.name }));
 
       // Fetch custom field values for exported contacts if any
@@ -1002,7 +1022,7 @@ export default function MarketingContacts() {
     } finally {
       setExporting(false);
     }
-  }, [companyId, exporting, canExportClients, selectedIds, contactCustomFields, applicaFiltriCorrenti, sorgenteContatti, activeTab, search, qualityFilter, sourceFilter, meseFilter, presetContatti, filters.groups, permissions.onlyAssigned]);
+  }, [companyId, exporting, canExportClients, selectedIds, t, applicaFiltriCorrenti, sorgenteContatti, activeTab, search, qualityFilter, sourceFilter, meseFilter, presetContatti, filters.groups, permissions.onlyAssigned]);
 
   // Stessa cache delle Opportunità: rinominare una fase deve aggiornare anche
   // i filtri Contatti. Il conteggio liste segue invece le mutation delle liste.
