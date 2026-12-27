@@ -52463,7 +52463,7 @@ const dizionario: Dizionario = {
   "Ultima sincronizzazione:": "Letzte Synchronisierung:",
   "recensioni": "Bewertungen",
   "Scollegare Google Business Profile?": "Google Business Profile trennen?",
-  "Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.": "Die schon importierten Bewertungen bleiben in EiC, aber du bekommst keine neuen Aktualisierungen von Google mehr. Du kannst jederzeit wieder verbinden.",
+  "Se scolleghi il profilo, le copie delle recensioni importate in EiC verranno eliminate e gli aggiornamenti si fermeranno. Le recensioni originali resteranno su Google.": "Wenn du das Profil trennst, werden die in EiC importierten Kopien der Rezensionen gelöscht und die Aktualisierungen gestoppt. Die Originalrezensionen bleiben auf Google.",
   "Google Ads collegato — seleziona l'account": "Google Ads verbunden — wähl das Konto",
   "Errore selezione account": "Fehler bei der Kontoauswahl",
   "Sync completata: {n} campagne": "Synchronisierung abgeschlossen: {n} Kampagnen",

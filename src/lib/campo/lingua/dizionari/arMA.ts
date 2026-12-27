@@ -52463,7 +52463,7 @@ const dizionario: Dizionario = {
   "Ultima sincronizzazione:": "آخر تزامن:",
   "recensioni": "التقييمات",
   "Scollegare Google Business Profile?": "تفصل Google Business Profile؟",
-  "Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.": "التقييمات اللي ديجا دخلو كيبقاو ف EiC، ولكن ماغاديش توصلك تجديدات جديدة من Google. تقدر تعاود تربط فأي وقت.",
+  "Se scolleghi il profilo, le copie delle recensioni importate in EiC verranno eliminate e gli aggiornamenti si fermeranno. Le recensioni originali resteranno su Google.": "إلا فصلتي الملف التجاري، غادي يتمسحو نسخ المراجعات اللي تستوردات لـ EiC وغادي توقف التحديثات. المراجعات الأصلية غادي تبقى على Google.",
   "Google Ads collegato — seleziona l'account": "Google Ads مربوط — ختار الكونط",
   "Errore selezione account": "غلط فاختيار الكونط",
   "Sync completata: {n} campagne": "التزامن كمل: {n} كامپانيات",

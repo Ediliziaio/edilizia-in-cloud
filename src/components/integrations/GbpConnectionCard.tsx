@@ -431,7 +431,7 @@ export default function GbpConnectionCard() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Scollegare Google Business Profile?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.")}
+              {t("Se scolleghi il profilo, le copie delle recensioni importate in EiC verranno eliminate e gli aggiornamenti si fermeranno. Le recensioni originali resteranno su Google.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
