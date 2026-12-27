@@ -42783,6 +42783,7 @@ const dizionario: Dizionario = {
   "Modifica il modulo «{name}»": "Edit the form «{name}»",
   "Guarda il modulo «{name}»": "View the form «{name}»",
   "Elimina il modulo «{name}»": "Delete the form «{name}»",
+  "Eliminare il modulo «{name}»?": "Delete the form “{name}”?",
   "Eliminare il modulo?": "Delete the form?",
   "Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».": "The requests received with this form ({richieste}) will also disappear. Contacts already created will stay. To stop it without deleting it, untick «Published».",
   "Bozza locale scartata": "Local draft discarded",

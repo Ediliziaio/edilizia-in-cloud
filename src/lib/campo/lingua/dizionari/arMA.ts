@@ -42783,6 +42783,7 @@ const dizionario: Dizionario = {
   "Modifica il modulo «{name}»": "بدّل الفورمولير «{name}»",
   "Guarda il modulo «{name}»": "شوف الفورمولير «{name}»",
   "Elimina il modulo «{name}»": "مسح الفورمولير «{name}»",
+  "Eliminare il modulo «{name}»?": "تمسح الفورمولير «{name}»؟",
   "Eliminare il modulo?": "تمسح الفورمولير؟",
   "Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».": "كيتمسحو حتى الطلبات اللي وصلو بهاد الفورمولير ({richieste}). الكونطاكتات اللي تصايبو كيبقاو. باش توقفو بلا ما تمسحو، حيد العلامة من «منشور».",
   "Bozza locale scartata": "المسودة المحلية تلاحت",
