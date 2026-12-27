@@ -115,3 +115,21 @@ it("il verbale di subappalto usa la sessione del codice e offre la copia alla ri
   expect(await screen.findByRole("link",{name:"Scarica copia firmata"})).toHaveAttribute("href","https://example.test/firmato.pdf");
   expect(mock.invoke.mock.calls.filter(([nome])=>nome==="fea-genera-otp")).toHaveLength(1);
 });
+
+it("uscire dalla pagina prima del fuoco sulla prima cifra non lascia timer in attesa", async () => {
+  mock.sessione = { otp_valido_fino: new Date(Date.now() + 300_000).toISOString() };
+  const pagina = disegna();
+  fireEvent.click(await screen.findByLabelText(/Ho letto il documento/));
+  const continua = screen.getByRole("button", { name: "Accetto e ricevo il codice" });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    fireEvent.click(continua);
+    expect(screen.getByLabelText("Cifra 1 di 6")).toBeInTheDocument();
+    vi.advanceTimersByTime(99);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    pagina.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});

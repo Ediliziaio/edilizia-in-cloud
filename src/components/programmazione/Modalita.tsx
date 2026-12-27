@@ -40,7 +40,7 @@ function Scelte({
     <div className="space-y-3">
     {cfg.admin && (
       <BarraImpostazioni>
-        <SalvaImpostazioni modificato={JSON.stringify(cfg) !== JSON.stringify(initial)} inCorso={pending} onSalva={() => submit(cfg)} etichetta="Salva per l’azienda" disabled={pending} />
+        <SalvaImpostazioni modificato={JSON.stringify(cfg) !== JSON.stringify(initial)} inCorso={pending} onSalva={() => submit(cfg)} etichetta="Salva per l’azienda" />
       </BarraImpostazioni>
     )}
     <fieldset

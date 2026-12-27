@@ -28,7 +28,7 @@ vi.mock("@/hooks/useModalitaProgrammazione", () => ({
         versione: 1,
       },
     },
-    save: { mutate: mocks.save },
+    save: { mutate: mocks.save, isPending: false },
   }),
   operativa: mocks.rpc,
 }));
@@ -147,4 +147,17 @@ it("il secondo uso dello stesso estratto non richiede un altro addebito", async 
   fireEvent.click(await screen.findByText(/Riusa istruzioni/));
   await screen.findByDisplayValue("porta teli");
   expect(mocks.invoke).toHaveBeenCalledTimes(1);
+});
+
+it("non salva la programmazione invariata o riportata ai valori iniziali", () => {
+  render(<Modalita />);
+  const salva = screen.getByRole("button", { name: /Salva per l’azienda/ });
+  const personalizza = screen.getByLabelText(/Personalizza per questa azienda/);
+  expect(salva).toBeDisabled();
+  fireEvent.click(personalizza);
+  expect(salva).toBeEnabled();
+  fireEvent.click(personalizza);
+  expect(salva).toBeDisabled();
+  fireEvent.click(salva);
+  expect(mocks.save).not.toHaveBeenCalled();
 });

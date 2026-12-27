@@ -45,11 +45,37 @@ it("pronto: mostra zip, scadenza e file mancanti, e scarica con un collegamento 
   s.ora = base;
   apri();
   expect(await screen.findByText(/347\.008 righe e 9 file/)).toBeTruthy();
-  expect(screen.getByText("File non letti: 1")).toBeTruthy();
+  expect(screen.getByText("Segnalazioni sugli allegati mancanti: 1")).toBeTruthy();
   expect(screen.getByRole("button", { name: /Scarica tutto \(2 zip, 120 MB\)/ })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Scarica File 1.zip" }));
   await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
   expect(s.chiamate.at(-1)).toMatchObject({ azione: "link", id: "e1", parte: 1, azienda: "c1" });
+});
+
+it("una segnalazione cumulativa può riguardare tre file mancanti", async () => {
+  s.ora = { ...base, file_fatti: 7, mancanti: [{ file: "3 file", motivo: "contati all'inizio e non più trovati" }] };
+  apri();
+  const titolo = await screen.findByText("Segnalazioni sugli allegati mancanti: 1");
+  expect(screen.getByText("File inclusi: 7 su 10 attesi.")).toBeTruthy();
+  fireEvent.click(titolo);
+  expect(screen.getByText("Una segnalazione può riguardare più file.")).toBeTruthy();
+  expect(screen.getByText("3 file — contati all'inizio e non più trovati")).toBeTruthy();
+});
+
+it.each([200, 201])("avvisa del limite solo quando mancano dettagli su %i segnalazioni", async (totale) => {
+  const mancanti = Array.from({ length: 200 }, (_, i) => ({ file: `file-${i + 1}.pdf`, motivo: "non letto" }));
+  s.ora = { ...base, file_attesi: base.file_fatti + totale, mancanti_totali: totale, mancanti };
+  apri();
+  fireEvent.click(await screen.findByText(`Segnalazioni sugli allegati mancanti: ${totale}`));
+  expect(screen.getAllByText(/\.pdf — non letto$/)).toHaveLength(200);
+  expect(screen.queryByText("Qui trovi solo i dettagli delle prime 200 segnalazioni.") !== null).toBe(totale > 200);
+});
+
+it("senza il totale atteso lascia visibile il numero di segnalazioni senza inventare un conteggio", async () => {
+  s.ora = { ...base, file_attesi: null };
+  apri();
+  expect(await screen.findByText("Segnalazioni sugli allegati mancanti: 1")).toBeTruthy();
+  expect(screen.queryByText(/File inclusi/)).toBeNull();
 });
 
 it("servizio assente: lo dice in italiano e non offre di preparare", async () => {

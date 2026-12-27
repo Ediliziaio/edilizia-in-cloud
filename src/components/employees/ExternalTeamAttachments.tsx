@@ -110,7 +110,7 @@ export function ExternalTeamAttachments({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   // Fetch attachments
-  const { data: attachments = [], isLoading } = useQuery({
+  const { data: attachments = [], isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ["external-team-attachments", team.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -120,6 +120,7 @@ export function ExternalTeamAttachments({
         .order("created_at", { ascending: false });
 
       if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("Missing attachment list");
       return data as ExternalTeamAttachment[];
     },
     enabled: open,
@@ -382,7 +383,14 @@ export function ExternalTeamAttachments({
 
           {/* Attachments List */}
           <ScrollArea className="h-[400px]">
-            {isLoading ? (
+            {isError ? (
+              <div role="alert" className="space-y-3 py-8 text-center">
+                <p>{t("Impossibile caricare i documenti.")}</p>
+                <Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+                  {isFetching ? t("Caricamento...") : t("Riprova")}
+                </Button>
+              </div>
+            ) : isPending ? (
               <div className="text-center py-8 text-muted-foreground">
                 {t("Caricamento...")}
               </div>

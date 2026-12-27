@@ -34,6 +34,7 @@ import { EmployeeAttachments } from "@/components/employees/EmployeeAttachments"
 import { ExternalTeamAttachments } from "@/components/employees/ExternalTeamAttachments";
 import { WorkLogsAdminTab } from "@/components/employees/WorkLogsAdminTab";
 import { EmployeesTab } from "@/components/employees/EmployeesTab";
+import { invalidaSquadreCollegate } from "@/lib/manodopera/cacheSquadre";
 import { ExternalTeamsTab } from "@/components/employees/ExternalTeamsTab";
 import type { Employee, ExternalTeam } from "@/types/employees";
 
@@ -194,25 +195,22 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
 
   const saveTeamMutation = useMutation({
     mutationFn: async (data: ExternalTeamFormData & { id?: string }) => {
-      if (data.id) {
-        const { error } = await supabase.from("external_teams").update({
-          name: data.name, contact_name: data.contact_name || null,
-          phone: data.phone || null, email: data.email || null,
-          notes: data.notes || null, is_active: data.is_active, vat_rate: data.vat_rate,
-        }).eq("id", data.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("external_teams").insert({
-          company_id: effectiveCompanyId!,
-          name: data.name, contact_name: data.contact_name || null,
-          phone: data.phone || null, email: data.email || null,
-          notes: data.notes || null, is_active: data.is_active, vat_rate: data.vat_rate,
-        });
-        if (error) throw error;
-      }
+      if (!effectiveCompanyId) throw new Error(t("Azienda non disponibile"));
+      // Il dialogo Dipendenti non gestisce i collegamenti a responsabili o subappaltatori.
+      const squadra = {
+        name: data.name, contact_name: data.contact_name || null,
+        phone: data.phone || null, email: data.email || null,
+        notes: data.notes || null, is_active: data.is_active, vat_rate: data.vat_rate,
+        kind: data.kind, color: data.color || null,
+      };
+      const richiesta = data.id
+        ? supabase.from("external_teams").update(squadra).eq("id", data.id).eq("company_id", effectiveCompanyId)
+        : supabase.from("external_teams").insert({ ...squadra, company_id: effectiveCompanyId });
+      const { error } = await richiesta.select("id").single();
+      if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.externalTeams.all });
+      void invalidaSquadreCollegate(queryClient);
       toast.success(editingTeam ? t("Squadra aggiornata") : t("Squadra creata"), { description: t("I dati sono stati salvati.") });
       setTeamDialogOpen(false); setEditingTeam(null);
     },
