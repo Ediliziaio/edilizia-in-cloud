@@ -25111,6 +25111,7 @@ const dizionario: Dizionario = {
   "Andamento sintetico da recensioni pubbliche, feedback privati e campagne.": "ملخص من التقييمات العمومية، الآراء الخاصة والحملات.",
   "{reviews} recensioni": "{reviews} تقييمات",
   "Non collegato": "ماشي مربوط",
+  "Recensioni non disponibili": "التقييمات ما متوفراش",
   "dati non live": "معطيات ماشي مباشرة",
   "Sentiment positivo": "الانطباع الإيجابي",
   "Le recensioni critiche generano alert operativo e bozza risposta AI.": "التقييمات السلبية كيطلعو تنبيه ومسودة جواب AI.",

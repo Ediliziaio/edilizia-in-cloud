@@ -65,7 +65,7 @@ async function leggiFonte(
   companyId: string,
   estremi: { da: string | null; a: string | null },
   limite: number,
-): Promise<any[]> {
+): Promise<any[] | null> {
   let q: any = (supabase as any).from(tabella).select(colonne)
     .eq("company_id", companyId).eq(colonnaUtente, userId)
     .order(colonnaData, { ascending: false }).limit(limite);
@@ -73,11 +73,11 @@ async function leggiFonte(
   if (estremi.a) q = q.lte(colonnaData, estremi.a);
   const { data, error } = await q;
   // Una fonte che non si legge non deve nascondere le altre.
-  if (error) return [];
+  if (error) return null;
   return data ?? [];
 }
 
-async function caricaLog(userId: string, companyId: string, intervallo: Intervallo, limite: number): Promise<{ voci: VoceLog[]; troncato: boolean }> {
+async function caricaLog(userId: string, companyId: string, intervallo: Intervallo, limite: number): Promise<{ voci: VoceLog[]; troncato: boolean; incompleto: boolean }> {
   const estremi = estremiIso(intervallo);
 
   let sicurezzaQ: any = (supabase as any).from("user_audit_log").select("*")
@@ -86,8 +86,8 @@ async function caricaLog(userId: string, companyId: string, intervallo: Interval
   if (estremi.da) sicurezzaQ = sicurezzaQ.gte("created_at", estremi.da);
   if (estremi.a) sicurezzaQ = sicurezzaQ.lte("created_at", estremi.a);
 
-  const [sicurezza, attivita, note, chiamate, chiamateUmane, email, appuntamenti, task, preventivi, logAzienda, azioni, sms] = await Promise.all([
-    sicurezzaQ.then((r: any) => (r.error ? [] : r.data ?? [])),
+  const fonti: (any[] | null)[] = await Promise.all([
+    sicurezzaQ.then((r: any) => (r.error ? null : r.data ?? [])),
     leggiFonte("marketing_contact_activities", "id, activity_type, description, contact_id, created_at", "created_by", "created_at", userId, companyId, estremi, limite),
     leggiFonte("marketing_contact_notes", "id, content, contact_id, automatica, created_at", "created_by", "created_at", userId, companyId, estremi, limite),
     leggiFonte("call_logs", "id, outcome, notes, duration_sec, contact_id, started_at", "user_id", "started_at", userId, companyId, estremi, limite),
@@ -101,6 +101,10 @@ async function caricaLog(userId: string, companyId: string, intervallo: Interval
     leggiFonte("user_action_log", "id, azione, tabella, record_id, etichetta, campi_modificati, volte, created_at", "user_id", "created_at", userId, companyId, estremi, limite),
     leggiFonte("sms_messages", "id, to_number, body, direction, created_at", "created_by", "created_at", userId, companyId, estremi, limite),
   ]);
+
+  // Mostra comunque le fonti leggibili, ma non esportare un risultato parziale.
+  let incompleto = fonti.includes(null);
+  const [sicurezza, attivita, note, chiamate, chiamateUmane, email, appuntamenti, task, preventivi, logAzienda, azioni, sms] = fonti.map((righe) => righe ?? []);
 
   // Creazioni già coperte dal registro generale: le fonti storiche (appuntamenti,
   // attività, preventivi) non le ripetono.
@@ -177,8 +181,9 @@ async function caricaLog(userId: string, companyId: string, intervallo: Interval
     logAzienda.filter((r: any) => r.target_type === "orders" && r.target_id).map((r: any) => r.target_id as string),
   )].slice(0, 200);
   if (idCommesse.length > 0) {
-    const { data: commesse } = await (supabase as any).from("orders")
+    const { data: commesse, error } = await (supabase as any).from("orders")
       .select("id, order_code, client_name").eq("company_id", companyId).in("id", idCommesse);
+    if (error) incompleto = true;
     for (const c of (commesse ?? []) as Array<{ id: string; order_code: string | null; client_name: string | null }>) {
       const nome = [c.order_code, c.client_name].filter(Boolean).join(" · ");
       if (nome) nomiCommesse[c.id] = nome;
@@ -201,7 +206,7 @@ async function caricaLog(userId: string, companyId: string, intervallo: Interval
 
   const pieno = [sicurezza, attivita, note, chiamate, chiamateUmane, email, appuntamenti, task, preventivi, logAzienda, azioni, sms]
     .some((f: any[]) => f.length >= limite);
-  return { voci: voci.filter((v) => v.quando), troncato: pieno };
+  return { voci: voci.filter((v) => v.quando), troncato: pieno, incompleto };
 }
 
 export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
@@ -226,27 +231,28 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
     setIntervallo((i) => ({ ...i, [campo]: valore || null }));
   };
 
-  const { data, isLoading, isFetching } = useQuery({
+  const registro = useQuery({
     queryKey: ["user-activity-log", companyId, userId, intervallo.da, intervallo.a, limite],
     enabled: !!companyId,
     staleTime: 30_000,
     queryFn: () => caricaLog(userId, companyId!, intervallo, limite),
-    placeholderData: (prev) => prev,
   });
-  const voci = data?.voci ?? [];
+  const { data, isLoading, isFetching } = registro;
+  const voci = useMemo(() => data?.voci ?? [], [data]);
 
   // Nomi dei contatti coinvolti, in una lettura sola.
   const idContatti = useMemo(
     () => [...new Set(voci.map((v) => v.contactId).filter((x): x is string => !!x))].sort().slice(0, 300),
     [voci],
   );
-  const { data: nomiContatti } = useQuery({
+  const contatti = useQuery({
     queryKey: ["user-activity-log-contatti", companyId, idContatti.join(",")],
     enabled: !!companyId && idContatti.length > 0,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<Record<string, string>> => {
-      const { data: rows } = await supabase.from("marketing_contacts")
+      const { data: rows, error } = await supabase.from("marketing_contacts")
         .select("id, first_name, last_name").eq("company_id", companyId!).in("id", idContatti);
+      if (error) throw error;
       const out: Record<string, string> = {};
       (rows ?? []).forEach((c) => {
         const n = [c.first_name, c.last_name].map((x) => x?.trim()).filter(Boolean).join(" ");
@@ -255,6 +261,11 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
       return out;
     },
   });
+
+  const nomiContatti = contatti.data;
+  const servonoContatti = idContatti.length > 0;
+  const erroreRegistro = registro.isError || data?.incompleto;
+  const erroreLettura = erroreRegistro || (servonoContatti && contatti.isError);
 
   const conteggi = useMemo(() => contaPerCategoria(voci), [voci]);
   const visibili = useMemo(() => {
@@ -268,8 +279,12 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
   }, [voci, categoria, ricerca, nomiContatti]);
   const gruppi = useMemo(() => raggruppaPerGiorno(visibili), [visibili]);
 
+  const csvPronto = !!companyId && visibili.length > 0 && !erroreLettura
+    && registro.isSuccess && registro.fetchStatus === "idle" && !registro.isPlaceholderData
+    && (!servonoContatti || (contatti.isSuccess && contatti.fetchStatus === "idle" && !contatti.isPlaceholderData));
+
   const exportCsv = () => {
-    if (visibili.length === 0) return;
+    if (!csvPronto) return;
     const headers = ["Data", "Ora", "Categoria", "Azione", "Contatto", "Dettagli"];
     const etichette = Object.fromEntries(CATEGORIE_LOG.map((c) => [c.chiave, c.etichetta]));
     const rows = [...visibili]
@@ -299,11 +314,19 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
           <div>
             <CardTitle className="text-base">{t("Attività")}</CardTitle>
             <CardDescription>
-              {isLoading ? t("Carico…") : `${visibili.length} eventi${categoria !== "all" || ricerca ? ` su ${voci.length}` : ""} nel periodo`}
-              {isFetching && !isLoading && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" />}
+              {erroreLettura ? (
+                <span role="alert" className="inline-flex items-center gap-2">
+                  {t("Dati incompleti")}
+                  <Button size="sm" variant="outline" disabled={isFetching || contatti.isFetching} onClick={() => {
+                    if (erroreRegistro) void registro.refetch();
+                    if (servonoContatti && contatti.isError) void contatti.refetch();
+                  }}>{t("Riprova")}</Button>
+                </span>
+              ) : isLoading ? t("Carico…") : `${visibili.length} eventi${categoria !== "all" || ricerca ? ` su ${voci.length}` : ""} nel periodo`}
+              {((isFetching && !isLoading) || contatti.isFetching) && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" />}
             </CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={visibili.length === 0}>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!csvPronto}>
             <Download className="h-4 w-4 mr-1" /> CSV
           </Button>
         </div>
@@ -365,7 +388,7 @@ export function UserActivityLogTab({ userId }: UserActivityLogTabProps) {
           <div className="flex items-center justify-center h-40">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
-        ) : visibili.length === 0 ? (
+        ) : visibili.length === 0 ? !erroreLettura && (
           <div className="text-center py-8">
             <FileText className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
             <p className="text-sm text-muted-foreground">{t("Nessun evento nel periodo scelto.")}</p>
