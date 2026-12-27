@@ -8,10 +8,10 @@ const db = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: db }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
 vi.mock("@/contexts/BillingModeContext", () => ({ useBillingMode: () => ({ isNative: false }) }));
-vi.mock("@/components/impostazioni/BarraImpostazioni", () => ({ BarraImpostazioni: () => null }));
-vi.mock("@/components/billing/ItalaPlatformConnection", () => ({ ItalaPlatformConnection: () => null }));
-vi.mock("@/components/billing/MassiveImportPanel", () => ({ MassiveImportPanel: () => null }));
-vi.mock("@/components/billing/StoricoGiaRegistrato", () => ({ StoricoGiaRegistrato: () => null }));
+vi.mock("@/components/impostazioni/BarraImpostazioni", () => ({ BarraImpostazioni: (): null => null }));
+vi.mock("@/components/billing/ItalaPlatformConnection", () => ({ ItalaPlatformConnection: (): null => null }));
+vi.mock("@/components/billing/MassiveImportPanel", () => ({ MassiveImportPanel: (): null => null }));
+vi.mock("@/components/billing/StoricoGiaRegistrato", () => ({ StoricoGiaRegistrato: (): null => null }));
 
 afterEach(cleanup);
 
@@ -30,7 +30,7 @@ it.each([
       const selected = Object.fromEntries(Object.entries(row).filter(([key]) => fields.includes(key)));
       return {
         eq() { return this; },
-        order() { return table === "billing_integrations" ? { data: [selected] } : { limit: () => ({ data: [] }) }; },
+        order() { return table === "billing_integrations" ? { data: [selected] } : { limit: (): { data: never[] } => ({ data: [] }) }; },
       };
     },
   }));
