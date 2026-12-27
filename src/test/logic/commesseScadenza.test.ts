@@ -51,7 +51,7 @@ it("rende riconoscibile il cantiere con codice zero nella tabella senza richiest
 });
 
 describe("Cliente di una scadenza nata da una fattura emessa qui", () => {
-  const nuda = { invoices: null, suppliers: null, orders: null, marketing_contacts: null };
+  const nuda: Pick<Scadenza, "invoices" | "suppliers" | "orders" | "marketing_contacts"> = { invoices: null, suppliers: null, orders: null, marketing_contacts: null };
   it("lo prende dal titolo, con o senza rata", () => {
     expect(controparteScadenza({ ...nuda, auto_source: "documento_fiscale", description: "FT-2026-12 — Rossi Srl (rata 1/2)" })).toBe("Rossi Srl");
     expect(controparteScadenza({ ...nuda, auto_source: "documento_fiscale", description: "FT-2026-12 — Bianchi — Figli" })).toBe("Bianchi — Figli");

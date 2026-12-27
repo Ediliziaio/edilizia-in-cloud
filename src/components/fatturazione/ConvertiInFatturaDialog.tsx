@@ -9,7 +9,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * quindi si chiede da ogni punto da cui si converte: dal menu dell'elenco partiva al primo clic.
  */
 export function ConvertiInFatturaDialog({ documento, onChiudi, onConverti }: {
-  documento: { tipo: string; numero?: string | null } | null;
+  documento: { tipo?: string; numero?: string | null } | null;
   onChiudi: () => void;
   onConverti: () => void;
 }) {

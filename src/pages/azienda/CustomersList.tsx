@@ -743,7 +743,7 @@ function CustomersListInner() {
           .eq("company_id", effectiveCompany.id)
           .not("email", "is", null)
           .order("id")
-          .range(da, a)).catch(() => null);
+          .range(da, a)).catch((): null => null);
         if (!presenti) return { success: 0, errors: ["Clienti già in elenco non letti: riprova tra poco."] };
         existingEmails = new Set(presenti.map((r) => String(r.email ?? "").toLowerCase()).filter(Boolean));
       }
