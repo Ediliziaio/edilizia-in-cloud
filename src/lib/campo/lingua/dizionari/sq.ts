@@ -70775,6 +70775,7 @@ const dizionario: Dizionario = {
   "Silvio può sbagliare. Verifica le informazioni importanti.": "Silvio mund të gabojë. Kontrollo informacionet e rëndësishme.",
   "⌘K per nuova conversazione.": "⌘K për një bisedë të re.",
   "Fatti che Silvio ha imparato sulla tua azienda e usa nelle risposte.": "Faktet që Silvio ka mësuar për firmën tënde dhe i përdor në përgjigje.",
+  "Impossibile leggere la memoria di Silvio.": "Nuk u lexua dot kujtesa e Silvios.",
   "Carico la memoria…": "Po ngarkoj memorien…",
   "Silvio non ha ancora memorizzato fatti specifici. Più lo usi, più impara.": "Silvio nuk ka memorizuar ende fakte specifike. Sa më shumë e përdor, aq më shumë mëson.",
   "Modifica e reinvia": "Ndrysho dhe ridërgo",

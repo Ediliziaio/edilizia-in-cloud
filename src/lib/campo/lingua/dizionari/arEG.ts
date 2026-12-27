@@ -70685,6 +70685,7 @@ const dizionario: Dizionario = {
   "Silvio può sbagliare. Verifica le informazioni importanti.": "Silvio ممكن يغلط. راجع المعلومات المهمة.",
   "⌘K per nuova conversazione.": "⌘K لمحادثة جديدة.",
   "Fatti che Silvio ha imparato sulla tua azienda e usa nelle risposte.": "حقايق Silvio اتعلمها عن الشركة بتاعتك وبيستخدمها في الردود.",
+  "Impossibile leggere la memoria di Silvio.": "مش قادر أقرا ذاكرة سيلفيو.",
   "Carico la memoria…": "بحمّل الذاكرة…",
   "Silvio non ha ancora memorizzato fatti specifici. Più lo usi, più impara.": "Silvio لسه مسجلش حقايق معينة. كل ما تستخدمه أكتر يتعلم أكتر.",
   "Modifica e reinvia": "عدّل وابعت تاني",
