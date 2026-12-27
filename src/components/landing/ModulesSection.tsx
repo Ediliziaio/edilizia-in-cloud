@@ -30,7 +30,7 @@ const ALL_MODULES: Module[] = [
   { icon: HardHat, name: "Marginalità Cantieri", desc: "Confronta la profittabilità di tutti i cantieri attivi in un colpo d'occhio. Identifica subito quelli a rischio.", saving: "Risparmio da misurare sui tuoi dati", category: "Cantieri" },
   { icon: ClipboardList, name: "Giornale dei Lavori", desc: "Registro giornaliero attività compilabile da mobile direttamente in cantiere. SAL automatico, zero carta.", saving: "Zero verbali cartacei", category: "Cantieri" },
   { icon: ShieldCheck, name: "Sicurezza Cantiere", desc: "DPI, formazione, scadenze normative e documenti obbligatori centralizzati. Sempre in regola, senza sforzo.", saving: "100% compliance D.Lgs. 81/08", category: "Cantieri" },
-  { icon: FileText, name: "Documenti Cantiere", desc: "SAL, ordini di variante, verbali e documenti tecnici — tutti aggiornati, sempre reperibili, mai persi.", saving: "Zero documenti smarriti", category: "Cantieri" },
+  { icon: FileText, name: "Documenti Cantiere", desc: "SAL, lavori extra, verbali e documenti tecnici — tutti aggiornati, sempre reperibili, mai persi.", saving: "Zero documenti smarriti", category: "Cantieri" },
   { icon: ShoppingCart, name: "Ordini di Acquisto", desc: "Gestione acquisti materiali direttamente collegata alla commessa. Confronto fornitori e controllo spese in un click.", saving: "Risparmio da misurare sui tuoi dati", category: "Cantieri" },
 
   // Finanziario

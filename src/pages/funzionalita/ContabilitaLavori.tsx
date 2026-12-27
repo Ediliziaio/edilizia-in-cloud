@@ -151,7 +151,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: AlertTriangle,
       title: "Prodotto e fatturato che nessuno riconcilia",
-      text: "Quanto abbiamo prodotto su quel cantiere? Quanto abbiamo fatturato? Quanto manca? Tre domande semplici che richiedono ore di ricostruzione. Intanto le varianti eseguite e mai portate in contabilità lavori si perdono per strada.",
+      text: "Quanto abbiamo prodotto su quel cantiere? Quanto abbiamo fatturato? Quanto manca? Tre domande semplici che richiedono ore di ricostruzione. Intanto i lavori extra eseguiti e mai portati in contabilità lavori si perdono per strada.",
     },
   ],
 
@@ -184,9 +184,9 @@ const config: FunzionalitaPageConfig = {
     {
       title: "Controllo prodotto vs fatturato",
       before:
-        "Per sapere quanto manca da fatturare su un appalto servono ore di riconciliazione tra preventivo, SAL emessi e fatture. Le varianti eseguite spesso restano fuori.",
+        "Per sapere quanto manca da fatturare su un appalto servono ore di riconciliazione tra preventivo, SAL emessi e fatture. I lavori extra eseguiti spesso restano fuori.",
       after:
-        "Su ogni commessa leggi in tempo reale: prodotto, fatturato, residuo da fatturare, varianti incluse. Un colpo d'occhio e sai esattamente dove sei con i soldi.",
+        "Su ogni commessa leggi in tempo reale: prodotto, fatturato, residuo da fatturare, lavori extra inclusi. Un colpo d'occhio e sai esattamente dove sei con i soldi.",
     },
   ],
 
@@ -236,8 +236,8 @@ const config: FunzionalitaPageConfig = {
     },
     {
       icon: LineChart,
-      title: "Varianti ed extra dentro la contabilità lavori",
-      text: "Le varianti registrate sulla commessa entrano nei SAL successivi con il loro prezzo. Niente più lavori eseguiti che restano fuori dalla contabilità e si 'dimenticano' fino alla chiusura, quando è troppo tardi per discuterli.",
+      title: "Lavori extra dentro la contabilità lavori",
+      text: "I lavori extra registrati sulla commessa entrano nei SAL successivi con il loro prezzo. Niente più lavori eseguiti che restano fuori dalla contabilità e si 'dimenticano' fino alla chiusura, quando è troppo tardi per discuterli.",
     },
   ],
 
@@ -264,7 +264,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: BarChart3,
       title: "Prodotto vs fatturato per commessa",
-      text: "Su ogni appalto leggi prodotto, fatturato, residuo e varianti in tempo reale. Il quadro incassi dell'impresa è la somma delle commesse, non una stima di fine mese.",
+      text: "Su ogni appalto leggi prodotto, fatturato, residuo e lavori extra in tempo reale. Il quadro incassi dell'impresa è la somma delle commesse, non una stima di fine mese.",
     },
   ],
   resultStats: [
@@ -353,9 +353,9 @@ const config: FunzionalitaPageConfig = {
         "Ritenute calcolate su ogni SAL e tracciate fino allo svincolo. Sai sempre quanto hai maturato in ritenute e quando chiederle indietro.",
     },
     {
-      label: "Varianti dentro la contabilità",
+      label: "Lavori extra dentro la contabilità",
       value:
-        "Extra e varianti registrati sulla commessa entrano nei SAL successivi con il loro prezzo. Niente lavori eseguiti che restano fuori dalla contabilità lavori.",
+        "Lavori extra registrati sulla commessa entrano nei SAL successivi con il loro prezzo. Niente lavori eseguiti che restano fuori dalla contabilità lavori.",
     },
     {
       label: "Quadro prodotto vs fatturato",
@@ -376,8 +376,8 @@ const config: FunzionalitaPageConfig = {
       text: "La DL sostiene che gli intonaci sono al 60%, non all'80% dichiarato. Il geometra apre la voce: 1.240 m² registrati su 1.550 totali, con date, rapportini e foto collegate. La DL verifica, concorda l'80%, firma il SAL. Discussione chiusa in 10 minuti invece che a suon di PEC per due settimane.",
     },
     {
-      title: "La variante che sarebbe sparita",
-      text: "A metà appalto il committente chiede un vespaio aggiuntivo, eseguito in una settimana. La variante viene registrata sulla commessa con quantità e prezzo. Al SAL successivo entra in automatico: 6.800 € fatturati puntuali. Con Excel sarebbe rimasta su un foglio volante fino alla chiusura, buona fortuna a farsela pagare.",
+      title: "Il lavoro extra che sarebbe sparito",
+      text: "A metà appalto il committente chiede un vespaio aggiuntivo, eseguito in una settimana. Il lavoro extra viene registrato sulla commessa con quantità e prezzo. Al SAL successivo entra in automatico: 6.800 € fatturati puntuali. Con Excel sarebbe rimasto su un foglio volante fino alla chiusura, buona fortuna a farsela pagare.",
     },
   ],
 

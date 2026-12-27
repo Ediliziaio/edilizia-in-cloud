@@ -135,7 +135,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: AlertTriangle,
       title: "Margini sbagliati per voci sottoprezzate o dimenticate",
-      text: "Nel computo metrico fatto a sensazione mancano sempre 2-3 voci di lavorazione. La trovi a cantiere aperto, quando la richiesta di variante al cliente è imbarazzante e il margine è già consumato.",
+      text: "Nel computo metrico fatto a sensazione mancano sempre 2-3 voci di lavorazione. La trovi a cantiere aperto, quando la richiesta di lavori extra al cliente è imbarazzante e il margine è già consumato.",
     },
     {
       icon: Mail,
@@ -302,7 +302,7 @@ const config: FunzionalitaPageConfig = {
   salesImpact: [
     {
       title: "Tempo tecnico recuperato",
-      text: "4 ore in meno per ogni preventivo standard significano 1 giornata di tecnico recuperata ogni settimana. Tempo che torna su sopralluoghi, varianti e gestione cantiere.",
+      text: "4 ore in meno per ogni preventivo standard significano 1 giornata di tecnico recuperata ogni settimana. Tempo che torna su sopralluoghi, lavori extra e gestione cantiere.",
     },
     {
       title: "Più sopralluoghi convertiti",
@@ -367,9 +367,9 @@ const config: FunzionalitaPageConfig = {
         "Sopralluogo lunedì alle 10. Tu apri l'app sul tablet, registri voci, foto e quantità in tempo reale. Mercoledì pomeriggio il cliente riceve il PDF firmabile. Giovedì firma. Il concorrente manderà il suo Word venerdì sera, quando ormai è tardi.",
     },
     {
-      title: "Variante in corso d'opera da formalizzare",
+      title: "Lavoro extra da formalizzare",
       text:
-        "Il cliente chiede una variante a metà cantiere. Tu apri il preventivo originale, duplichi le voci coinvolte, applichi prezzi e quantità nuove, generi un addendum firmabile online. In 20 minuti il cliente ha firmato la variante e tu hai protetto il margine.",
+        "Il cliente chiede un lavoro extra a metà cantiere. Tu apri il preventivo originale, duplichi le voci coinvolte, applichi prezzi e quantità nuove, generi un addendum firmabile online. In 20 minuti il cliente ha firmato il lavoro extra e tu hai protetto il margine.",
     },
     {
       title: "Preventivo per intervento simile a uno appena chiuso",
@@ -403,8 +403,8 @@ const config: FunzionalitaPageConfig = {
       a: "Sì. Quando il cliente firma, hai un pulsante 'Apri commessa' che porta automaticamente nel modulo Gestione Cantieri tutte le voci di computo, il margine atteso, il piano SAL e le scadenze di fatturazione precompilate. Zero doppia imputazione.",
     },
     {
-      q: "Posso gestire varianti e revisioni del preventivo?",
-      a: "Sì. Ogni preventivo può avere più revisioni (v1, v2, v3) con storico delle modifiche, oppure puoi generare un addendum/variante a contratto firmato. Il cliente firma elettronicamente la versione aggiornata, archivio e marca temporale aggiornati.",
+      q: "Posso gestire lavori extra e revisioni del preventivo?",
+      a: "Sì. Ogni preventivo può avere più revisioni (v1, v2, v3) con storico delle modifiche, oppure puoi generare un addendum per lavori extra a contratto firmato. Il cliente firma elettronicamente la versione aggiornata, archivio e marca temporale aggiornati.",
     },
     {
       q: "Quanto costa? Ci sono vincoli contrattuali?",

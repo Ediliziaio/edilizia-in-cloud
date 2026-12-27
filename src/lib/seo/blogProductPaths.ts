@@ -3,7 +3,7 @@ export interface BlogProductPath { href: string; label: string; desc: string }
 
 const STRUMENTI_PER_CATEGORIA: Record<string, BlogProductPath[]> = {
   "Gestione Cantieri": [
-    { href: "/funzionalita/gestione-cantieri/", label: "Gestione cantieri", desc: "Avanzamento lavori, SAL e varianti per ogni commessa." },
+    { href: "/funzionalita/gestione-cantieri/", label: "Gestione cantieri", desc: "Avanzamento lavori, SAL e lavori extra per ogni commessa." },
     { href: "/funzionalita/giornale-lavori/", label: "Giornale dei lavori", desc: "Compilato dal telefono, con foto e firma." },
     { href: "/funzionalita/app-cantiere-mobile/", label: "App cantiere", desc: "Consulta la pagina dedicata al lavoro da telefono." },
   ],

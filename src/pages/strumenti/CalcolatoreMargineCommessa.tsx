@@ -212,7 +212,7 @@ const FASCE = [
     ring: "ring-emerald-200",
     bg: "bg-emerald-50",
     testo:
-      "Il cantiere regge. Hai spazio per assorbire un imprevisto, una variante non riconosciuta o due settimane di ritardo senza andare sotto. È la fascia in cui l'impresa accumula riserva invece di consumarla.",
+      "Il cantiere regge. Hai spazio per assorbire un imprevisto, un lavoro extra non riconosciuto o due settimane di ritardo senza andare sotto. È la fascia in cui l'impresa accumula riserva invece di consumarla.",
   },
   {
     key: "giallo" as const,
@@ -239,7 +239,7 @@ const COSTI_DIMENTICATI = [
     icon: Clock,
     titolo: "Ore extra mai fatturate",
     testo:
-      "Il cliente chiede una modifica «piccola», la squadra ci mette mezza giornata, nessuno apre una variante. Moltiplicato per tutta la durata del cantiere è la voce che erode più margine in assoluto.",
+      "Il cliente chiede una modifica «piccola», la squadra ci mette mezza giornata, nessuno registra un lavoro extra. Moltiplicato per tutta la durata del cantiere è la voce che erode più margine in assoluto.",
   },
   {
     icon: Layers,
@@ -541,7 +541,7 @@ export default function CalcolatoreMargineCommessa() {
       accent: "text-red-400",
       frase:
         r.margineEuro < 0
-          ? "Con questi numeri il cantiere chiude in perdita: stai finanziando tu il lavoro. Rivedi subito prezzo, varianti da riconoscere e voci di costo prima di andare avanti."
+          ? "Con questi numeri il cantiere chiude in perdita: stai finanziando tu il lavoro. Rivedi subito prezzo, lavori extra da riconoscere e voci di costo prima di andare avanti."
           : "Sotto l'8% il margine è più piccolo dell'errore di misurazione tipico di un cantiere. Un solo imprevisto e passi in perdita senza accorgertene.",
       Icona: TrendingDown,
     };
@@ -691,7 +691,7 @@ export default function CalcolatoreMargineCommessa() {
                 <CampoImporto
                   id="contratto"
                   label="Importo contratto"
-                  hint="Quanto incassi dal cliente, IVA esclusa (comprese le varianti già approvate)."
+                  hint="Quanto incassi dal cliente, IVA esclusa (compresi i lavori extra già approvati)."
                   value={form.contratto}
                   onChange={set("contratto")}
                 />
@@ -767,7 +767,7 @@ export default function CalcolatoreMargineCommessa() {
 
                 <CampoImporto
                   id="imprevisti"
-                  label="Imprevisti e varianti non fatturate"
+                  label="Imprevisti e lavori extra non fatturati"
                   hint="Lavoro in più fatto e mai messo in conto al cliente. È la voce più dimenticata: mettila, anche a stima."
                   value={form.imprevisti}
                   onChange={set("imprevisti")}
@@ -1045,13 +1045,13 @@ export default function CalcolatoreMargineCommessa() {
                 icon: Eye,
                 titolo: "A consuntivo il numero è vero ma inutile",
                 testo:
-                  "Quando chiudi il cantiere e scopri che hai fatto il 4%, non puoi più fare niente: i materiali sono comprati, le ore sono state pagate, la variante non la riconosce più nessuno. Sai solo di aver perso, e lo sai tardi.",
+                  "Quando chiudi il cantiere e scopri che hai fatto il 4%, non puoi più fare niente: i materiali sono comprati, le ore sono state pagate, il lavoro extra non lo riconosce più nessuno. Sai solo di aver perso, e lo sai tardi.",
               },
               {
                 icon: Clock,
                 titolo: "Al 30% di avanzamento hai ancora tutte le leve",
                 testo:
-                  "Se a un terzo del lavoro vedi che i costi corrono più dell'avanzamento, puoi ancora rinegoziare una variante, cambiare fornitore, spostare una squadra, rivedere una lavorazione. Un punto di margine recuperato lì vale dieci volte lo stesso punto scoperto alla fine.",
+                  "Se a un terzo del lavoro vedi che i costi corrono più dell'avanzamento, puoi ancora rinegoziare un lavoro extra, cambiare fornitore, spostare una squadra, rivedere una lavorazione. Un punto di margine recuperato lì vale dieci volte lo stesso punto scoperto alla fine.",
               },
               {
                 icon: AlertTriangle,

@@ -147,7 +147,7 @@ const config: PerTipoConfig = {
     {
       icon: TrendingUp,
       name: "Commesse con Margini Reali",
-      desc: "Ogni cantiere ha il suo conto: preventivato, ore macchina, ore uomo, gasolio, noli, trasporti, discarica. Il margine si aggiorna mentre scavi. Se la roccia sotto ti sta mangiando il guadagno, lo vedi subito — e chiedi la variante.",
+      desc: "Ogni cantiere ha il suo conto: preventivato, ore macchina, ore uomo, gasolio, noli, trasporti, discarica. Il margine si aggiorna mentre scavi. Se la roccia sotto ti sta mangiando il guadagno, lo vedi subito — e chiedi il lavoro extra.",
       saving: "+11% margine medio per cantiere",
     },
     {
@@ -174,7 +174,7 @@ const config: PerTipoConfig = {
         icon: TrendingDown,
         tag: "Margini",
         title: "Ti avvisa quando un cantiere sta mangiando il margine",
-        desc: "Ore macchina oltre il preventivato, gasolio sopra la media, fermi che si accumulano: se il margine del cantiere scende sotto la tua soglia, Silvio ti avvisa mentre i mezzi sono ancora lì — in tempo per chiedere la variante.",
+        desc: "Ore macchina oltre il preventivato, gasolio sopra la media, fermi che si accumulano: se il margine del cantiere scende sotto la tua soglia, Silvio ti avvisa mentre i mezzi sono ancora lì — in tempo per chiedere il lavoro extra.",
       },
       {
         icon: Send,
@@ -278,7 +278,7 @@ const config: PerTipoConfig = {
     },
     {
       q: "Vedo il margine reale di ogni cantiere, mezzi compresi?",
-      a: "Sì. Ogni commessa ha il suo conto economico: preventivato, ore macchina valorizzate, ore uomo, gasolio, noli passivi, trasporti e discarica. Il margine si aggiorna mentre il cantiere avanza. Se uno scavo sta andando peggio del previsto — roccia, fermi, viaggi extra — lo vedi subito e chiedi la variante prima di smobilitare.",
+      a: "Sì. Ogni commessa ha il suo conto economico: preventivato, ore macchina valorizzate, ore uomo, gasolio, noli passivi, trasporti e discarica. Il margine si aggiorna mentre il cantiere avanza. Se uno scavo sta andando peggio del previsto — roccia, fermi, viaggi extra — lo vedi subito e chiedi il lavoro extra prima di smobilitare.",
     },
   ],
 
@@ -314,7 +314,7 @@ const config: PerTipoConfig = {
     {
       icon: TrendingUp,
       problem: "Il margine dello scavo si scopre dopo la smobilitazione — quando è tardi per tutto",
-      solution: "Il conto economico della commessa si aggiorna giorno per giorno: ore macchina, gasolio, noli, trasporti. Se la roccia trovata sotto sta mangiando il margine, lo vedi mentre i mezzi sono ancora lì — e la variante la chiedi in tempo.",
+      solution: "Il conto economico della commessa si aggiorna giorno per giorno: ore macchina, gasolio, noli, trasporti. Se la roccia trovata sotto sta mangiando il margine, lo vedi mentre i mezzi sono ancora lì — e il lavoro extra lo chiedi in tempo.",
       economicBenefit: "+11%",
       benefitLabel: "margine medio sui cantieri monitorati",
     },

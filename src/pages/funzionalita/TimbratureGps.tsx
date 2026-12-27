@@ -373,7 +373,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       title: "Cantiere in perdita identificato presto",
-      text: "Apri analisi margini: cantiere Via Roma ha 320 ore di manodopera GPS-validate vs 200 stimate. Costo +60% rispetto a preventivo. Capisci subito che il cantiere è in perdita, intervieni con varianti prima di chiudere in rosso.",
+      text: "Apri analisi margini: cantiere Via Roma ha 320 ore di manodopera GPS-validate vs 200 stimate. Costo +60% rispetto a preventivo. Capisci subito che il cantiere è in perdita, intervieni con lavori extra prima di chiudere in rosso.",
     },
   ],
 

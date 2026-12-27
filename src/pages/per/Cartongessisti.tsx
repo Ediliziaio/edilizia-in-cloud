@@ -129,7 +129,7 @@ const config: PerTipoConfig = {
     {
       icon: Calculator,
       name: "Preventivi al Metro Quadro",
-      desc: "Le tue lavorazioni standard — parete singola, doppia lastra, idrolastra, controsoffitto, velette — con i tuoi prezzi al mq. Metti i metri, il preventivo si calcola e il PDF esce impaginato. Le varianti si aggiungono senza rifare tutto.",
+      desc: "Le tue lavorazioni standard — parete singola, doppia lastra, idrolastra, controsoffitto, velette — con i tuoi prezzi al mq. Metti i metri, il preventivo si calcola e il PDF esce impaginato. I lavori extra si aggiungono senza rifare tutto.",
       saving: "Da 1 ora a 10 minuti",
     },
     {
@@ -262,7 +262,7 @@ const config: PerTipoConfig = {
   faq: [
     {
       q: "Come funzionano i preventivi al metro quadro per il cartongesso?",
-      a: "Carichi una volta le tue lavorazioni standard — parete singola, doppia lastra, idrolastra, controsoffitto, velette — ognuna con il suo prezzo al mq. Per il preventivo selezioni le lavorazioni, inserisci i metri quadri e il totale si calcola da solo, con il PDF impaginato pronto da mandare. Le varianti si aggiungono in corso d'opera senza rifare il documento.",
+      a: "Carichi una volta le tue lavorazioni standard — parete singola, doppia lastra, idrolastra, controsoffitto, velette — ognuna con il suo prezzo al mq. Per il preventivo selezioni le lavorazioni, inserisci i metri quadri e il totale si calcola da solo, con il PDF impaginato pronto da mandare. I lavori extra si aggiungono in corso d'opera senza rifare il documento.",
     },
     {
       q: "Come seguo le squadre sparse su più cantieri senza fare il giro ogni giorno?",
@@ -286,7 +286,7 @@ const config: PerTipoConfig = {
     {
       icon: Calculator,
       problem: "Ogni preventivo al mq riparte da zero: un'ora tra appunti e vecchi Excel",
-      solution: "Le tue lavorazioni standard con i tuoi prezzi al mq stanno nel gestionale: selezioni, metti i metri, il preventivo si calcola. PDF impaginato in dieci minuti, varianti aggiunte senza rifare nulla. E il prezzo è sempre quello giusto.",
+      solution: "Le tue lavorazioni standard con i tuoi prezzi al mq stanno nel gestionale: selezioni, metti i metri, il preventivo si calcola. PDF impaginato in dieci minuti, lavori extra aggiunti senza rifare nulla. E il prezzo è sempre quello giusto.",
       economicBenefit: "10 min",
       benefitLabel: "per un preventivo al mq completo",
     },

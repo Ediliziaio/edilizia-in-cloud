@@ -67,7 +67,7 @@ const config: PerTipoConfig = {
   // ROI
   roi: {
     lossValue: "€ 21.000",
-    lossLabel: "tra commesse preventivate sotto costo e varianti mai fatturate",
+    lossLabel: "tra commesse preventivate sotto costo e lavori extra mai fatturati",
     wasteValue: "€ 10.800",
     wasteLabel: "in ore a fare da ponte tra officina e cantiere, distinte rifatte e DDT a mano",
     errorValue: "€ 8.400",
@@ -174,7 +174,7 @@ const config: PerTipoConfig = {
         icon: TrendingDown,
         tag: "Margini",
         title: "Ti avvisa quando una commessa sta scivolando",
-        desc: "Ore di saldatura oltre il previsto, acciaio pagato più del preventivato, montaggio che slitta: se il margine scende sotto la tua soglia, Silvio ti avvisa mentre la commessa è aperta — in tempo per la variante.",
+        desc: "Ore di saldatura oltre il previsto, acciaio pagato più del preventivato, montaggio che slitta: se il margine scende sotto la tua soglia, Silvio ti avvisa mentre la commessa è aperta — in tempo per il lavoro extra.",
       },
       {
         icon: Send,
@@ -318,7 +318,7 @@ const config: PerTipoConfig = {
     {
       icon: TrendingUp,
       problem: "L'acciaio aumenta tra ordine e consegna, le ore lievitano — e il margine si scopre a fine",
-      solution: "Ogni costo finisce sulla commessa al valore vero: acciaio pagato, ore registrate, trasporti. Il margine si aggiorna man mano. Se la commessa sta scivolando sotto la soglia, l'avviso arriva quando puoi ancora chiedere la variante.",
+      solution: "Ogni costo finisce sulla commessa al valore vero: acciaio pagato, ore registrate, trasporti. Il margine si aggiorna man mano. Se la commessa sta scivolando sotto la soglia, l'avviso arriva quando puoi ancora chiedere il lavoro extra.",
       economicBenefit: "+10%",
       benefitLabel: "margine medio sulle commesse monitorate",
     },

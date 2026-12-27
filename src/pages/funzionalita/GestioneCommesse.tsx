@@ -228,7 +228,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: Euro,
       title: "Extra registrati e fatturati, non regalati",
-      text: "Ogni variante e ogni 'già che ci siete' si registra sulla commessa in 30 secondi. A fine cantiere gli extra sono documentati e finiscono in fattura: sul lavoro medio valgono il 5-10% in più incassato.",
+      text: "Ogni lavoro extra e ogni 'già che ci siete' si registra sulla commessa in 30 secondi. A fine cantiere gli extra sono documentati e finiscono in fattura: sul lavoro medio valgono il 5-10% in più incassato.",
     },
     {
       icon: Timer,
@@ -346,7 +346,7 @@ const config: FunzionalitaPageConfig = {
     {
       label: "SAL e fatturazione avanzamenti",
       value:
-        "Stati avanzamento lavori emessi in pochi clic dalle voci di commessa, collegati alle fatture di acconto. Extra e varianti registrati e portati in fattura.",
+        "Stati avanzamento lavori emessi in pochi clic dalle voci di commessa, collegati alle fatture di acconto. Lavori extra registrati e portati in fattura.",
     },
     {
       label: "Ore e manodopera per commessa",
@@ -374,7 +374,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       title: "Il cliente chiede l'extra, l'extra finisce in fattura",
-      text: "Durante il cantiere il cliente chiede di spostare due tramezzi 'già che ci siete'. Il geometra registra la variante sulla commessa dal telefono in 40 secondi: descrizione, ore, materiali. A fine mese l'extra è nel SAL con il suo prezzo. Prima si sarebbe perso: 1.800 € fatturati invece che regalati.",
+      text: "Durante il cantiere il cliente chiede di spostare due tramezzi 'già che ci siete'. Il geometra registra il lavoro extra sulla commessa dal telefono in 40 secondi: descrizione, ore, materiali. A fine mese l'extra è nel SAL con il suo prezzo. Prima si sarebbe perso: 1.800 € fatturati invece che regalati.",
     },
     {
       title: "La banca chiede i numeri per il fido",
@@ -407,8 +407,8 @@ const config: FunzionalitaPageConfig = {
       a: "Sì, e spesso rende di più proprio lì: con 2-3 cantieri un solo lavoro in perdita pesa tantissimo sul risultato dell'anno. La Gestione Commesse ti dice subito se uno dei tre sta sforando, senza bisogno di un impiegato dedicato al controllo di gestione. Il setup è lo stesso: 48 ore e sei operativo.",
     },
     {
-      q: "Gli extra e le varianti come vengono gestiti?",
-      a: "Ogni extra si registra sulla commessa in pochi secondi, anche dal telefono in cantiere: descrizione, ore, materiali, prezzo. La variante resta documentata con data e autore, entra nel consuntivo e viene proposta in automatico quando emetti il SAL o la fattura. Così i 'già che ci siete' smettono di essere lavori regalati.",
+      q: "I lavori extra come vengono gestiti?",
+      a: "Ogni extra si registra sulla commessa in pochi secondi, anche dal telefono in cantiere: descrizione, ore, materiali, prezzo. Il lavoro extra resta documentato con data e autore, entra nel consuntivo e viene proposto in automatico quando emetti il SAL o la fattura. Così i 'già che ci siete' smettono di essere lavori regalati.",
     },
     {
       q: "La Gestione Commesse è inclusa nei piani o si paga a parte?",

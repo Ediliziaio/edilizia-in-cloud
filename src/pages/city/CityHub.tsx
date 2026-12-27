@@ -523,7 +523,7 @@ export default function CityHub() {
               },
               {
                 t: "Il margine si aggiorna mentre il cantiere è aperto?",
-                d: "Ore, materiali, subappalti e varianti devono muovere il margine oggi, non a consuntivo tre mesi dopo. Fai due conti prima della demo con il calcolatore del margine di commessa.",
+                d: "Ore, materiali, subappalti e lavori extra devono muovere il margine oggi, non a consuntivo tre mesi dopo. Fai due conti prima della demo con il calcolatore del margine di commessa.",
                 href: "/strumenti/calcolatore-margine-commessa/",
                 label: "Calcolatore del margine di commessa",
               },
