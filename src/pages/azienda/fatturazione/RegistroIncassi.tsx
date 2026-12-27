@@ -47,7 +47,10 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { numeroScritto } from "@/lib/parseDecimalIT";
-import { METODI_INCASSO } from "@/lib/fatturazione/incassi";
+import { METODI_INCASSO, residuoDaIncassare } from "@/lib/fatturazione/incassi";
+import { STATI_REGISTRO_INCASSI, TIPI_PAGABILI, fattureDaIncassare } from "@/lib/fatturazione/fattureIncassabili";
+import { useRipartizioneIncasso } from "@/hooks/useRipartizioneIncasso";
+import { QuoteDellIncasso } from "@/components/fatturazione/QuoteDellIncasso";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BonificoParlanteFields } from "@/components/fatturazione/BonificoParlanteFields";
 import {
@@ -86,32 +89,17 @@ export default function RegistroIncassi({
   const createMovimento = useCreateMovimento();
   const deleteMovimento = useDeleteMovimento();
 
-  // Get unpaid invoices for selection
+  // Le fatture con qualcosa da incassare: si scelgono qui, fanno i totali e l'elenco «Fatture da incassare».
   const { data: invoicesData } = useDocumentiFiscali({
-    // Una fattura si incassa finché ha un residuo, non finché ha una certa
-    // etichetta: mandandola allo SDI lo stato diventa "inviata_sdi" e prima del
-    // 20/09/2026 spariva da qui, cioè dopo il flusso normale (emetti → invia →
-    // incassa) non era più incassabile.
-    stato: [
-      "emessa",
-      "parzialmente_pagata",
-      "inviata_sdi",
-      "consegnata",
-      "accettata",
-      "rifiutata",
-    ],
+    tipo: TIPI_PAGABILI,
+    stato: STATI_REGISTRO_INCASSI,
     perPage: 1000, // KPI/selezione su TUTTI gli aperti, non solo i primi 50 (default paginazione)
   });
+  // Quanto hanno già stornato le note di credito non si incassa.
+  const { data: noteData } = useDocumentiFiscali({ tipo: "nota_credito", emessi: true, perPage: 1000 });
   const unpaidInvoices = useMemo(
-    () => invoicesData?.documenti ?? [],
-    [invoicesData?.documenti],
-  );
-
-  // All invoices for scadenzario
-  const { data: allInvoicesData } = useDocumentiFiscali({ perPage: 1000 });
-  const allInvoices = useMemo(
-    () => allInvoicesData?.documenti ?? [],
-    [allInvoicesData?.documenti],
+    () => fattureDaIncassare(invoicesData?.documenti ?? [], noteData?.documenti ?? []),
+    [invoicesData?.documenti, noteData?.documenti],
   );
 
   // KPIs
@@ -125,20 +113,10 @@ export default function RegistroIncassi({
           m.tipo === "incasso",
       )
       .reduce((sum, m) => sum + Number(m.importo_netto_banca ?? m.importo), 0);
-    const daIncassare = unpaidInvoices.reduce(
-      (sum, d) => sum + (d.totale_da_pagare - d.importo_pagato),
-      0,
-    );
-    // scaduto = quota scaduta DELLE STESSE fatture incassabili (emessa/parz. pagata),
-    // non di tutti i documenti: altrimenti preventivi/bozze gonfiano lo scaduto e "non scaduto" va negativo.
+    const daIncassare = unpaidInvoices.reduce((sum, d) => sum + residuoDaIncassare(d), 0);
     const scaduto = unpaidInvoices
-      .filter(
-        (d) =>
-          d.data_scadenza &&
-          isPast(new Date(d.data_scadenza)) &&
-          d.importo_pagato < d.totale_da_pagare,
-      )
-      .reduce((sum, d) => sum + (d.totale_da_pagare - d.importo_pagato), 0);
+      .filter((d) => d.data_scadenza && isPast(new Date(d.data_scadenza)))
+      .reduce((sum, d) => sum + residuoDaIncassare(d), 0);
     const nonScaduto = daIncassare - scaduto;
     return { incassatoMese, daIncassare, scaduto, saldo: nonScaduto };
   }, [movimenti, unpaidInvoices, monthStart, monthEnd]);
@@ -165,16 +143,16 @@ export default function RegistroIncassi({
     : null;
 
   const selectedInvoice = unpaidInvoices.find((d) => d.id === formDocId);
-  const maxImporto = selectedInvoice
-    ? selectedInvoice.totale_da_pagare - selectedInvoice.importo_pagato
-    : 0;
+  const maxImporto = selectedInvoice ? residuoDaIncassare(selectedInvoice) : 0;
+  const ripartizione = useRipartizioneIncasso(formDocId, Math.round((importo || 0) * 100));
 
   const handleSelectInvoice = (id: string) => {
     setFormDocId(id);
+    ripartizione.setImporti({});
     resetConferma();
     const inv = unpaidInvoices.find((d) => d.id === id);
     if (inv)
-      setFormImporto((inv.totale_da_pagare - inv.importo_pagato).toFixed(2).replace(".", ","));
+      setFormImporto(residuoDaIncassare(inv).toFixed(2).replace(".", ","));
   };
 
   const handleSubmit = () => {
@@ -211,6 +189,7 @@ export default function RegistroIncassi({
               ...importiBonifico(bonifico),
             }
           : undefined,
+        quote: ripartizione.quote,
       },
       {
         onSuccess: () => {
@@ -220,6 +199,7 @@ export default function RegistroIncassi({
           setFormRiferimento("");
           setFormNote("");
           setBonifico(nuovoBonificoForm());
+          ripartizione.setImporti({});
         },
       },
     );
@@ -227,14 +207,8 @@ export default function RegistroIncassi({
 
   // Scadenzario
   const scadenzario = useMemo(() => {
-    return allInvoices
-      .filter(
-        (d) =>
-          d.data_scadenza &&
-          d.importo_pagato < d.totale_da_pagare &&
-          d.stato !== "stornata" &&
-          d.stato !== "annullata",
-      )
+    return unpaidInvoices
+      .filter((d) => d.data_scadenza)
       .sort((a, b) =>
         (a.data_scadenza ?? "").localeCompare(b.data_scadenza ?? ""),
       )
@@ -251,7 +225,7 @@ export default function RegistroIncassi({
         else if (diff <= 7) urgency = "settimana";
         return { ...d, diff, urgency };
       });
-  }, [allInvoices]);
+  }, [unpaidInvoices]);
 
   const urgencyStyles = {
     scaduta: "bg-red-50 dark:bg-red-500/10",
@@ -299,9 +273,7 @@ export default function RegistroIncassi({
                         <SelectItem key={inv.id} value={inv.id}>
                           {inv.numero} — {nomeCliente(inv.cliente_snapshot as never)}{" "}
                           —{" "}
-                          {formatCurrency(
-                            inv.totale_da_pagare - inv.importo_pagato,
-                          )}
+                          {formatCurrency(residuoDaIncassare(inv))}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -402,6 +374,12 @@ export default function RegistroIncassi({
                   />
                 </div>
 
+                {selectedInvoice && (
+                  <div className="space-y-2 empty:hidden max-sm:col-span-2">
+                    <QuoteDellIncasso ripartizione={ripartizione} />
+                  </div>
+                )}
+
                 {parlante && (
                   <BonificoParlanteFields
                     lordo={importo || 0}
@@ -424,7 +402,7 @@ export default function RegistroIncassi({
                   className="w-full max-sm:col-span-2"
                   onClick={handleSubmit}
                   disabled={
-                    createMovimento.isPending || !formDocId || !!bonificoError
+                    createMovimento.isPending || !formDocId || !!bonificoError || !ripartizione.pronta
                   }
                 >
                   {createMovimento.isPending && (
@@ -631,7 +609,7 @@ export default function RegistroIncassi({
                 <div className="flex items-center gap-6 text-sm max-sm:shrink-0 max-sm:gap-2">
                   <div className="text-right">
                     <p className="font-mono max-sm:font-sans max-sm:text-[13px] max-sm:font-semibold max-sm:leading-tight">
-                      {formatCurrency(d.totale_da_pagare - d.importo_pagato)}
+                      {formatCurrency(residuoDaIncassare(d))}
                     </p>
                     <p className="text-xs text-muted-foreground max-sm:text-[11px]">{t("Scad. {data_scadenza}", { data_scadenza: formatDateIt(d.data_scadenza) })}</p>
                   </div>

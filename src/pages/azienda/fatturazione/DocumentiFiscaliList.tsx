@@ -46,6 +46,7 @@ import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { SegnaPagataDialog } from "@/components/fatturazione/SegnaPagataDialog";
 import { IncassiFatturaDialog } from "@/components/fatturazione/IncassiFattura";
 import { residuoDaIncassare } from "@/lib/fatturazione/incassi";
+import { TIPI_PAGABILI, TIPI_STORNABILI } from "@/lib/fatturazione/fattureIncassabili";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
 import { getScadenzaInfo, STATI_FILTRO_DOCUMENTI, TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 import { DocumentiFooter } from "@/components/fatturazione/DocumentiFooter";
@@ -137,7 +138,6 @@ const TIPO_TABS: {
 
 const NC_ALLOWED: StatoDocumento[] = ["emessa", "consegnata", "inviata_sdi", "accettata", "pagata", "parzialmente_pagata"];
 const PAGABILE: StatoDocumento[] = ["emessa", "inviata_sdi", "consegnata", "accettata", "scaduta", "parzialmente_pagata"];
-const TIPI_PAGABILI: TipoDocumento[] = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "nota_debito"];
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Operazione non riuscita";
@@ -1390,7 +1390,7 @@ function DocumentiFiscaliListInner() {
                                 )}
 
                                 {/* Fatture: NC */}
-                                {puoOperare && allowedFiscal("credit",doc) && NC_ALLOWED.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo) && (
+                                {puoOperare && allowedFiscal("credit",doc) && NC_ALLOWED.includes(doc.stato) && TIPI_STORNABILI.includes(doc.tipo) && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem onClick={() => handleAction("nc", doc)}>

@@ -29,6 +29,7 @@ import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { SegnaPagataDialog } from "@/components/fatturazione/SegnaPagataDialog";
 import { IncassiFattura } from "@/components/fatturazione/IncassiFattura";
 import { creditoCliente, residuoDaIncassare } from "@/lib/fatturazione/incassi";
+import { TIPI_PAGABILI, TIPI_STORNABILI } from "@/lib/fatturazione/fattureIncassabili";
 import { useRateDellaFattura } from "@/hooks/useRataDellaFattura";
 import { CommessaRateFattura } from "@/components/fatturazione/CommessaRateFattura";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,6 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 const NC_ALLOWED_STATES = ["emessa", "consegnata", "inviata_sdi", "accettata", "pagata", "parzialmente_pagata"];
-const TIPI_PAGABILI = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "nota_debito"];
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Operazione non riuscita";
@@ -129,7 +129,7 @@ export default function DocumentoDetail() {
     return <div className="flex items-center justify-center h-96"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
   }
 
-  const canCreateNC = !fatturazioneEsterna && (!billing.scoped||billing.credit) && NC_ALLOWED_STATES.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo);
+  const canCreateNC = !fatturazioneEsterna && (!billing.scoped||billing.credit) && NC_ALLOWED_STATES.includes(doc.stato) && TIPI_STORNABILI.includes(doc.tipo);
   const stato = STATO_LABELS[doc.stato] ?? { label: doc.stato, variant: "secondary" as const };
   const tipoLabel = TIPO_LABELS[doc.tipo] && !/^TD\d/.test(TIPO_LABELS[doc.tipo]) ? t(TIPO_LABELS[doc.tipo]) : (TIPO_LABELS[doc.tipo] ?? doc.tipo);
   // Al netto delle note di credito, come l'incasso sul database.

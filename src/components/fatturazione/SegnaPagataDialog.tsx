@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { DialogBody as CorpoDialogOperativo, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,10 +23,9 @@ import {
 import { useSegnaPagata } from "@/hooks/useMovimentiCassa";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { supabase } from "@/integrations/supabase/client";
-import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { leggiCampoIncasso, leggiDisponibilitaQuoteIncasso, verificaQuoteIncasso } from "@/lib/fatturazione/quoteIncasso";
-import { RipartisciIncasso } from "@/components/fatturazione/RipartisciIncasso";
+import { leggiCampoIncasso } from "@/lib/fatturazione/quoteIncasso";
+import { useRipartizioneIncasso } from "@/hooks/useRipartizioneIncasso";
+import { QuoteDellIncasso } from "@/components/fatturazione/QuoteDellIncasso";
 
 // «Segna pagata» su una fattura o su una selezione (25/09/2026): chiede metodo
 // e data, poi registra un incasso vero per ciascuna (registra_incasso_atomico).
@@ -86,7 +84,6 @@ function ModuloIncasso({
   const tr = useT();
   const segnaPagata = useSegnaPagata();
   const registrazioneInCorso = useRef(false);
-  const companyId = useEffectiveCompanyId();
   const [metodo, setMetodo] = useState(() => metodoPredefinito(fatture));
   const [data, setData] = useState(oggi);
 
@@ -100,31 +97,14 @@ function ModuloIncasso({
   const centesimi = scritto || 0;
   const importo = centesimi / 100;
   const importoValido = !una || (importo > 0 && importo <= residuoUna + 0.005);
-  const [importiQuote, setImportiQuote] = useState<Record<string, string>>({});
-  const disponibilita = useQuery({
-    queryKey: ["quote-incasso-disponibili", companyId, una?.id],
-    enabled: !!companyId && !!una,
-    queryFn: async () => {
-      const { data: risultato, error } = await supabase.rpc("quote_incasso_commesse_disponibili" as never, {
-        p_company: companyId,
-        p_doc: una!.id,
-      } as never);
-      if (error) throw error;
-      return leggiDisponibilitaQuoteIncasso(risultato);
-    },
-  });
-  const configurazioneQuote = disponibilita.data;
-  const scelte = configurazioneQuote?.richiedeQuote && !configurazioneQuote.daVerificare
-    ? verificaQuoteIncasso(configurazioneQuote.commesse, importiQuote, centesimi)
-    : null;
-  const quotePronte = !una || (!!configurazioneQuote &&
-    (!configurazioneQuote.richiedeQuote || (!configurazioneQuote.daVerificare && !!scelte?.valido)));
+  const ripartizione = useRipartizioneIncasso(una?.id, centesimi);
+  const quotePronte = !una || ripartizione.pronta;
 
   const registra = () => {
     if (registrazioneInCorso.current || segnaPagata.isPending || fatture.length === 0 || !dataValida || !importoValido || !quotePronte) return;
     registrazioneInCorso.current = true;
     segnaPagata.mutate(
-      { fatture, metodo, data, importo: una ? importo : undefined, quote: scelte?.quote },
+      { fatture, metodo, data, importo: una ? importo : undefined, quote: ripartizione.quote },
       {
         onSettled: () => { registrazioneInCorso.current = false; },
         onSuccess: () => {
@@ -174,15 +154,7 @@ function ModuloIncasso({
         </div>
       )}
 
-      {una && disponibilita.isLoading && <p className="text-xs text-muted-foreground">{tr("Caricamento…")}</p>}
-      {una && disponibilita.isError && <p role="alert" className="text-xs text-destructive">{tr("Ripartizione dell'incasso non disponibile.")}</p>}
-      {configurazioneQuote?.richiedeQuote && configurazioneQuote.daVerificare && (
-        <p role="alert" className="text-xs text-destructive">{tr("Verifica le quote della fattura prima di registrare l'incasso.")}</p>
-      )}
-      {configurazioneQuote?.richiedeQuote && !configurazioneQuote.daVerificare && (
-        <RipartisciIncasso commesse={configurazioneQuote.commesse} importi={importiQuote}
-          totaleCentesimi={centesimi} onChange={setImportiQuote} />
-      )}
+      {una && <QuoteDellIncasso ripartizione={ripartizione} />}
 
       {fatture.length > 0 && (
         <div className="grid grid-cols-2 gap-3 max-sm:gap-2">

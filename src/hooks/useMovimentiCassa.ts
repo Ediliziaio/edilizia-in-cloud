@@ -88,6 +88,8 @@ export function useCreateMovimento() {
         confermato: boolean;
         richiesta: string;
       };
+      /** Come si divide tra le commesse, quando la fattura lo chiede. */
+      quote?: QuotaIncasso[];
     }) => {
       if (!companyId) throw new Error("Nessuna azienda");
 
@@ -102,7 +104,7 @@ export function useCreateMovimento() {
         });
         if (invalid) throw new Error(invalid);
         const { error } = await rpc(
-          "registra_bonifico_parlante" as never,
+          (input.quote ? "registra_bonifico_parlante_quote" : "registra_bonifico_parlante") as never,
           {
             p_company: companyId,
             p_documento: input.documento_id,
@@ -115,6 +117,7 @@ export function useCreateMovimento() {
             p_riferimento: input.riferimento,
             p_richiesta: input.bonifico.richiesta,
             p_confermato: input.bonifico.confermato,
+            ...(input.quote ? { p_quote: input.quote } : {}),
           } as never,
         );
         if (error) {
@@ -129,9 +132,9 @@ export function useCreateMovimento() {
 
       // Single atomic RPC — insert movement + update invoice inside one DB transaction.
       // Eliminates the read-modify-write race condition of the previous two-step approach.
-      const richiesta = await preparaChiaveIncasso(companyId, input.documento_id, { importo: input.importo, metodo: input.metodo, data: input.data_movimento, riferimento: input.riferimento ?? null, note: input.note ?? null }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => rpc(nome as never, parametri as never) as never, args, fingerprint));
+      const richiesta = await preparaChiaveIncasso(companyId, input.documento_id, { importo: input.importo, metodo: input.metodo, data: input.data_movimento, riferimento: input.riferimento ?? null, note: input.note ?? null, ...(input.quote ? { quote: input.quote } : {}) }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => rpc(nome as never, parametri as never) as never, args, fingerprint));
       const { error } = await rpc(
-        "registra_incasso_singolo_idempotente" as never,
+        (input.quote ? "registra_incasso_quote_commesse" : "registra_incasso_singolo_idempotente") as never,
         {
           p_company: companyId,
           p_doc: input.documento_id,
@@ -141,6 +144,7 @@ export function useCreateMovimento() {
           p_data: input.data_movimento,
           p_ref: input.riferimento ?? null,
           p_note: input.note ?? null,
+          ...(input.quote ? { p_quote: input.quote } : {}),
         } as never,
       );
 
