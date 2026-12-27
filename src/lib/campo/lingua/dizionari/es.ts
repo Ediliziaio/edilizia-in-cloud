@@ -3191,6 +3191,7 @@ const dizionario: Dizionario = {
   "Inviato a {nome}": "Enviado a {nome}",
   "{data} alle {ora}": "{data} a las {ora}",
   "Firmato il {data} alle {ora}": "Firmado el {data} a las {ora}",
+  "La scadenza non è valida. Scegli un altro orario.": "El vencimiento no es válido. Elige otra hora.",
   "Data non valida": "Fecha no válida",
   "la descrizione": "la descripción",
   "le foto": "las fotos",

@@ -3197,6 +3197,7 @@ const dizionario: Dizionario = {
   "Inviato a {nome}": "Trimis către {nome}",
   "{data} alle {ora}": "{data} la {ora}",
   "Firmato il {data} alle {ora}": "Semnat pe {data} la {ora}",
+  "La scadenza non è valida. Scegli un altro orario.": "Termenul de expirare nu este valid. Alege altă oră.",
   "Data non valida": "Dată nevalidă",
   "la descrizione": "descrierea",
   "le foto": "pozele",

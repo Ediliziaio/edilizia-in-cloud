@@ -3191,6 +3191,7 @@ const dizionario: Dizionario = {
   "Inviato a {nome}": "تصيفط لـ {nome}",
   "{data} alle {ora}": "{data} مع {ora}",
   "Firmato il {data} alle {ora}": "تسنيا نهار {data} مع {ora}",
+  "La scadenza non è valida. Scegli un altro orario.": "وقت انتهاء الصلاحية غير صالح. اختار وقت آخر.",
   "Data non valida": "تاريخ ماشي صحيح",
   "la descrizione": "الوصف",
   "le foto": "التصاور",

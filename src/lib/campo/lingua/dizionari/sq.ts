@@ -3197,6 +3197,7 @@ const dizionario: Dizionario = {
   "Inviato a {nome}": "Dërguar te {nome}",
   "{data} alle {ora}": "{data} në {ora}",
   "Firmato il {data} alle {ora}": "Nënshkruar më {data} në {ora}",
+  "La scadenza non è valida. Scegli un altro orario.": "Afati i skadimit nuk është i vlefshëm. Zgjidh një orë tjetër.",
   "Data non valida": "Datë e pavlefshme",
   "la descrizione": "përshkrimin",
   "le foto": "fotot",

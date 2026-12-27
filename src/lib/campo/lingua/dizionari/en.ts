@@ -3191,6 +3191,7 @@ const dizionario: Dizionario = {
   "Inviato a {nome}": "Sent to {nome}",
   "{data} alle {ora}": "{data} at {ora}",
   "Firmato il {data} alle {ora}": "Signed on {data} at {ora}",
+  "La scadenza non è valida. Scegli un altro orario.": "The expiry date or time is invalid. Choose another time.",
   "Data non valida": "Invalid date",
   "la descrizione": "the description",
   "le foto": "the photos",
