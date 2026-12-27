@@ -12,8 +12,8 @@ import { ContestoVociMenu } from "./vociMenu";
 const Percorso = lazy(() => import("./Procedura"));
 const GuideImpostazioni = lazy(() => import("./GuideImpostazioni"));
 const RisposteGuide = lazy(() => import("./RisposteGuide"));
-/** Finché il titolare non dà il via, ai clienti il pannello resta quello di prima. */
-const risposteAttive = import.meta.env.DEV || import.meta.env.VITE_GUIDE_PASSI === "true";
+/** Accesa per tutti col via del titolare (27/12/2026). VITE_GUIDE_PASSI="false" riporta il pannello di prima. */
+const risposteAttive = import.meta.env.VITE_GUIDE_PASSI !== "false";
 
 const catalogo = [
   { id: "riprendi", area: "formazione", titolo: "Riprendere un corso", testo: "Trova il corso in La mia formazione e continua dal prossimo materiale." },
