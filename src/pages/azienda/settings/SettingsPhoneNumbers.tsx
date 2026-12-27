@@ -412,7 +412,7 @@ export default function SettingsPhoneNumbers() {
         titolo={t("Numeri per chiamate AI (voce)")}
         descrizione={<>{t("L'agente che risponde si sceglie in")}{" "}<Link data-guide-id="integrazioni-tel-agenti" to="/azienda/agenti-ai?tab=telefonia" className="font-medium text-foreground underline">{t("Agenti AI → Telefonia")}</Link>.</>}
         azione={isAdmin && (
-          <Button variant="outline" size="sm" data-guide-id="integrazioni-tel-importa" onClick={() => importTelnyx.mutate()} disabled={importTelnyx.isPending || caricaNumeriAi || erroreNumeriAi} className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:text-left">
+          <Button variant="outline" size="sm" onClick={() => importTelnyx.mutate()} data-guide-id="integrazioni-tel-importa" disabled={importTelnyx.isPending || caricaNumeriAi || erroreNumeriAi} className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:text-left">
             {importTelnyx.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4 shrink-0" />}
             {t("Aggiungi i numeri che hai già")}
           </Button>
