@@ -12,13 +12,14 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Plus, Trash2, GripVertical } from 'lucide-react';
-import { useTemplateFields } from '@/hooks/useDocumentoTemplates';
+import type { useTemplateFields } from '@/hooks/useDocumentoTemplates';
 import type { DocumentoTemplate, FieldTipo } from '@/types/fea';
 import { slugCampo } from '@/lib/documenti/templateCompilazione';
 import { TemplatePdfPositions } from './TemplatePdfPositions';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TemplateFieldEditorProps {
+  campi: ReturnType<typeof useTemplateFields>;
   templateId: string;
   companyId: string;
   template?: DocumentoTemplate;
@@ -38,9 +39,9 @@ function toSlug(s: string): string {
   return slugCampo(s);
 }
 
-export function TemplateFieldEditor({ templateId, companyId, template }: TemplateFieldEditorProps) {
+export function TemplateFieldEditor({ templateId, companyId, template, campi }: TemplateFieldEditorProps) {
   const tr = useT();
-  const { fields, isLoading, error: fieldsError, refetch, addField, removeField, updatePositions } = useTemplateFields(templateId);
+  const { fields, isLoading, error: fieldsError, refetch, addField, removeField, updatePositions } = campi;
   const confirm = useConfirm();
 
   const [nome, setNome] = useState('');
