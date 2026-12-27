@@ -34,8 +34,12 @@ const RATE_LIMIT_WINDOW = 60;    // seconds
 
 interface SendRequest {
   companyId: string | null;
-  templateName: TemplateName;
-  props: Record<string, unknown>;
+  /** Un modello con i suoi dati, oppure oggetto e testo già scritti (la chat). */
+  templateName?: TemplateName;
+  props?: Record<string, unknown>;
+  precomputedSubject?: string;
+  precomputedHtml?: string;
+  precomputedText?: string;
   to: string | string[];
   roleVariant?: string | null;
   unsubscribeUrl?: string | null;
@@ -111,15 +115,26 @@ Deno.serve(async (req) => {
       return json({ error: "Invalid JSON body" }, 400, cors);
     }
 
-    if (!body.templateName || typeof body.templateName !== "string") {
+    // La chat scrive il messaggio da sé: senza modello valgono oggetto e testo già pronti.
+    const scritto = !body.templateName
+      && typeof body.precomputedSubject === "string" && body.precomputedSubject.trim() !== ""
+      && typeof body.precomputedHtml === "string" && body.precomputedHtml.trim() !== ""
+      ? {
+        subject: body.precomputedSubject.trim(),
+        html: body.precomputedHtml,
+        text: typeof body.precomputedText === "string" ? body.precomputedText : "",
+      }
+      : null;
+
+    if (!scritto && (!body.templateName || typeof body.templateName !== "string")) {
       return json({ error: "templateName required" }, 400, cors);
     }
-    if (!AVAILABLE_TEMPLATES.includes(body.templateName as TemplateName)) {
+    if (!scritto && !AVAILABLE_TEMPLATES.includes(body.templateName as TemplateName)) {
       return json({
         error: `Unknown template '${body.templateName}'. Available: ${AVAILABLE_TEMPLATES.join(", ")}`,
       }, 400, cors);
     }
-    if (!body.props || typeof body.props !== "object") {
+    if (!scritto && (!body.props || typeof body.props !== "object")) {
       return json({ error: "props (object) required" }, 400, cors);
     }
 
@@ -170,9 +185,9 @@ Deno.serve(async (req) => {
     }
 
     // ── 5. Render template ────────────────────────────────────────────────
-    let rendered: Awaited<ReturnType<typeof renderEmailTemplate>>;
+    let rendered: { subject: string; html: string; text: string };
     try {
-      rendered = await renderEmailTemplate({
+      rendered = scritto ?? await renderEmailTemplate({
         templateName: body.templateName as TemplateName,
         companyId,
         props: body.props as any,
@@ -239,7 +254,7 @@ Deno.serve(async (req) => {
       adminClient: admin,
       metadata: {
         ...(body.metadata ?? {}),
-        template_name: body.templateName,
+        ...(body.templateName ? { template_name: body.templateName } : {}),
       },
     });
 
