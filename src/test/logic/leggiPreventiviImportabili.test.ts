@@ -16,6 +16,18 @@ vi.mock("@/integrations/supabase/client", () => ({
       q.eq = (c: string, v: unknown) => catena(() => { righe = righe.filter((r) => r[c] === v); });
       q.is = (c: string, v: unknown) => catena(() => { righe = righe.filter((r) => (r[c] ?? null) === v); });
       q.in = (c: string, v: unknown[]) => catena(() => { righe = righe.filter((r) => v.includes(r[c])); });
+      q.or = (testo: string) => catena(() => {
+        const prove = testo.split(",").map((pezzo) => {
+          const m = /^(\w+)\.(is\.null|not\.like|like)(?:\."(.*)\*")?$/.exec(pezzo);
+          if (!m) throw new Error(`Filtro non capito: ${pezzo}`);
+          const [, c, op, inizio] = m;
+          return (r: Riga) => {
+            const v = (r[c] ?? null) as string | null;
+            return op === "is.null" ? v === null : v !== null && v.startsWith(inizio) === (op === "like");
+          };
+        });
+        righe = righe.filter((r) => prove.some((va) => va(r)));
+      });
       q.order = (c: string, o: { ascending: boolean }) => catena(() => { ordini.push([c, o.ascending]); });
       const ordinate = () => [...righe].sort((a, b) => {
         for (const [c, asc] of ordini) { const x = String(a[c]).localeCompare(String(b[c])); if (x) return asc ? x : -x; }
@@ -67,6 +79,15 @@ describe("preventivi da importare in una commessa", () => {
   it("col cliente scelto escono solo i suoi", async () => {
     tabelle.quotes = [p("suo", "accettata", { customer_id: "c1" }), p("altro", "accettata", { customer_id: "c2" }), p("bozza-sua", "bozza", { customer_id: "c1" })];
     expect(await ids(A, { customerId: "c1" })).toEqual(["suo"]);
+  });
+
+  it("le copie di firma dei preventivi di settore restano fuori; il computo esce solo per la commessa normale", async () => {
+    tabelle.quotes = [
+      p("libero", "accettata", { customer_id: "c1", source: null }), p("a-mano", "accettata", { customer_id: "c1", source: "manual" }),
+      p("infissi", "accettata", { customer_id: "c1", source: "modulo:serramenti:x" }), p("computo", "accettata", { customer_id: "c1", source: "modulo:computo:y" }),
+    ];
+    expect((await ids(A)).sort()).toEqual(["a-mano", "computo", "libero"]);
+    expect((await ids(A, { customerId: "c1" })).sort()).toEqual(["a-mano", "libero"]);
   });
 
   it("dentro una commessa resta anche il preventivo da cui è nata, non quelli delle altre", async () => {

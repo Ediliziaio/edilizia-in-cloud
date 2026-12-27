@@ -24,6 +24,13 @@ export interface PreventivoImportabile {
 
 const PAGINA = 100;
 
+/**
+ * I preventivi di settore (serramenti, bagni, tetti…) hanno qui solo la copia di firma, senza voci: la loro commessa
+ * nasce dal preventivatore e il server rifiuta di crearla da qui. Fa eccezione il computo, che le voci le ha.
+ * Dal lavoro del committente non passa nemmeno quello (`converti-preventivo-cantiere`).
+ */
+const SENZA_COPIE_DI_SETTORE = 'source.is.null,source.not.like."modulo:*"';
+
 export async function leggiPreventiviImportabili(companyId: string, opz: {
   /** Solo i preventivi di questo cliente. */
   customerId?: string | null;
@@ -52,7 +59,8 @@ export async function leggiPreventiviImportabili(companyId: string, opz: {
   for (let da = 0; liberi.length < massimo; da += PAGINA) {
     let q = db.from("quotes").select(colonne)
       .eq("company_id", companyId).is("deleted_at", null)
-      .in("status", STATI_VINTI).is("variante_id", null);
+      .in("status", STATI_VINTI).is("variante_id", null)
+      .or(opz.customerId ? SENZA_COPIE_DI_SETTORE : `${SENZA_COPIE_DI_SETTORE},source.like."modulo:computo:*"`);
     if (opz.customerId) q = q.eq("customer_id", opz.customerId);
     const { data, error } = await q
       .order("created_at", { ascending: false }).order("id", { ascending: true }).range(da, da + PAGINA - 1);

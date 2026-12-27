@@ -64,7 +64,7 @@ export function ImportFromQuotePicker({ onSelect, disabled, customerId }: Import
               </div>
             )}
             {!isLoading && isError && <p role="alert" className="px-3 py-6 text-sm text-destructive">{t("Elenco non disponibile: riprova tra poco.")}</p>}
-            {!isLoading && !isError && <CommandEmpty>{customerId ? t("Nessun preventivo accettato e non ancora usato per questo committente.") : t("Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.")}</CommandEmpty>}
+            {!isLoading && !isError && <CommandEmpty>{quotes?.length ? t("Niente da mostrare.") : customerId ? t("Nessun preventivo accettato e non ancora usato per questo committente.") : t("Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.")}</CommandEmpty>}
             <CommandGroup>
               {(quotes ?? []).map((q) => {
                 const cfg = configStatoPreventivo(q.status);
