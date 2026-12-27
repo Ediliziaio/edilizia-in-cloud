@@ -19,6 +19,7 @@ import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { clientDelChiamante, righeVisibili } from "../_shared/permessoChiamante.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -75,14 +76,16 @@ Deno.serve(async (req: Request) => {
     };
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, cors);
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
     if (paymentBlock) return paymentBlock;
 
-    const ids = foto_ids && foto_ids.length > 0 ? foto_ids.slice(0, 10) : foto_id ? [foto_id] : [];
-    if (ids.length === 0) return errorResponse("foto_id o foto_ids obbligatorio", 400, cors);
+    const richieste = foto_ids && foto_ids.length > 0 ? foto_ids.slice(0, 10) : foto_id ? [foto_id] : [];
+    if (richieste.length === 0) return errorResponse("foto_id o foto_ids obbligatorio", 400, cors);
+    const ids = await righeVisibili(clientDelChiamante(req, company_id), "foto_cantiere", richieste, cors);
+    if (ids.length === 0) return errorResponse("Nessuna foto trovata", 404, cors);
 
     // Fetch foto records
     const { data: foto, error: fetchErr } = await supabaseAdmin

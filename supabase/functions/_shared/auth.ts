@@ -228,6 +228,11 @@ export async function aziendaAccessibile(
   return scadenza === null || scadenza === undefined || new Date(scadenza) > new Date();
 }
 
+/** Nessun altro ruolo oltre a «customer»: entra nel portale, non lavora in azienda. */
+export function soloClientePortale(roles: string[]): boolean {
+  return roles.length > 0 && roles.every((r) => r === "customer");
+}
+
 /**
  * Verifies that the authenticated user can operate inside a company scope.
  *
@@ -236,7 +241,9 @@ export async function aziendaAccessibile(
  * - super_admin can access every company;
  * - primary profile company is accepted;
  * - multi_company_access grants are accepted;
- * - optional role allow-list is enforced after tenant membership.
+ * - optional role allow-list is enforced after tenant membership;
+ * - soloInterni: chi è SOLO cliente del portale non passa (il suo profilo porta l'azienda
+ *   che lo serve, quindi l'appartenenza da sola lo farebbe entrare).
  */
 export async function requireCompanyAccess(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -244,7 +251,7 @@ export async function requireCompanyAccess(
   userId: string,
   companyId: string,
   corsHeaders: Record<string, string>,
-  options?: { allowedRoles?: string[] },
+  options?: { allowedRoles?: string[]; soloInterni?: boolean },
 ): Promise<CompanyAccessResult> {
   if (!companyId || typeof companyId !== "string") {
     throw new Response(
@@ -275,6 +282,13 @@ export async function requireCompanyAccess(
 
   const roles = ((userRoles ?? []) as Array<{ role: string }>).map((r) => r.role);
   const isSuperAdmin = roles.includes("super_admin");
+
+  if (options?.soloInterni && soloClientePortale(roles)) {
+    throw new Response(
+      JSON.stringify({ error: "Funzione riservata a chi lavora in azienda." }),
+      { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
 
   if (options?.allowedRoles?.length) {
     const hasAllowedRole = options.allowedRoles.some((role) => roles.includes(role));

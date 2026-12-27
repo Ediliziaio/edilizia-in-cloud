@@ -36,6 +36,7 @@ import { leggiImpostazionePiattaforma } from "../_shared/getPlatformSetting.ts";
 import type { LettoreXml } from "../_shared/fatturapaReader.ts";
 import { leggiFatturaRicevuta, lettaDiRiserva, motivoNonLeggibile } from "../_shared/fatturaRicevutaXml.ts";
 import { avvisaFatturaRicevuta, salvaFattureDelFile } from "../_shared/salvaFatturaRicevuta.ts";
+import { clientDelChiamante, richiediRegola } from "../_shared/permessoChiamante.ts";
 import {
   allegatoFattura,
   fatturaRicevutaPer,
@@ -448,6 +449,7 @@ serveConMetricheRapida("openapi-fatture-ricevute", async (req) => {
     } catch {
       return json({ error: "Accesso negato a questa azienda" }, 403);
     }
+    await richiediRegola(clientDelChiamante(req, company_id), [{ nome: "puo_gestire_documento_fiscale", argomenti: { _company_id: company_id, _tipo: "fattura" } }], "gestire la fatturazione elettronica", cors);
     const blocked = await planBlock(supabase, company_id, "sdi_live");
     if (blocked) return json(blocked, 403);
     // Un clic ripetuto non rifà il giro: ogni pagina dell'elenco è una GET.
@@ -459,6 +461,7 @@ serveConMetricheRapida("openapi-fatture-ricevute", async (req) => {
     }
     return json(await giro(company_id, true));
   } catch (e) {
+    if (e instanceof Response) return e;
     console.error("[openapi-fatture-ricevute]", e);
     return json({ error: String(e) }, 500);
   }

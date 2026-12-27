@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
       const { data: profile } = await supabaseAdmin.from("profiles").select("company_id").eq("id", userId).maybeSingle();
       companyId = profile?.company_id ?? null;
       if (!companyId) return errorResponse("Nessuna azienda associata", 400, corsHeaders);
-      await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders);
+      await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders, { soloInterni: true });
     }
     const bucket = interna && typeof payload.bucket === "string" && payload.bucket ? payload.bucket : "silvio-uploads";
     const path = typeof payload.storage_path === "string" ? payload.storage_path.trim() : "";
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     const maxChars = Math.min(280_000, Math.floor(payload.max_chars ?? 50_000));
     if (interna) {
       if (!userId) return errorResponse("Utente richiesto per leggere il documento", 403, corsHeaders);
-      await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders);
+      await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders, { soloInterni: true });
       await assertCommercialStorageActor(supabaseAdmin, { actorId: userId, bucket, path });
     }
     const { data: file, error } = await supabaseAdmin.storage.from(bucket).download(path);

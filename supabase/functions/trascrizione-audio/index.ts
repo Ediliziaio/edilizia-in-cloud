@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     const companyId: string | null = profile?.company_id ?? null;
     if (!companyId) return errorResponse("Nessuna azienda associata", 400, corsH);
-    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsH);
+    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsH, { soloInterni: true });
 
     const formData = await req.formData();
     const audioBlob = formData.get("audio") as Blob;

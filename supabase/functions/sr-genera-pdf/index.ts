@@ -30,6 +30,7 @@ import { condizioniDelPreventivoDalServer } from "../_shared/condizioniArchivio.
 import { valoriPerIlDocumento } from "../_shared/campiContratto.ts";
 import { buildMergeContext, substituteMergeTags } from "../_shared/quoteTemplateComposer.ts";
 import { CAMPI_IMMAGINE_SERRAMENTI, firmaImmaginiModello, firmatarioStorage } from "../_shared/immaginiModelloPdf.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 interface Payload {
   progetto_id: string;
@@ -206,6 +207,7 @@ Deno.serve(async (req: Request) => {
         return errorResponse("Non autorizzato per questo progetto", 403, corsHeaders);
       }
     }
+    await richiediRigaVisibile(clientDelChiamante(req, prog.company_id), "sr_progetti", prog.id, "Progetto non trovato", corsHeaders);
 
     if (prog.firmato_il || prog.stato === "accettato" || await preventivoFirmaAttiva(supabaseAdmin, prog.company_id, "sr", prog.id)) {
       return errorResponse("Il preventivo firmato o in firma non si rigenera. Crea una revisione per modificarlo.", 409, corsHeaders);
@@ -743,6 +745,7 @@ Deno.serve(async (req: Request) => {
       200, corsHeaders,
     );
   } catch (err) {
+    if (err instanceof Response) return err;
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[sr-genera-pdf] error", msg);
     if (supabaseAdmin && payloadProgettoId && companyId) {

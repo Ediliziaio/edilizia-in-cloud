@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     if (!testo && !(storage_bucket && storage_path)) {
       return errorResponse("Serve `text` oppure storage_bucket + storage_path", 400, cors);
     }
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
 
     // Bucket e percorso li sceglie chi chiama e il download è con la chiave di
     // servizio: solo il file che l'import carica nella cartella dell'azienda

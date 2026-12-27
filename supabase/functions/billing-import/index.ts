@@ -13,6 +13,7 @@ import {
 } from "../_shared/importFicStato.ts";
 import { riferimentoFatturaStornata } from "../_shared/notaCreditoRiferimento.ts";
 import { campiEmessaStorica, campiRicevutaStorica } from "../_shared/storicoFatture.ts";
+import { clientDelChiamante, richiediRegola } from "../_shared/permessoChiamante.ts";
 
 // Import da Fatture in Cloud a blocchi (vedi _shared/importFicStato.ts): pagine
 // per invocazione e tempo massimo prima di fermarsi e salvare il cursore.
@@ -76,6 +77,9 @@ Deno.serve(async (req) => {
       }
       if (!resolvedCompanyId) return json({ error: "Nessuna azienda associata all'utente" }, 404);
       companyId = resolvedCompanyId;
+      await richiediRegola(clientDelChiamante(req, companyId), [{ nome: "puo_gestire_documento_fiscale", argomenti: { _company_id: companyId, _tipo: "fattura" } },
+        // Chi gestisce le integrazioni la lancia dopo il collegamento, anche senza la fatturazione.
+        { nome: "has_permission_for_company", argomenti: { _user_id: user.id, _permission: "can_edit_settings_integrations", _company_id: companyId } }], "importare le fatture", cors);
     }
 
     const blocked = await planBlock(supabase, companyId, "billing_external");
@@ -608,6 +612,7 @@ Deno.serve(async (req) => {
 
     return json({ success: true, imported, updated, failed, total: invoices.length, received, errors: importErrors });
   } catch (e) {
+    if (e instanceof Response) return e;
     console.error("billing-import error:", e);
 
     // Fix #4: Log error to billing_integrations and billing_sync_log

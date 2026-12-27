@@ -3,6 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const stato = vi.hoisted(() => ({ handler: null as null | ((r: Request) => Promise<Response>), router: vi.fn(), usi: 0 }));
 const filtri: unknown[][] = [];
+/** Che la riga si debba poter vedere lo prova funzioniColPermessoDiChiChiama.test.ts. */
+vi.mock("../../../supabase/functions/_shared/permessoChiamante.ts", () => ({
+  clientDelChiamante: () => ({}),
+  richiediRigaVisibile: async (): Promise<void> => {},
+}));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({
   requireCompanyAccess: async (): Promise<void> => undefined,
   requireAuth: async () => ({ userId: "u", supabaseAdmin: { from: (tabella: string) => {

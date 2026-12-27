@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    await requireCompanyAccess(supabase, userId, body.company_id, CORS);
+    await requireCompanyAccess(supabase, userId, body.company_id, CORS, { soloInterni: true });
   } catch (r) {
     if (r instanceof Response) return r;
     throw r;

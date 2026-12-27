@@ -220,7 +220,7 @@ serve(async (req: Request) => {
 
     companyId = await resolveCompanyId(supabaseAdmin, userId);
     if (!companyId) return errorResponse("Nessuna azienda associata", 400, corsHeaders);
-    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders);
+    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders, { soloInterni: true });
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, companyId, corsHeaders);

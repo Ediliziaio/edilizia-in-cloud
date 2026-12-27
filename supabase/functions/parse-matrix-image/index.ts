@@ -436,7 +436,7 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       companyId = (profile as { company_id?: string } | null)?.company_id ?? "";
     }
-    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsH);
+    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsH, { soloInterni: true });
 
     // Credito PRIMA della chiamata (15/11/2026): prima si addebitava solo dopo.
     const preCredito = await precallCheck(supabaseAdmin, { company_id: companyId, task_kind: "vision_matrix" as never, estimated_tokens_total: 8000 });

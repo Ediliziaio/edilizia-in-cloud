@@ -22,6 +22,7 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { clientDelChiamante, richiediPermesso, righeVisibili } from "../_shared/permessoChiamante.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -212,15 +213,20 @@ Deno.serve(async (req: Request) => {
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, cors);
     await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    const chiamante = clientDelChiamante(req, company_id);
+    await richiediPermesso(chiamante, userId, company_id, ["can_edit_marketing_contacts"], "modificare i contatti", cors);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
     if (paymentBlock) return paymentBlock;
 
-    const ids = contact_ids && contact_ids.length > 0
+    const richiesti = contact_ids && contact_ids.length > 0
       ? contact_ids.slice(0, 50)
       : contact_id ? [contact_id] : [];
-    if (ids.length === 0) return errorResponse("contact_id o contact_ids obbligatorio", 400, cors);
+    if (richiesti.length === 0) return errorResponse("contact_id o contact_ids obbligatorio", 400, cors);
+    // Chi vede solo i contatti assegnati fa valutare solo quelli.
+    const ids = await righeVisibili(chiamante, "marketing_contacts", richiesti, cors);
+    if (ids.length === 0) return errorResponse("Nessun contatto trovato", 404, cors);
 
     // Fetch contacts
     const { data: contacts, error: fetchErr } = await supabaseAdmin

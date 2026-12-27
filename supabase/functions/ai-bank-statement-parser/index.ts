@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
     if (!account?.company_id) return errorResponse("Conto non trovato", 404, cors);
 
     const company_id = account.company_id as string;
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
     if (paymentBlock) return paymentBlock;
 

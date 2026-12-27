@@ -48,7 +48,7 @@ serve(async (req: Request) => {
       .from("profiles").select("company_id").eq("id", userId).maybeSingle();
     const companyId: string | null = profile?.company_id ?? null;
     if (!companyId) return errorResponse("Nessuna azienda associata", 400, corsHeaders);
-    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders);
+    await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders, { soloInterni: true });
 
     // Parse multipart
     const formData = await req.formData();

@@ -24,6 +24,7 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
 import { scegliContoDiSaldo, type ContoFic, type MetodoFic } from "../_shared/contoDiSaldoFic.ts";
 import { nuovoPagato, pagatoSuFic, ripartisciPagamenti, statoLocale, type AzionePagamento } from "../_shared/pagamentiFic.ts";
+import { clientDelChiamante, richiediPermesso, richiediScrittura } from "../_shared/permessoChiamante.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const FIC_CLIENT_ID = Deno.env.get("FIC_CLIENT_ID") || "";
@@ -141,6 +142,15 @@ Deno.serve(async (req) => {
     if (!isInternal) {
       const ok = await canAccessCompany(supabase, userId!, inv.company_id);
       if (!ok) return json({ error: "Accesso negato a questa azienda" }, 403);
+      // Chi può registrare l'incasso qui può riportarlo di là: dalla fattura e dallo scadenzario
+      // (puo_incassare_fatture), dalla banca (puo_riconciliare_banca) o dalla prima nota.
+      const chiamante = clientDelChiamante(req, inv.company_id);
+      await richiediScrittura(chiamante, inv.company_id, cors);
+      const { data: puoIncassare } = await chiamante.rpc("puo_incassare_fatture", { _company_id: inv.company_id });
+      const { data: puoRiconciliare } = puoIncassare === true ? { data: true } : await chiamante.rpc("puo_riconciliare_banca", { p_company: inv.company_id });
+      if (puoIncassare !== true && puoRiconciliare !== true) {
+        await richiediPermesso(chiamante, userId!, inv.company_id, ["can_view_prima_nota"], "registrare incassi", cors);
+      }
     }
 
     if (alignBank) {
@@ -275,6 +285,7 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, conto: conto?.name ?? null, pagato: pagatoDopo });
   } catch (e) {
+    if (e instanceof Response) return e;
     return json({ error: String(e) }, 500);
   }
 });

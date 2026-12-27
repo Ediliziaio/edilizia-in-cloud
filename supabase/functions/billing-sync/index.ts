@@ -6,6 +6,7 @@ import { createAdapter } from "../_shared/billingAdapter.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { clientDelChiamante, richiediRegola } from "../_shared/permessoChiamante.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -39,6 +40,7 @@ Deno.serve(async (req) => {
 
     // Verifica ownership: l'utente deve appartenere all'azienda della fattura (SEC-013)
     if (!await canAccessCompany(supabaseAdmin, userId, invoice.company_id)) return json({ error: "Non autorizzato" }, 403);
+    await richiediRegola(clientDelChiamante(req, invoice.company_id), [{ nome: "puo_gestire_documento_fiscale", argomenti: { _company_id: invoice.company_id, _tipo: "fattura" } }], "aggiornare le fatture", corsH);
     const blocked = await planBlock(supabaseAdmin, invoice.company_id, "billing_external");
     if (blocked) return json(blocked, 403);
 
@@ -165,6 +167,7 @@ Deno.serve(async (req) => {
 
     return json(result);
   } catch (e) {
+    if (e instanceof Response) return e;
     console.error("billing-sync error:", e);
     return json({ error: String(e) }, 500);
   }

@@ -31,6 +31,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { indiceProdottiImport } from '../_shared/riconosciProdottoImport.ts';
+import { clientDelChiamante, richiediPermesso } from "../_shared/permessoChiamante.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -543,6 +544,7 @@ serve(async (req: Request) => {
     }
 
     await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders);
+    await richiediPermesso(clientDelChiamante(req, companyId), userId, companyId, ["can_edit_settings_pricing"], "modificare il listino", corsHeaders);
     if (!payload || !Array.isArray(payload.rows) || !payload.object_type) {
       return errorResponse("Payload non valido", 400, corsHeaders);
     }

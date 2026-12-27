@@ -17,6 +17,7 @@ import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { operaiDaProporre, operaiPerIlModello, periodoDaControllare, suggerimentiVerificati } from "../_shared/allocazioneOperai.ts";
 import { oggiRoma } from "../_shared/condizioniData.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -69,6 +70,7 @@ Deno.serve(async (req: Request) => {
       return errorResponse("order_id e company_id obbligatori", 400, cors);
     }
     await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await richiediRigaVisibile(clientDelChiamante(req, company_id), "orders_visibili", order_id, "Ordine non trovato", cors);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);

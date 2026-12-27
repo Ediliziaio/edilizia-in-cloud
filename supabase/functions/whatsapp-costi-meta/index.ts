@@ -15,6 +15,7 @@ import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.
 import { chiamataInternaValida } from "../_shared/chiamataInterna.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { resolveWhatsAppSender } from "../_shared/resolveWhatsAppSender.ts";
+import { clientDelChiamante, richiediPermesso } from "../_shared/permessoChiamante.ts";
 
 const VERSIONE = Deno.env.get("META_PRICING_API_VERSION") || "v23.0";
 const GIORNO = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +44,7 @@ Deno.serve(async (req) => {
     } else {
       const { userId, supabaseAdmin } = await requireAuth(req, cors);
       await requireCompanyAccess(supabaseAdmin, userId, companyId, cors);
+      await richiediPermesso(clientDelChiamante(req, companyId), userId, companyId, ["__solo_amministratori__"], "vedere i costi di WhatsApp", cors);
       admin = supabaseAdmin;
     }
 

@@ -54,7 +54,7 @@ export async function handleAutomationEmailRender(req: Request): Promise<Respons
     companyId = profile?.company_id || null;
   }
   if (companyId) {
-    try { await requireCompanyAccess(admin, user.id, companyId, cors); }
+    try { await requireCompanyAccess(admin, user.id, companyId, cors, { soloInterni: true }); }
     catch (error) { return error instanceof Response ? error : json({ error: "Accesso azienda negato" }, 403); }
   }
   const mode = payload.mode === "test" ? "test" : "preview";

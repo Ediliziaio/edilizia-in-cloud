@@ -25,6 +25,7 @@ import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { leggiImpostazionePiattaforma } from "../_shared/getPlatformSetting.ts";
 import { gettoneCallback } from "../_shared/ricevuteOpenapi.ts";
+import { clientDelChiamante, richiediRegola } from "../_shared/permessoChiamante.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
@@ -47,6 +48,7 @@ Deno.serve(async (req) => {
     } catch {
       return json({ error: "Accesso negato a questa azienda" }, 403);
     }
+    await richiediRegola(clientDelChiamante(req, company_id), [{ nome: "puo_gestire_documento_fiscale", argomenti: { _company_id: company_id, _tipo: "fattura" } }], "gestire la fatturazione elettronica", cors);
 
     const blocked = await planBlock(supabase, company_id, "sdi_live");
     if (blocked) return json(blocked, 403);
@@ -160,6 +162,7 @@ Deno.serve(async (req) => {
         : "Registrazione fallita: verifica i dati anagrafici e il token openapi.",
     }, stato === "registrato" ? 200 : 502);
   } catch (err) {
+    if (err instanceof Response) return err;
     return json({ error: `Errore interno: ${(err as Error).message}` }, 500);
   }
 });
