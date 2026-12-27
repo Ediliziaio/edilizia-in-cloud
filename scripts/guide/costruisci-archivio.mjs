@@ -16,6 +16,15 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Le frasi scritte come verbale di collaudo («nella prova il campo era vuoto») diventano istruzioni per chi legge.
+const riscritture = JSON.parse((await import("node:fs")).readFileSync(new URL("./riscritture.json", import.meta.url), "utf8"));
+const perUtente = v => typeof v === "string" ? Object.entries(riscritture).reduce((t, [da, a]) => t.split(da).join(a), v)
+    .replace(/(^|[.!?»:] )(?:Nella prova|In questa prova|Nella demo|Nella registrazione|Nel video),? /g, "$1Per esempio: ").replace(/ {2,}/g, " ").trim()
+  : Array.isArray(v) ? v.map(perUtente) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, perUtente(x)])) : v;
+
+// Come lo direbbe un impresario: si somma alle domande della guida, senza toccare i file di chi la cura.
+const modi = JSON.parse((await import("node:fs")).readFileSync(new URL("./modi-di-dire.json", import.meta.url), "utf8"));
+
 const prova = process.argv.includes("--prova");
 const fonte = process.env.GUIDE_EIC ?? join(homedir(), "Guide-EIC-2612");
 const uscita = join(dirname(fileURLToPath(import.meta.url)), "../../public/guide", prova ? "prova" : "");
@@ -86,13 +95,16 @@ for (const c of cards) {
 }
 const operativo = join(fonte, "Operativo");
 for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.endsWith(".json")).sort() : []) {
-  for (const g of JSON.parse(readFileSync(join(operativo, f), "utf8")).guide) {
+  for (const g of perUtente(JSON.parse(readFileSync(join(operativo, f), "utf8")).guide)) {
     guide.push({
-      indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: g.domande, faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
+      indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: [...g.domande, ...(modi[g.chiave] ?? [])], faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
       dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
     });
   }
 }
+
+// Lo stesso vale per le guide di dettaglio, che parlano di prove, demo e riprese.
+for (const g of guide) g.dettaglio = perUtente(g.dettaglio);
 
 const ids = new Set();
 for (const { indice, dettaglio } of guide) {

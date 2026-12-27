@@ -164,7 +164,8 @@ export function creaRicerca(guide: GuidaIndicizzata[]) {
       if (voto > 0 && importanza.has("#preventivo") && !importanza.has("#fattura") && v.titolo.has("#fattura")) voto -= 0.13;
       // Le guide «come funziona» sono la mappa: non passano davanti a chi ha un lavoro preciso da fare.
       if (voto > 0 && v.guida.id.startsWith("come-") && !importanza.has("#funziona")) voto -= 0.2;
-      if (voto > 0 && v.guida.principale) voto += 0.05;
+      // Le guide di tutti i giorni passano davanti alle pagine di dettaglio, se rispondono a buona parte della domanda.
+      if (voto > 0 && v.guida.principale) voto += copertura >= 0.5 ? 0.11 : 0.05;
       // Si afferma solo se la guida risponde a tutti gli argomenti nominati, non alla maggior parte.
       const intera = [...l.concetti].every(c => CONTORNO.has(c) || (v.pesi.get(c) ?? 0) >= PESI.domande);
       return { guida: v.guida, titolo: v.titolo, voto, copertura, intera, fa: !l.azioni.size || [...l.azioni].some(a => v.azioni.has(a)) };
