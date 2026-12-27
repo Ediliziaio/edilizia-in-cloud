@@ -3,7 +3,7 @@
  *
  * Banner sticky in alto che notifica stati critici dell'abbonamento:
  *   - trial (con countdown + warning ultimi 3gg + expired)
- *   - past_due (pagamento fallito) → CTA aggiorna metodo via Stripe Portal
+ *   - past_due (pagamento fallito, solo per company_admin) → CTA aggiorna metodo via Stripe Portal
  *   - cancellation_pending (sub cancellata, attiva fino X) → CTA riattiva
  *   - suspended → CTA contatta supporto
  *   - expired → CTA rinnova
@@ -17,6 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useOpenBillingPortal } from "@/hooks/useBilling";
 import { useBillingActivationGate } from "@/hooks/useBillingActivationGate";
 import { useSospensioneAutomatica } from "@/hooks/useSospensioneAutomatica";
+import { pagamentoNonRiuscito } from "@/lib/paymentStatus";
 import { useState } from "react";
 import { AlertTriangle, Clock, XCircle, CreditCard, Loader2, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,9 @@ export function SubscriptionBanner() {
   const { companyStatus, trialDaysLeft, trialExpired } = useSubscriptionLimits({ includeUsageCounts: false });
   const { needsBillingData, canManage } = useBillingActivationGate();
   const openPortal = useOpenBillingPortal();
-  const stato: string = companyStatus;
+  // Il pagamento fallito lo vede solo l'amministratore dell'azienda: operai,
+  // tecnici e ufficio non possono farci niente.
+  const stato: string = canManage && pagamentoNonRiuscito(effectiveCompany) ? "past_due" : companyStatus;
   const sospensioneAttiva = useSospensioneAutomatica(stato === "past_due" && !!effectiveCompany && !isImpersonating);
 
   if (isImpersonating) return null;

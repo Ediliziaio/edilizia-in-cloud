@@ -191,3 +191,18 @@ export function getEffectiveMRR(
 ): number {
   return isEffectivelyPaying(company) ? (planMonthlyPrice ?? 0) : 0;
 }
+
+/** Stati Stripe di un rinnovo che non si riesce a incassare. */
+const STATI_PAGAMENTO_NON_RIUSCITO = new Set(["past_due", "unpaid"]);
+
+/**
+ * L'ultimo addebito dell'abbonamento non è riuscito e l'azienda lavora ancora.
+ * Il dato sta in `stripe_subscription_status`: `status` non vale mai "past_due"
+ * (il CHECK sulla tabella non lo ammette). Sospesa o scaduta ha il suo avviso;
+ * in omaggio non deve pagare.
+ */
+export function pagamentoNonRiuscito(company: CompanyPaymentShape | null | undefined): boolean {
+  if (!company || String(company.status ?? "").toLowerCase() !== "active") return false;
+  if (GIFTED_EXEMPT_METHODS.has(String(company.payment_method ?? "none").toLowerCase())) return false;
+  return STATI_PAGAMENTO_NON_RIUSCITO.has(String(company.stripe_subscription_status ?? "").toLowerCase());
+}
