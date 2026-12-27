@@ -176161,6 +176161,7 @@ export type Database = {
         Args: { p_survey: string }
         Returns: string
       }
+      sospensione_automatica_attiva: { Args: never; Returns: boolean }
       sottofase_applica_avanzata: {
         Args: {
           p_giorno: string
