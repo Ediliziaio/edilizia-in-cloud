@@ -52599,6 +52599,7 @@ const dizionario: Dizionario = {
   "SSL/TLS diretto (SSL)": "SSL/TLS direct (SSL)",
   "Server in uscita (SMTP)": "Server de trimitere (SMTP)",
   "SSL/TLS diretto (SSL su 465 → ON; STARTTLS su 587 → OFF)": "SSL/TLS direct (SSL pe 465 → ON; STARTTLS pe 587 → OFF)",
+  "Solo la ricezione (IMAP) è verificata. Controlla i dati SMTP e ripeti il test.": "Doar primirea (IMAP) a fost verificată. Verifică datele SMTP și repetă testul.",
   "Ricezione (IMAP) e invio (SMTP) verificati. Puoi salvare.": "Primirea (IMAP) și trimiterea (SMTP) au fost verificate. Poți salva.",
   "Test connessione": "Testează conexiunea",
   "Salva account": "Salvează contul",
