@@ -17,6 +17,7 @@ import { MemoryRouter } from "react-router-dom";
 
 const stato = vi.hoisted(() => ({
   dipendenti: [] as Array<Record<string, unknown>>,
+  invii: [] as Array<{ metodo: string; dati: Record<string, unknown> }>,
   squadre: [] as Array<Record<string, unknown>>,
   erroreElimina: null as unknown,
   rispostaCreaAccesso: { data: null as unknown, error: null as unknown },
@@ -29,6 +30,11 @@ vi.mock("@/integrations/supabase/client", () => {
     let eliminando = false;
     const b: Record<string, unknown> = {};
     for (const metodo of ["select", "eq", "order"]) b[metodo] = () => b;
+    for (const metodo of ["insert", "update"]) b[metodo] = (dati: Record<string, unknown>) => {
+      if (tabella === "external_teams") stato.invii.push({ metodo, dati });
+      return b;
+    };
+    b.single = async () => ({ data: { id: "t1" }, error: null as unknown });
     b.delete = () => { eliminando = true; return b; };
     b.then = (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
       Promise.resolve(
@@ -55,7 +61,11 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/components/employees/WorkLogsAdminTab", () => ({ WorkLogsAdminTab: () => <p>Rapportini contenuto</p> }));
 vi.mock("@/components/employees/EmployeeDialog", () => ({ EmployeeDialog: (): null => null }));
-vi.mock("@/components/employees/ExternalTeamDialog", () => ({ ExternalTeamDialog: (): null => null }));
+vi.mock("@/components/employees/ExternalTeamDialog", () => ({ ExternalTeamDialog: ({ open, onSave }: {
+  open: boolean; onSave: (data: Record<string, unknown>) => void;
+}) => open ? <button onClick={() => onSave({
+  name: "Posa Nord", is_active: false, kind: "interna", color: "#112233", vat_rate: 0,
+})}>Salva squadra interna</button> : null }));
 vi.mock("@/components/employees/EmployeeAttachments", () => ({ EmployeeAttachments: (): null => null }));
 vi.mock("@/components/employees/ExternalTeamAttachments", () => ({ ExternalTeamAttachments: (): null => null }));
 
@@ -108,6 +118,7 @@ function pagina(props: { soloLettura?: boolean; soloLetturaSquadre?: boolean } =
 beforeEach(() => {
   stato.dipendenti = [LUIGI];
   stato.squadre = [];
+  stato.invii = [];
   stato.erroreElimina = null;
   stato.rispostaCreaAccesso = { data: { success: true, temp_password: "Tmp-Pass-9876" }, error: null as unknown };
   stato.toasts = [];
@@ -175,6 +186,19 @@ describe("Dipendenti: sola lettura onesta", () => {
     expect(screen.getByRole("button", { name: "Elimina Luigi Blu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Crea l'accesso per Luigi Blu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Documenti di Luigi Blu" })).toBeEnabled();
+  });
+
+  it.each(["insert", "update"])("salva tipo, colore e stato della squadra con %s", async (metodo) => {
+    stato.squadre = [{ id: "t1", name: "Posa Nord", kind: "esterna", is_active: true }];
+    pagina();
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /Squadre/ }), { button: 0, ctrlKey: false });
+    await screen.findByText("Posa Nord");
+    fireEvent.click(screen.getByRole("button", { name: metodo === "insert" ? "Nuova squadra" : "Modifica Posa Nord" }));
+    fireEvent.click(await screen.findByText("Salva squadra interna"));
+    await waitFor(() => expect(stato.invii).toHaveLength(1));
+    expect(stato.invii[0]).toMatchObject({ metodo, dati: { kind: "interna", is_active: false, color: "#112233" } });
+    expect(stato.invii[0].dati).not.toHaveProperty("leader_user_id");
+    expect(stato.invii[0].dati).not.toHaveProperty("subappaltatore_id");
   });
 
   it("le squadre esterne si spengono a parte: le modifica anche chi ha «Configurazione Ordini — Modifica»", async () => {

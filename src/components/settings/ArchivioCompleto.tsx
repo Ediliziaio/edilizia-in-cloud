@@ -169,7 +169,16 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
           {a.elenchi_incompleti > 0 && <p className="text-sm">{tr("Elenchi incompleti: {n}. Quali sono è scritto in Leggimi.zip.", { n: numero(a.elenchi_incompleti) })}</p>}
           {a.mancanti_totali > 0 && (
             <details className="text-sm">
-              <summary className="cursor-pointer">{tr("File non letti: {n}", { n: numero(a.mancanti_totali) })}</summary>
+              <summary className="cursor-pointer">
+                {tr("Segnalazioni sugli allegati mancanti: {n}", { n: numero(a.mancanti_totali) })}
+                {a.file_attesi !== null && (
+                  <span className="block">{tr("File inclusi: {file} su {attesi} attesi.", { file: numero(a.file_fatti), attesi: numero(a.file_attesi) })}</span>
+                )}
+              </summary>
+              <p className="mt-1">{tr("Una segnalazione può riguardare più file.")}</p>
+              {a.mancanti.length < a.mancanti_totali && (
+                <p>{tr("Qui trovi solo i dettagli delle prime {n} segnalazioni.", { n: numero(a.mancanti.length) })}</p>
+              )}
               <ul className="mt-1 max-h-48 overflow-auto text-xs text-muted-foreground">
                 {a.mancanti.map((m) => <li key={m.file} className="break-all py-0.5">{m.file} — {m.motivo}</li>)}
               </ul>
