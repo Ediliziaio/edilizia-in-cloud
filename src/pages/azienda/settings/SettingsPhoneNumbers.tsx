@@ -383,8 +383,8 @@ export default function SettingsPhoneNumbers() {
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle data-guide-id="integrazioni-tel-avviso">{t("Rilasciare il numero?")}</AlertDialogTitle>
+                    <AlertDialogHeader data-guide-id="integrazioni-tel-avviso">
+                      <AlertDialogTitle>{t("Rilasciare il numero?")}</AlertDialogTitle>
                       <AlertDialogDescription>
                         {t("{numero} non sarà più tuo e chi lo chiama non ti troverà. Non si può annullare.", { numero: num.phone_number })}
                         {gemelliAi.some((n) => n.agent_id) && <> {t("Lo usa anche un agente AI, che smetterà di rispondere.")}</>}
