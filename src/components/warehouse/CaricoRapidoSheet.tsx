@@ -816,7 +816,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={movementLayout}>
+      <DialogContent className={movementLayout} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className={movementHeader}>
           <DialogTitle className={movementTitle}>
             <ArrowDownToLine className={movementIcon} aria-hidden />

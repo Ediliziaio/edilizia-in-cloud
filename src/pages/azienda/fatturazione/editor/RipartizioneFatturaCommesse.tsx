@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,6 +58,14 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
       return snapshotValido(data);
     },
   });
+  // Il totale letto è quello salvato: finito il salvataggio della bozza va riletto, altrimenti resta quello di prima
+  // (una bozza appena compilata chiedeva ancora «un totale positivo»).
+  const eraSospesa = useRef(sospesa);
+  const { refetch: rileggiQuote } = query;
+  useEffect(() => {
+    if (eraSospesa.current && !sospesa && companyId && fatturaId) void rileggiQuote();
+    eraSospesa.current = sospesa;
+  }, [sospesa, companyId, fatturaId, rileggiQuote]);
   const salvataggio = useMutation({
     mutationFn: async ({ versione, quote }: { versione: string; quote: Quota[] }) => {
       const { data, error } = await supabase.rpc("fattura_quote_salva" as never, { p_company: companyId, p_fattura: fatturaId, p_versione: versione, p_quote: quote } as never);

@@ -32,6 +32,7 @@ const stato = vi.hoisted(() => ({
   sessioni: [] as Array<Record<string, unknown>>,
   chiamateFunzioni: [] as Array<{ nome: string; body: Record<string, unknown> }>,
   rispostaFunzione: { data: { success: true } as unknown, error: null as unknown },
+  modifiche: [] as Array<{ tabella: string; valori: Record<string, unknown> }>,
   toasts: [] as Array<{ tipo: string; testo: string; descrizione?: string }>,
 }));
 
@@ -39,6 +40,12 @@ vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string) => {
     const b: Record<string, unknown> = {};
     for (const metodo of ["select", "eq", "in", "order", "limit"]) b[metodo] = () => b;
+    b.update = (valori: Record<string, unknown>) => {
+      stato.modifiche.push({ tabella, valori });
+      const fine: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ error: null as unknown, count: 1 }).then(ok) };
+      fine.eq = () => fine;
+      return fine;
+    };
     b.insert = () => Promise.resolve({ data: null as unknown, error: null as unknown });
     b.then = (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => {
       let data: unknown[] = [];
@@ -120,6 +127,7 @@ function riga(nome: string) {
 
 beforeEach(() => {
   stato.mobile = false;
+  stato.modifiche = [];
   stato.isAdmin = true;
   stato.canEditSettingsPeople = false;
   stato.canViewSettingsPeople = true;
@@ -207,6 +215,21 @@ describe("Elenco utenti: chi può fare cosa", () => {
     expect(await screen.findByRole("menuitem", { name: /Blocca accesso/ })).toBeVisible();
     expect(screen.getByRole("menuitem", { name: /Elimina/ })).toBeVisible();
     expect(screen.getByRole("menuitem", { name: /Aggiungi ruolo Venditore/ })).toBeVisible();
+  });
+
+  it("«Blocca accesso» dal menu chiede conferma prima di chiudere fuori la persona", async () => {
+    elenco();
+    await screen.findByText("Paolo Gialli");
+    const apri = async () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Azioni per Paolo Gialli" }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: /Blocca accesso/ }));
+      return within(await screen.findByRole("alertdialog", { name: "Bloccare l'accesso?" }));
+    };
+    fireEvent.click((await apri()).getByRole("button", { name: "Annulla" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(stato.modifiche).toEqual([]);
+    fireEvent.click((await apri()).getByRole("button", { name: "Blocca accesso" }));
+    await waitFor(() => expect(stato.modifiche).toEqual([{ tabella: "profiles", valori: expect.objectContaining({ is_blocked: true }) }]));
   });
 
   it("«Team & Utenti — Modifica» non basta: il server rifiuta, quindi i pulsanti non ci sono", async () => {

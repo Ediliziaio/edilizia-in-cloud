@@ -47,7 +47,7 @@ export function useMetodoRate(fatturaId: string | undefined, enabled: boolean) {
 /** I conti adatti al metodo: la cassa per i contanti, gli altri per tutto il resto. */
 export function contiPerMetodo(conti: readonly ContoPrimaNota[], metodo: string): ContoPrimaNota[] {
   return conti.filter((c) => {
-    const cassa = c.cassa ?? (!c.bank_account_id && /cassa/i.test(c.account_label));
+    const cassa = c.cassa ?? (!c.bank_account_id && /\bcassa\b/i.test(c.account_label));
     return metodo === "contanti" ? cassa : !cassa;
   });
 }

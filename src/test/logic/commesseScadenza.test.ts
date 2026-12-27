@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Scadenza } from "@/hooks/useScadenzario";
+import { controparteScadenza, type Scadenza } from "@/hooks/useScadenzario";
 import { commesseScadenza, completaCommesseScadenze, noteFattureScadenze } from "@/lib/finance/commesseScadenza";
 
 const stato=vi.hoisted(()=>({chiamate:[] as Array<{tabella:string;company?:string;ids?:string[]}>,errore:false}));
@@ -48,4 +48,15 @@ it("rende riconoscibile il cantiere con codice zero nella tabella senza richiest
   })]);
   expect(commesseScadenza(s)).toBe("Via Roma · 0");
   expect(stato.chiamate).toHaveLength(0);
+});
+
+describe("Cliente di una scadenza nata da una fattura emessa qui", () => {
+  const nuda = { invoices: null, suppliers: null, orders: null, marketing_contacts: null };
+  it("lo prende dal titolo, con o senza rata", () => {
+    expect(controparteScadenza({ ...nuda, auto_source: "documento_fiscale", description: "FT-2026-12 — Rossi Srl (rata 1/2)" })).toBe("Rossi Srl");
+    expect(controparteScadenza({ ...nuda, auto_source: "documento_fiscale", description: "FT-2026-12 — Bianchi — Figli" })).toBe("Bianchi — Figli");
+  });
+  it("non inventa un nome per le scadenze scritte a mano", () => {
+    expect(controparteScadenza({ ...nuda, auto_source: null, description: "Rata — furgone" })).toBeNull();
+  });
 });

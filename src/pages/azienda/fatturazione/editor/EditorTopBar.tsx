@@ -22,6 +22,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useState } from "react";
+import { ConvertiInFatturaDialog } from "@/components/fatturazione/ConvertiInFatturaDialog";
 import { formatRelativeTime } from "@/lib/formatters";
 import type { EditorState } from "./useEditorState";
 import type { TipoDocumento, StatoDocumento } from "@/types/fatturazione";
@@ -144,6 +145,7 @@ export function EditorTopBar({
   const annoEmissione = Number(String(state.data_emissione ?? "").slice(0, 4)) || new Date().getFullYear();
   const companyLogo = (effectiveCompany as Company | null)?.logo_url;
   const [confermaEmissione, setConfermaEmissione] = useState(false);
+  const [confermaConversione, setConfermaConversione] = useState(false);
   // La data con cui emettere: oggi, salvo che la si cambi nel dialogo.
   const [dataEmissione, setDataEmissione] = useState(oggiIso);
 
@@ -326,7 +328,7 @@ export function EditorTopBar({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-emerald-600 font-medium"
-                    onClick={onConvertToFattura}
+                    onClick={() => setConfermaConversione(true)}
                     disabled={isConvertLoading||(authorization&&(!authorization.create||!authorization.edit))}
                   >
                     <FileText className="h-3.5 w-3.5 mr-2" />
@@ -362,7 +364,7 @@ export function EditorTopBar({
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>{t("Eliminare questa bozza?")}</AlertDialogTitle>
-                    <AlertDialogDescription>{t("Questa bozza di {valore} verrà eliminata. L'azione non può essere annullata.", { valore: (TIPO_LABELS[tipo] ? t(TIPO_LABELS[tipo]) : tipo) })}</AlertDialogDescription>
+                    <AlertDialogDescription>{t("Questa bozza di {valore} andrà nel Cestino: da lì puoi ripristinarla.", { valore: (TIPO_LABELS[tipo] ? t(TIPO_LABELS[tipo]) : tipo) })}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
@@ -376,8 +378,9 @@ export function EditorTopBar({
               <Button
                 size="sm"
                 className="h-8 gap-1.5 shadow-sm max-sm:ml-auto max-sm:px-2.5"
-                disabled={isSaving || isEmitting || !canEmit}
+                disabled={isEmitting || !canEmit}
                 onClick={() => {
+                  // Durante il salvataggio automatico si apre lo stesso: è la conferma ad aspettare che finisca.
                   // Le regole di blocco non cambiano: con dati mancanti non si emette.
                   if ((validationErrorCount ?? 0) > 0) onEmissioneBloccata?.();
                   else setConfermaEmissione(true);
@@ -412,38 +415,26 @@ export function EditorTopBar({
 
           {/* Converti in Fattura — visibile per proforma/preventivo emesse */}
           {!isBozza && ["proforma", "preventivo"].includes(state.tipo) && state.stato !== "annullata" && onConvertToFattura && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  size="sm"
-                  className="h-8 gap-1.5 shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
-                  disabled={isConvertLoading}
-                >
-                  {isConvertLoading
-                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    : <FileText className="h-3.5 w-3.5" />
-                  }
-                  <span className="hidden sm:inline">{t("Converti in Fattura")}</span>
-                  <span className="sm:hidden">{t("Fattura")}</span>
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("Convertire in fattura?")}</AlertDialogTitle>
-                  <AlertDialogDescription>{t("Verrà creata una nuova fattura con gli stessi dati di {valore} N° {numero}. Il documento originale verrà segnato come annullato.", { valore: (TIPO_LABELS[tipo] ? t(TIPO_LABELS[tipo]) : tipo), numero: String(state.numero ?? "") })}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={onConvertToFattura} className="bg-emerald-600 hover:bg-emerald-700">
-                    {t("Converti in Fattura")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white"
+              disabled={isConvertLoading}
+              onClick={() => setConfermaConversione(true)}
+            >
+              {isConvertLoading
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : <FileText className="h-3.5 w-3.5" />
+              }
+              <span className="hidden sm:inline">{t("Converti in Fattura")}</span>
+              <span className="sm:hidden">{t("Fattura")}</span>
+            </Button>
           )}
 
         </div>
       </div>
+
+      <ConvertiInFatturaDialog documento={confermaConversione ? state : null} onChiudi={() => setConfermaConversione(false)}
+        onConverti={() => onConvertToFattura?.()} />
 
       {/* La fattura verso lo SDI: fase, cosa vuol dire, cosa fare. */}
       <SdiStatoBanner

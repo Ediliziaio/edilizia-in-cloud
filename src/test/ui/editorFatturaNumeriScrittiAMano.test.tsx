@@ -507,6 +507,7 @@ describe("Editor della fattura: la pagina con un numero che non si legge", () =>
     await montaPagina({ tipo: "proforma" });
     fireEvent.pointerDown(screen.getByRole("button", { name: "Altre azioni sul documento" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Converti in Fattura" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Converti in Fattura" }));
     expect(m.errore).toHaveBeenCalledWith("Modifiche non salvate", motivo);
     expect(m.converti).not.toHaveBeenCalled();
   });

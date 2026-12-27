@@ -84322,5 +84322,8 @@ const dizionario: Dizionario = {
   "Chi vende per te.": "Who sells for you.",
   "Sezioni attive": "Active sections",
   "Spegni quello che non usi: sparisce dal menu per tutta l’azienda, i dati restano": "Turn off what you don’t use: it disappears from the menu for the whole company, your data stays",
+  "Rileggi giacenza": "Reload stock",
+  "Questa bozza di {valore} andrà nel Cestino: da lì puoi ripristinarla.": "This {valore} draft will go to the Trash: you can restore it from there.",
+  "Già in elenco, non importati: {n}": "Already in the list, not imported: {n}",
 };
 export default dizionario;

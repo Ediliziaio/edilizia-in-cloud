@@ -84604,5 +84604,8 @@ const dizionario: Dizionario = {
   "Chi vende per te.": "Cine vinde pentru tine.",
   "Sezioni attive": "Secțiuni active",
   "Spegni quello che non usi: sparisce dal menu per tutta l’azienda, i dati restano": "Oprește ce nu folosești: dispare din meniu pentru toată firma, datele rămân",
+  "Rileggi giacenza": "Recitește stocul",
+  "Questa bozza di {valore} andrà nel Cestino: da lì puoi ripristinarla.": "Această ciornă de {valore} va ajunge în Coș: de acolo o poți restaura.",
+  "Già in elenco, non importati: {n}": "Deja în listă, neimportați: {n}",
 };
 export default dizionario;

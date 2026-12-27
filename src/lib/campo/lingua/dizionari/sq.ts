@@ -84584,5 +84584,8 @@ const dizionario: Dizionario = {
   "Chi vende per te.": "Kush shet për ty.",
   "Sezioni attive": "Seksione aktive",
   "Spegni quello che non usi: sparisce dal menu per tutta l’azienda, i dati restano": "Fik atë që nuk përdor: zhduket nga menuja për të gjithë firmën, të dhënat mbeten",
+  "Rileggi giacenza": "Rilexo gjendjen",
+  "Questa bozza di {valore} andrà nel Cestino: da lì puoi ripristinarla.": "Ky draft i {valore} do të shkojë te Koshi: prej andej mund ta rikthesh.",
+  "Già in elenco, non importati: {n}": "Tashmë në listë, të paimportuar: {n}",
 };
 export default dizionario;

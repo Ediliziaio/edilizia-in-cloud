@@ -36,6 +36,7 @@ import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImport
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { documentoEliminabile, emessaMaiUscita } from "@/lib/fatturazione/correggibile";
+import { ConvertiInFatturaDialog } from "@/components/fatturazione/ConvertiInFatturaDialog";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { MonthlyTimeline } from "@/components/fatturazione/MonthlyTimeline";
@@ -332,6 +333,16 @@ function DocumentiFiscaliListInner() {
     }, { replace: true });
   };
   const [deleteTarget, setDeleteTarget] = useState<DocumentoFiscale | null>(null);
+  const [daConvertire, setDaConvertire] = useState<DocumentoFiscale | null>(null);
+  const converti = async (doc: DocumentoFiscale) => {
+    try {
+      const fattura = await convertiProformaInFattura(doc.id,billing.scoped);
+      toast.success(tr("Convertito in fattura"), { description: tr("È una bozza: prende il numero quando la emetti.") });
+      navigate(`/azienda/documenti/${fattura.id}/dettaglio`);
+    } catch (e: unknown) {
+      toast.error(tr(getErrorMessage(e)));
+    }
+  };
   const [payTarget, setPayTarget] = useState<DocumentoFiscale | null>(null);
   // «Incassi e banca» dal menu della riga: l'id, così la finestra segue la fattura aggiornata.
   const [incassiId, setIncassiId] = useState<string | null>(null);
@@ -689,13 +700,7 @@ function DocumentiFiscaliListInner() {
         setDeleteTarget(doc);
         break;
       case "convert_proforma":
-        try {
-          const fattura = await convertiProformaInFattura(doc.id,billing.scoped);
-          toast.success(tr("Convertito in fattura"), { description: tr("Bozza {numero}: il numero è già suo, emettila quando è pronta.", { numero: String(fattura.numero ?? "") }) });
-          navigate(`/azienda/documenti/${fattura.id}/dettaglio`);
-        } catch (e: unknown) {
-          toast.error(tr(getErrorMessage(e)));
-        }
+        setDaConvertire(doc);
         break;
       case "restore":
         ripristina.mutate(doc.id);
@@ -1479,6 +1484,9 @@ function DocumentiFiscaliListInner() {
           </DettaglioFiltri>}
         </GruppoFiltri>
       </PannelloFiltri>
+
+      <ConvertiInFatturaDialog documento={daConvertire} onChiudi={() => setDaConvertire(null)}
+        onConverti={() => { if (daConvertire) void converti(daConvertire); }} />
 
       {/* ── Delete Confirmation Dialog ───────────────── */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

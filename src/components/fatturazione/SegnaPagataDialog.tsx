@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/formatters";
+import { formatDecimalIT } from "@/lib/parseDecimalIT";
 import {
   METODI_INCASSO,
   metodoIncassoDaCodice,
@@ -92,7 +93,7 @@ function ModuloIncasso({
   const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data) && data <= oggi();
   // Una fattura sola: si può incassare anche solo una parte (acconto, rata).
   const residuoUna = una ? residuoDaIncassare(una) : 0;
-  const [importoTesto, setImportoTesto] = useState(() => (una ? residuoUna.toFixed(2) : ""));
+  const [importoTesto, setImportoTesto] = useState(() => (una ? formatDecimalIT(residuoUna) : ""));
   const scritto = leggiCampoIncasso(importoTesto);
   const centesimi = scritto || 0;
   const importo = centesimi / 100;

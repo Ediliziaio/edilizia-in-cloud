@@ -700,7 +700,7 @@ export function useDeleteDocumento() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
-      toast.success("Documento annullato");
+      toast.success("Documento spostato nel Cestino");
     },
     onError: (err: Error) => {
       toast.error("Errore nell'annullamento", { description: err.message });

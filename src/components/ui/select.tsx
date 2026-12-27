@@ -101,7 +101,7 @@ const SelectContent = React.forwardRef<
     fitContent?: boolean;
     createAction?: { label: string; onCreate: (query: string) => void };
   }
->(({ className, children, createAction, fitContent = false, position = "popper", onKeyDownCapture, onCloseAutoFocus, onEscapeKeyDown, onPointerDownOutside, ...props }, ref) => {
+>(({ className, children, createAction, fitContent = false, position = "popper", onKeyDownCapture, onFocusCapture, onCloseAutoFocus, onEscapeKeyDown, onPointerDownOutside, ...props }, ref) => {
   const tr = useT();
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const createRef = React.useRef<HTMLButtonElement>(null);
@@ -163,6 +163,12 @@ const SelectContent = React.forwardRef<
         onCloseAutoFocus={(e) => { setRicerca(""); onCloseAutoFocus?.(e); }}
         onEscapeKeyDown={(e) => { setRicerca(""); onEscapeKeyDown?.(e); }}
         onPointerDownOutside={(e) => { setRicerca(""); onPointerDownOutside?.(e); }}
+        // Il fuoco passa alla lista ma il cursore resta nel campo di prima: un testo dettato o inserito senza tastiera
+        // finiva lì (un prezzo «1000N6»). I tasti veri sono già presi qui sotto.
+        onFocusCapture={(e) => {
+          onFocusCapture?.(e);
+          if (e.target !== cercaRef.current) window.getSelection()?.removeAllRanges();
+        }}
         onKeyDownCapture={(e) => {
           onKeyDownCapture?.(e);
           // Quali tasti finiscono nel campo «Cerca…»: vedi tastoVaNellaRicerca.

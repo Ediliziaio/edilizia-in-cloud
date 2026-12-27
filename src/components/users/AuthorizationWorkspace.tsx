@@ -1409,7 +1409,7 @@ export function AuthorizationWorkspace({
           </CardContent>
         </Card>
       )}
-      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur">
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur lg:pr-24">
         <p className="text-sm">
           <strong>{changeCount}</strong>{" "}
           {t(changeCount === 1 ? "modifica" : "attività e impostazioni modificate")}

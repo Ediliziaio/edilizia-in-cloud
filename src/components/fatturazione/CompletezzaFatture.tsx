@@ -6,8 +6,12 @@ import { Button } from "@/components/ui/button";
 import { DaSistemare } from "@/components/shared/DaSistemare";
 import { formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
+import { TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import { buchiNumerazione, fatturePerMese, fuoriSequenza, testoIntervalli, totaleMancanti, type DocumentoNumerato } from "@/lib/fatturazione/completezzaFatture";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+/** Chi occupa un numero della serie. Senza le fatture da DDT o verso la PA, i loro numeri risultavano mancanti. */
+const TIPI_NUMERATI = [...TIPI_NUMERO_FISCALE, "fattura_accompagnatoria", "parcella"];
 
 /**
  * «Ho controllato»: l'avviso si può togliere, e torna se i numeri cambiano (16/11/2026).
@@ -59,7 +63,7 @@ export function CompletezzaFatture({ companyId }: { companyId: string }) {
       const [emesse, ricevute] = await Promise.all([
         tutteLePagine<{ id: string; numero: string | null; data_emissione: string | null }>((from, to) => db.from("documenti_fiscali_elenco_con_importate")
           .select("id, numero, data_emissione").eq("company_id", companyId).is("deleted_at", null)
-          .in("tipo", ["fattura", "fattura_accompagnatoria", "nota_credito", "nota_debito", "parcella"]).not("stato", "in", "(bozza)")
+          .in("tipo", TIPI_NUMERATI).not("stato", "in", "(bozza)")
           .order("id").range(from, to)),
         tutteLePagine<{ id: string; data_fattura: string | null }>((from, to) => db.from("fatture_ricevute")
           .select("id, data_fattura").eq("company_id", companyId).order("id").range(from, to)),

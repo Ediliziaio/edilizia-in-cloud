@@ -84322,5 +84322,8 @@ const dizionario: Dizionario = {
   "Chi vende per te.": "من يبيع لحسابك.",
   "Sezioni attive": "الأقسام النشطة",
   "Spegni quello che non usi: sparisce dal menu per tutta l’azienda, i dati restano": "أطفئ ما لا تستخدمه: يختفي من القائمة لكل الشركة والبيانات باقية",
+  "Rileggi giacenza": "اقرا الرصيد تاني",
+  "Questa bozza di {valore} andrà nel Cestino: da lì puoi ripristinarla.": "مسودة {valore} دي هتروح لسلة المهملات: ومن هناك تقدر ترجعها.",
+  "Già in elenco, non importati: {n}": "موجودين في القائمة، ماتستوردوش: {n}",
 };
 export default dizionario;

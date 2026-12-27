@@ -249,7 +249,7 @@ export interface DDTIndirizzoConsegna {
   riferimento?: string | null; // es. "cantiere Via Roma 12 — Sig. Rossi"
 }
 
-export type DDTVettoreTipo = "azienda" | "subappaltatore" | "vettore_terzo";
+export type DDTVettoreTipo = "azienda" | "destinatario" | "subappaltatore" | "vettore_terzo";
 
 export interface DDTVettore {
   tipo: DDTVettoreTipo;
@@ -330,6 +330,8 @@ function vettoreTitle(tipo: DDTVettoreTipo): string {
   switch (tipo) {
     case "azienda":
       return "Trasporto a cura del mittente";
+    case "destinatario":
+      return "Trasporto a cura del destinatario";
     case "subappaltatore":
       return "Trasporto a cura del subappaltatore";
     case "vettore_terzo":
@@ -550,7 +552,7 @@ export function ShipmentDDTPDF({
             </View>
           ) : (
             <View>
-              <Text style={styles.infoName}>{vettore.ragione_sociale || "—"}</Text>
+              <Text style={styles.infoName}>{vettore.ragione_sociale || (vettore.tipo === "destinatario" ? destinatarioName : "—")}</Text>
               {vettore.address ? <Text style={styles.infoLine}>{vettore.address}</Text> : null}
               {vettore.city ? <Text style={styles.infoLine}>{vettore.city}</Text> : null}
               {vettore.vat_number ? (

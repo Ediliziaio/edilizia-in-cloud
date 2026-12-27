@@ -59,12 +59,16 @@ export interface Scadenza {
   marketing_contacts?: { first_name: string; last_name: string; company_name: string | null } | null;
 }
 
+/** La scadenza nata da una fattura emessa qui porta il cliente solo nel titolo: «FT-2026-12 — Rossi Srl (rata 1/2)». */
+const clienteDalTitolo = (s: Partial<Pick<Scadenza, "auto_source" | "description">>) =>
+  s.auto_source === "documento_fiscale" ? /^\S.*? — (.+?)(?: \(rata \d+\/\d+\))?$/.exec(s.description ?? "")?.[1]?.trim() : undefined;
+
 /** Chi paga o chi incassa: dalla fattura, dal fornitore, dalla commessa o dal contatto. */
-export function controparteScadenza(s: Pick<Scadenza, "invoices" | "suppliers" | "orders" | "marketing_contacts">): string | null {
+export function controparteScadenza(s: Pick<Scadenza, "invoices" | "suppliers" | "orders" | "marketing_contacts"> & Partial<Pick<Scadenza, "auto_source" | "description">>): string | null {
   const contatto = s.marketing_contacts
     ? s.marketing_contacts.company_name || `${s.marketing_contacts.first_name ?? ""} ${s.marketing_contacts.last_name ?? ""}`.trim()
     : "";
-  return s.invoices?.client_company_name || s.suppliers?.name || s.orders?.client_company || s.orders?.client_name || contatto || null;
+  return s.invoices?.client_company_name || s.suppliers?.name || s.orders?.client_company || s.orders?.client_name || contatto || clienteDalTitolo(s) || null;
 }
 
 export interface ScadenzarioSummary {

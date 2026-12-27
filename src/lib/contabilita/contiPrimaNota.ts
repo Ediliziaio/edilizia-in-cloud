@@ -34,7 +34,7 @@ function tipoLiquidita(conto: ContoContabile, perId: ReadonlyMap<string, ContoCo
   }
   for (const nome of nomi) {
     if (/banc|conti correnti|depositi.*postal|cassa.*(?:risparmio|rurale|credito)/i.test(nome)) return "banca";
-    if (/cassa|contanti|cash/i.test(nome)) return "cassa";
+    if (/\bcassa\b|contanti|cash/i.test(nome)) return "cassa";
     if (/disponibilit.*liquid/i.test(nome)) return "banca";
   }
   return null;

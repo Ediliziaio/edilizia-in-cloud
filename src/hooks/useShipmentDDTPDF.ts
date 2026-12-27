@@ -203,7 +203,9 @@ export function useShipmentDDTPDF() {
       const indirizzo_consegna: DDTIndirizzoConsegna | null = luogoConsegnaDDT(ddtRec.ddt_indirizzo_consegna);
 
       const dv = (ddtRec.ddt_vettore ?? {}) as Record<string, unknown>;
-      const tipo = (asString(dv.tipo) ?? "azienda") as DDTVettore["tipo"];
+      // L'editor salva «mittente» e «terzo», il foglio li chiama «azienda» e «vettore_terzo».
+      const scritto = asString(dv.tipo) ?? "azienda";
+      const tipo = (({ mittente: "azienda", terzo: "vettore_terzo" } as Record<string, string>)[scritto] ?? scritto) as DDTVettore["tipo"];
       let subRecord: { ragione_sociale?: string | null; piva?: string | null; indirizzo?: string | null; telefono?: string | null } | null = null;
       const subId = asString(dv.subappaltatore_id) ?? asString(dv.supplier_id);
       if (tipo === "subappaltatore" && subId) {

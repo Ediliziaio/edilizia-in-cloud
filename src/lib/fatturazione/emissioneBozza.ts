@@ -16,7 +16,11 @@ export function emissioneConDataOdierna(doc: DocumentoInEmissione) {
   return doc.stato === "bozza" && TIPI_BOZZA_SENZA_NUMERO.includes(doc.tipo ?? "") && haSegnapostoBozza(doc.numero);
 }
 
+/** Documenti che allo SDI non vanno: parlarne nella conferma confonde. */
+const TIPI_SENZA_SDI = ["ddt", "proforma", "preventivo"];
+
 export function avvisoEmissione(doc: DocumentoInEmissione) {
+  if (TIPI_SENZA_SDI.includes(doc.tipo ?? "")) return "Il numero e la data già presenti saranno mantenuti e verificati.";
   return emissioneConDataOdierna(doc)
     ? "Il numero definitivo (progressivo) sarà assegnato adesso; la data è quella qui sotto, oggi se non la cambi. Scadenze e importi restano invariati. L'invio allo SDI è il passaggio successivo."
     : "Il numero e la data già presenti saranno mantenuti e verificati. L'invio allo SDI è il passaggio successivo.";

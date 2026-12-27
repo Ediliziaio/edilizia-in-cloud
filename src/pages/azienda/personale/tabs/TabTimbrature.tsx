@@ -211,7 +211,6 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
         </DropdownMenu>
       } />
       {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
-      {uscite}
 
       {/* Mobile: ricerca per nome e bottone delle date. */}
       <CercaConFiltri
@@ -288,6 +287,9 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
       </Button>}
       {avvisi}
       </div>
+
+      {/* Sotto i filtri: sopra li spingeva in basso, e all'apertura non si vedevano. */}
+      {uscite}
 
       {registro.errore || timbratureTimedOut ? (
         <HrQueryError label={registro.errore ? tr("Timbrature non caricate") : tr("La risposta sta impiegando troppo tempo. Puoi riprovare senza cambiare pagina.")} onRetry={registro.refetch} />

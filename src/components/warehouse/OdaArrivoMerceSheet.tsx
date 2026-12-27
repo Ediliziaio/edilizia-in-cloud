@@ -655,7 +655,7 @@ export function OdaArrivoMerceSheet({
 
   if (popup) {
     return <Dialog open={open} onOpenChange={chiudi}>
-      <DialogContentOperativo struttura="contenuta" ampiezza="modulo">
+      <DialogContentOperativo struttura="contenuta" ampiezza="modulo" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-primary" aria-hidden="true" />{t("Registra arrivo merce")}</DialogTitle>
           <DialogDescription>{modalitaDdt ? t("Carica la bolla e verifica gli articoli prima di registrarla.") : avviso}</DialogDescription>
@@ -695,7 +695,7 @@ export function OdaArrivoMerceSheet({
 
   return (
     <Sheet open={open} onOpenChange={chiudi}>
-      <SheetContent side="right" className="commessa-sheet-layout w-full sm:max-w-lg">
+      <SheetContent side="right" className="commessa-sheet-layout w-full sm:max-w-lg" onInteractOutside={(e) => e.preventDefault()}>
         <SheetHeader className="shrink-0 pr-8">
           <SheetTitle className="flex items-center gap-2">
             <PackageCheck className="h-5 w-5" /> {t("Arrivata merce")}
