@@ -212,6 +212,61 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+describe("Scadenza locale del QR", () => {
+  const fuso = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = "Europe/Rome";
+    state.edit = true;
+  });
+  afterEach(() => {
+    if (fuso === undefined) delete process.env.TZ;
+    else process.env.TZ = fuso;
+  });
+
+  async function modifica(scadenza: string | null) {
+    state.qrs = [qr({ expires_at: scadenza })];
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica QR cantiere Rossi" }));
+    return screen.getByLabelText(/^Scadenza/);
+  }
+
+  it.each([
+    ["2027-01-31T17:00:00+00:00", "2027-01-31T18:00"],
+    ["2027-07-31T16:00:00.000Z", "2027-07-31T18:00"],
+    ["2027-03-28T00:59:00Z", "2027-03-28T01:59"],
+    ["2027-03-28T01:00:00Z", "2027-03-28T03:00"],
+    ["2027-10-31T00:30:00Z", "2027-10-31T02:30"],
+    ["2027-10-31T01:30:42.123Z", "2027-10-31T02:30"],
+  ])("mostra %s nel fuso italiano e conserva l’istante cambiando il nome", async (iso, locale) => {
+    expect(await modifica(iso)).toHaveValue(locale);
+    scrivi(/^Nome del QR/, "Nuovo nome");
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.scritture).toHaveLength(1));
+    expect(state.scritture[0].valore).toMatchObject({ expires_at: iso });
+  });
+
+  it.each([
+    ["2027-01-31T18:00", "2027-01-31T17:00:00.000Z"],
+    ["2027-07-31T18:00", "2027-07-31T16:00:00.000Z"],
+    ["", null],
+  ])("salva la nuova scadenza locale %s", async (locale, iso) => {
+    await modifica("2027-05-01T10:00:00Z");
+    scrivi(/^Scadenza/, locale);
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.scritture).toHaveLength(1));
+    expect(state.scritture[0].valore).toMatchObject({ expires_at: iso });
+  });
+
+  it("non sposta in avanti un orario inesistente al cambio di marzo", async () => {
+    expect(await modifica(null)).toHaveValue("");
+    scrivi(/^Scadenza/, "2027-03-28T02:30");
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.toastErr).toHaveBeenCalledWith("QR non salvato",
+      expect.objectContaining({ description: expect.stringContaining("orario") })));
+    expect(state.scritture).toHaveLength(0);
+  });
+});
+
 describe("QR & Codici: chi può solo consultare", () => {
   it("vede i QR e perché non può cambiarli, ma non i comandi di scrittura", async () => {
     apri();

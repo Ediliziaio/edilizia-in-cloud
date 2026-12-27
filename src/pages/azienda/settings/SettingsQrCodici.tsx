@@ -286,6 +286,9 @@ function statoDaMostrare(qr: Pick<DynamicQrCode, "status" | "expires_at">): "act
   return qr.status !== "archived" && isExpired(qr.expires_at) ? "expired" : qr.status;
 }
 
+// datetime-local usa il fuso del dispositivo, mentre il database restituisce un istante.
+const FORMATO_SCADENZA = "yyyy-MM-dd'T'HH:mm";
+
 function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
   if (!qr) return { ...emptyDynamicQrForm };
   return {
@@ -297,7 +300,7 @@ function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
     linked_entity_id: qr.linked_entity_id ?? "",
     access_level: qr.access_level ?? "public",
     status: qr.status === "archived" ? "inactive" : qr.status,
-    expires_at: qr.expires_at ? qr.expires_at.slice(0, 16) : "",
+    expires_at: qr.expires_at ? format(new Date(qr.expires_at), FORMATO_SCADENZA) : "",
   };
 }
 
@@ -738,6 +741,17 @@ function FinestraQr({
         );
       }
 
+      // Se cambia solo il nome, conserva anche secondi e ora esatta nel cambio di ottobre.
+      let scadenza = qr?.expires_at ?? null;
+      if (formData.expires_at !== iniziale.expires_at) {
+        const data = formData.expires_at ? new Date(formData.expires_at) : null;
+        // A marzo Date sposterebbe in avanti un orario locale inesistente.
+        if (data && (Number.isNaN(data.getTime()) || format(data, FORMATO_SCADENZA) !== formData.expires_at)) {
+          throw new ErroreControllo(t("La scadenza non è valida. Scegli un altro orario."));
+        }
+        scadenza = data?.toISOString() ?? null;
+      }
+
       const payload = {
         name,
         description: formData.description.trim() || null,
@@ -750,9 +764,7 @@ function FinestraQr({
         linked_entity_id: codiceCollegato || null,
         access_level: formData.access_level,
         status: formData.status,
-        expires_at: formData.expires_at
-          ? new Date(formData.expires_at).toISOString()
-          : null,
+        expires_at: scadenza,
       };
 
       if (scoped) {
