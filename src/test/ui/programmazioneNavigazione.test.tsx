@@ -13,7 +13,7 @@ vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canEditOrders:true,c
 vi.mock('@/hooks/useOperai',()=>({oggiRoma:()=> '2026-12-02'}));
 vi.mock('@/hooks/useProgrammazioneGiornata',()=>({
   useBozzaGiornata:(giorno:string):ReturnType<typeof useBozzaGiornata>=>({
-    config:null, propostaAttiva:false, caricamentoConfig:false, erroreConfig:false, suggerimenti:[],
+    config:null, propostaAttiva:false, caricamentoConfig:false, erroreConfig:false, configDaLeggere:false, suggerimenti:[],
     companyId:state.company,giornata:{giorno,interventi:[]},persone:[],squadre:[],mezzi:[],commesse:[],esterni:[],merce:[],uscite:[],utenteDi:new Map(),capi:new Map(),
     caricamento:false,errore:null,daBozza:true,conAbilitazioni:false,conCosti:false,nelDatabase:true,pubblicando:false,salvataggio:'salvato',server:{esiste:true,stato:'bozza',versione:1,pubblicata_at:null,modificata_dopo:false,interventi:[],utenti:{}},erroreServer:null,
     condivisa:true,fontiFerme:[],cantieriFuori:null,cantieriConclusi:[],elencoCompleto:true,elenchiInArrivo:false,aggiornaElenchi:vi.fn(),usciteNonLette:false,riprovaLetture:vi.fn(),rilettura:false,modificata:false,erroreSalvataggio:null,riprova:vi.fn(),rileggi:vi.fn(),

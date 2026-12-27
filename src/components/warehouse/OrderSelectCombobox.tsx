@@ -147,7 +147,7 @@ export function OrderSelectCombobox({
           work_start_date, work_end_date, expected_date,
           indirizzo_lavori, work_address, status, description, ${COLONNE_GERARCHIA},
           order_items ( destination_warehouse_id )${ricerca.colonne}
-        `)
+        ` as string)
         .eq("company_id", companyId)
         .is("deleted_at", null);
 
@@ -178,7 +178,7 @@ export function OrderSelectCombobox({
 
       const { data: trovate, error } = await q;
       if (error) throw error;
-      let data = trovate ?? [];
+      let data = (trovate ?? []) as unknown as Array<{ id: string }>;
       if (generaliSempre && !soloOperative && filtroAttivo !== "generali" && !debouncedSearch) {
         const { data: generali, error: eG } = await supabase
           .from("orders")
@@ -187,15 +187,15 @@ export function OrderSelectCombobox({
           work_start_date, work_end_date, expected_date,
           indirizzo_lavori, work_address, status, description, ${COLONNE_GERARCHIA},
           order_items ( destination_warehouse_id )
-        `)
+        ` as string)
           .eq("company_id", companyId)
           .is("deleted_at", null)
           .eq("workflow_kind", "generale")
           .order("order_code", { ascending: true })
           .limit(50);
         if (eG) throw eG;
-        const gia = new Set(data.map((o: { id: string }) => o.id));
-        data = [...(generali ?? []).filter((g: { id: string }) => !gia.has(g.id)), ...data];
+        const gia = new Set(data.map((o) => o.id));
+        data = [...((generali ?? []) as unknown as Array<{ id: string }>).filter((g) => !gia.has(g.id)), ...data];
       }
       type RawRow = {
         id: string;

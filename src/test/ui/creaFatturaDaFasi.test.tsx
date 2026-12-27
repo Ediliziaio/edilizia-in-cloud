@@ -397,8 +397,18 @@ it("SAL successivo: fattura soltanto la quota nuova e la collega alla commessa e
   await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("collega_rata_fattura",{p_rata_id:"r2",p_documento_id:"nuova-fattura"}));
   expect(client.getQueryState(chiaveRate)?.isInvalidated).toBe(true);
   expect(righeCreate()).toEqual([expect.objectContaining({id:"sal:s2:0",prezzo_unitario:600})]);
-  expect(mocks.collega).toHaveBeenCalledWith({fatturaId:"nuova-fattura",ordineId:"o1",companyId:"c1",importoAssociato:660});
+  expect(mocks.collega).toHaveBeenCalledWith({fatturaId:"nuova-fattura",ordineId:"o1",companyId:"c1",importoAssociato:undefined});
   expect(mocks.crea).toHaveBeenCalledTimes(1);
+});
+
+it("se la rata non si collega, la quota passa ancora dal collegamento alla commessa", async () => {
+  mocks.rpc.mockImplementation(async (nome: string) => nome === "fattura_quote_per_commessa" ? { data: [], error: null } : { error: nome === "collega_rata_fattura" ? { message: "rifiutata" } : null });
+  mocks.tabelle.sal_records = [{ id: "s2", numero_sal: 2, stato: "approvato", importo_totale: 1000, installment_id: "r2", sal_voci: [{ descrizione: "Opere", importo_sal: 1000 }] }];
+  apri([{ id: "r2", position: 1, type: "balance", label: "SAL 2", amount: 660, is_paid: false }]);
+  await screen.findByRole("button", { name: "SAL", pressed: true });
+  await waitFor(() => expect(screen.getByRole("button", { name: /Crea fattura ·/ })).toHaveTextContent("1.100,00"));
+  await creaFattura();
+  await waitFor(() => expect(mocks.collega).toHaveBeenCalledWith(expect.objectContaining({ importoAssociato: 1100 })));
 });
 
 it("scegliere un'altra rata SAL compila il suo verbale e mantiene chiaro il passaggio all'importo manuale", async () => {

@@ -1159,6 +1159,7 @@ export function CreaFatturaDialog({
       // l'una, pagata l'altra (collega_rata_fattura e i trigger allinea_*).
       // Prima l'id della rata si buttava dopo aver costruito la fattura.
       const rataId = selectedInstallment?.id;
+      let quotaRegistrata = false;
       if (rataId) {
         const { error: rataErr } = await supabase.rpc("collega_rata_fattura" as never, {
           p_rata_id: rataId,
@@ -1167,6 +1168,7 @@ export function CreaFatturaDialog({
         if (rataErr) {
           toast.warning(tr("Fattura creata, ma non collegata alla rata"), { description: rataErr.message });
         } else {
+          quotaRegistrata = true;
           await queryClient.invalidateQueries({ queryKey: queryKeys.orders.installments(orderId) });
         }
       }
@@ -1178,7 +1180,8 @@ export function CreaFatturaDialog({
           await linkMutation.mutateAsync({
             fatturaId: doc.id,
             ordineId: orderId,
-            importoAssociato: totali.totale_documento,
+            // Con la rata il database ha già registrato la quota intera: ripeterla qui viene rifiutato.
+            importoAssociato: quotaRegistrata ? undefined : totali.totale_documento,
             companyId,
           });
         } catch (err) {
