@@ -52506,6 +52506,7 @@ const dizionario: Dizionario = {
   "SSL/TLS diretto (SSL)": "SSL/TLS مباشر (SSL)",
   "Server in uscita (SMTP)": "السيرفور ديال الإرسال (SMTP)",
   "SSL/TLS diretto (SSL su 465 → ON; STARTTLS su 587 → OFF)": "SSL/TLS مباشر (SSL على 465 → ON؛ STARTTLS على 587 → OFF)",
+  "Solo la ricezione (IMAP) è verificata. Controlla i dati SMTP e ripeti il test.": "تأكّدنا غير من الاستقبال (IMAP). راجع معلومات SMTP وعاود الاختبار.",
   "Ricezione (IMAP) e invio (SMTP) verificati. Puoi salvare.": "التوصل (IMAP) والإرسال (SMTP) متحققين. تقدر تسجل.",
   "Test connessione": "جرّب الكونيكسيون",
   "Salva account": "سجّل الكونط",

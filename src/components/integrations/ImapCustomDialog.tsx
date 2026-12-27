@@ -5,7 +5,7 @@ import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
  * Provider con preset: Aruba, Libero, Register, iCloud, Yahoo, Custom.
  * Test-connessione prima del salvataggio (chiama edge email-imap-test).
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -178,8 +178,35 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState(587);
   const [smtpSecure, setSmtpSecure] = useState(false);
-  const [testStatus, setTestStatus] = useState<"idle" | "ok" | "error">("idle");
+  const [statoTest, setTestStatus] = useState<"idle" | "imap" | "ok" | "error">("idle");
   const [testError, setTestError] = useState<string | null>(null);
+
+  // La verifica vale per questa apertura e per questi valori. Nella cache
+  // della mutazione passa solo la revisione, mai una copia della password.
+  const revisione = useRef(0);
+  const configurazione = useMemo(() => ({
+    id: Symbol(),
+    open, canConnect, preset, existingId: daRicollegare?.id,
+    body: {
+      company_id: effectiveCompany?.id,
+      email_address: emailAddress,
+      imap_host: imapHost,
+      imap_port: imapPort,
+      imap_secure: imapSecure,
+      imap_username: imapUsername || emailAddress,
+      password,
+      smtp_host: smtpHost,
+      smtp_port: smtpPort,
+      smtp_secure: smtpSecure,
+    },
+  }), [
+    open, effectiveCompany?.id, daRicollegare?.id, canConnect, preset, emailAddress, imapUsername, password,
+    imapHost, imapPort, imapSecure, smtpHost, smtpPort, smtpSecure,
+  ]);
+
+  const [configurazioneTestata, setConfigurazioneTestata] = useState<symbol>();
+  const testStatus = configurazioneTestata === configurazione.id ? statoTest : "idle";
+  useLayoutEffect(() => () => { revisione.current += 1; }, [configurazione]);
 
   // Apply preset al cambio
   useEffect(() => {
@@ -233,21 +260,11 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
   }, [open, daRicollegare]);
 
   const testMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (versione: number) => {
+      if (versione !== revisione.current) return;
       if (!canConnect) throw new Error(t("Non hai il permesso di collegare o aggiornare questa casella."));
       const { data, error } = await supabase.functions.invoke("email-imap-test", {
-        body: {
-          company_id: effectiveCompany?.id,
-          email_address: emailAddress,
-          imap_host: imapHost,
-          imap_port: imapPort,
-          imap_secure: imapSecure,
-          imap_username: imapUsername || emailAddress,
-          password,
-          smtp_host: smtpHost,
-          smtp_port: smtpPort,
-          smtp_secure: smtpSecure,
-        },
+        body: configurazione.body,
       });
       if (error) {
         // BUGFIX: su credenziali errate la funzione risponde 400 con l'errore
@@ -264,27 +281,31 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
         } catch { /* body non leggibile → tieni il messaggio generico */ }
         throw new Error(detail);
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const r = data as any;
-      if (r?.ok === false) throw new Error(r.error ?? t("Test fallito"));
-      return r;
+      if (data?.ok !== true || data.imap_ok !== true) {
+        throw new Error(data?.error || t("Test fallito"));
+      }
+      return data.smtp_ok === true && !!smtpHost && !!smtpPort ? "ok" as const : "imap" as const;
     },
-    onSuccess: (data) => {
-      setTestStatus("ok");
-      setTestError(null);
-      const msg = data && typeof data === "object" && "message" in data
-        ? String((data as { message?: string }).message ?? "")
-        : "";
-      toast.success(msg || t("Connessione verificata (ricezione + invio)"));
+    onSuccess: (esito, versione) => {
+      if (!esito || versione !== revisione.current) return;
+      setTestStatus(esito);
+      if (esito === "ok") toast.success(t("Connessione verificata (ricezione + invio)"));
     },
-    onError: (e) => {
+    onError: (e, versione) => {
+      if (versione !== revisione.current) return;
       setTestStatus("error");
       setTestError(messaggioErrore(e));
     },
   });
 
+  const canTest = !!(emailAddress && password && imapHost && imapPort);
+  const canSave = canTest && !!smtpHost && !!smtpPort;
+
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (versione: number) => {
+      if (versione !== revisione.current || testStatus !== "ok" || testMutation.isPending || !canSave) {
+        throw new Error(t("Test fallito"));
+      }
       if (!canConnect) throw new Error(t("Non hai il permesso di collegare o aggiornare questa casella."));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("email_imap_upsert_connection", {
@@ -304,18 +325,19 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
       if (error) throw new Error(error.message);
       return data as string;
     },
-    onSuccess: () => {
-      toast.success(daRicollegare ? t("Casella ricollegata") : t("Account email salvato"));
+    onSuccess: (_, versione) => {
       qc.invalidateQueries({ queryKey: ["email-oauth-connections"] });
       qc.invalidateQueries({ queryKey: ["email-client-connections"] });
       qc.invalidateQueries({ queryKey: ["my-email-connections"] });
+      if (versione !== revisione.current) return;
+      toast.success(daRicollegare ? t("Casella ricollegata") : t("Account email salvato"));
       onOpenChange(false);
     },
-    onError: (e) => toast.error(t("Salvataggio fallito"), { description: String(e) }),
+    onError: (e, versione) => {
+      if (versione === revisione.current) toast.error(t("Salvataggio fallito"), { description: messaggioErrore(e) });
+    },
   });
 
-  const canTest = !!(emailAddress && password && imapHost && imapPort);
-  const canSave = canTest && !!smtpHost && !!smtpPort;
   const presetHint = PRESETS[preset]?.hint;
 
   return (
@@ -359,10 +381,7 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
               autoComplete="off"
               type="email"
               value={emailAddress}
-              onChange={(e) => {
-                setEmailAddress(e.target.value);
-                if (!imapUsername) setImapUsername(e.target.value);
-              }}
+              onChange={(e) => setEmailAddress(e.target.value)}
               placeholder="nome@dominio.it"
             />
           </div>
@@ -445,6 +464,11 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
             </div>
           </div>
 
+          {testStatus === "imap" && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("Solo la ricezione (IMAP) è verificata. Controlla i dati SMTP e ripeti il test.")}
+            </p>
+          )}
           {testStatus === "ok" && (
             <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -471,16 +495,21 @@ export function ImapCustomDialog({ open, onOpenChange, daRicollegare = null }: I
         <DialogFooter className="gap-2">
           <Button
             variant="outline"
-            onClick={() => testMutation.mutate()}
-            disabled={!canConnect || !canTest || testMutation.isPending}
+            onClick={() => {
+              setTestStatus("idle");
+              setTestError(null);
+              setConfigurazioneTestata(configurazione.id);
+              testMutation.mutate(++revisione.current);
+            }}
+            disabled={!canConnect || !canTest || testMutation.isPending || saveMutation.isPending}
             className="gap-2"
           >
             {testMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
             {t("Test connessione")}
           </Button>
           <Button
-            onClick={() => saveMutation.mutate()}
-            disabled={!canConnect || !canSave || saveMutation.isPending || testStatus !== "ok"}
+            onClick={() => saveMutation.mutate(revisione.current)}
+            disabled={!canConnect || !canSave || testMutation.isPending || saveMutation.isPending || testStatus !== "ok"}
             className={cn("gap-2", testStatus === "ok" && "bg-violet-600 hover:bg-violet-700")}
           >
             {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

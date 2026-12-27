@@ -52506,6 +52506,7 @@ const dizionario: Dizionario = {
   "SSL/TLS diretto (SSL)": "Direktes SSL/TLS (SSL)",
   "Server in uscita (SMTP)": "Ausgangsserver (SMTP)",
   "SSL/TLS diretto (SSL su 465 → ON; STARTTLS su 587 → OFF)": "Direktes SSL/TLS (SSL auf 465 → EIN; STARTTLS auf 587 → AUS)",
+  "Solo la ricezione (IMAP) è verificata. Controlla i dati SMTP e ripeti il test.": "Nur der Empfang (IMAP) wurde geprüft. Prüfe die SMTP-Einstellungen und wiederhole den Test.",
   "Ricezione (IMAP) e invio (SMTP) verificati. Puoi salvare.": "Empfang (IMAP) und Versand (SMTP) geprüft. Du kannst speichern.",
   "Test connessione": "Verbindung testen",
   "Salva account": "Konto speichern",

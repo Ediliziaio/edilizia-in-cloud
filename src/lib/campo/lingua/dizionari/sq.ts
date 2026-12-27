@@ -52599,6 +52599,7 @@ const dizionario: Dizionario = {
   "SSL/TLS diretto (SSL)": "SSL/TLS i drejtpërdrejtë (SSL)",
   "Server in uscita (SMTP)": "Serveri dalës (SMTP)",
   "SSL/TLS diretto (SSL su 465 → ON; STARTTLS su 587 → OFF)": "SSL/TLS i drejtpërdrejtë (SSL në 465 → ON; STARTTLS në 587 → OFF)",
+  "Solo la ricezione (IMAP) è verificata. Controlla i dati SMTP e ripeti il test.": "Është verifikuar vetëm marrja (IMAP). Kontrollo të dhënat SMTP dhe përsërit testin.",
   "Ricezione (IMAP) e invio (SMTP) verificati. Puoi salvare.": "Marrja (IMAP) dhe dërgimi (SMTP) u verifikuan. Mund ta ruash.",
   "Test connessione": "Testo lidhjen",
   "Salva account": "Ruaj llogarinë",

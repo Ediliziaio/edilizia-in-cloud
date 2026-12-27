@@ -8699,6 +8699,7 @@ const dizionario: Dizionario = {
   "Aggiungi account IMAP/SMTP": "Agregar cuenta IMAP/SMTP",
   "Il server ha rifiutato le credenziali: di solito è la password, cambiata o scaduta. I dati del server sono già qui, reinserisci solo la password.": "El servidor ha rechazado las credenciales: normalmente es la contraseña, cambiada o caducada. Los datos del servidor ya están acá, volvé a introducir solo la contraseña.",
   "Lascia vuoto per usare l'email": "Dejalo vacío para usar el correo",
+  "Solo la ricezione (IMAP) è verificata. Controlla i dati SMTP e ripeti il test.": "Solo se verificó la recepción (IMAP). Revisá los datos SMTP y repetí la prueba.",
   "Ricezione (IMAP) e invio (SMTP) verificati. Puoi salvare.": "Recepción (IMAP) y envío (SMTP) comprobados. Podés guardar.",
   "Chiedi a Claude i dati del gestionale e fagli creare contatti e attività. Anche da Claude Code.": "Pedí a Claude los datos del programa y hacé que cree contactos y tareas. También desde Claude Code.",
   "Chiedi a ChatGPT i dati del gestionale e fagli creare contatti e attività. Serve la Modalità sviluppatore.": "Pedí a ChatGPT los datos del programa y hacé que cree contactos y tareas. Hace falta el Modo desarrollador.",
