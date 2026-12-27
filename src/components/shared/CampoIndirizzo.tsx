@@ -39,6 +39,7 @@ export interface CampoIndirizzoProps {
   /** Scelto un suggerimento ma i dettagli non sono arrivati: nel campo resta il suo testo. */
   onScegliSenzaDettagli?: (suggerimento: SuggerimentoIndirizzo) => void;
   id?: string;
+  "data-guide-id"?: string;
   name?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -71,6 +72,7 @@ export function CampoIndirizzo({
   className,
   wrapperClassName,
   onBlur,
+  "data-guide-id": guideId,
   "aria-label": ariaLabel,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
@@ -227,6 +229,7 @@ export function CampoIndirizzo({
       <div className="relative">
         <Input
           id={inputId}
+          data-guide-id={guideId}
           name={name}
           role="combobox"
           aria-autocomplete="list"

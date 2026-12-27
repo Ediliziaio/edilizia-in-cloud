@@ -220,7 +220,7 @@ export function TestataScheda({ titolo, icona, classeIcona, azioni, altre, nuovo
           </DropdownMenu>
         )}
         {sonoDatiNuovo(nuovo) ? (
-          <Button size="sm" className={BOTTONE_NUOVO} disabled={nuovo.disabled} title={nuovo.title} aria-label={nuovo.breve ? nuovo.etichetta : undefined} onClick={nuovo.onClick}>
+          <Button data-guide-id={nuovo.guideId} size="sm" className={BOTTONE_NUOVO} disabled={nuovo.disabled} title={nuovo.title} aria-label={nuovo.breve ? nuovo.etichetta : undefined} onClick={nuovo.onClick}>
             <Plus className="h-3.5 w-3.5" />
             {nuovo.breve ? <><span className="sm:hidden">{nuovo.breve}</span><span className="max-sm:hidden">{nuovo.etichetta}</span></> : nuovo.etichetta}
           </Button>

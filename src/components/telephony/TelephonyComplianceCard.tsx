@@ -234,14 +234,14 @@ export function TelephonyComplianceCard({ evidenziata = false }: { evidenziata?:
       azione={data !== undefined && (
         <>
           <Badge variant="outline" className={`gap-1 ${meta.cls}`}><StatoIcon className="h-3.5 w-3.5" /> {t(meta.label)}</Badge>
-          <Button type="button" size="sm" variant="outline" aria-expanded={aperta} className="max-md:h-11" onClick={() => setApertaAMano(!aperta)}>
+          <Button type="button" size="sm" variant="outline" data-guide-id={!aperta && !locked ? "integrazioni-tel-compila" : undefined} aria-expanded={aperta} className="max-md:h-11" onClick={() => setApertaAMano(!aperta)}>
             {aperta ? t("Chiudi") : locked ? t("Vedi") : t("Compila")}
           </Button>
         </>
       )}
     >
       {form.stato === "rifiutato" && form.note_revisione && (
-        <p className="px-4 py-3 text-sm text-destructive"><strong>{t("Rifiutato:")}</strong> {form.note_revisione}</p>
+        <p data-guide-id="integrazioni-tel-rifiuto" className="px-4 py-3 text-sm text-destructive"><strong>{t("Rifiutato:")}</strong> {form.note_revisione}</p>
       )}
       {isError && <ScelteNonLette bozzaTenuta={data !== undefined} onRiprova={() => void refetch()} />}
       {(!isError || data !== undefined) && aperta && (
@@ -249,14 +249,14 @@ export function TelephonyComplianceCard({ evidenziata = false }: { evidenziata?:
         {nonCaricato ? (
           <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : (
-          <fieldset disabled={locked || occupato} className="space-y-4 disabled:opacity-80">
+          <fieldset data-guide-id="integrazioni-tel-dati" disabled={locked || occupato} className="space-y-4 disabled:opacity-80">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t("Ragione sociale *")}><Input className="max-md:h-11" value={form.ragione_sociale ?? ""} onChange={(e) => set("ragione_sociale", e.target.value)} /></Field>
               <Field label={t("Partita IVA *")}><Input className="max-md:h-11" value={form.partita_iva ?? ""} onChange={(e) => set("partita_iva", e.target.value)} placeholder="IT01234567890" /></Field>
               <Field label={t("Codice fiscale")}><Input className="max-md:h-11" value={form.codice_fiscale ?? ""} onChange={(e) => set("codice_fiscale", e.target.value)} /></Field>
               <Field label={t("Email di contatto")}><Input className="max-md:h-11" value={form.email_contatto ?? ""} onChange={(e) => set("email_contatto", e.target.value)} type="email" /></Field>
             </div>
-            <div className="grid gap-3 sm:grid-cols-6">
+            <div data-guide-id="integrazioni-tel-indirizzo" className="grid gap-3 sm:grid-cols-6">
               <div className="sm:col-span-4"><Field label={t("Indirizzo *")}><CampoIndirizzo
                 aria-label={t("Indirizzo")}
                 value={form.indirizzo ?? ""}
@@ -273,7 +273,7 @@ export function TelephonyComplianceCard({ evidenziata = false }: { evidenziata?:
               <div className="sm:col-span-2"><Field label={t("Paese")}><Input className="max-md:h-11" value={form.paese ?? "IT"} onChange={(e) => set("paese", e.target.value)} maxLength={2} /></Field></div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div data-guide-id="integrazioni-tel-documenti" className="grid gap-3 sm:grid-cols-3">
               <DocUpload label={t("Documento titolare *")} path={form.doc_identita_path} busy={uploading === "doc_identita_path"} onPick={(f) => uploadDoc("doc_identita_path", f)} />
               <DocUpload label={t("Prova indirizzo *")} path={form.doc_indirizzo_path} busy={uploading === "doc_indirizzo_path"} onPick={(f) => uploadDoc("doc_indirizzo_path", f)} />
               <DocUpload label={t("Visura/CCIAA")} path={form.doc_visura_path} busy={uploading === "doc_visura_path"} onPick={(f) => uploadDoc("doc_visura_path", f)} />
@@ -305,7 +305,7 @@ export function TelephonyComplianceCard({ evidenziata = false }: { evidenziata?:
             })}>
               {t("Salva bozza")}
             </Button>
-            <Button size="sm" className="max-md:h-11" onClick={() => submit.mutate()} disabled={occupato}>
+            <Button size="sm" className="max-md:h-11" data-guide-id="integrazioni-tel-invia" onClick={() => submit.mutate()} disabled={occupato}>
               {submit.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Invia i dati")}
             </Button>
           </div>

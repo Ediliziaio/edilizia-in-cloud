@@ -1,0 +1,538 @@
+[
+ {
+  "id": "fatt-crea-invia",
+  "titolo": "Come faccio una fattura e la mando allo SDI?",
+  "percorso": "/azienda/documenti",
+  "domande": [
+   "devo fare una fattura a un cliente, da dove parto",
+   "come si fa la fattura elettronica",
+   "ho finito il lavoro e devo fatturare",
+   "ho scritto la fattura ma non so se è partita",
+   "dove clicco per mandarla allo SDI",
+   "l'ho salvata, è già arrivata al cliente?",
+   "prima fattura col programma, mi spieghi passo passo",
+   "come faccio a dare il numero alla fattura",
+   "ho emesso la fattura ma dice da inviare",
+   "fattura nuova per un privato, come si fa",
+   "mi serve fatturare subito, qual è il giro"
+  ],
+  "faq": [
+   "Se salvo la bozza il cliente la riceve?",
+   "Quanto ci mette lo SDI a rispondere?",
+   "Posso mettere una data passata?",
+   "Vedi «Manca ancora un dato per emettere»",
+   "Leggi «Ultimo tentativo non riuscito» con un motivo",
+   "Leggi «Scartata dallo SDI»"
+  ],
+  "testo": "Crei la fattura, la emetti e poi la invii allo SDI. Sono tre momenti diversi: se ti fermi a «Emetti» la fattura non è ancora partita.",
+  "principale": true
+ },
+ {
+  "id": "fatt-scartata-sdi",
+  "titolo": "Lo SDI mi ha scartato la fattura: cosa faccio?",
+  "percorso": "/azienda/documenti?tab=sdi",
+  "domande": [
+   "la fattura è tornata indietro",
+   "mi dice scartata, cosa vuol dire",
+   "lo SDI non me l'ha presa",
+   "fattura in rosso, e adesso?",
+   "come faccio a sapere perché l'hanno scartata",
+   "devo rifare la fattura con un numero nuovo?",
+   "ho messo il codice fiscale sbagliato e l'hanno rifiutata",
+   "come la rimando dopo averla corretta",
+   "fattura scartata, devo fare la nota di credito?",
+   "il commercialista dice che la fattura non risulta"
+  ],
+  "faq": [
+   "Serve la nota di credito?",
+   "Devo cambiare numero?",
+   "Dove vedo se manca qualcosa prima di rimandarla?",
+   "Leggi di nuovo «Scartata dallo SDI»",
+   "Leggi «Rifiutata dall'ente»"
+  ],
+  "testo": "Leggi il motivo, premi «Correggi», sistema i dati e premi «Rimanda allo SDI». Riparte con lo stesso numero e la stessa data.",
+  "principale": true
+ },
+ {
+  "id": "fatt-nota-credito",
+  "titolo": "Ho sbagliato una fattura già inviata: come faccio la nota di credito?",
+  "percorso": "/azienda/documenti",
+  "domande": [
+   "ho sbagliato l'importo e la fattura è già partita",
+   "devo annullare una fattura che ho mandato allo SDI",
+   "come si fa una nota di credito",
+   "ho fatturato al cliente sbagliato",
+   "il cliente vuole uno sconto dopo la fattura",
+   "devo stornare una fattura",
+   "ho fatto due volte la stessa fattura",
+   "non mi fa più modificare la fattura",
+   "il pulsante modifica è bloccato",
+   "devo restituire una parte dei soldi al cliente",
+   "ho sbagliato IVA e l'ho già inviata"
+  ],
+  "faq": [
+   "Se la fattura non è ancora stata inviata?",
+   "Se è stata scartata dallo SDI?",
+   "Uso un programma di fatturazione esterno, come faccio?",
+   "Non vedi «Emetti NC»",
+   "Al suo posto vedi «Annulla fattura»"
+  ],
+  "testo": "Una fattura già inviata non si corregge. Apri la fattura, premi «Emetti NC», scegli storno totale o parziale, poi emetti e invia la nota.",
+  "principale": true
+ },
+ {
+  "id": "fatt-bozza-correggi-elimina",
+  "titolo": "Come correggo o elimino una fattura in bozza?",
+  "percorso": "/azienda/documenti?stato=bozza",
+  "domande": [
+   "ho lasciato una fattura a metà, dove la trovo",
+   "devo cambiare un prezzo prima di mandarla",
+   "voglio cancellare una fattura che non ho ancora inviato",
+   "ho fatto una bozza per sbaglio",
+   "come tolgo una fattura di prova",
+   "la fattura in bozza ha il cliente sbagliato",
+   "posso modificare una fattura salvata?",
+   "ho cancellato una bozza e la rivoglio",
+   "dove finiscono le bozze",
+   "la fattura è emessa ma non inviata, la posso ancora cambiare?"
+  ],
+  "faq": [
+   "Ho emesso la fattura ma non l'ho inviata: posso cambiarla?",
+   "Come recupero una bozza eliminata?",
+   "Eliminando una bozza perdo un numero?",
+   "Il pulsante «Modifica» è spento",
+   "Uscendo vedi «Salvare come bozza?»"
+  ],
+  "testo": "Trova la bozza, aprila con «Modifica», correggi e salva. Per toglierla usa «Elimina»: va nel cestino.",
+  "principale": true
+ },
+ {
+  "id": "fatt-registra-incasso",
+  "titolo": "Il cliente mi ha pagato: come segno l'incasso, anche solo un acconto?",
+  "percorso": "/azienda/documenti",
+  "domande": [
+   "il cliente ha pagato la fattura, dove lo segno",
+   "mi ha dato solo una parte dei soldi",
+   "come registro un acconto su una fattura",
+   "ho ricevuto un bonifico",
+   "mi ha pagato in contanti, dove lo scrivo",
+   "la fattura risulta ancora da incassare ma è pagata",
+   "ha pagato metà adesso e metà il mese prossimo",
+   "come metto pagata una fattura",
+   "ho segnato un incasso sbagliato, come lo tolgo",
+   "quanto mi deve ancora dare su questa fattura",
+   "mi ha fatto un assegno per la fattura"
+  ],
+  "faq": [
+   "Come registro il secondo pagamento?",
+   "Ho sbagliato, come lo tolgo?",
+   "Posso segnarne più di una insieme?",
+   "Vedi «Scegli una data non futura.»",
+   "Vedi «Verifica le quote della fattura prima di registrare l'incasso.»",
+   "Non vedi «Segna pagata»"
+  ],
+  "testo": "Apri la fattura e premi «Segna pagata». Se ti ha pagato solo una parte, cambia l'importo prima di confermare.",
+  "principale": true
+ },
+ {
+  "id": "fatt-chi-deve-pagare",
+  "titolo": "Come vedo quali clienti mi devono ancora pagare e chi è in ritardo?",
+  "percorso": "/azienda/scadenzario",
+  "domande": [
+   "chi mi deve ancora dei soldi",
+   "voglio la lista di chi non ha pagato",
+   "quali fatture sono scadute",
+   "quanto devo ancora incassare in tutto",
+   "chi è in ritardo coi pagamenti",
+   "non mi tornano i soldi, chi non ha saldato?",
+   "fammi vedere gli insoluti",
+   "quanto mi deve il signor Rossi",
+   "soldi che devono arrivare questo mese",
+   "fatture vecchie mai pagate",
+   "come controllo i crediti dei clienti"
+  ],
+  "faq": [
+   "Cos'è «Arretrato»?",
+   "Posso vedere un solo cliente?",
+   "Vedo anche i fornitori?",
+   "Leggi «Importi non visibili con i tuoi permessi»",
+   "Un cliente risulta in ritardo ma ha pagato"
+  ],
+  "testo": "Apri lo «Scadenzario» e premi il riquadro «Da incassare». Per vedere solo chi è in ritardo, usa il filtro degli incassi nella pagina «Fatturazione».",
+  "principale": true
+ },
+ {
+  "id": "fatt-sollecito-cliente",
+  "titolo": "Come mando un sollecito di pagamento a un cliente?",
+  "percorso": "/azienda/clienti",
+  "domande": [
+   "il cliente non paga, gli mando un promemoria",
+   "come sollecito una fattura scaduta",
+   "voglio scrivere al cliente che è in ritardo",
+   "mandare un messaggio WhatsApp per farmi pagare",
+   "c'è già una lettera di sollecito pronta?",
+   "il cliente si è dimenticato di saldare",
+   "come chiedo i soldi senza essere scortese",
+   "sollecito per la rata della commessa",
+   "il programma manda i solleciti da solo?",
+   "devo ricordare il pagamento a uno che non risponde"
+  ],
+  "faq": [
+   "Posso farlo dalla commessa?",
+   "Il testo minaccia il cliente?",
+   "Posso allegare la fattura?",
+   "Non vedi il sollecito nel riquadro «Cosa fare adesso»",
+   "Manca «Sollecito per email»",
+   "Manca «Su WhatsApp»"
+  ],
+  "testo": "Apri la scheda del cliente. Se ha rate scadute trovi il messaggio già scritto: scegli «Sollecito per email» o «Su WhatsApp», leggi e invia.",
+  "principale": true
+ },
+ {
+  "id": "fatt-da-piu-ddt",
+  "titolo": "Come faccio una sola fattura da più DDT?",
+  "percorso": "/azienda/documenti?tipo=ddt",
+  "domande": [
+   "ho fatto cinque consegne e voglio una fattura unica",
+   "fattura riepilogativa a fine mese",
+   "come unisco le bolle in una fattura",
+   "devo fatturare i DDT del mese",
+   "fattura differita, come si fa",
+   "ho tante bolle dello stesso cliente",
+   "non voglio riscrivere le righe delle bolle",
+   "come so quali bolle non ho ancora fatturato",
+   "mi dice che i documenti sono di clienti diversi",
+   "posso fatturare solo metà di una bolla?"
+  ],
+  "faq": [
+   "Quanti DDT posso unire?",
+   "Se un prezzo manca?",
+   "Posso partire da un solo DDT?",
+   "«I documenti appartengono a clienti o intestatari fiscali diversi. Seleziona i DDT di un solo cliente.»",
+   "«Per la fattura differita seleziona DDT dello stesso mese.»",
+   "Un messaggio dice di emettere il DDT prima di fatturarlo"
+  ],
+  "testo": "Nella scheda «DDT» spunta le consegne dello stesso cliente e premi «Genera fattura dai DDT». Nasce una bozza da controllare, emettere e inviare.",
+  "principale": true
+ },
+ {
+  "id": "fatt-commessa-acconto-sal-saldo",
+  "titolo": "Come fatturo una commessa: acconto, SAL o saldo?",
+  "percorso": "/azienda/ordini",
+  "domande": [
+   "devo fare la fattura di acconto per un cantiere",
+   "come fatturo il SAL",
+   "lavoro finito, faccio la fattura a saldo",
+   "voglio fatturare il 30 per cento della commessa",
+   "la fattura deve risultare sulla commessa",
+   "come fatturo solo una parte dei lavori",
+   "ho una rata da fatturare",
+   "quanto ho già fatturato di questo cantiere",
+   "fattura di avanzamento lavori",
+   "il cliente ha firmato e vuole la fattura d'acconto",
+   "come scalo gli acconti dal saldo"
+  ],
+  "faq": [
+   "Posso fatturare per fasi o per articoli?",
+   "Posso cambiare le righe dopo?",
+   "Lavoro per un'altra impresa e uso i rendiconti: cambia?",
+   "Leggi «Questa rata è già fatturata.»",
+   "Il verbale dice «Già fatturato» o «Niente di nuovo»",
+   "Il pulsante «Crea fattura» finale è spento"
+  ],
+  "testo": "Apri la commessa e premi «Crea fattura». Scegli la rata o l'importo, controlla le righe e conferma: nasce una bozza collegata alla commessa.",
+  "principale": true
+ },
+ {
+  "id": "fatt-ritenuta-acconto",
+  "titolo": "Come metto la ritenuta d'acconto in fattura?",
+  "percorso": "/azienda/documenti",
+  "domande": [
+   "il condominio mi chiede la ritenuta d'acconto",
+   "devo fare una fattura con ritenuta",
+   "dove si mette la ritenuta",
+   "il cliente mi paga meno perché trattiene la ritenuta",
+   "il totale da pagare deve essere più basso",
+   "fattura a un condominio, cosa devo aggiungere",
+   "mi hanno rimandato indietro la fattura perché manca la ritenuta",
+   "cambiare la percentuale della ritenuta",
+   "ritenuta solo su alcune righe",
+   "cosa metto in causale pagamento"
+  ],
+  "faq": [
+   "Che percentuale devo mettere?",
+   "È la stessa cosa della ritenuta a garanzia?",
+   "È la stessa cosa del bonifico parlante?",
+   "Non riesci a cambiare i campi",
+   "La ritenuta è calcolata su righe sbagliate"
+  ],
+  "testo": "Nella bozza apri «Altre impostazioni», poi «Contributi e Ritenute», e accendi «Ritenuta d'acconto». Il programma toglie l'importo dal totale da pagare.",
+  "principale": true
+ },
+ {
+  "id": "fatt-ritenuta-garanzia",
+  "titolo": "Il committente mi trattiene una somma a garanzia: come la registro?",
+  "percorso": "/azienda/documenti?tab=fiscalita&sezione=ritenute",
+  "domande": [
+   "mi hanno trattenuto dei soldi a garanzia",
+   "ritenuta a garanzia sul SAL, dove la segno",
+   "devo ricordarmi di farmi ridare la garanzia",
+   "quanto mi devono ancora svincolare",
+   "trattengo io una garanzia al subappaltatore",
+   "il cliente tiene una percentuale fino a fine lavori",
+   "come segno che la garanzia è stata svincolata",
+   "quando posso richiedere i soldi trattenuti",
+   "ho dato una fideiussione al posto della trattenuta",
+   "dove vedo tutte le garanzie aperte"
+  ],
+  "faq": [
+   "È la ritenuta d'acconto?",
+   "Ho dato una fideiussione?",
+   "La trovo anche nella commessa?",
+   "Non vedi «Nuova ritenuta»",
+   "Dal telefono non trovi «Fiscalità»"
+  ],
+  "testo": "In «Fiscalità», scheda «Ritenute di garanzia», premi «Nuova ritenuta» e indica commessa, importo e data prevista. Così sai quando riprenderla.",
+  "principale": true
+ },
+ {
+  "id": "fatt-bonifico-parlante",
+  "titolo": "Ho ricevuto un bonifico parlante per bonus casa: perché è arrivato meno e come lo registro?",
+  "percorso": "/azienda/documenti?tab=incassi",
+  "domande": [
+   "mi è arrivato meno di quanto ho fatturato",
+   "il cliente ha pagato col bonifico per la ristrutturazione",
+   "la banca mi ha trattenuto dei soldi",
+   "bonifico parlante, come lo segno",
+   "il cliente ha pagato tutto ma sul conto manca una parte",
+   "detrazione casa, il bonifico non torna con la fattura",
+   "come registro la ritenuta della banca",
+   "la fattura resta aperta per pochi euro ma il cliente ha pagato",
+   "incasso di un lavoro con bonus",
+   "devo mettere la ritenuta in fattura per il bonus casa?"
+  ],
+  "faq": [
+   "Posso usare «Segna pagata»?",
+   "Quanto trattiene la banca?",
+   "Dove rivedo le ritenute trattenute?",
+   "Vedi «L'importo supera il residuo della fattura»",
+   "Il pulsante «Registra Incasso» resta spento"
+  ],
+  "testo": "La banca può trattenere una parte per lo Stato. Registra l'incasso con «Bonifico parlante (con ritenuta)»: la fattura si chiude per tutto l'importo pagato dal cliente.",
+  "principale": true
+ },
+ {
+  "id": "fatt-cambiare-iva-riga",
+  "titolo": "Come cambio l'IVA di una riga, o metto il reverse charge?",
+  "percorso": "/azienda/documenti?stato=bozza",
+  "domande": [
+   "devo mettere IVA al 10 invece che al 22",
+   "come si cambia l'aliquota",
+   "fattura in subappalto senza IVA",
+   "reverse charge, dove lo trovo",
+   "inversione contabile per lavori edili",
+   "il commercialista dice di mettere N6.3",
+   "una riga al 10 e una al 22 nella stessa fattura",
+   "l'IVA è sbagliata, come la correggo",
+   "fattura senza IVA a un'altra impresa",
+   "IVA al 4 per la prima casa",
+   "quale IVA metto per una ristrutturazione?"
+  ],
+  "faq": [
+   "Quale scelgo fra N6.3 e N6.7?",
+   "Posso avere due aliquote diverse?",
+   "E per infissi e altri beni con regole particolari?",
+   "L'IVA non si può cambiare",
+   "Il campo dell'IVA è rosso"
+  ],
+  "testo": "Apri la riga nella bozza e tocca l'aliquota giusta. Per il reverse charge premi «Altro» e scegli la voce sotto «Inversione contabile (N6)».",
+  "principale": true
+ },
+ {
+  "id": "fatt-email-pdf-cliente",
+  "titolo": "Come mando la fattura al cliente per email e scarico il PDF?",
+  "percorso": "/azienda/documenti",
+  "domande": [
+   "il cliente vuole la fattura in PDF",
+   "mandare la fattura per email",
+   "come stampo una fattura",
+   "voglio il PDF da mandare su WhatsApp",
+   "il cliente non ha la PEC, gli mando una copia",
+   "come salvo la fattura sul computer",
+   "ho mandato l'email ma non è arrivata",
+   "a che indirizzo l'ha mandata?",
+   "il cliente ha aperto la mia email?",
+   "devo dare la fattura su carta",
+   "la mail è partita senza allegato?"
+  ],
+  "faq": [
+   "Come so se l'ha aperta?",
+   "Posso stamparla?",
+   "Dov'è «Posta inviata»?",
+   "Vedi «Emetti il documento prima di inviarlo via email.»",
+   "Vedi «Nessuna email trovata per il cliente. Inserisci manualmente.»",
+   "In «Posta inviata» leggi «Respinta»",
+   "Vedi «Esito dell’invio da verificare»"
+  ],
+  "testo": "Apri la fattura emessa. Con «Invia per e-mail» la mandi al cliente, con «Salva PDF» la scarichi sul computer.",
+  "principale": true
+ },
+ {
+  "id": "fatt-pagare-fornitore",
+  "titolo": "Ho pagato un fornitore: come lo segno sulla sua fattura?",
+  "percorso": "/azienda/documenti/fatture-ricevute",
+  "domande": [
+   "ho pagato la fattura del magazzino, dove lo scrivo",
+   "segnare pagata una fattura ricevuta",
+   "ho dato un acconto a un fornitore",
+   "ho fatto un bonifico al fornitore",
+   "ho pagato in contanti il materiale",
+   "la fattura del fornitore risulta ancora da pagare",
+   "come so quali fornitori devo ancora pagare",
+   "ho pagato metà fattura",
+   "il programma paga da solo il fornitore?",
+   "la banca ha addebitato una Ri.Ba.",
+   "ho pagato due fatture insieme"
+  ],
+  "faq": [
+   "Come registro il resto dopo un acconto?",
+   "Dove vedo tutte quelle da pagare?",
+   "Ho pagato più fornitori insieme?",
+   "Al posto di «Paga» leggi «Controlla le rate»",
+   "Leggi «Segnata, non registrata»",
+   "Non vedi «Paga»"
+  ],
+  "testo": "In «Fatture Ricevute» trova la fattura e premi «Paga». Controlla importo, data, metodo e conto, poi premi «Conferma pagamento».",
+  "principale": true
+ },
+ {
+  "id": "fatt-cliente-non-ricevuta",
+  "titolo": "Il cliente dice che non ha ricevuto la fattura: cosa controllo?",
+  "percorso": "/azienda/documenti",
+  "domande": [
+   "il cliente dice che non gli è arrivata la fattura",
+   "il commercialista del cliente non trova la fattura",
+   "ho mandato la fattura ma lui non la vede",
+   "come controllo il codice destinatario",
+   "forse ho sbagliato la PEC",
+   "la fattura è arrivata allo SDI?",
+   "dove vedo se è stata consegnata",
+   "il cliente non ha codice, come la riceve?",
+   "mi chiedono di rimandare la fattura",
+   "devo rifare la fattura perché non l'ha ricevuta?",
+   "il codice univoco del cliente è cambiato"
+  ],
+  "faq": [
+   "Posso cambiare il codice e rimandarla?",
+   "Cosa metto se il cliente non ha un codice?",
+   "Dove vedo tutte le fatture mandate?",
+   "Leggi «Scartata dallo SDI»",
+   "Leggi che il cliente non ha un indirizzo di ricezione",
+   "Leggi «XML da caricare»"
+  ],
+  "testo": "Guarda prima lo stato della fattura. Se risulta inviata non rifarla: controlla codice e PEC e manda al cliente una copia in PDF.",
+  "principale": true
+ },
+ {
+  "id": "fatt-creare-stampare-ddt",
+  "titolo": "Come faccio e stampo un DDT?",
+  "percorso": "/azienda/documenti?tipo=ddt",
+  "domande": [
+   "devo fare una bolla di consegna",
+   "mi serve il documento di trasporto per il camion",
+   "come stampo la bolla",
+   "porto del materiale in cantiere, che documento faccio",
+   "DDT per una consegna al cliente",
+   "dove metto la targa e l'autista",
+   "devo mandare la merce domani, come faccio la bolla",
+   "bolla senza prezzi",
+   "come faccio il DDT da una commessa",
+   "dove trovo le bolle che ho fatto"
+  ],
+  "faq": [
+   "Nel PDF si vedono i prezzi?",
+   "Posso farlo dalla commessa?",
+   "Come lo fatturo?",
+   "Vedi «Manca ancora un dato per emettere»",
+   "Non trovi una bolla ricevuta da un fornitore"
+  ],
+  "testo": "Premi «Nuovo documento» e scegli «DDT». Metti cliente, merce e dati del trasporto, emettilo e poi stampalo.",
+  "principale": true
+ },
+ {
+  "id": "fatt-proforma-in-fattura",
+  "titolo": "Come trasformo una pro forma in fattura?",
+  "percorso": "/azienda/documenti?tipo=proforma",
+  "domande": [
+   "ho fatto la proforma, adesso devo fare la fattura vera",
+   "il cliente ha pagato la pro forma",
+   "come converto un documento in fattura",
+   "non voglio riscrivere tutto da capo",
+   "la proforma vale come fattura?",
+   "ho mandato la proforma e il cliente ha accettato",
+   "passare da proforma a fattura elettronica",
+   "ho convertito ma non è partita",
+   "che fine fa la proforma dopo",
+   "devo fatturare una pro forma vecchia"
+  ],
+  "faq": [
+   "La pro forma va allo SDI?",
+   "Posso cambiare i dati dopo la conversione?",
+   "Non vedi «Converti in Fattura»"
+  ],
+  "testo": "Nella scheda «Pro forma» apri il menu della riga e premi «Converti in Fattura». Nasce una bozza da controllare, emettere e inviare.",
+  "principale": true
+ },
+ {
+  "id": "fatt-preventivo-in-fattura",
+  "titolo": "Come faccio la fattura partendo da un preventivo?",
+  "percorso": "/azienda/marketing/preventivi",
+  "domande": [
+   "il cliente ha accettato il preventivo, come fatturo",
+   "trasformare il preventivo in fattura",
+   "dal preventivo voglio fare la fattura d'acconto",
+   "non trovo il pulsante per fatturare il preventivo",
+   "preventivo firmato, e adesso?",
+   "devo ricopiare tutto il preventivo in fattura?",
+   "ho un preventivo approvato e devo chiedere l'acconto",
+   "come collego la fattura al preventivo",
+   "il preventivo è diventato un lavoro, come fatturo"
+  ],
+  "faq": [
+   "Posso fatturare solo l'acconto?",
+   "E se non voglio una commessa?",
+   "Non vedi «Crea commessa»",
+   "Alcune voci sono da verificare e non puoi confermare"
+  ],
+  "testo": "Non si passa direttamente dal preventivo alla fattura. Dal preventivo accettato crei la commessa, e dalla commessa premi «Crea fattura».",
+  "principale": true
+ },
+ {
+  "id": "fatt-importare-fattura-fornitore",
+  "titolo": "Come carico una fattura ricevuta da un fornitore?",
+  "percorso": "/azienda/documenti/fatture-ricevute",
+  "domande": [
+   "il fornitore mi ha mandato la fattura per email",
+   "ho il PDF della fattura, dove lo metto",
+   "come carico le fatture di acquisto",
+   "manca una fattura del fornitore",
+   "importare un file XML",
+   "ho uno zip di fatture del commercialista",
+   "fattura di un fornitore estero in PDF",
+   "le fatture dei fornitori arrivano da sole?",
+   "devo inserire a mano una fattura ricevuta",
+   "ho un file che finisce con p7m",
+   "non vedo la fattura del magazzino edile"
+  ],
+  "faq": [
+   "Posso scrivere una fattura senza avere il file?",
+   "Arrivano da sole?",
+   "Che file posso usare?",
+   "Accanto al file leggi «già a sistema»",
+   "Il PDF non viene letto",
+   "Accanto al file leggi «non importabile»"
+  ],
+  "testo": "In «Fatture Ricevute» premi «Importa XML o PDF», scegli i file, controlla quello che il programma ha letto e conferma.",
+  "principale": true
+ }
+]

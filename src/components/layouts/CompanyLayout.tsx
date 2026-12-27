@@ -1,3 +1,6 @@
+import { GuideAzienda, PulsanteGuide } from "@/components/guide/Guide";
+import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { useVociPerGuide } from "@/components/guide/vociMenu";
 import { IndietroApp } from "@/components/shared/TestataTelefono";
 import { AssistenzaApp } from "@/lib/navigazione/assistenzaApp";
 import { haPaginaPrima, paginaSopra } from "@/lib/ui/indietro";
@@ -954,6 +957,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const vociAmmesse = useMemo(() => macroAreas.flatMap((a) => filterNavItems(a.items)), [filterNavItems]);
   const personale = useMenuPersonale(vociAmmesse, menuPronto);
   useSegnaRecenti(vociAmmesse, menuPronto);
+  useVociPerGuide(vociAmmesse, menuPronto);
   useAllineaPreferiti(badgePronti && menuPronto);
 
   // Se la pagina aperta sta fra i preferiti la sua sezione non si apre da sola: il menu resta fermo e corto.
@@ -1294,6 +1298,8 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
   const isMobile = useIsMobile();
   const showSupport = permissions.canViewTickets && isModuleEnabled("tickets");
+  // I corsi seguono la stessa funzione della loro pagina (FeatureRoute «hr_personale»), non un modulo del piano.
+  const { isEnabled: corsiAttivi } = useFeatureAccess("hr_personale");
   useCustomCSS();
   const navigate = useNavigate();
   // null indica che l'utente non ha ancora aperto il pannello. Dopo il primo
@@ -1424,6 +1430,16 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   return (
     <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
     <SezioniSpente.Provider value={sezioni}>
+    <GuideAzienda scope={supportScope}
+      accesso={{
+        impostazioni: !isCommercialistaMode,
+        formazione: permissions.canViewFormazione && !isCommercialistaMode && isCompanyPathAvailable(effectiveCompany?.management_mode, "/azienda/formazione"),
+        corsi: !isMobile && permissions.canCreateCourses && corsiAttivi && !isCommercialistaMode && isCompanyPathAvailable(effectiveCompany?.management_mode, "/azienda/corsi"),
+        assistenza: showSupport,
+      }}
+      assistenzaAperta={!!(channelDialogOpen || supportOpen)}
+      apriCanali={() => setChannelDialogOpen(true)}
+    >
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
         chi tiene il menu fisso lo trova stretto; riaperto a mano resta aperto finché si resta in quella vista. */}
@@ -1552,6 +1568,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {deferredRealtimeReady && <NotificationsRealtime />}
             <NotificationsBellPopover badgePronti={deferredRealtimeReady} />
             {/* Da telefono sta nelle Impostazioni (25/12/2026): qui restano timbratura, chat e notifiche. */}
+            {!isMobile && <PulsanteGuide />}
             {showSupport && !isMobile && (
               <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={apriAssistenza}>
                 <HeadphonesIcon className="h-4 w-4 lg:mr-2" />
@@ -1654,6 +1671,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         mostraPulsante={deferredRealtimeReady && !isMobile}
       />
     </SidebarProvider>
+    </GuideAzienda>
     </SezioniSpente.Provider>
     </ActionPermissionsProvider>
   );

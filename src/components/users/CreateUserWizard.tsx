@@ -478,7 +478,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
             <div className="space-y-4 py-1 max-sm:space-y-3">
               <div className="space-y-1.5">
                 <Label id="nu-ruolo">{tr("Ruolo")}</Label>
-                <div role="radiogroup" aria-labelledby="nu-ruolo" className="grid gap-1.5 sm:grid-cols-2">
+                <div role="radiogroup" data-guide-id="nu-ruoli" aria-labelledby="nu-ruolo" className="grid gap-1.5 sm:grid-cols-2">
                   {ROLE_OPTIONS.map(opt => {
                     const Icon = opt.icon;
                     const isSelected = roleType === opt.value;
@@ -532,17 +532,17 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="nu-nome">{tr("Nome")}</Label>
-                  <Input id="nu-nome" readOnly={!!profiloScelto} value={firstName} onChange={e => setFirstName(e.target.value)} placeholder={tr("Mario")} autoComplete="off" />
+                  <Input data-guide-id="nu-nome" id="nu-nome" readOnly={!!profiloScelto} value={firstName} onChange={e => setFirstName(e.target.value)} placeholder={tr("Mario")} autoComplete="off" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="nu-cognome">{tr("Cognome")}</Label>
-                  <Input id="nu-cognome" readOnly={!!profiloScelto} value={lastName} onChange={e => setLastName(e.target.value)} placeholder={tr("Rossi")} autoComplete="off" />
+                  <Input data-guide-id="nu-cognome" id="nu-cognome" readOnly={!!profiloScelto} value={lastName} onChange={e => setLastName(e.target.value)} placeholder={tr("Rossi")} autoComplete="off" />
                 </div>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="nu-email">Email</Label>
                 <Input
-                  id="nu-email"
+                  data-guide-id="nu-email" id="nu-email"
                   type="email"
                   inputMode="email"
                   autoCapitalize="none"
@@ -558,7 +558,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
                 <div className="space-y-1.5">
                   <Label htmlFor="wiz-commission">{tr("Provvigione %")}</Label>
                   <Input
-                    id="wiz-commission"
+                    data-guide-id="wiz-commission" id="wiz-commission"
                     type="number" min="0" max="100" step="0.5" inputMode="decimal"
                     value={commissionPercentage}
                     onChange={(e) => setCommissionPercentage(e.target.value)}
@@ -577,7 +577,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
                       {roleType === "salesperson" ? tr("Spento se lavora in P.IVA a provvigione.") : tr("Crea anche la sua scheda in Personale.")}
                     </span>
                   </span>
-                  <Switch id="nu-dipendente" checked={alsoEmployee} onCheckedChange={setAlsoEmployee} />
+                  <Switch data-guide-id="nu-dipendente" id="nu-dipendente" checked={alsoEmployee} onCheckedChange={setAlsoEmployee} />
                 </label>
               )}
 
@@ -587,7 +587,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
                     {tr("Stipendio lordo mensile (€)")} <span className="font-normal text-muted-foreground">{tr("· facoltativo")}</span>
                   </Label>
                   <Input
-                    id="wiz-salary"
+                    data-guide-id="wiz-salary" id="wiz-salary"
                     type="number" min="0" step="50" inputMode="decimal"
                     value={grossSalary}
                     onChange={(e) => setGrossSalary(e.target.value)}
@@ -612,7 +612,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
                   </div>
                   <div className="relative">
                     <Input
-                      id="nu-password"
+                      data-guide-id="nu-password" id="nu-password"
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
@@ -632,7 +632,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
               ) : (
                 <p className="text-xs text-muted-foreground">
                   {tr("La password la generiamo noi e te la mostriamo alla fine.")}{" "}
-                  <button type="button" className="tap-compact font-medium text-primary hover:underline" onClick={() => setScegliPassword(true)}>
+                  <button type="button" className="tap-compact font-medium text-primary hover:underline" data-guide-id="nu-scegli" onClick={() => setScegliPassword(true)}>
                     {tr("Scegli tu")}
                   </button>
                 </p>
@@ -661,7 +661,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
                       {permissions.sola_lettura ? ` ${tr("· sola lettura")}` : ""}
                     </p>
                   </div>
-                  <Button type="button" variant="outline" size="sm" className="tap-compact h-8 shrink-0 gap-1.5" onClick={vaiAiPermessi}>
+                  <Button type="button" variant="outline" size="sm" className="tap-compact h-8 shrink-0 gap-1.5" data-guide-id="nu-personalizza" onClick={vaiAiPermessi}>
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     {tr("Personalizza")}
                   </Button>
@@ -676,7 +676,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
               {/* Le tre scelte che contano, in cima. */}
               <section className="space-y-1.5">
                 <p className="text-sm font-semibold">{tr("Importi")}</p>
-                <div role="radiogroup" aria-label={tr("Importi")} className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                <div role="radiogroup" data-guide-id="nu-importi" aria-label={tr("Importi")} className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
                   {ECONOMIC_LEVELS.map((lvl) => {
                     const active = economicLevel === lvl.id;
                     return (
@@ -892,12 +892,12 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
           ) : (
             <>
               {step === 2 && (
-                <Button variant="outline" onClick={() => setStep(1)} disabled={isLoading}>
+                <Button data-guide-id="nu-indietro" variant="outline" onClick={() => setStep(1)} disabled={isLoading}>
                   <ChevronLeft className="mr-1 h-4 w-4" />
                   {tr("Indietro")}
                 </Button>
               )}
-              <Button onClick={() => { void handleSubmit(); }} disabled={isLoading || sceltaMancante || (selezionaPersona && (employeeLoading || employeeError))}>
+              <Button data-guide-id="nu-crea" onClick={() => { void handleSubmit(); }} disabled={isLoading || sceltaMancante || (selezionaPersona && (employeeLoading || employeeError))}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {tr("Crea utente")}
               </Button>
@@ -917,7 +917,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{tr("Continua creazione")}</AlertDialogCancel>
+          <AlertDialogCancel data-guide-id="nu-continua">{tr("Continua creazione")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={confirmDiscardAndClose}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"

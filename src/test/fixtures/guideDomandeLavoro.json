@@ -1,0 +1,62 @@
+[
+ [
+  "devo aprire un cantiere nuovo",
+  "comm-nuova"
+ ],
+ [
+  "dividere il lavoro in fasi",
+  "comm-fasi"
+ ],
+ [
+  "chi mando in cantiere domani",
+  "comm-squadra-settimana"
+ ],
+ [
+  "il muratore domani e gia da un altra parte",
+  "comm-squadra-settimana"
+ ],
+ [
+  "quanto mi costa davvero questo lavoro",
+  "comm-guadagno"
+ ],
+ [
+  "il cliente vuole un lavoro in piu",
+  "comm-variante"
+ ],
+ [
+  "ho i clienti su excel come li porto dentro",
+  "cli-importa-excel"
+ ],
+ [
+  "mi e avanzato materiale",
+  "mag-reso-cantiere"
+ ],
+ [
+  "cosa devo pagare questo mese",
+  "scad-da-pagare"
+ ],
+ [
+  "il cliente dice che non gli e arrivato il preventivo",
+  "VEN-1837"
+ ],
+ [
+  "devo cambiare un preventivo gia mandato",
+  "VEN-1836"
+ ],
+ [
+  "ho solo la mail di uno che vuole un preventivo",
+  "VEN-1832"
+ ],
+ [
+  "non mi ha risposto quando lo richiamo",
+  "VEN-1834"
+ ],
+ [
+  "fissare un appuntamento per vedere il lavoro",
+  "CAN-1831"
+ ],
+ [
+  "fare un prezzo veloce solo per i rubinetti",
+  "VEN-1835"
+ ]
+]

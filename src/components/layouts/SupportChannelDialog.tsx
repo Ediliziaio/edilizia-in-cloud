@@ -1,3 +1,5 @@
+import { useMetricheGuide } from "@/components/guide/statisticheGuide";
+import { CercaPrimaDellaChat, PassoGuida } from "@/components/guide/Guide";
 /**
  * SupportChannelDialog — Hub di assistenza per l'azienda.
  *
@@ -6,7 +8,8 @@
  * Flow:
  *   "channels" (default) — 4 canali: Silvio AI (hero) + Chat team + Email + Richiamata
  *   "ai_chat"            — chat conversazionale con Silvio Assistente Supporto
- *   "escalate_form"      — form per aprire ticket formale (con conversazione AI allegata)
+ *   "escalate_form"      — form con selezione facoltativa dei messaggi
+ *   "ticket_preview"     — verifica del contenuto prima della conferma
  *   "callback"           — form richiesta richiamata (legacy invariato)
  *   "ticket_success"     — conferma ticket aperto + CTA per aprire chat supporto
  *
@@ -15,8 +18,7 @@
  *     action="chat"     → AI risponde + suggest_escalation flag
  *     action="escalate" → crea support_message formattato come "🎫 Ticket #ABCD"
  *
- * Il SuperAdmin riceve il ticket nella sua chat support esistente con tutto il
- * contesto della conversazione AI (nessuna UI cambio dal lato platform).
+ * Il ticket arriva nella chat di supporto esistente.
  */
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -46,14 +48,10 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** In assistenza i link operativi restano circoscritti al portale e al centro guide. */
+/** In assistenza i link operativi restano circoscritti alle pagine del gestionale. */
 function safeSupportMarkdown(content: string): string {
   return content.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (whole, label: string, href: string) => {
     if (/^\/azienda(?:\/|$|[?#])/.test(href)) return whole;
-    try {
-      const url = new URL(href);
-      if (url.protocol === 'https:' && url.hostname === 'guide.ediliziaincloud.com' && !url.username && !url.password) return whole;
-    } catch { /* Non mostrare link malformati. */ }
     return label;
   });
 }
@@ -66,7 +64,7 @@ interface SupportChannelDialogProps {
   onRequested?: () => void;
 }
 
-type DialogMode = "channels" | "ai_chat" | "escalate_form" | "callback" | "ticket_success";
+type DialogMode = "channels" | "ai_chat" | "escalate_form" | "ticket_preview" | "callback" | "ticket_success";
 
 interface AiMessage {
   role: "user" | "assistant";
@@ -75,14 +73,24 @@ interface AiMessage {
 
 type Priority = "bassa" | "normale" | "alta" | "urgente";
 
+interface TicketPreview {
+  action: "escalate";
+  company_id: string;
+  titolo: string;
+  descrizione: string;
+  priorita: Priority;
+  conversation: Array<AiMessage & { included: true }>;
+}
+
 const PRIORITY_LABELS: Record<Priority, { label: string; emoji: string; description: string }> = {
   bassa: { label: "Bassa", emoji: "🟢", description: "Domanda generale, nessuna urgenza" },
-  normale: { label: "Normale", emoji: "🟡", description: "Risposta entro 24h" },
+  normale: { label: "Normale", emoji: "🟡", description: "Richiesta ordinaria" },
   alta: { label: "Alta", emoji: "🟠", description: "Mi blocca alcune attività" },
   urgente: { label: "Urgente", emoji: "🔴", description: "Sistema bloccato, perdita dati" },
 };
 
 export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequested }: SupportChannelDialogProps) {
+  const metriche = useMetricheGuide();
   const { user, effectiveCompany, profile } = useAuth();
   const t = useT();
   const [mode, setMode] = useState<DialogMode>("channels");
@@ -98,6 +106,10 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
   const [ticketTitolo, setTicketTitolo] = useState("");
   const [ticketDescrizione, setTicketDescrizione] = useState("");
   const [ticketPriorita, setTicketPriorita] = useState<Priority>("normale");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [preview, setPreview] = useState<TicketPreview | null>(null);
+  const chatSession = useRef(0);
+  const sending = useRef(false);
   const [escalating, setEscalating] = useState(false);
   const [createdTicketId, setCreatedTicketId] = useState<string | null>(null);
 
@@ -113,19 +125,25 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
     }
   }, [messages, mode]);
 
-  // Reset state when dialog closes
+  const resetChat = () => {
+    chatSession.current += 1;
+    setMessages([]);
+    setAiInput("");
+    setAiLoading(false);
+    setShowEscalateButton(false);
+    setTicketTitolo("");
+    setTicketDescrizione("");
+    setTicketPriorita("normale");
+    setSelected([]);
+    setPreview(null);
+    setCreatedTicketId(null);
+  };
+
   const handleOpenChange = (v: boolean) => {
+    if (sending.current) return;
     if (!v) {
       setMode("channels");
-      setMessages([]);
-      setAiInput("");
-      setAiLoading(false);
-      setShowEscalateButton(false);
-      setTicketTitolo("");
-      setTicketDescrizione("");
-      setTicketPriorita("normale");
-      setEscalating(false);
-      setCreatedTicketId(null);
+      resetChat();
       setPhone("");
       setPreferredTime("");
       setCallbackSending(false);
@@ -138,6 +156,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
     const trimmed = aiInput.trim();
     if (!trimmed || aiLoading) return;
 
+    const session = chatSession.current;
     const newUserMsg: AiMessage = { role: "user", content: trimmed };
     const newConversation = [...messages, newUserMsg];
     setMessages(newConversation);
@@ -149,6 +168,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
         body: { action: "chat", conversation: newConversation },
       });
 
+      if (session !== chatSession.current) return;
       if (error) throw error;
 
       const aiReply: AiMessage = {
@@ -157,28 +177,28 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
       };
       setMessages((prev) => [...prev, aiReply]);
 
-      // Pre-fill ticket form se l'AI suggerisce escalation
+      // Mai ricopiare il testo della chat nei campi obbligatori del ticket.
       if (data?.suggest_escalation) {
         setShowEscalateButton(true);
-        if (data.suggested_title && !ticketTitolo) setTicketTitolo(data.suggested_title);
-        if (data.suggested_priority) setTicketPriorita(data.suggested_priority);
+        if (Object.hasOwn(PRIORITY_LABELS, data.suggested_priority)) setTicketPriorita(data.suggested_priority);
       }
 
-    } catch (err) {
-      console.error("[SupportChannelDialog] AI chat error:", err);
+    } catch {
+      if (session !== chatSession.current) return;
       const errorMsg: AiMessage = {
         role: "assistant",
         content:
-          "Mi dispiace, ho un problema tecnico. Vuoi aprire un ticket diretto al supporto? Risposta entro 24h.",
+          "Mi dispiace, ho un problema tecnico. Vuoi aprire un ticket diretto al supporto?",
       };
       setMessages((prev) => [...prev, errorMsg]);
       setShowEscalateButton(true);
     } finally {
-      setAiLoading(false);
+      if (session === chatSession.current) setAiLoading(false);
     }
   };
 
   const startAiChat = () => {
+    resetChat();
     setMode("ai_chat");
     // Welcome message dell'AI
     setMessages([
@@ -191,52 +211,45 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
   };
 
   // ─── ESCALATE TICKET ──────────────────────────────────────────────────────
-  const goToEscalateForm = () => {
-    // Pre-fill descrizione con ultimo messaggio utente se titolo c'è già
-    if (!ticketDescrizione) {
-      const lastUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
-      setTicketDescrizione(lastUserMsg);
-    }
-    if (!ticketTitolo) {
-      const firstUserMsg = messages.find((m) => m.role === "user")?.content ?? "";
-      setTicketTitolo(firstUserMsg.length > 80 ? firstUserMsg.slice(0, 77) + "..." : (firstUserMsg || "Richiesta supporto"));
-    }
-    setMode("escalate_form");
+  const previewTicket = () => {
+    if (!effectiveCompany?.id || !ticketTitolo.trim() || !ticketDescrizione.trim()) return;
+    setPreview({
+      action: "escalate",
+      company_id: effectiveCompany.id,
+      titolo: ticketTitolo.trim(),
+      descrizione: ticketDescrizione.trim(),
+      priorita: ticketPriorita,
+      conversation: messages.flatMap(({ role, content }, index) =>
+        selected.includes(index) ? [{ role, content, included: true as const }] : []),
+    });
+    setMode("ticket_preview");
   };
 
   const submitEscalation = async () => {
-    // L'endpoint di escalation risolve l'azienda dal profilo principale.
-    if (!effectiveCompany?.id || profile?.company_id !== effectiveCompany.id || profile.id !== user?.id) {
+    if (!preview || sending.current) return;
+    if (preview.company_id !== effectiveCompany?.id || profile?.company_id !== preview.company_id || profile.id !== user?.id) {
       toast.error(t("Controlla l’azienda selezionata e i permessi, poi riprova."), {
         action: { label: t("Apri chat supporto"), onClick: handleChatTeam },
       });
       return;
     }
-    if (!ticketTitolo.trim() || !ticketDescrizione.trim()) {
-      toast.error(t("Titolo e descrizione sono obbligatori"));
-      return;
-    }
+    sending.current = true;
     setEscalating(true);
     try {
-      const { data, error } = await supabase.functions.invoke("support-ai-chat", {
-        body: {
-          action: "escalate",
-          conversation: messages,
-          titolo: ticketTitolo.trim(),
-          descrizione: ticketDescrizione.trim(),
-          priorita: ticketPriorita,
-        },
-      });
+      const { data, error } = await supabase.functions.invoke("support-ai-chat", { body: preview });
       if (error) throw error;
       if (!data?.ticket_id) throw new Error("Missing ticket ID");
+      resetChat();
       setCreatedTicketId(data.ticket_id);
+      metriche?.registra("ticket");
       onRequested?.();
       setMode("ticket_success");
       toast.success(t("Ticket #{id} aperto al supporto", { id: data?.ticket_id ?? "" }));
-    } catch (err) {
-      console.error("[SupportChannelDialog] escalate error:", err);
+    } catch {
+      metriche?.registra("erroreTicket");
       toast.error(t("Errore nell'apertura del ticket. Riprova o usa la chat diretta."));
     } finally {
+      sending.current = false;
       setEscalating(false);
     }
   };
@@ -263,12 +276,14 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
       toast.error(t("Errore nell'invio del messaggio"));
       return;
     }
+    metriche?.registra("richiamata");
     toast.success(t("Richiesta di richiamata inviata!"));
     setCallbackSending(false);
     handleOpenChange(false);
   };
 
   const handleChatTeam = () => {
+    metriche?.registra("chat");
     handleOpenChange(false);
     onOpenChat();
   };
@@ -278,22 +293,36 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className={cn(
-          "sm:max-w-md",
+          "sm:max-w-md max-h-[90dvh] overflow-y-auto",
           mode === "ai_chat" && "sm:max-w-2xl lg:max-w-3xl max-h-[90dvh]",
-          mode === "escalate_form" && "sm:max-w-lg",
+          (mode === "escalate_form" || mode === "ticket_preview") && "sm:max-w-lg",
         )}
       >
+        {mode === "channels" && <PassoGuida testi={{
+          team: "Scegli Chat con il team per scrivere al supporto di Edilizia in Cloud.",
+          telefono: "Seleziona Richiamata per indicare come contattarti.",
+          ticket: "Apri Silvio Assistente AI. Evita password e dati riservati. Puoi scegliere quali messaggi condividere con il team.",
+        }} />}
+        {mode === "callback" && <PassoGuida testi={{ telefono: "Inserisci il numero e, se vuoi, l’orario. Premi Invia richiesta e attendi la conferma di invio." }} />}
+        {mode === "ai_chat" && <PassoGuida testi={{ ticket: showEscalateButton
+          ? "Se ti serve ancora aiuto, premi Apri ticket al supporto."
+          : "Descrivi il problema. Se Silvio non propone il ticket, torna indietro e scegli Chat con il team."
+        }} />}
+        {mode === "escalate_form" && <PassoGuida testi={{ ticket: "Compila titolo e descrizione. Se vuoi, seleziona i messaggi da allegare e apri Anteprima." }} />}
+        {mode === "ticket_preview" && <PassoGuida testi={{ ticket: "Controlla i dati e i messaggi scelti. Puoi modificarli o confermare con Apri ticket." }} />}
+        {mode === "ticket_success" && <PassoGuida testi={{ ticket: "Conserva il numero del ticket. Puoi seguire la risposta in chat." }} />}
         {/* ─── MODE: channels ──────────────────────────────────────────── */}
         {mode === "channels" && (
           <>
             <DialogHeader>
               <DialogTitle>{t("Come possiamo aiutarti?")}</DialogTitle>
               <DialogDescription>
-                {t("Risolvi subito con Silvio AI o scegli un altro canale di supporto")}
+                {t("Scegli come ricevere assistenza per Edilizia in Cloud.")}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3">
+              <CercaPrimaDellaChat chiudi={() => handleOpenChange(false)} />
               {/* HERO: Silvio AI Assistant — featured */}
               <button
                 type="button"
@@ -310,7 +339,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   <div className="flex-1">
                     <p className="font-semibold text-base">{t("Silvio Assistente AI")}</p>
                     <p className="text-sm text-muted-foreground mt-0.5">
-                      {t("Risolvi subito il tuo problema. Se non basta, apriamo insieme un ticket al supporto.")}
+                      {t("Descrivi il problema. Se Silvio propone un ticket, puoi controllarlo prima di inviarlo.")}
                     </p>
                     <div className="flex items-center gap-1.5 mt-2 text-xs text-primary font-medium">
                       <span>{t("Chatta ora")}</span>
@@ -337,7 +366,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm">{t("Chat con il team")}</p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {t("Parla in tempo reale con un operatore umano")}
+                      {t("Scrivi al team di Edilizia in Cloud")}
                     </p>
                   </div>
                 </button>
@@ -367,7 +396,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm">{t("Richiamata")}</p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {t("Ti chiamiamo noi all'orario che preferisci")}
+                      {t("Indica il numero e l’orario che preferisci")}
                     </p>
                   </div>
                 </button>
@@ -385,6 +414,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 shrink-0"
+                  aria-label={t("Torna ai canali di assistenza")}
                   onClick={() => setMode("channels")}
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -454,7 +484,8 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                     variant="outline"
                     size="sm"
                     className="w-full gap-2 border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                    onClick={goToEscalateForm}
+                    disabled={aiLoading}
+                    onClick={() => setMode("escalate_form")}
                   >
                     <Ticket className="h-3.5 w-3.5" />
                     {t("Apri ticket al supporto")}
@@ -474,6 +505,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                     disabled={aiLoading}
                   />
                   <Button
+                    aria-label={t("Invia a Silvio")}
                     onClick={sendAiMessage}
                     disabled={!aiInput.trim() || aiLoading}
                     size="icon"
@@ -496,6 +528,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 shrink-0"
+                  aria-label={t("Torna a Silvio")}
                   onClick={() => setMode("ai_chat")}
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -506,7 +539,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                     {t("Apri ticket al supporto")}
                   </DialogTitle>
                   <DialogDescription className="text-xs">
-                    {t("Il team risponde entro 24h. Verrà inclusa la conversazione con Silvio.")}
+                    {t("Scrivi una sintesi per il team. Prima di inviare potrai controllare il ticket.")}
                   </DialogDescription>
                 </div>
               </div>
@@ -570,38 +603,92 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                 </p>
               </div>
 
-              {messages.length > 0 && (
-                <div className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground border">
-                  <p className="font-medium text-foreground flex items-center gap-1.5 mb-1">
-                    <Sparkles className="h-3 w-3 text-primary" />
-                    {t("Conversazione AI inclusa")}
-                  </p>
-                  {t("Includeremo automaticamente la chat con Silvio ({n} messaggi) per dare contesto al team.", { n: messages.length })}
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-medium">{t("Messaggi da allegare (facoltativi)")}</legend>
+                <p className="text-xs text-muted-foreground">
+                  {t("Condividerai solo i messaggi selezionati. Controlla anche le risposte che citano le tue domande.")}
+                </p>
+                <div className="max-h-52 divide-y overflow-y-auto">
+                  {messages.map((message, index) => (
+                    <label key={index} className="flex cursor-pointer items-start gap-2 py-2 text-sm">
+                      <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                        checked={selected.includes(index)}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked;
+                          setSelected(prev => checked ? [...prev, index] : prev.filter(i => i !== index));
+                        }}
+                      />
+                      <span className="min-w-0">
+                        <strong className="block text-xs">{message.role === "user" ? t("Tu") : t("Silvio")}</strong>
+                        <span className="whitespace-pre-wrap break-words">{message.content}</span>
+                      </span>
+                    </label>
+                  ))}
                 </div>
-              )}
-
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span aria-live="polite">{t("Messaggi selezionati ({n})", { n: selected.length })}</span>
+                  {selected.length > 0 && (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setSelected([])}>
+                      {t("Escludi tutti")}
+                    </Button>
+                  )}
+                </div>
+              </fieldset>
               <div className="flex gap-2 pt-2">
-                <Button variant="outline" className="flex-1" onClick={() => setMode("ai_chat")} disabled={escalating}>
+                <Button variant="outline" className="flex-1" onClick={() => setMode("ai_chat")}>
                   {t("Torna alla chat")}
                 </Button>
-                <Button
-                  className="flex-1 gap-2"
-                  onClick={submitEscalation}
-                  disabled={escalating || !ticketTitolo.trim() || !ticketDescrizione.trim()}
-                >
-                  {escalating ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {t("Apertura...")}
-                    </>
-                  ) : (
-                    <>
-                      <Ticket className="h-4 w-4" />
-                      {t("Apri ticket")}
-                    </>
-                  )}
+                <Button className="flex-1" onClick={previewTicket}
+                  disabled={!effectiveCompany?.id || !ticketTitolo.trim() || !ticketDescrizione.trim()}>
+                  {t("Anteprima")}
                 </Button>
               </div>
+            </div>
+          </>
+        )}
+
+        {mode === "ticket_preview" && preview && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{t("Anteprima del ticket")}</DialogTitle>
+              <DialogDescription>
+                {t("Il team di Edilizia in Cloud vedrà il tuo nome, l’azienda e i dati seguenti.")}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-w-0 space-y-3 break-words text-sm">
+              <dl className="space-y-2">
+                <div><dt className="font-medium">{t("Azienda")}</dt><dd>{effectiveCompany?.name}</dd></div>
+                <div><dt className="font-medium">{t("Titolo")}</dt><dd>{preview.titolo}</dd></div>
+                <div><dt className="font-medium">{t("Priorità")}</dt><dd>{t(PRIORITY_LABELS[preview.priorita].label)}</dd></div>
+                <div><dt className="font-medium">{t("Descrizione")}</dt><dd className="whitespace-pre-wrap">{preview.descrizione}</dd></div>
+              </dl>
+              <div className="rounded-lg border p-3">
+                {preview.conversation.length === 0 ? t("Nessun messaggio della chat allegato.") : (
+                  <>
+                    <h3 className="font-medium">{t("Messaggi allegati ({n})", { n: preview.conversation.length })}</h3>
+                    <ul className="divide-y">
+                      {preview.conversation.map((message, index) => (
+                        <li key={index} className="py-2">
+                          <strong className="block text-xs">{message.role === "user" ? t("Tu") : t("Silvio")}</strong>
+                          <p className="whitespace-pre-wrap">{message.content}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" disabled={escalating} onClick={() => {
+                setPreview(null);
+                setMode("escalate_form");
+              }}>
+                {t("Modifica")}
+              </Button>
+              <Button className="flex-1 gap-2" onClick={submitEscalation} disabled={escalating}>
+                {escalating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
+                {escalating ? t("Apertura...") : t("Apri ticket")}
+              </Button>
             </div>
           </>
         )}
@@ -615,6 +702,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 shrink-0"
+                  aria-label={t("Torna ai canali di assistenza")}
                   onClick={() => setMode("channels")}
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -685,9 +773,7 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="text-left">
-                    {/* Senza il grassetto su «chat di supporto»: la frase intera si traduce in un pezzo solo. */}
-                    {t("Il team del supporto ha ricevuto il ticket con tutta la conversazione di contesto.")}{" "}
-                    {t("Risponderà direttamente nella chat di supporto entro 24h.")}
+                    {t("Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.")}
                   </div>
                 </div>
               </div>

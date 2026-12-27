@@ -67,7 +67,7 @@ export function ActivationStep({ hook, integration, prova, onProva }: Activation
 
   return (
     <div className="space-y-4">
-      <dl className="divide-y rounded-lg border text-sm">
+      <dl data-guide-id="integrazioni-meta-esito" className="divide-y rounded-lg border text-sm">
         {[
           { voce: t("Pagine"), valori: selectedPages.map((p) => p.asset_name), vuoto: t("Da scegliere") },
           { voce: t("Account pubblicitario"), valori: assets.filter((a) => a.asset_type === "ad_account" && a.selected).map((a) => a.asset_name), vuoto: t("Nessuno: serve solo per le sponsorizzate") },
@@ -84,7 +84,7 @@ export function ActivationStep({ hook, integration, prova, onProva }: Activation
       <p className="text-sm text-muted-foreground">{t("I nuovi lead entrano da soli nel CRM come contatti. L'opportunità nasce se hai scelto una pipeline nella mappatura, o se la crea una tua automazione.")}</p>
 
       {integration?.status === "connected" && modulo && (
-        <section className="space-y-3 rounded-lg border bg-slate-50 p-4" aria-label={t("Fai una prova")}>
+        <section className="space-y-3 rounded-lg border bg-slate-50 p-4" data-guide-id="integrazioni-meta-prova" aria-label={t("Fai una prova")}>
           <div>
             <p className="text-sm font-medium">{t("Fai una prova")}</p>
             <p className="text-xs text-muted-foreground">
@@ -117,7 +117,7 @@ export function ActivationStep({ hook, integration, prova, onProva }: Activation
                       : esito.data.opportunitaId
                         ? t("Funziona: il contatto e l'opportunità sono nel CRM.")
                         : t("Funziona: il contatto è nel CRM.")}{" "}
-                    <a href={`${area}/marketing/contatti/${esito.data.contattoId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-700 underline underline-offset-2">
+                    <a data-guide-id="integrazioni-meta-contatto" href={`${area}/marketing/contatti/${esito.data.contattoId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-700 underline underline-offset-2">
                       {t("Apri il contatto")}<ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   </span>

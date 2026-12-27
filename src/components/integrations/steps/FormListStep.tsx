@@ -192,6 +192,7 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
           <Switch
             checked={active}
+            data-guide-id={mostrati.length === 1 && active ? "integrazioni-meta-disattiva" : undefined}
             onCheckedChange={() => handleToggle(form)}
             disabled={updateFormStatus.isPending}
             aria-label={form.name}
@@ -209,6 +210,7 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
             <Button
               variant="ghost"
               size="sm"
+              data-guide-id={mostrati.length === 1 ? "integrazioni-meta-importa" : undefined}
               onClick={() => setBackfillFormId(isBackfillTarget ? null : form.id)}
               className="h-7 px-2 text-xs"
               title={t("Importa lead storici")}
@@ -219,6 +221,7 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
             <Button
               variant="ghost"
               size="sm"
+              data-guide-id={mostrati.length === 1 ? "integrazioni-meta-mappa" : undefined}
               onClick={() => onMapFields(form.id, form.name)}
               className="h-7 px-2 text-xs"
             >
@@ -234,7 +237,7 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
             <p className="text-xs font-medium">{t("Importa lead storici")}</p>
             <div className="flex items-center gap-2">
               <Select value={backfillMode} onValueChange={(v) => setBackfillMode(v as any)}>
-                <SelectTrigger className="h-8 text-xs w-[160px]">
+                <SelectTrigger data-guide-id="integrazioni-meta-intervallo" className="h-8 text-xs w-[160px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -258,7 +261,7 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
               )}
             </div>
             <div className="flex gap-2">
-              <Button size="sm" className="h-7 text-xs" onClick={() => handleBackfill(form.id)} disabled={backfillProgress?.running || (backfillMode === "since_date" && !backfillDate)}>
+              <Button size="sm" className="h-7 text-xs" data-guide-id="integrazioni-meta-avvia-importazione" onClick={() => handleBackfill(form.id)} disabled={backfillProgress?.running || (backfillMode === "since_date" && !backfillDate)}>
                 {t("Avvia importazione")}
               </Button>
               <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setBackfillFormId(null)}>
@@ -283,8 +286,9 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t("Meta ha interrotto l'elenco: {erroreMeta}. Quelli qui sotto potrebbero non essere tutti.", { erroreMeta: String(erroreMeta ?? "") })}</p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-guide-id="integrazioni-meta-filtro-moduli" className="flex flex-wrap items-center gap-2">
         <Input
+          data-guide-id="integrazioni-meta-cerca-modulo"
           value={cerca}
           onChange={(e) => setCerca(e.target.value)}
           placeholder={t("Cerca per nome, identificativo o anno (es. 2024)")}
@@ -292,7 +296,7 @@ export function FormListStep({ hook, onMapFields, onScegliPagine }: FormListStep
         />
         <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
           {[false, true].map((attivi) => (
-            <button key={String(attivi)} type="button" aria-pressed={soloAttivi === attivi} onClick={() => setSoloAttivi(attivi)}
+            <button key={String(attivi)} type="button" data-guide-id={attivi ? "integrazioni-meta-attivi" : undefined} aria-pressed={soloAttivi === attivi} onClick={() => setSoloAttivi(attivi)}
               className={`rounded-md px-2.5 py-1 ${soloAttivi === attivi ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
               {attivi ? t("Attivi") : t("Tutti")} {attivi ? nAccesi : metaForms.length}
             </button>

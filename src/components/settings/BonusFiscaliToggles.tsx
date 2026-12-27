@@ -80,8 +80,9 @@ export function BonusFiscaliToggles() {
     <>
       <RigaInterruttore
         id="bonus-multipli-toggle"
+        guideId="profilo-bonus-multipli"
         titolo={t("Bonus edilizi multipli")}
-        descrizione={t("Per le commesse con più agevolazioni sullo stesso contratto (per esempio metà Ecobonus infissi, metà sicurezza): ogni agevolazione ha la sua pratica, la sua causale di bonifico e la sua ritenuta dell'11%. Spento, la commessa ha il solo interruttore «Bonus edilizio».")}
+        descrizione={<span data-guide-id="profilo-bonus-multipli-descrizione">{t("Per le commesse con più agevolazioni sullo stesso contratto (per esempio metà Ecobonus infissi, metà sicurezza): ogni agevolazione ha la sua pratica, la sua causale di bonifico e la sua ritenuta dell'11%. Spento, la commessa ha il solo interruttore «Bonus edilizio».")}</span>}
         checked={bonusMultipli}
         disabled={saving !== null}
         ambito={inCorso("bonus_multipli_enabled")}
@@ -94,8 +95,9 @@ export function BonusFiscaliToggles() {
       />
       <RigaInterruttore
         id="blocca-prezzo-toggle"
+        guideId="profilo-blocca-prezzo"
         titolo={t("Blocca prezzo")}
-        descrizione={t("Per registrare le somme versate dal cliente per bloccare il prezzo del listino: entrano con bonifico ordinario, non fanno parte delle rate e vanno restituite prima dei bonifici parlanti, altrimenti il cliente perde la detrazione su quell'importo.")}
+        descrizione={<span data-guide-id="profilo-blocca-prezzo-descrizione">{t("Per registrare le somme versate dal cliente per bloccare il prezzo del listino: entrano con bonifico ordinario, non fanno parte delle rate e vanno restituite prima dei bonifici parlanti, altrimenti il cliente perde la detrazione su quell'importo.")}</span>}
         checked={bloccaPrezzo}
         disabled={saving !== null}
         ambito={inCorso("blocca_prezzo_enabled")}

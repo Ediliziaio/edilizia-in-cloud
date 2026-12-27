@@ -120,7 +120,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
   };
 
   return (
-    <div className="rounded-xl border p-2">
+    <div data-guide-id={`integrazioni-${assistente}-attivi`} className="rounded-xl border p-2">
       <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Collegamenti attivi")} {assistente === "claude" ? t("(Claude e altri client MCP)") : `(${ASSISTENTI[assistente].nome})`} · {collegati.length + chiaviAttive.length}</p>
       <ul className="space-y-1">
         {collegati.map((g) => (
@@ -140,6 +140,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
                 size="sm"
                 variant="ghost"
                 className="tap-compact h-8 shrink-0 gap-1 text-destructive hover:text-destructive"
+                data-guide-id={collegati.length === 1 ? `integrazioni-${assistente}-revoca` : undefined}
                 onClick={() => revocaCollegamento(g)}
                 disabled={revoca.isPending}
               >
@@ -165,6 +166,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
                 size="sm"
                 variant="ghost"
                 className="tap-compact h-8 shrink-0 gap-1 text-destructive hover:text-destructive"
+                data-guide-id={chiaviAttive.length === 1 ? "integrazioni-claude-revoca-chiave" : undefined}
                 onClick={() => revocaLaChiave(k.id, k.name)}
                 disabled={revocaChiave.isPending}
               >
@@ -244,7 +246,7 @@ export function PercorsoCollegamentoAi({ assistente, azienda = "", consenso }: {
             {i === 0 && <CopiaTesto valore={MCP_ENDPOINT} label={t("Copia indirizzo")} />}
             {i === 1 && (
               <Button asChild size="sm" className="mt-2 gap-2">
-                <a target="_blank" rel="noopener noreferrer" href={aggiungi}>
+                <a data-guide-id={`integrazioni-${assistente}-aggiungi`} target="_blank" rel="noopener noreferrer" href={aggiungi}>
                   {apri} <ExternalLink className="size-4" />
                 </a>
               </Button>
@@ -301,7 +303,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
         : collegato ? (
           <>
             {miei.map(g => (
-              <div key={g.id} className="space-y-1">
+              <div data-guide-id={miei.length === 1 ? `integrazioni-${assistente}-livello` : undefined} key={g.id} className="space-y-1">
                 <p className="font-medium">{g.client_name} · {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")}</p>
                 <p className="text-sm text-muted-foreground">
                   <span className={g.invii ? "font-medium text-amber-700 dark:text-amber-400" : ""}>{g.invii ? t("Invii esterni abilitati") : t("Invii esterni disattivati")}</span>
@@ -309,7 +311,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
                 </p>
               </div>
             ))}
-            <section className="rounded-xl border bg-muted/20 p-3">
+            <section data-guide-id={`integrazioni-${assistente}-prova`} className="rounded-xl border bg-muted/20 p-3">
               <h4 className="font-semibold">{t("Prova in sola lettura")}</h4>
               <p className="mt-1 text-muted-foreground">{t("Incolla il messaggio nella chat con il connettore attivo, poi aggiorna lo stato.")}</p>
               <CopiaTesto valore={t("Edilizia in Cloud, verifica azienda, livello e invii in sola lettura. Non eseguire azioni.")} label={t("Copia messaggio")} />
@@ -335,7 +337,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
       </div>
       <div className="divide-y border-t text-sm">
         <details className="py-3">
-          <summary className="cursor-pointer font-medium">{collegato ? t("Ricollega o modifica i permessi") : t("Hai bisogno di aiuto?")}</summary>
+          <summary data-guide-id={collegato ? `integrazioni-${assistente}-permessi` : undefined} className="cursor-pointer font-medium">{collegato ? t("Ricollega o modifica i permessi") : t("Hai bisogno di aiuto?")}</summary>
           <p className="my-2 text-muted-foreground">{t("Se hai già il connettore, scegli Riconnetti. Se manca il menu, contatta l’amministratore.")}</p>
           {collegato && <PercorsoCollegamentoAi assistente={assistente} azienda={azienda} />}
         </details>
@@ -343,7 +345,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
         {puoGestire && companyId && (
           <>
             <details className="space-y-2 py-3">
-              <summary className="cursor-pointer font-medium">{t("Accessi aziendali e dipendenti")}</summary>
+              <summary data-guide-id={`integrazioni-${assistente}-accessi`} className="cursor-pointer font-medium">{t("Accessi aziendali e dipendenti")}</summary>
               <CollegamentiAttivi assistente={assistente} />
               <InterruttoreDipendenti />
             </details>

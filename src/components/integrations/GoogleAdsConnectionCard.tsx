@@ -318,10 +318,10 @@ export default function GoogleAdsConnectionCard() {
                   <div className="space-y-2">
                     <label className="text-sm font-medium">{t("Account Google Ads")}</label>
                     <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                      <SelectTrigger>
+                      <SelectTrigger data-guide-id="integrazioni-ads-scegli">
                         <SelectValue placeholder={t("Scegli l'account principale")} />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent data-guide-id="integrazioni-ads-opzioni">
                         {operationalCustomers.map((c) => (
                           <SelectItem key={c.customer_id} value={c.customer_id}>
                             <div className="flex flex-col">
@@ -351,7 +351,7 @@ export default function GoogleAdsConnectionCard() {
                         value={selectedManagerId || "__none__"}
                         onValueChange={(v) => setSelectedManagerId(v === "__none__" ? "" : v)}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger data-guide-id="integrazioni-ads-mcc">
                           <SelectValue placeholder={t("Nessun MCC (account standalone)")} />
                         </SelectTrigger>
                         <SelectContent>
@@ -368,6 +368,7 @@ export default function GoogleAdsConnectionCard() {
                   )}
 
                   <Button
+                    data-guide-id="integrazioni-ads-conferma"
                     onClick={() => selectCustomerMutation.mutate()}
                     disabled={!selectedCustomerId || selectCustomerMutation.isPending}
                     className="w-full"
@@ -394,7 +395,7 @@ export default function GoogleAdsConnectionCard() {
 
           {isReady && (
             <div className="space-y-3">
-              <div className="rounded-lg bg-emerald-50 p-3">
+              <div data-guide-id="integrazioni-ads-account" className="rounded-lg bg-emerald-50 p-3">
                 <p className="text-sm font-medium text-emerald-900">
                   {connection?.customer_descriptive_name ?? t("Account Google Ads")}
                 </p>
@@ -420,6 +421,7 @@ export default function GoogleAdsConnectionCard() {
               <div className="flex gap-2">
                 <Button
                   variant="default"
+                  data-guide-id="integrazioni-ads-sincronizza"
                   onClick={() => syncMutation.mutate()}
                   disabled={syncing}
                   className="flex-1"
@@ -427,7 +429,7 @@ export default function GoogleAdsConnectionCard() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
                   {t("Sincronizza campagne")}
                 </Button>
-                <Button variant="outline" onClick={() => setDisconnectOpen(true)}>
+                <Button data-guide-id="integrazioni-ads-scollega" variant="outline" onClick={() => setDisconnectOpen(true)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -439,7 +441,7 @@ export default function GoogleAdsConnectionCard() {
       <AlertDialog open={disconnectOpen} onOpenChange={setDisconnectOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Scollegare Google Ads?")}</AlertDialogTitle>
+            <AlertDialogTitle data-guide-id="integrazioni-ads-avviso-scollega">{t("Scollegare Google Ads?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("Le campagne già importate restano in EiC ma non riceverai più aggiornamenti da Google Ads. Puoi ricollegare in qualsiasi momento.")}
             </AlertDialogDescription>

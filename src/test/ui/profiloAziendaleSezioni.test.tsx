@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { ancoreProfilo } from "@/components/guide/ancoreProfilo";
 import SettingsProfile from "@/pages/azienda/settings/SettingsProfile";
 
 const stato = vi.hoisted(() => ({
@@ -229,5 +230,60 @@ describe("Profilo aziendale: chi può cosa", () => {
     stato.permessi = { isAdmin: false, canViewSettingsProfile: false, canEditSettingsProfile: false };
     const { container } = apri();
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("Ancore delle procedure del profilo aziendale", () => {
+  function unica(id: string) {
+    const nodi = document.querySelectorAll<HTMLElement>(`[data-guide-id="${id}"]`);
+    expect(nodi, id).toHaveLength(1);
+    expect(nodi[0], id).toBeVisible();
+    return nodi[0];
+  }
+
+  it("espone un solo bersaglio visibile per ogni passo nelle cinque schede", async () => {
+    const precedente = stato.azienda.logo_url;
+    try {
+      stato.azienda.logo_url = "https://example.test/logo.png";
+      apri();
+      await caricata();
+      expect(Object.keys(ancoreProfilo)).toHaveLength(21);
+      for (const [numero, [scheda, ...passi]] of Object.entries(ancoreProfilo)) {
+        const link = unica(scheda);
+        expect(link.tagName).toBe("A");
+        fireEvent.click(link);
+        for (const id of passi) {
+          const bersaglio = unica(id);
+          if (id === "profilo-recensioni-aggiungi") fireEvent.click(bersaglio);
+          if (id === "profilo-salva") expect(bersaglio).toHaveAttribute("type", "submit");
+          if (id === "profilo-stessa-sede") expect(bersaglio).toHaveAttribute("role", "checkbox");
+          if (id === "profilo-sede-legale-indirizzo") expect(bersaglio.id).toBe("legalAddress");
+        }
+        expect(passi.length, numero).toBeGreaterThan(0);
+      }
+      expect(stato.aggiornamenti).toHaveLength(0);
+    } finally {
+      stato.azienda.logo_url = precedente;
+    }
+  });
+
+  it("segue la riga scelta con più piattaforme senza duplicare le ancore", async () => {
+    apri("/azienda/impostazioni/profilo#recensioni");
+    await caricata();
+    fireEvent.click(unica("profilo-recensioni-aggiungi"));
+    fireEvent.click(unica("profilo-recensioni-aggiungi"));
+    expect(unica("profilo-recensioni-voto").id).toBe("voto-1");
+    for (const i of [1, 0]) {
+      fireEvent.focus(document.getElementById("voto-" + i)!);
+      expect(unica("profilo-recensioni-link").id).toBe("link-" + i);
+      expect(unica("profilo-recensioni-riga")).toContainElement(unica("profilo-recensioni-togli"));
+    }
+  });
+
+  it("sul telefono usa i riquadri già aperti al posto delle schede", async () => {
+    stato.telefono = true;
+    apri();
+    await caricata();
+    for (const numero of [1, 9, 12]) ancoreProfilo[numero].forEach(unica);
   });
 });

@@ -99,7 +99,7 @@ export function CaselleEmailPopup({ onClose, scheda }: PopupComponentProps) {
             {t("Caselle")}{righe.length > 0 && <span className="ml-1 text-muted-foreground tabular-nums">{righe.length}</span>}
             <Conteggio n={guaste} />
           </TabsTrigger>
-          <TabsTrigger value="dominio">
+          <TabsTrigger data-guide-id="integrazioni-dominio" value="dominio">
             {t("Dominio e consegna")}
             <Conteggio n={daSistemare.length} />
           </TabsTrigger>

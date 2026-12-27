@@ -27,11 +27,11 @@ export function GpsPopup() {
     <div className="space-y-3 text-sm">
       <p><strong>{PROGRAMMI_GPS[data.fornitore]}</strong> · {data.archivio} · {data.utente}</p>
       {data.errore && <p role="alert" className="text-amber-800 dark:text-amber-300">{t(data.errore)}</p>}
-      <p>{data.furgoni === 1 ? t("1 furgone riconosciuto") : t("{n} furgoni riconosciuti", { n: data.furgoni })}
+      <p data-guide-id="integrazioni-gps-mezzi">{data.furgoni === 1 ? t("1 furgone riconosciuto") : t("{n} furgoni riconosciuti", { n: data.furgoni })}
         {data.ultimo_giro && <span className="text-muted-foreground"> · {t("aggiornato {data}", { data: new Date(data.ultimo_giro).toLocaleString(intlCampo(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })}</span>}</p>
-      {data.non_trovati.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-300">{t("Da sistemare, la targa non è tra i tuoi mezzi: {elenco}", { elenco: data.non_trovati.slice(0, 8).join(", ") + (data.non_trovati.length > 8 ? "…" : "") })}</p>}
+      {data.non_trovati.length > 0 && <p data-guide-id="integrazioni-gps-targhe" className="text-xs text-amber-800 dark:text-amber-300">{t("Da sistemare, la targa non è tra i tuoi mezzi: {elenco}", { elenco: data.non_trovati.slice(0, 8).join(", ") + (data.non_trovati.length > 8 ? "…" : "") })}</p>}
       <p className="text-muted-foreground">{t("Le soste vicino a un cantiere aiutano a trovare la commessa di pedaggi e carburante.")}</p>
-      {amministra && <Button size="sm" variant="ghost" className="-ml-2 text-destructive" disabled={scollega.isPending} onClick={() => { if (window.confirm(t("Scollegare il GPS?"))) scollega.mutate(undefined, { onError: (e) => toast.error(t("Non salvato"), { description: t(messaggio(e)) }) }); }}>{t("Scollega")}</Button>}
+      {amministra && <Button data-guide-id="integrazioni-gps-scollega" size="sm" variant="ghost" className="-ml-2 text-destructive" disabled={scollega.isPending} onClick={() => { if (window.confirm(t("Scollegare il GPS?"))) scollega.mutate(undefined, { onError: (e) => toast.error(t("Non salvato"), { description: t(messaggio(e)) }) }); }}>{t("Scollega")}</Button>}
     </div>
   );
 
@@ -52,7 +52,7 @@ export function GpsPopup() {
       {data?.stato === "da_ricollegare" && <p role="alert" className="text-amber-800 dark:text-amber-300">{t(data.errore ?? "Va ricollegato.")}</p>}
       <div role="group" aria-label={t("Programma del GPS")} className="flex gap-2">
         {(Object.keys(PROGRAMMI_GPS) as ProgrammaGps[]).map((k) => (
-          <Button key={k} type="button" size="sm" variant={k === fornitore ? "default" : "outline"} aria-pressed={k === fornitore}
+          <Button data-guide-id={`integrazioni-gps-${k}`} key={k} type="button" size="sm" variant={k === fornitore ? "default" : "outline"} aria-pressed={k === fornitore}
             onClick={() => { setScelto(k); setV(VUOTO); collega.reset(); }}>{PROGRAMMI_GPS[k]}</Button>
         ))}
       </div>
@@ -63,7 +63,7 @@ export function GpsPopup() {
       ))}
       <p className="text-xs text-muted-foreground">{webfleet ? t("La chiave la dà l'assistenza Webfleet, su richiesta. Meglio un utente creato apposta.") : t("Meglio un utente Geotab creato apposta, che possa solo leggere.")}</p>
       {collega.error && <p role="alert" className="text-destructive">{t(messaggio(collega.error))}</p>}
-      <Button type="submit" disabled={!pronto || collega.isPending}>{collega.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}{t("Collega")}</Button>
+      <Button data-guide-id={`integrazioni-gps-collega-${fornitore}`} type="submit" disabled={!pronto || collega.isPending}>{collega.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}{t("Collega")}</Button>
       <p className="border-t pt-3 text-xs text-muted-foreground">{t("Prima di usarlo: il GPS sui furgoni richiede l'accordo sindacale o l'autorizzazione dell'Ispettorato del lavoro, e i lavoratori vanno informati.")}</p>
       <p className="text-xs text-muted-foreground">{t("Usi un altro GPS? Scrivi all'assistenza quale: aggiungiamo prima i più richiesti.")}</p>
     </form>

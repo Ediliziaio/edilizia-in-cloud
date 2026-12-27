@@ -1,0 +1,238 @@
+{
+ "cli-nuovo": [
+  "devo segnare un cliente",
+  "aggiungere una persona nuova in anagrafica",
+  "registrare il nominativo di un privato",
+  "mettere dentro un cliente",
+  "salvare i dati di un cliente nuovo",
+  "inserire una ditta come cliente"
+ ],
+ "cli-importa-excel": [
+  "ho la lista dei clienti su excel",
+  "caricare tutti i clienti insieme da un file",
+  "ho un foglio con i nominativi da portare dentro",
+  "passare i clienti dal vecchio programma",
+  "importare l elenco clienti"
+ ],
+ "VEN-1833": [
+  "mi ha telefonato uno che vuole fare dei lavori",
+  "è arrivata una richiesta di lavoro dove la scrivo",
+  "nuova trattativa",
+  "un signore vuole ristrutturare dove lo segno",
+  "mi hanno chiesto un lavoro"
+ ],
+ "VEN-1832": [
+  "mi hanno scritto solo una mail per un preventivo",
+  "ho solo la email di chi chiede il prezzo"
+ ],
+ "VEN-1828": [
+  "devo fare il prezzo per un lavoro",
+  "fare un preventivo nuovo",
+  "mi serve fare un offerta",
+  "calcolare quanto chiedere per il lavoro",
+  "devo fargli il conto"
+ ],
+ "VEN-1835": [
+  "preventivo veloce",
+  "fare un prezzo al volo",
+  "stima rapida per un intervento",
+  "offerta solo per una parte dei lavori"
+ ],
+ "VEN-1836": [
+  "il cliente vuole cambiare l offerta",
+  "devo abbassare il prezzo già dato",
+  "fare uno sconto su un preventivo consegnato",
+  "modificare il preventivo che ha già visto",
+  "chiede di togliere una voce dal preventivo"
+ ],
+ "VEN-1829": [
+  "preparare l offerta da firmare",
+  "stampare il preventivo da portare al cliente",
+  "controllare il pdf prima di mandarlo",
+  "come gli faccio avere il preventivo"
+ ],
+ "VEN-1837": [
+  "il cliente dice che non gli è arrivato il preventivo",
+  "ho mandato l offerta ma non la trova",
+  "risulta inviata ma lui non ha ricevuto niente"
+ ],
+ "VEN-1840": [
+  "il link per firmare non si apre",
+  "non riesce a mettere la firma",
+  "il cliente è bloccato sulla firma"
+ ],
+ "VEN-1834": [
+  "devo risentire il cliente la prossima settimana",
+  "segnare di richiamare qualcuno",
+  "mettere un promemoria per telefonare"
+ ],
+ "VEN-1838": [
+  "chi devo richiamare oggi",
+  "dove sono le telefonate da fare"
+ ],
+ "CAN-1831": [
+  "prendere appuntamento per andare a vedere il lavoro",
+  "fissare un sopralluogo a casa del cliente",
+  "devo andare a misurare"
+ ],
+ "comm-nuova": [
+  "il cliente ha accettato devo aprire il lavoro",
+  "aprire un cantiere nuovo",
+  "creare il cantiere",
+  "inserire un lavoro appena preso",
+  "apri commessa"
+ ],
+ "comm-fasi": [
+  "dividere il lavoro in fasi",
+  "segnare le lavorazioni del cantiere",
+  "fare le tappe dei lavori con le date"
+ ],
+ "comm-squadra-settimana": [
+  "chi mando a lavorare domani",
+  "organizzare gli operai per la settimana",
+  "assegnare le persone ai cantieri",
+  "programma della settimana",
+  "dove vanno i ragazzi"
+ ],
+ "comm-squadra-pubblica": [
+  "avvisare la squadra di dove andare",
+  "mandare il programma agli operai"
+ ],
+ "cant-timbrare": [
+  "i ragazzi non riescono a timbrare",
+  "segnare entrata e uscita dal telefono",
+  "l operaio deve segnare le ore di presenza"
+ ],
+ "cant-timbrare-ufficio": [
+  "uno si è dimenticato di timbrare",
+  "manca l uscita di ieri",
+  "correggere l orario di un dipendente",
+  "si è scordato di segnare l entrata"
+ ],
+ "cant-rapportino": [
+  "scrivere dal cantiere cosa abbiamo fatto oggi",
+  "l operaio deve compilare il resoconto della giornata"
+ ],
+ "cant-rapportino-ufficio": [
+  "segnare le ore fatte su un cantiere",
+  "vedere quante ore hanno lavorato su quel cantiere",
+  "inserire il lavoro di oggi della squadra",
+  "approvare le ore degli operai"
+ ],
+ "pers-ferie-malattia": [
+  "un dipendente è in malattia",
+  "chiede dei giorni di ferie",
+  "segnare un permesso o un assenza",
+  "il muratore non viene perché sta male"
+ ],
+ "comm-sal": [
+  "fare il sal",
+  "stato avanzamento lavori",
+  "preparare quanto abbiamo fatto finora da far pagare"
+ ],
+ "comm-variante": [
+  "il cliente vuole un lavoro in più",
+  "aggiungere un extra non previsto",
+  "lavori aggiuntivi già accettati"
+ ],
+ "comm-guadagno": [
+  "ci sto perdendo su questo lavoro",
+  "quanto mi resta sul cantiere",
+  "il cantiere è in perdita",
+  "sto spendendo troppo su quel lavoro"
+ ],
+ "comm-foto-documenti": [
+  "dove metto le foto del lavoro",
+  "allegare un disegno al cantiere",
+  "salvare un documento nella commessa"
+ ],
+ "fatt-crea-invia": [
+  "devo fatturare",
+  "emettere una fattura al cliente",
+  "preparare la fattura e mandarla",
+  "fare fattura al condominio"
+ ],
+ "fatt-commessa-acconto-sal-saldo": [
+  "devo chiedere un acconto",
+  "fatturare l anticipo del lavoro",
+  "fare la fattura di saldo del cantiere"
+ ],
+ "fatt-registra-incasso": [
+  "mi sono arrivati i soldi sul conto",
+  "il cliente ha saldato",
+  "la banca mi ha accreditato il pagamento",
+  "segnare che ha pagato",
+  "ho preso un assegno dal cliente"
+ ],
+ "fatt-chi-deve-pagare": [
+  "quanto mi devono",
+  "chi non mi ha ancora pagato",
+  "soldi da incassare"
+ ],
+ "fatt-sollecito-cliente": [
+  "non mi paga da mesi",
+  "devo ricordargli di pagare",
+  "cliente in ritardo cosa gli scrivo"
+ ],
+ "fatt-scartata-sdi": [
+  "la fattura è tornata indietro",
+  "lo sdi ha rifiutato la fattura"
+ ],
+ "fatt-nota-credito": [
+  "ho sbagliato l importo di una fattura già mandata",
+  "annullare una fattura inviata",
+  "stornare la fattura"
+ ],
+ "fatt-bozza-correggi-elimina": [
+  "ho sbagliato una fattura non ancora mandata",
+  "cancellare una bozza"
+ ],
+ "fatt-pagare-fornitore": [
+  "devo pagare il fornitore",
+  "ho fatto il bonifico al rivenditore"
+ ],
+ "scad-da-pagare": [
+  "cosa devo pagare questo mese",
+  "le mie uscite in scadenza",
+  "rate e fatture da saldare"
+ ],
+ "fatt-importare-fattura-fornitore": [
+  "è arrivata la fattura del grossista",
+  "caricare il documento di spesa del fornitore"
+ ],
+ "com-dati-commercialista": [
+  "il commercialista vuole le fatture",
+  "mandare la contabilità allo studio"
+ ],
+ "acq-ordine-fornitore": [
+  "ordinare materiale",
+  "devo comprare della roba per il cantiere",
+  "fare un ordine al rivenditore"
+ ],
+ "acq-bolla-ricevuta": [
+  "è arrivato il camion con la merce",
+  "il fornitore ha consegnato",
+  "registrare il ddt che mi hanno lasciato"
+ ],
+ "mag-carico": [
+  "mettere in magazzino quello che è arrivato",
+  "è arrivata la merce in deposito"
+ ],
+ "mag-scarico-commessa": [
+  "ho portato del materiale in cantiere",
+  "prelevare sacchi dal magazzino per un lavoro",
+  "usare roba del deposito sul cantiere"
+ ],
+ "mag-reso-cantiere": [
+  "è avanzata roba dal cantiere",
+  "riportare indietro il materiale"
+ ],
+ "mag-inventario": [
+  "le quantità in magazzino non tornano",
+  "contare quello che ho in deposito"
+ ],
+ "fatt-creare-stampare-ddt": [
+  "documento di trasporto per il furgone",
+  "fare la bolla per consegnare la merce"
+ ]
+}

@@ -1,0 +1,202 @@
+import { AZIONI, CONCETTI, REGOLE, VUOTE } from "./linguaggio";
+
+export interface GuidaIndicizzata {
+  id: string; titolo: string; percorso: string;
+  /** Altri modi in cui i clienti fanno la stessa domanda. */
+  domande?: string[];
+  /** Domande collegate (FAQ): stanno nella guida ma non sono il suo argomento. */
+  faq?: string[];
+  /** Testo secondario: scopo, passaggi, FAQ. Pesa poco: serve a non perdere niente. */
+  testo?: string;
+  /** Le guide sui bisogni più comuni passano avanti a quelle sui dettagli, a parità di pertinenza. */
+  principale?: boolean;
+}
+
+export type EsitoRicerca =
+  /** Una risposta chiara. `altre` sono vicine, non equivalenti. */
+  | { tipo: "trovata"; guida: GuidaIndicizzata; altre: GuidaIndicizzata[] }
+  /** Più guide plausibili: si fanno scegliere. */
+  | { tipo: "scegli"; guide: GuidaIndicizzata[] }
+  /** Si è capito solo l'argomento («ho un problema con la fatturazione»): si chiede che cosa succede. */
+  | { tipo: "generica"; argomento: string; guide: GuidaIndicizzata[] }
+  /** Meglio dirlo che dare una guida sbagliata. */
+  | { tipo: "nessuna"; vicine: GuidaIndicizzata[] };
+
+export function normalizza(testo: string): string {
+  return testo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/e-mail/g, "email").replace(/%/g, " per cento ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Toglie la desinenza: fattura/fatture, scartata/scartato, cliente/clienti. Le parole corte restano intere. */
+export function radice(parola: string): string {
+  if (parola.length < 4 || /^\d+$/.test(parola)) return parola;
+  return parola.replace(/(?:h?[ei]|[aou])$/, "").replace(/(.)\1$/, "$1");
+}
+
+const radici = (testo: string) => normalizza(testo).split(" ").filter(Boolean).map(radice).join(" ");
+
+const FRASI = CONCETTI.flatMap(c => c.frasi.map(f => ({ id: "#" + c.id, frase: radici(f) })))
+  .sort((a, b) => b.frase.length - a.frase.length);
+const VERBI = new Map(Object.entries(AZIONI).flatMap(([azione, parole]) => parole.map(p => [p, azione] as const)));
+
+export interface Lettura { concetti: Set<string>; parole: string[]; azioni: Set<string> }
+
+/** Legge una frase: concetti riconosciuti, parole rimaste, cosa si vuole fare. */
+export function leggi(testo: string): Lettura {
+  const pulito = normalizza(testo);
+  const azioni = new Set<string>();
+  for (const p of pulito.split(" ")) { const a = VERBI.get(p); if (a) azioni.add(a); }
+  if (/\bsi fa(nno)?\b/.test(pulito)) azioni.add("creare");
+  // «Non voglio eliminarlo», «senza cancellare»: chi lo scrive cerca il contrario.
+  if (/\b(non (voglio|vorrei|devo|intendevo)( piu)?|senza|evitare di)( che)?( \w+){0,2} (elimin|cancell|rimuov|rimoss|togli|scolleg|disconnett)/.test(pulito) || /^non (elimin|cancell|rimuov|togli|scolleg)/.test(pulito)) {
+    azioni.delete("eliminare");
+    azioni.add("mantenere");
+  }
+  // «Mi deve dei soldi» è un debito, «mi deve confermare» no.
+  const frase = ` ${radici(pulito.replace(/\b(?:mi |ci )?dev(?:o|i|e|ono)(?: ancora)? (?!pagare|saldare|incassare|prendere|ricevere|avere)(?=\w+(?:are|ere|ire|armi|irmi|ermi)\b)/g, ""))} `;
+  const concetti = new Set<string>();
+  let resto = frase;
+  for (const f of FRASI) {
+    if (!frase.includes(` ${f.frase} `)) continue;
+    concetti.add(f.id);
+    resto = resto.split(` ${f.frase} `).join("  ");
+  }
+  const vuote = VUOTE_RADICI;
+  const parole = [...new Set(resto.split(" ").filter(p => p && !vuote.has(p) && !VERBI_RADICI.has(p)))];
+  for (const g of REGOLE) {
+    if (g.se.every(c => concetti.has("#" + c)) && (!g.azione || azioni.has(g.azione)) && g.parola.test(pulito) && !g.tranne?.test(pulito)) concetti.add("#" + g.allora);
+  }
+  // La frase lunga ha già detto tutto: «non mi ha pagato» non deve valere anche come «mi ha pagato».
+  if (concetti.has("#dacredito")) concetti.delete("#incasso");
+  if (concetti.has("#nonricevuta")) concetti.delete("#invio");
+  if (concetti.has("#notacredito")) azioni.delete("eliminare");
+  return { concetti, parole, azioni };
+}
+const VUOTE_RADICI = new Set([...VUOTE].map(radice));
+const VERBI_RADICI = new Set([...VERBI.keys()].map(radice));
+
+export function refuso(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length > b.length) return refuso(b, a);
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length !== b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+interface Voce { guida: GuidaIndicizzata; pesi: Map<string, number>; domande: { termini: Set<string>; azioni: Set<string> }[]; azioni: Set<string>; titolo: Set<string> }
+
+const PESI = { titolo: 6, domande: 5.5, faq: 2.5, testo: 1 };
+const FATTI = new Set(CONCETTI.filter(c => c.fatto).map(c => "#" + c.id));
+const SPECIFICI = new Set([...FATTI, "#notacredito", "#proforma", "#bozza", "#fornitore", "#passiva", "#dapagare", "#ritenuta", "#parlante", "#funziona"]);
+const CONTORNO = new Set(CONCETTI.filter(c => c.contorno).map(c => "#" + c.id));
+const insieme = (l: Lettura) => new Set([...l.concetti, ...l.parole]);
+
+export function creaRicerca(guide: GuidaIndicizzata[]) {
+  const presenze = new Map<string, number>();
+  const voci: Voce[] = guide.map(guida => {
+    const pesi = new Map<string, number>();
+    const segna = (termini: Iterable<string>, peso: number) => { for (const t of termini) pesi.set(t, Math.max(pesi.get(t) ?? 0, peso)); };
+    const titolo = leggi(guida.titolo);
+    const domande = (guida.domande ?? []).map(leggi);
+    segna(insieme(titolo), PESI.titolo);
+    for (const d of domande) segna(insieme(d), PESI.domande);
+    for (const f of guida.faq ?? []) segna(insieme(leggi(f)), PESI.faq);
+    if (guida.testo) segna(insieme(leggi(guida.testo)), PESI.testo);
+    for (const t of pesi.keys()) presenze.set(t, (presenze.get(t) ?? 0) + 1);
+    return { guida, pesi, domande: [titolo, ...domande].map(d => ({ termini: insieme(d), azioni: d.azioni })), azioni: new Set([...titolo.azioni, ...domande.flatMap(d => [...d.azioni])]), titolo: insieme(titolo) };
+  });
+  const rarita = (t: string) => Math.log(1 + guide.length / (1 + (presenze.get(t) ?? 0)));
+  const lessico = [...presenze.keys()].filter(t => !t.startsWith("#"));
+  /** Parole dei concetti: un refuso su «fatura» o «preventvo» deve arrivare al concetto, non perdersi. */
+  const paroleConcetti = FRASI.filter(f => !f.frase.includes(" ") && f.frase.length >= 3);
+
+  function risolvi(domanda: string): Lettura {
+    const l = leggi(domanda);
+    const parole: string[] = [];
+    for (const p of l.parole) {
+      // Una parola rarissima che somiglia a un concetto è quasi sempre un refuso finito anche in una guida («fatura»).
+      const nota = presenze.get(p) ?? 0;
+      const concetto = nota < 3 && p.length >= 4 ? paroleConcetti.find(f => f.frase.length >= 4 && f.frase[0] === p[0] && refuso(p, f.frase)) : undefined;
+      if (concetto) { l.concetti.add(concetto.id); continue; }
+      if (nota || p.length < 5) { parole.push(p); continue; }
+      parole.push(lessico.filter(t => t.length >= 4 && refuso(p, t)).sort((a, b) => presenze.get(b)! - presenze.get(a)!)[0]
+        ?? lessico.find(t => t.startsWith(p)) ?? p);
+    }
+    return { ...l, parole };
+  }
+
+  function punteggi(l: Lettura) {
+    const termini = [...insieme(l)];
+    // Un concetto riconosciuto dice più di una parola qualunque; una parola mai vista nelle guide pesa comunque.
+    const importanza = new Map(termini.map(t => [t, rarita(t) * (CONTORNO.has(t) ? 0.4 : t.startsWith("#") ? 1.5 : presenze.has(t) ? 1 : 0.6)]));
+    const totale = termini.reduce((s, t) => s + importanza.get(t)!, 0) || 1;
+    return voci.map(v => {
+      let punti = 0, coperti = 0;
+      for (const t of termini) {
+        const peso = v.pesi.get(t);
+        if (!peso) continue;
+        punti += importanza.get(t)! * peso;
+        coperti += importanza.get(t)! * (peso >= PESI.domande ? 1 : peso >= PESI.faq ? 0.6 : 0.25);
+      }
+      // Quanto la domanda somiglia a uno dei modi di chiederla, nel complesso e non parola per parola.
+      let vicinanza = 0;
+      for (const d of v.domande) {
+        let comuni = 0, unione = totale;
+        for (const t of d.termini) { if (importanza.has(t)) comuni += importanza.get(t)!; else unione += rarita(t); }
+        // «Ho sbagliato una fattura» e «faccio una fattura» hanno le stesse parole ma vogliono due cose diverse.
+        const diversa = l.azioni.size && d.azioni.size && ![...l.azioni].some(a => d.azioni.has(a));
+        vicinanza = Math.max(vicinanza, comuni / unione * (diversa ? 0.45 : 1));
+      }
+      const copertura = coperti / totale;
+      const massimo = PESI.titolo * totale;
+      let voto = 0.45 * (punti / massimo) + 0.2 * copertura + 0.35 * vicinanza;
+      if (voto > 0 && l.azioni.size) {
+        const uguale = [...l.azioni].some(a => v.azioni.has(a));
+        if (uguale) voto += 0.04;
+        else if (l.azioni.has("mantenere") && v.azioni.has("eliminare")) voto -= 0.4;
+        else if (l.azioni.has("creare") && v.azioni.has("eliminare")) voto -= 0.12;
+        else if (l.azioni.has("eliminare") && v.azioni.has("creare")) voto -= 0.08;
+      }
+      // La guida parla di un guaio che la domanda non nomina: «fare una fattura» non è «fattura scartata».
+      if (voto > 0) for (const t of v.titolo) if (SPECIFICI.has(t) && !importanza.has(t)) voto -= 0.13;
+      // Chi parla di preventivi e non nomina la fattura sta ancora vendendo.
+      if (voto > 0 && importanza.has("#preventivo") && !importanza.has("#fattura") && v.titolo.has("#fattura")) voto -= 0.13;
+      // Le guide «come funziona» sono la mappa: non passano davanti a chi ha un lavoro preciso da fare.
+      if (voto > 0 && v.guida.id.startsWith("come-") && !importanza.has("#funziona")) voto -= 0.2;
+      // Le guide di tutti i giorni passano davanti alle pagine di dettaglio, se rispondono a buona parte della domanda.
+      if (voto > 0 && v.guida.principale) voto += copertura >= 0.5 ? 0.11 : 0.05;
+      // Si afferma solo se la guida risponde a tutti gli argomenti nominati, non alla maggior parte.
+      const intera = [...l.concetti].every(c => CONTORNO.has(c) || (v.pesi.get(c) ?? 0) >= PESI.domande);
+      return { guida: v.guida, titolo: v.titolo, voto, copertura, intera, fa: !l.azioni.size || [...l.azioni].some(a => v.azioni.has(a)) };
+    }).filter(r => r.voto > 0).sort((a, b) => b.voto - a.voto);
+  }
+
+  function cerca(domanda: string): EsitoRicerca {
+    const l = risolvi(domanda);
+    const termini = insieme(l);
+    if (!termini.size) return { tipo: "nessuna", vicine: [] };
+    const elenco = punteggi(l);
+    if (!elenco.length) return { tipo: "nessuna", vicine: [] };
+    const [prima, seconda] = elenco;
+    const guide = elenco.map(r => r.guida);
+    // Un solo argomento e nessun fatto: si chiede, non si indovina.
+    const sostanza = [...termini].filter(t => !CONTORNO.has(t));
+    if (sostanza.length <= 1 && !l.azioni.size && !FATTI.has(sostanza[0])) {
+      const argomento = sostanza[0] ?? [...termini][0];
+      // Chi scrive solo l'argomento parte dalla mappa di quell'argomento.
+      const mappa = (g: GuidaIndicizzata) => Number(g.id.startsWith("come-") && g.id !== "come-giro-lavoro" && leggi(g.titolo).concetti.has(argomento));
+      const principali = elenco.filter(r => r.guida.principale).map(r => r.guida).sort((a, b) => mappa(b) - mappa(a));
+      return { tipo: "generica", argomento, guide: [...new Set([...principali, ...guide])].slice(0, 8) };
+    }
+    // Senza nemmeno un argomento riconosciuto ci vuole una somiglianza forte: «che tempo fa domani» non è una guida.
+    if (!l.concetti.size && prima.copertura < 0.75) return { tipo: "nessuna", vicine: [] };
+    if (prima.copertura < 0.5 || prima.voto < 0.38) return { tipo: "nessuna", vicine: guide.slice(0, 3) };
+    // «Una bolla per portare il materiale»: se un'altra guida ha nel titolo un argomento nominato che alla prima manca, si fa scegliere.
+    const contesa = elenco.slice(1, 4).some(r => r.voto >= prima.voto * 0.7 && [...l.concetti].some(c => !CONTORNO.has(c) && r.titolo.has(c) && !prima.titolo.has(c)));
+    // Senza un argomento riconosciuto si propone, non si afferma.
+    if (!contesa && l.concetti.size && prima.voto >= 0.6 && prima.copertura >= 0.8 && prima.fa && prima.intera && prima.voto - (seconda?.voto ?? 0) >= 0.05) return { tipo: "trovata", guida: prima.guida, altre: guide.slice(1, 5) };
+    return { tipo: "scegli", guide: elenco.filter(r => r.voto >= prima.voto * 0.7).slice(0, 5).map(r => r.guida) };
+  }
+  return { cerca, elenco: (d: string) => punteggi(risolvi(d)) };
+}

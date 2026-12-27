@@ -113,6 +113,7 @@ export function RigaImpostazione({
 
 export function RigaInterruttore({
   id,
+  guideId,
   titolo,
   descrizione,
   checked,
@@ -122,6 +123,7 @@ export function RigaInterruttore({
   children,
 }: {
   id: string;
+  guideId?: string;
   titolo: ReactNode;
   descrizione?: ReactNode;
   checked: boolean;
@@ -139,6 +141,7 @@ export function RigaInterruttore({
       comando={
         <Switch
           id={id}
+          data-guide-id={guideId}
           checked={checked}
           disabled={disabled}
           onCheckedChange={onCheckedChange}
@@ -153,6 +156,7 @@ export function RigaInterruttore({
 
 export interface VoceIndice {
   id: string;
+  guideId?: string;
   etichetta: string;
 }
 
@@ -179,6 +183,7 @@ export function IndiceSezioni({ voci, onVai, label, scelta }: { voci: VoceIndice
             key={voce.id}
             href={`#${voce.id}`}
             data-voce={voce.id}
+            data-guide-id={voce.guideId}
             aria-current={corrente ? (scelta ? "page" : "true") : undefined}
             onClick={(evento) => {
               evento.preventDefault();
