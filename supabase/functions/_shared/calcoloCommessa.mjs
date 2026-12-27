@@ -408,7 +408,7 @@ function diventaVintoConLaCommessa(stato, source) {
   const origine = String(source ?? "");
   if (origine.startsWith("modulo:") && !origine.startsWith("modulo:computo:")) return false;
   const s = String(stato ?? "");
-  return preventivoAperto(s);
+  return preventivoAperto(s) || normalizzaStatoPreventivo(s) === "accettata" && s !== "accettata";
 }
 function prefillDaPreventivo(quote, rows) {
   const orderItems = righePreventivoPerCommessa(rows);

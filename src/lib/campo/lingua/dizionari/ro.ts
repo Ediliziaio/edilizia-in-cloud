@@ -12375,6 +12375,7 @@ const dizionario: Dizionario = {
   "Cerca per numero, cliente, titolo…": "Caută după număr, client, titlu…",
   "Carico i preventivi…": "Se încarcă ofertele…",
   "Nessun preventivo accettato e non ancora usato per questo committente.": "Nicio ofertă acceptată și încă nefolosită pentru acest beneficiar.",
+  "Nessun preventivo vinto da importare. Qui trovi solo quelli accettati e non ancora usati per una commessa.": "Nicio ofertă câștigată de importat. Aici apar doar cele acceptate și încă nefolosite pentru o lucrare.",
   "Nessun preventivo trovato.": "Nicio ofertă găsită.",
   "Inviata": "Trimisă",
   "Convertita": "Convertită",

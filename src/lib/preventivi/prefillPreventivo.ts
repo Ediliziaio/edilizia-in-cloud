@@ -57,7 +57,8 @@ export function diventaVintoConLaCommessa(stato: unknown, source: unknown): bool
   const origine = String(source ?? "");
   if (origine.startsWith("modulo:") && !origine.startsWith("modulo:computo:")) return false;
   const s = String(stato ?? "");
-  return preventivoAperto(s);
+  // «accettato», la forma vecchia: il database vuole «accettata», e riscriverlo lo sistema.
+  return preventivoAperto(s) || (normalizzaStatoPreventivo(s) === "accettata" && s !== "accettata");
 }
 
 export interface QuotePrefillClient {
