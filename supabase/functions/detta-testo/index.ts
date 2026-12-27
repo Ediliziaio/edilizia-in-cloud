@@ -179,7 +179,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       companyId = (profilo as { company_id?: string | null } | null)?.company_id ?? null;
     }
     if (!companyId) return jsonResponse({ error: "Nessuna azienda associata" }, 400, cors);
-    await requireCompanyAccess(db, userId, companyId, cors);
+    await requireCompanyAccess(db, userId, companyId, cors, { soloInterni: true });
 
     const percorso = typeof corpo.audio_path === "string" ? corpo.audio_path : "";
     const cartella = `${userId}/detta/${companyId}/`;

@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       company_id?: string; document_base64?: string; file_name?: string; mime_type?: string;
     };
     if (!company_id) return errorResponse("company_id required", 400, cors);
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
     if (!document_base64 || typeof document_base64 !== "string") return errorResponse("Documento mancante", 400, cors);
     // ~18 MB di file diventano ~24 MB di base64.
     if (document_base64.length > 24 * 1024 * 1024) return errorResponse("Documento troppo grande: massimo 18 MB.", 413, cors);

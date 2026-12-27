@@ -263,7 +263,7 @@ Deno.serve(async (req) => {
         400, cors,
       );
     }
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
     const writeBlock = await bloccoScritturaAnalisiDocumentale(req, company_id, cors);
     if (writeBlock) return writeBlock;
 

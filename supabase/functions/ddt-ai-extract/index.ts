@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     if (!company_id) {
       return errorResponse("company_id required", 400, cors);
     }
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
 
     let base64: string;
     let resolvedMimeType: string;

@@ -19,6 +19,7 @@ import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { jsonOErrore } from "../_shared/letturaAPagine.ts";
+import { clientDelChiamante, richiediPermesso } from "../_shared/permessoChiamante.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -70,7 +71,10 @@ Deno.serve(async (req: Request) => {
     };
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, cors);
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
+    if (auto_create_contact) {
+      await richiediPermesso(clientDelChiamante(req, company_id), userId, company_id, ["can_edit_marketing_contacts"], "creare contatti", cors);
+    }
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
     if (paymentBlock) return paymentBlock;

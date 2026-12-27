@@ -23,6 +23,7 @@
 
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, secureHeaders } from "../_shared/headers.ts";
+import { soloClientePortale } from "../_shared/auth.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimit.ts";
 import { renderEmailTemplate, type TemplateName, AVAILABLE_TEMPLATES } from "../_shared/renderTemplate.ts";
@@ -141,6 +142,13 @@ Deno.serve(async (req) => {
         await verifyCompanyAccess(admin, user.id, companyId);
       } catch {
         return json({ error: "Non autorizzato: accesso negato a questa azienda" }, 403, cors);
+      }
+      // La chat con l'invio email è di tutto il personale, non serve un permesso. Un cliente del
+      // portale però ha la stessa azienda nel profilo, e scriverebbe a chiunque a nome suo.
+      const { data: ruoli, error: ruoliErr } = await admin.from("user_roles").select("role").eq("user_id", user.id);
+      if (ruoliErr) return json({ error: "Non riesco a verificare i tuoi permessi: riprova tra poco." }, 503, cors);
+      if (soloClientePortale((ruoli ?? []).map((r: { role: string }) => String(r.role)))) {
+        return json({ error: "Funzione riservata a chi lavora in azienda." }, 403, cors);
       }
     } else {
       // companyId null → piattaforma → super_admin only

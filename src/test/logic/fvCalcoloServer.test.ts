@@ -19,6 +19,11 @@ import { simulaEnergiaFv } from "../../../supabase/functions/_shared/fvSimulazio
 const quotaOraria = (profilo: string, produzioneAnnua: number, consumoAnnuo: number, batteriaKwh = 0) =>
   simulaEnergiaFv({ produzioneAnnua, consumoAnnuo, batteriaKwh, costoEvitabileKwh: 0, prezzoImmissione: 0, profilo: profiloOrarioDaCodice(profilo) }).quotaProduzioneUsata;
 
+/** Che la riga si debba poter vedere lo prova funzioniColPermessoDiChiChiama.test.ts. */
+vi.mock("../../../supabase/functions/_shared/permessoChiamante.ts", () => ({
+  clientDelChiamante: () => ({}),
+  richiediRigaVisibile: async (): Promise<void> => {},
+}));
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => ({}) }));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({
   requireAuth: async () => ({ userId: "utente-1", supabaseAdmin: banca.db }),

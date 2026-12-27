@@ -13,7 +13,7 @@
  */
 
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { requireAuth } from "../_shared/auth.ts";
+import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { resolveEffectiveCompanyId, canAccessCompany } from "../_shared/effectiveCompany.ts";
 import { detrazioneCasaFv, immobileResidenzialeFv, motivoSenzaRedditoEnergetico, REDDITO_ENERGETICO } from "../_shared/fvDetrazione.ts";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
@@ -160,6 +160,7 @@ Deno.serve(async (req: Request) => {
       await logFunction(supabaseAdmin, "fv-onboarding-cliente", null, userId, null, payloadDaRegistrare, 403, "no company_id", Date.now() - startTime);
       return errorResponse("Company non identificata", 403, corsHeaders);
     }
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, corsHeaders, { soloInterni: true });
 
     // Verifica accesso al modulo Fotovoltaico. UNA fonte sola: la funzione di
     // piano `modulo_fotovoltaico_attivo` (resolve_company_feature), la stessa

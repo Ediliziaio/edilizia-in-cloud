@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
       mime_type?: string; document_base64?: string;
     };
     if (!company_id) return errorResponse("company_id required", 400, cors);
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
     if (!document_base64 || typeof document_base64 !== "string") {
       return errorResponse("Documento mancante", 400, cors);
     }

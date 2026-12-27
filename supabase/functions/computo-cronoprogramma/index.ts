@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const companyId = testo(body.company_id, 80);
     if (!companyId) return errorResponse("company_id required", 400, cors);
-    await requireCompanyAccess(supabaseAdmin, userId, companyId, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, companyId, cors, { soloInterni: true });
 
     const capitoli = (Array.isArray(body.capitoli) ? body.capitoli : []).slice(0, 40).map((c) => {
       const r = (c ?? {}) as Record<string, unknown>;

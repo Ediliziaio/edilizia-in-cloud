@@ -3,6 +3,7 @@ import { extractJsonFromLLM } from "../_shared/extractJson.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { clientDelChiamante, richiediRegola } from "../_shared/permessoChiamante.ts";
 
 /**
  * bank-categorize-ai: Categorizza transazioni ambigue usando Claude API.
@@ -34,6 +35,7 @@ Deno.serve(async (req) => {
     }
     if (!companyId) return errorResponse("No company", 400, cors);
     await requireCompanyAccess(supabaseAdmin, userId, companyId, cors);
+    await richiediRegola(clientDelChiamante(req, companyId), [{ nome: "puo_riconciliare_banca", argomenti: { p_company: companyId } }], "modificare i movimenti bancari", cors);
 
     // Recupera API key Claude
     // claude_api_key non più richiesta — aiRouter usa OPENROUTER_API_KEY
@@ -178,6 +180,7 @@ Esempio: {"items":[{"index":1,"category":"Utenze","confidence":95,"pattern":"ENE
       total_processed: transactions.length,
     }, 200, cors);
   } catch (e) {
+    if (e instanceof Response) return e;
     console.error("bank-categorize-ai error:", e);
     return errorResponse(e instanceof Error ? e.message : String(e), 500, getCorsHeaders(req));
   }

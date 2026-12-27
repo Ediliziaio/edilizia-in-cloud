@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
     } = body;
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, corsH);
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, corsH);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, corsH, { soloInterni: true });
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     // Dal bot (interna) l'azienda è un tenant già verificato dal numero: salto il gate.

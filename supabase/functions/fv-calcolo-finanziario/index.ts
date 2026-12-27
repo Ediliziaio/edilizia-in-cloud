@@ -23,6 +23,7 @@ import { problemiConsumiFv, leggiAnalisiConsumi, profiloOrarioDaCodice } from ".
 import { contributoRedditoEnergetico, detrazioneCasaFv } from "../_shared/fvDetrazione.ts";
 import { resaMappaFv } from "../_shared/fvMappa.ts";
 import { flussiAnnoOrarioFv, type BilancioOrarioFv } from "../_shared/fvSimulazioneEnergetica.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 interface Payload {
   progetto_id: string;
@@ -81,6 +82,7 @@ Deno.serve(async (req: Request) => {
     // catch in fondo) se la company dell'utente è nulla o ≠ prog.company_id.
     // Eccezioni gestite dall'helper: super_admin e multi_company_access.
     await requireCompanyAccess(supabaseAdmin, userId, prog.company_id, corsHeaders);
+    await richiediRigaVisibile(clientDelChiamante(req, prog.company_id), "fv_progetti", prog.id, "Progetto non trovato", corsHeaders);
 
     if (p.versione_attesa && p.versione_attesa !== prog.updated_at) {
       return errorResponse("Il preventivo è cambiato altrove. Ricarica la bozza prima del calcolo.", 409, corsHeaders);

@@ -14,6 +14,7 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -75,6 +76,7 @@ Deno.serve(async (req: Request) => {
       return errorResponse("contratto_id e company_id obbligatori", 400, cors);
     }
     await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await richiediRigaVisibile(clientDelChiamante(req, company_id), "contratti_documents", contratto_id, "Contratto non trovato", cors);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
@@ -95,6 +97,7 @@ Deno.serve(async (req: Request) => {
     let order: AnyObj | null = null;
     let orderItems: AnyObj[] = [];
     if (contratto.order_id) {
+      await richiediRigaVisibile(clientDelChiamante(req, company_id), "orders_visibili", contratto.order_id, "Commessa non trovata", cors);
       const { data: ord } = await supabaseAdmin
         .from("orders")
         .select("description, total_amount, work_start_date, expected_date, client_name, client_company")

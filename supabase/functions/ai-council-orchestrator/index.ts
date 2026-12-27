@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     if (!query || !current_persona || !company_id) {
       return errorResponse("query, current_persona, company_id required", 400, cors);
     }
-    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, company_id, cors, { soloInterni: true });
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);

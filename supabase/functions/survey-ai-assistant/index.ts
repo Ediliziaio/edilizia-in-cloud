@@ -10,6 +10,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { claudeMessagesBilled } from "../_shared/claudeProxy.ts";
 import { requireCompanyAccess } from "../_shared/auth.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -141,6 +142,7 @@ Deno.serve(async (req) => {
   // sopralluogo di un'altra azienda conoscendone l'id (15/11/2026).
   try {
     await requireCompanyAccess(supabase, userId, survey.company_id, CORS);
+    await richiediRigaVisibile(clientDelChiamante(req, survey.company_id), "surveys", survey.id, "Survey not found", CORS);
   } catch (r) {
     if (r instanceof Response) return r;
     throw r;
@@ -203,6 +205,7 @@ Lingua: italiano. Sii preciso nei codici tecnici.`;
     try { parsed = JSON.parse(raw); } catch { parsed = { lines: [], warnings: ["Parse JSON fallito"] }; }
     return jsonRes({ ok: true, ...parsed });
   } catch (e) {
+    if (e instanceof Response) return e;
     if (e instanceof CreditoFinito) {
       return jsonRes({ ok: false, error: "Credito AI esaurito: ricarica il borsellino per usare l'assistente del sopralluogo." }, 402);
     }

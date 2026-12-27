@@ -8,6 +8,7 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { chargeDirectAiCall, estimateTokenCostUsd } from "../_shared/directAiLedger.ts";
 import { normalizeWindowSceneAnalysis } from "../../../shared/render-window/windowSceneAnalysis.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 const SYSTEM_PROMPT = `You are an expert Italian window and door analyzer.
 Analyze the provided image and extract a structured SCENE ANALYSIS for premium replacement-window rendering.
@@ -357,6 +358,7 @@ Deno.serve(async (req: Request) => {
     }
 
     await requireCompanyAccess(supabase, user.id, sessionCompanyId, corsH);
+    await richiediRigaVisibile(clientDelChiamante(req, sessionCompanyId), sessionTable, session_id, "Sessione render non trovata per il session_id fornito.", corsH);
 
     // Early-return su analisi già esistente (v8.6.22):
     // Solo se non è stata richiesta una rianalisi esplicita (force=true)

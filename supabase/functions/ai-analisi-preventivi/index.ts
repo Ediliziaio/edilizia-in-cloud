@@ -4,6 +4,7 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { esitoDaRisultatoRouter, registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
+import { clientDelChiamante, richiediPermesso } from "../_shared/permessoChiamante.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -30,6 +31,8 @@ Deno.serve(async (req) => {
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, corsH);
     await requireCompanyAccess(supabaseAdmin, userId, company_id, corsH);
+    // Costi e margini di tutta l'azienda: solo chi la amministra. Nessuna schermata la chiama più.
+    await richiediPermesso(clientDelChiamante(req, company_id), userId, company_id, ["__solo_amministratori__"], "vedere i margini dei preventivi", corsH);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, corsH);
@@ -254,6 +257,7 @@ Deno.serve(async (req) => {
       },
     });
   } catch (err) {
+    if (err instanceof Response) return err;
     return errorResponse(err instanceof Error ? err.message : String(err));
   }
 });

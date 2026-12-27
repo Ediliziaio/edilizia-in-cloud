@@ -96,8 +96,8 @@ it("la medesima lettura resta distinta per conto, azienda e utente", async () =>
   state.user = "user-b";
   keys.push((await parse(file)).idempotencyKey);
   expect(new Set(keys).size).toBe(4);
-  expect(state.access).toHaveBeenCalledWith(state.db, "user-a", "company-a", {});
-  expect(state.access).toHaveBeenCalledWith(state.db, "user-b", "company-a", {});
+  expect(state.access).toHaveBeenCalledWith(state.db, "user-a", "company-a", {}, { soloInterni: true });
+  expect(state.access).toHaveBeenCalledWith(state.db, "user-b", "company-a", {}, { soloInterni: true });
 });
 
 it("un estratto di cinque pagine si legge a blocchi, col periodo passato avanti, e i saldi vengono controllati", async () => {

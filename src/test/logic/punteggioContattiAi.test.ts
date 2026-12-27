@@ -15,6 +15,12 @@ import { DbFinto, denoFinto } from "../helpers/dbFinto";
 
 const finto = vi.hoisted(() => ({ client: null as unknown, domande: [] as string[] }));
 
+/** Che la riga si debba poter vedere lo prova funzioniColPermessoDiChiChiama.test.ts. */
+vi.mock("../../../supabase/functions/_shared/permessoChiamante.ts", () => ({
+  clientDelChiamante: () => ({}),
+  richiediPermesso: async (): Promise<void> => {},
+  righeVisibili: async (_c: unknown, _t: string, ids: string[]) => ids,
+}));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({
   requireAuth: async () => ({ userId: "utente", supabaseAdmin: finto.client }),
   requireCompanyAccess: async (): Promise<void> => {},

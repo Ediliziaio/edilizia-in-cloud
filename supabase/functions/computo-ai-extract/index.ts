@@ -32,6 +32,7 @@ import { leggiPdfTabellare } from "../_shared/computoPdfTabellare.ts";
 import { leggiComputoXpwe } from "../_shared/computoXpwe.ts";
 import { computoComeEstrazione } from "../_shared/computoStrutturato.ts";
 import { richiestaPaginaComputo, verificaPaginaComputo } from "../_shared/computoOcrPagina.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -1000,6 +1001,7 @@ serve(async (req) => {
       return errorResponse("Upload not found", 404, cors);
     }
     await requireCompanyAccess(supabaseAdmin, userId, upload.company_id, cors);
+    await richiediRigaVisibile(clientDelChiamante(req, upload.company_id), "computo_uploads", upload.id, "Upload not found", cors);
 
     // Reopen existing review instead of replacing work already shown to the user.
     if (upload.quote_id || !["uploading", "failed"].includes(upload.extraction_status)) {

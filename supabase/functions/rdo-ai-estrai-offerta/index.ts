@@ -25,6 +25,7 @@ import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { jsonOErrore } from "../_shared/letturaAPagine.ts";
 import { num } from "../_shared/controlliDocumento.ts";
+import { clientDelChiamante, richiediRigaVisibile } from "../_shared/permessoChiamante.ts";
 
 const TASK = "rdo_estrai_offerta";
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -117,6 +118,7 @@ Deno.serve(async (req) => {
     if (rsErr || !rs) return errorResponse("Fornitore della richiesta non trovato", 404, corsH);
 
     await requireCompanyAccess(supabaseAdmin, userId, rs.company_id, corsH);
+    await richiediRigaVisibile(clientDelChiamante(req, rs.company_id), "supplier_rfq_suppliers", rs.id, "Fornitore della richiesta non trovato", corsH);
 
     const { data: itemsLetti } = await supabaseAdmin
       .from("supplier_rfq_items")

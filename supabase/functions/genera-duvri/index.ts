@@ -2,6 +2,7 @@ import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { clientDelChiamante, richiediRegola, richiediScrittura } from "../_shared/permessoChiamante.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -21,6 +22,8 @@ Deno.serve(async (req: Request) => {
       return errorResponse("order_id e company_id sono obbligatori", 400, corsH);
     }
     await requireCompanyAccess(supabaseAdmin, userId, company_id, corsH);
+    await richiediRegola(clientDelChiamante(req, company_id), [{ nome: "has_permission_for_company", argomenti: { _user_id: userId, _permission: "can_view_sicurezza_cantiere", _company_id: company_id } }], "gestire la sicurezza di cantiere", corsH);
+    await richiediScrittura(clientDelChiamante(req, company_id), company_id, corsH);
 
     // Fetch order
     const { data: order, error: orderError } = await supabaseAdmin

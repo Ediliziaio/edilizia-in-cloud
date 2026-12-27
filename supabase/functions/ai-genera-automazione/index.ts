@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
     if (descrizione.length > 2000) return errorResponse("Descrizione troppo lunga (max 2000 caratteri)", 400, cors);
     if (triggers.length === 0 || actions.length === 0) return errorResponse("Catalogo trigger/azioni mancante", 400, cors);
 
-    await requireCompanyAccess(supabaseAdmin, userId, body.company_id, cors);
+    await requireCompanyAccess(supabaseAdmin, userId, body.company_id, cors, { soloInterni: true });
 
     const paymentBlock = await gateAiPayment(supabaseAdmin, body.company_id, cors);
     if (paymentBlock) return paymentBlock;
