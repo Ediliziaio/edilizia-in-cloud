@@ -107,7 +107,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: FileSignature,
       title: "Firma Elettronica",
-      text: "SAL, varianti, contratti firmabili dal portale con valore legale eIDAS.",
+      text: "SAL, lavori extra, contratti firmabili dal portale con valore legale eIDAS.",
       to: "/funzionalita/firma-elettronica",
     },
     {
@@ -168,9 +168,9 @@ const config: FunzionalitaPageConfig = {
         "Cliente entra nel portale e scarica direttamente: SAL, fatture, computo, contratti, certificazioni. Self-service totale, zero richieste alla segreteria.",
     },
     {
-      title: "Firma SAL e varianti",
+      title: "Firma SAL e lavori extra",
       before:
-        "SAL stampato, consegnato al cliente, firmato a penna, ritirato, scansionato, archiviato. 3-5 giorni di lentezza. Per le varianti il giro si ripete.",
+        "SAL stampato, consegnato al cliente, firmato a penna, ritirato, scansionato, archiviato. 3-5 giorni di lentezza. Per i lavori extra il giro si ripete.",
       after:
         "SAL pubblicato sul portale con notifica push al cliente. Cliente firma elettronicamente dal telefono in 30 secondi. Validità legale eIDAS. Tu hai notifica immediata.",
     },
@@ -201,7 +201,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: Bell,
       title: "Riceve notifiche solo quando serve",
-      text: "Notifica push o email quando: nuovo SAL da firmare, milestone cantiere completata, nuova fattura emessa, foto importanti caricate, varianti proposte. Mai spam, solo update utili.",
+      text: "Notifica push o email quando: nuovo SAL da firmare, milestone cantiere completata, nuova fattura emessa, foto importanti caricate, lavori extra proposti. Mai spam, solo update utili.",
     },
   ],
   mechanismCta: "Apri il portale di prova come cliente",
@@ -250,7 +250,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       icon: FileSignature,
-      title: "SAL e varianti firmabili online",
+      title: "SAL e lavori extra firmabili online",
       text: "SAL pubblicati sul portale, firma elettronica eIDAS dal telefono in 30 secondi. Notifica immediata al titolare quando il cliente firma.",
     },
     {
@@ -322,7 +322,7 @@ const config: FunzionalitaPageConfig = {
     { label: "Brand personalizzato della tua impresa", value: "Logo, colori, dominio personalizzato (es. portale.tuaimpresa.it). Il cliente percepisce un servizio premium della tua azienda, non di Edilizia in Cloud." },
     { label: "Avanzamento cantiere in tempo reale", value: "Percentuale completamento, milestone, prossimi step. Aggiornato dai dati del capocantiere senza data entry duplicato." },
     { label: "Galleria foto geolocalizzate", value: "Foto scattate dal capocantiere via app mobile, organizzate per giorno e geolocalizzate. Cliente vede progressi visivi continui." },
-    { label: "SAL e varianti firmabili online", value: "Cliente firma SAL elettronicamente dal telefono in 30 secondi, validità legale eIDAS, notifica immediata al titolare." },
+    { label: "SAL e lavori extra firmabili online", value: "Cliente firma SAL elettronicamente dal telefono in 30 secondi, validità legale eIDAS, notifica immediata al titolare." },
     { label: "Fatture e scadenze trasparenti", value: "Fatture SDI visibili sul portale con stato (in scadenza/pagata/scaduta), download PDF, integrazione pagamento online." },
     { label: "Documenti tecnici e contratti", value: "Computo metrico, contratti, capitolati, certificazioni materiali, schede tecniche, autorizzazioni. Tutto archiviato a cloud, sempre disponibile." },
     { label: "Messaggistica diretta tracciata", value: "Cliente può scrivere al capocantiere o titolare dal portale. Tutti i messaggi tracciati, cercabili, archiviati. Niente WhatsApp privato disperso." },
@@ -338,8 +338,8 @@ const config: FunzionalitaPageConfig = {
       title: "SAL urgente da firmare prima del weekend",
       text: "Venerdì pomeriggio devi far firmare un SAL prima del weekend per pagare i fornitori lunedì. Pubblichi sul portale, cliente riceve push notification, firma elettronica in 30 secondi, lunedì paghi i fornitori puntuale." },
     {
-      title: "Contestazione di una variante",
-      text: "Cliente dice 'questa variante non l'avevo approvata'. Apri il portale: variante pubblicata il 12 marzo, firmata elettronicamente dal cliente il 13 marzo alle 18:42. La discussione si chiude in 2 minuti." },
+      title: "Contestazione di un lavoro extra",
+      text: "Cliente dice 'questo lavoro extra non l'avevo approvato'. Apri il portale: lavoro extra pubblicato il 12 marzo, firmato elettronicamente dal cliente il 13 marzo alle 18:42. La discussione si chiude in 2 minuti." },
   ],
 
   testimonialQuote:
@@ -364,7 +364,7 @@ const config: FunzionalitaPageConfig = {
   internalLinks: [
     { to: "/funzionalita/gestione-cantieri", title: "Gestione Cantieri", text: "Avanzamento lavori e foto cantiere alimentano la vista del cliente." },
     { to: "/funzionalita/foto-cantiere", title: "Foto Cantiere", text: "Galleria foto cantiere geolocalizzate condivise sul portale cliente." },
-    { to: "/funzionalita/firma-elettronica", title: "Firma Elettronica", text: "SAL, varianti, contratti firmabili dal portale con valore eIDAS." },
+    { to: "/funzionalita/firma-elettronica", title: "Firma Elettronica", text: "SAL, lavori extra, contratti firmabili dal portale con valore eIDAS." },
     { to: "/funzionalita/fatturazione-elettronica", title: "Fatturazione Elettronica SDI", text: "Fatture pubblicate sul portale cliente con stato pagamento." },
     { to: "/funzionalita/preventivi-edilizia", title: "Preventivi Edilizia", text: "Preventivi firmabili online direttamente dal portale cliente." },
     { to: "/funzionalita/ticket-assistenza", title: "Ticket Assistenza", text: "Sistema ticket per richieste post-vendita dal portale cliente." },

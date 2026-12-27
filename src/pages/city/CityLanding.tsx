@@ -108,7 +108,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       },
       {
         q: "I miei committenti milanesi chiedono SAL puntuali e fatturazione elettronica: il software li gestisce?",
-        a: "Sì, nativamente. La fatturazione elettronica SDI è completamente integrata (TD01, TD24 per acconti SAL, note di credito TD04). I SAL parziali sono generati dal sistema con riferimento al CME originale, includendo varianti approvate e ritenute di garanzia.",
+        a: "Sì, nativamente. La fatturazione elettronica SDI è completamente integrata (TD01, TD24 per acconti SAL, note di credito TD04). I SAL parziali sono generati dal sistema con riferimento al CME originale, includendo lavori extra approvati e ritenute di garanzia.",
       },
       {
         q: "Quante imprese edili milanesi usano Edilizia in Cloud?",
@@ -443,7 +443,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       {
         emoji: "🎨",
         title: "Restauro e conservazione: lavori non standardizzabili",
-        desc: "I lavori di restauro e conservazione hanno costi difficili da preventivare. Servono strumenti che permettano di aggiornare il computo in corso d'opera e di comunicare varianti al cliente in tempo reale.",
+        desc: "I lavori di restauro e conservazione hanno costi difficili da preventivare. Servono strumenti che permettano di aggiornare il computo in corso d'opera e di comunicare lavori extra al cliente in tempo reale.",
       },
       {
         emoji: "🌿",
@@ -657,7 +657,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       {
         emoji: "🏭",
         title: "Costruzioni industriali e logistiche nel distretto veneto",
-        desc: "Il Veneto ha uno dei mercati più attivi in Italia per capannoni industriali e logistica. Gestire queste commesse richiede un software in grado di tracciare subappalti specializzati e varianti in corso d'opera.",
+        desc: "Il Veneto ha uno dei mercati più attivi in Italia per capannoni industriali e logistica. Gestire queste commesse richiede un software in grado di tracciare subappalti specializzati e lavori extra in corso d'opera.",
       },
       {
         emoji: "🏛️",
@@ -756,8 +756,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
     },
     localFaqs: [
       {
-        q: "Lavoro su ampliamenti per aziende meccaniche in Val Trompia: come gestisco commesse industriali con tante varianti?",
-        a: "I cantieri industriali raramente finiscono come sono partiti: l'azienda cliente aggiunge linee produttive in corso d'opera. Edilizia in Cloud gestisce le varianti come SAL aggiuntivi con propria perizia e quadro economico, senza scombinare i conti del contratto base.",
+        q: "Lavoro su ampliamenti per aziende meccaniche in Val Trompia: come gestisco commesse industriali con tanti lavori extra?",
+        a: "I cantieri industriali raramente finiscono come sono partiti: l'azienda cliente aggiunge linee produttive in corso d'opera. Edilizia in Cloud gestisce i lavori extra come SAL aggiuntivi con propria perizia e quadro economico, senza scombinare i conti del contratto base.",
       },
       {
         q: "Posso importare il prezzario Regione Lombardia nelle gare con committenti pubblici bresciani?",
@@ -959,7 +959,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       {
         emoji: "💧",
         title: "Moto ondoso e acqua alta: cantieri con imprevisti costanti",
-        desc: "L'acqua alta e il moto ondoso creano danni e ritardi imprevedibili. Gestire le varianti in corso d'opera e aggiornare i SAL in tempo reale è essenziale per non perdere il controllo dei costi.",
+        desc: "L'acqua alta e il moto ondoso creano danni e ritardi imprevedibili. Gestire i lavori extra in corso d'opera e aggiornare i SAL in tempo reale è essenziale per non perdere il controllo dei costi.",
       },
     ],
     relatedCities: [
@@ -984,7 +984,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       },
       {
         q: "L'acqua alta blocca il cantiere per 5-7 giorni l'anno: come tengo traccia dei giorni di forza maggiore per i SAL?",
-        a: "Apri un giornale dei lavori con voci di sospensione per causa di forza maggiore, foto del cantiere allagato e durata effettiva. Il computo SAL si aggiorna automaticamente e hai documentazione pronta da allegare a varianti o richieste di proroga al committente.",
+        a: "Apri un giornale dei lavori con voci di sospensione per causa di forza maggiore, foto del cantiere allagato e durata effettiva. Il computo SAL si aggiorna automaticamente e hai documentazione pronta da allegare a lavori extra o richieste di proroga al committente.",
       },
       {
         q: "Restauro in un palazzo storico con vincolo Soprintendenza: come gestisco la documentazione fotografica obbligatoria?",
@@ -1640,7 +1640,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
         a: "Ogni intervento ha scheda con foto ante/in corso/post, geolocalizzate e datate, archiviate per pratica con numero protocollo Soprintendenza. La documentazione resta consultabile anche anni dopo per eventuali ispezioni o varianti.",
       },
       {
-        q: "Ristrutturo un agriturismo con vincolo paesaggistico: come gestisco preventivo, varianti in corso d'opera e contributi PSR?",
+        q: "Ristrutturo un agriturismo con vincolo paesaggistico: come gestisco preventivo, lavori extra in corso d'opera e contributi PSR?",
         a: "Gli agriturismi con contributo PSR Umbria richiedono perizia approvata e SAL coerenti con il programma di spesa. Edilizia in Cloud gestisce le commesse PSR con campi dedicati per il numero pratica e la rendicontazione di spesa pronta per i controlli AGEA.",
       },
     ],
@@ -1710,7 +1710,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       },
       {
         q: "Cantieri ricettivi sulla riviera del Conero con apertura entro fine maggio: come monitoro produttività e cronoprogramma?",
-        a: "Sul ricettivo non si sgarra coi tempi. Lavori a ritroso dalla data di apertura con cronoprogramma e Edilizia in Cloud ti avvisa con alert quando una lavorazione critica sta scivolando. Decidi se rinforzare squadra o aprire variante prima del disastro.",
+        a: "Sul ricettivo non si sgarra coi tempi. Lavori a ritroso dalla data di apertura con cronoprogramma e Edilizia in Cloud ti avvisa con alert quando una lavorazione critica sta scivolando. Decidi se rinforzare squadra o concordare un lavoro extra prima del disastro.",
       },
       {
         q: "Lavoro nel porto di Ancona su concessioni demaniali: come gestisco le autorizzazioni di Autorità Portuale?",
@@ -1786,7 +1786,7 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
       },
       {
         q: "Lavoro su costruzioni industriali nella zona di Manzano e San Daniele: il software regge anche commesse da 800k-1,5M €?",
-        a: "Sì. Edilizia in Cloud è usato da imprese friulane su commesse industriali multi-fase con SAL parziali, varianti in corso d'opera, gestione subappaltatori specializzati e ritenute di garanzia. Il sistema di controllo margini in tempo reale è particolarmente utile su queste taglie di cantiere.",
+        a: "Sì. Edilizia in Cloud è usato da imprese friulane su commesse industriali multi-fase con SAL parziali, lavori extra in corso d'opera, gestione subappaltatori specializzati e ritenute di garanzia. Il sistema di controllo margini in tempo reale è particolarmente utile su queste taglie di cantiere.",
       },
     ],
   },
@@ -2123,8 +2123,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
         a: "Ogni subappaltatore ha la sua scheda con DURC, POS e polizze in scadenza e avviso automatico; la congruità la verifichi con le ore registrate in cantiere contro l'importo lavori, prima che lo faccia la stazione appaltante. Se un documento è scaduto, il pagamento viene segnalato.",
       },
       {
-        q: "Adeguamento sismico su edifici esistenti: come gestisco varianti e documentazione strutturale?",
-        a: "Ogni variante nasce dal cantiere con foto, quantità e firma del cliente e diventa una voce di SAL: nulla resta fuori fattura. I documenti strutturali e le certificazioni dei materiali stanno nella cartella della commessa, pronti per il collaudo.",
+        q: "Adeguamento sismico su edifici esistenti: come gestisco lavori extra e documentazione strutturale?",
+        a: "Ogni lavoro extra nasce dal cantiere con foto, quantità e firma del cliente e diventa una voce di SAL: nulla resta fuori fattura. I documenti strutturali e le certificazioni dei materiali stanno nella cartella della commessa, pronti per il collaudo.",
       },
       {
         q: "Ho cantieri tra Reggio, la costa ionica e la Piana di Gioia Tauro: l'app funziona anche dove non c'è rete?",
@@ -2589,8 +2589,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
         a: "Sì. Il prezzario Lombardia si importa in Excel o PDF, voci indicizzate per codice ufficiale. Sulle ville premium però i committenti vogliono finiture extra-prezzario (marmi italiani, parquet francese): crei voci personalizzate riusabili con prezzo netto e ricarico configurabile.",
       },
       {
-        q: "Restauro su villa storica vincolata con Soprintendenza presente in cantiere: come gestisco varianti e documentazione?",
-        a: "Le ville storiche hanno Soprintendenza che entra in cantiere continuamente. Ogni intervento ha scheda foto ante/in corso/post, materiali certificati con scheda allegata e varianti tracciate con SAL aggiuntivi. Quando arriva il sopralluogo hai il dossier completo.",
+        q: "Restauro su villa storica vincolata con Soprintendenza presente in cantiere: come gestisco lavori extra e documentazione?",
+        a: "Le ville storiche hanno Soprintendenza che entra in cantiere continuamente. Ogni intervento ha scheda foto ante/in corso/post, materiali certificati con scheda allegata e lavori extra tracciati con SAL aggiuntivi. Quando arriva il sopralluogo hai il dossier completo.",
       },
       {
         q: "Clienti internazionali esigenti (americani, mediorientali): come gestisco rendiconti settimanali e dashboard accessibile a distanza?",
@@ -2825,8 +2825,8 @@ const CITY_CONFIGS: Record<string, CityConfig> = {
         a: "Sì. Il prezzario Veneto si importa in Excel o PDF, voci indicizzate per codice ufficiale. Comodo per gare di Comune di Treviso, ULSS 2 Marca Trevigiana e Provincia che lo richiedono nei capitolati di appalto pubblico.",
       },
       {
-        q: "Ristrutturazione di un rustico in Asolo con vincolo paesaggistico e committente esigente: come gestisco varianti in corso d'opera?",
-        a: "I rustici hanno preventivo che cambia in corso d'opera: trovi un solaio in legno marcio, una muratura non portante. Gestisci varianti come SAL aggiuntivi con perizia e foto giustificativa — il committente vede chiaramente cosa è emerso e perché serve un extra-budget.",
+        q: "Ristrutturazione di un rustico in Asolo con vincolo paesaggistico e committente esigente: come gestisco lavori extra in corso d'opera?",
+        a: "I rustici hanno preventivo che cambia in corso d'opera: trovi un solaio in legno marcio, una muratura non portante. Gestisci lavori extra come SAL aggiuntivi con perizia e foto giustificativa — il committente vede chiaramente cosa è emerso e perché serve un extra-budget.",
       },
       {
         q: "Capannone alimentare con vincoli HACCP per stagionatura: come gestisco preventivi con materiali certificati food-grade?",

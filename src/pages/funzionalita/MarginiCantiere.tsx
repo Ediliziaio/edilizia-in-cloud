@@ -364,7 +364,7 @@ const config: FunzionalitaPageConfig = {
     {
       title: "Cantiere che sfora il budget materiali al 60%",
       text:
-        "Il cantiere è al 60% di avanzamento ma ha già consumato l'85% del budget materiali. Ricevi notifica push. Apri il dettaglio: una variante in corso d'opera non era stata formalizzata. Richiami il cliente, formalizzi la variante con addendum firmato online, recuperi 8.500€ di margine.",
+        "Il cantiere è al 60% di avanzamento ma ha già consumato l'85% del budget materiali. Ricevi notifica push. Apri il dettaglio: un lavoro extra non era stato formalizzato. Richiami il cliente, formalizzi il lavoro extra con addendum firmato online, recuperi 8.500€ di margine.",
     },
     {
       title: "Subappaltatore con DURC scaduto",

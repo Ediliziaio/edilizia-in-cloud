@@ -30,7 +30,7 @@ const config: FunzionalitaPageConfig = {
   vertical: "Firma Elettronica",
   productName: "Firma Elettronica Edilizia in Cloud",
   audience:
-    "Imprese edili, ristrutturatori, general contractor che firmano ogni giorno preventivi, SAL, varianti, contratti, DURC, autorizzazioni e vogliono eliminare carta, scansioni e ritardi di firma a penna",
+    "Imprese edili, ristrutturatori, general contractor che firmano ogni giorno preventivi, SAL, lavori extra, contratti, DURC, autorizzazioni e vogliono eliminare carta, scansioni e ritardi di firma a penna",
   audienceShort: "imprese edili e ristrutturatori",
 
   seo: {
@@ -62,14 +62,14 @@ const config: FunzionalitaPageConfig = {
 
   objectiveRow: [
     ["Obiettivo", "Eliminare carta e ritardi di firma su tutti i documenti"],
-    ["Momento chiave", "Quando devi far firmare preventivi, SAL, varianti, contratti"],
+    ["Momento chiave", "Quando devi far firmare preventivi, SAL, lavori extra, contratti"],
     ["Risultato", "Documenti firmati in giornata, archivio digitale a prova di contestazione"],
   ],
 
   betaH2:
     "Oltre 150 aziende scelgono Edilizia in Cloud per collegare ufficio e cantiere.",
   betaBody:
-    "La Firma Elettronica è integrata in ogni modulo: preventivi, SAL, contratti, varianti, ordini fornitori, DURC. La attiviamo insieme alla tua impresa, configuriamo i template legali della tua azienda e ti accompagniamo in 3 sessioni 1-a-1 finché il primo cliente firma online.",
+    "La Firma Elettronica è integrata in ogni modulo: preventivi, SAL, contratti, lavori extra, ordini fornitori, DURC. La attiviamo insieme alla tua impresa, configuriamo i template legali della tua azienda e ti accompagniamo in 3 sessioni 1-a-1 finché il primo cliente firma online.",
 
   speedH2: "Stampante, scansione, mail, raccomandata: il SAL impiega 5 giorni. Online: 30 secondi.",
   speedSubheadline:
@@ -99,7 +99,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: HardHat,
       title: "Gestione Cantieri",
-      text: "SAL e varianti pubblicati al cliente con firma elettronica integrata.",
+      text: "SAL e lavori extra pubblicati al cliente con firma elettronica integrata.",
       to: "/funzionalita/gestione-cantieri",
     },
     {
@@ -144,7 +144,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: Scale,
       title: "Contestazioni legali senza prova della firma",
-      text: "Il cliente dice 'la variante non l'avevo approvata'. La firma a penna scansionata ha valore probatorio limitato, contestabile. Sentenza: 30% sconto al cliente perché non si può dimostrare l'accettazione formale.",
+      text: "Il cliente dice 'il lavoro extra non l'avevo approvato'. La firma a penna scansionata ha valore probatorio limitato, contestabile. Sentenza: 30% sconto al cliente perché non si può dimostrare l'accettazione formale.",
     },
     {
       icon: Edit3,
@@ -173,11 +173,11 @@ const config: FunzionalitaPageConfig = {
         "SAL pubblicato venerdì alle 17, cliente firma alle 21:30 dal divano. Fatturi sabato mattina, pagamento a 60 gg parte da venerdì. Cassa accelerata di 7-12 giorni per ogni SAL.",
     },
     {
-      title: "Firma di una variante in cantiere",
+      title: "Firma di un lavoro extra in cantiere",
       before:
-        "Variante necessaria mercoledì in cantiere. Devi tornare in ufficio, stampare, riportarla in cantiere giovedì, far firmare, scansionare. Lavori bloccati 24-48 ore.",
+        "Lavoro extra necessario mercoledì in cantiere. Devi tornare in ufficio, stampare, riportarlo in cantiere giovedì, far firmare, scansionare. Lavori bloccati 24-48 ore.",
       after:
-        "Apri il software dal tablet in cantiere, generi la variante, cliente la firma sul telefono lì sul posto in 1 minuto. Lavori ripartono subito, niente blocchi, niente trasferte.",
+        "Apri il software dal tablet in cantiere, generi il lavoro extra, cliente lo firma sul telefono lì sul posto in 1 minuto. Lavori ripartono subito, niente blocchi, niente trasferte.",
     },
     {
       title: "Difesa in caso di contestazione",
@@ -312,8 +312,8 @@ const config: FunzionalitaPageConfig = {
       text: "Capocantiere chiude il SAL alle 17, cliente firma alle 19, fattura emessa il giorno dopo. Cassa che entra 7-12 giorni prima per ogni SAL.",
     },
     {
-      title: "Varianti firmate in cantiere senza tornare in ufficio",
-      text: "Variante necessaria? Generi sul tablet, cliente firma sul posto in 1 minuto, lavori riprendono subito. Niente trasferte, niente cantieri fermi.",
+      title: "Lavori extra firmati in cantiere senza tornare in ufficio",
+      text: "Lavoro extra necessario? Generi sul tablet, cliente firma sul posto in 1 minuto, lavori riprendono subito. Niente trasferte, niente cantieri fermi.",
     },
     {
       title: "Dossier legale completo per ogni documento",
@@ -369,12 +369,12 @@ const config: FunzionalitaPageConfig = {
       text: "Venerdì alle 16:30 il SAL è pronto, ma se non firma oggi devi aspettare lunedì per fatturare. Pubblichi il SAL alle 16:35, cliente firma alle 17:10 dal telefono mentre torna a casa, fatturi alle 17:15. Pagamento a 60 giorni parte da venerdì, non da lunedì.",
     },
     {
-      title: "Variante decisa in cantiere durante un sopralluogo",
-      text: "Sopralluogo con il cliente, scopri che serve una variante da 8.500€. Generi la variante dal tablet sul posto, cliente firma con il suo telefono in 1 minuto, lavori riprendono il giorno dopo. Niente tornare in ufficio, niente blocchi, niente discussioni successive.",
+      title: "Lavoro extra deciso in cantiere durante un sopralluogo",
+      text: "Sopralluogo con il cliente, scopri che serve un lavoro extra da 8.500€. Generi il lavoro extra dal tablet sul posto, cliente firma con il suo telefono in 1 minuto, lavori riprendono il giorno dopo. Niente tornare in ufficio, niente blocchi, niente discussioni successive.",
     },
     {
       title: "Contestazione di un cliente 6 mesi dopo la consegna",
-      text: "Cliente afferma 'la variante luce extra non l'avevo approvata, non la pago'. Apri il sistema, esporti il dossier: variante firmata il 12 marzo alle 14:23, IP del firmatario, OTP confermato dal telefono del cliente. Avvocato lo manda all'avvocato del cliente, contestazione chiusa in 48 ore.",
+      text: "Cliente afferma 'il punto luce extra non l'avevo approvato, non lo pago'. Apri il sistema, esporti il dossier: lavoro extra firmato il 12 marzo alle 14:23, IP del firmatario, OTP confermato dal telefono del cliente. Avvocato lo manda all'avvocato del cliente, contestazione chiusa in 48 ore.",
     },
   ],
 
@@ -404,7 +404,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       q: "Posso usarla anche per contratti subappaltatori e fornitori?",
-      a: "Sì. Funziona per qualsiasi documento: contratti subappalto (con ritenuta 4% INPS art. 17 ter), ordini fornitori, capitolati, DURC, autocertificazioni, varianti, NDA. Tutti firmabili dal telefono del controparte in 30 secondi.",
+      a: "Sì. Funziona per qualsiasi documento: contratti subappalto (con ritenuta 4% INPS art. 17 ter), ordini fornitori, capitolati, DURC, autocertificazioni, lavori extra, NDA. Tutti firmabili dal telefono del controparte in 30 secondi.",
     },
     {
       q: "Quanto costa? È inclusa nel piano?",
@@ -415,7 +415,7 @@ const config: FunzionalitaPageConfig = {
   internalLinksKicker: "Esplora la piattaforma",
   internalLinksH2: "La firma elettronica vive collegata a tutto il resto. Ecco come.",
   internalLinksBody:
-    "La Firma Elettronica è integrata in ogni documento del software: preventivi, SAL, contratti, varianti, ordini.",
+    "La Firma Elettronica è integrata in ogni documento del software: preventivi, SAL, contratti, lavori extra, ordini.",
   internalLinks: [
     {
       to: "/funzionalita/preventivi-edilizia",
@@ -425,7 +425,7 @@ const config: FunzionalitaPageConfig = {
     {
       to: "/funzionalita/gestione-cantieri",
       title: "Gestione Cantieri",
-      text: "SAL e varianti firmati elettronicamente.",
+      text: "SAL e lavori extra firmati elettronicamente.",
     },
     {
       to: "/funzionalita/portale-clienti",

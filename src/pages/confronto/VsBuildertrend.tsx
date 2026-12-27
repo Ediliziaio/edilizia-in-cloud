@@ -93,8 +93,8 @@ const rows: TableRow[] = [
     competitor: { type: "check", text: "Lead, proposte e contratti (dichiarato)" },
   },
   {
-    feature: "Varianti e giornale di cantiere",
-    eic: { type: "check", text: "Varianti con PDF e firma del cliente, giornale lavori" },
+    feature: "Lavori extra e giornale di cantiere",
+    eic: { type: "check", text: "Lavori extra con PDF e firma del cliente, giornale lavori" },
     competitor: { type: "check", text: "Change order, giornali di cantiere, punch list (dichiarato)" },
   },
   {

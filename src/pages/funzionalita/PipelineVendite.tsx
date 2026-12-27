@@ -368,7 +368,7 @@ const config: FunzionalitaPageConfig = {
   scenarios: [
     {
       title: "Preventivo recuperato dopo 30 giorni",
-      text: "Preventivo da 45k inviato il 12 marzo. A +14 gg sistema schedula attività 'chiama Sig. Rossi'. Tu chiami, scopri che stava aspettando una variante minima. Modifichi il preventivo, lui firma il 28 marzo. Cantiere recuperato che era avviato a perdersi.",
+      text: "Preventivo da 45k inviato il 12 marzo. A +14 gg sistema schedula attività 'chiama Sig. Rossi'. Tu chiami, scopri che stava aspettando una piccola modifica. Modifichi il preventivo, lui firma il 28 marzo. Cantiere recuperato che era avviato a perdersi.",
     },
     {
       title: "Decisione marketing basata su dato",

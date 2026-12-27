@@ -55,7 +55,7 @@ const config: PerTipoConfig = {
     {
       emoji: "📉",
       title: "Il margine della commessa lo scopri quando è finita",
-      desc: "Tra varianti, imprevisti e ore tue mai contate, quello che sembrava un lavoro buono si rivela un pareggio. Nessuno ti dice mentre il cantiere è aperto se stai guadagnando o solo lavorando.",
+      desc: "Tra lavori extra, imprevisti e ore tue mai contate, quello che sembrava un lavoro buono si rivela un pareggio. Nessuno ti dice mentre il cantiere è aperto se stai guadagnando o solo lavorando.",
     },
     {
       emoji: "📞",
@@ -67,7 +67,7 @@ const config: PerTipoConfig = {
   // ROI
   roi: {
     lossValue: "€ 15.000",
-    lossLabel: "tra varianti mai fatturate, SAL contestati e lavori presi sotto margine",
+    lossLabel: "tra lavori extra mai fatturati, SAL contestati e lavori presi sotto margine",
     wasteValue: "€ 11.200",
     wasteLabel: "in serate su computi manuali, documenti da ricostruire e telefonate di coordinamento",
     errorValue: "€ 5.400",
@@ -96,7 +96,7 @@ const config: PerTipoConfig = {
       "Preventivi e computi dal listino: voci, quantità e prezzi in pochi minuti, PDF pronto da firmare",
       "Ogni commessa ha il suo archivio: verbali, contratti, foto e comunicazioni in un posto solo",
       "Avanzamento tracciato con rapportini fotografici datati: il SAL si difende da solo",
-      "Margine reale per commessa aggiornato mentre il cantiere avanza — varianti comprese",
+      "Margine reale per commessa aggiornato mentre il cantiere avanza — lavori extra compresi",
       "Le imprese e le squadre vedono il loro pezzo sull'app: meno telefonate, meno fermi",
       "Foto e note dal cantiere caricate dall'app, già archiviate sulla commessa giusta",
     ],
@@ -129,13 +129,13 @@ const config: PerTipoConfig = {
     {
       icon: Calculator,
       name: "Preventivi e Computi",
-      desc: "Costruisci il preventivo dalle voci del tuo listino: quantità, prezzi, ricarichi. Le varianti si aggiungono alla commessa senza rifare tutto. Il PDF esce impaginato, pronto da mandare al cliente o all'impresa.",
+      desc: "Costruisci il preventivo dalle voci del tuo listino: quantità, prezzi, ricarichi. I lavori extra si aggiungono alla commessa senza rifare tutto. Il PDF esce impaginato, pronto da mandare al cliente o all'impresa.",
       saving: "Da una serata a 20 minuti",
     },
     {
       icon: TrendingUp,
       name: "Commesse con Margini Reali",
-      desc: "Ogni cantiere ha il suo conto economico: preventivato, costi delle imprese, varianti, extra. Il margine si aggiorna mentre i lavori avanzano — così vedi subito quale commessa rende e quale ti sta solo tenendo occupato.",
+      desc: "Ogni cantiere ha il suo conto economico: preventivato, costi delle imprese, lavori extra. Il margine si aggiorna mentre i lavori avanzano — così vedi subito quale commessa rende e quale ti sta solo tenendo occupato.",
       saving: "Margine visibile a cantiere aperto",
     },
     {
@@ -174,7 +174,7 @@ const config: PerTipoConfig = {
         icon: TrendingDown,
         tag: "Margini",
         title: "Ti avvisa quando una commessa sta scivolando",
-        desc: "Costi delle imprese oltre il preventivato, varianti non ancora fatturate, extra che si accumulano: se il margine scende sotto la soglia che hai fissato, Silvio ti avvisa mentre il cantiere è ancora aperto.",
+        desc: "Costi delle imprese oltre il preventivato, lavori extra non ancora fatturati che si accumulano: se il margine scende sotto la soglia che hai fissato, Silvio ti avvisa mentre il cantiere è ancora aperto.",
       },
       {
         icon: Camera,
@@ -253,7 +253,7 @@ const config: PerTipoConfig = {
       { label: "Cantieri seguiti in parallelo", before: "5, con fatica", after: "9" },
       { label: "Tempo per un computo", before: "una serata", after: "30 minuti" },
       { label: "SAL contestati dalle imprese", before: "1 su 3", after: "quasi zero" },
-      { label: "Varianti fatturate", before: "quelle ricordate", after: "tutte" },
+      { label: "Lavori extra fatturati", before: "quelli ricordati", after: "tutti" },
     ],
     image: "/hero/stock/cantiere-1503387762-768.webp",
   },
@@ -270,7 +270,7 @@ const config: PerTipoConfig = {
     },
     {
       q: "Posso fare preventivi e computi con il mio listino prezzi?",
-      a: "Sì. Carichi le tue voci con prezzi e ricarichi, e costruisci il preventivo selezionando voci e quantità. Le varianti in corso d'opera si aggiungono alla commessa senza rifare il documento da capo, e restano tracciate — così a fine lavori le fatturi tutte, non solo quelle che ricordi.",
+      a: "Sì. Carichi le tue voci con prezzi e ricarichi, e costruisci il preventivo selezionando voci e quantità. I lavori extra si aggiungono alla commessa senza rifare il documento da capo, e restano tracciati — così a fine lavori li fatturi tutti, non solo quelli che ricordi.",
     },
     {
       q: "Le imprese e le squadre in cantiere possono caricare foto e rapportini?",
@@ -278,7 +278,7 @@ const config: PerTipoConfig = {
     },
     {
       q: "Vedo quanto sto guadagnando davvero su ogni cantiere?",
-      a: "Sì. Ogni commessa ha il suo conto economico: preventivato al cliente, costi delle imprese e dei materiali, varianti, extra. Il margine si aggiorna mentre il cantiere avanza, non a consuntivo. Così scopri subito se una commessa sta scivolando — quando puoi ancora intervenire, non sei mesi dopo.",
+      a: "Sì. Ogni commessa ha il suo conto economico: preventivato al cliente, costi delle imprese e dei materiali, lavori extra. Il margine si aggiorna mentre il cantiere avanza, non a consuntivo. Così scopri subito se una commessa sta scivolando — quando puoi ancora intervenire, non sei mesi dopo.",
     },
     {
       q: "Funziona anche dal telefono, in cantiere?",
@@ -290,7 +290,7 @@ const config: PerTipoConfig = {
     {
       icon: Calculator,
       problem: "Computi e preventivi ribattuti a mano: una serata a documento, errori compresi",
-      solution: "Il preventivo si costruisce dalle voci del tuo listino: quantità, prezzi, ricarichi. Le varianti si aggiungono alla commessa e restano tracciate. Il PDF esce impaginato e firmabile — in minuti, non in serate.",
+      solution: "Il preventivo si costruisce dalle voci del tuo listino: quantità, prezzi, ricarichi. I lavori extra si aggiungono alla commessa e restano tracciati. Il PDF esce impaginato e firmabile — in minuti, non in serate.",
       economicBenefit: "−70%",
       benefitLabel: "tempo su preventivi e computi",
     },
@@ -311,7 +311,7 @@ const config: PerTipoConfig = {
     {
       icon: TrendingUp,
       problem: "Il margine della commessa si scopre a lavori finiti, quando non puoi più correggere",
-      solution: "Il conto economico della commessa si aggiorna mentre il cantiere avanza: preventivato, costi imprese, varianti, extra. Se il margine scende sotto la tua soglia, ricevi l'avviso a cantiere aperto — quando intervenire serve ancora.",
+      solution: "Il conto economico della commessa si aggiorna mentre il cantiere avanza: preventivato, costi imprese, lavori extra. Se il margine scende sotto la tua soglia, ricevi l'avviso a cantiere aperto — quando intervenire serve ancora.",
       economicBenefit: "+9%",
       benefitLabel: "margine medio recuperato sulle commesse monitorate",
     },
@@ -349,7 +349,7 @@ const config: PerTipoConfig = {
     },
     {
       q: "Un geometra può vedere il margine reale di ogni commessa?",
-      a: "Sì. Ogni commessa ha il suo conto economico con preventivato, costi delle imprese, varianti ed extra. Il margine si aggiorna mentre il cantiere avanza, con avvisi se scende sotto la soglia impostata.",
+      a: "Sì. Ogni commessa ha il suo conto economico con preventivato, costi delle imprese e lavori extra. Il margine si aggiorna mentre il cantiere avanza, con avvisi se scende sotto la soglia impostata.",
     },
   ],
 };

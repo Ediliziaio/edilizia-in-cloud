@@ -42,7 +42,7 @@ const config: PerTipoConfig = {
     {
       emoji: "🧩",
       title: "Dati frammentati tra ERP, Excel, email e PEC",
-      desc: "Il gestionale contabile è l'ERP di gruppo. Il controllo cantieri è in 4 Excel diversi. Le offerte fornitori arrivano via PEC. Le varianti via WhatsApp del DT. Il CFO chiede il margine consolidato di gruppo e nessuno sa rispondere prima di 5 giorni di lavoro manuale di 3 controller.",
+      desc: "Il gestionale contabile è l'ERP di gruppo. Il controllo cantieri è in 4 Excel diversi. Le offerte fornitori arrivano via PEC. I lavori extra via WhatsApp del DT. Il CFO chiede il margine consolidato di gruppo e nessuno sa rispondere prima di 5 giorni di lavoro manuale di 3 controller.",
     },
     {
       emoji: "📊",
@@ -68,7 +68,7 @@ const config: PerTipoConfig = {
     wasteValue: "€ 180.000",
     wasteLabel: "FTE controller dedicati a riconciliazioni manuali Excel/ERP",
     errorValue: "€ 420.000",
-    errorLabel: "in penali, varianti non riconosciute e contestazioni cantiere scoperte tardi",
+    errorLabel: "in penali, lavori extra non riconosciuti e contestazioni cantiere scoperte tardi",
     totalLoss: "€ 950.000",
     softwareCost: "€ 24.000",
     roiX: "39x",

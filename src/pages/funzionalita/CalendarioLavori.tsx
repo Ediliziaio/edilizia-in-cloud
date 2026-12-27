@@ -132,7 +132,7 @@ const config: FunzionalitaPageConfig = {
   painKicker: "Il problema vero",
   painH2: "Lunedì mattina ti svegli e già non sai chi va dove perché Mario ha la febbre.",
   painSubheadline:
-    "La pianificazione cantieri nelle imprese edili medie italiane è ancora un esercizio di memoria del titolare e foglietti del capocantiere. Cambia tutto ogni giorno (malattie, piogge, ritardi fornitori, varianti) e l'unico strumento è una telefonata o un WhatsApp. Risultato: cantieri fermi mezza giornata, operai in attesa di sapere dove andare.",
+    "La pianificazione cantieri nelle imprese edili medie italiane è ancora un esercizio di memoria del titolare e foglietti del capocantiere. Cambia tutto ogni giorno (malattie, piogge, ritardi fornitori, lavori extra) e l'unico strumento è una telefonata o un WhatsApp. Risultato: cantieri fermi mezza giornata, operai in attesa di sapere dove andare.",
   painPoints: [
     {
       icon: FileText,

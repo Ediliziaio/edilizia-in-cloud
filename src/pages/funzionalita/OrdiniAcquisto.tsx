@@ -188,7 +188,7 @@ const config: FunzionalitaPageConfig = {
       before:
         "Costi cantiere certi solo a fine lavori, dopo che fatture passive sono arrivate e classificate manualmente. Cantieri in perdita scoperti troppo tardi.",
       after:
-        "Costo materiali per cantiere aggiornato in tempo reale ad ogni PO firmato. Margine cantiere previsionale e reale sempre allineati, decisioni di variante prese in tempo.",
+        "Costo materiali per cantiere aggiornato in tempo reale ad ogni PO firmato. Margine cantiere previsionale e reale sempre allineati, decisioni sui lavori extra prese in tempo.",
     },
   ],
 
@@ -233,7 +233,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: Target,
       title: "Margine cantiere certo in tempo reale",
-      text: "Costo materiali per cantiere aggiornato ad ogni PO firmato. Cantieri marginali identificati al 30% di avanzamento, varianti negoziate in tempo, perdite evitate.",
+      text: "Costo materiali per cantiere aggiornato ad ogni PO firmato. Cantieri marginali identificati al 30% di avanzamento, lavori extra negoziati in tempo, perdite evitate.",
     },
     {
       icon: Sparkles,
@@ -321,7 +321,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       title: "Decisioni cantiere informate",
-      text: "Costo cantiere reale aggiornato in tempo reale. Variante necessaria? Negozi con cliente con dati alla mano, non con stime ottimistiche.",
+      text: "Costo cantiere reale aggiornato in tempo reale. Lavoro extra necessario? Negozi con cliente con dati alla mano, non con stime ottimistiche.",
     },
   ],
 
@@ -374,7 +374,7 @@ const config: FunzionalitaPageConfig = {
     },
     {
       title: "Cantiere con costo materiali fuori controllo",
-      text: "Apri analisi margini: cantiere Via Roma ha già speso 95k in materiali contro 80k preventivato, e siamo al 60% di avanzamento. Capisci subito che servono varianti. Negozi con cliente con dati alla mano, salvi marginalità.",
+      text: "Apri analisi margini: cantiere Via Roma ha già speso 95k in materiali contro 80k preventivato, e siamo al 60% di avanzamento. Capisci subito che servono lavori extra. Negozi con cliente con dati alla mano, salvi marginalità.",
     },
     {
       title: "Negoziazione annuale fornitore ferro",

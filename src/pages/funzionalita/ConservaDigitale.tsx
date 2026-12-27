@@ -87,7 +87,7 @@ const config: FunzionalitaPageConfig = {
 
   familyH2: "La conservazione digitale alimentata da tutto il ciclo documentale.",
   familySubheadline:
-    "Ogni documento generato dal gestionale (fatture, contratti, DDT, SAL, varianti, foto cantiere) entra automaticamente in conservazione decennale a norma. Niente azioni manuali, niente rischio di documenti persi.",
+    "Ogni documento generato dal gestionale (fatture, contratti, DDT, SAL, lavori extra, foto cantiere) entra automaticamente in conservazione decennale a norma. Niente azioni manuali, niente rischio di documenti persi.",
   familyItems: [
     {
       icon: Receipt,
@@ -104,7 +104,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: FileSignature,
       title: "Firma Elettronica",
-      text: "SAL, varianti, contratti firmati eIDAS conservati con marca temporale qualificata.",
+      text: "SAL, lavori extra, contratti firmati eIDAS conservati con marca temporale qualificata.",
       to: "/funzionalita/firma-elettronica",
     },
     {
@@ -347,7 +347,7 @@ const config: FunzionalitaPageConfig = {
     {
       label: "Classi documentali pre-configurate",
       value:
-        "Fatture attive/passive, contratti, DDT, libri contabili, registri IVA, SAL, varianti, POS sicurezza, foto cantiere, autorizzazioni. Ogni classe con policy conforme.",
+        "Fatture attive/passive, contratti, DDT, libri contabili, registri IVA, SAL, lavori extra, POS sicurezza, foto cantiere, autorizzazioni. Ogni classe con policy conforme.",
     },
     {
       label: "Conservazione automatica da tutto il gestionale",

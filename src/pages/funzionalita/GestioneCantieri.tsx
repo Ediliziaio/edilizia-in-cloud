@@ -365,7 +365,7 @@ const config: FunzionalitaPageConfig = {
         "Apri l'app: 8 cantieri attivi, 6 in linea, 1 con ritardo di 2 giorni, 1 con alert su materiali. In 30 secondi sai dove serve il tuo intervento e dove no. Il giro telefonico del lunedì lo elimini.",
     },
     {
-      title: "Cliente che contesta una variante",
+      title: "Cliente che contesta un lavoro extra",
       text:
         "Il cliente dice 'questo non l'avevamo deciso'. Apri il giornale lavori del 12 marzo, scarichi la pagina con foto datata, nota del DL e firma digitale. La discussione si chiude in due minuti.",
     },

@@ -313,7 +313,7 @@ const config: FunzionalitaPageConfig = {
   salesImpact: [
     {
       title: "Cantieri sotto soglia identificati subito",
-      text: "Il dashboard segnala in rosso i cantieri sotto soglia margine. Intervieni in tempo reale: rinegozi fornitori, fermi le varianti gratuite, rivedi tempistiche. Recuperi cantieri prima che chiudano in perdita.",
+      text: "Il dashboard segnala in rosso i cantieri sotto soglia margine. Intervieni in tempo reale: rinegozi fornitori, fermi i lavori extra gratuiti, rivedi tempistiche. Recuperi cantieri prima che chiudano in perdita.",
     },
     {
       title: "Cassa gestita preventivamente",

@@ -217,7 +217,7 @@ const config: FunzionalitaPageConfig = {
     {
       icon: Target,
       title: "Costo orario reale per commessa",
-      text: "Il margine atteso del preventivo era basato su un costo orario di 22€. Quello reale, includendo straordinari e tempi morti, è 26€. Vederlo in tempo reale ti permette di correggere il prossimo preventivo o riprezzare la variante.",
+      text: "Il margine atteso del preventivo era basato su un costo orario di 22€. Quello reale, includendo straordinari e tempi morti, è 26€. Vederlo in tempo reale ti permette di correggere il prossimo preventivo o riprezzare il lavoro extra.",
     },
     {
       icon: Bell,

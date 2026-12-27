@@ -6,7 +6,7 @@ import PerTipoPageTemplate, { PerTipoConfig } from "@/components/landing/PerTipo
 
 const config: PerTipoConfig = {
   seoTitle: "Software per Ristrutturatori | Più Margini, Zero Caos",
-  seoDescription: "Il gestionale per imprese di ristrutturazione: margini per cantiere in tempo reale, cassa a 90 giorni, SAL, varianti e bonus edilizi.",
+  seoDescription: "Il gestionale per imprese di ristrutturazione: margini per cantiere in tempo reale, cassa a 90 giorni, SAL, lavori extra e bonus edilizi.",
   seoKeywords: "software gestionale ristrutturazione, gestionale impresa ristrutturazioni, software preventivi ristrutturazione, gestionale bonus edilizi, software superbonus 110, gestionale ecobonus, software sismabonus, gestionale varianti cantiere, cessione credito software, documentazione SAL ristrutturazione",
   seoCanonical: "/per/ristrutturatori",
 
@@ -15,12 +15,12 @@ const config: PerTipoConfig = {
   heroTitle: (
     <>
       <span className="text-white">Gestionale per ristrutturatori.</span>{" "}
-      <span className="text-eic-orange">Margini, varianti e SAL sotto controllo.</span>
+      <span className="text-eic-orange">Margini, lavori extra e SAL sotto controllo.</span>
     </>
   ),
-  heroSubtitle: "Vedi il margine di ogni cantiere mentre lavori, tracci le varianti e tieni in ordine SAL e documenti dei bonus.",
+  heroSubtitle: "Vedi il margine di ogni cantiere mentre lavori, tracci i lavori extra e tieni in ordine SAL e documenti dei bonus.",
   heroDettaglio:
-    "Non è solo un software per varianti e bonus: è il sistema che governa tutta l'azienda. Il margine reale di ogni cantiere lo vedi mentre lavori (+18% medio sulle commesse monitorate), la cassa la conosci a 90 giorni, varianti e SAL filano senza contestazioni — e sì, la documentazione bonus esce con checklist sempre aggiornate. Con l'AI che ti avvisa prima che una variante non tracciata diventi una perdita.",
+    "Non è solo un software per lavori extra e bonus: è il sistema che governa tutta l'azienda. Il margine reale di ogni cantiere lo vedi mentre lavori (+18% medio sulle commesse monitorate), la cassa la conosci a 90 giorni, lavori extra e SAL filano senza contestazioni — e sì, la documentazione bonus esce con checklist sempre aggiornate. Con l'AI che ti avvisa prima che un lavoro extra non tracciato diventi una perdita.",
 
   heroImage: "/hero/stock/cantiere-1621905251189-1400.webp",
 
@@ -42,8 +42,8 @@ const config: PerTipoConfig = {
     },
     {
       emoji: "📝",
-      title: "Varianti non tracciate: ogni modifica è margine che sparisce",
-      desc: "Il cliente vuole cambiare il pavimento. Poi aggiunge la controparete. Poi sposta le prese. Ogni variante viaggia su WhatsApp. A fine lavori non sai più cosa era nel preventivo originale — e il cliente nemmeno. Il risultato? Paghi tu la differenza.",
+      title: "Lavori extra non tracciati: ogni modifica è margine che sparisce",
+      desc: "Il cliente vuole cambiare il pavimento. Poi aggiunge la controparete. Poi sposta le prese. Ogni lavoro extra viaggia su WhatsApp. A fine lavori non sai più cosa era nel preventivo originale — e il cliente nemmeno. Il risultato? Paghi tu la differenza.",
     },
     {
       emoji: "🏦",
@@ -59,7 +59,7 @@ const config: PerTipoConfig = {
 
   roi: {
     lossValue: "€ 24.000",
-    lossLabel: "in margini erosi da varianti non tracciate e costi reali sopra preventivo",
+    lossLabel: "in margini erosi da lavori extra non tracciati e costi reali sopra preventivo",
     wasteValue: "€ 11.000",
     wasteLabel: "ore perse su pratiche bonus, SAL, rapportini e coordinamento cantieri",
     errorValue: "€ 9.500",
@@ -75,7 +75,7 @@ const config: PerTipoConfig = {
     fromTitle: "Senza gestionale — ogni giorno",
     fromItems: [
       "Margini calcolati a spanne: costi reali oltre il preventivo scoperti solo alla fattura finale",
-      "Varianti comunicate su WhatsApp, mai formalizzate né firmate dal cliente",
+      "Lavori extra comunicati su WhatsApp, mai formalizzati né firmati dal cliente",
       "SAL emessi e non incassati: chi segue e chi sollecita? Nessuno, di solito",
       "Pratiche bonus gestite su cartella condivisa senza controllo versioni e senza checklist",
       "Squadre coordinate via telefono: non sai quante ore hanno fatto davvero",
@@ -83,8 +83,8 @@ const config: PerTipoConfig = {
     ],
     toTitle: "Con Edilizia in Cloud — da subito",
     toItems: [
-      "Margini per cantiere in real-time: varianti approvate, costi reali e preventivo a confronto sempre",
-      "Varianti tracciate, quotate e approvate digitalmente dal cliente in 5 minuti — zero discussioni a saldo",
+      "Margini per cantiere in real-time: lavori extra approvati, costi reali e preventivo a confronto sempre",
+      "Lavori extra tracciati, quotati e approvati digitalmente dal cliente in 5 minuti — zero discussioni a saldo",
       "Scadenzario SAL e acconti: ogni pagamento atteso ha la sua data, il suo importo e il suo sollecito automatico",
       "Documentazione bonus organizzata per tipo di detrazione con checklist ENEA sempre aggiornate",
       "App cantiere: ore registrate dal telefono, posizioni verificate, rapportini generati in 3 minuti",
@@ -95,17 +95,17 @@ const config: PerTipoConfig = {
   stats: [
     { value: "+18%", label: "margine medio per cantiere", sublabel: "sulle commesse monitorate in real-time" },
     { value: "90gg", label: "cassa prevista", sublabel: "SAL e acconti sempre tracciati" },
-    { value: "0", label: "varianti non tracciate", sublabel: "ogni modifica firmata dal cliente" },
+    { value: "0", label: "lavori extra non tracciati", sublabel: "ogni modifica firmata dal cliente" },
   ],
 
   modulesTitle: "Strumenti che governano tutta l'azienda di ristrutturazioni",
-  modulesSubtitle: "Sei moduli per tenere il controllo su margini, cassa, varianti e bonus: dal sopralluogo alla firma finale del cliente.",
+  modulesSubtitle: "Sei moduli per tenere il controllo su margini, cassa, lavori extra e bonus: dal sopralluogo alla firma finale del cliente.",
 
   modules: [
     {
       icon: TrendingUp,
       name: "Analisi Margini per Cantiere",
-      desc: "Confronta preventivo iniziale, varianti approvate e costi reali in ogni momento. Vedi il margine aggiornato in tempo reale — voce per voce — e blocca le perdite prima che il cantiere si chiuda in rosso.",
+      desc: "Confronta preventivo iniziale, lavori extra approvati e costi reali in ogni momento. Vedi il margine aggiornato in tempo reale — voce per voce — e blocca le perdite prima che il cantiere si chiuda in rosso.",
       saving: "+18% margine medio per commessa",
     },
     {
@@ -116,8 +116,8 @@ const config: PerTipoConfig = {
     },
     {
       icon: FileText,
-      name: "Gestione Varianti in Corso d'Opera",
-      desc: "Ogni richiesta di variante viene documentata, preventivata e inviata al cliente per approvazione digitale. Il preventivo originale non si tocca: le varianti si aggiungono con numero progressivo e firma.",
+      name: "Gestione dei lavori extra",
+      desc: "Ogni richiesta di lavoro extra viene documentata, preventivata e inviata al cliente per approvazione digitale. Il preventivo originale non si tocca: i lavori extra si aggiungono con numero progressivo e firma.",
       saving: "Zero contestazioni a fine lavori",
     },
     {
@@ -153,9 +153,9 @@ const config: PerTipoConfig = {
       },
       {
         icon: Sparkles,
-        tag: "Varianti",
-        title: "Dalla richiesta a voce alla variante firmata",
-        desc: "Il cliente chiede di spostare la cucina? Silvio prepara la variante con descrizione e importo, pronta da inviare per la firma digitale. Niente più modifiche regalate perché 'tanto era una cosa veloce'.",
+        tag: "Lavori extra",
+        title: "Dalla richiesta a voce al lavoro extra firmato",
+        desc: "Il cliente chiede di spostare la cucina? Silvio prepara il lavoro extra con descrizione e importo, pronto da inviare per la firma digitale. Niente più modifiche regalate perché 'tanto era una cosa veloce'.",
       },
       {
         icon: Send,
@@ -170,7 +170,7 @@ const config: PerTipoConfig = {
         desc: "La squadra carica le foto e una nota vocale dal cantiere: Silvio genera il rapportino, aggiorna il diario lavori e collega tutto al cantiere giusto — con timestamp che valgono in caso di contestazione.",
       },
     ],
-    note: "Non una chat generica: ogni risposta nasce dai dati reali della tua azienda — cantieri, varianti, costi, incassi, squadre.",
+    note: "Non una chat generica: ogni risposta nasce dai dati reali della tua azienda — cantieri, lavori extra, costi, incassi, squadre.",
   },
 
   platformExtra: {
@@ -222,7 +222,7 @@ const config: PerTipoConfig = {
     gradient: "from-[#0d8f79] to-eic-orange",
     quote: "Avevo 11 cantieri aperti con pratiche Superbonus ed Ecobonus. Non dormivo la notte pensando a quali documenti mancavano. Con Edilizia in Cloud ogni pratica ha la sua scheda: APE pre e post, documenti ENEA, stato SAL, scadenze. Ho portato il preventivo da 3 ore a 25 minuti e non ho perso un solo bonus dal primo giorno di utilizzo.",
     metrics: [
-      { label: "Tempo per preventivo con varianti", before: "3 ore", after: "25 minuti" },
+      { label: "Tempo per preventivo con lavori extra", before: "3 ore", after: "25 minuti" },
       { label: "Pratiche bonus perse per doc. mancante", before: "2–3 l'anno", after: "0 in 14 mesi" },
       { label: "Chiamate clienti per aggiornamenti", before: "8–10 al giorno", after: "1–2 al giorno" },
     ],
@@ -234,8 +234,8 @@ const config: PerTipoConfig = {
       a: "Sì. Le checklist documentali vengono aggiornate ogni volta che cambia la normativa — e negli ultimi 3 anni il Superbonus è cambiato più di 20 volte. Il sistema distingue tra le diverse aliquote (110%, 90%, 70%, 65%) e i requisiti specifici per condomini, unifamiliari e IACP. Ogni cantiere ha la propria scheda con i documenti richiesti per quella specifica configurazione.",
     },
     {
-      q: "Come gestisce le varianti in corso d'opera senza perdere la versione originale del preventivo?",
-      a: "Il preventivo originale resta immutato. Ogni variante viene aggiunta come addendum con descrizione, importo, impatto sul SAL e firma digitale del cliente. A fine lavoro hai una cronologia completa di tutte le versioni approvate — esattamente quello che serve se il cliente contesta qualcosa.",
+      q: "Come gestisce i lavori extra in corso d'opera senza perdere la versione originale del preventivo?",
+      a: "Il preventivo originale resta immutato. Ogni lavoro extra viene aggiunto come addendum con descrizione, importo, impatto sul SAL e firma digitale del cliente. A fine lavoro hai una cronologia completa di tutte le versioni approvate — esattamente quello che serve se il cliente contesta qualcosa.",
     },
     {
       q: "Posso usarlo per gestire SAL con pratiche Ecobonus e cessione del credito?",
@@ -258,8 +258,8 @@ const config: PerTipoConfig = {
   verticalFeatures: [
     {
       icon: FileText,
-      problem: "Varianti non formalizzate: il cliente non riconosce i lavori extra a fine cantiere",
-      solution: "Ogni variante viene creata in Edilizia in Cloud con descrizione, importo aggiuntivo e fotografia. Il cliente riceve un link su WhatsApp, legge, approva e firma digitalmente. La variante si aggiunge automaticamente al totale commessa. Fine delle discussioni a saldo.",
+      problem: "Lavori extra non formalizzati: il cliente non li riconosce a fine cantiere",
+      solution: "Ogni lavoro extra viene creato in Edilizia in Cloud con descrizione, importo aggiuntivo e fotografia. Il cliente riceve un link su WhatsApp, legge, approva e firma digitalmente. Il lavoro extra si aggiunge automaticamente al totale commessa. Fine delle discussioni a saldo.",
       economicBenefit: "+ 18%",
       benefitLabel: "di lavori extra recuperati e fatturati rispetto a prima",
     },
@@ -285,22 +285,22 @@ const config: PerTipoConfig = {
       benefitLabel: "sanzioni per documentazione sicurezza mancante",
     },
   ],
-  verticalFeaturesTitle: "Gestionale ristrutturazioni: margini protetti, cassa prevista, varianti firmate",
-  verticalFeaturesSubtitle: "Non un generico gestionale cantieri. Un sistema costruito attorno ai margini che scappano, alla cassa che non quadra e alle varianti che il cliente non vuole pagare.",
+  verticalFeaturesTitle: "Gestionale ristrutturazioni: margini protetti, cassa prevista, lavori extra firmati",
+  verticalFeaturesSubtitle: "Non un generico gestionale cantieri. Un sistema costruito attorno ai margini che scappano, alla cassa che non quadra e ai lavori extra che il cliente non vuole pagare.",
   demoLabel: "Vedi come un'impresa di ristrutturazione protegge i margini e blinda la cassa su 5 cantieri attivi",
 
   ctaTitle: (
     <>
       <span className="text-white">Margini protetti. Cassa blindata.</span>{" "}
-      <span className="text-eic-orange">Ogni variante firmata, ogni cantiere sotto controllo.</span>
+      <span className="text-eic-orange">Ogni lavoro extra firmato, ogni cantiere sotto controllo.</span>
     </>
   ),
-  ctaSubtitle: "30 minuti di demo: ti mostriamo come tracciare margini, cassa e varianti su un cantiere tipo — con i tuoi numeri. Nessun impegno.",
+  ctaSubtitle: "30 minuti di demo: ti mostriamo come tracciare margini, cassa e lavori extra su un cantiere tipo — con i tuoi numeri. Nessun impegno.",
 
   schemaFaq: [
     {
       q: "Qual è il miglior software per imprese di ristrutturazione con Superbonus?",
-      a: "Edilizia in Cloud è il gestionale per ristrutturatori più completo: controlla i margini per cantiere in real-time, gestisce la cassa a 90 giorni, traccia varianti con firma digitale, documenta Superbonus 110%, Ecobonus, Sismabonus, SAL e cessione credito. Aggiornato ad ogni modifica normativa.",
+      a: "Edilizia in Cloud è il gestionale per ristrutturatori più completo: controlla i margini per cantiere in real-time, gestisce la cassa a 90 giorni, traccia lavori extra con firma digitale, documenta Superbonus 110%, Ecobonus, Sismabonus, SAL e cessione credito. Aggiornato ad ogni modifica normativa.",
     },
     {
       q: "Come si gestisce la documentazione Superbonus con un software gestionale?",
