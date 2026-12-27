@@ -41,6 +41,7 @@ const stato = vi.hoisted(() => ({
   inserimenti: [] as Record<string, unknown>[],
   messaggi: [] as { tipo: string; titolo: string; descrizione: string }[],
   upload: vi.fn(),
+  invoca: vi.fn(async () => ({ data: null, error: null })),
 }));
 
 vi.mock("sonner", () => ({
@@ -94,7 +95,7 @@ vi.mock("@/integrations/supabase/client", () => {
               },
             }
           : vuoto(),
-      functions: { invoke: async () => ({ data: null as unknown, error: null as unknown }) },
+      functions: { invoke: stato.invoca },
       storage: { from: () => ({ upload: stato.upload, getPublicUrl: () => ({ data: { publicUrl: "https://esempio.it/logo.png" } }) }) },
     },
   };
@@ -150,6 +151,7 @@ beforeEach(() => {
   stato.inserimenti = [];
   stato.messaggi = [];
   stato.upload.mockReset();
+  stato.invoca.mockClear();
 });
 afterEach(cleanup);
 
@@ -165,6 +167,44 @@ function vai(percorso = "/azienda/impostazioni/fatturazione?tab=nativa") {
 }
 const salva = () => fireEvent.click(screen.getAllByRole("button", { name: /Salva modifiche|Crea la scheda e salva/ })[0]);
 const apriScheda = (nome: string) => fireEvent.mouseDown(screen.getByRole("tab", { name: nome }), { button: 0 });
+
+describe("Per il commercialista · periodo di esportazione", () => {
+  function apriEsportazione() {
+    vai("/x?sezione=export-contabile");
+    const dal = screen.getByLabelText("Dal");
+    const al = screen.getByLabelText("Al");
+    const esporta = screen.getByRole("button", { name: "Esporta documenti fiscali" });
+    return { dal, al, esporta };
+  }
+
+  it("blocca date mancanti o invertite e ritira l’avviso quando il periodo viene corretto", () => {
+    const { dal, al, esporta } = apriEsportazione();
+    expect(esporta).toBeDisabled();
+    fireEvent.change(dal, { target: { value: "2026-12-01" } });
+    expect(esporta).toBeDisabled();
+    fireEvent.change(al, { target: { value: "2026-11-30" } });
+    expect(esporta).toBeDisabled();
+    expect(al).toHaveAccessibleDescription("La data finale deve essere uguale o successiva a quella iniziale.");
+    fireEvent.click(esporta);
+    expect(stato.invoca).not.toHaveBeenCalled();
+    fireEvent.change(al, { target: { value: "2026-12-01" } });
+    expect(esporta).toBeEnabled();
+    expect(screen.queryByText(/La data finale deve essere/)).toBeNull();
+    fireEvent.change(dal, { target: { value: "" } });
+    expect(esporta).toBeDisabled();
+  });
+
+  it.each(["2026-12-01", "2027-01-02"])("trasmette gli estremi inclusi senza spostare la fine %s", async (fine) => {
+    const { dal, al, esporta } = apriEsportazione();
+    fireEvent.change(al, { target: { value: fine } });
+    fireEvent.change(dal, { target: { value: "2026-12-01" } });
+    fireEvent.click(esporta);
+    await waitFor(() => expect(esporta).toBeEnabled());
+    expect(stato.invoca).toHaveBeenCalledWith("export-contabile", {
+      body: { company_id: "azienda-1", date_from: "2026-12-01", date_to: fine, format: "csv" },
+    });
+  });
+});
 
 describe("il «Salva» manda solo colonne che esistono", () => {
   it("salva l'allineamento del logo della fattura senza modificare altri dati aziendali", async () => {

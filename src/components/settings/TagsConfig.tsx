@@ -250,18 +250,19 @@ export function TagsConfig() {
       const known = new Set(tags.map((tag) => normalizeTagName(tag.name)));
       const toAdd = normalizeTagList(names).filter((name) => !known.has(name));
       if (toAdd.length === 0) return 0;
-      const { error } = await supabase
+      const { error, count } = await supabase
         .from("marketing_tags")
         .upsert(
           toAdd.map((name) => ({ company_id: companyId, name, color: DEFAULT_TAG_COLOR })),
-          { onConflict: "company_id,name", ignoreDuplicates: true },
+          { onConflict: "company_id,name", ignoreDuplicates: true, count: "exact" },
         );
       if (error) throw error;
-      return toAdd.length;
+      return count;
     },
     onSuccess: (added) => {
       invalidateTagQueries();
       setAddMissingOpen(false);
+      if (added === null) return;
       toast.success(added === 1 ? t("Tag aggiunto all'elenco") : t("{added} tag aggiunti all'elenco", { added: String(added ?? "") }));
     },
     onError: (e: unknown) => {
