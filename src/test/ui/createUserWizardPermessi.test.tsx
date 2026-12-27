@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@testing-library/react";
 import { CreateUserWizard, type WizardUserFormData } from "@/components/users/CreateUserWizard";
 
+import { dimenticaAccesso } from "@/lib/utenti/accessoAppenaCreato";
 import { changeFormControl } from "../helpers/changeFormControl";
 
 type RisultatoCreazione = { temporaryPassword?: string };
@@ -43,7 +44,8 @@ function cercaModulo(testo: string) {
   fireEvent.change(screen.getByPlaceholderText("Cerca modulo…"), { target: { value: testo } });
 }
 
-afterEach(cleanup);
+// Le credenziali sopravvivono alla finestra: fra una prova e l'altra si buttano.
+afterEach(() => { cleanup(); dimenticaAccesso(); });
 
 /**
  * La matrice permessi (7 gruppi, ~90 moduli) è pesante da montare: quando la

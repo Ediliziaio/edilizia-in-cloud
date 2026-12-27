@@ -1,3 +1,4 @@
+import { dimenticaAccesso, ricordaAccesso, useAccessoAppenaCreato } from "@/lib/utenti/accessoAppenaCreato";
 import { useSezioniSpente } from "@/hooks/useSezioni";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEmployeeAccountOptions } from "@/hooks/useEmployeeAccountOptions";
@@ -59,6 +60,8 @@ interface CreateUserWizardProps {
   onOpenChange: (open: boolean) => void;
   onSubmit: (data: WizardUserFormData) => Promise<{ temporaryPassword?: string }>;
   isLoading?: boolean;
+  /** Di chi sono le credenziali da mostrare (azienda e persona collegata): vedi `accessoAppenaCreato`. */
+  chiaveAccesso?: string;
 }
 
 /*
@@ -219,12 +222,15 @@ const WIZARD_GROUPS = [
 ];
 const WIZARD_ECON_KEYS = new Set<string>(["can_view_order_amounts", "can_view_costs", "can_view_margins"]);
 
-export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, companyId }: CreateUserWizardProps) {
+export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, companyId, chiaveAccesso = companyId ?? "" }: CreateUserWizardProps) {
   const tr = useT();
   const { spenta } = useSezioniSpente();
   const { toast } = useToast();
   // Passi: 1 = chi è (e si può già creare), 2 = permessi (facoltativo), 3 = fatto.
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [passo, setStep] = useState<1 | 2>(1);
+  // Le credenziali stanno fuori dalla finestra: un utente nuovo ricrea la pagina e la password sparirebbe.
+  const accesso = useAccessoAppenaCreato(chiaveAccesso);
+  const step: 1 | 2 | 3 = accesso ? 3 : passo;
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -241,7 +247,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
       .filter((s) => !WIZARD_ECON_KEYS.has(s.viewKey))
       .filter((s) => !q || s.label.toLowerCase().includes(q) || (s.description ?? "").toLowerCase().includes(q));
   };
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+  const temporaryPassword = accesso?.password ?? null;
   const [copied, setCopied] = useState(false);
   const [password, setPassword] = useState("");
   const [scegliPassword, setScegliPassword] = useState(false);
@@ -280,13 +286,13 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
     setRoleType("company_staff");
     setPermissions({ ...DEFAULT_PERMISSIONS, ...ROLE_PRESETS.company_staff });
     setPermSearch(""); setAvanzateAperte(false);
-    setTemporaryPassword(null); setCopied(false);
+    dimenticaAccesso(); setCopied(false);
     setPassword(""); setScegliPassword(false); setShowPassword(false);
     setShowConfirmClose(false); setCommissionPercentage(""); setAlsoEmployee(false); setGrossSalary("");
   };
 
   // Considera "in corso" ogni stato con dati inseriti o step > 1 (tranne success).
-  // Nello success step la password è già stata mostrata → chiusura diretta senza conferma.
+  // Con le credenziali a schermo «Chiudi», la X ed Esc chiudono senza conferma; il clic fuori no.
   const isDirty =
     !isSuccessStep &&
     (step > 1 || firstName.trim() !== "" || lastName.trim() !== "" || email.trim() !== "" || password.trim() !== "");
@@ -394,8 +400,14 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
         employee_id: profiloScelto?.id,
       });
       if (result.temporaryPassword) {
-        setTemporaryPassword(result.temporaryPassword);
-        setStep(3);
+        ricordaAccesso({
+          chiave: chiaveAccesso,
+          nome: firstName.trim(),
+          cognome: lastName.trim(),
+          email: email.trim().toLowerCase(),
+          ruolo: roleType,
+          password: result.temporaryPassword,
+        });
       } else {
         handleClose();
       }
@@ -414,13 +426,14 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
 
   // Le credenziali in un messaggio pronto da mandare: dal telefono si apre il
   // foglio di condivisione (WhatsApp, SMS, email), dal computer si copiano.
-  const indirizzoAccesso = roleType === "employee" || roleType === "subcontractor"
+  const ruoloCreato = accesso?.ruolo ?? roleType;
+  const indirizzoAccesso = ruoloCreato === "employee" || ruoloCreato === "subcontractor"
     ? "https://lavori.ediliziaincloud.com"
     : "https://app.ediliziaincloud.com";
   const testoAccesso = [
-    `Ciao ${firstName.trim()}, ecco il tuo accesso a EdiliziaInCloud:`,
+    `Ciao ${accesso?.nome ?? ""}, ecco il tuo accesso a EdiliziaInCloud:`,
     indirizzoAccesso,
-    `Email: ${email.trim().toLowerCase()}`,
+    `Email: ${accesso?.email ?? ""}`,
     `Password: ${temporaryPassword ?? ""}`,
     "Al primo accesso ti verrà chiesto di cambiarla.",
   ].join("\n");
@@ -453,13 +466,14 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
 
   return (
     <>
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) requestClose(); }}>
+    <Dialog open={open || isSuccessStep} onOpenChange={(nextOpen) => { if (!nextOpen) requestClose(); }}>
       <DialogContent
         className={cn(
           step === 2 ? "sm:max-w-[720px]" : "sm:max-w-[560px]",
           "max-h-[85vh] !flex !flex-col overflow-hidden transition-[max-width] duration-200",
         )}
-        onPointerDownOutside={(e) => { if (isDirty) { e.preventDefault(); setShowConfirmClose(true); } }}
+        // La password si vede solo ora: un clic fuori per sbaglio non la deve cancellare.
+        onPointerDownOutside={(e) => { if (isSuccessStep) e.preventDefault(); else if (isDirty) { e.preventDefault(); setShowConfirmClose(true); } }}
         onEscapeKeyDown={(e) => { if (isDirty) { e.preventDefault(); setShowConfirmClose(true); } }}
       >
         <DialogHeader className="flex-shrink-0">
@@ -855,13 +869,13 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
             <div className="space-y-3 py-1">
               <p className="flex items-center gap-2 text-sm font-medium text-emerald-700">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
-                {tr("{nome} può entrare.", { nome: `${firstName.trim()} ${lastName.trim()}` })}
+                {tr("{nome} può entrare.", { nome: `${accesso?.nome ?? ""} ${accesso?.cognome ?? ""}`.trim() })}
               </p>
               {temporaryPassword && (
                 <div className="divide-y rounded-lg border bg-muted/30 text-sm">
                   <div className="flex items-center justify-between gap-3 px-3 py-2">
                     <span className="text-muted-foreground">Email</span>
-                    <span className="truncate font-mono text-xs">{email.trim().toLowerCase()}</span>
+                    <span className="truncate font-mono text-xs">{accesso?.email}</span>
                   </div>
                   <div className="flex items-center justify-between gap-3 px-3 py-2">
                     <span className="text-muted-foreground">{tr("Password")}</span>
@@ -874,7 +888,7 @@ export function CreateUserWizard({ open, onOpenChange, onSubmit, isLoading, comp
                   </div>
                 </div>
               )}
-              <p className="text-[11px] text-amber-700">{tr("La password si vede solo ora: mandala adesso a {nome}.", { nome: firstName.trim() || tr("chi la usa") })}</p>
+              <p className="text-[11px] text-amber-700">{tr("La password si vede solo ora: mandala adesso a {nome}.", { nome: accesso?.nome || tr("chi la usa") })}</p>
             </div>
           )}
         </div>
