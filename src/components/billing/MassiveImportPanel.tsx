@@ -81,6 +81,7 @@ export function MassiveImportPanel({ companyId, italaConnected, onVaiACollegamen
     toast.success(t("Richiesta firmata inoltrata."));
   }
   async function importInvoices() {
+    setProgress("");
     const result = await invoke<{ imported: number; duplicates: number; failed: number; errors: string[]; next_page: number | null }>("import_page");
     setProgress(`${t("{imported} importate, {duplicates} già presenti, {failed} non importate.", { imported: result.imported, duplicates: result.duplicates, failed: result.failed })} ${result.next_page ? t("Il recupero prosegue automaticamente ogni due minuti.") : t("Giro di importazione completato.")}`);
     if (result.failed) throw new Error(result.errors.slice(0, 3).join(" ") || t("Alcune fatture non sono state importate. Controlla il registro delle sincronizzazioni prima di proseguire."));

@@ -99,7 +99,7 @@ export default function SettingsBilling() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("billing_integrations")
-        .select("id, company_id, provider, is_active, is_primary, auto_sync, company_external_id, provider_company_name, provider_vat_number, last_sync_at, last_sync_status, last_sync_error, received_scope_missing, storico_registrato_fino_al, created_at, updated_at, sync_direction")
+        .select("id, company_id, provider, is_active, is_primary, auto_sync, company_external_id, provider_company_name, provider_vat_number, last_sync_at, last_sync_status, last_sync_error, received_scope_missing, scrittura_incassi_autorizzata, storico_registrato_fino_al, created_at, updated_at, sync_direction")
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
