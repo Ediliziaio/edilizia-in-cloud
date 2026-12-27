@@ -201,7 +201,8 @@ function AvvisoAbbonamentoMobile({
 
   return (
     <Sheet open={aperto} onOpenChange={(o) => { if (!o) chiudi(); }}>
-      <SheetContent side="bottom" className="rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      {/* I pannelli dal basso sul telefono sono pagine intere: per due righe di avviso è troppo, resta alto quanto il testo. */}
+      <SheetContent side="bottom" className="rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:top-auto max-sm:h-auto max-sm:rounded-t-2xl max-sm:px-5 max-sm:pt-5" closeButtonClassName="max-sm:top-4">
         <SheetHeader className="text-left space-y-2">
           <div className={`flex items-center gap-2 ${grave ? "text-destructive" : "text-orange-600"}`}>
             {config.icon}
