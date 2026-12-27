@@ -16,6 +16,7 @@ import { useBillingMode } from "@/contexts/BillingModeContext";
 import { cn } from "@/lib/utils";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
+import { ConvertiInFatturaDialog } from "@/components/fatturazione/ConvertiInFatturaDialog";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
 import { downloadNativePDF, apriPdfDocumento, scaricaPdfDocumento } from "@/lib/fatturazione/generatePDF";
 import { AnteprimaPdfDocumento } from "@/components/fatturazione/AnteprimaPdfDocumento";
@@ -29,6 +30,7 @@ import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { SegnaPagataDialog } from "@/components/fatturazione/SegnaPagataDialog";
 import { IncassiFattura } from "@/components/fatturazione/IncassiFattura";
 import { creditoCliente, residuoDaIncassare } from "@/lib/fatturazione/incassi";
+import { TIPI_PAGABILI, TIPI_STORNABILI } from "@/lib/fatturazione/fattureIncassabili";
 import { useRateDellaFattura } from "@/hooks/useRataDellaFattura";
 import { CommessaRateFattura } from "@/components/fatturazione/CommessaRateFattura";
 import { Button } from "@/components/ui/button";
@@ -56,7 +58,6 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 const NC_ALLOWED_STATES = ["emessa", "consegnata", "inviata_sdi", "accettata", "pagata", "parzialmente_pagata"];
-const TIPI_PAGABILI = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "nota_debito"];
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Operazione non riuscita";
@@ -107,6 +108,7 @@ export default function DocumentoDetail() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfMessaggio, setPdfMessaggio] = useState<string | null>(null);
   const [convertLoading, setConvertLoading] = useState(false);
+  const [chiediConversione, setChiediConversione] = useState(false);
   const [pagaAperto, setPagaAperto] = useState(false);
   const [emailAperta, setEmailAperta] = useState(false);
   // La data con cui emettere: oggi, salvo che la si cambi nel dialogo.
@@ -129,7 +131,7 @@ export default function DocumentoDetail() {
     return <div className="flex items-center justify-center h-96"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
   }
 
-  const canCreateNC = !fatturazioneEsterna && (!billing.scoped||billing.credit) && NC_ALLOWED_STATES.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo);
+  const canCreateNC = !fatturazioneEsterna && (!billing.scoped||billing.credit) && NC_ALLOWED_STATES.includes(doc.stato) && TIPI_STORNABILI.includes(doc.tipo);
   const stato = STATO_LABELS[doc.stato] ?? { label: doc.stato, variant: "secondary" as const };
   const tipoLabel = TIPO_LABELS[doc.tipo] && !/^TD\d/.test(TIPO_LABELS[doc.tipo]) ? t(TIPO_LABELS[doc.tipo]) : (TIPO_LABELS[doc.tipo] ?? doc.tipo);
   // Al netto delle note di credito, come l'incasso sul database.
@@ -319,7 +321,7 @@ export default function DocumentoDetail() {
         )}
 
         {!fatturazioneEsterna && (isProforma || isPreventivo) && doc.stato !== "annullata" && (
-          <Button size="sm" onClick={handleConvertToFattura} disabled={convertLoading||(billing.scoped&&(!billing.create||!billing.edit))} className="gap-1.5 max-md:hidden">
+          <Button size="sm" onClick={() => setChiediConversione(true)} disabled={convertLoading||(billing.scoped&&(!billing.create||!billing.edit))} className="gap-1.5 max-md:hidden">
             {convertLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             {t("Converti in Fattura")}
           </Button>
@@ -415,7 +417,7 @@ export default function DocumentoDetail() {
         <TestataScheda titolo={t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })} icona={FileText} azioni={azioniDoc} sotto={<>{statoDoc}<span className="min-w-0">{dettagliDoc}</span></>}
           indietro={inPopup ? undefined : { etichetta: t("Torna ai documenti"), onClick: () => navigate("/azienda/documenti") }}
           nuovo={canEmettere ? emetti
-            : converti ? { etichetta: t("Converti in Fattura"), icona: Send, disabled: convertLoading, onClick: () => void handleConvertToFattura() }
+            : converti ? { etichetta: t("Converti in Fattura"), icona: Send, disabled: convertLoading, onClick: () => setChiediConversione(true) }
             : canSegnaPagata ? { etichetta: t("Segna pagata"), icona: CreditCard, onClick: () => setPagaAperto(true) } : undefined} />
       ) : (
       <div className="testata-pagina flex min-w-0 items-center gap-2.5">
@@ -618,6 +620,8 @@ export default function DocumentoDetail() {
           )}
         </div>
       </div>
+    <ConvertiInFatturaDialog documento={chiediConversione ? doc : null} onChiudi={() => setChiediConversione(false)}
+      onConverti={() => void handleConvertToFattura()} />
     {fatturaDdtAperta && <FatturaDaDdtDialog companyId={doc.company_id} ids={[doc.id]} onClose={() => setFatturaDdtAperta(false)} onCreated={f => {setFatturaDdtAperta(false); navigate(`/azienda/documenti/${f.id}`);}}/>}
     </div>
   );

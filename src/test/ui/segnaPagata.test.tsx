@@ -90,7 +90,7 @@ describe("«Segna pagata» chiama registra_incasso_singolo_idempotente, non aggi
   it("una fattura: si incassa anche solo una parte (30/10/2026)", async () => {
     monta([fattura({ importo_pagato: 220 })]);
     const importo = screen.getByLabelText("Importo incassato") as HTMLInputElement;
-    expect(importo.value).toBe("1000.00");
+    expect(importo.value).toBe("1.000,00");
     fireEvent.change(importo, { target: { value: "400,50" } });
     expect(screen.getByText(/Incasso parziale: restano/)).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("button", { name: "Registra incasso" })).toBeEnabled());

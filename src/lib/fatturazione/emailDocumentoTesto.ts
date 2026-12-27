@@ -50,6 +50,8 @@ export function componiTestoEmail(modello: string, s: SegnapostoDocumento): stri
     return valore === undefined ? intero : valore;
   })
     .replace(/[ ,]*con scadenza\s*(?=[.,\n]|$)/gi, "")
+    // Senza il nome dell'azienda l'oggetto finiva con un trattino vuoto.
+    .replace(/\s+[—–-]\s*$/, "")
     .trim();
 }
 

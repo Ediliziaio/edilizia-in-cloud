@@ -94,12 +94,12 @@ export function useBatchCarico() {
       const errCount = res.errors?.length ?? 0;
       if (errCount > 0) {
         toast.warning(
-          `Caricati ${res.created_movements} articoli con ${errCount} ${errCount === 1 ? "errore" : "errori"}`,
+          `${res.created_movements === 1 ? "Caricato 1 articolo" : `Caricati ${res.created_movements} articoli`} con ${errCount} ${errCount === 1 ? "errore" : "errori"}`,
           { description: "Controlla i dettagli nel pannello errori." },
         );
       } else {
-        toast.success(res.company_cost_id ? "Carico e costo aziendale registrati" : `Caricati ${res.created_movements} articoli`, {
-          description: res.company_cost_id ? `Imponibile ${Number(res.company_cost_amount).toLocaleString("it-IT", {style:"currency",currency:"EUR"})}. Nessun costo duplicato per questa richiesta.` : `${res.created_units} seriali registrati`,
+        toast.success(res.company_cost_id ? "Carico e costo aziendale registrati" : res.created_movements === 1 ? "Caricato 1 articolo" : `Caricati ${res.created_movements} articoli`, {
+          description: res.company_cost_id ? `Imponibile ${Number(res.company_cost_amount).toLocaleString("it-IT", {style:"currency",currency:"EUR"})}. Nessun costo duplicato per questa richiesta.` : res.created_units === 1 ? "1 seriale registrato" : `${res.created_units} seriali registrati`,
         });
       }
     },

@@ -5,7 +5,7 @@ const native:PaymentRpc=(name,args)=>supabase.rpc(name as never,args as never) a
 export function usePaymentCommandRpc(companyId?:string|null):PaymentRpc {
  const p=usePaymentsAuthorization();
  return(name,args)=>{
-  const activity=(name==="registra_pagamenti_costi"?(args.p_storno?"reverseSpend":"spend"):name==="registra_pagamento_costo"&&args.p_banca?"link":["registra_incasso_singolo_idempotente","registra_incasso_quote_commesse","registra_bonifico_parlante","registra_incasso_importato_idempotente","recupera_incasso_pendente","recupera_incasso_importato_pendente"].includes(name)?"receive"
+  const activity=(name==="registra_pagamenti_costi"?(args.p_storno?"reverseSpend":"spend"):name==="registra_pagamento_costo"&&args.p_banca?"link":["registra_incasso_singolo_idempotente","registra_incasso_quote_commesse","registra_bonifico_parlante","registra_bonifico_parlante_quote","registra_incasso_importato_idempotente","recupera_incasso_pendente","recupera_incasso_importato_pendente"].includes(name)?"receive"
    :["storna_incasso_atomico","annulla_pagamento_importata","annulla_incasso_scadenza","fattura_importata_torna_da_incassare"].includes(name)?"reverseReceipt"
    :["registra_pagamento_costo","registra_pagamento_costo_con_conto","registra_saldo_fattura_ricevuta"].includes(name)?"spend"
    :["storna_pagamenti_costo","annulla_saldo_fattura_ricevuta","pagamento_costo_annulla"].includes(name)?"reverseSpend"

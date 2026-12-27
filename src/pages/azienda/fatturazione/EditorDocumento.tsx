@@ -219,6 +219,12 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       mergedPrefill.note_documento = ordineData.description || undefined;
     }
 
+    // I due valori soliti di una bolla nascono scritti, non solo accesi sullo schermo.
+    if (tipoParam === "ddt") {
+      mergedPrefill.ddt_porto ??= "Franco";
+      mergedPrefill.ddt_vettore ??= { tipo: "mittente" };
+    }
+
     creaDocumento(
       { tipo: tipoParam, ...mergedPrefill, daDdtId: fromDdtParam ?? undefined },
       {
@@ -712,7 +718,8 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               <div className="-mb-3 flex justify-end">{interruttoreAnteprima}</div>
               <EditorDDTModelloCard />
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Con l'anteprima a fianco resta metà schermo: tre colonne stringevano la ricerca del cliente. */}
+              <div className={anteprimaAccanto ? "grid grid-cols-1 gap-4 2xl:grid-cols-3" : "grid grid-cols-1 gap-4 lg:grid-cols-3"}>
                 <EditorClienteSection state={state} dispatch={dispatch} disabled={!modificabile} />
                 <EditorDatiDocumento state={state} dispatch={dispatch} disabled={!modificabile} dataBloccata={scartata || maiUscita} />
                 <EditorDDTOpzioniCard state={state} dispatch={dispatch} disabled={!modificabile} />

@@ -52,7 +52,8 @@ export function EditorDDTOpzioniCard({ state, dispatch, disabled }: Props) {
   // ── Vettore: derivato dallo state come single source of truth ────
   const vettoreTipo = useMemo(() => {
     const t = (state.ddt_vettore as Record<string, unknown> | null | undefined)?.tipo;
-    return typeof t === "string" ? t : "mittente";
+    // Si mostra solo ciò che è salvato: una scelta già accesa ma mai scritta usciva come «—» sulla stampa.
+    return typeof t === "string" ? t : "";
   }, [state.ddt_vettore]);
 
   const selectedSubId = (state.ddt_vettore as Record<string, unknown> | null | undefined)
@@ -262,7 +263,7 @@ export function EditorDDTOpzioniCard({ state, dispatch, disabled }: Props) {
       <div>
         <Label className="text-[10px] text-muted-foreground">{tr("Porto")}</Label>
         <RadioGroup
-          value={state.ddt_porto ?? "Franco"}
+          value={state.ddt_porto ?? ""}
           onValueChange={(v) => setField("ddt_porto", v)}
           className="flex gap-3 mt-1"
           disabled={disabled}

@@ -370,7 +370,7 @@ export function validateDocumento(
     if (!r.descrizione?.trim()) {
       errors.push({
         field: `righe[${i}].descrizione`,
-        message: `Riga ${i + 1}: descrizione mancante`,
+        message: `Riga ${i + 1}: nome prodotto mancante`,
         severity: "error",
       });
     }

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import type { DocumentoFiscale, TipoDocumento, StatoDocumento } from "@/types/fatturazione";
 import { giornoItaliano, ricercaDocumenti } from "@/lib/fatturazione/filtriDocumenti";
 import { stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
+import { TIPI_STORNABILI } from "@/lib/fatturazione/fattureIncassabili";
 import { emessaMaiUscita, TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import type { RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
 import { ConflittoDocumento, documentoInvariatoPerSalvataggio } from "@/lib/fatturazione/salvataggioVersionato";
@@ -188,7 +189,7 @@ export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
  * resta com'è: il database rifiuta comunque un incasso oltre il residuo.
  */
 async function conStornato(doc: DocumentoFiscale): Promise<DocumentoFiscale> {
-  if (!["fattura", "fattura_pa"].includes(doc.tipo) || ["bozza", "annullata"].includes(doc.stato)) return doc;
+  if (!TIPI_STORNABILI.includes(doc.tipo) || ["bozza", "annullata"].includes(doc.stato)) return doc;
   try {
     return { ...doc, stornato: await stornatoDellaFattura(doc.id) };
   } catch {
@@ -699,7 +700,7 @@ export function useDeleteDocumento() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
-      toast.success("Documento annullato");
+      toast.success("Documento spostato nel Cestino");
     },
     onError: (err: Error) => {
       toast.error("Errore nell'annullamento", { description: err.message });

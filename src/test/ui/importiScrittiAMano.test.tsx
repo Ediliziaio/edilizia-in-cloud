@@ -196,6 +196,8 @@ const adempimento = async () => {
   premi("Versamento IVA mensile");
   return sotto("Importo stimato (€)");
 };
+/** Il pulsante si accende quando si sa se la fattura chiede le quote per commessa. */
+const registraDalRegistro = () => waitFor(() => expect(bottone("Registra Incasso")).toBeEnabled()).then(() => premi("Registra Incasso"));
 const incassoDalRegistro = () => {
   monta(<RegistroIncassi />);
   premi(/^Registra Incasso/);
@@ -236,7 +238,7 @@ const CAMPI: Campo[] = [
   { nome: "adempimento fiscale", apri: adempimento,
     conferma: () => premi("Aggiungi"), salvato: () => m.inserito.mock.calls[0]?.[1].importo_stimato },
   { nome: "registro incassi", apri: incassoDalRegistro,
-    conferma: () => premi("Registra Incasso"), salvato: () => m.movimento.mock.calls[0]?.[0].importo },
+    conferma: registraDalRegistro, salvato: () => m.movimento.mock.calls[0]?.[0].importo },
   { nome: "prezzo del preventivo a mano", apri: () => { monta(<PrezzoPreventivoAMano id="prezzo" companyId="azienda-1" value={null} sommaVoci={0} onCommit={m.prezzo} />); return screen.getByLabelText(/Prezzo manuale dell'offerta/); },
     conferma: () => fireEvent.blur(screen.getByLabelText(/Prezzo manuale dell'offerta/)), salvato: () => m.prezzo.mock.calls[0]?.[0] },
 ];
@@ -367,7 +369,7 @@ describe("registro incassi", () => {
     riscrivi(screen.getByLabelText("Commissioni trattenute €"), "1,5");
     riscrivi(screen.getByLabelText("Accredito netto effettivo €"), "1.136,25");
     fireEvent.click(screen.getByRole("checkbox"));
-    premi("Registra Incasso");
+    await registraDalRegistro();
     expect(m.movimento).toHaveBeenCalledWith(expect.objectContaining({
       importo: 1250.5, metodo: "bonifico_parlante", bonifico: expect.objectContaining({ ritenuta: 112.75, commissioni: 1.5, netto: 1136.25 }),
     }), expect.anything());

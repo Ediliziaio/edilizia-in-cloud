@@ -540,7 +540,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={movementLayout}>
+      <DialogContent className={movementLayout} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className={movementHeader}>
           <DialogTitle className={movementTitle}>
             <ArrowUpFromLine className={movementIcon} aria-hidden />

@@ -120,8 +120,8 @@ function AbbinamentoRiga({ senzaOrdine, riga, ordine, piuOrdini, modificabile, i
   const scarto = abbinata && riga.quantita != null && Number(riga.quantita) !== Number(abbinata.quantity);
   const opzioni = righeOrdinePerRiga(riga, ordine);
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-      {abbinata && <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700"><Check className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{piuOrdini && abbinata.oda_number ? `${abbinata.oda_number} · ` : ""}{abbinata.description}</span></span>}
+    <span className="mt-1 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+      {abbinata && <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-emerald-700"><Check className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{piuOrdini && abbinata.oda_number ? `${abbinata.oda_number} · ` : ""}{abbinata.description}</span></span>}
       {scarto && <span className="text-orange-800">{t("ordinati {quantity}, in bolla {quantita}", { quantity: String(numero(abbinata.quantity) ?? ""), quantita: String(numero(riga.quantita) ?? "") })}</span>}
       {esclusa && <span className="text-muted-foreground">{t("Non è di questo ordine")}</span>}
       {riga.arrivo_registrato_il && <span className="rounded-full bg-emerald-50 px-1.5 font-medium text-emerald-800">{t("Arrivo registrato")}</span>}
@@ -425,7 +425,7 @@ export function DDTRigheCard({
                       <td className={cn("font-mono text-[11px] text-muted-foreground", stretta && "max-sm:hidden")}>
                         {r.codice_articolo || "—"}
                       </td>
-                      <td className={cn("max-w-[260px]", stretta && "max-sm:w-full max-sm:max-w-0")}>
+                      <td className={cn("min-w-[180px] max-w-[260px]", stretta && "max-sm:w-full max-sm:min-w-0 max-sm:max-w-0")}>
                         <span className="flex items-start gap-1.5">
                           <span className="block whitespace-pre-wrap line-clamp-2" title={r.descrizione}>
                             {r.descrizione}

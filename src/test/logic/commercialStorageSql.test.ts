@@ -94,3 +94,16 @@ it('removing a metadata parent or URL never declassifies the existing private ob
  await actor(EXCLUDED);expect(await q('SELECT * FROM marketing_documents WHERE id=$1',[doc])).toEqual([]);
  await owner();expect((await v("SELECT commercial_storage_service_decision($1,'marketing-attachments',$2)",[EXCLUDED,path])).allowed).toBe(false);
 });
+
+it('il PDF di un preventivatore si carica prima del preventivo, seguendo il suo progetto (27/12/2026)',async()=>{
+ const draft=id(70),path=`${C}/moduli/computo-${draft}.pdf`,carica=(p:string)=>q('INSERT INTO storage.objects(bucket_id,name)VALUES(\'quote-pdfs\',$1) RETURNING name',[p]);
+ await owner();await q('INSERT INTO computo_preventivo_drafts(id,company_id,created_by,payload)VALUES($1,$2,$3,\'{}\')',[draft,C,USER]);
+ await actor(USER);await expect(carica(path)).rejects.toThrow('row-level security');
+ await owner();await db.exec(`BEGIN;${readFileSync('supabase/migrations/20300131080000_pdf_preventivatori_origine_progetto.sql','utf8')}COMMIT;`);
+ await actor(USER);expect(await carica(path)).toHaveLength(1);
+ // Un progetto che non esiste, o di un'altra azienda, non apre niente.
+ await expect(carica(`${C}/moduli/computo-${id(71)}.pdf`)).rejects.toThrow('row-level security');
+ await owner();await q('INSERT INTO companies(id)VALUES($1)',[id(72)]);await q('INSERT INTO computo_preventivo_drafts(id,company_id,created_by,payload)VALUES($1,$2,$3,\'{}\')',[id(73),id(72),USER]);
+ await actor(USER);await expect(carica(`${C}/moduli/computo-${id(73)}.pdf`)).rejects.toThrow('row-level security');
+ await expect(carica(`${id(72)}/moduli/computo-${id(73)}.pdf`)).rejects.toThrow('row-level security');
+});

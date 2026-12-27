@@ -66,8 +66,10 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { readAllPages } from "@/lib/personale/readAllPages";
 import {
   CustomerImportDialog,
+  type EsitoImportClienti,
   type ImportOptions,
 } from "@/components/clients/CustomerImportDialog";
 import { logger } from "@/utils/logger";
@@ -723,43 +725,49 @@ function CustomersListInner() {
     async (
       rows: Record<string, string>[],
       options: ImportOptions,
-    ): Promise<{ success: number; errors: string[] }> => {
+      numeriRiga: number[],
+    ): Promise<EsitoImportClienti> => {
       if (!effectiveCompany?.id) return { success: 0, errors: ["Azienda non trovata"] };
       let success = 0;
       const errors: string[] = [];
+      const skipped: string[] = [];
 
       // Pre-fetch existing emails for dedup (solo se opzione attiva)
       let existingEmails = new Set<string>();
       if (options.skip_duplicates_by_email) {
-        try {
-          const { data } = await supabase
-            .from("profiles")
-            .select("email")
-            .eq("company_id", effectiveCompany.id);
-          existingEmails = new Set(
-            (data ?? []).map((r) => String(r.email ?? "").toLowerCase()).filter(Boolean),
-          );
-        } catch { /* fallback: no dedup */ }
+        // A pagine: una lettura sola si ferma a mille righe, e oltre i doppioni passavano. Se non riesce ci si
+        // ferma prima di creare qualcosa: «salta i doppioni» era una richiesta, non un tentativo.
+        const presenti = await readAllPages<{ email: string | null }>((da, a) => supabase
+          .from("profiles")
+          .select("email")
+          .eq("company_id", effectiveCompany.id)
+          .not("email", "is", null)
+          .order("id")
+          .range(da, a)).catch((): null => null);
+        if (!presenti) return { success: 0, errors: ["Clienti già in elenco non letti: riprova tra poco."] };
+        existingEmails = new Set(presenti.map((r) => String(r.email ?? "").toLowerCase()).filter(Boolean));
       }
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
+        const riga = numeriRiga[i] ?? i + 1;
         try {
           // Detect azienda vs persona: se business_name è valorizzato → azienda
           const businessName = row.business_name?.trim();
           const isBusinessRow = !!businessName;
 
           if (!isBusinessRow) {
-            if (!row.first_name?.trim()) { errors.push(`Riga ${i + 1}: Nome mancante (per aziende usa "Ragione Sociale")`); continue; }
-            if (!row.last_name?.trim()) { errors.push(`Riga ${i + 1}: Cognome mancante`); continue; }
+            if (!row.first_name?.trim()) { errors.push(`Riga ${riga}: Nome mancante (per aziende usa "Ragione Sociale")`); continue; }
+            if (!row.last_name?.trim()) { errors.push(`Riga ${riga}: Cognome mancante`); continue; }
           }
 
           const emailLower = row.email?.trim().toLowerCase() || "";
           if (options.create_portal_account && !emailLower) {
-            errors.push(`Riga ${i + 1}: Email mancante per creare l'accesso al portale`);
+            errors.push(`Riga ${riga}: Email mancante per creare l'accesso al portale`);
             continue;
           }
           if (emailLower && options.skip_duplicates_by_email && existingEmails.has(emailLower)) {
+            skipped.push(`Riga ${riga}: ${emailLower}`);
             continue;
           }
 
@@ -805,12 +813,12 @@ function CustomersListInner() {
           if (emailLower) existingEmails.add(emailLower);
           success++;
         } catch (err) {
-          errors.push(`Riga ${i + 1} (${row.email || ""}): ${err instanceof Error ? err.message : "Errore"}`);
+          errors.push(`Riga ${riga} (${row.email || ""}): ${err instanceof Error ? err.message : "Errore"}`);
         }
       }
 
       queryClient.invalidateQueries({ queryKey: queryKeys.customersList.all });
-      return { success, errors };
+      return { success, errors, skipped };
     },
     [effectiveCompany?.id, queryClient],
   );

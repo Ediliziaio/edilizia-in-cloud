@@ -905,6 +905,7 @@ export function UsersConfig() {
     onError: () => toast.error(tr("Non sono riuscito a sbloccare l'account. Riprova tra un attimo.")),
   });
 
+  const [daBloccare, setDaBloccare] = useState<string | null>(null);
   const blockAccessMutation = useMutation({
     mutationFn: async ({ userId, block }: { userId: string; block: boolean }) => {
       const { error, count } = await supabase
@@ -1553,7 +1554,7 @@ export function UsersConfig() {
                                     <ShieldCheck className="h-4 w-4 mr-2 text-emerald-600" /> {tr("Ripristina accesso")}
                                   </DropdownMenuItem>
                                 ) : (
-                                  <DropdownMenuItem onClick={() => blockAccessMutation.mutate({ userId: u.id, block: true })}
+                                  <DropdownMenuItem onClick={() => setDaBloccare(u.id)}
                                     className="text-orange-700">
                                     <ShieldOff className="h-4 w-4 mr-2" /> {tr("Blocca accesso")}
                                   </DropdownMenuItem>
@@ -1636,6 +1637,24 @@ export function UsersConfig() {
         }}
         isDeleting={deleteUserMutation.isPending}
       />
+
+      <AlertDialog open={!!daBloccare} onOpenChange={(aperto) => { if (!aperto) setDaBloccare(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Bloccare l'accesso?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Non potrà più entrare, e anche se è già dentro non vedrà più niente. Non si cancella nulla: contatti, opportunità, note e storico restano a suo nome, e l'accesso si può ripristinare quando vuoi.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (daBloccare) blockAccessMutation.mutate({ userId: daBloccare, block: true }); }}>
+              {tr("Blocca accesso")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
         <AlertDialogContent>

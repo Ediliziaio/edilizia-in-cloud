@@ -1952,7 +1952,7 @@ export default function FattureRicevutePage() {
                 {colonne.has("netto") && <TableHead key="netto" className="whitespace-nowrap text-right">{tr("Netto a pagare")}</TableHead>}
                 {colonne.has("pagato") && <TableHead key="pagato" className="whitespace-nowrap text-right">{tr("Pagato")}</TableHead>}
                 {colonne.has("residuo") && <TableHead key="residuo" className="whitespace-nowrap text-right">{tr("Residuo")}</TableHead>}
-                {colonne.has("pagamento") && <TableHead key="pagamento" className="whitespace-nowrap">{tr("Pagamento")}</TableHead>}
+                {colonne.has("pagamento") && <TableHead key="pagamento" className="sticky right-0 z-[1] whitespace-nowrap border-l bg-card">{tr("Pagamento")}</TableHead>}
                 {colonne.has("metodo") && <TableHead key="metodo">{tr("Modalità")}</TableHead>}
                 {colonne.has("stato") && <TableHead key="stato" title={tr("Stato contabile: contabilizzata vuol dire registrata a costo")}>{tr("Stato")}</TableHead>}
                 {colonne.has("lettura") && <TableHead key="lettura" title={tr("Se qualcuno ha aperto la fattura")}>{tr("Lettura")}</TableHead>}
@@ -2038,7 +2038,7 @@ export default function FattureRicevutePage() {
                   {colonne.has("residuo") && <TableCell key="residuo" className={cn("whitespace-nowrap text-right font-medium", daPagare(f) && "text-amber-800 dark:text-amber-400")}>
                     <ImportoRicevuta valore={saldo?.residuo} titolo={titoloResiduo} />
                   </TableCell>}
-                  {colonne.has("pagamento") && <TableCell key="pagamento" className="whitespace-nowrap">
+                  {colonne.has("pagamento") && <TableCell key="pagamento" className="sticky right-0 z-[1] whitespace-nowrap border-l bg-card">
                     {isNotaCreditoRicevuta(f.tipo_documento) ? (
                       f.stato === "rifiutata" ? <span className="text-muted-foreground">—</span> : (
                         <button type="button" className="whitespace-nowrap text-xs underline underline-offset-2 hover:text-foreground" onClick={() => setCollegaNota(f)}>

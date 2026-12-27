@@ -61,12 +61,13 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Switch
+                  id="opz-cassa_previdenziale"
                   checked={state.cassa_previdenziale ?? false}
                   onCheckedChange={(v) => accendi("cassa_previdenziale", v, { cassa_tipo: "TC06", cassa_aliquota: 4 })}
                   disabled={disabled}
                   className="scale-75"
                 />
-                <Label className="text-xs text-muted-foreground">{t("Cassa previdenziale")}</Label>
+                <Label htmlFor="opz-cassa_previdenziale" className="text-xs text-muted-foreground">{t("Cassa previdenziale")}</Label>
               </div>
               {state.cassa_previdenziale && (
                 <div className="space-y-2 pl-5 border-l-2 border-muted ml-1">
@@ -109,12 +110,13 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
                   </div>
                   <div className="flex items-center gap-2">
                     <Switch
+                      id="opz-cassa_ritenuta"
                       checked={state.cassa_ritenuta ?? false}
                       onCheckedChange={(v) => setField("cassa_ritenuta", v)}
                       disabled={disabled}
                       className="scale-75"
                     />
-                    <Label className="text-[10px] text-muted-foreground">{t("Soggetta a ritenuta")}</Label>
+                    <Label htmlFor="opz-cassa_ritenuta" className="text-[10px] text-muted-foreground">{t("Soggetta a ritenuta")}</Label>
                   </div>
                 </div>
               )}
@@ -124,12 +126,13 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Switch
+                  id="opz-rivalsa_inps"
                   checked={state.rivalsa_inps ?? false}
                   onCheckedChange={(v) => accendi("rivalsa_inps", v, { rivalsa_tipo: "TC22", rivalsa_aliquota: 4 })}
                   disabled={disabled}
                   className="scale-75"
                 />
-                <Label className="text-xs text-muted-foreground">{t("Rivalsa INPS (Gestione Separata)")}</Label>
+                <Label htmlFor="opz-rivalsa_inps" className="text-xs text-muted-foreground">{t("Rivalsa INPS (Gestione Separata)")}</Label>
               </div>
               {state.rivalsa_inps && (
                 <div className="space-y-2 pl-5 border-l-2 border-muted ml-1">
@@ -171,12 +174,13 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Switch
+                  id="opz-ritenuta_acconto"
                   checked={state.ritenuta_acconto ?? false}
                   onCheckedChange={(v) => accendi("ritenuta_acconto", v, { ritenuta_tipo: "RT01", ritenuta_aliquota: 20, ritenuta_causale: "A" })}
                   disabled={disabled}
                   className="scale-75"
                 />
-                <Label className="text-xs text-muted-foreground">{t("Ritenuta d'acconto")}</Label>
+                <Label htmlFor="opz-ritenuta_acconto" className="text-xs text-muted-foreground">{t("Ritenuta d'acconto")}</Label>
               </div>
               {state.ritenuta_acconto && (
                 <div className="space-y-2 pl-5 border-l-2 border-muted ml-1">
@@ -240,12 +244,13 @@ export function EditorContributiRitenuteSection({ state, dispatch, disabled }: P
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Switch
+                  id="opz-altra_ritenuta"
                   checked={state.altra_ritenuta ?? false}
                   onCheckedChange={(v) => setField("altra_ritenuta", v)}
                   disabled={disabled}
                   className="scale-75"
                 />
-                <Label className="text-xs text-muted-foreground">{t("Altra ritenuta")}</Label>
+                <Label htmlFor="opz-altra_ritenuta" className="text-xs text-muted-foreground">{t("Altra ritenuta")}</Label>
               </div>
               {state.altra_ritenuta && (
                 <div className="space-y-2 pl-5 border-l-2 border-muted ml-1">

@@ -131,7 +131,9 @@ function Contenuto({ companyId, azienda, carica, onApri, onModifica, puoPagare =
   });
   const prima = useQuery({
     queryKey: ["scadenzario", "da-pagare", companyId, tipo, "prima", dal],
-    enabled: dateValide,
+    // Dopo l'elenco del periodo, non insieme: due letture pesanti in parallelo superavano il tempo concesso e si
+    // apriva «Riprova scadenze» invece dell'elenco.
+    enabled: dateValide && !periodo.isPending,
     staleTime: 30_000,
     // Già scadute: spostandosi avanti di un mese le scadenze future del giro in corso non sono arretrati.
     queryFn: () => carica({ ...filtri, dateFrom: null, dateTo: giornoPrima(dal < oggi ? dal : oggi) }),
@@ -149,7 +151,7 @@ function Contenuto({ companyId, azienda, carica, onApri, onModifica, puoPagare =
   const spuntate = pagabili.filter(r => scelta(r, giorno, aMano));
   const idPagabili = useMemo(() => new Set(pagabili.map(r => r.id)), [pagabili]);
   const conti = useContiPrimaNota(companyId, paga);
-  const contiBanca = (conti.data ?? []).filter(c => !(c.cassa ?? (!c.bank_account_id && /cassa/i.test(c.account_label))));
+  const contiBanca = (conti.data ?? []).filter(c => !(c.cassa ?? (!c.bank_account_id && /\bcassa\b/i.test(c.account_label))));
   const valoreConto = contoScelto || (contiBanca.length === 1 ? contiBanca[0].valore : "");
   const conto = contiBanca.find(c => c.valore === valoreConto);
   const giornoValido = !!giorno && giorno <= oggi;

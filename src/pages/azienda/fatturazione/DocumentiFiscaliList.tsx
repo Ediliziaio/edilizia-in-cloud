@@ -36,6 +36,7 @@ import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImport
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { documentoEliminabile, emessaMaiUscita } from "@/lib/fatturazione/correggibile";
+import { ConvertiInFatturaDialog } from "@/components/fatturazione/ConvertiInFatturaDialog";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { MonthlyTimeline } from "@/components/fatturazione/MonthlyTimeline";
@@ -46,6 +47,7 @@ import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { SegnaPagataDialog } from "@/components/fatturazione/SegnaPagataDialog";
 import { IncassiFatturaDialog } from "@/components/fatturazione/IncassiFattura";
 import { residuoDaIncassare } from "@/lib/fatturazione/incassi";
+import { TIPI_PAGABILI, TIPI_STORNABILI } from "@/lib/fatturazione/fattureIncassabili";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
 import { getScadenzaInfo, STATI_FILTRO_DOCUMENTI, TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 import { DocumentiFooter } from "@/components/fatturazione/DocumentiFooter";
@@ -137,7 +139,6 @@ const TIPO_TABS: {
 
 const NC_ALLOWED: StatoDocumento[] = ["emessa", "consegnata", "inviata_sdi", "accettata", "pagata", "parzialmente_pagata"];
 const PAGABILE: StatoDocumento[] = ["emessa", "inviata_sdi", "consegnata", "accettata", "scaduta", "parzialmente_pagata"];
-const TIPI_PAGABILI: TipoDocumento[] = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "nota_debito"];
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Operazione non riuscita";
@@ -332,6 +333,16 @@ function DocumentiFiscaliListInner() {
     }, { replace: true });
   };
   const [deleteTarget, setDeleteTarget] = useState<DocumentoFiscale | null>(null);
+  const [daConvertire, setDaConvertire] = useState<DocumentoFiscale | null>(null);
+  const converti = async (doc: DocumentoFiscale) => {
+    try {
+      const fattura = await convertiProformaInFattura(doc.id,billing.scoped);
+      toast.success(tr("Convertito in fattura"), { description: tr("È una bozza: prende il numero quando la emetti.") });
+      navigate(`/azienda/documenti/${fattura.id}/dettaglio`);
+    } catch (e: unknown) {
+      toast.error(tr(getErrorMessage(e)));
+    }
+  };
   const [payTarget, setPayTarget] = useState<DocumentoFiscale | null>(null);
   // «Incassi e banca» dal menu della riga: l'id, così la finestra segue la fattura aggiornata.
   const [incassiId, setIncassiId] = useState<string | null>(null);
@@ -689,13 +700,7 @@ function DocumentiFiscaliListInner() {
         setDeleteTarget(doc);
         break;
       case "convert_proforma":
-        try {
-          const fattura = await convertiProformaInFattura(doc.id,billing.scoped);
-          toast.success(tr("Convertito in fattura"), { description: tr("Bozza {numero}: il numero è già suo, emettila quando è pronta.", { numero: String(fattura.numero ?? "") }) });
-          navigate(`/azienda/documenti/${fattura.id}/dettaglio`);
-        } catch (e: unknown) {
-          toast.error(tr(getErrorMessage(e)));
-        }
+        setDaConvertire(doc);
         break;
       case "restore":
         ripristina.mutate(doc.id);
@@ -1390,7 +1395,7 @@ function DocumentiFiscaliListInner() {
                                 )}
 
                                 {/* Fatture: NC */}
-                                {puoOperare && allowedFiscal("credit",doc) && NC_ALLOWED.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo) && (
+                                {puoOperare && allowedFiscal("credit",doc) && NC_ALLOWED.includes(doc.stato) && TIPI_STORNABILI.includes(doc.tipo) && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem onClick={() => handleAction("nc", doc)}>
@@ -1479,6 +1484,9 @@ function DocumentiFiscaliListInner() {
           </DettaglioFiltri>}
         </GruppoFiltri>
       </PannelloFiltri>
+
+      <ConvertiInFatturaDialog documento={daConvertire} onChiudi={() => setDaConvertire(null)}
+        onConverti={() => { if (daConvertire) void converti(daConvertire); }} />
 
       {/* ── Delete Confirmation Dialog ───────────────── */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

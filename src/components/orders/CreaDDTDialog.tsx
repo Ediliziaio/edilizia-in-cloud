@@ -161,6 +161,8 @@ export function CreaDDTDialog({
         // DDT-specific fields
         ddt_causale_trasporto: causaleTrasporto,
         ddt_porto: porto,
+        // Lo stesso valore di partenza dell'editor: senza, nel PDF «Trasporto a cura di» restava «—».
+        ddt_vettore: { tipo: "mittente" },
         ...(aspettoBeni && { ddt_aspetto_beni: aspettoBeni }),
         ...(numeroColli && { ddt_numero_colli: parseInt(numeroColli, 10) || undefined }),
         ...(peso && { ddt_peso: peso }),

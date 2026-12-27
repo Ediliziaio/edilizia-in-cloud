@@ -38,14 +38,19 @@ export interface CustomerImportField {
   type?: "text" | "email" | "phone" | "fiscal_code";
 }
 
+export interface EsitoImportClienti {
+  success: number;
+  errors: string[];
+  /** Righe lasciate fuori perché il cliente c'è già. */
+  skipped?: string[];
+}
+
 export interface CustomerImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fields: CustomerImportField[];
-  onImport: (rows: Record<string, string>[], options: ImportOptions) => Promise<{
-    success: number;
-    errors: string[];
-  }>;
+  /** `numeriRiga[i]` è la riga del file da cui viene `rows[i]`: quella che si vede aprendo il file. */
+  onImport: (rows: Record<string, string>[], options: ImportOptions, numeriRiga: number[]) => Promise<EsitoImportClienti>;
   portalEnabled: boolean;
 }
 
@@ -89,10 +94,11 @@ function autoMatch(fileHeaders: string[], fields: CustomerImportField[]): Record
 }
 
 /* ─── File parsers ──────────────────────────────────────────────── */
-function parseCsv(text: string): { headers: string[]; rows: string[][] } {
+function parseCsv(text: string): { headers: string[]; rows: string[][]; numeri: number[] } {
   const firstLine = text.split("\n")[0] ?? "";
   const sep = firstLine.includes(";") ? ";" : ",";
-  const lines = text.split(/\r?\n/).map((l) => l).filter((l) => l.trim() !== "");
+  const numerate = text.split(/\r?\n/).map((testo, i) => ({ testo, numero: i + 1 })).filter((l) => l.testo.trim() !== "");
+  const lines = numerate.map((l) => l.testo);
   const parseRow = (line: string) => {
     const result: string[] = [];
     let inQuote = false;
@@ -105,24 +111,25 @@ function parseCsv(text: string): { headers: string[]; rows: string[][] } {
     result.push(cleanCell(current));
     return result;
   };
-  if (!lines.length) return { headers: [], rows: [] };
+  if (!lines.length) return { headers: [], rows: [], numeri: [] };
   const headers = parseRow(lines[0]);
   const rows = lines.slice(1).map(parseRow);
-  return { headers, rows };
+  return { headers, rows, numeri: numerate.slice(1).map((l) => l.numero) };
 }
 
-async function parseExcel(file: File): Promise<{ headers: string[]; rows: string[][] }> {
+async function parseExcel(file: File): Promise<{ headers: string[]; rows: string[][]; numeri: number[] }> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const buf = await file.arrayBuffer();
   await wb.xlsx.load(buf);
   const ws = wb.worksheets[0];
-  if (!ws) return { headers: [], rows: [] };
+  if (!ws) return { headers: [], rows: [], numeri: [] };
   const headers: string[] = [];
   ws.getRow(1).eachCell({ includeEmpty: true }, (cell) => {
     headers.push(cleanCell(String(cell.value ?? "")));
   });
   const rows: string[][] = [];
+  const numeri: number[] = [];
   ws.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
     const r: string[] = [];
@@ -139,8 +146,9 @@ async function parseExcel(file: File): Promise<{ headers: string[]; rows: string
       }
     });
     rows.push(r);
+    numeri.push(rowNumber);
   });
-  return { headers, rows };
+  return { headers, rows, numeri };
 }
 
 /* ─── Component ─────────────────────────────────────────────────── */
@@ -158,6 +166,7 @@ export function CustomerImportDialog({
   const [fileName, setFileName] = useState("");
   const [fileHeaders, setFileHeaders] = useState<string[]>([]);
   const [fileRows, setFileRows] = useState<string[][]>([]);
+  const [numeriRiga, setNumeriRiga] = useState<number[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [dragOver, setDragOver] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -166,7 +175,7 @@ export function CustomerImportDialog({
   const [letturaAi, setLetturaAi] = useState<RiepilogoLettura | null>(null);
   const [aiWarnings, setAiWarnings] = useState<string[]>([]);
   const [aiCost, setAiCost] = useState<number | null>(null);
-  const [importResult, setImportResult] = useState<{ success: number; errors: string[] } | null>(null);
+  const [importResult, setImportResult] = useState<EsitoImportClienti | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
   // Options
@@ -189,6 +198,7 @@ export function CustomerImportDialog({
     setFileName("");
     setFileHeaders([]);
     setFileRows([]);
+    setNumeriRiga([]);
     setMapping({});
     setDragOver(false);
     setAiBusy(false);
@@ -255,6 +265,7 @@ export function CustomerImportDialog({
       // 3. Trasforma in format { headers, rows }
       const columns = ["first_name", "last_name", "email", "phone", "fiscal_code", "address", "site_address", "notes"];
       setFileHeaders(columns);
+      setNumeriRiga(aiRows.map((_, i) => i + 1));
       setFileRows(
         aiRows.map((r) => columns.map((c) => cleanCell((r as Record<string, unknown>)[c] as string))),
       );
@@ -290,17 +301,19 @@ export function CustomerImportDialog({
     try {
       if (lower.endsWith(".csv")) {
         const text = await file.text();
-        const { headers, rows } = parseCsv(text);
+        const { headers, rows, numeri } = parseCsv(text);
         if (!headers.length) throw new Error("Il CSV non contiene intestazioni valide.");
         setFileHeaders(headers);
         setFileRows(rows);
+        setNumeriRiga(numeri);
         setMapping(autoMatch(headers, fields));
         setStep("preview");
       } else if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
-        const { headers, rows } = await parseExcel(file);
+        const { headers, rows, numeri } = await parseExcel(file);
         if (!headers.length) throw new Error("Il file Excel non contiene intestazioni.");
         setFileHeaders(headers);
         setFileRows(rows);
+        setNumeriRiga(numeri);
         setMapping(autoMatch(headers, fields));
         setStep("preview");
       } else if (lower.endsWith(".pdf") || file.type.startsWith("image/")) {
@@ -336,23 +349,24 @@ export function CustomerImportDialog({
     return effectiveFields.filter((f) => f.required && !mappedKeys.has(f.key));
   }, [mapping, effectiveFields]);
 
-  const mappedRows = useMemo(() => {
-    return fileRows.map((row) => {
+  const righeMappate = useMemo(() => {
+    return fileRows.map((row, i) => {
       const obj: Record<string, string> = {};
       fileHeaders.forEach((h, idx) => {
         const k = mapping[h];
         if (k) obj[k] = cleanCell(row[idx]);
       });
-      return obj;
+      return { valori: obj, numero: numeriRiga[i] ?? i + 1 };
     }).filter((r) => {
       // almeno un campo valorizzato
-      return Object.values(r).some((v) => v.trim());
+      return Object.values(r.valori).some((v) => v.trim());
     });
-  }, [fileRows, fileHeaders, mapping]);
+  }, [fileRows, fileHeaders, mapping, numeriRiga]);
+  const mappedRows = useMemo(() => righeMappate.map((r) => r.valori), [righeMappate]);
 
   const rowValidations = useMemo(() => {
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return mappedRows.map((raw) => {
+    return righeMappate.map(({ valori: raw, numero }) => {
       // Applica sanitize → permette preview dei fix automatici
       const sanitized = sanitizeCustomerInput(raw);
       const businessName = cleanCell(raw.business_name);
@@ -386,9 +400,9 @@ export function CustomerImportDialog({
         site_province: cleanCell(raw.site_province).toUpperCase(),
         notes: sanitized.notes ?? "",
       };
-      return { row: rowFixed, originalRow: raw, errors, fixes: sanitized.fixes_applied };
+      return { numero, row: rowFixed, originalRow: raw, errors, fixes: sanitized.fixes_applied };
     });
-  }, [mappedRows, shouldCreatePortal]);
+  }, [righeMappate, shouldCreatePortal]);
 
   const totalFixes = useMemo(
     () => rowValidations.reduce((sum, v) => sum + v.fixes.length, 0),
@@ -402,12 +416,12 @@ export function CustomerImportDialog({
   const handleDoImport = useCallback(async () => {
     setStep("importing");
     try {
-      const validOnly = rowValidations.filter((v) => v.errors.length === 0).map((v) => v.row);
-      const res = await onImport(validOnly, {
+      const validOnly = rowValidations.filter((v) => v.errors.length === 0);
+      const res = await onImport(validOnly.map((v) => v.row), {
         create_portal_account: createPortal && portalEnabled,
         send_welcome_email: createPortal && portalEnabled && sendWelcome,
         skip_duplicates_by_email: skipDuplicates,
-      });
+      }, validOnly.map((v) => v.numero));
       setImportResult(res);
     } catch (err) {
       setImportResult({
@@ -826,6 +840,17 @@ export function CustomerImportDialog({
             {t("{n} clienti importati con successo", { n: importResult?.success ?? 0 })}
           </p>
         </div>
+
+        {!!importResult?.skipped?.length && (
+          <div className="rounded-lg border p-3 bg-muted/30 space-y-2">
+            <p className="font-semibold">{t("Già in elenco, non importati: {n}", { n: importResult.skipped.length })}</p>
+            <ScrollArea className="max-h-[160px]">
+              <ul className="list-disc pl-4 text-xs space-y-0.5">
+                {importResult.skipped.map((riga) => <li key={riga} className="text-muted-foreground">{riga}</li>)}
+              </ul>
+            </ScrollArea>
+          </div>
+        )}
 
         {(importResult?.errors?.length ?? 0) > 0 && (
           <div className="rounded-lg border border-amber-200 p-3 bg-amber-50/50 dark:border-amber-500/30 dark:bg-amber-900/10 space-y-2">

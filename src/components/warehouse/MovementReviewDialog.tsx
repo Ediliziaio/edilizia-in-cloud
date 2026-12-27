@@ -41,7 +41,8 @@ export function MovementReviewDialog({ open, operation, warehouse, counterpart, 
     if (entry.stockItemId) totals.set(entry.stockItemId, (totals.get(entry.stockItemId) ?? 0) + entry.quantity);
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!pending) onOpenChange(value); }}>
-    <DialogContent struttura="scorrevole" className="max-w-3xl">
+    {/* Un clic fuori non butta via le righe già scritte: si chiude con la X o con Esc. */}
+    <DialogContent struttura="scorrevole" className="max-w-3xl" onInteractOutside={(e) => e.preventDefault()}>
       <DialogHeader><DialogTitle>{incoming ? t("Controlla il carico") : t("Controlla il prelievo")}</DialogTitle><DialogDescription>{t("Verifica magazzino, articoli e quantità prima di registrare il movimento.")}</DialogDescription></DialogHeader>
       <dl className="grid grid-cols-2 gap-2 eic-riepilogo p-3 text-sm sm:grid-cols-[1fr_1fr_auto] [&>div]:min-w-0 [&_dd]:break-words">
         <div><dt className="text-xs text-muted-foreground">{incoming ? t("Magazzino di arrivo") : t("Magazzino di partenza")}</dt><dd className="mt-1 font-semibold">{warehouse}</dd></div>

@@ -60,6 +60,8 @@ export function componiTestoEmail(modello: string, s: SegnapostoDocumento): stri
   })
     // Una scadenza che non c'è lascerebbe frasi monche: si ripulisce la frase vuota.
     .replace(/[ ,]*con scadenza\s*(?=[.,\n]|$)/gi, "")
+    // Senza il nome dell'azienda l'oggetto finiva con un trattino vuoto.
+    .replace(/\s+[—–-]\s*$/, "")
     .trim();
 }
 
