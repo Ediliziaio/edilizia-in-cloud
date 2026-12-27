@@ -7,21 +7,21 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
+-- Le copie protette della stessa funzione hanno nel nome un numero interno (commercial_raw_rpc_<oid>) che cambia da un
+-- database all'altro: si cercano per contenuto, non per nome.
 DO $tipi$
-declare f regprocedure; testo text; nuovo text;
+declare r record; n_trovate integer:=0;
+ vecchio constant text:='d.tipo not in(''fattura'',''fattura_pa'')';
+ nuovo constant text:='d.tipo not in(''fattura'',''fattura_pa'',''fattura_riepilogativa'')';
 begin
- foreach f in array array[
-  'private.fiscale_parlante_quote_interno(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean,jsonb)',
-  'private.commercial_raw_rpc_1025702(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',
-  'private.commercial_rls_rpc_1025702(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',
-  'private.authorization_payments_receive_withholding_native(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)'
- ]::regprocedure[] loop
-  testo:=pg_get_functiondef(f);
-  if position('''fattura_riepilogativa''' in testo)>0 then continue; end if;
-  nuovo:=replace(testo,'d.tipo not in(''fattura'',''fattura_pa'')','d.tipo not in(''fattura'',''fattura_pa'',''fattura_riepilogativa'')');
-  if nuovo=testo then raise exception 'Elenco dei tipi incassabili non trovato in %',f; end if;
-  execute nuovo;
+ for r in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname in ('public','private') and p.prokind='f' and strpos(p.prosrc,vecchio)>0
+     and 'p_lordo'=any(p.proargnames) and 'p_ritenuta'=any(p.proargnames) loop
+  execute replace(pg_get_functiondef(r.oid),vecchio,nuovo);
  end loop;
+ select count(*) into n_trovate from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='private' and p.proname='fiscale_parlante_quote_interno' and strpos(p.prosrc,nuovo)>0;
+ if n_trovate=0 then raise exception 'Elenco dei tipi incassabili non trovato: rivedere la migrazione.'; end if;
 end $tipi$;
 
 CREATE OR REPLACE FUNCTION public.registra_bonifico_parlante_quote(p_company uuid, p_documento uuid, p_lordo numeric, p_ritenuta numeric, p_commissioni numeric, p_netto numeric, p_data date, p_banca text, p_riferimento text, p_richiesta uuid, p_confermato boolean, p_quote jsonb)
