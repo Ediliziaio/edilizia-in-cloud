@@ -1,3 +1,4 @@
+import { emailVera } from "@/lib/preventivatore/selezionaCliente";
 import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -59,7 +60,7 @@ export function SendSignatureDialog({
   const canPrepare = useNativeEmailAction("email_documenti.1");
   const canSend = useNativeEmailAction("email_documenti.2", canPrepare);
   const defaultDays = validityDays && validityDays > 0 ? validityDays : 30;
-  const [email, setEmail] = useState(clientEmail || "");
+  const [email, setEmail] = useState(emailVera(clientEmail) ?? "");
   const [name, setName] = useState(clientName || "");
   const [phone, setPhone] = useState(clientPhone || "");
   const [message, setMessage] = useState("");
@@ -74,7 +75,7 @@ export function SendSignatureDialog({
   // Un refetch dopo l'invio può aggiornare l'anagrafica: il link resta visibile.
   useEffect(() => {
     if (open && !eraAperto.current) {
-      setEmail(clientEmail || "");
+      setEmail(emailVera(clientEmail) ?? "");
       setName(clientName || "");
       setPhone(clientPhone || "");
       setMessage("");

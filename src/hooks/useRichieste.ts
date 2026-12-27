@@ -346,6 +346,9 @@ export function dopoDecisione(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ["hr-richieste-da-decidere"] });
   // Una rettifica approvata corregge la timbratura.
   qc.invalidateQueries({ queryKey: ["hr-timbrature"] });
+  // Anche in «Le mie ore», per chi approva la propria.
+  qc.invalidateQueries({ queryKey: ["my-timbrature-mese"] });
+  qc.invalidateQueries({ queryKey: ["hr-my-timbrature-today"] });
   qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
   qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
   qc.invalidateQueries({ queryKey: ["hr-organigramma"] });

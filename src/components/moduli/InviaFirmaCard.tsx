@@ -1,3 +1,4 @@
+import { emailVera } from "@/lib/preventivatore/selezionaCliente";
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {RiepilogoCommerciale} from "./RiepilogoCommerciale";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
@@ -94,7 +95,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   const senzaPermesso = !permessi.isLoading && !permessi.canEditPreventivi;
   const [working, setWorking] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [email, setEmail] = useState(props.clientEmail ?? "");
+  const [email, setEmail] = useState(emailVera(props.clientEmail) ?? "");
   const noteInvio = verificaInvio(props,email);
   const [telefono, setTelefono] = useState(props.clientPhone ?? "");
   const [messaggio, setMessaggio] = useState("");
@@ -206,7 +207,8 @@ export function InviaFirmaCard(props: PropsInvio) {
     // Riallinea l'email al valore corrente del cliente ad ogni apertura:
     // se il venditore l'ha compilata/cambiata in un altro step, il dialog
     // non deve mostrare il valore vecchio catturato al mount.
-    if (props.clientEmail && !email.trim()) setEmail(props.clientEmail);
+    const emailCliente = emailVera(props.clientEmail);
+    if (emailCliente && !email.trim()) setEmail(emailCliente);
     if (co?.email && !coEmail.trim()) setCoEmail(co.email);
     if (co?.telefono && !coTelefono.trim()) setCoTelefono(co.telefono);
     setDialogOpen(true);
