@@ -232,13 +232,12 @@ export default function SettingsCatalogoRender() {
         </div>
       </div>
 
-      {error && (
+      {error ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
           {t("Non riesco a leggere il catalogo.")}
           <Button size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>{t("Riprova")}</Button>
         </div>
-      )}
-      {loading ? (
+      ) : loading ? (
         <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {t("Caricamento…")}</div>
       ) : visibili.length === 0 ? (
         canEdit ? (
