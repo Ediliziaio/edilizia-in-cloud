@@ -68,7 +68,7 @@ function entra(p: Persona, seme: Record<string, Riga[]> = {}) {
   stato.chiamante = {
     rpc: async (nome: string, args: Record<string, unknown>) => {
       chieste.push({ nome, args });
-      return p.guasto ? { data: null, error: { message: "timeout" } } : { data: rispondi(nome, args), error: null };
+      return p.guasto ? { data: null as unknown, error: { message: "timeout" } } : { data: rispondi(nome, args), error: null };
     },
     from: () => ({ select: () => ({ in: async (_c: string, ids: string[]) => ({ data: p.vedeRiga ? ids.map((id) => ({ id })) : [], error: null as null }) }) }),
   };
