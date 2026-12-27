@@ -64,6 +64,7 @@ export function PageSelectionStep({ hook, onAltre }: PageSelectionStepProps) {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            data-guide-id="integrazioni-meta-cerca-pagina"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("Cerca per nome pagina, ID o Business Manager…")}
@@ -73,7 +74,7 @@ export function PageSelectionStep({ hook, onAltre }: PageSelectionStepProps) {
         </div>
       )}
 
-      <div className="border rounded-lg divide-y">
+      <div data-guide-id="integrazioni-meta-pagine" className="border rounded-lg divide-y">
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6">{t("Nessuna pagina corrisponde a “{query}”.", { query: String(query ?? "") })}</p>
         ) : (
@@ -111,7 +112,7 @@ export function PageSelectionStep({ hook, onAltre }: PageSelectionStepProps) {
       {onAltre && (
         <p className="text-xs text-muted-foreground">
           {t("Non trovi una pagina?")}{" "}
-          <button type="button" onClick={onAltre} className="font-medium text-blue-700 underline underline-offset-2">{t("Riprendile da Facebook")}</button>
+          <button type="button" data-guide-id="integrazioni-meta-ricarica-pagine" onClick={onAltre} className="font-medium text-blue-700 underline underline-offset-2">{t("Riprendile da Facebook")}</button>
         </p>
       )}
     </div>

@@ -52,12 +52,12 @@ export function CassaInCloudAuto({ companyId, punto, onClose }: { companyId: str
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-md border p-3">
             <Label htmlFor="auto-cassa">{t("Sincronizzazione automatica")}</Label>
-            <Switch id="auto-cassa" checked={!!punto.sync_attivo} disabled={occupato}
+            <Switch data-guide-id="integrazioni-cassa-interruttore" id="auto-cassa" checked={!!punto.sync_attivo} disabled={occupato}
               onCheckedChange={(attiva) => void salva("sincronizzazione", { attiva: String(attiva) })} />
           </div>
           {punto.errore_sync && <p role="alert" className="text-sm text-destructive">{punto.errore_sync}</p>}
           <details className="space-y-3 rounded-md border p-3">
-            <summary className="cursor-pointer text-sm font-medium">{t("Notifiche dal punto vendita (webhook)")}</summary>
+            <summary data-guide-id="integrazioni-cassa-notifiche" className="cursor-pointer text-sm font-medium">{t("Notifiche dal punto vendita (webhook)")}</summary>
             <p className="text-sm text-muted-foreground">
               {t("Nel portale Cassa in Cloud puoi inviare notifiche per scontrini, chiusure di cassa e fatture di questo punto vendita. Usa lo stesso indirizzo per i webhook e abilita creazione, modifica ed eliminazione.")}
               {" "}<a className="underline" href="https://cassaincloud.zendesk.com/hc/it/articles/13263957698717" target="_blank" rel="noreferrer">{t("Guida Cassa in Cloud")}</a>

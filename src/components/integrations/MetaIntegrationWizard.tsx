@@ -178,7 +178,7 @@ function PopupMeta({ onOpenChange, integration, onComplete, initialStep, openDis
                 <>
                   <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />{t("Collegato")}</span>
                   <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
-                    <Button type="button" variant="ghost" size="sm" className={cn("h-8 px-2 text-xs", step === "registro" && "bg-muted")} aria-pressed={step === "registro"} onClick={() => prova("registro")}>
+                    <Button type="button" variant="ghost" size="sm" className={cn("h-8 px-2 text-xs", step === "registro" && "bg-muted")} data-guide-id="integrazioni-meta-registro" aria-pressed={step === "registro"} onClick={() => prova("registro")}>
                       <ScrollText className="mr-1 h-3.5 w-3.5" />{t("Registro")}
                     </Button>
                     {/* Da connessi si deve poter rifare il login con Facebook: i permessi
@@ -187,7 +187,7 @@ function PopupMeta({ onOpenChange, integration, onComplete, initialStep, openDis
                     <Button type="button" variant="ghost" size="sm" className={cn("h-8 px-2 text-xs", step === "oauth" && "bg-muted")} aria-pressed={step === "oauth"} onClick={() => prova("oauth")}>
                       {t("Aggiorna permessi")}
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setShowDisconnectAlert(true)}>
+                    <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800" data-guide-id="integrazioni-meta-disconnetti" onClick={() => setShowDisconnectAlert(true)}>
                       {t("Disconnetti")}
                     </Button>
                   </div>
@@ -195,12 +195,13 @@ function PopupMeta({ onOpenChange, integration, onComplete, initialStep, openDis
               )}
             </div>
             {isConnected && (
-              <nav aria-label={t("Fasi")} className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+              <nav data-guide-id="integrazioni-meta-fasi" aria-label={t("Fasi")} className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
                 {FASI.map((f, i) => (
                   <button
                     key={f}
                     type="button"
                     aria-current={faseAccesa === f ? "step" : undefined}
+                    data-guide-id={f === "activation" ? "integrazioni-meta-riepilogo" : undefined}
                     onClick={() => prova(f)}
                     className={cn(
                       "flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left",

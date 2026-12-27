@@ -1,3 +1,4 @@
+import { PassoGuida } from "@/components/guide/Guide";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
 import { MoreHorizontal, Search, SquarePen } from "lucide-react";
@@ -99,6 +100,11 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
       </>}
     nuovo={{ etichetta: t("Nuovo corso"), disabled: !query.isSuccess, onClick: () => setFinestra({ tipo: "nuovo" }) }}>
 
+    {query.isSuccess && <PassoGuida testi={{ gestisci: !corsi.length
+      ? "Non ci sono corsi da gestire. Verifica con il responsabile prima di crearne uno."
+      : !visti.length ? "Cancella la ricerca e seleziona Tutti gli stati e Tutte le aree."
+      : "Cerca per titolo e apri il corso. Controlla lo stato e le etichette Esempio o Edilizia in Cloud prima di modificarlo o duplicarlo."
+    }} />}
     {query.isError && !query.data ? <HrQueryError label={t("Corsi non disponibili")} onRetry={query.refetch} />
       : query.isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
       : !corsi.length ? <div className="rounded-xl border border-dashed px-6 py-12 text-center">

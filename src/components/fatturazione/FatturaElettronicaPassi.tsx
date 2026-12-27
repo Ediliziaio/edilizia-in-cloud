@@ -70,7 +70,7 @@ function Passo({ numero, titolo, esito, etichetta, children }: {
       </div>
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-semibold">{titolo}</h3>
+          <h3 data-guide-id={"fatt-sdi-passo-" + numero} className="text-sm font-semibold">{titolo}</h3>
           <Badge
             variant="outline"
             className={cn(
@@ -139,7 +139,7 @@ export function FatturaElettronicaPassi({
                   ? t("Attivo dal {data}. Una fattura emessa parte con «Invia allo SDI»: la firma e la trasmette openapi.", { data: dataLunga(canale.registered_at) })
                   : t("Attivo. Una fattura emessa parte con «Invia allo SDI»: la firma e la trasmette openapi.")}
               </p>
-              <Button variant="ghost" size="sm" onClick={onAttiva} disabled={attivando} className="gap-1.5 text-xs">
+              <Button data-guide-id="fatt-ricontrolla" variant="ghost" size="sm" onClick={onAttiva} disabled={attivando} className="gap-1.5 text-xs">
                 {attivando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 {t("Ricontrolla")}
               </Button>
@@ -155,11 +155,11 @@ export function FatturaElettronicaPassi({
                 {t("Registra l'azienda sul canale di invio: si fa una volta sola, in pochi secondi.")}
               </p>
               {!datiPerAttivare && (
-                <p className="text-sm text-muted-foreground">
+                <p data-guide-id="fatt-prerequisiti" className="text-sm text-muted-foreground">
                   {t("Prima completa e salva Partita IVA, Ragione sociale e PEC (o email) nella scheda Azienda.")}
                 </p>
               )}
-              <Button onClick={onAttiva} disabled={attivando || !datiPerAttivare || anagraficaDaSalvare} className="gap-1.5">
+              <Button data-guide-id="fatt-attiva" onClick={onAttiva} disabled={attivando || !datiPerAttivare || anagraficaDaSalvare} className="gap-1.5">
                 {attivando && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t("Attiva l'invio")}
               </Button>
@@ -182,12 +182,12 @@ export function FatturaElettronicaPassi({
               <p className="text-xs text-muted-foreground">{t("Il tuo codice destinatario")}</p>
               <p className="font-mono text-xl font-semibold tracking-wider">{CODICE_DESTINATARIO_EIC}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={copiaCodice} className="ml-auto gap-1.5">
+            <Button data-guide-id="fatt-copia-codice" variant="outline" size="sm" onClick={copiaCodice} className="ml-auto gap-1.5">
               <Copy className="h-3.5 w-3.5" /> {t("Copia")}
             </Button>
           </div>
 
-          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground marker:text-foreground">
+          <ol data-guide-id="fatt-percorso" className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground marker:text-foreground">
             <li>
               {t("Entra in Fatture e Corrispettivi dell'Agenzia delle Entrate con SPID o CIE, oppure fallo fare al commercialista con la delega.")}
             </li>
@@ -218,19 +218,19 @@ export function FatturaElettronicaPassi({
 
           {invioAttivo && !demo && (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">{arrivate === 1 ? t("1 fattura arrivata") : t("{arrivate} fatture arrivate", { arrivate })}</Badge>
-              <span className="text-xs text-muted-foreground">
+              <Badge data-guide-id="fatt-arrivate" variant="outline">{arrivate === 1 ? t("1 fattura arrivata") : t("{arrivate} fatture arrivate", { arrivate })}</Badge>
+              <span data-guide-id="fatt-ultimo-controllo" className="text-xs text-muted-foreground">
                 {canale?.ricevute_controllate_at
                   ? t("Ultimo controllo {valore} · ogni ora", { valore: new Date(canale.ricevute_controllate_at).toLocaleString(intlCampo(), { dateStyle: "short", timeStyle: "short" }) })
                   : t("Si controlla ogni ora")}
               </span>
               <div className="ml-auto flex gap-2">
-                <Button variant="outline" size="sm" onClick={onControllaRicevute} disabled={controllando} className="gap-1.5">
+                <Button data-guide-id="fatt-controlla" variant="outline" size="sm" onClick={onControllaRicevute} disabled={controllando} className="gap-1.5">
                   {controllando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   {t("Controlla adesso")}
                 </Button>
                 <Button variant="ghost" size="sm" asChild className="gap-1.5">
-                  <Link to="/azienda/documenti/fatture-ricevute">
+                  <Link data-guide-id="fatt-ricevute" to="/azienda/documenti/fatture-ricevute">
                     {t("Fatture ricevute")} <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
@@ -253,6 +253,7 @@ export function FatturaElettronicaPassi({
             <div className="space-y-1.5">
               <Label htmlFor="conservazione-aderito-il">{t("Data di adesione")}</Label>
               <Input
+                data-guide-id="fatt-adesione"
                 id="conservazione-aderito-il"
                 type="date"
                 max={oggi}

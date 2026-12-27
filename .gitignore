@@ -127,3 +127,6 @@ graphify-out/
 /output/pdf/CE33*.pdf
 
 /.local-verifica/
+
+# Archivio guide di prova: contiene anche guide non verificate
+/public/guide/prova/

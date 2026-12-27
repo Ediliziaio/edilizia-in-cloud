@@ -39,7 +39,7 @@ export function ItalaPlatformConnection({ companyId, connected, hasDirect, onRec
   };
   return <Card className={connected ? undefined : "border-primary/40 bg-primary/5"}>
     <CardHeader>
-      <CardTitle className="text-base flex items-center gap-2">
+      <CardTitle data-guide-id="fatt-recupero-ade" className="text-base flex items-center gap-2">
         {t("Recupero fatture con Edilizia in Cloud")}
         {!connected && <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] align-middle">{t("Consigliato")}</Badge>}
       </CardTitle>
@@ -57,19 +57,19 @@ export function ItalaPlatformConnection({ companyId, connected, hasDirect, onRec
           ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 space-y-3 dark:border-emerald-900 dark:bg-emerald-950/40">
               <p className="flex items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" />{t("ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.")}</p>
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" onClick={() => onRecuperaStorico?.()}><Download className="h-4 w-4 mr-2" />{t("Recupera lo storico da AdE")}<ArrowRight className="h-4 w-4 ml-2" /></Button>
-                {onScollega && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfermaScollega(true)}>{t("Scollega")}</Button>}
+                <Button data-guide-id="fatt-storico" size="sm" onClick={() => onRecuperaStorico?.()}><Download className="h-4 w-4 mr-2" />{t("Recupera lo storico da AdE")}<ArrowRight className="h-4 w-4 ml-2" /></Button>
+                {onScollega && <Button data-guide-id="fatt-scollega" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfermaScollega(true)}>{t("Scollega")}</Button>}
               </div>
             </div>
-          : <Button disabled={!status.data?.configured || !status.data.vat_number || busy} onClick={() => setConfirm(true)}><Link2 className="h-4 w-4 mr-2" />{t("Collega il recupero fatture")}</Button>}
+          : <Button data-guide-id="fatt-collega" disabled={!status.data?.configured || !status.data.vat_number || busy} onClick={() => setConfirm(true)}><Link2 className="h-4 w-4 mr-2" />{t("Collega il recupero fatture")}</Button>}
         {hasDirect && <p className="text-sm text-muted-foreground">{t("Il programma già collegato resta la fonte principale. I documenti già presenti vengono riconosciuti durante l'importazione.")}</p>}
       </>}
-      <AlertDialog open={confirm} onOpenChange={v => { if (!busy) setConfirm(v); }}><AlertDialogContent>
+      <AlertDialog open={confirm} onOpenChange={v => { if (!busy) setConfirm(v); }}><AlertDialogContent data-guide-id="fatt-conferma-collegamento">
         <AlertDialogHeader><AlertDialogTitle>{t("Collega la partita IVA {vat_number}", { vat_number: String(status.data?.vat_number ?? "") })}</AlertDialogTitle><AlertDialogDescription>
           {t("Edilizia in Cloud trasmetterà ragione sociale, partita IVA e codice fiscale dell'anagrafica aziendale a Itala Tecnologia Informatica S.r.l. per attivare il collegamento. Le credenziali del servizio restano sul server. Per recuperare lo storico dovrai abilitare ITALA in Fatture e Corrispettivi e firmare la richiesta; gli eventuali crediti verranno mostrati prima della conferma.")}
         </AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>{t("Annulla")}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={e => { e.preventDefault(); void connect(); }}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}{t("Conferma collegamento")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent></AlertDialog>
-      <AlertDialog open={confermaScollega} onOpenChange={setConfermaScollega}><AlertDialogContent>
+      <AlertDialog open={confermaScollega} onOpenChange={setConfermaScollega}><AlertDialogContent data-guide-id="fatt-conferma-scollegamento">
         <AlertDialogHeader><AlertDialogTitle>{t("Scollegare il recupero fatture?")}</AlertDialogTitle><AlertDialogDescription>{t("Le fatture già importate restano. Potrai ricollegare quando vuoi.")}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>{t("Annulla")}</AlertDialogCancel><AlertDialogAction onClick={() => { setConfermaScollega(false); onScollega?.(); }}>{t("Scollega")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent></AlertDialog>

@@ -258,6 +258,7 @@ export default function IntegrationsGrid({
             <button
               key={cat}
               type="button"
+              data-guide-id={cat === "marketing" ? "integrazioni-categoria-marketing" : undefined}
               onClick={() => setActiveCategory(cat)}
               aria-pressed={active}
               className={cn(
@@ -339,6 +340,7 @@ export default function IntegrationsGrid({
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-muted-foreground"
+                          data-guide-id={item.id === "meta" ? "integrazioni-meta-menu" : undefined}
                           aria-label={t("Altre azioni per {name}", { name: String(item.name ?? "") })}
                         >
                           <MoreVertical className="h-4 w-4" />
@@ -426,6 +428,7 @@ export default function IntegrationsGrid({
                     size="sm"
                     variant="outline"
                     className="h-8 shrink-0"
+                    data-guide-id={(status === "unknown" && onRiprova) || daRicollegare || suoiAvvisi.length > 0 || (problemi && item.troubleshoot) || (!canManage && !item.apribileInLettura) ? undefined : `integrazioni-apri-${item.id}`}
                     onClick={() => handleAction(item)}
                     disabled={!canManage && !item.apribileInLettura}
                   >

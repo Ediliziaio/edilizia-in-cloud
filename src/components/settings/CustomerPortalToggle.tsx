@@ -128,6 +128,7 @@ export function CustomerPortalToggle() {
           {isSaving && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
           <Switch
             id="customer-portal-toggle"
+            data-guide-id="profilo-portale-stato"
             checked={enabled}
             onCheckedChange={handleToggle}
             disabled={isSaving || !puoCambiare}
@@ -139,14 +140,14 @@ export function CustomerPortalToggle() {
       <Separator />
 
       {enabled ? (
-        <Alert>
+        <Alert data-guide-id="profilo-portale-effetto">
           <ShieldCheck className="h-4 w-4" />
           <AlertDescription className="text-xs">
             {t("L'area privata è")} <strong>{t("attiva")}</strong>{t(". Alla creazione di un cliente verrà generato un account con password; puoi comunque scegliere caso-per-caso se creare l'account o salvare solo l'anagrafica.")}
           </AlertDescription>
         </Alert>
       ) : (
-        <Alert variant="default" className="border-orange-300 bg-orange-50/50 dark:bg-orange-900/10">
+        <Alert data-guide-id="profilo-portale-effetto" variant="default" className="border-orange-300 bg-orange-50/50 dark:bg-orange-900/10">
           <ShieldOff className="h-4 w-4" />
           <AlertDescription className="text-xs">
             {t("L'area privata è")} <strong>{t("disattivata")}</strong>{t(". I clienti sono salvati solo in anagrafica: nessun accesso al portale, nessuna email, nessuna password.")}

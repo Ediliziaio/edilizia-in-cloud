@@ -236,7 +236,7 @@ export function CaselleDelTeam() {
   );
 
   return (
-    <div className="space-y-5">
+    <div data-guide-id="integrazioni-elenco-caselle" className="space-y-5">
       {Object.entries(byProvider).map(([provider, providerRows]) => {
         const label = providerLabel(provider, providerRows[0]?.provider_label ?? null);
         return (

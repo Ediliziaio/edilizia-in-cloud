@@ -167,7 +167,7 @@ export function CalendariDelTeam({ ricollegaQui = false }: { ricollegaQui?: bool
   const nonUsati = PROVIDER.filter((p) => !usati.includes(p));
 
   return (
-    <div className="space-y-5">
+    <div data-guide-id="integrazioni-elenco-calendari" className="space-y-5">
       {usati.map((p) => {
         const delProvider = righe.filter((r) => r.provider === p);
         const attivi = delProvider.filter((r) => r.status === "connected").length;

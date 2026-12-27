@@ -1187,7 +1187,7 @@ export function UsersConfig() {
           onApriFiltri={() => setFiltriMobileAperti(true)}
         />
         {canManageUsers && (
-          <NuovoInTestata dati={{ etichetta: tr("Nuovo utente"), onClick: () => setCreateDialogOpen(true) }}>
+          <NuovoInTestata dati={{ guideId: "utenti-nuovo", etichetta: tr("Nuovo utente"), onClick: () => setCreateDialogOpen(true) }}>
             <Button size="icon" className="tap-compact h-9 w-9 shrink-0" onClick={() => setCreateDialogOpen(true)} aria-label={tr("Nuovo utente")}>
               <Plus className="h-4 w-4" aria-hidden="true" />
             </Button>
@@ -1272,7 +1272,7 @@ export function UsersConfig() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 placeholder={tr("Cerca per nome o email…")}
-                aria-label={tr("Cerca per nome o email")}
+                data-guide-id="utenti-cerca" aria-label={tr("Cerca per nome o email")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-9"
@@ -1334,8 +1334,8 @@ export function UsersConfig() {
 
             <div className="flex items-center gap-2 ml-auto lg:order-2">
               {canManageUsers && !isMobile && (
-                <NuovoInTestata sempre dati={{ etichetta: tr("Nuovo utente"), onClick: () => setCreateDialogOpen(true) }}>
-                  <Button onClick={() => setCreateDialogOpen(true)} size="sm">
+                <NuovoInTestata sempre dati={{ guideId: "utenti-nuovo", etichetta: tr("Nuovo utente"), onClick: () => setCreateDialogOpen(true) }}>
+                  <Button data-guide-id="utenti-nuovo" onClick={() => setCreateDialogOpen(true)} size="sm">
                     <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
                     {tr("Nuovo utente")}
                   </Button>

@@ -103,6 +103,9 @@ function ModuloVoti({ canEdit, salvati }: { canEdit: boolean; salvati: unknown[]
     [salvati],
   );
   const [righe, setRighe] = useState<Riga[]>(iniziali);
+  // Per le modifiche la guida segue la riga scelta. Un nuovo voto è sempre in fondo.
+  const [ultimaRiga, setUltimaRiga] = useState(0);
+  const rigaGuida = Math.min(ultimaRiga, righe.length - 1);
   const [salvando, setSalvando] = useState(false);
   // Voti scritti e non salvati: chi esce o ricarica deve poterci ripensare.
   useSettingsDraftGuard((canEdit && JSON.stringify(righe) !== JSON.stringify(iniziali)) || salvando);
@@ -161,12 +164,17 @@ function ModuloVoti({ canEdit, salvati }: { canEdit: boolean; salvati: unknown[]
       ) : null}
 
       {righe.map((r, i) => (
-        <div key={i} className="rounded-lg border p-3 space-y-2">
+        <div
+          key={i}
+          data-guide-id={i === rigaGuida ? "profilo-recensioni-riga" : undefined}
+          onFocusCapture={() => setUltimaRiga(i)}
+          className="rounded-lg border p-3 space-y-2"
+        >
           <div className="grid gap-2 sm:grid-cols-[150px_90px_120px_1fr_auto] items-end">
             <div className="space-y-1">
               <Label className="text-xs" htmlFor={`piattaforma-${i}`}>{t("Piattaforma")}</Label>
               <Select value={r.piattaforma} onValueChange={(v) => cambia(i, { piattaforma: v as PiattaformaRecensioni })} disabled={!canEdit}>
-                <SelectTrigger id={`piattaforma-${i}`} className="h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger data-guide-id={i === righe.length - 1 ? "profilo-recensioni-piattaforma" : undefined} id={`piattaforma-${i}`} className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PIATTAFORME_RECENSIONI.filter((p) => p.id === r.piattaforma || libere.some((l) => l.id === p.id)).map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>
@@ -174,20 +182,20 @@ function ModuloVoti({ canEdit, salvati }: { canEdit: boolean; salvati: unknown[]
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
+            <div data-guide-id={i === rigaGuida ? "profilo-recensioni-valutazione" : undefined} className="space-y-1">
               <Label className="text-xs" htmlFor={`voto-${i}`}>{t("Voto")}</Label>
-              <Input id={`voto-${i}`} className="h-9" inputMode="decimal" placeholder="4,8" value={r.voto} disabled={!canEdit} onChange={(e) => cambia(i, { voto: e.target.value })} />
+              <Input data-guide-id={i === righe.length - 1 ? "profilo-recensioni-voto" : undefined} id={`voto-${i}`} className="h-9" inputMode="decimal" placeholder="4,8" value={r.voto} disabled={!canEdit} onChange={(e) => cambia(i, { voto: e.target.value })} />
             </div>
             <div className="space-y-1">
               <Label className="text-xs" htmlFor={`numero-${i}`}>{t("N. recensioni")}</Label>
-              <Input id={`numero-${i}`} className="h-9" inputMode="numeric" placeholder="126" value={r.numero} disabled={!canEdit} onChange={(e) => cambia(i, { numero: e.target.value })} />
+              <Input data-guide-id={i === righe.length - 1 ? "profilo-recensioni-numero" : undefined} id={`numero-${i}`} className="h-9" inputMode="numeric" placeholder="126" value={r.numero} disabled={!canEdit} onChange={(e) => cambia(i, { numero: e.target.value })} />
             </div>
             <div className="space-y-1">
               <Label className="text-xs" htmlFor={`link-${i}`}>{t("Indirizzo della scheda (facoltativo)")}</Label>
-              <Input id={`link-${i}`} className="h-9" placeholder="g.page/r/…" value={r.link} disabled={!canEdit} onChange={(e) => cambia(i, { link: e.target.value })} />
+              <Input data-guide-id={i === rigaGuida ? "profilo-recensioni-link" : undefined} id={`link-${i}`} className="h-9" placeholder="g.page/r/…" value={r.link} disabled={!canEdit} onChange={(e) => cambia(i, { link: e.target.value })} />
             </div>
             {canEdit ? (
-              <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-rose-500 hover:bg-rose-50 hover:text-rose-600" aria-label={t("Togli questo voto")} onClick={() => setRighe(righe.filter((_, j) => j !== i))}>
+              <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-rose-500 hover:bg-rose-50 hover:text-rose-600" data-guide-id={i === rigaGuida ? "profilo-recensioni-togli" : undefined} aria-label={t("Togli questo voto")} onClick={() => setRighe(righe.filter((_, j) => j !== i))}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             ) : null}
@@ -215,11 +223,11 @@ function ModuloVoti({ canEdit, salvati }: { canEdit: boolean; salvati: unknown[]
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-2">
           {righe.length < MAX_VOTI_NEL_PDF ? (
-            <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setRighe([...righe, rigaVuota(libere[0]?.id ?? "altro")])}>
+            <Button type="button" size="sm" variant="outline" className="gap-1.5" data-guide-id="profilo-recensioni-aggiungi" onClick={() => setRighe([...righe, rigaVuota(libere[0]?.id ?? "altro")])}>
               <Plus className="h-3.5 w-3.5" /> {t("Aggiungi un voto")}
             </Button>
           ) : null}
-          <Button type="button" size="sm" onClick={salva} disabled={salvando || problemi.some(Boolean)}>
+          <Button type="button" size="sm" data-guide-id="profilo-recensioni-salva" onClick={salva} disabled={salvando || problemi.some(Boolean)}>
             {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
             {t("Salva")}
           </Button>

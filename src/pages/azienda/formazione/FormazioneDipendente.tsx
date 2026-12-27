@@ -1,3 +1,4 @@
+import { PassoGuida } from "@/components/guide/Guide";
 /**
  * «La mia formazione»: i corsi da seguire, per chiunque in azienda (anche chi li crea).
  *
@@ -250,6 +251,11 @@ export default function FormazioneDipendente() {
 
   const loading = coursesQuery.isLoading || (!!userId && enrollmentsQuery.isLoading) || gruppoQuery.isLoading;
 
+  const problema = coursesQuery.isError || enrollmentsQuery.isError
+    ? "Premi Riprova. Se il caricamento fallisce ancora, segnala l’errore al responsabile."
+    : !published.length ? "Non ci sono corsi visibili. Chiedi al responsabile di verificare pubblicazione e destinatari."
+    : !filtered.length ? "Cancella il testo in Cerca corso o procedura per rivedere tutti i corsi." : null;
+
   // "Assegnati a te": corsi che un admin ti ha assegnato (enrollment.assignedBy)
   // e non ancora completati → priorità massima, ordinati per scadenza.
   const assignedTodo = filtered
@@ -310,6 +316,10 @@ export default function FormazioneDipendente() {
         )}
       </header>
 
+      {!loading && <PassoGuida testi={{
+          riprendi: problema ?? "Cerca il titolo e apri il corso. Se è in evidenza e già iniziato, premi Riprendi.",
+          vuoto: problema ?? "L’elenco contiene corsi. Se manca il tuo, cancella la ricerca e verifica con il responsabile a chi è destinato.",
+      }} />}
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" /> {t("Caricamento corsi…")}
@@ -616,6 +626,13 @@ function CoursePlayer({
 
   return (
     <div className="space-y-5 max-sm:space-y-3">
+      <PassoGuida testi={{
+        riprendi: prossimo && progress < 100
+          ? "Premi Continua con… per aprire il prossimo materiale. Controlla il titolo e l’avanzamento del corso."
+          : progress >= 100 ? "Hai già completato il corso. Puoi riaprire i materiali disponibili."
+          : "Controlla i materiali del corso. Se manca il contenuto atteso, avvisa il responsabile.",
+        vuoto: "Hai aperto un corso. Torna all’elenco per controllare la ricerca.",
+      }} />
       <button
         type="button"
         onClick={onBack}

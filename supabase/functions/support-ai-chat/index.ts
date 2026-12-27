@@ -16,7 +16,7 @@
  *   { action: "chat", conversation: [{ role: "user"|"assistant", content }] }
  *     → ritorna { reply, suggest_escalation, suggested_title?, suggested_priority? }
  *
- *   { action: "escalate", conversation: [...], titolo, priorita, descrizione }
+ *   { action: "escalate", company_id, conversation: [{ role, content, included: true }], titolo, priorita, descrizione }
  *     → crea support_message formattato come ticket, ritorna { ticket_id }
  *
  * Auth: richiede JWT azienda valida (verify_jwt=true).
@@ -51,7 +51,8 @@ interface ChatBody {
 
 interface EscalateBody {
   action: "escalate";
-  conversation: Message[];
+  company_id?: string;
+  conversation: Array<Message & { included?: boolean }>;
   titolo: string;
   priorita: "bassa" | "normale" | "alta" | "urgente";
   descrizione: string;
@@ -96,7 +97,7 @@ Suggerisci escalation (senza forzare) se:
 - L'utente ha già provato la tua soluzione e non funziona
 - Domanda fuori scope (es. consulenza commercialista)
 
-Per suggerire escalation di' chiaro: "Posso aprirti un ticket al supporto? Il team risponde in 24h."
+Per suggerire escalation di' chiaro: "Posso aprirti un ticket al supporto? Puoi seguire la risposta in chat."
 
 # FORMATO RISPOSTA
 - Markdown leggero (bold, liste con -)
@@ -134,13 +135,13 @@ async function handleChat(conversation: Message[]): Promise<{
   } catch (e) {
     console.error("[support-ai-chat] aiRouterComplete fallito:", e instanceof Error ? e.message : e);
     aiContent =
-      "Mi dispiace, in questo momento ho un problema tecnico. Vuoi aprire un ticket diretto al supporto? Risposta entro 24h.";
+      "Mi dispiace, in questo momento ho un problema tecnico. Vuoi aprire un ticket diretto al supporto? Puoi seguire la risposta in chat.";
   }
 
   // 🛡️ Sanitize anti chain-of-thought leak (coerente con altre AI edge fn).
   const sanitized = sanitizeAnswer(aiContent);
   const cleanReply = sanitized.isFullyChainOfThought
-    ? "Mi sembra una richiesta complessa. Posso aprirti un ticket al supporto? Il team risponde in 24h."
+    ? "Mi sembra una richiesta complessa. Posso aprirti un ticket al supporto? Puoi seguire la risposta in chat."
     : (sanitized.cleaned || aiContent);
 
   // Heuristica: l'AI suggerisce escalation se la sua risposta contiene marker
@@ -178,8 +179,23 @@ async function handleChat(conversation: Message[]): Promise<{
   };
 }
 
+// Nessun recupero di cronologia. Anche un vecchio client che invia tutto
+// senza selezione esplicita produce un ticket privo di trascrizione.
+function selectedMessages(input: EscalateBody["conversation"]): Message[] | null {
+  if (!Array.isArray(input)) return null;
+  const messages: Message[] = [];
+  for (const entry of input) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    if (entry.included !== true) continue;
+    if ((entry.role !== "user" && entry.role !== "assistant") ||
+        typeof entry.content !== "string" || !entry.content.trim()) return null;
+    messages.push({ role: entry.role, content: entry.content });
+  }
+  return messages;
+}
+
 async function handleEscalate(
-  body: EscalateBody,
+  body: Omit<EscalateBody, "conversation"> & { conversation: Message[] },
   userId: string,
   companyId: string,
   userName: string,
@@ -197,11 +213,9 @@ async function handleEscalate(
     urgente: "🔴",
   }[body.priorita] ?? "🟡";
 
-  const conversationMd = body.conversation.length > 0
-    ? body.conversation
-        .map((m) => `**${m.role === "user" ? userName : "🤖 Silvio Assistente"}**: ${m.content}`)
-        .join("\n\n")
-    : "_Nessuna conversazione precedente._";
+  const transcript = body.conversation.map((m) =>
+    `**${m.role === "user" ? userName : "🤖 Silvio Assistente"}**: ${m.content}`
+  ).join("\n\n");
 
   const formattedMessage = `## 🎫 Ticket #${shortId} — ${body.titolo}
 
@@ -210,13 +224,13 @@ ${priorityEmoji} **Priorità**: ${body.priorita.toUpperCase()}
 **Data**: ${new Date().toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}
 
 ### 📝 Descrizione
-${body.descrizione}
+${body.descrizione}` + (transcript ? `
 
 ### 🤖 Conversazione con Silvio Assistente (per contesto)
-${conversationMd}
+${transcript}
 
 ---
-_Ticket aperto via AI Assistant. Rispondi qui per gestirlo._`;
+_Ticket aperto via AI Assistant. Rispondi qui per gestirlo._` : "");
 
   // Insert in support_messages con sender_role='company'
   const { data, error } = await supabase
@@ -230,8 +244,8 @@ _Ticket aperto via AI Assistant. Rispondi qui per gestirlo._`;
     .select("id")
     .single();
 
-  if (error) {
-    console.error("[support-ai-chat] insert ticket fallito:", error);
+  if (error || !data?.id) {
+    console.error("[support-ai-chat] insert ticket fallito", error?.code);
     throw new Error("Impossibile aprire il ticket. Riprova o usa la chat diretta.");
   }
 
@@ -349,10 +363,10 @@ serve(async (req) => {
     });
   }
   const companyId = profile.company_id;
-  const userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || userData.user.email || "Utente";
+  const userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Utente";
 
   try {
-    if (body.action === "chat") {
+    if (body?.action === "chat") {
       if (!Array.isArray(body.conversation) || body.conversation.length === 0) {
         return new Response(JSON.stringify({ error: "conversation_required" }), {
           status: 400,
@@ -365,8 +379,10 @@ serve(async (req) => {
       });
     }
 
-    if (body.action === "escalate") {
-      if (!body.titolo?.trim() || !body.descrizione?.trim()) {
+    if (body?.action === "escalate") {
+      if (typeof body.titolo !== "string" || typeof body.descrizione !== "string" ||
+          !body.titolo.trim() || !body.descrizione.trim() || body.titolo.length > 120 ||
+          body.descrizione.length > 2000 || /[\r\n]/.test(body.titolo)) {
         return new Response(JSON.stringify({ error: "titolo_descrizione_required" }), {
           status: 400,
           headers: { ...cors, "Content-Type": "application/json" },
@@ -379,7 +395,29 @@ serve(async (req) => {
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      const result = await handleEscalate(body, userId, companyId, userName);
+      const conversation = selectedMessages(body.conversation);
+      if (!conversation) {
+        return new Response(JSON.stringify({ error: "invalid_conversation" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      if ((body.company_id !== undefined || conversation.length > 0) && body.company_id !== companyId) {
+        return new Response(JSON.stringify({ error: "company_mismatch" }), {
+          status: 403, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const access = await adminClient.rpc("has_permission_for_company", {
+        _user_id: userId, _company_id: companyId, _permission: "can_view_tickets",
+      });
+      if (access.error || access.data !== true) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const result = await handleEscalate({
+        action: "escalate", titolo: body.titolo.trim(), descrizione: body.descrizione.trim(),
+        priorita: body.priorita, conversation,
+      }, userId, companyId, userName);
       return new Response(JSON.stringify(result), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
@@ -389,9 +427,9 @@ serve(async (req) => {
       status: 400,
       headers: { ...cors, "Content-Type": "application/json" },
     });
-  } catch (err) {
-    console.error("[support-ai-chat] uncaught:", err instanceof Error ? err.message : err);
-    return new Response(JSON.stringify({ error: String(err) }), {
+  } catch {
+    console.error("[support-ai-chat] richiesta fallita");
+    return new Response(JSON.stringify({ error: "support_unavailable" }), {
       status: 500,
       headers: { ...cors, "Content-Type": "application/json" },
     });

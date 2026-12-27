@@ -92,6 +92,7 @@ export function ComeFatturi({ onScelta }: { /** Dopo una scelta registrata: la p
           const scelta = isChosen && mode === m;
           return (
             <button
+              data-guide-id={m === "native" ? "fatt-nativa" : "fatt-esterna"}
               key={m}
               id={id}
               type="button"
@@ -127,7 +128,7 @@ export function ComeFatturi({ onScelta }: { /** Dopo una scelta registrata: la p
       )}
 
       <AlertDialog open={daConfermare !== null} onOpenChange={(aperto) => { if (!aperto && !inCorso) setDaConfermare(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent data-guide-id="fatt-conferma-modalita">
           {daConfermare && (
             <>
               <AlertDialogHeader>

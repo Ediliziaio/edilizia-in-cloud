@@ -99,20 +99,20 @@ export default function SettingsFatturazioneUnified() {
       <section className="rounded-xl border bg-card">
         {isChosen && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-            <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <p data-guide-id="fatt-modalita" className="flex min-w-0 items-center gap-2 text-sm font-medium">
               <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               {isNative ? t("Fatturi con Edilizia in Cloud") : t("Fatturi con un altro programma")}
             </p>
-            <Button ref={cambiaRef} type="button" variant="outline" size="sm" className="h-8" aria-expanded={sceltaAperta} aria-controls="scelta-fatturazione" onClick={() => setSceltaAperta((v) => !v)}>
+            <Button data-guide-id={sceltaAperta ? "fatt-chiudi" : "fatt-cambia"} ref={cambiaRef} type="button" variant="outline" size="sm" className="h-8" aria-expanded={sceltaAperta} aria-controls="scelta-fatturazione" onClick={() => setSceltaAperta((v) => !v)}>
               {sceltaAperta ? t("Chiudi") : t("Cambia")}
             </Button>
             {altroModo ? (
-              <Button type="button" variant="link" size="sm" className="ml-auto h-8 px-0" onClick={() => cambiaVista(null)}>
+              <Button data-guide-id="fatt-ritorno" type="button" variant="link" size="sm" className="ml-auto h-8 px-0" onClick={() => cambiaVista(null)}>
                 <ArrowLeft className="mr-1 h-3.5 w-3.5" />
                 {t("Torna alle tue impostazioni")}
               </Button>
             ) : isNative && (
-              <Button type="button" variant="link" size="sm" className="ml-auto h-8 px-0" onClick={() => cambiaVista("esterna")}>
+              <Button data-guide-id="fatt-recupero" type="button" variant="link" size="sm" className="ml-auto h-8 px-0" onClick={() => cambiaVista("esterna")}>
                 {t("Recupero fatture e programmi collegati")}
               </Button>
             )}
@@ -121,7 +121,7 @@ export default function SettingsFatturazioneUnified() {
         {isLoading && !isChosen ? (
           <p className="px-4 py-3 text-sm text-muted-foreground" role="status">{t("Caricamento…")}</p>
         ) : (
-          <div id="scelta-fatturazione" hidden={!mostraScelta} className={isChosen ? "border-t p-4" : "p-4"}>
+          <div id="scelta-fatturazione" data-guide-id={!isChosen && mostraScelta ? "fatt-prima-scelta" : undefined} hidden={!mostraScelta} className={isChosen ? "border-t p-4" : "p-4"}>
             {mostraScelta && (
               <ComeFatturi
                 onScelta={() => {

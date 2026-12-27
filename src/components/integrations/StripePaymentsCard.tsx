@@ -77,7 +77,7 @@ export default function StripePaymentsCard({ senzaCornice = false }: { senzaCorn
   const contenuto = isLoading ? (
     <div className="flex items-center justify-center py-3"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
   ) : active ? (
-    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+    <p data-guide-id="integrazioni-stripe-stato" className="flex items-center gap-1.5 text-sm text-muted-foreground">
       <CheckCircle2 className="h-4 w-4 text-emerald-500" />
       {t("Account collegato: puoi incassare con carta e link di pagamento. La commissione di piattaforma è inclusa.")}
     </p>
@@ -88,7 +88,7 @@ export default function StripePaymentsCard({ senzaCornice = false }: { senzaCorn
         {status?.connected && status?.details_submitted === false && ` ${t("Onboarding non ancora completato.")}`}
       </p>
       {isAdmin ? (
-        <Button size="sm" onClick={startOnboarding} disabled={connecting}>
+        <Button size="sm" data-guide-id={status?.connected ? "integrazioni-stripe-continua" : "integrazioni-stripe-abilita"} onClick={startOnboarding} disabled={connecting}>
           {connecting ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ExternalLink className="h-4 w-4 mr-1" />}
           {status?.connected ? t("Completa configurazione") : t("Abilita incassi con carta")}
         </Button>

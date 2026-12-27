@@ -422,7 +422,7 @@ export default function CompanyWhatsappLocalePanel(
       </FasciaNumeri>
       {!sessions.length && !canManage && <p role="status">Nessun numero collegato.</p>}
 
-      <div className={compatto ? "divide-y rounded-lg border" : "grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"}>
+      <div data-guide-id={compatto ? "integrazioni-whatsapp-linee" : undefined} className={compatto ? "divide-y rounded-lg border" : "grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"}>
       {ORDINE_SCOPI.map((scopo) => {
         const delGruppo = sessions.filter((s) => (s.purpose ?? "marketing") === scopo);
         // Un solo numero operativo per azienda; negli altri gruppi si aggiunge se c'è posto.
@@ -490,6 +490,7 @@ export default function CompanyWhatsappLocalePanel(
             Nuovi messaggi ai contatti: da quale WhatsApp partono
           </Label>
           <select
+            data-guide-id={compatto ? "integrazioni-whatsapp-canale" : undefined}
             id={`wa-provider-${companyId}`}
             className="w-full max-w-md rounded-md border bg-background p-2 text-sm"
             value={status.data.preferred_provider ?? "meta"}

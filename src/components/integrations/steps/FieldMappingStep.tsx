@@ -348,7 +348,7 @@ export const FieldMappingStep = forwardRef<AzioniMappatura, FieldMappingStepProp
       </div>
 
       {/* Field mapping table */}
-      <div className="border rounded-lg divide-y">
+      <div data-guide-id="integrazioni-meta-campi" className="border rounded-lg divide-y">
         <div className="grid grid-cols-2 gap-4 px-4 py-2 bg-muted/50 text-xs font-medium text-muted-foreground">
           <span>{tr("Campo modulo (Meta)")}</span>
           <span>{tr("Campo CRM")}</span>
@@ -432,7 +432,7 @@ export const FieldMappingStep = forwardRef<AzioniMappatura, FieldMappingStepProp
       {/* Advanced settings */}
       <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
         <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="text-xs gap-1">
+          <Button data-guide-id="integrazioni-meta-avanzate" type="button" variant="ghost" size="sm" className="text-xs gap-1">
             <Wand2 className="h-3 w-3" />
             {tr("Impostazioni avanzate")}
           </Button>
