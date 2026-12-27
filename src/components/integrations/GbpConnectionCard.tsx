@@ -308,7 +308,7 @@ export default function GbpConnectionCard() {
           {isConnected && !hasLocation && (
             <div className="space-y-3">
               <div className="rounded-lg bg-blue-50 p-3 text-sm">
-                <p className="font-medium text-blue-900">{t("Account Google collegato")}</p>
+                <p data-guide-id="integrazioni-gbp-autorizzato" className="font-medium text-blue-900">{t("Account Google collegato")}</p>
                 <p className="text-blue-700 text-xs mt-1">{connection?.google_account_email}</p>
               </div>
               {/* 2026-05-27: mostra last_error API dettagliato (es. "API non
@@ -332,10 +332,10 @@ export default function GbpConnectionCard() {
                 <>
                   <p className="text-sm text-muted-foreground">{t("Trovate {n} schede. Seleziona quale collegare:", { n: locations.length })}</p>
                   <Select value={selectedLocationId} onValueChange={setSelectedLocationId}>
-                    <SelectTrigger>
+                    <SelectTrigger data-guide-id="integrazioni-gbp-scegli">
                       <SelectValue placeholder={t("Scegli la scheda Google Business")} />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent data-guide-id="integrazioni-gbp-opzioni">
                       {locations.map((loc) => (
                         <SelectItem key={loc.gbp_location_id} value={loc.gbp_location_id}>
                           <div className="flex flex-col">
@@ -349,6 +349,7 @@ export default function GbpConnectionCard() {
                     </SelectContent>
                   </Select>
                   <Button
+                    data-guide-id="integrazioni-gbp-conferma"
                     onClick={() => selectLocationMutation.mutate()}
                     disabled={!selectedLocationId || selectLocationMutation.isPending}
                     className="w-full"
@@ -376,7 +377,7 @@ export default function GbpConnectionCard() {
 
           {hasLocation && (
             <div className="space-y-3">
-              <div className="rounded-lg bg-emerald-50 p-3">
+              <div data-guide-id="integrazioni-gbp-sede" className="rounded-lg bg-emerald-50 p-3">
                 <div className="flex items-start gap-2">
                   <Building2 className="h-4 w-4 text-emerald-700 mt-0.5 shrink-0" />
                   <div className="flex-1">
@@ -400,7 +401,7 @@ export default function GbpConnectionCard() {
                 </p>
               )}
               {connection?.last_error && (
-                <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                <div data-guide-id="integrazioni-gbp-errore" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
                   <AlertTriangle className="inline h-3 w-3 mr-1" />
                   {messaggioGbpPerCliente(connection.last_error)?.testo}
                   {eSuperAdmin && <span className="block mt-1 text-[11px] text-amber-700">{t("Dettaglio tecnico: {last_error}", { last_error: String(connection.last_error ?? "") })}</span>}
@@ -410,6 +411,7 @@ export default function GbpConnectionCard() {
               <div className="flex gap-2">
                 <Button
                   variant="default"
+                  data-guide-id="integrazioni-gbp-sincronizza"
                   onClick={() => syncMutation.mutate()}
                   disabled={syncing}
                   className="flex-1"
@@ -417,7 +419,7 @@ export default function GbpConnectionCard() {
                   <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
                   {t("Sincronizza ora")}
                 </Button>
-                <Button variant="outline" onClick={() => setDisconnectOpen(true)}>
+                <Button data-guide-id="integrazioni-gbp-scollega" variant="outline" onClick={() => setDisconnectOpen(true)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -429,7 +431,7 @@ export default function GbpConnectionCard() {
       <AlertDialog open={disconnectOpen} onOpenChange={setDisconnectOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Scollegare Google Business Profile?")}</AlertDialogTitle>
+            <AlertDialogTitle data-guide-id="integrazioni-gbp-avviso-scollega">{t("Scollegare Google Business Profile?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.")}
             </AlertDialogDescription>

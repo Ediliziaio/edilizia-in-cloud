@@ -124,7 +124,7 @@ export default function FacebookFormsPage() {
             <p className="text-sm text-muted-foreground max-w-md mx-auto mb-4">
               {t("Per ricevere i contatti dai moduli dei tuoi annunci devi prima collegare il tuo account Meta da questa pagina.")}
             </p>
-            <Button onClick={handleMetaConnect} disabled={!canManageMeta}>
+            <Button data-guide-id="lead-configura" onClick={handleMetaConnect} disabled={!canManageMeta}>
               {t("Configura Meta")}
             </Button>
             {!canManageMeta && (
@@ -188,14 +188,14 @@ export default function FacebookFormsPage() {
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center gap-2">
               <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <h2 className="text-sm font-medium">{t("Ricezione dei contatti")}</h2>
+              <h2 data-guide-id="lead-ricezione" className="text-sm font-medium">{t("Ricezione dei contatti")}</h2>
               {webhookHealth.health === "healthy" && (
                 <Badge className="ml-auto bg-emerald-600 hover:bg-emerald-600 gap-1">
                   <CheckCircle2 className="h-3 w-3" /> {t("Attiva")}
                 </Badge>
               )}
               {webhookHealth.health === "warn" && (
-                <Badge variant="outline" className="ml-auto gap-1 border-amber-400 text-amber-700 bg-amber-50 dark:bg-amber-950/30">
+                <Badge data-guide-id="lead-avviso" variant="outline" className="ml-auto gap-1 border-amber-400 text-amber-700 bg-amber-50 dark:bg-amber-950/30">
                   <Clock className="h-3 w-3" /> {t("Nessun contatto da più di 48 ore")}
                 </Badge>
               )}
@@ -207,7 +207,7 @@ export default function FacebookFormsPage() {
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            <div className="flex gap-6 text-sm flex-wrap">
+            <div data-guide-id="lead-ultimi" className="flex gap-6 text-sm flex-wrap">
               <div>
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Ultimi 7 giorni")}</p>
                 <p className="text-lg font-bold tabular-nums">{webhookHealth.recentCount} <span className="text-xs font-normal text-muted-foreground">{t("contatt")}{webhookHealth.recentCount === 1 ? "o" : "i"}</span></p>
@@ -231,7 +231,7 @@ export default function FacebookFormsPage() {
                 <div className="flex-1 text-xs self-center rounded px-3 py-2 border bg-muted/40 text-muted-foreground">
                     <>
                       {t("Se ti aspettavi dei contatti, apri")}{" "}
-                      <Link to="/azienda/impostazioni/integrazioni" className="text-primary underline">
+                      <Link data-guide-id="lead-problemi" to="/azienda/impostazioni/integrazioni" className="text-primary underline">
                         {t("Integrazioni → Facebook e Instagram → Risolvi problemi")}
                       </Link>.
                     </>
@@ -244,7 +244,7 @@ export default function FacebookFormsPage() {
 
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Moduli collegati")}</h2>
+          <h2 data-guide-id="lead-moduli" className="text-lg font-semibold leading-none tracking-tight">{t("Moduli collegati")}</h2>
           <p className="text-sm text-muted-foreground">
             {forms.length} {t("modul")}{forms.length === 1 ? "o" : "i"} {t("collegat")}{forms.length === 1 ? "o" : "i"}
           </p>
@@ -294,10 +294,11 @@ export default function FacebookFormsPage() {
                         <p className="truncate" title={form.form_name}>{form.form_name}</p>
                         {/* Il codice che Meta dà al modulo serve a chi lo cerca in Meta: sta chiuso. */}
                         <details className="mt-0.5 text-xs font-normal text-muted-foreground">
-                          <summary className="cursor-pointer">{t("Codice del modulo in Meta")}</summary>
+                          <summary data-guide-id={forms.length === 1 ? "lead-codice" : undefined} className="cursor-pointer">{t("Codice del modulo in Meta")}</summary>
                           <div className="mt-1 flex items-center gap-1">
                             <span className="font-mono">{form.form_id}</span>
                             <button
+                              data-guide-id={forms.length === 1 ? "lead-copia" : undefined}
                               type="button"
                               className="flex h-8 w-8 items-center justify-center rounded hover:bg-muted transition-colors"
                               onClick={() => handleCopyId(form.form_id)}

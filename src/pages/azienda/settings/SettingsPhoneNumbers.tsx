@@ -222,15 +222,15 @@ export default function SettingsPhoneNumbers() {
           ? t("Per comprare un numero servono prima i dati dell'azienda, approvati.")
           : <>
             {t("Dove li usi:")}{" "}
-            <Link to="/azienda/centralino" className="font-medium text-foreground underline">{t("Centralino")}</Link>{" · "}
-            <Link to="/azienda/impostazioni/abbonamento?tab=portafoglio" className="font-medium text-foreground underline">{t("Crediti")}</Link>
+            <Link data-guide-id="integrazioni-tel-centralino" to="/azienda/centralino" className="font-medium text-foreground underline">{t("Centralino")}</Link>{" · "}
+            <Link data-guide-id="integrazioni-tel-crediti" to="/azienda/impostazioni/abbonamento?tab=portafoglio" className="font-medium text-foreground underline">{t("Crediti")}</Link>
           </>}
         azione={<>
         {isAdmin && (
         <Dialog open={purchaseOpen} onOpenChange={(open) => { if (purchaseMutation.isPending) return; setPurchaseOpen(open); if (!open) resetPurchase(); }}>
           <NuovoInTestata sempre dati={{ etichetta: t("Acquista un numero"), onClick: () => setPurchaseOpen(true), disabled: !canBuyNumbers }}>
             <DialogTrigger asChild>
-              <Button size="sm" disabled={!canBuyNumbers} className="max-md:h-11">
+              <Button data-guide-id="integrazioni-tel-acquista" size="sm" disabled={!canBuyNumbers} className="max-md:h-11">
                 <Plus className="mr-1.5 h-4 w-4" />{t("Acquista un numero")}
               </Button>
             </DialogTrigger>
@@ -254,7 +254,7 @@ export default function SettingsPhoneNumbers() {
                 <div className="space-y-2">
                   <Label htmlFor="tel-paese">{t("Paese")}</Label>
                   <Select value={searchCountry} onValueChange={setSearchCountry}>
-                    <SelectTrigger id="tel-paese" className="max-md:h-11"><SelectValue /></SelectTrigger>
+                    <SelectTrigger data-guide-id="integrazioni-tel-paese" id="tel-paese" className="max-md:h-11"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="IT">{t("Italia (+39)")}</SelectItem>
                       <SelectItem value="US">{t("Stati Uniti (+1)")}</SelectItem>
@@ -276,7 +276,7 @@ export default function SettingsPhoneNumbers() {
                   />
                 </div>
                 <DialogFooter>
-                  <Button onClick={handleSearch} disabled={isSearching} className="max-md:h-11">
+                  <Button data-guide-id="integrazioni-tel-cerca" onClick={handleSearch} disabled={isSearching} className="max-md:h-11">
                     {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                     {t("Cerca")}
                   </Button>
@@ -291,7 +291,7 @@ export default function SettingsPhoneNumbers() {
                     {t("Nessun numero trovato.")}
                   </p>
                 ) : (
-                  <div className="max-h-80 overflow-y-auto space-y-2">
+                  <div data-guide-id="integrazioni-tel-risultati" className="max-h-80 overflow-y-auto space-y-2">
                     {results.map((num) => (
                       <button
                         key={num.numero}
@@ -313,7 +313,7 @@ export default function SettingsPhoneNumbers() {
 
             {step === "confirm" && selectedNumber && (
               <div className="space-y-4 py-4">
-                <dl className="divide-y rounded-lg border text-sm">
+                <dl data-guide-id="integrazioni-tel-riepilogo" className="divide-y rounded-lg border text-sm">
                   {[
                     [t("Numero"), <span key="n" className="font-mono font-medium">{selectedNumber.numero}</span>],
                     [t("Costo"), prezzo(selectedNumber)],
@@ -328,6 +328,7 @@ export default function SettingsPhoneNumbers() {
                 <div className="space-y-2">
                   <Label htmlFor="tel-etichetta">{t("Etichetta (facoltativa)")}</Label>
                   <Input
+                    data-guide-id="integrazioni-tel-etichetta"
                     id="tel-etichetta"
                     placeholder={t("es. Reception, Supporto...")}
                     value={purchaseLabel}
@@ -337,7 +338,7 @@ export default function SettingsPhoneNumbers() {
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setStep("results")} disabled={purchaseMutation.isPending} className="max-md:h-11">{t("Indietro")}</Button>
-                  <Button onClick={handleConfirmPurchase} disabled={purchaseMutation.isPending} className="max-md:h-11">
+                  <Button data-guide-id="integrazioni-tel-conferma" onClick={handleConfirmPurchase} disabled={purchaseMutation.isPending} className="max-md:h-11">
                     {purchaseMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {t("Conferma l'acquisto")}
                   </Button>
@@ -364,7 +365,7 @@ export default function SettingsPhoneNumbers() {
         ) : numbers.map((num) => {
           const gemelliAi = aiNumbers.filter((n) => n.attivo && senzaSpazi(n.numero) === senzaSpazi(num.phone_number));
           return (
-            <div key={num.id} data-numero={num.id} className="flex items-center gap-3 px-4 py-2">
+            <div data-guide-id={numbers?.length === 1 ? "integrazioni-tel-linea" : undefined} key={num.id} data-numero={num.id} className="flex items-center gap-3 px-4 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
                   <span className="whitespace-nowrap font-mono">{num.phone_number}</span>
@@ -377,12 +378,12 @@ export default function SettingsPhoneNumbers() {
               {isAdmin && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" disabled={releaseMutation.isPending || caricaNumeriAi || erroreNumeriAi} aria-label={t("Rilascia il numero {phone_number}", { phone_number: num.phone_number })} className="h-9 w-9 text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-11">
+                    <Button variant="ghost" size="icon" disabled={releaseMutation.isPending || caricaNumeriAi || erroreNumeriAi} data-guide-id={numbers?.length === 1 ? "integrazioni-tel-rilascia" : undefined} aria-label={t("Rilascia il numero {phone_number}", { phone_number: num.phone_number })} className="h-9 w-9 text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-11">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
-                    <AlertDialogHeader>
+                    <AlertDialogHeader data-guide-id="integrazioni-tel-avviso">
                       <AlertDialogTitle>{t("Rilasciare il numero?")}</AlertDialogTitle>
                       <AlertDialogDescription>
                         {t("{numero} non sarà più tuo e chi lo chiama non ti troverà. Non si può annullare.", { numero: num.phone_number })}
@@ -409,9 +410,9 @@ export default function SettingsPhoneNumbers() {
       <SezioneImpostazione
         id="chiamate-ai"
         titolo={t("Numeri per chiamate AI (voce)")}
-        descrizione={<>{t("L'agente che risponde si sceglie in")}{" "}<Link to="/azienda/agenti-ai?tab=telefonia" className="font-medium text-foreground underline">{t("Agenti AI → Telefonia")}</Link>.</>}
+        descrizione={<>{t("L'agente che risponde si sceglie in")}{" "}<Link data-guide-id="integrazioni-tel-agenti" to="/azienda/agenti-ai?tab=telefonia" className="font-medium text-foreground underline">{t("Agenti AI → Telefonia")}</Link>.</>}
         azione={isAdmin && (
-          <Button variant="outline" size="sm" onClick={() => importTelnyx.mutate()} disabled={importTelnyx.isPending || caricaNumeriAi || erroreNumeriAi} className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:text-left">
+          <Button variant="outline" size="sm" onClick={() => importTelnyx.mutate()} data-guide-id="integrazioni-tel-importa" disabled={importTelnyx.isPending || caricaNumeriAi || erroreNumeriAi} className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:text-left">
             {importTelnyx.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4 shrink-0" />}
             {t("Aggiungi i numeri che hai già")}
           </Button>
@@ -446,7 +447,7 @@ export default function SettingsPhoneNumbers() {
             <ScelteNonLette onRiprova={() => void rileggiConsuntivo()} />
           ) : (
             <>
-              <dl className="flex flex-wrap gap-x-8 gap-y-2 px-4 py-3 text-sm">
+              <dl data-guide-id="integrazioni-tel-consuntivo" className="flex flex-wrap gap-x-8 gap-y-2 px-4 py-3 text-sm">
                 <div><dt className="text-xs text-muted-foreground">{t("Chiamate")}</dt><dd className="font-semibold tabular-nums">{chiamate}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">{t("Minuti")}</dt><dd className="font-semibold tabular-nums">{Number(voiceConsuntivo.minuti)}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">{t("Costo chiamate")}</dt><dd className="font-semibold tabular-nums">{euro(Number(voiceConsuntivo.costo_cliente))}</dd></div>

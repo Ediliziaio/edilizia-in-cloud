@@ -1,0 +1,330 @@
+[
+ [
+  "la fattura mi è tornata indietro",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "lo sdi non ha accettato la fattura",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "fattura rifiutata cosa devo fare",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "mi da errore la fattura elettronica",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "codice fiscale sbagliato la fattura è stata scartata",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "ho mandato una fattura con l'importo sbagliato",
+  "fatt-nota-credito"
+ ],
+ [
+  "devo annullare una fattura già spedita",
+  "fatt-nota-credito"
+ ],
+ [
+  "come si fa lo storno",
+  "fatt-nota-credito"
+ ],
+ [
+  "ho fatto due volte la stessa fattura",
+  "fatt-nota-credito"
+ ],
+ [
+  "fattura inviata al cliente sbagliato",
+  "fatt-nota-credito"
+ ],
+ [
+  "voglio cancellare una bozza di fattura",
+  "fatt-bozza-correggi-elimina"
+ ],
+ [
+  "ho sbagliato la fattura ma non l'ho ancora inviata",
+  "fatt-bozza-correggi-elimina"
+ ],
+ [
+  "mi è arrivato il bonifico di un cliente",
+  "fatt-registra-incasso"
+ ],
+ [
+  "il cliente ha pagato solo una parte",
+  "fatt-registra-incasso"
+ ],
+ [
+  "segnare una fattura come pagata",
+  "fatt-registra-incasso"
+ ],
+ [
+  "ho incassato in contanti",
+  "fatt-registra-incasso"
+ ],
+ [
+  "registrare un pagamento di un cliente",
+  "fatt-registra-incasso"
+ ],
+ [
+  "un cliente non mi ha pagato",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "voglio sapere chi mi deve ancora dei soldi",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "quanto devo ancora incassare",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "clienti in ritardo con i pagamenti",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "elenco fatture non pagate",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "ricordare al cliente di pagare",
+  "fatt-sollecito-cliente"
+ ],
+ [
+  "mandare un sollecito",
+  "fatt-sollecito-cliente"
+ ],
+ [
+  "scrivere al cliente che non ha pagato",
+  "fatt-sollecito-cliente"
+ ],
+ [
+  "fattura unica per più bolle",
+  "fatt-da-piu-ddt"
+ ],
+ [
+  "fatturare i ddt del mese",
+  "fatt-da-piu-ddt"
+ ],
+ [
+  "ho tre bolle dello stesso cliente da fatturare",
+  "fatt-da-piu-ddt"
+ ],
+ [
+  "fatturare un acconto",
+  "fatt-commessa-acconto-sal-saldo"
+ ],
+ [
+  "come faccio la fattura del SAL",
+  "fatt-commessa-acconto-sal-saldo"
+ ],
+ [
+  "fattura a saldo del cantiere",
+  "fatt-commessa-acconto-sal-saldo"
+ ],
+ [
+  "fattura con ritenuta",
+  "fatt-ritenuta-acconto"
+ ],
+ [
+  "devo mettere la ritenuta del 4 per cento per il condominio",
+  "fatt-ritenuta-acconto"
+ ],
+ [
+  "come faccio a fare una fattura",
+  "fatt-crea-invia"
+ ],
+ [
+  "devo fatturare un lavoro finito",
+  "fatt-crea-invia"
+ ],
+ [
+  "mandare la fattura all'agenzia delle entrate",
+  "fatt-crea-invia"
+ ],
+ [
+  "prima fattura come si fa",
+  "fatt-crea-invia"
+ ],
+ [
+  "emettere fattura",
+  "fatt-crea-invia"
+ ],
+ [
+  "mi hanno bocciato la fattura",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "fattura non passata allo sdi",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "perche lo sdi mi rimanda indietro la fattura",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "ho fatturato troppo a un cliente e l'ho gia mandata",
+  "fatt-nota-credito"
+ ],
+ [
+  "fattura gia inviata con iva sbagliata",
+  "fatt-nota-credito"
+ ],
+ [
+  "rendere i soldi a un cliente con nota credito",
+  "fatt-nota-credito"
+ ],
+ [
+  "il cliente mi ha saldato",
+  "fatt-registra-incasso"
+ ],
+ [
+  "dove metto che la fattura l'hanno pagata",
+  "fatt-registra-incasso"
+ ],
+ [
+  "mi hanno dato un anticipo sulla fattura come lo segno",
+  "fatt-registra-incasso"
+ ],
+ [
+  "chi non ha ancora pagato",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "lista di chi mi deve soldi",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "fatture scadute dei clienti",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "fare il sollecito a uno che non paga",
+  "fatt-sollecito-cliente"
+ ],
+ [
+  "mettere insieme le bolle in una fattura",
+  "fatt-da-piu-ddt"
+ ],
+ [
+  "fatturare lo stato avanzamento lavori",
+  "fatt-commessa-acconto-sal-saldo"
+ ],
+ [
+  "devo fare la fattura finale della commessa",
+  "fatt-commessa-acconto-sal-saldo"
+ ],
+ [
+  "il condominio mi trattiene la ritenuta",
+  "fatt-ritenuta-acconto"
+ ],
+ [
+  "creare una fatura nuova",
+  "fatt-crea-invia"
+ ],
+ [
+  "voglio fatturare al cliente come faccio",
+  "fatt-crea-invia"
+ ],
+ [
+  "butta via una fattura non ancora inviata",
+  "fatt-bozza-correggi-elimina"
+ ],
+ [
+  "non capisco perche la fattura non e stata accettata",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "mi e arrivato lo scarto dello sdi",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "ho messo il cliente sbagliato e la fattura e gia andata",
+  "fatt-nota-credito"
+ ],
+ [
+  "il cliente mi ha reso il materiale devo fargli la nota",
+  "fatt-nota-credito"
+ ],
+ [
+  "elimina bozza fattura",
+  "fatt-bozza-correggi-elimina"
+ ],
+ [
+  "mi hanno fatto un bonifico dove lo scrivo",
+  "fatt-registra-incasso"
+ ],
+ [
+  "il signor bianchi ha pagato meta",
+  "fatt-registra-incasso"
+ ],
+ [
+  "chi e in ritardo coi pagamenti",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "quanti soldi devo prendere dai clienti",
+  "fatt-chi-deve-pagare"
+ ],
+ [
+  "voglio scrivere a un cliente moroso",
+  "fatt-sollecito-cliente"
+ ],
+ [
+  "fattura riepilogativa di fine mese dei ddt",
+  "fatt-da-piu-ddt"
+ ],
+ [
+  "fatturare il 30 per cento all inizio dei lavori",
+  "fatt-commessa-acconto-sal-saldo"
+ ],
+ [
+  "ritenuta 4% condominio",
+  "fatt-ritenuta-acconto"
+ ],
+ [
+  "trattenuta del 5 per cento a garanzia",
+  "fatt-ritenuta-garanzia"
+ ],
+ [
+  "la banca mi ha trattenuto l 11 per cento sul bonifico",
+  "fatt-bonifico-parlante"
+ ],
+ [
+  "mettere l iva al 10 in fattura",
+  "fatt-cambiare-iva-riga"
+ ],
+ [
+  "mandare il pdf della fattura per mail",
+  "fatt-email-pdf-cliente"
+ ],
+ [
+  "ho pagato la fattura del fornitore",
+  "fatt-pagare-fornitore"
+ ],
+ [
+  "il cliente dice che la fattura non gli e arrivata",
+  "fatt-cliente-non-ricevuta"
+ ],
+ [
+  "devo fare una bolla per portare il materiale in cantiere",
+  "fatt-creare-stampare-ddt"
+ ],
+ [
+  "trasformare il preavviso in fattura vera",
+  "fatt-proforma-in-fattura"
+ ],
+ [
+  "dal preventivo accettato alla fattura",
+  "fatt-preventivo-in-fattura"
+ ],
+ [
+  "caricare la fattura del fornitore",
+  "fatt-importare-fattura-fornitore"
+ ],
+ [
+  "come si emette una fattura elettronica",
+  "fatt-crea-invia"
+ ]
+]

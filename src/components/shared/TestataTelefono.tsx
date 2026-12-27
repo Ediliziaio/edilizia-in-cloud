@@ -35,6 +35,7 @@ export interface VoceAltre {
 }
 
 export type DatiNuovo = {
+  guideId?: string;
   etichetta: string;
   /** Da tablet, accanto al titolo. */
   breve?: string;
@@ -104,7 +105,7 @@ export function BottonePrincipale({ dati }: { dati: DatiNuovo }) {
   const Icona = dati.icona ?? Plus;
   const spiega = dati.disabled && dati.title;
   return (
-    <Button type="button" className="icona-propria" aria-label={dati.etichetta} title={dati.title} disabled={dati.disabled && !spiega}
+    <Button data-guide-id={dati.guideId} type="button" className="icona-propria" aria-label={dati.etichetta} title={dati.title} disabled={dati.disabled && !spiega}
       aria-disabled={dati.disabled || undefined} onClick={spiega ? () => toast({ title: dati.title }) : dati.onClick}>
       <Icona aria-hidden="true" />
     </Button>

@@ -348,6 +348,7 @@ function DialogProvaEmail({ open, onOpenChange, to, onToChange, mittente, inCors
           <div className="space-y-2">
             <Label htmlFor="prova-destinatario">{t("A chi la mandiamo")}</Label>
             <Input
+              data-guide-id="integrazioni-dominio-destinatario"
               id="prova-destinatario"
               type="email"
               autoComplete="email"
@@ -624,14 +625,14 @@ export default function SettingsEmailDomain({
     </AvvisoSolaLettura>
   );
   const pulsanteProva = (
-    <Button variant="outline" size="sm" className="max-sm:h-11" onClick={apriTest}>
+    <Button variant="outline" size="sm" className="max-sm:h-11" data-guide-id="integrazioni-dominio-prova" onClick={apriTest}>
       <Send className="mr-1.5 h-3.5 w-3.5" />
       {t("Invia una prova")}
     </Button>
   );
   const pulsanteMittente = (
     <Button variant="outline" size="sm" className="max-sm:h-11 max-sm:flex-1" asChild>
-      <Link to={percorsoPreferenze}>{t("Mittente e aspetto")}</Link>
+      <Link data-guide-id="integrazioni-dominio-mittente" to={percorsoPreferenze}>{t("Mittente e aspetto")}</Link>
     </Button>
   );
   const finestraProva = (
@@ -700,6 +701,7 @@ export default function SettingsEmailDomain({
               <Label htmlFor="domain">{t("Il tuo dominio")}</Label>
               <div className="flex flex-wrap gap-2">
                 <Input
+                  data-guide-id="integrazioni-dominio-nome"
                   id="domain"
                   className="min-w-0 flex-1 basis-52 max-sm:h-11"
                   placeholder="tuaazienda.it"
@@ -735,7 +737,7 @@ export default function SettingsEmailDomain({
                       {t("Annulla")}
                     </Button>
                   )}
-                  <Button type="submit" disabled={!puoModificare || !domainValid || addMutation.isPending}>
+                  <Button data-guide-id="integrazioni-dominio-continua" type="submit" disabled={!puoModificare || !domainValid || addMutation.isPending}>
                     {addMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {t("Continua")}
                   </Button>
@@ -793,7 +795,7 @@ export default function SettingsEmailDomain({
     <div className="space-y-4 [&_h3]:[overflow-wrap:anywhere]">
       {avvisoConsulta}
       {tuttiIDomini.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t("I tuoi domini")}>
+        <div className="flex flex-wrap gap-2" role="group" data-guide-id="integrazioni-dominio-elenco" aria-label={t("I tuoi domini")}>
           {tuttiIDomini.map((d) => (
             <Button
               key={d.domain.id}
@@ -835,6 +837,7 @@ export default function SettingsEmailDomain({
                   size="sm"
                   className="h-11 w-11 p-0 max-sm:!flex-none sm:h-9 sm:w-9"
                   disabled={!puoModificare || removeMutation.isPending}
+                  data-guide-id="integrazioni-dominio-rimuovi"
                   aria-label={t("Rimuovi il dominio {domain}", { domain: domain.domain })}
                   title={t("Rimuovi il dominio")}
                 >
@@ -843,7 +846,7 @@ export default function SettingsEmailDomain({
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>{t("Rimuovere il dominio?")}</AlertDialogTitle>
+                  <AlertDialogTitle data-guide-id="integrazioni-dominio-avviso">{t("Rimuovere il dominio?")}</AlertDialogTitle>
                   <AlertDialogDescription>
                     {!mittenti?.marketing
                       ? t("Le campagne non partiranno più da questo dominio. Potrai registrarlo di nuovo quando vuoi.")
@@ -872,9 +875,9 @@ export default function SettingsEmailDomain({
               ? t("Non toglierle dal pannello del dominio: servono per spedire.")
               : t("Poi torna qui e premi «Controlla adesso». Per attivarsi possono servire da pochi minuti a 48 ore.")}
           </p>
-          {!completo && <div className="mt-3"><ProviderGuideAccordion /></div>}
+          {!completo && <div data-guide-id="integrazioni-dominio-provider" className="mt-3"><ProviderGuideAccordion /></div>}
 
-          <ul className="mt-4 divide-y border-t pt-4">
+          <ul data-guide-id="integrazioni-dominio-record" className="mt-4 divide-y border-t pt-4">
             {righe.map((r) => <DnsRow key={`${domain.id}-${r.type}-${r.host}`} record={r} dominio={domain.domain} />)}
             {mostraAltriRecord && facoltative.map((r) => (
               <DnsRow key={`${domain.id}-${r.type}-${r.host}`} record={r} dominio={domain.domain} />
@@ -887,6 +890,7 @@ export default function SettingsEmailDomain({
               size="sm"
               aria-expanded={mostraAltriRecord}
               className="-ml-3 mt-2 text-muted-foreground max-sm:h-11"
+              data-guide-id="integrazioni-dominio-opzionali"
               onClick={() => setMostraAltriRecord((v) => !v)}
             >
               {mostraAltriRecord ? t("Nascondi le righe facoltative") : t("Mostra anche le righe facoltative")}
@@ -900,6 +904,7 @@ export default function SettingsEmailDomain({
             <Button
               className="max-sm:h-11 max-sm:w-full"
               variant={completo ? "outline" : "default"}
+              data-guide-id="integrazioni-dominio-verifica"
               onClick={() => seLibero("controlla", () => verifyMutation.mutate(domain.domain))}
               disabled={!puoModificare || verifyMutation.isPending}
             >
@@ -912,12 +917,12 @@ export default function SettingsEmailDomain({
 
       <div className="flex flex-wrap gap-x-2">
         {completo && records.length > 0 && (
-          <Button variant="ghost" size="sm" aria-expanded={mostraRighe} className="text-muted-foreground max-sm:h-11" onClick={() => setMostraRighe((v) => !v)}>
+          <Button variant="ghost" size="sm" data-guide-id="integrazioni-dominio-vedi-dns" aria-expanded={mostraRighe} className="text-muted-foreground max-sm:h-11" onClick={() => setMostraRighe((v) => !v)}>
             <ChevronDown aria-hidden="true" className={cn("mr-1.5 h-4 w-4 transition-transform", mostraRighe && "rotate-180")} />
             {mostraRighe ? t("Nascondi le righe del dominio") : t("Vedi le righe del dominio")}
           </Button>
         )}
-        <Button variant="ghost" size="sm" className="text-muted-foreground max-sm:h-11" autoFocus={haAnnullato} onClick={() => setAggiungeUnAltro(true)} disabled={!puoModificare}>
+        <Button variant="ghost" size="sm" className="text-muted-foreground max-sm:h-11" autoFocus={haAnnullato} data-guide-id="integrazioni-dominio-aggiungi" onClick={() => setAggiungeUnAltro(true)} disabled={!puoModificare}>
           <Plus className="mr-1.5 h-4 w-4" />
           {t("Aggiungi un altro dominio")}
         </Button>

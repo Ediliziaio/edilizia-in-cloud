@@ -114,8 +114,8 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
                   {p.sync_attivo && p.errore_sync && <div role="alert" className="text-xs text-destructive">{p.errore_sync}</div>}
                 </div>
                 {puoGestire && <div className="flex flex-wrap items-center gap-1">
-                  <Button size="sm" variant="outline" disabled={occupato} onClick={() => setPuntoAuto(p.punto_vendita_id)}>{t("Sincronizzazione")}</Button>
-                  <Button size="sm" variant="ghost" disabled={occupato} onClick={() => setDaScollegare(p)}>{t("Scollega")}</Button>
+                  <Button size="sm" variant="outline" disabled={occupato} data-guide-id={collegamenti.data?.length === 1 ? "integrazioni-cassa-sincronizzazione" : undefined} onClick={() => setPuntoAuto(p.punto_vendita_id)}>{t("Sincronizzazione")}</Button>
+                  <Button size="sm" variant="ghost" disabled={occupato} data-guide-id={collegamenti.data?.length === 1 ? "integrazioni-cassa-scollega" : undefined} onClick={() => setDaScollegare(p)}>{t("Scollega")}</Button>
                 </div>}
               </li>
             ))}
@@ -137,7 +137,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
                   disabled={occupato}
                   onChange={(e) => { setChiave(e.target.value); setPunti(null); setPuntoId(""); setErrore(null); }}
                 />
-                <Button type="submit" variant="outline" disabled={occupato || !chiave.trim()}>{t("Verifica chiave")}</Button>
+                <Button data-guide-id="integrazioni-cassa-verifica" type="submit" variant="outline" disabled={occupato || !chiave.trim()}>{t("Verifica chiave")}</Button>
               </div>
               <p className="text-xs text-muted-foreground">
                 {t("Nel portale Cassa in Cloud, apri Impostazioni account → API e abilita la lettura dei punti vendita e degli scontrini.")}{" "}
@@ -148,7 +148,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-48 max-w-full space-y-1">
                   <Label htmlFor="cassa-punto-collega">{t("Punto vendita")}</Label>
-                  <select id="cassa-punto-collega" className="block h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  <select data-guide-id="integrazioni-cassa-punto" id="cassa-punto-collega" className="block h-10 w-full rounded-md border bg-background px-3 text-sm"
                     value={puntoId} onChange={(e) => setPuntoId(e.target.value)} disabled={occupato}>
                     <option value="">{t("Seleziona un punto vendita")}</option>
                     {punti.map((p) => (
@@ -158,7 +158,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
                     ))}
                   </select>
                 </div>
-                <Button type="button" disabled={occupato || !punto} onClick={collega}>{esistente ? t("Aggiorna collegamento") : t("Collega punto vendita")}</Button>
+                <Button type="button" disabled={occupato || !punto} data-guide-id={esistente ? "integrazioni-cassa-aggiorna" : "integrazioni-cassa-collega"} onClick={collega}>{esistente ? t("Aggiorna collegamento") : t("Collega punto vendita")}</Button>
               </div>
             ) : <p role="status" className="text-sm text-muted-foreground">{t("La chiave non ha accesso a punti vendita.")}</p>)}
           </>
@@ -173,7 +173,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
       <AlertDialog open={!!daScollegare} onOpenChange={(open) => { if (!open) setDaScollegare(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Scollegare {nome}?", { nome: String(daScollegare?.nome ?? "") })}</AlertDialogTitle>
+            <AlertDialogTitle data-guide-id="integrazioni-cassa-conferma-scollega">{t("Scollegare {nome}?", { nome: String(daScollegare?.nome ?? "") })}</AlertDialogTitle>
             <AlertDialogDescription>{t("La chiave viene rimossa. Gli scontrini già importati restano nell’archivio.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

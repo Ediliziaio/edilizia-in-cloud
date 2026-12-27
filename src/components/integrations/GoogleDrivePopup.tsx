@@ -54,21 +54,21 @@ export function GoogleDrivePopup() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 truncate font-medium">{data.email}</p>
         {data.radice && data.stato === "collegato" && (
-          <Button asChild size="sm" variant="outline"><a href={`https://drive.google.com/drive/folders/${encodeURIComponent(data.radice)}`} target="_blank" rel="noopener noreferrer">{t("Apri la cartella")}<ExternalLink className="ml-1.5 size-3.5" /></a></Button>
+          <Button asChild size="sm" variant="outline"><a data-guide-id="integrazioni-drive-cartella" href={`https://drive.google.com/drive/folders/${encodeURIComponent(data.radice)}`} target="_blank" rel="noopener noreferrer">{t("Apri la cartella")}<ExternalLink className="ml-1.5 size-3.5" /></a></Button>
         )}
       </div>
       {data.errore && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t(data.errore)}</p>}
       {data.stato === "da_ricollegare"
-        ? <Button disabled={collega.isPending} onClick={apri}>{t("Ricollega")}</Button>
+        ? <Button data-guide-id="integrazioni-drive-ricollega" disabled={collega.isPending} onClick={apri}>{t("Ricollega")}</Button>
         : (
           <div>
-            <div className="flex justify-between text-xs"><span>{copiati >= totale ? t("Tutti i documenti sono copiati") : t("Copio i documenti…")}</span><span className="tabular-nums">{copiati.toLocaleString(intlCampo())} / {totale.toLocaleString(intlCampo())}</span></div>
+            <div data-guide-id="integrazioni-drive-avanzamento" className="flex justify-between text-xs"><span>{copiati >= totale ? t("Tutti i documenti sono copiati") : t("Copio i documenti…")}</span><span className="tabular-nums">{copiati.toLocaleString(intlCampo())} / {totale.toLocaleString(intlCampo())}</span></div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div className="h-full bg-emerald-600" style={{ width: `${totale ? Math.min(100, (copiati / totale) * 100) : 100}%` }} /></div>
             {!!data.con_errore && <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">{t("{n} file non copiati: riprovo da solo.", { n: data.con_errore })}</p>}
             {data.ultima_copia_dati && <p className="mt-1 text-xs text-muted-foreground">{t("Copia dei dati: {data}", { data: giorno(data.ultima_copia_dati) })}</p>}
           </div>
         )}
-      <fieldset disabled={scegli.isPending}>
+      <fieldset data-guide-id="integrazioni-drive-categorie" disabled={scegli.isPending}>
         <legend className="mb-1.5 font-medium">{t("Cosa copiare")}</legend>
         <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
           {COPIABILI.map((c) => (
@@ -77,7 +77,7 @@ export function GoogleDrivePopup() {
         </div>
       </fieldset>
       {avviso}
-      <Button size="sm" variant="ghost" className="-ml-2 text-destructive" disabled={scollega.isPending}
+      <Button data-guide-id="integrazioni-drive-scollega" size="sm" variant="ghost" className="-ml-2 text-destructive" disabled={scollega.isPending}
         onClick={() => { if (window.confirm(t("Scollegare Google Drive? I file già copiati restano su Google."))) scollega.mutate(undefined, { onError: (e) => toast.error(t("Non salvato"), { description: t(messaggio(e)) }) }); }}>
         {t("Scollega")}
       </Button>

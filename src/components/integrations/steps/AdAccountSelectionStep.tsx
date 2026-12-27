@@ -12,7 +12,7 @@ export function AdAccountSelectionStep({ hook, onAltri }: { hook: ReturnType<typ
     </div>;
   }
   return (
-    <div className="space-y-4">
+    <div data-guide-id="integrazioni-meta-account" className="space-y-4">
       <p className="text-sm text-muted-foreground">
         {t("Scegli l'account con cui fai le sponsorizzate: uno solo per azienda, e lo cambi quando vuoi. Se non fai pubblicità lascia vuoto: pagine e lead funzionano lo stesso.")}
       </p>
@@ -26,7 +26,7 @@ export function AdAccountSelectionStep({ hook, onAltri }: { hook: ReturnType<typ
       {onAltri && (
         <p className="text-xs text-muted-foreground">
           {t("Non trovi un account?")}{" "}
-          <button type="button" onClick={onAltri} className="font-medium text-blue-700 underline underline-offset-2">{t("Riprendili da Facebook")}</button>
+          <button type="button" data-guide-id="integrazioni-meta-ricarica-account" onClick={onAltri} className="font-medium text-blue-700 underline underline-offset-2">{t("Riprendili da Facebook")}</button>
         </p>
       )}
     </div>

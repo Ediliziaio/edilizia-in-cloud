@@ -29,11 +29,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * CompanyProfileForm).
  */
 const SEZIONI_UFFICIO: VoceIndice[] = [
-  { id: "dati-azienda", etichetta: "Dati" },
-  { id: "logo", etichetta: "Logo" },
-  { id: "recensioni", etichetta: "Recensioni" },
-  { id: "portale-clienti", etichetta: "Portale" },
-  { id: "bonus", etichetta: "Bonus" },
+  { id: "dati-azienda", guideId: "profilo-scheda-dati", etichetta: "Dati" },
+  { id: "logo", guideId: "profilo-scheda-logo", etichetta: "Logo" },
+  { id: "recensioni", guideId: "profilo-scheda-recensioni", etichetta: "Recensioni" },
+  { id: "portale-clienti", guideId: "profilo-scheda-portale", etichetta: "Portale" },
+  { id: "bonus", guideId: "profilo-scheda-bonus", etichetta: "Bonus" },
 ];
 
 export default function SettingsProfile() {
@@ -84,7 +84,7 @@ export default function SettingsProfile() {
 
       {/* disabled su un fieldset spegne ogni campo e pulsante che contiene (solo lettura onesta). */}
       <fieldset disabled={!canEdit} className="m-0 min-w-0 space-y-3 border-0 p-0">
-        <div hidden={!isMobile && attiva !== "dati-azienda"}>
+        <div data-guide-id={isMobile ? "profilo-scheda-dati" : undefined} hidden={!isMobile && attiva !== "dati-azienda"}>
         <SezioneImpostazione
           id="dati-azienda"
           titolo={t("Dati dell'azienda")}
@@ -103,7 +103,7 @@ export default function SettingsProfile() {
 
         </div>
         {canEdit && (
-          <div hidden={!isMobile && attiva !== "logo"}>
+          <div data-guide-id={isMobile ? "profilo-scheda-logo" : undefined} hidden={!isMobile && attiva !== "logo"}>
           <SezioneImpostazione
             id="logo"
             titolo={t("Logo")}

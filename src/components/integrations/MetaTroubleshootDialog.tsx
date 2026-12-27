@@ -143,7 +143,7 @@ export function MetaTroubleshootDialog({
             </AccordionContent>
           </AccordionItem>
 
-          <AccordionItem value="pagine">
+          <AccordionItem data-guide-id="integrazioni-meta-problemi-pagine" value="pagine">
             <AccordionTrigger className="text-sm">
               <span className="flex items-center gap-2 text-left">
                 <LayoutList className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -154,7 +154,7 @@ export function MetaTroubleshootDialog({
               <p className="text-sm text-muted-foreground">
                 {t("Se una pagina non compare nell'elenco, rifai il collegamento: l'elenco viene aggiornato con tutte le pagine a cui il tuo account Facebook ha accesso. Se manca ancora, verifica sul Business Manager di avere il ruolo sulla pagina.")}
               </p>
-              <Button size="sm" onClick={handleReconnect}>{t("Aggiorna elenco pagine")}</Button>
+              <Button size="sm" data-guide-id="integrazioni-meta-aggiorna-pagine" onClick={handleReconnect}>{t("Aggiorna elenco pagine")}</Button>
             </AccordionContent>
           </AccordionItem>
 
@@ -192,7 +192,7 @@ export function MetaTroubleshootDialog({
               )}
               <div className="flex items-center gap-2">
                 <Select value={days} onValueChange={setDays}>
-                  <SelectTrigger className="w-44">
+                  <SelectTrigger data-guide-id="integrazioni-meta-recupero-periodo" className="w-44">
                     <SelectValue placeholder={t("Periodo")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -201,7 +201,7 @@ export function MetaTroubleshootDialog({
                     ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" onClick={handleBackfill} disabled={syncing || !integration}>
+                <Button size="sm" data-guide-id="integrazioni-meta-recupero" onClick={handleBackfill} disabled={syncing || !integration}>
                   {syncing ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
                   ) : (

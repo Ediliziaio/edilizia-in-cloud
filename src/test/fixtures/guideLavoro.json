@@ -1,0 +1,386 @@
+[
+ {
+  "id": "CAN-1831",
+  "titolo": "Come fisso un sopralluogo se devo ancora scegliere il tecnico?",
+  "percorso": "/azienda/ordini?tab=sopralluoghi",
+  "domande": [
+   "Dove segno la visita in cantiere?",
+   "Come metto il giorno e l’ora del sopralluogo?",
+   "Posso prendere appuntamento senza sapere chi ci va?",
+   "Perché non posso scrivere l’ora?",
+   "Vedo le 10:30 ma dice da programmare, è fissato?",
+   "Devo già avere una commessa per segnare la visita?",
+   "Come salvo l’indirizzo della casa da ristrutturare?",
+   "Come prenoto il rilievo senza avvisare il cliente?",
+   "Trovo solo i modelli, dove creo il sopralluogo?",
+   "Come controllo che sia rimasta la data giusta?",
+   "Come vedo se due appuntamenti si sovrappongono?",
+   "Perché Sposta data mi propone un tecnico anche se la visita è da assegnare?"
+  ],
+  "faq": [
+   "Devo già avere una commessa?",
+   "Posso uscire senza creare la scheda?",
+   "«Modifica» apre un calendario?",
+   "Dove controllo gli appuntamenti che si sovrappongono?",
+   "«Conflitti» indica zero. Posso promettere al cliente che il tecnico è libero?",
+   "La visita è già salvata. Dove preparo un altro orario?",
+   "Come evito di assegnare la visita per sbaglio?",
+   "Trovo solo «Modelli di sopralluogo».",
+   "«Ora» è grigio.",
+   "Leggo ancora 10:30 dopo aver tolto il giorno.",
+   "Il tecnico è già occupato a quell’ora."
+  ],
+  "testo": "Apri «Sopralluoghi» dentro «Commesse» e scegli «Nuovo sopralluogo». Lascia il tecnico «Da assegnare», scegli prima il giorno e poi l’ora e controlla che entrambi compaiano in «Appuntamento» prima di creare la bozza.",
+  "principale": true
+ },
+ {
+  "id": "VEN-1832",
+  "titolo": "Come salvo una richiesta di preventivo se ho solo l’email della persona?",
+  "percorso": "/azienda/marketing/contatti",
+  "domande": [
+   "Come aggiungo un contatto senza telefono?",
+   "Ho solo la mail, devo inventare un numero?",
+   "Dove metto una persona che mi ha chiesto un preventivo?",
+   "Perché mi chiede sia telefono sia email?",
+   "Come registro un potenziale cliente senza partita IVA?",
+   "Perché Aggiungi resta grigio?",
+   "Come evito di inserire due volte la stessa persona?",
+   "Dove ritrovo quello che ho scritto quando ho creato il contatto?",
+   "La scheda dice nessuna nota, ho perso la richiesta?",
+   "Come correggo le informazioni sul lavoro richiesto?"
+  ],
+  "faq": [
+   "Devo già avere una partita IVA?",
+   "Devo premere «Aggiungi nota» per recuperare la richiesta?",
+   "Ho creato anche un’offerta?",
+   "«Aggiungi» è grigio anche dopo aver scritto il nome.",
+   "Vedo un asterisco sia su «Telefono» sia su «Email».",
+   "Ho salvato la richiesta ma leggo «Nessuna nota».",
+   "Trovo già la stessa email."
+  ],
+  "testo": "Cerca l’email in «Lead / Potenziali Clienti». Se la persona manca, scegli «Aggiungi contatto» e inserisci nome ed email, lasciando vuoto il telefono.",
+  "principale": true
+ },
+ {
+  "id": "VEN-1834",
+  "titolo": "Come mi ricordo di richiamare chi non mi ha risposto?",
+  "percorso": "/azienda/marketing/opportunita",
+  "domande": [
+   "Dove segno che devo riprovare domani?",
+   "Come programma il commerciale la prossima telefonata?",
+   "Come faccio a ricordarmi di sentire il cliente?",
+   "Dove metto giorno e ora del richiamo?",
+   "Posso farmi avvisare un quarto d’ora prima?",
+   "Come scelgo chi deve richiamare?",
+   "Come lascio un appunto su quello che devo chiedere?",
+   "Perché Domani mi mette le dieci?",
+   "Come controllo se ho già fissato un richiamo?",
+   "Se manca il telefono posso segnare lo stesso un promemoria?"
+  ],
+  "faq": [
+   "Il cliente viene chiamato quando salvo?",
+   "L’appunto è obbligatorio?",
+   "Dove rileggo la nota?",
+   "Ho scelto domani ma l’ora è sbagliata.",
+   "Il richiamo è registrato ma non ho il numero.",
+   "Non vedo il preavviso."
+  ],
+  "testo": "Apri la trattativa e scegli «Pianifica richiamo». Controlla giorno, ora e incaricato, poi clicca «Salva richiamo» e cerca «Da richiamare» nella scheda.",
+  "principale": true
+ },
+ {
+  "id": "VEN-1835",
+  "titolo": "Come preparo un preventivo rapido per una parte del lavoro senza perdere la stima iniziale?",
+  "percorso": "/azienda/marketing/opportunita",
+  "domande": [
+   "Come faccio un preventivo direttamente dalla trattativa?",
+   "Il cliente vuole solo il prezzo di due pezzi, da dove comincio?",
+   "Dove trovo Preventivo rapido?",
+   "Perché mi apre la scelta del tipo di lavoro?",
+   "Come aggiungo un articolo del listino all’offerta?",
+   "Come faccio il dieci per cento di sconto su tutto?",
+   "Perché il valore della trattativa è cambiato dopo la bozza?",
+   "Come rimetto il valore iniziale senza cambiare il preventivo?",
+   "Come salvo l’offerta senza mandarla al cliente?",
+   "Dove controllo se lo sconto è stato tolto una volta sola?"
+  ],
+  "faq": [
+   "Ho già spedito qualcosa?",
+   "Perché la riga resta a 190 €?",
+   "Devo preparare un altro preventivo per correggere la stima?",
+   "Mi chiede «Che preventivo vuoi creare?».",
+   "Lo sconto sembra troppo alto.",
+   "L’IVA è cambiata quando ho scelto il prodotto.",
+   "La trattativa vale solo quanto i due pezzi."
+  ],
+  "testo": "Apri la trattativa, annota il valore iniziale e scegli «Preventivi» → «Preventivo rapido». Dopo «Salva Bozza Preventivo» ricontrolla la stima della trattativa perché nella prova è stata sostituita dal totale della bozza.",
+  "principale": true
+ },
+ {
+  "id": "VEN-1836",
+  "titolo": "Come modifico un preventivo già consegnato senza perdere la prima offerta?",
+  "percorso": "/azienda/marketing/preventivi",
+  "domande": [
+   "Come cambio un preventivo già inviato?",
+   "Il cliente vuole un pezzo in più, devo rifare tutto?",
+   "Come tengo anche la vecchia offerta?",
+   "Come preparo una seconda proposta senza modificare la prima?",
+   "Dove trovo Duplica sul preventivo?",
+   "Come cambio la quantità sulla copia?",
+   "Perché mi mostra ancora il vecchio importo?",
+   "Perché non trovo il preventivo con il numero OFF?",
+   "Come controllo le esclusioni prima di rimandare il preventivo?",
+   "La revisione viene spedita automaticamente?"
+  ],
+  "faq": [
+   "Devo segnare la nuova offerta come inviata?",
+   "Resta lo sconto della prima offerta?",
+   "Il cliente vede la nuova versione dal vecchio collegamento?",
+   "Cercando il codice vedo «Nessun risultato con i filtri attuali».",
+   "Ho salvato ma vedo ancora due pezzi e il vecchio prezzo.",
+   "Ci sono due offerte dello stesso importo.",
+   "Le note non riportano più la posa esclusa."
+  ],
+  "testo": "Trova l’offerta in «Preventivi/Computi» e scegli «Duplica» dalle azioni della sua riga. Cambia titolo, quantità e note nella nuova «Bozza», poi confronta i due importi nell’elenco.",
+  "principale": true
+ },
+ {
+  "id": "VEN-1837",
+  "titolo": "Perché il preventivo risulta inviato ma il cliente dice di non aver ricevuto la mail?",
+  "percorso": "/azienda/marketing/preventivi",
+  "domande": [
+   "Come capisco se è davvero partita la mail del preventivo?",
+   "Dove cerco le aperture dell’offerta?",
+   "Inviato al cliente significa che ha letto il preventivo?",
+   "Ho cambiato lo stato e al cliente non è arrivato niente, perché?",
+   "Il cliente non trova la mail, devo rimandarla?",
+   "Perché mi dice che non è stato preparato per l’invio?",
+   "Dove controllo lo storico delle spedizioni del preventivo?",
+   "Ultima modifica è la data in cui il cliente ha aperto il documento?",
+   "Ho consegnato il preventivo a mano, perché non vedo aperture?",
+   "Aspetta la risposta vuol dire che il cliente ha ricevuto il documento?"
+  ],
+  "faq": [
+   "Devo cliccare «Apri preventivo» per fare il controllo?",
+   "Posso dire che il cliente non lo ha letto?",
+   "Come preparo l’invio se manca?",
+   "Leggo «Aspetta la risposta». Significa che la mail è arrivata?",
+   "Non trovo il preventivo cercando il codice.",
+   "In «Invii e firma» manca la data di apertura.",
+   "Ho più offerte dello stesso importo."
+  ],
+  "testo": "Apri il titolo del preventivo e leggi «Invii e firma». Lo stato «Inviato al cliente» può essere stato scelto a mano e da solo non conferma né la spedizione della mail né la sua apertura.",
+  "principale": true
+ },
+ {
+  "id": "cli-importa-excel",
+  "titolo": "Come importo i clienti da un file Excel?",
+  "percorso": "/azienda/clienti",
+  "domande": [
+   "ho i clienti in un foglio Excel, come li carico",
+   "voglio portare qui la mia rubrica",
+   "importare tanti clienti insieme",
+   "alcune righe non sono state importate",
+   "mi scarta delle righe del file",
+   "come devono chiamarsi le colonne",
+   "i clienti li ho nel vecchio programma",
+   "si può caricare un CSV",
+   "ho paura di caricare i clienti doppi",
+   "quanti clienti ha importato davvero?"
+  ],
+  "faq": [
+   "Posso caricare di nuovo lo stesso file?",
+   "Va bene anche un PDF?",
+   "Leggi «Nome/cognome o ragione sociale mancanti»",
+   "Leggi «Email non valida»",
+   "Leggi «Campi obbligatori mancanti»",
+   "Ne ha importati meno del previsto",
+   "La finestra si chiude senza dirti com'è andata"
+  ],
+  "testo": "Carichi il file, controlli che le colonne siano giuste e importi. Le righe con errori vengono saltate, le altre entrano.",
+  "principale": true
+ },
+ {
+  "id": "comm-fasi",
+  "titolo": "Come divido la commessa in fasi e lavorazioni?",
+  "percorso": "/azienda/ordini",
+  "domande": [
+   "come metto le fasi del cantiere",
+   "voglio dividere il lavoro in demolizioni, impianti e posa",
+   "dove scrivo le lavorazioni da fare",
+   "la commessa è vuota, non ci sono le fasi",
+   "come metto le date a ogni fase",
+   "ho già il computo, posso prendere le fasi da lì",
+   "faccio sempre gli stessi lavori, c’è un modello?",
+   "ho sbagliato una fase, come la tolgo",
+   "come segno che una fase è finita",
+   "non riesco a cancellare una fase"
+  ],
+  "faq": [
+   "Per un lavoro piccolo servono le fasi?",
+   "Posso prenderle da un computo?",
+   "Posso riusarle?",
+   "Leggi «Inserisci il nome della fase»",
+   "La stessa fase compare due volte",
+   "Le date non vengono accettate"
+  ],
+  "testo": "Apri la commessa, vai in «Cantiere» e poi «Lavorazioni». Aggiungi le fasi una alla volta, da un modello o da un computo.",
+  "principale": true
+ },
+ {
+  "id": "comm-guadagno",
+  "titolo": "Come capisco se sto guadagnando su una commessa?",
+  "percorso": "/azienda/ordini",
+  "domande": [
+   "ci sto guadagnando o ci sto perdendo",
+   "quanto mi resta su questo cantiere",
+   "il margine non mi torna",
+   "perché il guadagno è così alto",
+   "manca il costo degli operai",
+   "ho pagato i materiali ma qui non li vedo",
+   "quanto ho speso finora",
+   "il cantiere sta costando più del previsto",
+   "dove vedo l’utile di un lavoro",
+   "la commessa dice margine da verificare",
+   "il costo non corrisponde alle fatture"
+  ],
+  "faq": [
+   "Le timbrature diventano subito costo?",
+   "Posso vedere tutte le commesse insieme?",
+   "Posso stampare il conto?",
+   "Il margine è troppo alto",
+   "Leggi «Ore lavorate senza costo»",
+   "Una fattura c’è ma il costo non compare",
+   "«Guadagno ad oggi» è un trattino"
+  ],
+  "testo": "Apri la commessa, poi «Economia, Pagamenti e SAL» e «Margini e costi». Guarda «Guadagno ad oggi», ma prima leggi gli avvisi sui dati mancanti.",
+  "principale": true
+ },
+ {
+  "id": "comm-nuova",
+  "titolo": "Come apro una commessa nuova?",
+  "percorso": "/azienda/ordini/nuovo",
+  "domande": [
+   "devo aprire un cantiere nuovo, da dove parto",
+   "il cliente ha firmato, come creo la commessa",
+   "come inserisco un lavoro nuovo",
+   "dove metto un cantiere appena preso",
+   "non mi fa salvare la commessa",
+   "dice che manca qualcosa e non va avanti",
+   "posso aprire il lavoro anche senza preventivo",
+   "ho il contratto in PDF, devo ricopiare tutto?",
+   "come metto l’indirizzo del cantiere",
+   "si parte lunedì e la commessa non c’è ancora"
+  ],
+  "faq": [
+   "Devo per forza avere un preventivo?",
+   "Posso leggere i dati dal contratto?",
+   "Devo mettere subito le fasi?",
+   "Leggi «Importo non valido»",
+   "Leggi «Scadenze non coerenti»",
+   "Leggi «Hai raggiunto il limite di commesse attive»"
+  ],
+  "testo": "Vai in «Commesse», premi «Nuova Commessa», compila cliente, lavoro e importo, poi premi «Crea commessa».",
+  "principale": true
+ },
+ {
+  "id": "comm-squadra-settimana",
+  "titolo": "Come preparo la settimana della squadra, se una persona è già impegnata?",
+  "percorso": "/azienda/ordini?tab=programmazione",
+  "domande": [
+   "chi mando in cantiere lunedì",
+   "devo fare il programma della settimana",
+   "come assegno gli operai ai cantieri",
+   "Marco è già su un altro lavoro, cosa faccio",
+   "ho messo la stessa persona in due posti",
+   "mi dice che è già impegnato",
+   "come copio il programma di oggi a domani",
+   "chi è libero domani mattina",
+   "uno è in ferie e l’ho messo in programma",
+   "come sposto un cantiere al giorno dopo"
+  ],
+  "faq": [
+   "Se salvo la giornata gli operai la vedono?",
+   "La persona è sotto «Già in altri lavori»",
+   "Nel controllo leggi «Bloccante»",
+   "Leggi «Qualcun altro ha cambiato la giornata»"
+  ],
+  "testo": "Apri «Programmazione», scegli il giorno, aggiungi il cantiere e assegna le persone. Resta una bozza finché non la pubblichi.",
+  "principale": true
+ },
+ {
+  "id": "comm-variante",
+  "titolo": "Come faccio una variante già firmata su carta e la metto nel contratto?",
+  "percorso": "/azienda/ordini",
+  "domande": [
+   "il cliente vuole un lavoro in più",
+   "come aggiungo una variante al contratto",
+   "hanno cambiato idea sulle piastrelle, costa di più",
+   "lavoro extra non previsto, come lo faccio firmare",
+   "ha firmato su carta, dove la carico",
+   "ho fatto un extra e non so se verrà pagato",
+   "devo togliere un lavoro dal contratto",
+   "il totale della commessa non è cambiato dopo la variante"
+  ],
+  "faq": [
+   "Dove vedo il lavoro da fare?",
+   "Il totale del contratto non è cambiato"
+  ],
+  "testo": "Nella commessa la variante si chiama «lavoro extra». La scrivi in «Lavori extra», controlli il PDF e carichi la copia firmata. Solo allora entra nel contratto.",
+  "principale": true
+ },
+ {
+  "id": "mag-reso-cantiere",
+  "titolo": "Come riporto in magazzino il materiale che avanza?",
+  "percorso": "/azienda/magazzino",
+  "domande": [
+   "è avanzato materiale dal cantiere",
+   "riporto indietro i sacchi non usati",
+   "come faccio un reso dal cantiere",
+   "ho preso troppa roba",
+   "rimettere in magazzino quello che non è servito",
+   "il cantiere è finito e ci sono avanzi",
+   "voglio togliere il costo dalla commessa",
+   "il materiale non compare per fare il reso",
+   "rientro merce in magazzino"
+  ],
+  "faq": [
+   "Serve una fattura per il reso?",
+   "È un reso al fornitore?",
+   "Leggi «Non risultano prelievi tracciati di questa commessa nel magazzino selezionato.»",
+   "Il residuo è più basso di quello che hai in mano",
+   "Leggi «Inserisci una quantità intera maggiore di zero.»",
+   "Hai fatto rientrare troppi pezzi"
+  ],
+  "testo": "Apri «Reso da cantiere», scegli la commessa e scrivi quanto rientra. Il costo della commessa diminuisce.",
+  "principale": true
+ },
+ {
+  "id": "scad-da-pagare",
+  "titolo": "Come vedo le scadenze da pagare?",
+  "percorso": "/azienda/scadenzario",
+  "domande": [
+   "quanto devo pagare questo mese",
+   "chi devo pagare",
+   "quali fatture dei fornitori scadono",
+   "ho pagamenti in ritardo?",
+   "vedere le Ri.Ba. di fine mese",
+   "elenco dei pagamenti ai fornitori",
+   "quanti soldi escono a gennaio",
+   "la scadenza ha la data sbagliata",
+   "una fattura del fornitore non compare tra i pagamenti",
+   "mi serve la lista dei pagamenti per la banca"
+  ],
+  "faq": [
+   "Il programma fa il bonifico?",
+   "Dove trovo quelle scadute prima?",
+   "Una fattura non compare",
+   "Leggi «Da registrare»",
+   "Leggi «Importi non visibili con i tuoi permessi»",
+   "La data è sbagliata",
+   "Leggi «Non riesco a caricare le scadenze»"
+  ],
+  "testo": "Nello «Scadenzario» premi il riquadro «Da pagare»: vedi cosa scade, quanto e a chi.",
+  "principale": true
+ }
+]

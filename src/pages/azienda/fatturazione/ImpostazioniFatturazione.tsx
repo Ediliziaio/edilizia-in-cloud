@@ -388,7 +388,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
           scelta: activeTab,
           onCambia: setActiveTab,
         }}>
-          {!soloLettura && !isError && <SalvaImpostazioni
+          {!soloLettura && !isError && <SalvaImpostazioni guideId="fatt-salva"
             modificato={isDirty} inCorso={saving} onSalva={handleSave}
             disabled={saving || !(isDirty || senzaScheda)}
             etichetta={senzaScheda ? t("Crea la scheda e salva") : undefined}
@@ -432,12 +432,12 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     className="hidden"
                     onChange={(e) => e.target.files?.[0] && handleLogoUpload(e.target.files[0])}
                   />
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={uploadingLogo}>
+                  <Button data-guide-id="fatt-logo" variant="outline" size="sm" className="gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={uploadingLogo}>
                     <Upload className="h-3.5 w-3.5" />
                     {current.logo_url ? t("Cambia logo") : t("Carica logo")}
                   </Button>
                   {current.logo_url && (
-                    <Button variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive/80 ml-2" onClick={() => updateField("logo_url", null)}>
+                    <Button data-guide-id="fatt-rimuovi-logo" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive/80 ml-2" onClick={() => updateField("logo_url", null)}>
                       <Trash2 className="h-3.5 w-3.5" />
                       {t("Rimuovi")}
                     </Button>
@@ -451,16 +451,16 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
           {/* Dati Aziendali */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{t("Dati Aziendali")}</CardTitle>
+              <CardTitle data-guide-id="fatt-dati" className="text-base">{t("Dati Aziendali")}</CardTitle>
               <CardDescription>{t("Informazioni anagrafiche utilizzate nei documenti fiscali e nella fatturazione elettronica.")}</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2 sm:col-span-2"><Label htmlFor="az-ragione-sociale">{t("Ragione Sociale / Denominazione")}</Label><Input id="az-ragione-sociale" value={current.ragione_sociale ?? ""} onChange={(e) => updateField("ragione_sociale", e.target.value)} placeholder={t("Es. Edilizia Rossi S.r.l.")} /></div>
+              <div className="space-y-2 sm:col-span-2"><Label htmlFor="az-ragione-sociale">{t("Ragione Sociale / Denominazione")}</Label><Input data-guide-id="fatt-ragione" id="az-ragione-sociale" value={current.ragione_sociale ?? ""} onChange={(e) => updateField("ragione_sociale", e.target.value)} placeholder={t("Es. Edilizia Rossi S.r.l.")} /></div>
               <div className="space-y-2"><Label htmlFor="az-partita-iva">{t("Partita IVA")}</Label><Input id="az-partita-iva" value={current.partita_iva ?? ""} onChange={(e) => updateField("partita_iva", e.target.value)} className="font-mono" placeholder="12345678901" maxLength={11} /></div>
               <div className="space-y-2"><Label htmlFor="az-codice-fiscale">{t("Codice Fiscale")}</Label><Input id="az-codice-fiscale" value={current.codice_fiscale ?? ""} onChange={(e) => updateField("codice_fiscale", e.target.value)} className="font-mono uppercase" placeholder={t("RSSMRA80A01H501U")} /></div>
               <div className="space-y-2"><Label htmlFor="az-forma-giuridica">{t("Forma Giuridica")}</Label>
                 <Select value={current.forma_giuridica ?? ""} onValueChange={(v) => updateField("forma_giuridica", v)}>
-                  <SelectTrigger id="az-forma-giuridica"><SelectValue placeholder={t("Seleziona...")} /></SelectTrigger>
+                  <SelectTrigger data-guide-id="fatt-forma" id="az-forma-giuridica"><SelectValue placeholder={t("Seleziona...")} /></SelectTrigger>
                   <SelectContent>
                     {["SRL", "SRLS", "SPA", "SAS", "SNC", "SS", "Ditta Individuale", "Libero Professionista", "Cooperativa", "Associazione", "Altro"].map((fg) => (
                       <SelectItem key={fg} value={fg}>{fg === "Altro" ? t("Altro") : fg}</SelectItem>
@@ -468,7 +468,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2"><Label htmlFor="az-pec">PEC</Label><Input id="az-pec" value={current.pec ?? ""} onChange={(e) => updateField("pec", e.target.value)} type="email" placeholder="azienda@pec.it" /></div>
+              <div className="space-y-2"><Label htmlFor="az-pec">PEC</Label><Input data-guide-id="fatt-pec" id="az-pec" value={current.pec ?? ""} onChange={(e) => updateField("pec", e.target.value)} type="email" placeholder="azienda@pec.it" /></div>
               <div className="space-y-2"><Label htmlFor="az-email">Email</Label><Input id="az-email" value={current.email ?? ""} onChange={(e) => updateField("email", e.target.value)} type="email" placeholder="info@azienda.it" /></div>
               <div className="space-y-2"><Label htmlFor="az-telefono">{t("Telefono")}</Label><Input id="az-telefono" value={current.telefono ?? ""} onChange={(e) => updateField("telefono", e.target.value)} placeholder="+39 02 1234567" /></div>
               <div className="space-y-2"><Label htmlFor="az-sito-web">{t("Sito Web")}</Label><Input id="az-sito-web" value={current.sito_web ?? ""} onChange={(e) => updateField("sito_web", e.target.value)} placeholder="https://www.azienda.it" /></div>
@@ -479,7 +479,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
           <Card>
             <CardHeader><CardTitle className="text-base">{t("Sede Legale")}</CardTitle></CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2 sm:col-span-2"><Label htmlFor="az-indirizzo">{t("Indirizzo")}</Label><CampoIndirizzo
+              <div data-guide-id="fatt-sede" className="space-y-2 sm:col-span-2"><Label htmlFor="az-indirizzo">{t("Indirizzo")}</Label><CampoIndirizzo
                 id="az-indirizzo"
                 value={current.indirizzo_via ?? ""}
                 onChange={(v) => updateField("indirizzo_via", v)}
@@ -491,7 +491,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                 placeholder={t("Via Roma")}
               /></div>
               <div className="space-y-2"><Label htmlFor="az-civico">{t("N. Civico")}</Label><Input id="az-civico" value={current.indirizzo_numero_civico ?? ""} onChange={(e) => updateField("indirizzo_numero_civico", e.target.value)} placeholder="1" /></div>
-              <div className="space-y-2"><Label htmlFor="az-cap">CAP</Label><Input id="az-cap" value={current.indirizzo_cap ?? ""} onChange={(e) => updateField("indirizzo_cap", e.target.value)} placeholder="00100" maxLength={5} /></div>
+              <div className="space-y-2"><Label htmlFor="az-cap">CAP</Label><Input data-guide-id="fatt-cap" id="az-cap" value={current.indirizzo_cap ?? ""} onChange={(e) => updateField("indirizzo_cap", e.target.value)} placeholder="00100" maxLength={5} /></div>
               <div className="space-y-2"><Label htmlFor="az-comune">{t("Comune")}</Label><ComuneAutocomplete selezioneCompleta id="az-comune" value={current.indirizzo_comune ?? ""} onValueChange={v => updateField("indirizzo_comune",v)} placeholder={t("Roma")}
                 onSelect={c => setForm(prev=>({...prev, indirizzo_comune:c.comune, indirizzo_cap:c.cap, indirizzo_provincia:c.provinciaSigla}))} />
                 <small>{sedeFiscale(current).regione}</small></div>
@@ -514,7 +514,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <div className="space-y-2">
                 <Label htmlFor="fisc-regime">{t("Regime Fiscale")}</Label>
                 <Select value={current.regime_fiscale ?? "RF01"} onValueChange={(v) => updateField("regime_fiscale", v)}>
-                  <SelectTrigger id="fisc-regime"><SelectValue /></SelectTrigger>
+                  <SelectTrigger data-guide-id="fatt-regime" id="fisc-regime"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(REGIMI_FISCALI).map(([k, v]) => (
                       <SelectItem key={k} value={k}>{k} — {v}</SelectItem>
@@ -547,6 +547,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                 <div className="space-y-2">
                   <Label htmlFor="fisc-rea-ufficio">{t("Ufficio REA (provincia)")}</Label>
                   <Input
+                    data-guide-id="fatt-rea"
                     id="fisc-rea-ufficio"
                     value={current.rea_ufficio ?? ""}
                     onChange={(e) => updateField("rea_ufficio", e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) || null)}
@@ -567,7 +568,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                 </div>
                 {eSocietaDiCapitali(current.forma_giuridica) && (
                   <div className="space-y-2">
-                    <Label htmlFor="fisc-capitale">{t("Capitale sociale versato (€)")}</Label>
+                    <Label data-guide-id="fatt-capitale" htmlFor="fisc-capitale">{t("Capitale sociale versato (€)")}</Label>
                     <CampoDecimale
                       id="fisc-capitale"
                       value={current.capitale_sociale}
@@ -585,6 +586,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     <p className="text-xs text-muted-foreground mt-0.5">{t("In fattura esce «in liquidazione» (LS) invece di «non in liquidazione» (LN).")}</p>
                   </div>
                   <Switch
+                    data-guide-id="fatt-liquidazione"
                     id="fisc-liquidazione"
                     checked={current.stato_liquidazione === "LS"}
                     onCheckedChange={(v) => updateField("stato_liquidazione", v ? "LS" : "LN")}
@@ -610,6 +612,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <div className="space-y-2 max-w-xs">
                 <Label htmlFor="durc-scadenza">{t("Scadenza DURC")}</Label>
                 <Input
+                  data-guide-id="fatt-durc"
                   id="durc-scadenza"
                   type="date"
                   value={current.durc_expiry_date ?? ""}
@@ -657,7 +660,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <div className="space-y-2">
                     <Label htmlFor="colore-fattura">{t("Colore di titoli e righe")}</Label>
                     <div className="flex flex-wrap items-center gap-3">
-                      <input id="colore-fattura" type="color" value={temaCorrente.accento.toLowerCase()} onChange={(e) => updateField("colore_primario", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+                      <input data-guide-id="fatt-colore" id="colore-fattura" type="color" value={temaCorrente.accento.toLowerCase()} onChange={(e) => updateField("colore_primario", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
                       <div className="flex flex-wrap gap-2">
                         {marchioAzienda && (
                           <button type="button" aria-pressed={seguiAzienda} onClick={() => updateField("colore_primario", marchioAzienda.toLowerCase())}
@@ -677,10 +680,10 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                       </div>
                     </div>
                   </div>
-                  <div className="space-y-2 border-t pt-4">
+                  <div data-guide-id="fatt-dimensioni-logo" className="space-y-2 border-t pt-4">
                     <LogoSizeControl value={current.scala_logo} onChange={valore => updateField("scala_logo", valore)} disabled={saving} />
                     <LogoAlignmentControl value={current.allineamento_logo} onChange={valore => updateField("allineamento_logo", valore)} disabled={saving} />
-                    <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setActiveTab("azienda")}>
+                    <Button data-guide-id="fatt-gestisci-logo" type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setActiveTab("azienda")}>
                       {logoFattura ? t("Gestisci logo in Azienda") : t("Aggiungi un logo in Azienda")}
                     </Button>
                   </div>
@@ -690,9 +693,9 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                 </fieldset>
               </CardContent>
             </Card>}
-            anteprima={<Card aria-label={t("Anteprima con dati di esempio")} className="overflow-hidden">
+            anteprima={<Card data-guide-id="fatt-anteprima" aria-label={t("Anteprima con dati di esempio")} className="overflow-hidden">
               <CardHeader className="border-b p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div data-guide-id="fatt-documento" className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">{t("Anteprima con dati di esempio")}</CardTitle>
                   <UniformSelect aria-label={t("Documento in anteprima")} value={tipoAnteprima}
                     onChange={(e) => setTipoAnteprima(e.target.value as TipoAnteprimaFiscale)}
@@ -725,13 +728,13 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <fieldset disabled={saving} className="min-w-0 space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="email-oggetto">{t("Oggetto")}</Label>
-                  <Input id="email-oggetto" value={(current as Record<string, unknown>).email_oggetto_default as string ?? ""}
+                  <Input data-guide-id="fatt-oggetto" id="email-oggetto" value={(current as Record<string, unknown>).email_oggetto_default as string ?? ""}
                     placeholder={OGGETTO_DI_SERIE}
                     onChange={(e) => updateField("email_oggetto_default" as never, e.target.value as never)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email-messaggio">{t("Messaggio")}</Label>
-                  <Textarea id="email-messaggio" rows={6} className="resize-y"
+                  <Textarea data-guide-id="fatt-messaggio" id="email-messaggio" rows={6} className="resize-y"
                     value={(current as Record<string, unknown>).email_messaggio_default as string ?? ""}
                     placeholder={MESSAGGIO_DI_SERIE}
                     onChange={(e) => updateField("email_messaggio_default" as never, e.target.value as never)} />
@@ -739,7 +742,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     {t("Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.")}
                   </p>
                 </div>
-                <div className="rounded-lg border bg-muted/30 p-3">
+                <div data-guide-id="fatt-variabili" className="rounded-lg border bg-muted/30 p-3">
                   <p className="mb-2 text-xs font-medium">{t("Puoi usare questi segnaposto")}</p>
                   <ul className="grid gap-1 sm:grid-cols-2">
                     {SEGNAPOSTO_EMAIL.map((s) => (
@@ -749,7 +752,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-lg border p-3">
+                <div data-guide-id="fatt-email-anteprima" className="rounded-lg border p-3">
                   <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Anteprima con dati di esempio")}</p>
                   {(() => {
                     const esempio = {
@@ -785,7 +788,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <div className="space-y-2">
                 <Label htmlFor="pag-metodo">{t("Metodo di pagamento (codice SDI)")}</Label>
                 <Select value={current.metodo_pagamento_default ?? "MP05"} onValueChange={(v) => updateField("metodo_pagamento_default", v)}>
-                  <SelectTrigger id="pag-metodo"><SelectValue /></SelectTrigger>
+                  <SelectTrigger data-guide-id="fatt-metodo" id="pag-metodo"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(METODI_PAGAMENTO_SDI).map(([k, v]) => (
                       <SelectItem key={k} value={k}>{k} — {v}</SelectItem>
@@ -805,7 +808,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="conto-iban" className="text-xs">IBAN</Label>
-                  <Input id="conto-iban" value={current.iban_principale ?? ""} onChange={(e) => updateField("iban_principale", e.target.value.replace(/\s+/g, "").toUpperCase())} className="font-mono uppercase text-xs" placeholder={t("IT60X0542811101000000123456")} />
+                  <Input data-guide-id="fatt-iban" id="conto-iban" value={current.iban_principale ?? ""} onChange={(e) => updateField("iban_principale", e.target.value.replace(/\s+/g, "").toUpperCase())} className="font-mono uppercase text-xs" placeholder={t("IT60X0542811101000000123456")} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="conto-bic" className="text-xs">{t("BIC/SWIFT")}</Label>
@@ -813,7 +816,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="conto-banca" className="text-xs">{t("Nome della banca")}</Label>
-                  <Input id="conto-banca" value={current.nome_banca ?? ""} onChange={(e) => updateField("nome_banca", e.target.value)} className="text-xs" placeholder={t("Banca Popolare di Milano")} />
+                  <Input data-guide-id="fatt-banca" id="conto-banca" value={current.nome_banca ?? ""} onChange={(e) => updateField("nome_banca", e.target.value)} className="text-xs" placeholder={t("Banca Popolare di Milano")} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="conto-intestatario" className="text-xs">{t("Intestatario")}</Label>
@@ -824,21 +827,21 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               {/* Gli altri conti: chi lavora con più banche li scrive qui una volta e poi li sceglie
                   dalla tendina in fattura, invece di riscrivere l'IBAN ogni volta (19/11/2026).
                   I conti della Tesoreria non servono: l'Open Banking manda l'IBAN mascherato. */}
-              <div className="mt-5 border-t pt-4 space-y-2">
+              <div data-guide-id={altriConti.length ? "fatt-elenco-conti" : undefined} className="mt-5 border-t pt-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-medium">{t("Altri conti")}</p>
+                    <p data-guide-id="fatt-altri-conti" className="text-xs font-medium">{t("Altri conti")}</p>
                     <p className="text-[11px] text-muted-foreground">
                       {t("Se incassi su più banche, aggiungile qui: in fattura le scegli dalla tendina. Quello sopra resta proposto di serie.")}
                     </p>
                   </div>
-                  <Button type="button" variant="outline" size="sm" className="shrink-0"
+                  <Button data-guide-id="fatt-aggiungi-conto" type="button" variant="outline" size="sm" className="shrink-0"
                     onClick={() => updateField("conti_fatturazione", [...(altriConti), { nome: "", iban: "", bic: "", banca: "" }])}>
                     {t("Aggiungi conto")}
                   </Button>
                 </div>
                 {altriConti.map((c, i) => (
-                  <div key={i} className="grid grid-cols-1 gap-2 rounded-md border p-2 sm:grid-cols-[1fr_1.6fr_auto]">
+                  <div data-guide-id={i === altriConti.length - 1 ? "fatt-conto" : undefined} key={i} className="grid grid-cols-1 gap-2 rounded-md border p-2 sm:grid-cols-[1fr_1.6fr_auto]">
                     <Input aria-label={t("Nome del conto {i}", { i: i + 1 })} value={c.nome ?? ""} placeholder={t("BCC conto lavori")}
                       className="text-xs"
                       onChange={(e) => scriviConto(i, { nome: e.target.value })} />
@@ -850,7 +853,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                         <p className="text-[10px] text-destructive">{t("IBAN non valido: IT, 2 cifre, 1 lettera e 22 fra cifre e lettere.")}</p>
                       )}
                     </div>
-                    <Button type="button" variant="ghost" size="sm" aria-label={t("Togli il conto {i}", { i: i + 1 })}
+                    <Button data-guide-id={altriConti.length === 1 ? "fatt-togli-conto" : undefined} type="button" variant="ghost" size="sm" aria-label={t("Togli il conto {i}", { i: i + 1 })}
                       onClick={() => updateField("conti_fatturazione", altriConti.filter((_, k) => k !== i))}>
                       {t("Togli")}
                     </Button>
@@ -884,7 +887,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-semibold text-sm">{item.tipo}</h3>
-                  <Badge variant="outline" className="font-mono text-xs">{badge}</Badge>
+                  <Badge data-guide-id={eFattura ? "fatt-numero" : undefined} variant="outline" className="font-mono text-xs">{badge}</Badge>
                 </div>
                 {ncSegue ? (
                   <p className="text-sm text-muted-foreground">{t("Segue la serie delle Fatture (serie unica): il prossimo numero è")} <span className="font-mono">{badge}</span>.</p>
@@ -914,7 +917,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <div className="mt-4 space-y-4 border-t pt-4">
                     <div className="space-y-2">
                       <Label className="text-xs">{t("Formato del numero")}</Label>
-                      <Input value={current.formato_numero ?? ""} onChange={(e) => updateField("formato_numero", e.target.value || null)} placeholder="{prefisso}-{yyyy}-{nnnn}" className="font-mono" />
+                      <Input data-guide-id="fatt-formato" value={current.formato_numero ?? ""} onChange={(e) => updateField("formato_numero", e.target.value || null)} placeholder="{prefisso}-{yyyy}-{nnnn}" className="font-mono" />
                       <p className="text-[11px] text-muted-foreground">{t("Segnaposto:")} <span className="font-mono">{"{prefisso} {n} {nnnn} {yyyy} {yy}"}</span>{t(". Vuoto = standard (")}<span className="font-mono">FT-2026-0001</span>{t("). Vale anche per le Note di Credito, col loro prefisso.")}</p>
                     </div>
                     <div className="flex items-center justify-between">
@@ -922,7 +925,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                         <Label className="text-xs">{t("Serie unica con le Note di Credito")}</Label>
                         <p className="text-[11px] text-muted-foreground">{t("La nota di credito prende il numero successivo della serie Fatture.")}</p>
                       </div>
-                      <Switch checked={!!current.nc_serie_condivisa} onCheckedChange={(v) => updateField("nc_serie_condivisa", v)} />
+                      <Switch data-guide-id="fatt-serie-unica" checked={!!current.nc_serie_condivisa} onCheckedChange={(v) => updateField("nc_serie_condivisa", v)} />
                     </div>
                   </div>
                 )}
@@ -947,7 +950,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <Label htmlFor="iva-per-cassa">{t("IVA per cassa")}</Label>
                   <p className="text-xs text-muted-foreground mt-0.5">{t("Esigibilità IVA differita al momento del pagamento (art. 32-bis DL 83/2012)")}</p>
                 </div>
-                <Switch id="iva-per-cassa" checked={current.iva_per_cassa ?? false} onCheckedChange={(v) => updateField("iva_per_cassa", v)} />
+                <Switch data-guide-id="fatt-cassa" id="iva-per-cassa" checked={current.iva_per_cassa ?? false} onCheckedChange={(v) => updateField("iva_per_cassa", v)} />
               </div>
               {/* Le fatture escono giuste (esigibilità D e dicitura), ma registro e
                   liquidazione non seguono incassi e pagamenti: meglio dirlo qui
@@ -966,7 +969,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <Label htmlFor="split-payment">{t("Split payment (fatture alla pubblica amministrazione)")}</Label>
                   <p className="text-xs text-muted-foreground mt-0.5">{t("Si applica da solo alle fatture verso enti pubblici (art. 17-ter DPR 633/72)")}</p>
                 </div>
-                <Switch id="split-payment" checked={current.split_payment_pa ?? true} onCheckedChange={(v) => updateField("split_payment_pa", v)} />
+                <Switch data-guide-id="fatt-split" id="split-payment" checked={current.split_payment_pa ?? true} onCheckedChange={(v) => updateField("split_payment_pa", v)} />
               </div>
               <Separator />
               <div className="flex items-center justify-between">
@@ -974,7 +977,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <Label htmlFor="socio-unico">{t("Società con unico socio")}</Label>
                   <p className="text-xs text-muted-foreground mt-0.5">{t("Spunta se sei una S.r.l. con un solo socio.")}</p>
                 </div>
-                <Switch id="socio-unico" checked={current.socio_unico ?? false} onCheckedChange={(v) => updateField("socio_unico", v)} />
+                <Switch data-guide-id="fatt-unico" id="socio-unico" checked={current.socio_unico ?? false} onCheckedChange={(v) => updateField("socio_unico", v)} />
               </div>
               <Separator />
               <div className="flex items-center justify-between">
@@ -982,7 +985,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                   <Label htmlFor="bollo-automatico">{t("Bollo da 2 € automatico")}</Label>
                   <p className="text-xs text-muted-foreground mt-0.5">{t("Applica da solo il bollo di € 2,00 quando la parte della fattura senza IVA (esente, esclusa, non soggetta, forfettario, lettera d'intento) supera € 77,47")}</p>
                 </div>
-                <Switch id="bollo-automatico" checked={current.bollo_virtuale_auto ?? true} onCheckedChange={(v) => updateField("bollo_virtuale_auto", v)} />
+                <Switch data-guide-id="fatt-bollo" id="bollo-automatico" checked={current.bollo_virtuale_auto ?? true} onCheckedChange={(v) => updateField("bollo_virtuale_auto", v)} />
               </div>
             </CardContent>
           </Card>
@@ -1021,6 +1024,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     { id: "prima_nota", label: t("Prima nota"), desc: t("Registro contabile semplificato") },
                   ].map((f) => (
                     <button
+                      data-guide-id={"fatt-export-" + f.id}
                       key={f.id}
                       type="button"
                       onClick={() => setExportFormat(f.id)}
@@ -1038,7 +1042,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               </div>
 
               {/* Date range */}
-              <div className="grid grid-cols-2 gap-4">
+              <div data-guide-id="fatt-date" className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="export-date-from">{t("Dal")}</Label>
                   <Input
@@ -1068,7 +1072,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
               )}
 
               {/* Quick presets */}
-              <div className="flex gap-2 flex-wrap">
+              <div data-guide-id="fatt-periodo" className="flex gap-2 flex-wrap">
                 {[
                   {
                     label: t("Anno corrente"),
@@ -1105,6 +1109,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
 
               {/* Export button */}
               <Button
+                data-guide-id="fatt-esporta"
                 className="w-full gap-2"
                 disabled={exportDisabilitato}
                 onClick={async () => {

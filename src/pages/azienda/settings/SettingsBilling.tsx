@@ -409,6 +409,7 @@ export default function SettingsBilling() {
                         </div>
                         <div className="flex items-center gap-2">
                           <Button
+                            data-guide-id={altriProvider.length === 1 ? "fatt-test" : undefined}
                             variant="outline"
                             size="sm"
                             onClick={() => testConnection(integ)}
@@ -418,7 +419,7 @@ export default function SettingsBilling() {
                             <span className="ml-1.5">{t("Test")}</span>
                           </Button>
                           {!integ.is_primary && integ.is_active && (
-                            <Button variant="outline" size="sm" onClick={() => setPrimaryMutation.mutate(integ.provider)}>
+                            <Button data-guide-id={altriProvider.length === 1 ? "fatt-primario" : undefined} variant="outline" size="sm" onClick={() => setPrimaryMutation.mutate(integ.provider)}>
                               <Star className="h-4 w-4 mr-1" /> {t("Rendi primario")}
                             </Button>
                           )}
@@ -436,6 +437,7 @@ export default function SettingsBilling() {
                             {t("Ricollega Fatture in Cloud per segnare pagate anche lì le fatture che incassi qui.")}
                           </p>
                           <Button
+                            data-guide-id="fatt-ricollega"
                             size="sm"
                             variant="outline"
                             className="shrink-0"
@@ -464,11 +466,11 @@ export default function SettingsBilling() {
                         </div>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm" className="text-destructive">
+                            <Button data-guide-id={altriProvider.length === 1 ? "fatt-rimuovi" : undefined} variant="ghost" size="sm" className="text-destructive">
                               <Trash2 className="h-4 w-4 mr-1" /> {t("Rimuovi")}
                             </Button>
                           </AlertDialogTrigger>
-                          <AlertDialogContent>
+                          <AlertDialogContent data-guide-id={altriProvider.length === 1 ? "fatt-conferma-rimozione" : undefined}>
                             <AlertDialogHeader>
                               <AlertDialogTitle>{t("Rimuovere questa integrazione?")}</AlertDialogTitle>
                               <AlertDialogDescription>{t("Le fatture già sincronizzate non verranno eliminate.")}</AlertDialogDescription>
@@ -503,7 +505,7 @@ export default function SettingsBilling() {
                 <div>
                   <Label>{t("Provider")}</Label>
                   <Select value={newProvider} onValueChange={setNewProvider}>
-                    <SelectTrigger><SelectValue placeholder={t("Seleziona provider...")} /></SelectTrigger>
+                    <SelectTrigger data-guide-id="fatt-provider"><SelectValue placeholder={t("Seleziona provider...")} /></SelectTrigger>
                     <SelectContent>
                       {PROVIDERS.filter(p => p.value !== "itala").map((p) => (
                         <SelectItem key={p.value} value={p.value}>
@@ -518,7 +520,7 @@ export default function SettingsBilling() {
                   <div className="space-y-2">
                     {PROVIDER_HELP[newProvider] && (
                       <div className="bg-muted/50 rounded-md p-3 text-xs text-muted-foreground space-y-1.5">
-                        <p className="font-medium text-foreground">{t("Dove trovo la chiave")}</p>
+                        <p data-guide-id="fatt-chiave" className="font-medium text-foreground">{t("Dove trovo la chiave")}</p>
                         <p>{t(PROVIDER_HELP[newProvider].text)}</p>
                         {PROVIDER_HELP[newProvider].warn && (
                           <p className="text-orange-600">⚠ {t(PROVIDER_HELP[newProvider].warn ?? "")}</p>
@@ -538,6 +540,7 @@ export default function SettingsBilling() {
                         <div className="sm:col-span-2">
                           <Label>{t("URL servizio Digital Hub")}</Label>
                           <Input
+                            data-guide-id="fatt-url"
                             type="text"
                             autoComplete="off"
                             value={newZucUrl}
@@ -581,6 +584,7 @@ export default function SettingsBilling() {
                         <div>
                           <Label>{newProvider === "acube" ? t("Email A-Cube") : t("Username Aruba")}</Label>
                           <Input
+                            data-guide-id="fatt-utente"
                             type={newProvider === "acube" ? "email" : "text"}
                             autoComplete="off"
                             value={newUsername}
@@ -604,6 +608,7 @@ export default function SettingsBilling() {
                       <div>
                         <Label>{t("API Key")}</Label>
                         <Input
+                          data-guide-id="fatt-api-key"
                           type="password"
                           value={newApiKey}
                           onChange={(e) => setNewApiKey(e.target.value)}
@@ -628,6 +633,7 @@ export default function SettingsBilling() {
 
                 <div className="flex gap-2">
                   <Button
+                    data-guide-id={newProvider === "fattureincloud" ? "fatt-oauth" : undefined}
                     onClick={() => addMutation.mutate()}
                     disabled={
                       !newProvider ||
@@ -654,7 +660,7 @@ export default function SettingsBilling() {
 
           {/* Registro sincronizzazioni: utile all'assistenza, non in primo piano. */}
           <details className="rounded-xl border bg-card">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-medium flex items-center gap-2">
+            <summary data-guide-id="fatt-registro" className="cursor-pointer px-4 py-3 text-sm font-medium flex items-center gap-2">
               <ScrollText className="h-4 w-4 text-muted-foreground" />
               {t("Registro sincronizzazioni")}
             </summary>
@@ -667,7 +673,7 @@ export default function SettingsBilling() {
               ) : syncLogs.length === 0 ? (
                 <p className="text-center py-8 text-muted-foreground">{t("Nessun log di sincronizzazione.")}</p>
               ) : (
-                <div className="space-y-2 max-h-[500px] overflow-y-auto">
+                <div data-guide-id="fatt-operazioni" className="space-y-2 max-h-[500px] overflow-y-auto">
                   {syncLogs.map((log: any) => (
                     <div key={log.id} className="flex items-center gap-3 p-3 rounded-lg border text-sm">
                       {log.status === "success" ? (

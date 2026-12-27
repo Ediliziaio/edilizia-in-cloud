@@ -166,7 +166,7 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
     <div>
       <div className="flex items-start gap-4">
         {/* Logo Preview */}
-        <div className="flex-shrink-0">
+        <div data-guide-id="profilo-logo-anteprima" className="flex-shrink-0">
           <div className="h-20 w-20 rounded-lg border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden bg-muted/50">
             {currentLogo ? (
               <img
@@ -192,6 +192,7 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
               size="sm"
               className="max-md:h-11"
               disabled={isUploading || isRemoving || disabled}
+              data-guide-id="profilo-logo-carica"
               onClick={() => fileInputRef.current?.click()}
             >
               {isUploading ? (
@@ -213,6 +214,7 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
                 variant="outline"
                 size="sm"
                 disabled={isUploading || isRemoving || disabled}
+                data-guide-id="profilo-logo-rimuovi"
                 onClick={handleRemoveLogo}
                 className="text-destructive hover:text-destructive max-md:h-11"
               >

@@ -1,3 +1,4 @@
+import { PassoGuida } from "@/components/guide/Guide";
 import { ThreadDesk } from "@/components/admin/support/ThreadDesk";
 import { supportTicketDetails } from "@/components/admin/support/supportInbox";
 import { SupportMessageBody } from "@/components/SupportMeeting";
@@ -129,6 +130,9 @@ export function SupportChatSheet({ initialId, open, onOpenChange, onRead, onRequ
           <SheetTitle>{t("Assistenza")}</SheetTitle>
           <SheetDescription>{t("Chat con il supporto")}</SheetDescription>
         </SheetHeader>
+        <PassoGuida testi={{ team: threads
+          ? "Seleziona Chat generale per scrivere al team. Per seguire una richiesta già aperta, selezionala qui."
+          : "Scrivi il problema e premi Invia. Verifica che il messaggio compaia nella chat." }} />
 
         <div className="flex flex-wrap gap-1 px-3" role="group" aria-label="Conversazioni">
           <Button size="sm" variant={!threads ? "default" : "outline"} aria-pressed={!threads} onClick={() => setThreads(false)}>Chat generale</Button>

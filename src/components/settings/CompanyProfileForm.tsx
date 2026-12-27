@@ -220,7 +220,7 @@ export function CompanyProfileForm({
   if (!company) return null;
 
   const azioni = (
-    <SalvaImpostazioni form={idModulo} modificato={isDirty} inCorso={isSaving} etichetta={t("Salva dati aziendali")} disabled={isSaving || !isDirty || prefixLoading || !canEdit} />
+    <SalvaImpostazioni guideId="profilo-salva" form={idModulo} modificato={isDirty} inCorso={isSaving} etichetta={t("Salva dati aziendali")} disabled={isSaving || !isDirty || prefixLoading || !canEdit} />
   );
 
   return (
@@ -241,7 +241,7 @@ export function CompanyProfileForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-3">
           <div className="space-y-2 max-sm:col-span-2">
             <Label htmlFor="businessName">{t("Ragione sociale")}</Label>
-            <Input id="businessName" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder={t("Rossi S.r.l.")} maxLength={100} />
+            <Input id="businessName" data-guide-id="profilo-ragione-sociale" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder={t("Rossi S.r.l.")} maxLength={100} />
           </div>
           {/* Il numero delle commesse (O-0001, O-0002…): l'àncora #prefisso-commessa porta qui dalla ricerca. */}
           <div
@@ -249,7 +249,7 @@ export function CompanyProfileForm({
             className={cn("scroll-mt-28 space-y-2 rounded-md transition-shadow duration-500", evidenziata === "prefisso-commessa" && "ring-2 ring-primary/50 ring-offset-4 ring-offset-card")}
           >
             <Label htmlFor="orderCodePrefix"><span className="max-sm:hidden">{t("Prefisso del codice commessa")}</span><span className="sm:hidden">{t("Prefisso commesse")}</span></Label>
-            <Input id="orderCodePrefix" value={orderCodePrefix} onChange={(e) => setOrderCodePrefix(e.target.value)} placeholder="O" maxLength={16} disabled={prefixError} aria-describedby="orderCodePrefix-aiuto" />
+            <Input id="orderCodePrefix" data-guide-id="profilo-prefisso" value={orderCodePrefix} onChange={(e) => setOrderCodePrefix(e.target.value)} placeholder="O" maxLength={16} disabled={prefixError} aria-describedby="orderCodePrefix-aiuto" />
             <p id="orderCodePrefix-aiuto" className="text-[11px] text-muted-foreground max-sm:hidden">
               {t("Il numero delle commesse parte da qui:")} <strong>{(orderCodePrefix.trim() || "O")}-0001</strong>, {(orderCodePrefix.trim() || "O")}-0002…
             </p>
@@ -265,19 +265,19 @@ export function CompanyProfileForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-3">
           <div className="space-y-2">
             <Label htmlFor="vatNumber">P.IVA</Label>
-            <Input id="vatNumber" disabled={!puoFiscali} value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} placeholder="01234567890" maxLength={11} />
+            <Input id="vatNumber" data-guide-id="profilo-partita-iva" disabled={!puoFiscali} value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} placeholder="01234567890" maxLength={11} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="fiscalCode">{t("Codice fiscale")}</Label>
-            <Input id="fiscalCode" disabled={!puoFiscali} value={fiscalCode} onChange={(e) => setFiscalCode(e.target.value)} placeholder="01234567890" maxLength={16} />
+            <Input id="fiscalCode" data-guide-id="profilo-codice-fiscale" disabled={!puoFiscali} value={fiscalCode} onChange={(e) => setFiscalCode(e.target.value)} placeholder="01234567890" maxLength={16} />
           </div>
           <div className="space-y-2 max-sm:col-span-2">
             <Label htmlFor="pec">PEC</Label>
-            <Input id="pec" disabled={!puoFiscali} type="email" value={pec} onChange={(e) => setPec(e.target.value)} placeholder="azienda@pec.it" maxLength={100} />
+            <Input id="pec" data-guide-id="profilo-pec" disabled={!puoFiscali} type="email" value={pec} onChange={(e) => setPec(e.target.value)} placeholder="azienda@pec.it" maxLength={100} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sdiCode">{t("Codice SDI")}</Label>
-            <Input id="sdiCode" disabled={!puoFiscali} value={sdiCode} onChange={(e) => setSdiCode(e.target.value)} placeholder="A1B2C3D" maxLength={7} />
+            <Input id="sdiCode" data-guide-id="profilo-sdi" disabled={!puoFiscali} value={sdiCode} onChange={(e) => setSdiCode(e.target.value)} placeholder="A1B2C3D" maxLength={7} />
           </div>
         </div>
       </div>
@@ -290,11 +290,11 @@ export function CompanyProfileForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-3">
           <div className="space-y-2">
             <Label htmlFor="companyPhone">{t("Telefono")}</Label>
-            <Input id="companyPhone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+39 02 1234567" maxLength={20} />
+            <Input id="companyPhone" data-guide-id="profilo-telefono" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+39 02 1234567" maxLength={20} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="companyWebsite">{t("Sito web")}</Label>
-            <Input id="companyWebsite" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://www.azienda.it" maxLength={100} />
+            <Input id="companyWebsite" data-guide-id="profilo-sito" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://www.azienda.it" maxLength={100} />
           </div>
         </div>
       </div>
@@ -307,7 +307,7 @@ export function CompanyProfileForm({
         <div className="space-y-2">
           <Label htmlFor="legalAddress">{t("Indirizzo")}</Label>
           <CampoIndirizzo
-            id="legalAddress"
+            id="legalAddress" data-guide-id="profilo-sede-legale-indirizzo"
             value={legalAddress}
             onChange={setLegalAddress}
             onScegli={(a) => riempiCampi(a, (campo, valore) =>
@@ -317,37 +317,37 @@ export function CompanyProfileForm({
           />
         </div>
         {/* Telefono: la città a tutta riga, provincia e CAP affiancati (tre colonne da 95 px non bastavano). */}
-        <div className="grid grid-cols-3 gap-4 max-sm:grid-cols-2 max-sm:gap-3">
+        <div data-guide-id="profilo-sede-legale-localita" className="grid grid-cols-3 gap-4 max-sm:grid-cols-2 max-sm:gap-3">
           <div className="space-y-2 max-sm:col-span-2">
             <Label htmlFor="legalCity">{t("Città")}</Label>
-            <Input id="legalCity" value={legalCity} onChange={(e) => setLegalCity(e.target.value)} placeholder={t("Milano")} maxLength={100} />
+            <Input id="legalCity" data-guide-id="profilo-sede-legale-citta" value={legalCity} onChange={(e) => setLegalCity(e.target.value)} placeholder={t("Milano")} maxLength={100} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="legalProvince">{t("Provincia")}</Label>
-            <Input id="legalProvince" value={legalProvince} onChange={(e) => setLegalProvince(e.target.value)} placeholder="MI" maxLength={2} />
+            <Input id="legalProvince" data-guide-id="profilo-sede-legale-provincia" value={legalProvince} onChange={(e) => setLegalProvince(e.target.value)} placeholder="MI" maxLength={2} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="legalPostalCode">CAP</Label>
-            <Input id="legalPostalCode" value={legalPostalCode} onChange={(e) => setLegalPostalCode(e.target.value)} placeholder="20100" maxLength={5} />
+            <Input id="legalPostalCode" data-guide-id="profilo-sede-legale-cap" value={legalPostalCode} onChange={(e) => setLegalPostalCode(e.target.value)} placeholder="20100" maxLength={5} />
           </div>
         </div>
       </div>
 
       {/* Sede operativa */}
-      <div className={BLOCCO_META}>
+      <div data-guide-id="profilo-sede-operativa" className={BLOCCO_META}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h3 className={TITOLO_BLOCCO}>
             <MapPin className="h-4 w-4" /> {t("Sede operativa")}
           </h3>
           <div className="flex items-center gap-2">
-            <Checkbox id="sameAddress" checked={sameAddress} onCheckedChange={(v) => setSameAddress(!!v)} />
+            <Checkbox id="sameAddress" data-guide-id="profilo-stessa-sede" checked={sameAddress} onCheckedChange={(v) => setSameAddress(!!v)} />
             <Label htmlFor="sameAddress" className="text-sm font-normal cursor-pointer">{t("Uguale alla sede legale")}</Label>
           </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="operationalAddress">{t("Indirizzo")}</Label>
           <CampoIndirizzo
-            id="operationalAddress"
+            id="operationalAddress" data-guide-id="profilo-sede-operativa-indirizzo"
             value={operationalAddress}
             onChange={setOperationalAddress}
             onScegli={(a) => riempiCampi(a, (campo, valore) =>
@@ -361,15 +361,15 @@ export function CompanyProfileForm({
         <div className="grid grid-cols-3 gap-4 max-sm:grid-cols-2 max-sm:gap-3">
           <div className="space-y-2 max-sm:col-span-2">
             <Label htmlFor="operationalCity">{t("Città")}</Label>
-            <Input id="operationalCity" value={operationalCity} onChange={(e) => setOperationalCity(e.target.value)} placeholder={t("Milano")} maxLength={100} disabled={sameAddress} className={sameAddress ? "bg-muted" : ""} />
+            <Input id="operationalCity" data-guide-id="profilo-sede-operativa-citta" value={operationalCity} onChange={(e) => setOperationalCity(e.target.value)} placeholder={t("Milano")} maxLength={100} disabled={sameAddress} className={sameAddress ? "bg-muted" : ""} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="operationalProvince">{t("Provincia")}</Label>
-            <Input id="operationalProvince" value={operationalProvince} onChange={(e) => setOperationalProvince(e.target.value)} placeholder="MI" maxLength={2} disabled={sameAddress} className={sameAddress ? "bg-muted" : ""} />
+            <Input id="operationalProvince" data-guide-id="profilo-sede-operativa-provincia" value={operationalProvince} onChange={(e) => setOperationalProvince(e.target.value)} placeholder="MI" maxLength={2} disabled={sameAddress} className={sameAddress ? "bg-muted" : ""} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="operationalPostalCode">CAP</Label>
-            <Input id="operationalPostalCode" value={operationalPostalCode} onChange={(e) => setOperationalPostalCode(e.target.value)} placeholder="20100" maxLength={5} disabled={sameAddress} className={sameAddress ? "bg-muted" : ""} />
+            <Input id="operationalPostalCode" data-guide-id="profilo-sede-operativa-cap" value={operationalPostalCode} onChange={(e) => setOperationalPostalCode(e.target.value)} placeholder="20100" maxLength={5} disabled={sameAddress} className={sameAddress ? "bg-muted" : ""} />
           </div>
         </div>
       </div>

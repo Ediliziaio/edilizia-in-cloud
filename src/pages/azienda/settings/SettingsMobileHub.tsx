@@ -1,3 +1,4 @@
+import { PulsanteGuide } from "@/components/guide/Guide";
 /**
  * La pagina iniziale delle Impostazioni (25/12/2026): cosa manca da completare, se manca qualcosa, e tutte le voci nei
  * cinque gruppi del menu. Da computer e tablet sono tutte in vista e la ricerca è quella del menu o della testata; da
@@ -6,12 +7,13 @@
 import { Link } from "react-router-dom";
 import { createElement, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { GRUPPO_AVANZATE, type SettingsNavGroup, type SettingsNavItem } from "@/lib/impostazioni/navigazioneImpostazioni";
+import { GRUPPO_AVANZATE, type SettingsNavGroup } from "@/lib/impostazioni/navigazioneImpostazioni";
 import { cercaImpostazioni } from "@/lib/impostazioni/indiceImpostazioni";
 import { iconaDelGruppo } from "@/lib/impostazioni/iconeImpostazioni";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
+import { nascostaDaTelefono } from "@/lib/impostazioni/visibilitaTelefono";
 import { useGruppiImpostazioni } from "@/hooks/useGruppiImpostazioni";
 import { useCosaManca } from "@/hooks/useCosaManca";
 import { CosaManca } from "@/components/impostazioni/CosaManca";
@@ -26,46 +28,6 @@ import { RIAPRI_GUIDA } from "@/lib/onboarding/primiPassi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { AssistenzaApp } from "@/lib/navigazione/assistenzaApp";
 import { cn } from "@/lib/utils";
-
-// Sezioni NASCOSTE nell'hub mobile: configurazioni avanzate/desktop che sul
-// telefono sono solo rumore (si gestiscono da desktop). Le rotte restano
-// raggiungibili da desktop e via ricerca/URL diretto — qui le togliamo solo
-// dalla griglia mobile.
-const HIDDEN_ON_MOBILE = new Set<string>([
-  "/azienda/impostazioni/branding",           // White-Label
-  "/azienda/impostazioni/stati-ordine",       // Stati ordine
-  "/azienda/impostazioni/cartelle-documenti", // Cartelle documenti
-  "/azienda/impostazioni/categorie-costi",    // Categorie costi
-  "/azienda/impostazioni/fornitori",          // Fornitori
-  "/azienda/impostazioni/listino",            // Listino prodotti
-  "/azienda/impostazioni/margini",            // Modelli preventivi e contratti · Prezzo e margini
-  "/azienda/impostazioni/catalogo-render",    // Catalogo render
-  "/azienda/impostazioni/condizioni-firma",   // Firma e condizioni
-  "/azienda/impostazioni/finanziamenti",      // Finanziamenti
-  "/azienda/impostazioni/integrazioni",       // Integrazioni
-  "/azienda/impostazioni/lead-forms",         // Lead Facebook
-  "/azienda/impostazioni/ai-memoria",         // AI Personas
-  "/azienda/impostazioni/ai-automazioni",     // AI Automazioni
-  // Configurazioni da fare una volta, al computer (25/09/2026).
-  "/azienda/impostazioni/sedi",               // Sedi
-  "/azienda/impostazioni/fatturazione",       // Fatturazione (sistema e provider)
-  "/azienda/impostazioni/sopralluoghi",       // Modelli dei sopralluoghi
-  // I calendari su telefono si consultano, non si configurano (25/09/2026).
-  "/azienda/impostazioni/calendari-lavori",   // Calendari lavori
-  "/azienda/impostazioni/rapportini-cantiere",// Rapportini e presenze (si sceglie una volta, al computer)
-  "/azienda/impostazioni/modelli-fasi",       // Modelli di fasi (si preparano una volta, al computer)
-  "/azienda/impostazioni/modelli-pagamento",  // Modelli di pagamento (si preparano una volta, al computer)
-  "/azienda/impostazioni/commesse-generali",  // Tipi di commessa (si accendono una volta, al computer)
-  "/azienda/impostazioni/calendari",          // Calendari marketing
-]);
-
-/**
- * Una voce è nascosta da telefono se lo è uno qualsiasi dei suoi indirizzi. Le voci con le schede (Listino,
- * Modelli preventivi e contratti, Firma e condizioni) aprono la prima scheda che l'utente può vedere: guardare solo quella
- * lasciava sul telefono «Modelli preventivi e contratti» a chi ha il solo permesso degli Sconti, e lo nascondeva
- * all'amministratore.
- */
-const nascostaDaTelefono = (voce: SettingsNavItem): boolean => (voce.indirizzi ?? [voce.to]).some((a) => HIDDEN_ON_MOBILE.has(a));
 
 const SCHEDA = "rounded-2xl border bg-card shadow-sm";
 const TITOLO = "font-bold text-[color:var(--testo-titolo)]";
@@ -135,6 +97,7 @@ export default function SettingsMobileHub() {
   const avanzate = gruppi.find((g) => g.label === GRUPPO_AVANZATE);
   return (
     <div className="space-y-3 pb-4">
+      {!isMobile && <div className="flex justify-end"><PulsanteGuide impostazioni /></div>}
       {isMobile && <CampoRicercaImpostazioni comodo valore={filtro} onCambia={setFiltro} primo={risultati[0]?.url} />}
 
       {q && (risultati.length === 0 ? (
@@ -179,6 +142,7 @@ export default function SettingsMobileHub() {
       )}
 
       {/* Da telefono l'assistenza si chiede da qui; da tablet in su ha il suo pulsante in testata. */}
+      {isMobile && (!q || "guide".includes(q.toLowerCase())) && <PulsanteGuide mobile />}
       {!q && isMobile && assistenza && (
         <button type="button" onClick={assistenza.apri} className={cn(SCHEDA, "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start text-sm active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary")}>
           <Headphones aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
