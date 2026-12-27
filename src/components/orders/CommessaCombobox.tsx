@@ -29,7 +29,7 @@ import { BadgeGenerale, RigaAppartenenza } from "@/components/orders/generali/Ba
 import { COLONNE_GERARCHIA, conGenerali, eGenerale, raggruppaPerGenerale, type RigaGerarchia } from "@/lib/orders/generali/gerarchiaScelta";
 import { PillolaStato } from "@/components/orders/PillolaStato";
 import { useDebounce } from "@/hooks/useDebounce";
-import { CLIENTE_COLLEGATO, filtriRicercaCommesse, nomeClienteCollegato, type ClienteCollegato } from "@/lib/orders/ricercaCommesse";
+import { CLIENTE_COLLEGATO, nomeClienteCollegato, ricercaCommesse, type ClienteCollegato } from "@/lib/orders/ricercaCommesse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CommessaScelta extends RigaGerarchia {
@@ -110,15 +110,15 @@ export function CommessaCombobox({
   } = useQuery({
     queryKey: ["commessa-combobox", effectiveCompany?.id, cercata],
     queryFn: async () => {
-      let q = supabase
+      const ricerca = ricercaCommesse(cercata, ["order_code", "description", "client_name", "work_address"]);
+      const q = supabase
         .from("orders")
-        .select(COLONNE)
+        .select(COLONNE + ricerca.colonne)
         .eq("company_id", effectiveCompany!.id)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(MASSIMO);
-      for (const condizione of await filtriRicercaCommesse(effectiveCompany!.id, cercata, ["order_code", "description", "client_name", "work_address"])) q = q.or(condizione);
-      const { data, error } = await q;
+      const { data, error } = await ricerca.applica(q);
       if (error) throw error;
       const trovate = (data ?? []).map(conCliente);
       // Una generale arriva con tutte le sue commesse, anche quelle fuori dalle ultime venti.

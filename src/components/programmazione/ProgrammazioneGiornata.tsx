@@ -595,7 +595,7 @@ export default function ProgrammazioneGiornata() {
       return;
     }
     // Il controllo prima di pubblicare dipende dalle impostazioni dell'azienda: finché non si leggono non si pubblica.
-    if (dati.caricamentoConfig) { toast.info("Sto ancora leggendo le impostazioni della programmazione. Riprova tra un attimo."); return; }
+    if (dati.caricamentoConfig || dati.configDaLeggere) { toast.info("Sto ancora leggendo le impostazioni della programmazione. Riprova tra un attimo."); return; }
     if (dati.erroreConfig && !config) {
       toast.error("Giornata non pubblicata", { description: "Non riesco a leggere le impostazioni della programmazione, quindi non posso fare il controllo. Le modifiche restano salvate: ricarica la pagina e riprova." });
       return;

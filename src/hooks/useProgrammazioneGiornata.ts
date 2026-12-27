@@ -1389,7 +1389,7 @@ export function useBozzaGiornata(giorno: string) {
   const erroreDelGiorno = erroriVisibili.get(chiave) ?? null;
   const statoDelGiorno: StatoSalvataggio = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore")
     : inCorso ? "in_corso" : recupero ? "errore" : "salvato";
-  return { ...dati, config, modificata: !!mia, erroreSalvataggio: erroreDelGiorno, riprova, rileggi, propostaAttiva: !mia && propostaInUso, cantieriFuori: daProposta ? dati.cantieriFuori : null, cantieriConclusi: daProposta ? dati.cantieriConclusi : NESSUNO, caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, modificata: !!mia, erroreSalvataggio: erroreDelGiorno, riprova, rileggi, propostaAttiva: !mia && propostaInUso, cantieriFuori: daProposta ? dati.cantieriFuori : null, cantieriConclusi: daProposta ? dati.cantieriConclusi : NESSUNO, caricamentoConfig:read.isLoading, erroreConfig:read.isError, configDaLeggere: read.fetchStatus !== "idle" && !read.isSuccess && !read.data, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**

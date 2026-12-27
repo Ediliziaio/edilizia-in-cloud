@@ -377,7 +377,8 @@ function conRiferimentiAnagrafica(state: EditorState, anagraficaId: string | und
 
 /**
  * Una riga salvata senza `id` appariva sbiadita, come se la si stesse trascinando, e «Modifica la riga» le apriva
- * tutte insieme: a chi manca se ne dà uno, che resta in pagina. Il documento non risulta modificato.
+ * tutte insieme: a chi manca se ne dà uno, che resta in pagina. Si dà una volta sola, all'apertura (vedi `dispatch`):
+ * dato di nuovo a ogni passaggio, il documento appena aperto risultava modificato e si salvava da solo.
  */
 function conIdentitaRighe(doc: DocumentoFiscale): DocumentoFiscale {
   if (!doc.righe?.some((r) => !r.id)) return doc;
@@ -387,7 +388,7 @@ function conIdentitaRighe(doc: DocumentoFiscale): DocumentoFiscale {
 export function editorReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "INIT": {
-      const documento = conIdentitaRighe(action.payload);
+      const documento = action.payload;
       // Un documento emesso conserva i valori salvati. Aprire il calendario
       // non deve ricalcolare importi storici o cambiare i campi fiscali.
       return documento.stato === "bozza"
@@ -588,7 +589,8 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAll
     }
   }, []);
 
-  const dispatch = useCallback((azione: Action) => {
+  const dispatch = useCallback((ricevuta: Action) => {
+    const azione: Action = ricevuta.type === "INIT" ? { ...ricevuta, payload: conIdentitaRighe(ricevuta.payload) } : ricevuta;
     if(azione.type==="VERSIONE_SALVATA")versioneRef.current=azione.version;
     if (azione.type === "INIT") {
       annullaAutosave();

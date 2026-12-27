@@ -61,6 +61,20 @@ afterEach(cleanup); afterAll(async () => db?.close());
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>{children}</QueryClientProvider>;
 const leggi = async () => mapRow(rigaApi((await db.query<Record<string, unknown>>("select * from documenti_fiscali where id='d1'")).rows[0])!);
 
+it("righe salvate senza id: ognuna ne riceve uno, e aprire il documento non lo segna modificato", async () => {
+  const riga = { descrizione: "Posa", quantita: 1, prezzo_unitario: 10, aliquota_iva: 22 };
+  const aperta = { ...(await leggi()), righe: [riga, { ...riga, id: "x" }, riga] } as unknown as Awaited<ReturnType<typeof leggi>>;
+  vi.useFakeTimers();
+  try {
+    const { result } = renderHook(() => useEditorState(aperta), { wrapper });
+    const id = result.current.state.righe.map((r) => r.id);
+    expect(new Set(id).size).toBe(3); expect(id[1]).toBe("x"); expect(id.every(Boolean)).toBe(true);
+    expect(result.current.isDirty).toBe(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(sqlWrites).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
+
 it("due editor sul database vero: il secondo non sovrascrive e mantiene le modifiche locali", async () => {
   const aperta = await leggi();
   const a = renderHook(() => useEditorState(aperta), { wrapper });

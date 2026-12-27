@@ -369,11 +369,11 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const valoreSalvato = useRef(Number(iniziale.value ?? 0));
   const valoreDalDatabase = (nuovo: number) => {
     if (nuovo === valoreSalvato.current) return;
-    const prima = valoreSalvato.current;
+    // Una cifra che si sta scrivendo non si tocca, e resta il confronto col valore da cui si era partiti.
+    if (Number(value || 0) !== valoreSalvato.current) return;
     valoreSalvato.current = nuovo;
     baseSalvataggio.current = { ...baseSalvataggio.current, value: nuovo };
-    // Una cifra che si sta scrivendo non si tocca.
-    setValue((v) => (Number(v || 0) === prima ? String(nuovo) : v));
+    setValue(String(nuovo));
   };
   const [faseInAttesa, setFaseInAttesa] = useState("");
 

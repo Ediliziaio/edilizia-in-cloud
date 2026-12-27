@@ -174,7 +174,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId, onVa
   });
 
   // Valore dell'opportunità: se è a zero e c'è un preventivo, si propone di allinearlo.
-  const { data: valoreOpp, isFetching: leggoValore } = useQuery({
+  const { data: valoreOpp, isSuccess: valoreLetto, fetchStatus: letturaValore } = useQuery({
     queryKey: ["quotes_tab_opp_value", companyId, opportunityId],
     enabled: !!companyId && !!opportunityId,
     staleTime: 0,
@@ -187,7 +187,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId, onVa
   });
   const onValoreRef = useRef(onValore);
   useEffect(() => { onValoreRef.current = onValore; });
-  useEffect(() => { if (valoreOpp !== undefined && !leggoValore) onValoreRef.current?.(valoreOpp); }, [valoreOpp, leggoValore]);
+  useEffect(() => { if (valoreOpp !== undefined && valoreLetto && letturaValore === "idle") onValoreRef.current?.(valoreOpp); }, [valoreOpp, valoreLetto, letturaValore]);
   /** Il database allinea il valore al preventivo salvato: si rileggono scheda e colonna. */
   const rileggiValore = () => {
     void queryClient.invalidateQueries({ queryKey: ["quotes_tab_opp_value", companyId, opportunityId] });
