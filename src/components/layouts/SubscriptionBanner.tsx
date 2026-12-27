@@ -72,7 +72,8 @@ export function SubscriptionBanner() {
   const { companyStatus, trialDaysLeft, trialExpired } = useSubscriptionLimits({ includeUsageCounts: false });
   const { needsBillingData, canManage } = useBillingActivationGate();
   const openPortal = useOpenBillingPortal();
-  const sospensioneAttiva = useSospensioneAutomatica(companyStatus === "past_due" && !!effectiveCompany && !isImpersonating);
+  const stato: string = companyStatus;
+  const sospensioneAttiva = useSospensioneAutomatica(stato === "past_due" && !!effectiveCompany && !isImpersonating);
 
   if (isImpersonating) return null;
   if (!effectiveCompany) return null;
@@ -80,7 +81,7 @@ export function SubscriptionBanner() {
   // Lo stato dell'abbonamento viene prima: un pagamento fallito conta più
   // dell'anagrafica da completare.
   const config =
-    resolveBannerConfig(companyStatus, trialDaysLeft, trialExpired, sospensioneAttiva, t) ??
+    resolveBannerConfig(stato, trialDaysLeft, trialExpired, sospensioneAttiva, t) ??
     (needsBillingData && canManage ? bannerDatiFatturazione(t) : null);
   if (!config) return null;
 
