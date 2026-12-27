@@ -67125,6 +67125,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "Relier depuis le tarif",
   "Aggiungi componente": "Ajouter un composant",
   "Nessun componente «{tipo}» nel catalogo.": "Aucun composant « {tipo} » dans le catalogue.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "Impossible de charger le catalogue des composants photovoltaïques.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "Ajoutes-en un pour le rendre sélectionnable dans l’assistant.",
   "Modifica componente": "Modifier le composant",
   "Nuovo componente FV": "Nouveau composant PV",

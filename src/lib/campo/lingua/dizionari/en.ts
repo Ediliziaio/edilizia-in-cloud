@@ -67125,6 +67125,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "Link from the price list",
   "Aggiungi componente": "Add component",
   "Nessun componente «{tipo}» nel catalogo.": "No «{tipo}» component in the catalogue.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "Could not load the PV component catalog.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "Add one to make it selectable in the wizard.",
   "Modifica componente": "Edit component",
   "Nuovo componente FV": "New PV component",

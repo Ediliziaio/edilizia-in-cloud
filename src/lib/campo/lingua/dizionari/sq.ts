@@ -67219,6 +67219,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "Lidh nga lista e çmimeve",
   "Aggiungi componente": "Shto komponent",
   "Nessun componente «{tipo}» nel catalogo.": "Asnjë komponent «{tipo}» në katalog.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "Nuk u ngarkua dot katalogu i komponentëve fotovoltaikë.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "Shto një për ta bërë të zgjedhshëm në asistent.",
   "Modifica componente": "Modifiko komponentin",
   "Nuovo componente FV": "Komponent FV i ri",

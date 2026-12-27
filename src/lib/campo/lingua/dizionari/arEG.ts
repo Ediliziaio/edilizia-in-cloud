@@ -67125,6 +67125,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "اربط من قايمة الأسعار",
   "Aggiungi componente": "ضيف عنصر",
   "Nessun componente «{tipo}» nel catalogo.": "مفيش عنصر «{tipo}» في الكتالوج.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "تعذر تحميل كتالوج مكونات الطاقة الشمسية الكهروضوئية.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "ضيف واحد عشان يبان ويتختار في الـ wizard.",
   "Modifica componente": "عدّل العنصر",
   "Nuovo componente FV": "عنصر FV جديد",

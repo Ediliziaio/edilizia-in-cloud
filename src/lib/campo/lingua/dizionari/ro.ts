@@ -67219,6 +67219,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "Leagă din lista de prețuri",
   "Aggiungi componente": "Adaugă componentă",
   "Nessun componente «{tipo}» nel catalogo.": "Nicio componentă «{tipo}» în catalog.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "Nu am putut încărca catalogul de componente fotovoltaice.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "Adaugă una ca să poată fi selectată în asistent.",
   "Modifica componente": "Modifică componenta",
   "Nuovo componente FV": "Componentă FV nouă",
