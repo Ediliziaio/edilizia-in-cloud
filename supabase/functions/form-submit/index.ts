@@ -191,7 +191,7 @@ Deno.serve(async (req) => {
     const { data: form, error: formError } = await supabase
       .from("lead_forms")
       // name serve al payload dell'evento automazione (form_name)
-      .select("id, name, company_id, fields, settings, theme, is_published, is_active")
+      .select("id, name, slug, company_id, fields, settings, theme, is_published, is_active")
       .eq("id", form_id)
       .single();
 
@@ -323,93 +323,110 @@ Deno.serve(async (req) => {
     if (validEmail || phone) {
       const firstName = cleanText(mappedFirstName) || validEmail?.split("@")[0] || phone || "Lead";
 
-      // 07/11/2026: prima il contatto visibile, poi (se c'è solo quello) uno
-      // cancellato, che torna visibile più sotto. Prima un contatto cancellato
-      // che rimandava il modulo restava nascosto con l'opportunità nuova
-      // attaccata; e con due contatti con la stessa email maybeSingle andava in
-      // errore e se ne creava un terzo.
-      let existing: { id: string; tags?: string[] | null; deleted_at?: string | null } | null = null;
-      if (validEmail) {
-        const { data } = await supabase
-          .from("marketing_contacts")
-          .select("id, tags, deleted_at")
-          .eq("company_id", form.company_id)
-          .eq("email", validEmail)
-          .order("deleted_at", { ascending: false, nullsFirst: true })
-          .order("created_at", { ascending: true })
-          .limit(1)
-          .maybeSingle();
-        existing = data;
-      }
-
-      if (!existing && phone) {
-        const { data } = await supabase
-          .from("marketing_contacts")
-          .select("id, tags, deleted_at")
-          .eq("company_id", form.company_id)
-          .eq("phone", phone)
-          .order("deleted_at", { ascending: false, nullsFirst: true })
-          .order("created_at", { ascending: true })
-          .limit(1)
-          .maybeSingle();
-        existing = data;
-      }
-
-      if (existing) {
-        contactId = existing.id;
-        // Niente last_activity_at: è l'ultimo lavoro dell'azienda sul
-        // contatto, e un lead che compila di nuovo il modulo deve restare «da
-        // contattare». La scrive il registro delle attività (20280925001500).
-        const contactUpdate: Record<string, unknown> = {
-          ...(validEmail ? { email: validEmail } : {}),
-          ...(phone ? { phone } : {}),
-          // Città, azienda, indirizzo… (solo i valori compilati, non sovrascrive
-          // con vuoti un contatto già esistente).
-          ...extraContactFields,
-        };
-        if (assignedUserId) contactUpdate.assigned_to = assignedUserId;
-        if (callCenterId) contactUpdate.call_center_id = callCenterId;
-        if (defaultTags.length > 0) contactUpdate.tags = mergeStringLists(existing.tags, defaultTags);
-        // Chi era stato cancellato e si ripresenta torna nel CRM: è di nuovo un lead.
-        if (existing.deleted_at) {
-          contactUpdate.deleted_at = null;
-          contactUpdate.deleted_by = null;
+      const editorial = form.company_id === "00000000-0000-0000-0000-000000000001" &&
+        (defaultTags.includes("testata") || ["guida-edile-newsletter", "guida-serramenti-newsletter"].includes(form.slug));
+      if (editorial && validEmail) {
+        const { data: id, error } = await supabase.rpc("testate_contatto", {
+          p_form: form.id,
+          p_values: {
+            email: validEmail, first_name: firstName, last_name: mappedLastName, phone,
+            attr_source: utm_source, attr_medium: utm_medium, attr_campaign: utm_campaign,
+            attr_content: utm_content, assigned_to: assignedUserId, call_center_id: callCenterId,
+            ...(fbclid ? { fbclid, fbc: `fb.1.${Date.now()}.${fbclid}` } : {}),
+            ...extraContactFields,
+          },
+        });
+        if (error || !id) throw new Error("Editorial contact save failed");
+        contactId = id;
+      } else {
+        // 07/11/2026: prima il contatto visibile, poi (se c'è solo quello) uno
+        // cancellato, che torna visibile più sotto. Prima un contatto cancellato
+        // che rimandava il modulo restava nascosto con l'opportunità nuova
+        // attaccata; e con due contatti con la stessa email maybeSingle andava in
+        // errore e se ne creava un terzo.
+        let existing: { id: string; tags?: string[] | null; deleted_at?: string | null } | null = null;
+        if (validEmail) {
+          const { data } = await supabase
+            .from("marketing_contacts")
+            .select("id, tags, deleted_at")
+            .eq("company_id", form.company_id)
+            .eq("email", validEmail)
+            .order("deleted_at", { ascending: false, nullsFirst: true })
+            .order("created_at", { ascending: true })
+            .limit(1)
+            .maybeSingle();
+          existing = data;
         }
 
-        await supabase
-          .from("marketing_contacts")
-          .update(contactUpdate)
-          .eq("id", contactId);
-      } else {
-        const insertPayload: Record<string, any> = {
-          company_id: form.company_id,
-          email: validEmail,
-          first_name: firstName,
-          last_name: mappedLastName,
-          phone,
-          source: "form",
-          attr_source: utm_source || null,
-          attr_medium: utm_medium || null,
-          attr_campaign: utm_campaign || null,
-          attr_content: utm_content || null,
-          // Il clic da un annuncio Meta: prima restava solo sull'invio del
-          // form. fbc è il formato che Meta usa per riconoscere il clic
-          // (fb.1.<ms>.<fbclid>) quando il lead viene rimandato con la CAPI.
-          ...(fbclid ? { fbclid, fbc: `fb.1.${Date.now()}.${fbclid}` } : {}),
-          // Città, azienda, indirizzo… mappati dal form.
-          ...extraContactFields,
-        };
+        if (!existing && phone) {
+          const { data } = await supabase
+            .from("marketing_contacts")
+            .select("id, tags, deleted_at")
+            .eq("company_id", form.company_id)
+            .eq("phone", phone)
+            .order("deleted_at", { ascending: false, nullsFirst: true })
+            .order("created_at", { ascending: true })
+            .limit(1)
+            .maybeSingle();
+          existing = data;
+        }
 
-        if (assignedUserId) insertPayload.assigned_to = assignedUserId;
-        if (callCenterId) insertPayload.call_center_id = callCenterId;
-        if (defaultTags.length > 0) insertPayload.tags = defaultTags;
+        if (existing) {
+          contactId = existing.id;
+          // Niente last_activity_at: è l'ultimo lavoro dell'azienda sul
+          // contatto, e un lead che compila di nuovo il modulo deve restare «da
+          // contattare». La scrive il registro delle attività (20280925001500).
+          const contactUpdate: Record<string, unknown> = {
+            ...(validEmail ? { email: validEmail } : {}),
+            ...(phone ? { phone } : {}),
+            // Città, azienda, indirizzo… (solo i valori compilati, non sovrascrive
+            // con vuoti un contatto già esistente).
+            ...extraContactFields,
+          };
+          if (assignedUserId) contactUpdate.assigned_to = assignedUserId;
+          if (callCenterId) contactUpdate.call_center_id = callCenterId;
+          if (defaultTags.length > 0) contactUpdate.tags = mergeStringLists(existing.tags, defaultTags);
+          // Chi era stato cancellato e si ripresenta torna nel CRM: è di nuovo un lead.
+          if (existing.deleted_at) {
+            contactUpdate.deleted_at = null;
+            contactUpdate.deleted_by = null;
+          }
 
-        const { data: newContact } = await supabase
-          .from("marketing_contacts")
-          .insert(insertPayload)
-          .select("id")
-          .single();
-        if (newContact) contactId = newContact.id;
+          await supabase
+            .from("marketing_contacts")
+            .update(contactUpdate)
+            .eq("id", contactId);
+        } else {
+          const insertPayload: Record<string, any> = {
+            company_id: form.company_id,
+            email: validEmail,
+            first_name: firstName,
+            last_name: mappedLastName,
+            phone,
+            source: "form",
+            attr_source: utm_source || null,
+            attr_medium: utm_medium || null,
+            attr_campaign: utm_campaign || null,
+            attr_content: utm_content || null,
+            // Il clic da un annuncio Meta: prima restava solo sull'invio del
+            // form. fbc è il formato che Meta usa per riconoscere il clic
+            // (fb.1.<ms>.<fbclid>) quando il lead viene rimandato con la CAPI.
+            ...(fbclid ? { fbclid, fbc: `fb.1.${Date.now()}.${fbclid}` } : {}),
+            // Città, azienda, indirizzo… mappati dal form.
+            ...extraContactFields,
+          };
+
+          if (assignedUserId) insertPayload.assigned_to = assignedUserId;
+          if (callCenterId) insertPayload.call_center_id = callCenterId;
+          if (defaultTags.length > 0) insertPayload.tags = defaultTags;
+
+          const { data: newContact } = await supabase
+            .from("marketing_contacts")
+            .insert(insertPayload)
+            .select("id")
+            .single();
+          if (newContact) contactId = newContact.id;
+        }
       }
     }
 
@@ -447,7 +464,7 @@ Deno.serve(async (req) => {
       li_fat_id: li_fat_id || null,
       user_agent: userAgent || null,
       device_type: deviceType,
-    }).select("id").single();
+    }).select("id, editorial_review").single();
 
     if (subError) {
       console.error("Submission insert error:", subError);
@@ -547,7 +564,7 @@ Deno.serve(async (req) => {
     }
 
     // Trigger form automations via DB function
-    if (submission?.id) {
+    if (submission?.id && !submission.editorial_review) {
       try {
         await supabase.rpc("trigger_form_automations", {
           p_submission_id: submission.id,
