@@ -3,8 +3,8 @@
  *
  * Azioni dalla pagina (JWT, amministratore di quell'azienda controllato ogni volta):
  *   stato    → l'ultimo archivio: a che punto è, gli zip, cosa manca
- *   avvia    → ne prepara uno (se ce n'è già uno in corso, restituisce quello)
- *   annulla  → lo ferma
+ *   avvia_verificata → prepara una nuova copia (id null) o sostituisce la copia indicata
+ *   annulla_verificata → ferma il lavoro indicato
  *   link     → il collegamento a uno zip, valido 10 minuti
  * Azioni interne (segreto del cron):
  *   passo    → prepara il prossimo zip e chiama il successivo
@@ -187,7 +187,7 @@ serveConMetricheRapida("esporta-tutto", async (req) => {
       inSottofondo(azione === "passo" ? passo(servizio(), corpo.id) : giro(servizio()));
       return json({ avviato: true }, 202);
     }
-    if (!["stato", "avvia", "annulla", "link"].includes(azione)) return json({ error: "Azione sconosciuta" }, 400);
+    if (!["stato", "avvia", "annulla", "avvia_verificata", "annulla_verificata", "link"].includes(azione)) return json({ error: "Azione sconosciuta" }, 400);
 
     const { userId } = await requireAuth(req, cors);
     const azienda = String(corpo?.azienda ?? "");
@@ -197,14 +197,21 @@ serveConMetricheRapida("esporta-tutto", async (req) => {
       return json({ error: "Solo un amministratore dell'azienda può preparare l'archivio completo" }, 403);
     }
 
-    if (azione === "avvia") {
-      const id = await chiama<string>(db, "esporta_tutto_avvia", { p_azienda: azienda, p_utente: userId });
-      inSottofondo(avviaPasso(id));
-    }
-    if (azione === "annulla") {
-      const { error } = await db.from("esportazioni_azienda").update({ stato: "annullata", finita_il: new Date().toISOString() })
-        .eq("company_id", azienda).eq("stato", "in_corso");
-      if (error) throw new Error(error.message);
+    // Operazioni distinte: una vecchia funzione non deve ignorare l'id
+    // inviato dalla nuova pagina. Le pagine precedenti devono aggiornarsi.
+    const conflitto = () => json({ error: "Archivio cambiato. Aggiorna la pagina e riprova." }, 409);
+    if (azione === "avvia" || azione === "annulla") return conflitto();
+    if (azione === "avvia_verificata" || azione === "annulla_verificata") {
+      const avvio = azione === "avvia_verificata";
+      const atteso = corpo.id;
+      if (!(avvio && atteso === null) && (typeof atteso !== "string" || !UUID.test(atteso))) {
+        return conflitto();
+      }
+      const id = await chiama<string | null>(db, "esporta_tutto_comando", {
+        p_azienda: azienda, p_utente: userId, p_azione: avvio ? "avvia" : "annulla", p_atteso: atteso,
+      });
+      if (!id) return conflitto();
+      if (avvio) inSottofondo(avviaPasso(id));
     }
     const { data: ultimo, error } = await db.from("esportazioni_azienda").select(COLONNE)
       .eq("company_id", azienda).order("creata_il", { ascending: false }).limit(1).maybeSingle();
