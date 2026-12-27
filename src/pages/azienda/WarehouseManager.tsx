@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -161,17 +161,15 @@ export default function WarehouseManager() {
   const {
     referenti: existingReferenti,
     isLoading: isLoadingReferenti,
+    error: erroreReferenti,
     saveReferenti,
     isSaving: isSavingReferenti,
   } = useWarehouseReferenti(editingId);
 
-  const [pickerValue, setPickerValue] = useState<PickerReferente[]>([]);
-
-  // Seed / reset pickerValue quando cambia il magazzino in edit o si riapre il dialog
-  useEffect(() => {
-    if (!dialogOpen) return;
-    if (!editingId) return; // create mode: già resettato in openCreate
-    const items: PickerReferente[] = existingReferenti
+  // null indica che il selettore non è stato toccato. Una lista vuota può invece
+  // essere una rimozione esplicita di tutti i referenti.
+  const [bozzaReferenti, setBozzaReferenti] = useState<PickerReferente[] | null>(null);
+  const iniziali = editingId ? existingReferenti
       .map((r): PickerReferente | null => {
         const person = referenteToPerson(r);
         if (!person) return null;
@@ -187,9 +185,10 @@ export default function WarehouseManager() {
           is_primary: r.is_primary,
         };
       })
-      .filter((x): x is PickerReferente => x !== null);
-    setPickerValue(items);
-  }, [dialogOpen, editingId, existingReferenti]);
+      .filter((x): x is PickerReferente => x !== null) : [];
+  const pickerValue = bozzaReferenti ?? iniziali;
+  const incompleti = !!editingId && (!!erroreReferenti || iniziali.length !== existingReferenti.length);
+  const referentiBloccati = isLoadingReferenti || incompleti;
 
   if (isRoleLoading) {
     return (
@@ -240,7 +239,7 @@ export default function WarehouseManager() {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyForm());
-    setPickerValue([]);
+    setBozzaReferenti(null);
     setDialogOpen(true);
   };
 
@@ -261,11 +260,12 @@ export default function WarehouseManager() {
       linked_order_id: w.linked_order_id ?? null,
       notes: w.notes ?? null,
     });
-    // pickerValue viene popolato dall'useEffect quando la query referenti risolve
+    setBozzaReferenti(null);
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
+    if (referentiBloccati) return;
     // P2 FIX: client-side duplicate name check + uppercase province
     // (la colonna DB può accettare duplicati ma UI li rende indistinguibili).
     const normalizedName = form.name.trim();
@@ -293,12 +293,12 @@ export default function WarehouseManager() {
       warehouseId = created.id;
     }
 
-    // 2) Sincronizza referenti (solo se la picker ha qualcosa o se stiamo
-    //    modificando — in modo da poter rimuovere tutti i referenti esistenti)
-    if (pickerValue.length > 0 || editingId) {
+    // La sincronizzazione elimina i referenti omessi. Una modifica alle sole
+    // note non deve sovrascrivere nemmeno eventuali assegnazioni concorrenti.
+    if (bozzaReferenti !== null && (editingId || bozzaReferenti.length > 0)) {
       await saveReferenti({
         warehouse_id: warehouseId,
-        referenti: pickerValue.map((v) => ({
+        referenti: bozzaReferenti.map((v) => ({
           id: v.id,
           employee_id: v.kind === "employee" ? v.targetId : null,
           subcontractor_id: v.kind === "subcontractor" ? v.targetId : null,
@@ -579,12 +579,15 @@ export default function WarehouseManager() {
               </div>
               <WarehouseReferentiPicker
                 value={pickerValue}
-                onChange={setPickerValue}
+                onChange={setBozzaReferenti}
                 employees={employees}
                 subcontractors={subcontractors}
                 isLoading={isLoadingCandidates || isLoadingReferenti}
-                disabled={isLoadingReferenti}
+                disabled={referentiBloccati}
               />
+              {incompleti && <p role="alert" className="text-xs text-destructive">
+                {t("Referenti del magazzino")} · {t("Dati non disponibili")}
+              </p>}
               {isLoadingReferenti && (
                 <p className="text-[11px] text-muted-foreground">
                   {t("Caricamento referenti esistenti…")}
@@ -642,7 +645,7 @@ export default function WarehouseManager() {
                 isCreating ||
                 isUpdating ||
                 isSavingReferenti ||
-                isLoadingReferenti
+                referentiBloccati
               }
             >
               {isCreating || isUpdating || isSavingReferenti
