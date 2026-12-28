@@ -1777,7 +1777,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
           navigate(`/azienda/ristrutturazione/${id}/modifica`);
         }} />
 
-      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} apriInvio={invioPer===preview.id} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>{setInvioPer(null);mostra(null)}} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
+      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} apriInvio={invioPer===preview.id} company={companyId} trova={id=>allRows.find(x=>x.id===id)??null} apri={mostra} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>{setInvioPer(null);mostra(null)}} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
       {/* ─── Sheet filtri laterale ─── */}
       <UnifiedFiltersSheet
         open={filtersOpen}

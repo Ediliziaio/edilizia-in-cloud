@@ -24,6 +24,7 @@ import { rigaConQuantitaIntera } from "@/lib/orders/quantitaIntera";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuotePrefill } from "@/hooks/useQuotePrefill";
+import { serieGiaInCommessa, SERIE_GIA_IN_COMMESSA } from "@/lib/preventivi/versioniPreventivo";
 import { improntaPreventivo, preventivoNonVinto, riagganciaRighe, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 import { annullaVintoConLaCommessa, clienteDelPreventivo, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
 import { ImportFromQuotePicker } from "@/components/orders/ImportFromQuotePicker";
@@ -1471,6 +1472,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       // Solo da un vinto. Un vinto nella forma vecchia si riscrive adesso; se poi la creazione viene rifiutata,
       // qui sotto torna com'era.
       if (selectedQuoteId && preventivoDaVincere) throw new Error(t(SOLO_DA_UN_VINTO));
+      if (selectedQuoteId && await serieGiaInCommessa(effectiveCompany.id, selectedQuoteId)) throw new Error(t(SERIE_GIA_IN_COMMESSA));
       let versionePreventivo = quotePrefill?.version;
       if (selectedQuoteId && quotePrefill?.diventaVinto) {
         versionePreventivo = await segnaVintoConLaCommessa(effectiveCompany.id, selectedQuoteId, quotePrefill.version);

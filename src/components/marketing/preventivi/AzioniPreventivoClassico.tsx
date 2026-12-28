@@ -49,9 +49,11 @@ interface Props {
   /** Chiede conferma se nel popup c'è una nota non salvata. */
   possoUscire: () => boolean;
   chiudi: () => void;
+  /** Un'altra versione è già una commessa: da questa non ne nasce una seconda. */
+  serieInCommessa?: boolean;
 }
 
-export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, possoUscire, chiudi }: Props) {
+export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, possoUscire, chiudi, serieInCommessa = false }: Props) {
   const t = useT();
   const navigate = useNavigate();
   const { effectiveCompany } = useAuth();
@@ -209,7 +211,7 @@ export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, p
   const rigaDiModulo = eRigaDiModulo(quote.source);
   const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;
   const puoMandare = preventivoInviabile(quote.status) && puoInviare && !rigaDiModulo;
-  const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder;
+  const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder && !serieInCommessa;
   const vai = (percorso: string) => { if (possoUscire()) navigate(percorso); };
   const modificaPercorso = `/azienda/marketing/preventivi/${id}/modifica`;
 

@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { getModuleQuote } from "@/lib/moduli/quoteBridge";
 import { preventivoAperto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
+import { SERIE_GIA_IN_COMMESSA, serieGiaInCommessa } from "@/lib/preventivi/versioniPreventivo";
 import { mapClassicoStato } from "@/lib/preventivi/statoUnificato";
 import { formatEuro } from "@/lib/computo/computoStrutturato";
 
@@ -63,6 +64,7 @@ export function CommessaDelComputo({ companyId, draftId, disabilitato, vuoto, to
           return null;
         }
       }
+      if (id && await serieGiaInCommessa(companyId, id)) throw new Error(SERIE_GIA_IN_COMMESSA);
       const quoteId = await prepara();
       // Un vinto non si riscrive: la commessa nasce coi suoi importi, non con quelli cambiati dopo.
       if (totale !== null) {
