@@ -18,6 +18,7 @@ import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import {
   ETICHETTA_STATO_PAGAMENTO,
   estrattoConto,
+  restoRata,
   statoFatture,
   totaliFornitore,
   variantiPartitaIva,
@@ -98,7 +99,20 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
           rate.push(r);
         }
       }
-      return { fatture, rate };
+      // Il residuo vero (acconti e banca tolti) è quello dello Scadenzario.
+      const residui = new Map<string, number | null>();
+      const idRate = rate.map((r) => r.id);
+      for (let i = 0; i < idRate.length; i += 150) {
+        const letti = await readAllPages<{ id: string; residuo: number | null }>((from, to) => db
+          .rpc("scadenzario_rate_fornitori", { p_company_id: companyId! })
+          .select("id,residuo")
+          .in("id", idRate.slice(i, i + 150))
+          .order("id")
+          .range(from, to)
+          .abortSignal(signal) as never);
+        for (const r of letti) residui.set(r.id, r.residuo);
+      }
+      return { fatture, rate: rate.map((r) => ({ ...r, residuo: residui.get(r.id) ?? null })) };
     },
   });
 
@@ -107,7 +121,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
   const totali = useMemo(() => totaliFornitore(righe, giorno), [righe, giorno]);
   const conto = useMemo(() => estrattoConto(righe), [righe]);
   const aperte = useMemo(
-    () => (q.data?.rate ?? []).filter((r) => r.stato !== "pagata" && r.stato !== "stornata").sort((a, b) => (a.scadenza ?? "9999").localeCompare(b.scadenza ?? "9999")),
+    () => (q.data?.rate ?? []).filter((r) => r.stato !== "pagata" && r.stato !== "stornata" && !(r.residuo != null && Number(r.residuo) <= 0)).sort((a, b) => (a.scadenza ?? "9999").localeCompare(b.scadenza ?? "9999")),
     [q.data],
   );
 
@@ -160,7 +174,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
                     {r.scadenza ? formatDateIt(r.scadenza) : t("Senza data")} · {t(METODO[r.metodo ?? ""] ?? "Pagamento")}
                     {scaduta && ` ${t("· scaduta")}`}
                   </span>
-                  <span className="font-medium tabular-nums">{formatCurrency(Number(r.importo) || 0)}</span>
+                  <span className="font-medium tabular-nums">{formatCurrency(restoRata(r))}</span>
                 </li>
               );
             })}
