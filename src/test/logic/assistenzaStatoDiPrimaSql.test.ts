@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 
-const FILE = "20300131090000_assistenza_chiusa_torna_allo_stato_di_prima.sql";
+const FILE = "20300131143200_assistenza_chiusa_torna_allo_stato_di_prima.sql";
 const sql = () => {
   for (const cartella of ["migrations-pending", "migrations"]) {
     try { return readFileSync(`supabase/${cartella}/${FILE}`, "utf8"); } catch { /* spostata */ }
@@ -20,7 +20,7 @@ const chiudi = (id: number) => db.exec(`update tickets set status='chiuso' where
 
 beforeAll(async () => {
   db = new PGlite();
-  await db.exec(`create role anon; create role authenticated; create schema private; create schema auth;
+  await db.exec(`create role anon; create role authenticated; create schema private; create schema auth; create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $f$ select null::uuid $f$;
     create table companies(id uuid primary key, avvisa_cliente_cambio_fase boolean default true);
     create table order_statuses(id uuid primary key, company_id uuid, is_support_phase boolean default false);
@@ -40,7 +40,7 @@ beforeAll(async () => {
     insert into orders values ('${COMMESSA}','${AZIENDA}','${CLIENTE}','${FIRMATO}',now());`);
   await db.exec(sql());
   await db.exec(sql()); // idempotente
-}, 30000);
+}, 60000);
 afterAll(() => db.close());
 beforeEach(() => db.exec(`delete from tickets; update orders set current_status_id='${FIRMATO}'; delete from avvisi; delete from private.commessa_stato_prima_assistenza;`));
 

@@ -1,5 +1,3 @@
--- NON ANCORA APPLICATA: serve il sì del titolare. Applicarla con apply_migration, riallineare la versione e
--- spostare il file in supabase/migrations/.
 --
 -- Aprire un'assistenza sposta la commessa in «Assistenza»; chiuderla la lasciava lì per sempre.
 -- Ora si ricorda lo stato di prima e, chiusa l'ultima assistenza aperta, la commessa ci torna.
@@ -66,7 +64,8 @@ begin
   perform set_config('eic.spostamento_automatico', '', true);
 
   v_chi := coalesce(auth.uid(), old.assigned_to, old.created_by, old.customer_id);
-  if v_chi is not null then
+  -- changed_by punta ad auth.users: un contatto senza accesso farebbe fallire la chiusura.
+  if exists (select 1 from auth.users u where u.id = v_chi) then
     insert into public.order_status_history (order_id, status_id, changed_by, changed_at)
     values (v_ordine, v_prima, v_chi, now());
   end if;
