@@ -84676,5 +84676,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
+  "L'importo comprende già l'IVA": "Suma include deja TVA",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Nicio lucrare executată: procesul-verbal valorează 0 € și nu poate fi emis. Scrie cantitățile sau procentele.",
+  "È un reso a un fornitore? Sceglilo qui": "Este un retur la un furnizor? Alege-l aici",
 };
 export default dizionario;

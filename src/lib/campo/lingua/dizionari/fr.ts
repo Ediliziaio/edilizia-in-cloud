@@ -84394,5 +84394,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pour donner une affaire à la commande, il faut l’autorisation de modifier les affaires.",
   "Le destinazioni sono sulle righe dell’ordine.": "Les destinations sont sur les lignes de la commande.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La facture sort de {ordini} et ses parts sur les commandes sont supprimées. Ensuite, vous choisissez les affaires.",
+  "L'importo comprende già l'IVA": "Le montant comprend déjà la TVA",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Aucun travail réalisé : le procès-verbal vaut 0 € et ne peut pas être émis. Saisissez les quantités ou les pourcentages.",
+  "È un reso a un fornitore? Sceglilo qui": "C'est un retour à un fournisseur ? Choisissez-le ici",
 };
 export default dizionario;

@@ -84394,5 +84394,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Um der Bestellung einen Auftrag zuzuweisen, ist die Berechtigung zum Bearbeiten der Aufträge nötig.",
   "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
+  "L'importo comprende già l'IVA": "Der Betrag enthält bereits die MwSt.",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Keine ausgeführten Arbeiten: Das Protokoll ist 0 € wert und kann nicht ausgestellt werden. Geben Sie Mengen oder Prozentsätze ein.",
+  "È un reso a un fornitore? Sceglilo qui": "Rücksendung an einen Lieferanten? Hier auswählen",
 };
 export default dizionario;
