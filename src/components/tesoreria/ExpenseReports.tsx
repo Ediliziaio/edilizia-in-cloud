@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatTreasuryCurrency, isChronologicalDateRange, parsePositiveAmount, toFiniteAmount } from "@/lib/treasury";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { formatDateIt } from "@/lib/formatters";
 
 const formatEur = (val: unknown) => formatTreasuryCurrency(val, "€0,00");
 
@@ -464,7 +465,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
                       <p className="text-sm font-medium">{item.description}</p>
                       <div className="flex gap-2 mt-1">
                         <Badge variant="outline" className="text-xs">{t(item.category)}</Badge>
-                        <span className="text-xs text-muted-foreground">{item.expense_date}</span>
+                        <span className="text-xs text-muted-foreground">{formatDateIt(item.expense_date)}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -511,7 +512,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
               <Select value={movimento} onValueChange={setMovimento}>
                 <SelectTrigger id="rimborso-nota-movimento"><SelectValue placeholder={t("Scegli il movimento")} /></SelectTrigger>
                 <SelectContent>
-                  {movimenti.data?.map((m) => <SelectItem key={m.id} value={m.id}>{m.booking_date} · {m.description || m.id}</SelectItem>)}
+                  {movimenti.data?.map((m) => <SelectItem key={m.id} value={m.id}>{formatDateIt(m.booking_date)} · {m.description || m.id}</SelectItem>)}
                 </SelectContent>
               </Select>
               {movimenti.isLoading && <p role="status" className="text-sm">{t("Caricamento movimenti…")}</p>}

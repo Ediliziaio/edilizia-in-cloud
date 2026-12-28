@@ -42,7 +42,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("@/contexts/AuthContext",async importOriginal=>({...await importOriginal<typeof import("@/contexts/AuthContext")>(),useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"co"}})}));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: finto.canViewCosts, solaLettura: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: finto.canViewCosts, canEditOrders: true, solaLettura: false }) }));
 vi.mock("@/hooks/useFattureFornitoreContestuali", () => ({
   filtriFornitore: () => ["fornitore_id.eq.test"],
   useFattureFornitoreContestuali: () => ({ data: finto.contesto, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -139,7 +139,42 @@ describe("riepilogo della fattura ricevuta", () => {
     apri();
     expect(await screen.findByText('Riferimenti da verificare: più cantieri dello stesso cliente')).toBeVisible();
     expect(screen.queryByText('Riferimento trovato')).toBeNull();
-    expect(screen.getByRole('button',{name:'Ripartisci imponibile'})).toBeVisible();
+    expect(screen.getByRole('button',{name:'Collega a una o più commesse'})).toBeVisible();
+  });
+  // 28/12/2026: con un ordine senza commessa la riga diceva «Nessuna» e non c'era niente da premere.
+  it("con un ordine senza commessa la si sceglie dalla fattura, senza cambiare finestra",async()=>{
+    finto.dati.fatture_ricevute={...FIC,purchase_order_id:'po1',order_id_suggerito:null};
+    finto.dati.purchase_orders={id:'po1',oda_number:'ODA-65',orders:null};
+    apri();
+    fireEvent.click(await screen.findByRole('button',{name:'Collega a una commessa'}));
+    const riquadro=screen.getByRole('region',{name:'A quale commessa va?'});
+    expect(within(riquadro).getByText(/vale per tutto l’ordine/)).toBeVisible();
+    expect(within(riquadro).getByRole('combobox',{name:'Commessa di ODA-65'})).toBeVisible();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(within(riquadro).getByRole('button',{name:'Stacca dall’ordine e dividi tra più commesse'}));
+    expect(finto.rpc).not.toHaveBeenCalledWith('collega_fattura_a_ordini',expect.anything());
+    fireEvent.click(within(riquadro).getByRole('button',{name:'Stacca'}));
+    await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith('collega_fattura_a_ordini',{p_fattura_id:'f1',p_quote:[]}));
+  });
+  it("su una nota di credito dice perché la commessa non si sceglie",async()=>{
+    finto.dati.fatture_ricevute={...FIC,tipo_documento:'TD04',order_id_suggerito:null};
+    apri();
+    expect(await screen.findByText('Una nota di credito segue la commessa della fattura che storna.')).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Collega a una o più commesse'})).toBeNull();
+  });
+  it("divide tra più commesse nella stessa finestra e avvisa se il totale è zero",async()=>{
+    finto.dati.fatture_ricevute={...FIC,order_id_suggerito:null,iva_totale:0,totale_documento:0};
+    apri();
+    expect(await screen.findByText(/Il totale del documento è zero/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Collega a una o più commesse'}));
+    expect(await screen.findByRole('button',{name:'Dividi su un’altra commessa'})).toBeVisible();
+    expect(screen.getByText('A cosa è collegata')).toBeVisible();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button',{name:'Dividi su un’altra commessa'}));
+    // Quote cominciate: né il confronto né la chiusura le buttano via.
+    fireEvent.click(screen.getByRole('button',{name:'Confronta con DDT e ordini'}));
+    fireEvent.click(screen.getByRole('button',{name:'Chiudi riepilogo'}));
+    expect(screen.getByRole('region',{name:'A quale commessa va?'})).toBeVisible();
   });
   it("mantiene i dati fiscali nella testata del fornitore e mostra più ordini con le loro quote",async()=>{
     finto.dati.fatture_ricevute={...conXml(),stato:'contabilizzata',cedente_indirizzo:'Via di prova 12',cedente_comune:'Milano',cedente_cap:'20100'};

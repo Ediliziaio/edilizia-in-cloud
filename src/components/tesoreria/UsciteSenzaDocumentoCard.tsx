@@ -468,7 +468,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
 
       {costoDi && (
         <Dialog open onOpenChange={(v) => { if (!v) setCostoDi(null); }}>
-          <DialogContent className="max-w-xl">
+          <DialogContent struttura="contenuta" className="max-w-xl">
             <DialogHeader>
               <DialogTitle>{t("Questa uscita non ha una fattura")}</DialogTitle>
               <DialogDescription>
@@ -572,7 +572,7 @@ function ChiudiGruppoDialog({ gruppo, onClose, onFatto }: {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent struttura="contenuta" className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("Chiudi insieme {n} movimenti identici", { n: String(gruppo.righe.length) })}</DialogTitle>
           <DialogDescription>

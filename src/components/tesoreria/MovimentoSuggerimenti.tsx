@@ -13,7 +13,7 @@ import { formatTreasuryCurrency as money } from "@/lib/treasury";
 import {
   cifreRiferimento, linkCommessa, linkFattura, linkFornitore, linkOda, paroleNome, punteggioCandidato, riferimentoOda, stessaControparte,
 } from "@/lib/finance/collegamentiFinanza";
-import type { CandidatoRipartizione } from "./RipartizioneMovimento";
+import { dateItaliane, type CandidatoRipartizione } from "./RipartizioneMovimento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Fornitore { id: string; name: string }
@@ -171,7 +171,7 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
               <div className="min-w-0 flex-1 max-sm:order-first max-sm:basis-full">
                 <p className="truncate font-medium" title={c.titolo}>
                   {link ? <Link to={link} className="hover:underline">{c.titolo}</Link> : c.titolo}
-                  {c.sottotitolo && <span className="font-normal text-muted-foreground"> · {c.sottotitolo}</span>}
+                  {c.sottotitolo && <span className="font-normal text-muted-foreground"> · {dateItaliane(c.sottotitolo)}</span>}
                 </p>
                 <p className="text-xs text-muted-foreground">{motivi.join(" · ")}</p>
               </div>
