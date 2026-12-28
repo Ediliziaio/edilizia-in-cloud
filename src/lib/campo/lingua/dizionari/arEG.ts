@@ -84555,5 +84555,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "الحساب ده فيه بالفعل حركات بنفس التاريخ ونفس المبلغ. لو استوردت، الرصيد ممكن يحسبها مرتين.",
   "Importa comunque": "استورد برضه",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "مش قادر أقرأ كل البيانات: الأرقام الناقصة مش صفر.",
+  "Tolte le note di credito: {importo}": "بعد خصم إشعارات الدائن: {importo}",
 };
 export default dizionario;

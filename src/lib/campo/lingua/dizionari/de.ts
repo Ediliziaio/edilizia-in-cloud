@@ -84555,5 +84555,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "Auf diesem Konto gibt es bereits Buchungen mit gleichem Datum und gleichem Betrag. Beim Import kann der Saldo sie doppelt zählen.",
   "Importa comunque": "Trotzdem importieren",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nicht alle Daten konnten gelesen werden: Die fehlenden Zahlen sind nicht null.",
+  "Tolte le note di credito: {importo}": "Abzüglich Gutschriften: {importo}",
 };
 export default dizionario;

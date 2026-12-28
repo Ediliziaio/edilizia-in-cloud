@@ -84817,5 +84817,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "Në këtë llogari ka tashmë lëvizje me të njëjtën datë dhe të njëjtën shumë. Nëse importon, saldoja mund t'i numërojë dy herë.",
   "Importa comunque": "Importo gjithsesi",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nuk mund t'i lexoj të gjitha të dhënat: numrat që mungojnë nuk janë zero.",
+  "Tolte le note di credito: {importo}": "Pas notave të kreditit: {importo}",
 };
 export default dizionario;

@@ -187,6 +187,23 @@ export function estrattoConto(righe: RigaFattura[]): MovimentoConto[] {
   });
 }
 
+export interface StornoNota { nota_id: string; importo: number | string | null; credito_residuo: number | string | null }
+
+/**
+ * Il credito delle note non ancora usato. La parte di una nota collegata a una fattura ha già ridotto le
+ * sue rate (non si toglie due volte): resta quella non assegnata, più quella che non ha trovato rate aperte.
+ */
+export function creditoNoteNonUsato(righe: RigaFattura[], storni: StornoNota[]): number {
+  let totale = 0;
+  for (const r of righe) {
+    if (r.stato !== "nota_credito" || r.fattura.storico_esterno) continue;
+    const suoi = storni.filter((s) => s.nota_id === r.fattura.id);
+    totale += Math.max(0, cent(r.importo) - suoi.reduce((s, x) => s + cent(x.importo), 0))
+      + suoi.reduce((s, x) => s + cent(x.credito_residuo), 0);
+  }
+  return totale / 100;
+}
+
 export interface TotaliFornitore {
   fatturato: number;
   pagato: number;

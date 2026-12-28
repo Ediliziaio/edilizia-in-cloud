@@ -84555,5 +84555,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "This account already has transactions with the same date and amount. If you import, the balance may count them twice.",
   "Importa comunque": "Import anyway",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "I can't read all the data: the missing numbers are not zero.",
+  "Tolte le note di credito: {importo}": "After credit notes: {importo}",
 };
 export default dizionario;

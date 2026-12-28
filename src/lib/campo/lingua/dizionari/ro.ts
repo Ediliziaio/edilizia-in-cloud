@@ -84837,5 +84837,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "În acest cont există deja mișcări cu aceeași dată și aceeași sumă. Dacă imporți, soldul le poate număra de două ori.",
   "Importa comunque": "Importă oricum",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nu pot citi toate datele: cifrele care lipsesc nu sunt zero.",
+  "Tolte le note di credito: {importo}": "După notele de credit: {importo}",
 };
 export default dizionario;
