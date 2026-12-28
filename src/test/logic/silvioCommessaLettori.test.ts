@@ -10,8 +10,8 @@ import { fondi, pianoVuoto } from "../../../shared/silvio-commessa/fondi.ts";
 import { completezzaPiano } from "../../../shared/silvio-commessa/completezza.ts";
 import { variabile } from "../../../shared/silvio-commessa/registro.ts";
 import { righeDaComputo } from "@/lib/computo/commessaDaComputo";
-import { computoSenzaFasi, frammentoDaPreventivo, moduloDelPreventivo, nomiDelPreventivo } from "@/lib/silvio-commessa/lettori/preventivo";
-import { frammentoDaComputo, tempiDelComputo } from "@/lib/silvio-commessa/lettori/computo";
+import { computoSenzaFasi, conCostiDelPreventivo, frammentoDaPreventivo, moduloDelPreventivo, nomiDelPreventivo } from "@/lib/silvio-commessa/lettori/preventivo";
+import { frammentoDaComputo, NESSUN_COSTO, tempiDelComputo } from "@/lib/silvio-commessa/lettori/computo";
 import { frammentoDaCommessa } from "@/lib/silvio-commessa/lettori/commessa";
 import { bozzaComputoSchema, type BozzaComputo } from "@/lib/computo/editorNativo";
 
@@ -431,6 +431,22 @@ describe("dai frammenti al piano", () => {
     const { piano, capitoli } = vinto(bozzaComputo(), (b) => ({ ...b, voci: b.voci.map((v) => (v.capitolo === "Murature" ? { ...v, capitolo: "Tramezzi" } : v)) }));
     expect(val<FaseDelPiano[]>(piano, "fasi.order_work_phases")!.map((f) => f.name)).toEqual(capitoli);
     expect(piano.conflitti.filter((c) => c.chiave.startsWith("fasi."))).toEqual([]);
+  });
+
+  it("costi scritti in «Analisi costi»: stanno nel preventivo, e l'avviso «nessun costo» non c'è più", () => {
+    const b = bozzaComputo(); b.voci = b.voci.map((v) => ({ ...v, costo: "" }));
+    const nudo = frammentoDaComputo({ bozza: b, id: "c-1" });
+    expect(nudo.avvisi).toContain(NESSUN_COSTO);
+    const conRighe = (costi: (number | null)[]) => frammentoDaPreventivo({
+      quote: { id: "q-c", quote_number: "P-1", title: b.titolo, status: "accettata" },
+      righe: righeDaComputo({ bozza: b, aliquotaIva: 10, conCosti: true, companyId: "az-1" }, "q-c").map((r, i) => ({ ...r, prezzo_acquisto: costi[i % costi.length] })) as unknown as Record<string, unknown>[],
+    });
+    expect(conCostiDelPreventivo(nudo, conRighe([null])).avvisi).toContain(NESSUN_COSTO);
+    expect(conCostiDelPreventivo(nudo, conRighe([10])).avvisi).not.toContain(NESSUN_COSTO);
+    // Costi del computo solo in parte: restano finché il preventivo non li ha tutti.
+    const parziale = frammentoDaComputo({ bozza: bozzaComputo(), id: "c-1" });
+    expect(conCostiDelPreventivo(parziale, conRighe([10, null])).aree.costi).toHaveProperty(["costi.previsti"]);
+    expect(conCostiDelPreventivo(parziale, conRighe([10])).aree.costi).not.toHaveProperty(["costi.previsti"]);
   });
 
   it("capitolo vuoto: «Lavorazioni», come nella commessa", () => {

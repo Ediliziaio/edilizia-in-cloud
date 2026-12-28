@@ -41,3 +41,15 @@ export function ricordaClientePerLaCommessa(quoteId: string | null, clienteId: s
     else window.sessionStorage.removeItem(chiaveCliente(quoteId));
   } catch { /* senza memoria si richiede il cliente, come prima */ }
 }
+
+/**
+ * Il cliente della commessa di un preventivo: quello appena scelto o creato, poi quello del preventivo se è davvero
+ * fra i clienti dell'azienda. «nuovo»: c'è solo un nome, va creato. null: non c'è niente da proporre.
+ */
+export function clienteDelPreventivo(
+  cliente: { name: string; customerId: string | null }, clienti: { id: string }[], giaScelto: string | null,
+): { id: string } | "nuovo" | null {
+  if (giaScelto) return { id: giaScelto };
+  if (cliente.customerId && clienti.some((c) => c.id === cliente.customerId)) return { id: cliente.customerId };
+  return cliente.name.trim() ? "nuovo" : null;
+}

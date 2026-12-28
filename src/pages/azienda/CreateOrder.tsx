@@ -25,7 +25,7 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuotePrefill } from "@/hooks/useQuotePrefill";
 import { preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
-import { annullaVintoConLaCommessa, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
+import { annullaVintoConLaCommessa, clienteDelPreventivo, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
 import { ImportFromQuotePicker } from "@/components/orders/ImportFromQuotePicker";
 import { codiceNormalizzato, indirizzoCantiereDalContratto, trovaClienteDaContratto, type ClienteAnagrafica } from "@/lib/clienti/clienteDaContratto";
 import { ContractImportDialog } from "@/components/orders/ContractImportDialog";
@@ -513,10 +513,6 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       setBonusLines(quotePrefill.bonusLines);
       setValue("has_building_bonus", true);
     }
-    // Contatto del preventivo → apri il dialog "Nuovo cliente" già precompilato (una volta).
-    const giaScelto = clienteSceltoPerLaCommessa(selectedQuoteId);
-    if (giaScelto) setValue("customer_id", giaScelto, { shouldValidate: true });
-    else if (quotePrefill.client.name.trim()) setShowCreateCustomer(true);
     // Preventivo con computo: le voci ci sono già, i materiali da ordinare li propone l'AI appena creata.
     if (quotePrefill.computoDraftId && !materialiAITolti.current) {
       setComputoDaCollegare({ id: null, nome: quotePrefill.quoteNumber ? t("computo del preventivo {numero}", { numero: quotePrefill.quoteNumber }) : t("computo del preventivo"), dalPreventivo: true });
@@ -841,7 +837,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     return () => { if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current); };
   }, [createdOrderId, saveDraft, datiBozza]);
 
-  const { data: customers = [] } = useCompanyCustomers(effectiveCompany?.id);
+  const { data: customers = [], isFetched: clientiLetti } = useCompanyCustomers(effectiveCompany?.id);
 
   const handleClearDraft = useCallback(() => {
     if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
@@ -908,6 +904,19 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     if (!getValues("description")?.trim()) setValue("description", garaVinta.titolo);
     if (!getValues("internal_notes")?.trim()) setValue("internal_notes", garaVinta.nota);
   }, [garaVinta, getValues, setValue]);
+  // Il cliente del preventivo: quello scelto per lui, se è fra i clienti dell'azienda. Solo se manca si apre
+  // «Nuovo cliente» già compilato: fino al 28/12/2026 si apriva sempre, e nasceva un doppione.
+  const clienteDelPreventivoRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!quotePrefill || !selectedQuoteId || preventivoDaVincere || !clientiLetti) return;
+    if (clienteDelPreventivoRef.current === selectedQuoteId) return;
+    clienteDelPreventivoRef.current = selectedQuoteId;
+    const scelta = clienteDelPreventivo(quotePrefill.client, customers, clienteSceltoPerLaCommessa(selectedQuoteId));
+    if (scelta === "nuovo") {
+      // Quello dell'indirizzo lo mette l'effetto qui sotto.
+      if (!customers.some((c) => c.id === customerIdDaUrl)) setShowCreateCustomer(true);
+    } else if (scelta) setValue("customer_id", scelta.id, { shouldValidate: true });
+  }, [quotePrefill, selectedQuoteId, preventivoDaVincere, clientiLetti, customers, customerIdDaUrl, setValue]);
   const customerDaUrlApplicatoRef = useRef(false);
   useEffect(() => {
     if (!customerIdDaUrl || customerDaUrlApplicatoRef.current) return;

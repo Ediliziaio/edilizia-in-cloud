@@ -33,6 +33,9 @@ import {
   type VoceDiCapitolo,
 } from "./comuni";
 
+/** Detto dalle voci del computo. Se i costi li porta il preventivo (dall'«Analisi costi») non vale più (`conCostiDelPreventivo`). */
+export const NESSUN_COSTO = "nessuna voce ha un costo stimato: il margine non si può calcolare";
+
 export interface DatiComputo {
   bozza: BozzaComputo;
   /** La bozza (`computo_preventivo_drafts.id`) o il file caricato. */
@@ -200,7 +203,7 @@ export function frammentoDaComputo(dati: DatiComputo): Frammento {
     dove: conListino?.trovate ? `costi delle voci (${conListino.trovate} dal listino)` : "costi delle voci",
     nota: senzaCosto ? `${senzaCosto} ${senzaCosto === 1 ? "voce è" : "voci sono"} senza costo: il costo vero è più alto.` : null,
   });
-  if (!costi.length && voci.length) avvisa(fr, "nessuna voce ha un costo stimato: il margine non si può calcolare");
+  if (!costi.length && voci.length) avvisa(fr, NESSUN_COSTO);
   return fr;
 }
 

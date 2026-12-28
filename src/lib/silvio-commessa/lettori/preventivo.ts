@@ -36,7 +36,7 @@ import {
   avvisa, colonne, fasiDaCapitoli, giorniDalValore, indirizzoDaParti, metti, nuovoFrammento, numero, testo, tondo,
   type FaseConDurata, type VoceDiCapitolo,
 } from "./comuni";
-import { SOGLIA_GIORNI_STIMATI } from "./computo";
+import { NESSUN_COSTO, SOGLIA_GIORNI_STIMATI } from "./computo";
 
 /** I preventivatori edili: la chiave in `quotes.source` («modulo:<chiave>:<progetto>»), le tabelle, il lavoro. */
 export const MODULI_EDILI: Readonly<Record<string, { prefisso: string; nome: string; modello: TipoLavoro }>> = {
@@ -201,6 +201,22 @@ export function nomiDelPreventivo(righe: ReadonlyArray<Record<string, unknown>>)
 export function computoSenzaFasi(computo: Frammento): Frammento {
   const { ["fasi.order_work_phases"]: _f, ["fasi.work_end_date"]: _e, ["fasi.expected_date"]: _x, ...resto } = computo.aree.fasi ?? {};
   return { ...computo, aree: { ...computo.aree, fasi: resto } };
+}
+
+/**
+ * I costi di «Analisi costi» arrivano nelle righe del preventivo, non nelle voci del computo (28/12/2026): Silvio
+ * mostrava il margine e accanto «nessuna voce ha un costo stimato». Se il preventivo ha un costo l'avviso cade; se
+ * ce l'hanno tutte le sue voci, valgono quelli anche al posto dei costi del computo, che ne conosce meno.
+ */
+export function conCostiDelPreventivo(computo: Frammento, preventivo: Frammento): Frammento {
+  const fasi = preventivo.aree.fasi?.["fasi.order_work_phases"]?.valore;
+  const voci = Array.isArray(fasi) ? (fasi as FaseDelPiano[]).flatMap((f) => f.sottofasi ?? []) : [];
+  const conCosto = voci.filter((v) => Number(v.costo) > 0).length;
+  if (!conCosto) return computo;
+  const avvisi = (computo.avvisi ?? []).filter((a) => a !== NESSUN_COSTO);
+  if (conCosto < voci.length) return { ...computo, avvisi };
+  const { ["costi.previsti"]: _c, ...costi } = computo.aree.costi ?? {};
+  return { ...computo, avvisi, aree: { ...computo.aree, costi } };
 }
 
 export function frammentoDaPreventivo(dati: DatiPreventivo): Frammento {

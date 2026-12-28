@@ -49,7 +49,7 @@ import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { dateDelleFasi } from "../../../shared/silvio-commessa/modelliLavoro.ts";
 import type { FaseDelPiano } from "../../../shared/silvio-commessa/piano.ts";
-import { COMPUTO_DA_COLLEGARE, COMPUTO_DI_UN_ALTRO, motivoFermoDelComputo } from "@/lib/silvio-commessa/preventivoDelComputo";
+import { COMPUTO_DA_COLLEGARE, COMPUTO_DI_UN_ALTRO, eComputoDelProgramma, motivoFermoDelComputo } from "@/lib/silvio-commessa/preventivoDelComputo";
 import { scritturaDalPiano } from "@/lib/silvio-commessa/scrittura";
 import { IMPOSTAZIONI_PREDEFINITE, type ImpostazioniSilvio } from "@/lib/silvio-commessa/autonomia";
 import { calendarioAzienda, inizioUtile, lavorativiTra, type CalendarioCantiere } from "../../../shared/silvio-commessa/calendario.ts";
@@ -699,7 +699,7 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
       if (f.tipo === "computo") {
         // Commessa nuova: vale il preventivo del computo. Da un vinto si leggono tutti e due, e la commessa resta collegata.
         const preventivo = orderId ? null : await servizi.preventivoDelComputo(companyId, f.refId!);
-        const fermo = motivoFermoDelComputo(preventivo);
+        const fermo = orderId ? null : motivoFermoDelComputo(preventivo);
         if (fermo) throw new Error(fermo);
         if (preventivo) {
           const frammenti = await servizi.frammentiPreventivo(preventivo.id, opz.inizio);
@@ -973,9 +973,9 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
     if (!orderId && !giaScritta) {
       const collegata = scritturaDalPiano(piano, adesso.autonomia).preventivo_id;
       for (const fonte of piano.fonti) {
-        if (fonte.tipo !== "computo" || !fonte.id) continue;
+        if (fonte.tipo !== "computo" || !eComputoDelProgramma(fonte.id)) continue;
         const preventivo = await servizi.preventivoDelComputo(companyId, fonte.id);
-        const fermo = motivoFermoDelComputo(preventivo) ?? (!preventivo || preventivo.id === collegata ? null : collegata ? COMPUTO_DI_UN_ALTRO : COMPUTO_DA_COLLEGARE);
+        const fermo = motivoFermoDelComputo(preventivo) ?? (preventivo?.id === collegata ? null : collegata ? COMPUTO_DI_UN_ALTRO : COMPUTO_DA_COLLEGARE);
         if (fermo) throw new ErroreBozza(fermo);
       }
     }

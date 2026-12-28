@@ -1,6 +1,6 @@
 /**
  * Silvio, fonte «Computo» (28/12/2026): se il computo ha un preventivo non vinto la commessa non nasce e si legge
- * perché; se è vinto la commessa nasce collegata al preventivo; se non ne ha, tutto come prima.
+ * perché; se è vinto la commessa nasce collegata al preventivo; se non ne ha è ancora una bozza, e si ferma anche lui.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -33,7 +33,7 @@ vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ 
 
 import { useBozzaSilvio } from "@/components/silvio-commessa/useBozzaSilvio";
 import {
-  COMPUTO_DA_COLLEGARE, COMPUTO_DI_UN_ALTRO, COMPUTO_GIA_USATO, leggiPreventivoDelComputo, motivoFermoDelComputo,
+  COMPUTO_DA_COLLEGARE, COMPUTO_DI_UN_ALTRO, COMPUTO_GIA_USATO, eComputoDelProgramma, leggiPreventivoDelComputo, motivoFermoDelComputo,
 } from "@/lib/silvio-commessa/preventivoDelComputo";
 import { SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 
@@ -97,17 +97,26 @@ describe("Silvio: commessa da un computo", () => {
     await waitFor(() => expect(result.current.fonti[0].errore).toBe(COMPUTO_GIA_USATO));
   });
 
-  it("senza preventivo funziona come prima", async () => {
-    const { rpc, result } = prepara(null);
-    await waitFor(() => expect(result.current.fonti[0].stato).toBe("fatta"));
-    expect(result.current.scrittura.preventivo_id).toBeNull();
-    await act(async () => { await result.current.crea(); });
-    expect(rpc).toHaveBeenCalledWith("commessa_crea_con_silvio", expect.anything());
+  it("senza preventivo è una bozza: si ferma con la stessa frase", async () => {
+    const { s, result } = prepara(null);
+    await waitFor(() => expect(result.current.fonti[0].errore).toBe(SOLO_DA_UN_VINTO));
+    expect(s.frammentoComputo).not.toHaveBeenCalled();
+    expect(result.current.piano.fonti).toEqual([]);
   });
 
-  it("alla creazione si riguarda: preventivo nato, tornato indietro o vinto dopo la lettura", async () => {
-    const { s, rpc, result } = prepara(null);
+  it("un file di computo caricato non è un computo del programma: non si cerca il suo preventivo", () => {
+    expect(eComputoDelProgramma(COMPUTO)).toBe(true);
+    expect(eComputoDelProgramma(`${A}/u1/computo.xpwe`)).toBe(false);
+    expect(eComputoDelProgramma(null)).toBe(false);
+  });
+
+  it("alla creazione si riguarda: preventivo sparito, tornato indietro o vinto dopo la lettura", async () => {
+    const { s, rpc, result } = prepara({ id: QUOTE, status: "accettata", usato: false });
+    // Una bozza di prima della correzione: il computo c'è, il legame col preventivo no.
+    s.frammentiPreventivo.mockResolvedValueOnce([dalComputo]);
     await waitFor(() => expect(result.current.fonti[0].stato).toBe("fatta"));
+    s.preventivoDelComputo.mockResolvedValue(null);
+    expect(await errore(result.current.crea())).toBe(SOLO_DA_UN_VINTO);
     s.preventivoDelComputo.mockResolvedValue({ id: QUOTE, status: "inviata", usato: false });
     expect(await errore(result.current.crea())).toBe(SOLO_DA_UN_VINTO);
     s.preventivoDelComputo.mockResolvedValue({ id: QUOTE, status: "accettata", usato: false });

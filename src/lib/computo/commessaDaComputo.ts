@@ -11,12 +11,13 @@
  * esplicita: inserirle qui farebbe ricalcolare il documento già deciso.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { getModuleQuote, preparaDatiModuleQuote, type ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
+import { getModuleQuote, NumeroOccupatoError, nuovoNumeroPreventivo, preparaDatiModuleQuote, type ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
 import type { Json } from "@/integrations/supabase/types";
-import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import { esitoOffertaModulo } from "@/lib/moduli/esitoOffertaModulo";
 import { arrotondaDecimale, calcolaVoce, ePercentuale, numeroEditor, type BozzaComputo } from "./editorNativo";
 import { aliquotaVoce } from "./ivaComputo";
+
+export { NumeroOccupatoError };
 
 export const MODULO_COMPUTO = "computo";
 
@@ -176,6 +177,10 @@ export function ritenutaPerCommessa(r: { percentuale?: string; su?: string; svin
   return { percentuale: pct, su: r.su === "tutte" ? "tutte" : "sal", svincolo: r.svincolo === "mesi" ? "mesi" : "collaudo", mesi: Number.isFinite(r.mesi) ? r.mesi : 12 };
 }
 
+/**
+ * Il preventivo nasce col numero scritto nel computo (28/12/2026: prima ne prendeva un altro, e il cliente leggeva
+ * OFF-2026-043 sul PDF e 044 nell'elenco). Se è occupato lancia `NumeroOccupatoError` col numero nuovo.
+ */
 export async function preparaCommessaDaComputo(d: DatiCommessaComputo): Promise<string> {
   const prezzoConcordato = prezzoConcordatoComputo(d);
   const esistente = await getModuleQuote(d.companyId, MODULO_COMPUTO, d.draftId);
@@ -193,7 +198,7 @@ export async function preparaCommessaDaComputo(d: DatiCommessaComputo): Promise<
     titolo: d.bozza.titolo.trim() || "Preventivo con computo", clientName: d.bozza.committente.trim() || "Cliente",
     clientEmail: d.bozza.clienteEmail || null, clientPhone: d.bozza.clienteTelefono || null,
     subtotal: d.subtotal, vatAmount: d.vatAmount, total: d.total, validityDays: d.validityDays, pdfBlob: await d.generaPdf(),
-    numeroDocumento: personalizzazioneDocumento(d.companyId).numeroAutomaticoComputo ? d.bozza.numero : null,
+    numeroDocumento: d.bozza.numero,
     ...d.recapitiFirma,
   }, esistente, crypto.randomUUID());
   const testata: Record<string, Json | undefined> = {
@@ -219,6 +224,8 @@ export async function preparaCommessaDaComputo(d: DatiCommessaComputo): Promise<
   const { data, error } = await supabase.rpc("prepara_commessa_computo_atomic", {
     p_azienda: d.companyId, p_computo: d.draftId, p_testata: testata, p_righe: righe,
   });
+  // Occupato da un preventivo che chi lavora non può vedere, o preso un attimo fa: lo dice solo il database.
+  if (!esistente && error?.code === "23505" && error.message.includes("number")) throw new NumeroOccupatoError(await nuovoNumeroPreventivo(d.companyId));
   if (error || !data) throw new Error(error?.message ?? "Il preventivo per la commessa non è stato salvato.");
   return data;
 }

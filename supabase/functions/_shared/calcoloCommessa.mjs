@@ -431,6 +431,7 @@ function prefillDaPreventivo(quote, rows) {
       fiscalCode: quoteTyped.client_fiscal_code ?? "",
       vatNumber: quoteTyped.client_vat_number ?? "",
       contactId: quoteTyped.contact_id ?? null,
+      customerId: quoteTyped.customer_id ?? null,
       tipo: ["privato", "azienda", "pa"].find((t) => t === quoteTyped.client_tipo) ?? null
     }
   };

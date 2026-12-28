@@ -84612,5 +84612,6 @@ const dizionario: Dizionario = {
   "Nessun messaggio della chat allegato.": "Asnjë mesazh nga biseda i bashkëngjitur.",
   "Messaggi allegati ({n})": "Mesazhe të bashkëngjitura ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "Ekipi e ka marrë biletën. Ndiqni përgjigjen në bisedën e ndihmës.",
+  "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "Numri i këtij preventivi ishte përdorur tashmë: tani është {numero}. Provo përsëri.",
 };
 export default dizionario;
