@@ -27368,7 +27368,7 @@ const dizionario: Dizionario = {
   "Il numero {prossimo} è già stato usato.": "الرقم {prossimo} مستعمل من قبل.",
   "Nell'archivio di questa azienda il {anno} arriva già alla {massimo}: la prossima dovrebbe essere la {suggerito}. Se emetti adesso, esce un numero doppio — e il numero di una fattura emessa non si cambia più da qui.": "فالأرشيف ديال هاد الشركة {anno} واصل دابا لـ {massimo}: اللي جاية خاصها تكون {suggerito}. إلا خرجتي دابا، غادي يخرج رقم مكرر — والرقم ديال فاتورة خرجات ما بقاش كيتبدل من هنا.",
   "Sistemalo in": "صلحها ف",
-  "Impostazioni → Fatturazione → Numeratori": "الإعدادات → الفاتورات → الترقيم",
+  "Impostazioni → Fatturazione → Numerazione": "الإعدادات → الفاتورات → الترقيم",
   ", scrivendo {numero} in «Prossimo numero».": "، وكتب {numero} فـ «الرقم الجاي».",
   "È la prima fattura di questa azienda.": "هادي أول فاتورة ديال هاد الشركة.",
   "Uscirà con il numero": "غادي تخرج بالرقم",

@@ -27458,7 +27458,7 @@ const dizionario: Dizionario = {
   "Il numero {prossimo} è già stato usato.": "Numri {prossimo} është përdorur tashmë.",
   "Nell'archivio di questa azienda il {anno} arriva già alla {massimo}: la prossima dovrebbe essere la {suggerito}. Se emetti adesso, esce un numero doppio — e il numero di una fattura emessa non si cambia più da qui.": "Në arkivin e kësaj firme viti {anno} arrin tashmë te {massimo}: e radhës duhet të jetë {suggerito}. Nëse e lëshon tani, del një numër i dyfishtë — dhe numri i një fature të lëshuar nuk ndryshohet më nga këtu.",
   "Sistemalo in": "Rregulloje te",
-  "Impostazioni → Fatturazione → Numeratori": "Cilësimet → Faturimi → Numëruesit",
+  "Impostazioni → Fatturazione → Numerazione": "Cilësimet → Faturimi → Numërimi",
   ", scrivendo {numero} in «Prossimo numero».": ", duke shkruar {numero} te «Numri i radhës».",
   "È la prima fattura di questa azienda.": "Është fatura e parë e kësaj firme.",
   "Uscirà con il numero": "Do të dalë me numrin",
