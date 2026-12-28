@@ -210,6 +210,8 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
     onSuccess: ({ field, value, extra }) => {
       queryClient.invalidateQueries({ queryKey: ["company-customer-detail", customer.id] });
       queryClient.invalidateQueries({ queryKey: queryKeys.customersList.all });
+      // La commessa aperta poco prima teneva in memoria il cliente di prima: «Email non indicata».
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       onSaved?.();
 
       // Geocoding automatico best-effort: quando cambia un campo indirizzo,

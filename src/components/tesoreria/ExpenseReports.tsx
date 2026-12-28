@@ -60,7 +60,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
   const t = useT();
   const [showCreate, setShowCreate] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [newReport, setNewReport] = useState({ title: "", description: "", period_from: "", period_to: "" });
+  const [newReport, setNewReport] = useState({ title: "", description: "", period_from: "", period_to: "", employee_name: "" });
 
   // Detail view
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
@@ -100,6 +100,18 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
       return Object.fromEntries((data ?? []).map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ")]));
     },
   });
+  // Il movimento del rimborso si mostra con data e causale: il codice interno non dice niente a nessuno.
+  const movimentoId = selectedReport?.reimbursement_transaction_id ?? null;
+  const { data: rimborso } = useQuery({
+    queryKey: ["movimento-rimborso", companyId, movimentoId],
+    enabled: !!companyId && !!movimentoId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("bank_transactions").select("booking_date, description")
+        .eq("company_id", companyId).eq("id", movimentoId!).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
   const tentativoVoce = useRef<{ id: string; reportId: string; companyId: string } | null>(null);
 
   const lista = useQuery({
@@ -129,13 +141,14 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
         company_id: companyId,
         title: newReport.title,
         description: newReport.description || null,
+        employee_name: newReport.employee_name.trim() || null,
         period_from: newReport.period_from || null,
         period_to: newReport.period_to || null,
       }).select("*").single();
       if (error) { toast.error(error.message); return; }
       toast.success(t("Nota spese creata"));
       setShowCreate(false);
-      setNewReport({ title: "", description: "", period_from: "", period_to: "" });
+      setNewReport({ title: "", description: "", period_from: "", period_to: "", employee_name: "" });
       await loadReports();
       await openDetail(data);
     } finally {
@@ -360,11 +373,13 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
                     <Receipt className="h-5 w-5 text-muted-foreground" />
                     <div>
                       <p className="font-medium">{report.title}</p>
+                      {report.employee_name && <p className="text-xs text-muted-foreground">{t("Rimborso a {nome}", { nome: report.employee_name })}</p>}
+                      {report.employee_name && <p className="text-xs text-muted-foreground">{t("Rimborso a {nome}", { nome: report.employee_name })}</p>}
                       <div className="flex gap-2 mt-1 items-center">
                         <Badge className={st.color} variant="secondary"><Icon className="h-3 w-3 mr-1" /> {t(st.label)}</Badge>
                         <span className="text-sm font-semibold">{formatEur(report.total_amount || 0)}</span>
                         {report.period_from && (
-                          <span className="text-xs text-muted-foreground">{report.period_from} — {report.period_to || "..."}</span>
+                          <span className="text-xs text-muted-foreground">{formatDateIt(report.period_from)} — {report.period_to ? formatDateIt(report.period_to) : "..."}</span>
                         )}
                       </div>
                     </div>
@@ -404,6 +419,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
           <DialogHeader><DialogTitle>{t("Nuova Nota Spese")}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div><Label>{t("Titolo")}</Label><Input placeholder={t("Es: Trasferta Milano - Marzo 2026")} value={newReport.title} onChange={(e) => setNewReport({ ...newReport, title: e.target.value })} /></div>
+            <div><Label>{t("A chi va il rimborso")}</Label><Input placeholder={t("Nome e cognome")} value={newReport.employee_name} onChange={(e) => setNewReport({ ...newReport, employee_name: e.target.value })} /></div>
             <div><Label>{t("Descrizione")}</Label><Textarea placeholder={t("Note opzionali...")} value={newReport.description} onChange={(e) => setNewReport({ ...newReport, description: e.target.value })} rows={2} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>{t("Da")}</Label><Input type="date" value={newReport.period_from} onChange={(e) => setNewReport({ ...newReport, period_from: e.target.value })} /></div>
@@ -435,7 +451,10 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
           </DialogHeader>
           <div className="flex-1 overflow-auto space-y-4">
             <div className="flex justify-between items-center">
-              <p className="text-lg font-bold">{formatEur(selectedReport?.total_amount || 0)}</p>
+              <div>
+                <p className="text-lg font-bold">{formatEur(selectedReport?.total_amount || 0)}</p>
+                {selectedReport?.employee_name && <p className="text-sm text-muted-foreground">{t("Rimborso a {nome}", { nome: selectedReport.employee_name })}</p>}
+              </div>
               {selectedReport?.status === "draft" && (
                 <Button size="sm" onClick={() => setShowAddItem(true)}><Plus className="h-4 w-4 mr-1" /> {t("Aggiungi Voce")}</Button>
               )}
@@ -452,7 +471,7 @@ function NoteSpeseAzienda({ companyId, refreshKey = 0 }: Props) {
               <div className="rounded-lg border bg-muted/30 p-3 text-sm">
                 <p>{t("Rimborso registrato · {reimbursed_at}", { reimbursed_at: String(dataOra(selectedReport.reimbursed_at) ?? "") })}</p>
                 {selectedReport.reimbursed_by && <p className="text-muted-foreground">{profili?.[selectedReport.reimbursed_by] || selectedReport.reimbursed_by}</p>}
-                <p className="break-all text-muted-foreground">{t("Movimento {reimbursement_transaction_id}", { reimbursement_transaction_id: String(selectedReport.reimbursement_transaction_id ?? "") })}</p>
+                {rimborso && <p className="break-words text-muted-foreground">{t("Movimento del {data}", { data: formatDateIt(rimborso.booking_date) })}{rimborso.description && ` · ${rimborso.description}`}</p>}
               </div>
             )}
             {reportItems.length === 0 ? (
