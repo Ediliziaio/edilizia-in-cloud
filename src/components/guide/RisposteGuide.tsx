@@ -7,6 +7,7 @@ import { apribile, caricaArchivio, creaRicerca, filtroPermessi, type Archivio, t
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
 import { GiudizioGuida } from "./MetricheGuide";
+import { VideoGuida } from "./VideoGuida";
 import { useMetricheGuide } from "./statisticheGuide";
 
 type Props = {
@@ -20,7 +21,7 @@ function Blocco({ titolo, children }: { titolo: string; children?: ReactNode }) 
   return children ? <p><strong>{titolo}</strong> {children}</p> : null;
 }
 
-function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
+export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
   voce: VoceArchivio; archivio: Archivio; vicine: VoceArchivio[]; apri: (v: VoceArchivio) => void;
 } & Pick<Props, "chiudi" | "assistenza" | "avvia">) {
   const [letta, leggi] = useState<{ id: string; d?: DettaglioGuida }>();
@@ -42,6 +43,7 @@ function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
       {letta?.id === voce.id && !d && <p role="alert">La guida non si è aperta. <button type="button" className="underline" onClick={() => { leggi(undefined); riprova(n => n + 1); }}>Riprova</button></p>}
       {d && <>
         {d.risposta && <p>{d.risposta}</p>}
+        {d.video && <VideoGuida key={d.video} file={d.video} titolo={voce.titolo} />}
         <Blocco titolo="Prima di iniziare">{d.requisiti}</Blocco>
         <Blocco titolo="Come ci arrivi">{d.percorsoMenu}</Blocco>
         <ol className="list-decimal space-y-2 pl-5">{d.passi.map((t, i) => <li key={i}>{t}</li>)}</ol>
@@ -74,7 +76,7 @@ function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
   );
 }
 
-function Scelte({ titolo, guide, apri }: { titolo: string; guide: VoceArchivio[]; apri: (v: VoceArchivio) => void }) {
+export function Scelte({ titolo, guide, apri }: { titolo: string; guide: VoceArchivio[]; apri: (v: VoceArchivio) => void }) {
   return (
     <section aria-label={titolo}>
       <h3 className="mb-2 text-sm font-semibold">{titolo}</h3>

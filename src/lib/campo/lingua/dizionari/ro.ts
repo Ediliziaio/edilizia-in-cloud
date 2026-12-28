@@ -67184,6 +67184,7 @@ const dizionario: Dizionario = {
   "Vai ai documenti": "Mergi la documente",
   "Crea un altro template": "Creează alt template",
   "Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.": "Cursuri, proceduri și materiale atribuite. Progresul tău se salvează automat.",
+  "Guide e video del gestionale": "Ghiduri și videoclipuri ale programului",
   "Cerca corso o procedura": "Caută curs sau procedură",
   "Caricamento corsi…": "Se încarcă cursurile…",
   "Impossibile caricare i corsi": "Cursurile nu s-au putut încărca",

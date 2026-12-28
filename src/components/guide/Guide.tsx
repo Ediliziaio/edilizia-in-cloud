@@ -92,6 +92,9 @@ export function PassoGuida({ testi }: { testi: Partial<Record<Guida["id"], strin
   );
 }
 
+/** Quello che serve alla pagina «Guide», che sta fuori dal pannello. */
+export const ContestoPagina = createContext<{ vociMenu: string[]; assistenza?: () => void; avvia: (p: Procedura) => void } | null>(null);
+
 type Props = {
   scope: string;
   children: ReactNode;
@@ -167,7 +170,12 @@ export function GuideAzienda({ scope, children, accesso, apriCanali, assistenzaA
   return (
     <ContestoStatistiche.Provider value={metriche}>
       <Contesto.Provider value={{ guida, assistenza, chiudi: () => scegli(undefined), apri: (filtro = "") => { imposta(undefined); contaRicerca(false); setRicerca(filtro); setAperto(true); } }}>
-        <ContestoVociMenu.Provider value={segnalaVoci}>{children}</ContestoVociMenu.Provider>
+        <ContestoPagina.Provider value={{ vociMenu, assistenza, avvia: procedura => {
+          imposta(procedura);
+          if (pathname !== procedura.percorso) navigate(procedura.percorso);
+        } }}>
+          <ContestoVociMenu.Provider value={segnalaVoci}>{children}</ContestoVociMenu.Provider>
+        </ContestoPagina.Provider>
         {percorso && accesso.impostazioni && !aperto && (
           <Suspense fallback={null}>
             <Percorso key={percorso.numero} guida={percorso} chiudi={() => imposta(undefined)} />
@@ -194,6 +202,11 @@ export function GuideAzienda({ scope, children, accesso, apriCanali, assistenzaA
               </div>
             )}
             {!accesso.impostazioni && vuoto}
+            {accesso.impostazioni && (
+              <Button type="button" variant="secondary" className="mb-4 w-full" onClick={() => { chiudiPannello(); navigate("/azienda/guide"); }}>
+                <BookOpen aria-hidden className="mr-2 h-4 w-4" />Tutte le guide e i video
+              </Button>
+            )}
             {ordine.map(([area, nome]) => {
               const elenco = risultati.filter(g => g.area === area);
               return elenco.length > 0 && (

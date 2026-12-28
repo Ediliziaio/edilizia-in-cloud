@@ -302,6 +302,9 @@ export default function FormazioneDipendente() {
       {telefono && <TestataScheda titolo={t("La mia formazione")} icona={BookOpen} />}
       <header className="flex flex-wrap items-center gap-2">
         {!telefono && <h1 className="mr-auto text-xl font-bold">{t("La mia formazione")}</h1>}
+        <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+          <Link to="/azienda/guide"><BookOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{t("Guide e video del gestionale")}</Link>
+        </Button>
         {published.length > 0 && (
           <div className={cn(RICERCA_BARRA, "max-md:w-full")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
