@@ -45,7 +45,7 @@ describe("Analisi costi attiva per tutte le aziende", () => {
   it("il documento del cliente è identico con e senza costi scritti", () => {
     const voce = { ...voceVuota(), id: "11111111-1111-4111-8111-111111111111", descrizione: "Massetto", unita: "mq", quantita: "10", prezzo: "35" };
     const documento = (costo: string) => JSON.stringify(documentoDefinitivoComputo(
-      { ...bozzaVuota(), titolo: "Proposta", data: "2026-12-28", voci: [{ ...voce, costo }] }, {} as Parameters<typeof documentoDefinitivoComputo>[1]));
+      { ...bozzaVuota(), titolo: "Proposta", voci: [{ ...voce, costo }] }, {} as Parameters<typeof documentoDefinitivoComputo>[1]));
     expect(documento("9876.54")).toBe(documento(""));
     expect(documento("9876.54")).not.toContain("9876");
   });
