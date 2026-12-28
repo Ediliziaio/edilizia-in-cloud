@@ -44,7 +44,7 @@ const programma = (is_active: boolean) => ({ id: "fic", provider: "fattureinclou
 
 it("senza programmi collegati non dice che ce n'è uno", async () => {
   apri();
-  await screen.findByText("Nessun log di sincronizzazione.");
+  await screen.findByText("Nessuna sincronizzazione.");
   expect(avviso()).toBeNull();
 });
 
@@ -61,7 +61,7 @@ it.each([
 ])("non lo dice se %s", async (_caso, risposta) => {
   programmi = risposta as Risposta;
   apri();
-  await screen.findByText("Nessun log di sincronizzazione.");
+  await screen.findByText("Nessuna sincronizzazione.");
   expect(avviso()).toBeNull();
 });
 
@@ -81,5 +81,5 @@ it("se il registro non si legge non dice che è vuoto", async () => {
   registro = { data: null, error: new Error("rete") };
   apri();
   expect(await screen.findByText("Non sono riuscito a leggere il registro. Riprova tra poco.")).toBeInTheDocument();
-  expect(screen.queryByText("Nessun log di sincronizzazione.")).toBeNull();
+  expect(screen.queryByText("Nessuna sincronizzazione.")).toBeNull();
 });

@@ -84794,6 +84794,8 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Încasare anulată",
   "Aggiornamento dal programma": "Actualizare din program",
   "Aggiornamento rifiutato": "Actualizare respinsă",
+  "Non riesco a caricare le sedi": "Nu reușesc să încarc sediile",
+  "Nessuna sincronizzazione.": "Nicio sincronizare.",
   "Formato non accettato: vanno bene PDF, foto, Word, Excel e ZIP.": "Format neacceptat: merg PDF, fotografii, Word, Excel și ZIP.",
   "Il file supera i 20 MB.": "Fișierul depășește 20 MB.",
   "«{nome}» non caricato": "„{nome}” nu a fost încărcat",

@@ -48,6 +48,12 @@ describe("Regia Silvio", () => {
     expect(screen.getByRole("button", { name: "Apri assistente Silvio" })).toHaveClass("md:hidden");
   });
 
+  it("nella nuova tabella dei finanziamenti sta al bordo, non sopra «Avanti»", () => {
+    const qc = new QueryClient();
+    render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={["/azienda/impostazioni/finanziamenti/nuova"]}><SilvioFAB /></MemoryRouter></QueryClientProvider>);
+    expect(screen.getByRole("button", { name: "Apri assistente Silvio" })).toHaveClass("lg:right-0", "lg:w-7");
+  });
+
   it("senza briefing: niente badge e niente sezione priorità", async () => {
     apri();
     await screen.findByText("Regia Silvio");

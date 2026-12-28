@@ -84774,6 +84774,8 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Arkëtimi u anulua",
   "Aggiornamento dal programma": "Përditësim nga programi",
   "Aggiornamento rifiutato": "Përditësimi u refuzua",
+  "Non riesco a caricare le sedi": "Nuk arrij të ngarkoj selitë",
+  "Nessuna sincronizzazione.": "Asnjë sinkronizim.",
   "Formato non accettato: vanno bene PDF, foto, Word, Excel e ZIP.": "Format i papranuar: pranohen PDF, foto, Word, Excel dhe ZIP.",
   "Il file supera i 20 MB.": "Skedari i kalon 20 MB.",
   "«{nome}» non caricato": "«{nome}» nuk u ngarkua",

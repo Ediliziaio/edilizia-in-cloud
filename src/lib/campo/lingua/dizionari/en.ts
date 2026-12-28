@@ -84512,6 +84512,8 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Payment undone",
   "Aggiornamento dal programma": "Update from the program",
   "Aggiornamento rifiutato": "Update rejected",
+  "Non riesco a caricare le sedi": "I can’t load the locations",
+  "Nessuna sincronizzazione.": "No synchronisations.",
   "Formato non accettato: vanno bene PDF, foto, Word, Excel e ZIP.": "Format not accepted: use PDF, photos, Word, Excel or ZIP.",
   "Il file supera i 20 MB.": "The file is larger than 20 MB.",
   "«{nome}» non caricato": "“{nome}” not uploaded",

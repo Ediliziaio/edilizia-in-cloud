@@ -84512,6 +84512,8 @@ const dizionario: Dizionario = {
   "Incasso annullato": "تلغى الخلاص",
   "Aggiornamento dal programma": "تحيين من البرنامج",
   "Aggiornamento rifiutato": "التحيين ترفض",
+  "Non riesco a caricare le sedi": "ما قدرتش نحمّل الفروع",
+  "Nessuna sincronizzazione.": "ما كايناش أي مزامنة.",
   "Formato non accettato: vanno bene PDF, foto, Word, Excel e ZIP.": "الصيغة ما مقبولاش: يمكن PDF وتصاور وWord وExcel وZIP.",
   "Il file supera i 20 MB.": "الملف كبر من 20 ميغا.",
   "«{nome}» non caricato": "«{nome}» ما تحمّلش",

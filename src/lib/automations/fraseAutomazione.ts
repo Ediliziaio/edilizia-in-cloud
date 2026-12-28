@@ -341,3 +341,14 @@ export function leggiProgrammata(config: unknown, t: Traduci): FraseAutomazione 
     messaggi: canali.map((x) => ({ chiave: x, canale: CANALE_PROGRAMMATO[x][0], fuori: false, a: chi, testo: scritto.replace(/\{(\w+)\}/g, (_, v) => `[${v.replace(/_/g, " ")}]`), soloConConsenso: false })),
   };
 }
+
+/** La riga di un messaggio programmato nell'elenco: quando, a chi e dove, con le stesse parole della finestra di creazione. */
+export function rigaProgrammata(config: unknown, t: Traduci): string {
+  const f = leggiProgrammata(config, t);
+  const c = oggetto(config), a = oggetto(c.target);
+  const quando = (f.quando ?? []).join(" ");
+  const ruolo = testo(a.type) === "role" && testo(a.value) !== "employee" ? testo(a.value) : "";
+  const chi = ruolo || t(A_CHI[testo(a.type)] ?? "le persone scelte");
+  const canali = (Array.isArray(c.channels) ? c.channels : []).map((x) => testo(oggetto(x).type)).filter((x) => CANALE_PROGRAMMATO[x]);
+  return [quando.charAt(0).toUpperCase() + quando.slice(1), chi, canali.map((x) => t(CANALE_PROGRAMMATO[x][1])).join(` ${t("oppure")} `) || "—"].join(" · ");
+}
