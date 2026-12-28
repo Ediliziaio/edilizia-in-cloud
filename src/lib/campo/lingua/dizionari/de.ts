@@ -84415,5 +84415,10 @@ const dizionario: Dizionario = {
   "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Wenn der Kontoauszug auch Zahlungen enthält, würden die Ausgänge als Einnahmen gebucht und der Saldo wäre falsch.",
   "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Verwende „Einnahmen/Ausgaben getrennt“ und ordne die Spalte der Ausgänge zu, oder setze in der Datei ein Minus vor die Ausgänge.",
   "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Vergleiche die Zeilen vor dem Import mit dem Dokument oder verwende die CSV- oder Excel-Datei der Bank.",
+  "I movimenti entrano nel conto:": "Die Bewegungen kommen auf dieses Konto:",
+  "IBAN non indicato": "IBAN nicht angegeben",
+  "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Prüfen Sie, ob die Datei von dieser Bank stammt. Wenn nicht, schließen Sie das Fenster und öffnen Sie das richtige Konto oder legen Sie es an.",
+  "Ultimo aggiornamento riuscito: {valore}": "Letzte erfolgreiche Aktualisierung: {valore}",
+  "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Es fehlen nur die neuen Bewegungen dieser Bank: Die bereits aufgeführten bleiben. Versuchen Sie es erneut mit „Umsätze aktualisieren“ im Reiter „Konten und Banken“.",
 };
 export default dizionario;

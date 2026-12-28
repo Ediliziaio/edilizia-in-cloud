@@ -50,3 +50,13 @@ it("non avvisa se nell'estratto c'è almeno un'uscita", async () => {
   await screen.findByRole("button", { name: "Importa 2 movimenti" });
   expect(screen.queryByText(/risultano entrate/)).toBeNull();
 });
+
+it("dice in quale conto entrano i movimenti, con l'IBAN, prima di scegliere il file", () => {
+  const conto = { id: "conto", display_name: "Banca di prova", account_name: null as string | null, currency: "EUR", iban: "IT60X0542811101000000123456" as string | null, opening_balance: 0, current_balance: 0, is_active: true };
+  const { rerender } = render(<BankStatementImportDialog account={conto} open onOpenChange={() => undefined} onImported={() => undefined} />);
+  expect(screen.getByText("Banca di prova")).toBeInTheDocument();
+  expect(screen.getByText("IBAN IT60X0542811101000000123456")).toBeInTheDocument();
+  expect(screen.getByText(/Controlla che il file sia di questa banca/)).toBeInTheDocument();
+  rerender(<BankStatementImportDialog account={{ ...conto, iban: null }} open onOpenChange={() => undefined} onImported={() => undefined} />);
+  expect(screen.getByText("IBAN non indicato")).toBeInTheDocument();
+});

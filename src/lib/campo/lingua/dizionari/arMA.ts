@@ -84415,5 +84415,10 @@ const dizionario: Dizionario = {
   "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "إلا كان الكشف فيه حتى الأداءات، المصاريف غادي يتسجلو كمداخيل والرصيد غادي يكون غالط.",
   "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "استعمل «المداخيل/المصاريف بوحدهم» وربط عمود المصاريف، ولا دير علامة ناقص قدام المصاريف فالملف.",
   "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "قارن السطور مع الوثيقة قبل الاستيراد، ولا استعمل ملف CSV ولا Excel ديال البنك.",
+  "I movimenti entrano nel conto:": "الحركات غادي يدخلو فالحساب:",
+  "IBAN non indicato": "IBAN ما مكتوبش",
+  "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "تأكد بلي الملف ديال هاد البنك. إلا كان ديال بنك آخر، سد وحل الحساب الصحيح ولا صاوبو.",
+  "Ultimo aggiornamento riuscito: {valore}": "آخر تحديث نجح: {valore}",
+  "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "ناقصين غير الحركات الجداد ديال هاد البنك، واللي كاينين فاللائحة باقيين. عاود جرب من «جدّد الحركات» فصفحة «الحسابات والبنوك».",
 };
 export default dizionario;

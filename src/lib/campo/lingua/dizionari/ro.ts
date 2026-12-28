@@ -84697,5 +84697,10 @@ const dizionario: Dizionario = {
   "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Dacă extrasul conține și plăți, ieșirile ar fi înregistrate ca încasări, iar soldul ar fi greșit.",
   "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Folosește „Intrări/Ieșiri separate” și asociază coloana ieșirilor sau pune semnul minus în fața ieșirilor din fișier.",
   "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Compară rândurile cu documentul înainte de import sau folosește fișierul CSV ori Excel al băncii.",
+  "I movimenti entrano nel conto:": "Mișcările intră în contul:",
+  "IBAN non indicato": "IBAN nespecificat",
+  "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Verifică dacă fișierul este de la această bancă. Dacă este de la alta, închide și deschide contul corect sau creează-l.",
+  "Ultimo aggiornamento riuscito: {valore}": "Ultima actualizare reușită: {valore}",
+  "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Lipsesc doar mișcările noi ale acestei bănci: cele deja în listă rămân. Încearcă din nou cu „Actualizează tranzacțiile” în fila „Conturi și bănci”.",
 };
 export default dizionario;

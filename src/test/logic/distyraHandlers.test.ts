@@ -353,6 +353,20 @@ describe("Tentativi Distyra",()=>{
    expect((await db.pg.query("select institution_name,status from bank_connections")).rows[0]).toMatchObject({institution_name:"Banca esempio",status:"disconnected"});
    expect((await request()).status).toBe(404);
  });
+ it("un'autorizzazione respinta dice che cosa è successo e resta scritta sulla riga",async()=>{
+   for (const [stato,parola] of [["error","non è andata a buon fine"],["revoked","annullata"],["expired","scaduta"]]) {
+     provider([],stato);
+     const r=await request(); expect(r.status).toBe(409);
+     const corpo=await r.json();
+     expect(corpo).toMatchObject({code:"consenso_non_riuscito",error:expect.stringContaining(parola)});
+     expect(corpo.error).toContain("Banca esempio");
+     expect((await db.pg.query("select status,error_message from bank_connections")).rows[0]).toMatchObject({status:"pending",error_message:corpo.error});
+   }
+ });
+ it("con lo stesso riferimento un tentativo ancora aperto vince su uno respinto",async()=>{
+   fetcher.mockImplementation(async()=>Response.json({connections:[{id:"a",external_ref:"rif",status:"error"},{id:"b",external_ref:"rif",status:"pending"}]}));
+   expect(await (await request()).json()).toMatchObject({code:"consenso_in_attesa"});
+ });
  it("non elimina un tentativo diventato attivo sul provider o fuori azienda",async()=>{
    await db.pg.exec("update bank_connections set accounts_count=0");
    provider([]);

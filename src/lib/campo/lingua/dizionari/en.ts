@@ -84415,5 +84415,10 @@ const dizionario: Dizionario = {
   "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "If the statement also includes payments, the outgoings would be recorded as income and the balance would be wrong.",
   "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Use “Separate income/outgoings” and map the outgoings column, or put a minus sign in front of the outgoings in the file.",
   "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Compare the rows with the document before importing, or use the bank’s CSV or Excel file.",
+  "I movimenti entrano nel conto:": "The transactions go into this account:",
+  "IBAN non indicato": "IBAN not provided",
+  "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Check that the file belongs to this bank. If it is from another one, close this and open the right account, or create it.",
+  "Ultimo aggiornamento riuscito: {valore}": "Last successful update: {valore}",
+  "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Only the new transactions from this bank are missing: those already listed stay. Try again with “Refresh transactions” in the “Accounts and banks” tab.",
 };
 export default dizionario;

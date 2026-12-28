@@ -84677,5 +84677,10 @@ const dizionario: Dizionario = {
   "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Nëse ekstrakti përmban edhe pagesa, daljet do të regjistroheshin si arkëtime dhe gjendja do të ishte e gabuar.",
   "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Përdor «Hyrje/Dalje të ndara» dhe lidh kolonën e daljeve, ose vendos shenjën minus para daljeve në skedar.",
   "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Krahaso rreshtat me dokumentin para importimit, ose përdor skedarin CSV apo Excel të bankës.",
+  "I movimenti entrano nel conto:": "Lëvizjet hyjnë në llogarinë:",
+  "IBAN non indicato": "IBAN i pashënuar",
+  "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Kontrollo që skedari të jetë i kësaj banke. Nëse është i një tjetre, mbylle dhe hap llogarinë e duhur, ose krijoje.",
+  "Ultimo aggiornamento riuscito: {valore}": "Përditësimi i fundit i suksesshëm: {valore}",
+  "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Mungojnë vetëm lëvizjet e reja të kësaj banke: ato që janë në listë mbeten. Provo përsëri me «Përditëso lëvizjet» te skeda «Llogaritë dhe bankat».",
 };
 export default dizionario;

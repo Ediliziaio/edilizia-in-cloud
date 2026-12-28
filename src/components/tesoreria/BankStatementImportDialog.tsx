@@ -4,7 +4,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, FileSpreadsheet, Sparkles, Loader2, UploadCloud } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Landmark, Sparkles, Loader2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -193,6 +193,15 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
           <DialogTitle>{tr("Importa estratto conto")}</DialogTitle>
           <DialogDescription>{tr("Carica un file CSV/Excel oppure una foto/PDF dell'estratto conto letto dall'AI. Duplicati saltati automaticamente.")}</DialogDescription>
         </DialogHeader>
+        {/* Il conto si sceglie prima di aprire la finestra: senza scriverlo, un estratto finiva sotto un'altra banca. */}
+        <div className="flex gap-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+          <Landmark aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+          <div className="min-w-0">
+            <p>{tr("I movimenti entrano nel conto:")} <strong>{account.display_name || account.account_name || tr("Conto")}</strong></p>
+            <p className="break-all text-xs">{account.iban ? `IBAN ${account.iban}` : tr("IBAN non indicato")}</p>
+            <p className="mt-1 text-xs">{tr("Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.")}</p>
+          </div>
+        </div>
         {erroreImport && <p role="alert" className="text-sm text-destructive">{erroreImport}</p>}
 
         <Tabs defaultValue="file">

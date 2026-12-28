@@ -44,6 +44,7 @@ const ISTITUTO_IGNOTO = "distyra-da-scegliere";
 async function cercaConsenso(rif: string, id?: string | null, renewal?: { requested_at:string; expected_id?:string|null; bank_id:string|null; bank_name:string }) {
   const filtro = new URLSearchParams({ external_ref: rif });
   let nome: string | null = null;
+  let stato: string | null = null;
   for (let pagina=0; pagina<10; pagina++) {
     const elenco = await distyra("/v1/connect/connections?" + filtro);
     if (!Array.isArray(elenco.connections)) throw new Error("Elenco dei consensi non disponibile.");
@@ -55,15 +56,38 @@ async function cercaConsenso(rif: string, id?: string | null, renewal?: { reques
     }
     const recente = elenco.connections.find((c: Record<string,unknown>) => c.external_ref === rif && (!id || id === c.id));
     nome ??= testo(recente?.aspsp_name);
+    // Un tentativo ancora aperto vince su uno già respinto con lo stesso riferimento.
+    for (const c of elenco.connections as Record<string,unknown>[]) {
+      if (id && id !== c.id) continue;
+      if (stato === null || c.status === "pending") stato = String(c.status);
+    }
     const attiva = elenco.connections.find((c: Record<string,unknown>) =>
       c.external_ref === rif && c.status === "active" && (!id || id === c.id)
       && (!renewal || ((renewal.expected_id ? c.id===renewal.expected_id : Date.parse(String(c.created_at)) >= Date.parse(renewal.requested_at))
         && (renewal.bank_id ? c.bank_id === renewal.bank_id : c.aspsp_name === renewal.bank_name))));
-    if (attiva) return { attiva, nome };
-    if (!elenco.next_cursor) return { attiva: null, nome };
+    if (attiva) return { attiva, nome, stato: "active" };
+    if (!elenco.next_cursor) return { attiva: null, nome, stato };
     filtro.set("cursor", String(elenco.next_cursor));
   }
   throw new Error("Verifica incompleta. Riprova fra poco.");
+}
+
+/**
+ * Perché la banca non è collegata, detto a chi deve rimediare (28/12/2026).
+ *
+ * Prima un consenso respinto, revocato o scaduto rispondeva «Conferma non ancora ricevuta»,
+ * come uno in attesa: chi collegava la banca aspettava una conferma che non poteva arrivare,
+ * toglieva il tentativo e del motivo non restava traccia.
+ */
+function motivoNonCollegata(stato: string | null, nome: string | null, giaCollegata: boolean): string | null {
+  const banca = nome ?? "La banca";
+  const rimedio = giaCollegata
+    ? "I movimenti già importati restano salvati: usa «Rinnova consenso»."
+    : "Nessun conto e nessun movimento di questa banca è entrato nel gestionale: rimuovi questo tentativo e usa di nuovo «Collega conto».";
+  if (stato === "error") return `${banca}: l'autorizzazione non è andata a buon fine. ${rimedio}`;
+  if (stato === "revoked") return `${banca}: l'autorizzazione è stata annullata. ${rimedio}`;
+  if (stato === "expired") return `${banca}: l'autorizzazione è scaduta. ${rimedio}`;
+  return null;
 }
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -347,12 +371,20 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         if (corpo.renewal===true || corpo.state) return jsonResponse({code:"consenso_in_attesa",
           error:"Rinnovo non confermato. Verifica di aver scelto la stessa banca e riprova con Aggiorna movimenti."},409,corsH);
       } else if (corpo.renewal===true) return errorResponse("Nessun rinnovo in corso. Controlla lo stato del collegamento.",409,corsH);
-      const { attiva: mia, nome } = await cercaConsenso(conn.auth_state, conn.provider_connection_id);
+      const { attiva: mia, nome, stato } = await cercaConsenso(conn.auth_state, conn.provider_connection_id);
       trace(mia ? "provider_active" : nome ? "provider_not_active" : "no_named_match");
       if (!mia && nome) {
         const {error} = await admin.from("bank_connections").update({institution_name:nome})
           .eq("company_id",companyId).eq("id",conn.id).eq("status","pending").neq("institution_name",nome);
         if (error) throw new Error("Impossibile aggiornare il nome della banca.");
+      }
+      const motivo = mia ? null : motivoNonCollegata(stato, nome, !!conn.provider_connection_id);
+      if (motivo) {
+        // Resta scritto sulla riga: la scheda Banche lo mostra anche dopo che il messaggio è sparito.
+        const {error} = await admin.from("bank_connections").update({error_message:motivo})
+          .eq("company_id",companyId).eq("id",conn.id).neq("status","disconnected");
+        if (error) throw new Error("Impossibile registrare l'esito della banca.");
+        return jsonResponse({ code: "consenso_non_riuscito", error: motivo },409,corsH);
       }
       if (!mia) return jsonResponse({ code: "consenso_in_attesa", error: "Conferma non ancora ricevuta. Usa Verifica collegamento senza creare un altro tentativo." },409,corsH);
 

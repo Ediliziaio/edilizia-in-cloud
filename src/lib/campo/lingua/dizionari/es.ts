@@ -84415,5 +84415,10 @@ const dizionario: Dizionario = {
   "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Si el extracto también incluye pagos, las salidas se registrarían como cobros y el saldo sería incorrecto.",
   "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Usa «Entradas/Salidas separadas» y asocia la columna de las salidas, o pon el signo menos delante de las salidas en el archivo.",
   "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Compara las filas con el documento antes de importar, o usa el archivo CSV o Excel del banco.",
+  "I movimenti entrano nel conto:": "Los movimientos entran en la cuenta:",
+  "IBAN non indicato": "IBAN no indicado",
+  "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Comprueba que el archivo sea de este banco. Si es de otro, cierra y abre la cuenta correcta, o créala.",
+  "Ultimo aggiornamento riuscito: {valore}": "Última actualización correcta: {valore}",
+  "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Solo faltan los movimientos nuevos de este banco: los que ya están en la lista se conservan. Vuelve a intentarlo con «Actualizar movimientos» en la pestaña «Cuentas y bancos».",
 };
 export default dizionario;
