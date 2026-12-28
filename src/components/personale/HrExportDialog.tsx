@@ -125,13 +125,13 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
     destinatario === "cantiere" ? "Ore per profilo, quote da attribuire e verifiche." :
       destinatario === "commercialista" ? "Totali HR, ore dei cantieri e costi disponibili." : "Foglio presenze, totali per persona e verifiche.";
 
-  const opzioniPdf = [
-    ...(destinatario === "commercialista" ? [
-      ["commesse", "Ore per commessa", "Cantieri per settimana e ore giornaliere con codice, nome e indirizzo."],
-    ] as const : []),
+  const opzioniPdf: [typeof sceltaPdf, string, string][] = [
     ["sintesi", "Sintesi del mese", descrizioneSintesi],
     ["completo", "Fascicolo completo", "Tutti i dettagli previsti per il destinatario."],
-  ] as const;
+  ];
+  if (destinatario === "commercialista") {
+    opzioniPdf.unshift(["commesse", "Ore per commessa", "Cantieri per settimana e ore giornaliere con codice, nome e indirizzo."]);
+  }
 
   function chiudi() {
     operazione.current?.abort();
