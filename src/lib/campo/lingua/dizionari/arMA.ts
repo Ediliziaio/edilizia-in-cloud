@@ -84507,5 +84507,7 @@ const dizionario: Dizionario = {
   "Questo preventivo è già vinto e resta com'era: per cambiarlo crea una nuova versione": "هاد الدوفي مربوح وكيبقى كيف كان: باش تبدلو صاوب نسخة جديدة",
   "Un'altra versione di questo preventivo è già una commessa: aprila dal preventivo e portaci la differenza.": "نسخة أخرى من هاد الدوفي راها مشروع: حلو من الدوفي وزيد الفرق.",
   "Rata di {importo}": "قسط ديال {importo}",
+  "L'incasso va sulla commessa {nome}.": "التحصيل غادي يتسجل على الشانطي {nome}.",
+  "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "باش تسجل التحصيل، فرّق المبلغ كامل على الشانطيات.",
 };
 export default dizionario;

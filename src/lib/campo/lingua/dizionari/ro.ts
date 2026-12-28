@@ -84789,5 +84789,7 @@ const dizionario: Dizionario = {
   "Questo preventivo è già vinto e resta com'era: per cambiarlo crea una nuova versione": "Această ofertă este deja câștigată și rămâne cum era: ca s-o schimbi, creează o versiune nouă",
   "Un'altra versione di questo preventivo è già una commessa: aprila dal preventivo e portaci la differenza.": "O altă versiune a ofertei este deja o lucrare: deschide-o din ofertă și adaugă diferența.",
   "Rata di {importo}": "Rată de {importo}",
+  "L'incasso va sulla commessa {nome}.": "Încasarea merge la lucrarea {nome}.",
+  "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Pentru a înregistra încasarea, repartizează toată suma pe lucrări.",
 };
 export default dizionario;

@@ -22,6 +22,14 @@ describe("ripartizione esplicita dell'incasso", () => {
     expect(verificaQuoteIncasso(commesse, { a: "20", rimossa: "5" }, 2000).valido).toBe(false);
   });
 
+  it("con una commessa sola l'incasso è tutto suo, senza riscriverlo, e non oltre il residuo", () => {
+    const una = [{ ordine_id: "a", nome: "Prima", totale: 400, incassato: 100 }];
+    expect(verificaQuoteIncasso(una, {}, 30000)).toEqual({ quote: [{ ordine_id: "a", centesimi: 30000 }], valido: true, assegnato: 30000 });
+    expect(verificaQuoteIncasso(una, {}, 10000).valido).toBe(true);
+    expect(verificaQuoteIncasso(una, {}, 30001).valido).toBe(false);
+    expect(verificaQuoteIncasso(una, {}, 0).valido).toBe(false);
+  });
+
   it("non arrotonda frazioni di centesimo e rifiuta input non validi", () => {
     expect(leggiCentesimiIncasso("0,01")).toBe(1);
     expect(leggiCentesimiIncasso("0,001")).toBeNull();
