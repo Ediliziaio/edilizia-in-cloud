@@ -784,9 +784,8 @@ export function UsersConfig() {
           .eq("company_id", effectiveCompanyId)
           .eq("user_id", response.data.user_id)
           .maybeSingle();
-        if (spLookupError) throw spLookupError;
-
-        const { error: spError } = existingSalesperson?.id
+        // L'utente esiste già: un errore qui non deve far perdere la password a chi l'ha creato.
+        const { error: spError } = spLookupError ? { error: spLookupError } : existingSalesperson?.id
           ? await supabase.from("salespeople").update(salespersonPayload).eq("id", existingSalesperson.id)
           : await supabase.from("salespeople").insert({
             ...salespersonPayload,
@@ -1619,6 +1618,7 @@ export function UsersConfig() {
 
         <CreateUserWizard
           companyId={effectiveCompanyId || undefined}
+          chiaveAccesso={`${effectiveCompanyId ?? ""}:${user?.id ?? ""}`}
           open={createDialogOpen}
           onOpenChange={setCreateDialogOpen}
           onSubmit={handleCreateUser}
