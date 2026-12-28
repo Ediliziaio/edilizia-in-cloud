@@ -14,7 +14,7 @@ export function liquidityWindows(movements: ForecastMovement[], opening: number|
       days, date:last.date, balance:last.balance,
       income:period.reduce((n,d)=>n+d.income,0),
       expense:period.reduce((n,d)=>n+d.expense,0),
-      firstNegative:period.find(d=>d.balance!=null && d.balance<0)?.date,
+      firstNegative:simulated.firstBelow && simulated.firstBelow <= last.date ? simulated.firstBelow : undefined,
       delta:expected==null || last.balance==null ? null : last.balance-expected,
     };
   });

@@ -32,3 +32,13 @@ it("usa il piano come confronto solo se coincide al centesimo con il netto meno 
   expect(pianoQuadrato({...d,residuo:null},2138698.79)).toBe(false);
   expect(pianoQuadrato({...d,incassato:2138698.79},2138698.79)).toBe(false);
 });
+
+it("arrotonda una sola volta la quota del periodo, anche a mezzo centesimo", async () => {
+  const { quotaSimulata } = await import("@/lib/orders/consuntivoCommessa");
+  expect(quotaSimulata(1024.09, 50, 100)).toBe(512.05);
+  expect(quotaSimulata(12000, 300, 400)).toBe(9000);
+  expect(quotaSimulata(100, 1, 3)).toBe(33.33);
+  expect(quotaSimulata(100, 0, 3)).toBe(0);
+  expect(quotaSimulata(100, 0, 0)).toBeNaN();
+  expect(quotaSimulata(100, 4, 3)).toBeNaN();
+});

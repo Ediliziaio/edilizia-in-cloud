@@ -35,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
+  useAuth: () => ({ role: "company_admin", effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/components/orders/ExpensePaymentDialog", () => ({ ExpensePaymentDialog: ({ costId }: { costId: string }) => <div>dialogo costo {costId}</div> }));
 vi.mock("@/components/fatturazione/RiepilogoFatturaRicevuta", () => ({ RiepilogoFatturaRicevuta: ({ fatturaId }: { fatturaId: string }) => <div>fattura in finestra {fatturaId}</div> }));

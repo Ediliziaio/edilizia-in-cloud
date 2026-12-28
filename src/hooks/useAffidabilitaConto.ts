@@ -5,7 +5,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
-import { normalizzaQuadro } from "@/lib/orders/quadroPagamenti";
+import { useQuadroPagamenti } from "@/hooks/useQuadroPagamenti";
 import {
   affidabilitaConto, oreRapportino,
   type CostoAffidabilita, type DatiAffidabilita, type FatturaFornitoreAffidabilita,
@@ -189,16 +189,7 @@ export function useAffidabilitaConto(orderId: string | undefined) {
   });
 
   // Stessa chiave e stessa forma della scheda «Fatture e costi»: una sola chiamata per tutti e due.
-  const quadro = useQuery({
-    queryKey: ["order-supplier-payments", "quadro", orderId],
-    enabled: attivo,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data, error } = await db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId });
-      if (error) throw error;
-      return normalizzaQuadro(data);
-    },
-  });
+  const quadro = useQuadroPagamenti(orderId ?? "", attivo);
 
   const esito = useMemo(() => {
     if (!attivo || !letture.data) return null;
