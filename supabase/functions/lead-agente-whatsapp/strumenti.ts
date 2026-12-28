@@ -293,7 +293,7 @@ const orariLiberi: Strumento = {
       return {
         ok: false,
         errore: "troppo_lontano",
-        ultima_data_prenotabile: ultima,
+        ultima_data_prenotabile: dataEstesa(ultima),
         messaggio: `Si prenota solo fino al ${dataEstesa(ultima)}. Proponi al cliente un orario entro quella data, e digli che per un periodo più avanti lo richiama un consulente.`,
       };
     }
@@ -335,8 +335,13 @@ const orariLiberi: Strumento = {
     // il lead si è stancato. La fascia chiusa non è una fascia piena.
     const fasceConOrari = new Set<Fascia>();
     let calendarioNome = "";
-    for (let i = 0; i < ctx.config.giorniProposta && giorni.length < 3; i++) {
+    // Si cercano i primi `giorniProposta` giorni; se lì non c'è posto si va avanti
+    // fino all'ultima data che si può prenotare. Il 28/12/2026 l'agenda era chiusa
+    // per ferie fino al 7 gennaio e libera l'8: lo strumento si fermava al 3 e a tre
+    // lead è stato detto che non c'era posto. Oltre `ultima` mai: non si prenota.
+    for (let i = 0; giorni.length < 3 && (i < ctx.config.giorniProposta || !giorni.length); i++) {
       const dataIso = new Date(Date.UTC(y, m - 1, d + i, 12)).toISOString().slice(0, 10);
+      if (dataIso > ultima) break;
       const settimana = giornoSettimana(dataIso);
       if (ctx.config.soloFeriali && (settimana === 0 || settimana === 6)) continue;
       if (chiusure.has(dataIso)) continue;
@@ -358,12 +363,14 @@ const orariLiberi: Strumento = {
       fascia: fascia ?? "tutte",
       giorni,
       fasce_con_orari: [...fasceConOrari],
-      ultima_data_prenotabile: ultima,
+      // Per esteso, col giorno della settimana: da «2027-01-11» il modello se lo
+      // inventava («sabato 11 gennaio») e il messaggio veniva fermato (28/12/2026).
+      ultima_data_prenotabile: dataEstesa(ultima),
       nota: giorni.length
         ? "Proponi al cliente al massimo 3 orari per messaggio, presi da questo elenco. Dove «orari_totali» è più alto di quanti ne vedi, l'elenco è un campione della giornata: se il cliente chiede un'altra ora, richiama orari_liberi su quel giorno invece di dirgli che non c'è posto."
         : altre.length
           ? `In questa fascia non si fissano appuntamenti. Ci sono orari solo ${altre.join(" e ")}: dillo al cliente così, senza dire che è «pieno» o «esaurito», e proponi una di queste fasce.`
-          : "Nessun orario libero nei prossimi giorni: proponi un'altra fascia o passa a un operatore.",
+          : `Nessun orario libero fino al ${dataEstesa(ultima)}, in nessuna fascia: non proporre date. Usa passa_a_operatore e di' al cliente che lo richiama una persona del team per trovare un orario.`,
     };
   },
 };
@@ -386,7 +393,7 @@ function controllaPrenotazione(ctx: CtxAgente, args: Record<string, unknown>): {
     return {
       ok: false,
       errore: "fuori_orizzonte",
-      ultima_data_prenotabile: ultimo,
+      ultima_data_prenotabile: dataEstesa(ultimo),
       messaggio: `Si prenota solo fino al ${dataEstesa(ultimo)}. Proponi al cliente un orario entro quella data, e digli che per un periodo più avanti lo richiama un consulente.`,
     };
   }

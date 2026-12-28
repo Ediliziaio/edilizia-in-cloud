@@ -5,6 +5,7 @@ import { verificaScollegamento } from "../_shared/verificaScollegamento.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { inviaMessaggioSocial, iscriviPaginaMeta, messaggiSocialAttivi } from "../_shared/socialMessaggiMeta.ts";
 import { sincronizzaStatisticheSocial } from "../_shared/statisticheSocialMeta.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 
 const apiVersion = Deno.env.get("META_API_VERSION") || "v21.0";
 
@@ -676,7 +677,7 @@ Deno.serve(async (req) => {
             );
             subscribed++;
           } catch (e) {
-            console.warn(`purge-unselected: subscribe ${p.asset_id} errore:`, e);
+            console.warn(`purge-unselected: subscribe ${p.asset_id} errore:`, senzaToken(e));
           }
         }
         if (subscribed > 0) {
@@ -1394,8 +1395,8 @@ Deno.serve(async (req) => {
       headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.error("meta-api-proxy error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    console.error("meta-api-proxy error:", senzaToken(error));
+    return new Response(JSON.stringify({ error: senzaToken(error) }), {
       status: 500,
       headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
     });

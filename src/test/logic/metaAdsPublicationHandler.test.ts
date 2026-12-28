@@ -65,6 +65,7 @@ function fixture() {
     if (name.includes("headers")) return { getCorsHeaders: () => ({}) };
     if (name.includes("metaAdsPublicationSafety")) return safety;
     if (name.includes("metaAdsPubblicazione")) return media;
+    if (name.includes("senzaToken")) return { senzaToken: (e: unknown) => String((e as Error)?.message ?? e) };
     throw new Error(`Dipendenza non simulata: ${name}`);
   };
   new Function("require", "Deno", "exports", "console", compiled)(dependencies,
