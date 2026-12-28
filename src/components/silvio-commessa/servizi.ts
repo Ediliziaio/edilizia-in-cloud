@@ -30,6 +30,7 @@ import { elencaRichiesteOfferta, leggiContestoRisorse, quantitaRichiesta } from 
 import { leggiImpostazioniSilvio, type ImpostazioniSilvio } from "@/lib/silvio-commessa/autonomia";
 import type { ClientBozze } from "@/lib/silvio-commessa/bozze";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
+import { leggiPreventivoDelComputo, type PreventivoDelComputo } from "@/lib/silvio-commessa/preventivoDelComputo";
 import { leggiPreventiviImportabili } from "@/lib/preventivi/leggiPreventiviImportabili";
 import { supabase } from "@/integrations/supabase/client";
 import type { StatoDellAzienda } from "./presentazione";
@@ -70,6 +71,8 @@ export interface ServiziSilvioCommessa {
   elencaPreventivi(companyId: string, orderId?: string | null): Promise<PreventivoDaScegliere[]>;
   frammentiPreventivo(quoteId: string, inizio?: string | null): Promise<Frammento[]>;
   frammentoComputo(companyId: string, draftId: string, inizio?: string | null): Promise<Frammento | null>;
+  /** Il preventivo di quel computo: null se non ne ha. Decide se la commessa nuova può nascere da lì. */
+  preventivoDelComputo(companyId: string, draftId: string): Promise<PreventivoDelComputo | null>;
   leggiFile(file: File, opz: OpzioniLettura): Promise<EsitoLettura>;
   leggiTesto(testo: string, opz: OpzioniLettura): Promise<EsitoLettura>;
   /** Un documento che il browser non scarica (allegato di un'email): lo legge Silvio dove sta. */
@@ -117,6 +120,7 @@ export const serviziVeri: ServiziSilvioCommessa = {
   elencaPreventivi: (companyId, orderId) => leggiPreventiviImportabili(companyId, { orderId, massimo: 100 }),
   frammentiPreventivo: leggiFrammentiPreventivo,
   frammentoComputo: leggiFrammentoComputo,
+  preventivoDelComputo: leggiPreventivoDelComputo,
   leggiFile: (file, opz) => leggiDocumento(file, opz),
   leggiTesto: (testo, opz) => leggiTesto(testo, opz),
   leggiRemoto: (documento, meta, opz) => leggiDocumentoRemoto(documento, meta, opz),

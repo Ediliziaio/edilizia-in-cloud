@@ -49,6 +49,7 @@ import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { dateDelleFasi } from "../../../shared/silvio-commessa/modelliLavoro.ts";
 import type { FaseDelPiano } from "../../../shared/silvio-commessa/piano.ts";
+import { COMPUTO_DA_COLLEGARE, motivoFermoDelComputo } from "@/lib/silvio-commessa/preventivoDelComputo";
 import { scritturaDalPiano } from "@/lib/silvio-commessa/scrittura";
 import { IMPOSTAZIONI_PREDEFINITE, type ImpostazioniSilvio } from "@/lib/silvio-commessa/autonomia";
 import { calendarioAzienda, inizioUtile, lavorativiTra, type CalendarioCantiere } from "../../../shared/silvio-commessa/calendario.ts";
@@ -696,6 +697,15 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
         return;
       }
       if (f.tipo === "computo") {
+        // Commessa nuova: vale il preventivo del computo. Da un vinto si leggono tutti e due, e la commessa resta collegata.
+        const preventivo = orderId ? null : await servizi.preventivoDelComputo(companyId, f.refId!);
+        const fermo = motivoFermoDelComputo(preventivo);
+        if (fermo) throw new Error(fermo);
+        if (preventivo) {
+          const frammenti = await servizi.frammentiPreventivo(preventivo.id, opz.inizio);
+          invia({ tipo: "frammenti", id: f.id, frammenti, patch: { etichetta: frammenti[0]?.fonte.etichetta ?? f.etichetta, costoEur: 0 } });
+          return;
+        }
         const fr = await servizi.frammentoComputo(companyId, f.refId!, opz.inizio);
         if (!fr) throw new Error("Computo non trovato, o non hai il permesso di vederlo.");
         invia({ tipo: "frammenti", id: f.id, frammenti: [fr], patch: { etichetta: fr.fonte.etichetta, costoEur: 0 } });
@@ -747,7 +757,7 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
     } finally {
       avviate.current.delete(f.id);
     }
-  }, [companyId, userId, servizi, controllaCrediti]);
+  }, [companyId, userId, orderId, servizi, controllaCrediti]);
 
   // La coda: al massimo LETTURE_INSIEME letture alla volta.
   useEffect(() => {
@@ -950,13 +960,25 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
     // `subito` non lancia: un salvataggio fallito resta in coda. Scrivere adesso vorrebbe dire
     // creare la commessa dalla versione di prima (P1). Fa eccezione la bozza già scritta: la
     // risposta di prima si è persa, e la RPC restituisce la commessa che c'è (D9).
+    let giaScritta = false;
     if (salvatore().inAttesa()) {
-      if (erroreSalvataggio.current?.codice === BOZZA_GIA_SCRITTA) salvatore().annulla();
+      giaScritta = erroreSalvataggio.current?.codice === BOZZA_GIA_SCRITTA;
+      if (giaScritta) salvatore().annulla();
       else throw new ErroreBozza(`L'ultima modifica non si è salvata, e non creo una commessa da una bozza vecchia. ${erroreSalvataggio.current?.message ?? "Riprova tra poco."}`);
     }
     const id = bozzaId.current;
     if (!id) throw new ErroreBozza("La bozza non è ancora salvata: controlla la connessione e riprova.");
     const { piano, storia, caricate } = ultimo.current;
+    // La bozza può essere di ieri, o il preventivo cambiato da quando si è letto il computo: si riguarda adesso.
+    if (!orderId && !giaScritta) {
+      const collegata = !!scritturaDalPiano(piano, adesso.autonomia).preventivo_id;
+      for (const fonte of piano.fonti) {
+        if (fonte.tipo !== "computo" || !fonte.id) continue;
+        const preventivo = await servizi.preventivoDelComputo(companyId, fonte.id);
+        const fermo = motivoFermoDelComputo(preventivo) ?? (preventivo && !collegata ? COMPUTO_DA_COLLEGARE : null);
+        if (fermo) throw new ErroreBozza(fermo);
+      }
+    }
     const esito = await (orderId ? completaCommessa : creaCommessa)({ id, fonti: caricate, company_id: companyId }, servizi.db);
     // Una commessa già scritta ha già registrato le sue correzioni.
     if (esito.gia_creata || esito.gia_completata) return esito;

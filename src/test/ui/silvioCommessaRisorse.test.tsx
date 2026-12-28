@@ -119,7 +119,7 @@ function servizi(over: Partial<ServiziSilvioCommessa> = {}) {
     elencaPreventivi: vi.fn(async () => []),
     elencaComputi: vi.fn(async () => []),
     frammentiPreventivo: vi.fn(async () => [dalPreventivo]),
-    frammentoComputo: vi.fn(async () => null),
+    frammentoComputo: vi.fn(async () => null), preventivoDelComputo: vi.fn(async () => null),
     leggiFile: vi.fn(async (): Promise<EsitoLettura> => ({
       riconosciuto: { lettore: "offerta_ditta", fonte: "offerta", ai: true, immagine: false, motivo: "offerta" },
       frammenti: [], daCollegare: "richiesta_offerta",

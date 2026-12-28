@@ -89,7 +89,7 @@ function dbFinto() {
 function servizi(over: Partial<ServiziSilvioCommessa> = {}) {
   const db = dbFinto();
   const s: ServiziSilvioCommessa = {
-    elencaPreventivi: vi.fn(async () => []), elencaComputi: vi.fn(async () => []), frammentiPreventivo: vi.fn(async () => []), frammentoComputo: vi.fn(async () => null),
+    elencaPreventivi: vi.fn(async () => []), elencaComputi: vi.fn(async () => []), frammentiPreventivo: vi.fn(async () => []), frammentoComputo: vi.fn(async () => null), preventivoDelComputo: vi.fn(async () => null),
     leggiFile: vi.fn(async () => esito([dalContratto])), leggiTesto: vi.fn(async () => esito([])), leggiRemoto: vi.fn(async () => esito([])),
     registraCorrezioni: vi.fn(async () => {}), frammentiCommessa: vi.fn(async () => []), elencaAllegati: vi.fn(async () => []),
     scaricaAllegato: vi.fn(async () => new File([], "vuoto")), frammentoContratto: vi.fn(async (): Promise<Frammento> => ({ fonte: { tipo: "contratto", etichetta: "c" }, aree: {} })),
