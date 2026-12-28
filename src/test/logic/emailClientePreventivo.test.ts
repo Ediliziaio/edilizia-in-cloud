@@ -9,8 +9,8 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = {
         select: () => q,
         eq: (c: string, v: unknown) => { filtri.push([c, v]); return q; },
-        limit: async () => ({ data: trovate(), error: null }),
-        maybeSingle: async () => ({ data: trovate()[0] ?? null, error: null }),
+        limit: async () => ({ data: trovate(), error: null as null }),
+        maybeSingle: async () => ({ data: trovate()[0] ?? null, error: null as null }),
       };
       return q;
     },
