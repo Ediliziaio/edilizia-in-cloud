@@ -84394,5 +84394,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Um der Bestellung einen Auftrag zuzuweisen, ist die Berechtigung zum Bearbeiten der Aufträge nötig.",
   "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
+  "Si trova a {mese}: vai al mese": "Gefunden im {mese}: zum Monat",
+  "{n} risultati a {mese}: vai al mese": "{n} Treffer im {mese}: zum Monat",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Treffer außerhalb dieses Zeitraums ({n}): alle anzeigen",
 };
 export default dizionario;

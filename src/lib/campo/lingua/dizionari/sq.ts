@@ -84656,5 +84656,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
+  "Si trova a {mese}: vai al mese": "Gjendet në {mese}: shko te muaji",
+  "{n} risultati a {mese}: vai al mese": "{n} rezultate në {mese}: shko te muaji",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Rezultate jashtë kësaj periudhe ({n}): shihi të gjitha",
 };
 export default dizionario;

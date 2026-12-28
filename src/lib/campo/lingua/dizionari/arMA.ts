@@ -84394,5 +84394,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "باش تعطي كوميسا للكوموند خاص الصلاحية ديال تبديل الكوميسات.",
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات كاينين فسطورة الكوموند.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة غادي تخرج من {ordini} والحصص ديالها فالكوموندات غادي يتحيدو. من بعد ختار نتا الكوميسات.",
+  "Si trova a {mese}: vai al mese": "كاينة ف {mese}: سير للشهر",
+  "{n} risultati a {mese}: vai al mese": "{n} نتائج ف {mese}: سير للشهر",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "نتائج برا هاد المدة ({n}): شوفهم كاملين",
 };
 export default dizionario;

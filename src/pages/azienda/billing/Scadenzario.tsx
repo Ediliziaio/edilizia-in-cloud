@@ -75,7 +75,8 @@ import { CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi
 import { SceltaEntitaInline, type OpzioneEntita } from "@/components/scadenzario/SceltaEntitaScadenzario";
 import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumento";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { trovateAltrove } from "@/lib/finance/ricercaAltrove";
 // Il grafico per mese si apre a richiesta (25/11/2026): chiuso, l'elenco parte sotto i numeri.
 const FatturaRicevutaOperativa = lazy(() => import("@/components/fatturazione/FatturaRicevutaOperativa").then(m => ({ default: m.FatturaRicevutaOperativa })));
 
@@ -538,9 +539,33 @@ function ScadenzarioContenuto() {
   // 28/11/2026, collaudo: un fornitore tutto pagato apriva su «Aperte» vuota senza dire che in
   // «Pagate» ce n'erano dieci. Se la vista è vuota e «Tutte» no, un clic porta lì.
   const nTutte = nLinguetta("tutte") ?? 0;
-  const rimandoVuoto = tab !== "tutte" && (LINGUETTE_CON_CONTEGGIO as readonly string[]).includes(tab) && nTutte > 0
+  const rimandoLinguetta = tab !== "tutte" && (LINGUETTE_CON_CONTEGGIO as readonly string[]).includes(tab) && nTutte > 0
     ? { testo: tr("Vedi le {n} scadenze in «Tutte»", { n: nTutte }), onClick: () => { setTab("tutte"); setPage(1); } }
     : undefined;
+  // 28/12/2026, difetto 73: una fattura che scade il mese dopo sembrava mancare. Se la ricerca nel periodo scelto è vuota
+  // si dice dov'è e ci si va con un clic. Le righe sono quelle già lette per l'elenco.
+  const altroveQuery = useQuery({
+    queryKey: ["scadenzario", "ricerca-altrove", companyId, serverFilters],
+    enabled: !!companyId && !!searchServer && !ricercaInAttesa && !dateInvertite && !isLoading && !isError && scadenze.length === 0 && !rimandoLinguetta,
+    queryFn: async () => trovateAltrove(await leggiRicerca(queryClient, companyId!, searchServer, serverFilters.cartella), serverFilters),
+  });
+  const altrove = searchServer && !ricercaInAttesa ? altroveQuery.data : null;
+  const rimandoAltrove = altrove
+    ? {
+        testo: !altrove.mese
+          ? tr("Risultati fuori da questo periodo ({n}): vedili tutti", { n: altrove.n })
+          : tr(altrove.n === 1 ? "Si trova a {mese}: vai al mese" : "{n} risultati a {mese}: vai al mese", {
+              n: altrove.n,
+              mese: new Date(altrove.mese.anno, altrove.mese.mese - 1, 1).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" }),
+            }),
+        onClick: () => {
+          if (altrove.suTutte) setTab("tutte");
+          if (altrove.mese) cambiaPeriodo(presetMese(altrove.mese.anno, altrove.mese.mese), String(altrove.mese.anno));
+          else cambiaPeriodo("", "all");
+        },
+      }
+    : undefined;
+  const rimandoVuoto = rimandoLinguetta ?? rimandoAltrove;
 
   const oggiIso = format(new Date(), "yyyy-MM-dd");
   const tornaAlMese = () => {

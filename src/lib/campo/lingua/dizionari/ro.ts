@@ -84676,5 +84676,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
+  "Si trova a {mese}: vai al mese": "Se află în {mese}: mergi la lună",
+  "{n} risultati a {mese}: vai al mese": "{n} rezultate în {mese}: mergi la lună",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Rezultate în afara acestei perioade ({n}): vezi-le pe toate",
 };
 export default dizionario;

@@ -84394,5 +84394,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Para asignar el encargo a la orden se necesita el permiso de modificar los encargos.",
   "Le destinazioni sono sulle righe dell’ordine.": "Los destinos están en las líneas de la orden.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La factura sale de {ordini} y se quitan sus cuotas en las órdenes. Después eliges tú los encargos.",
+  "Si trova a {mese}: vai al mese": "Está en {mese}: ir al mes",
+  "{n} risultati a {mese}: vai al mese": "{n} resultados en {mese}: ir al mes",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Resultados fuera de este periodo ({n}): verlos todos",
 };
 export default dizionario;
