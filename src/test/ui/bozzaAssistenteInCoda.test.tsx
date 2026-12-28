@@ -6,7 +6,7 @@ import { QueueTab } from "@/components/admin/silvio-hub/QueueTab";
 
 const riga = (id: string, status: string) => ({
   id, status, action_type: `azione-${id}`, scheduled_for: "2026-12-28T09:00:00Z", created_at: "2026-12-28T09:00:00Z", attempts: 0,
-  max_attempts: 3, last_error: null, workflow_run_id: null, initiated_by: "workflow", payload: { subject: "Benvenuti", body: "Testo della bozza" },
+  max_attempts: 3, last_error: null as string | null, workflow_run_id: null as string | null, initiated_by: "workflow", payload: { subject: "Benvenuti", body: "Testo della bozza" },
 });
 vi.mock("@/integrations/supabase/client", () => {
   const q: Record<string, unknown> = {};
