@@ -28,7 +28,14 @@ const fileTotali = readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql") && RIDEFINISCE.test(readFileSync(`supabase/migrations/${f}`, "utf8")))
   .sort()
   .at(-1)!;
-const totaliSql = readFileSync(`supabase/migrations/${fileTotali}`, "utf8");
+/**
+ * Solo la funzione, non tutto il file: dal 25/12/2026 la definizione sta in una migrazione che
+ * protegge i totali di tutta l'azienda e riscrive molte altre funzioni, che qui non esistono.
+ */
+const totaliSql = readFileSync(`supabase/migrations/${fileTotali}`, "utf8")
+  .match(/create or replace function public\.scadenzario_totali\b[\s\S]*?\$function\$[\s\S]*?\$function\$;/i)![0];
+/** Chi può eseguirla è scritto qui; le ridefinizioni successive con CREATE OR REPLACE lo conservano. */
+const permessiSql = readFileSync("supabase/migrations/20290702100200_scadenzario_totali_senza_effetti.sql", "utf8");
 
 const a = "a0000000-0000-4000-a000-000000000001";
 const anno = 2026;
@@ -60,6 +67,7 @@ beforeAll(async () => {
     righe.map(r => `('${r.id}','${a}','${r.direction}',${r.amount},${r.paid},${r.due ? `'${r.due}'` : "null"},'${r.status}')`).join(",")
   };`);
   await db.exec(riepilogoSql);
+  await db.exec(permessiSql);
   await db.exec(totaliSql);
 }, 20000);
 afterAll(async () => { await db?.close(); });
@@ -119,10 +127,22 @@ describe("scadenzario_totali", () => {
   it("la prova gira sull'ultima definizione, e quella non chiama gli effetti", () => {
     // Se un domani serve la copertura degli assegni anche qui, questo test va aggiornato
     // insieme alla migrazione: è il segnale che la funzione ha cambiato dipendenze.
-    expect(fileTotali).toBe("20290702100200_scadenzario_totali_senza_effetti.sql");
+    expect(fileTotali).toBe("20300129094000_totali_azienda_protetti.sql");
     // Senza i commenti: lì «effetti_elenco» è nominato per dire che NON si chiama più.
     const soloSql = totaliSql.split("\n").filter((r) => !r.trimStart().startsWith("--")).join("\n");
     expect(soloSql).not.toMatch(/effetti_elenco/i);
+  });
+
+  it("un importo che chi guarda non può vedere rende vuota la somma, mai zero", async () => {
+    const b = "b0000000-0000-4000-a000-000000000002";
+    await db.exec(`insert into scadenze(id, company_id, direction, amount, paid_amount, due_date, status, auto_source) values
+      ('22222222-0000-4000-a000-000000000001','${b}','entrata',null,0,'${anno}-01-10','da_pagare','fonte_commessa'),
+      ('22222222-0000-4000-a000-000000000002','${b}','uscita',80,0,'${anno}-01-12','da_pagare',null)`);
+    const { riepilogo, mesi } = await totali(`'${b}', null, null, true, false, ${anno}`);
+    expect(riepilogo.entrate_previste).toBeNull();
+    expect(Number(riepilogo.uscite_previste)).toBe(80);
+    expect(riepilogo.da_incassare_count).toBe(1);
+    expect(mesi![0]).toEqual({ entrate: null, uscite: 80 });
   });
 
   it("è chiusa a chi non ha fatto l'accesso", async () => {
