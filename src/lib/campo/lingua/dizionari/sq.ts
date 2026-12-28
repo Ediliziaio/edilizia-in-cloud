@@ -25792,6 +25792,7 @@ const dizionario: Dizionario = {
   "Scaduta il {scadenza}": "Skadoi më {scadenza}",
   "Entro il {scadenza}": "Brenda {scadenza}",
   "restano {residuo}": "mbeten {residuo}",
+  "comprende {importo} non divisi in rate": "përfshin {importo} të pandara në këste",
   "Nessuna email cliente disponibile": "Asnjë email i klientit i disponueshëm",
   "Quando l'anagrafica avrà un indirizzo email reale, qui vedrai le conversazioni collegate.": "Kur skeda të ketë një adresë email të vërtetë, këtu do të shohësh bisedat e lidhura.",
   "Conversazioni email non caricate": "Bisedat me email nuk u ngarkuan",

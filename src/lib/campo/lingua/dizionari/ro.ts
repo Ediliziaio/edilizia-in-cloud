@@ -25792,6 +25792,7 @@ const dizionario: Dizionario = {
   "Scaduta il {scadenza}": "Scadentă pe {scadenza}",
   "Entro il {scadenza}": "Până pe {scadenza}",
   "restano {residuo}": "rămân {residuo}",
+  "comprende {importo} non divisi in rate": "include {importo} neîmpărțiți în rate",
   "Nessuna email cliente disponibile": "Niciun email al clientului disponibil",
   "Quando l'anagrafica avrà un indirizzo email reale, qui vedrai le conversazioni collegate.": "Când fișa va avea o adresă de email reală, aici vei vedea conversațiile legate.",
   "Conversazioni email non caricate": "Conversațiile email nu s-au încărcat",

@@ -25715,6 +25715,7 @@ const dizionario: Dizionario = {
   "Scaduta il {scadenza}": "فات الأجل نهار {scadenza}",
   "Entro il {scadenza}": "قبل {scadenza}",
   "restano {residuo}": "باقي {residuo}",
+  "comprende {importo} non divisi in rate": "فيه {importo} ما مقسومينش على الأقساط",
   "Nessuna email cliente disponibile": "ما كاين حتى إيميل ديال الكليان",
   "Quando l'anagrafica avrà un indirizzo email reale, qui vedrai le conversazioni collegate.": "ملي المعلومات يكون فيها إيميل حقيقي، هنا غادي تشوف المحادثات المربوطة.",
   "Conversazioni email non caricate": "محادثات الإيميل ما تحمّلوش",
