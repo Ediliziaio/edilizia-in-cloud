@@ -27,12 +27,17 @@ import { statoGiornale } from "@/lib/campo/statoGiornale";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { IconaStato } from "@/components/orders/IconaStato";
 import { ColonneInBarra } from "@/components/orders/BarraElenco";
 
 const STATI: Record<string, { label: string; classe: string }> = {
   inviato: {
     label: "Da approvare",
     classe: "border-amber-300 bg-amber-50 text-amber-700",
+  },
+  ricontrollo: {
+    label: "Da ricontrollare",
+    classe: "border-orange-300 bg-orange-50 text-orange-800",
   },
   approvato: {
     label: "Approvato",
@@ -48,14 +53,15 @@ const STATI: Record<string, { label: string; classe: string }> = {
   },
   firmata: {
     label: "Firmata",
-    classe: "border-violet-200 bg-violet-50 text-violet-700",
+    classe: "border-blue-200 bg-blue-50 text-blue-700",
   },
 };
 
-const TONO: Record<string, TonoStato> = { inviato: "arancio", approvato: "verde", rifiutato: "rosso", bozza: "grigio", firmata: "blu" };
+const TONO: Record<string, TonoStato> = { inviato: "arancio", ricontrollo: "arancio", approvato: "verde", rifiutato: "rosso", bozza: "grigio", firmata: "blu" };
 
-const statoDocumento = (d: DocumentoCantiere) =>
-  STATI[d.tipo === "giornale" ? statoGiornale(d.riga) : statoDi(d.riga)];
+const chiaveStato = (d: DocumentoCantiere) =>
+  d.tipo === "giornale" ? statoGiornale(d.riga) : d.riga.da_ricontrollare ? "ricontrollo" : statoDi(d.riga);
+const statoDocumento = (d: DocumentoCantiere) => STATI[chiaveStato(d)];
 const cantiereDi = (d: DocumentoCantiere) =>
   [d.tipo === "giornale" ? nomeCantiereGiornale(d.riga) : nomeCantiere(d.riga), codiceAccanto(d.riga.order)]
     .filter(Boolean)
@@ -87,9 +93,8 @@ export function TabellaDocumentiCantiere({
     scelti: ReadonlySet<string>;
     selezionabile: (r: RapportinoRiga) => boolean;
     onAlterna: (id: string) => void;
-    onTutti: () => void;
-    tuttiScelti: boolean;
-    alcuniScelti: boolean;
+    /** La casella in testa sceglie le righe della pagina che si ha davanti, mai quelle che non si vedono. */
+    onPagina: (ids: string[]) => void;
     quanti: number;
   };
   /** Azioni secondarie sulla riga (es. «Elimina»), accanto al PDF. */
@@ -108,7 +113,7 @@ export function TabellaDocumentiCantiere({
   // tabelle»). Si ordina tutto l'elenco, poi si sfoglia a pagine di 50.
   const tab = useTabellaAScelta<DocumentoCantiere>("documenti_cantiere", [
     { chiave: "data", titolo: t("Data"), prima: true, valore: (d) => d.data, classe: "w-[6.5rem] px-3 py-2 font-medium" },
-    { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
+    { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[9.5rem] px-3 py-2 font-medium" },
     ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => commessaInColonna(d.riga.order), classe: "w-40 px-3 py-2 font-medium" },
     { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-48 px-3 py-2 font-medium" },
@@ -121,18 +126,23 @@ export function TabellaDocumentiCantiere({
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-[7.25rem]" : "w-20", "px-3 py-2 font-medium") },
   ]);
   const ordinate = tab.ordina(righe);
+  const inPagina = ordinate.slice(attuale * 50, (attuale + 1) * 50);
+  const idPagina = selezione ? inPagina.flatMap((d) => (d.tipo === "rapportino" && selezione.selezionabile(d.riga) ? [d.riga.id] : [])) : [];
+  const sceltiPagina = idPagina.filter((id) => selezione!.scelti.has(id)).length;
+  const statoPagina = idPagina.length > 0 && sceltiPagina === idPagina.length ? true : sceltiPagina > 0 ? "indeterminate" as const : false;
+  const etichettaTutti = pagine > 1 ? t("Seleziona i rapportini da approvare di questa pagina") : t("Seleziona tutti i rapportini da approvare");
   const vistaTelefono = () => (
     <>
       {selezione && selezione.quanti > 0 && (
         <label className="flex min-h-10 items-center gap-3 border-b px-3 text-xs text-muted-foreground">
-          <Checkbox aria-label={t("Seleziona tutti i rapportini da approvare")} checked={selezione.tuttiScelti ? true : selezione.alcuniScelti ? "indeterminate" : false} onCheckedChange={() => selezione.onTutti()} />
-          {t("Seleziona tutti i rapportini da approvare")}
+          <Checkbox aria-label={etichettaTutti} disabled={idPagina.length === 0} checked={statoPagina} onCheckedChange={() => selezione.onPagina(idPagina)} />
+          {etichettaTutti}
         </label>
       )}
       <ElencoTelefono etichetta={t("Elenco rapportini")}>
-        {ordinate.slice(attuale * 50, (attuale + 1) * 50).map((d) => {
+        {inPagina.map((d) => {
           const giornale = d.tipo === "giornale";
-          const stato = giornale ? statoGiornale(d.riga) : statoDi(d.riga);
+          const stato = chiaveStato(d);
           const presenti = giornale
             ? d.riga.personale_presente != null && t("{n} presenze", { n: d.riga.personale_presente })
             : personeDi(d.riga).map((p) => p.nome).join(", ");
@@ -176,10 +186,10 @@ export function TabellaDocumentiCantiere({
               {selezione && (
                 <th scope="col" data-colonna="scelta" className="w-10 px-3 py-2">
                   <Checkbox
-                    aria-label={t("Seleziona tutti i rapportini da approvare")}
-                    disabled={selezione.quanti === 0}
-                    checked={selezione.tuttiScelti ? true : selezione.alcuniScelti ? "indeterminate" : false}
-                    onCheckedChange={() => selezione.onTutti()}
+                    aria-label={etichettaTutti}
+                    disabled={idPagina.length === 0}
+                    checked={statoPagina}
+                    onCheckedChange={() => selezione.onPagina(idPagina)}
                   />
                 </th>
               )}
@@ -187,7 +197,7 @@ export function TabellaDocumentiCantiere({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {ordinate.slice(attuale * 50, (attuale + 1) * 50).map((d) => {
+            {inPagina.map((d) => {
               const r = d.riga;
               const nome =
                 d.tipo === "giornale"
@@ -246,7 +256,7 @@ export function TabellaDocumentiCantiere({
                           variant="outline"
                           className={`whitespace-nowrap py-0 text-[11px] font-medium ${stato.classe}`}
                         >
-                          {t(stato.label)}
+                          <IconaStato stato={chiaveStato(d)} />{t(stato.label)}
                         </Badge>
                       </td>
                     ),

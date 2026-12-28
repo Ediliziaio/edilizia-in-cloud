@@ -14,11 +14,13 @@ interface SummaryProps {
   error?: boolean;
   /** In fondo a destra, il periodo a cui si riferiscono i numeri (23/12/2026). */
   destra?: ReactNode;
+  /** Davanti ai numeri: una barra di avanzamento. */
+  prima?: ReactNode;
 }
 /** I numeri di una pagina dell'area azienda: la fascia unica (`FasciaNumeri`). I calcoli restano in ogni pagina. */
-export function OperationalSummary({ label, title, icon, children, note, embedded, error, destra }: SummaryProps) {
+export function OperationalSummary({ label, title, icon, children, note, embedded, error, destra, prima }: SummaryProps) {
   const t = useT();
-  return <FasciaNumeri label={label} titolo={title} icona={icon} destra={destra} nota={note} className={cn(embedded && "rounded-none border-0")}
+  return <FasciaNumeri label={label} titolo={title} icona={icon} prima={prima} destra={destra} nota={note} className={cn(embedded && "rounded-none border-0")}
     errore={error ? <p role="alert" className="min-w-0 flex-1 text-sm font-medium text-red-800 dark:text-red-200">{t("Riepilogo non disponibile: verifica il caricamento dei dati e riprova.")}</p> : undefined}>
     {children}
   </FasciaNumeri>;

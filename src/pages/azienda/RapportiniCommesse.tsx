@@ -3,7 +3,7 @@ import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
 import { BarraApprovazioneMultipla } from "@/components/orders/BarraApprovazioneMultipla";
-import { alternaTutti, contaArretrato, GIORNI_ARRETRATO, inArretrato, selezionabile, selezioneValida } from "@/lib/orders/approvazioneMultipla";
+import { contaArretrato, GIORNI_ARRETRATO, inArretrato, selezionabile, selezioneValida } from "@/lib/orders/approvazioneMultipla";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 /**
  * Commesse → Rapportini: i documenti operativi del cantiere.
@@ -15,6 +15,13 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { BarraElenco, ColonneInBarra, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { BarraAvanzamento, ControlloFinito, SoloDaControllare } from "@/components/orders/ControlloPeriodo";
+import { IconaStato } from "@/components/orders/IconaStato";
+import { ArretratiPerMese } from "@/components/orders/ArretratiPerMese";
+import { ChiHaApprovato } from "@/components/orders/ChiHaApprovato";
+import { useArretratiControllo } from "@/hooks/useArretratiControllo";
+import { useControlloInDiretta } from "@/hooks/useControlloInDiretta";
+import { avanzamentoControllo, opzioniControllo, prossimoDaControllare, type VoceControllo } from "@/lib/orders/avanzamentoControllo";
 import { PeriodoDocumenti } from "@/components/orders/PeriodoDocumenti";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,8 +66,8 @@ import { toast } from "sonner";
 import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { cn } from "@/lib/utils";
 import {
-  andamentoMese, campiRicercaRapportino, cantiereSuDueRighe, codiceAccanto, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
-  oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, statoDi, totaliRapportini,
+  andamentoMese, campiRicercaRapportino, cantiereSuDueRighe, codiceAccanto, COLONNE_CSV, committenteDi, daControllare, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
+  oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, SENZA_COMMITTENTE, spostaMese, statoDi, totaliRapportini,
   type RapportinoRiga, type VistaRapportini,
 } from "@/lib/orders/rapportiniMese";
 import { etichettaPeriodoRapportini, intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
@@ -90,6 +97,14 @@ const STATI: Record<StatoRapportino, { label: string; classe: string }> = {
   bozza: { label: "Bozza", classe: "border-slate-200 bg-slate-50 text-slate-600" },
 };
 
+/** Come entra un rapportino nel controllo del periodo: rifiutati e bozze non sono né controllati né da controllare. */
+const voceControllo = (r: RapportinoRiga): VoceControllo => {
+  const codice = codiceAccanto(r.order), nome = nomeCantiere(r), committente = committenteDi(r), stato = statoDi(r);
+  return { cantiere: r.order_id, nomeCantiere: codice ? `${nome} · ${codice}` : nome, committente: committente.chiave, nomeCommittente: committente.nome,
+    esito: daControllare(r) ? "attesa" : stato === "approvato" ? "fatto" : null };
+};
+/** Gli arretrati si aprono senza altri filtri addosso: se no il numero dell'elenco non sarebbe quello cliccato. */
+const SOLO_ATTESA: Record<string, string | null> = { rap_stato: "inviato", rap_giorno: null, rap_cantiere: null, rap_committente: null, rap_persona: null, rap_q: null, rap_vista: null };
 const RAPPORTINI_VUOTI: RapportinoCompleto[] = [];
 const ORE_CELLA = ["", "bg-blue-100 text-blue-900", "bg-blue-200 text-blue-950", "bg-blue-500 text-white", "bg-blue-700 text-white"];
 
@@ -102,9 +117,10 @@ const giornoBreve = (d: string) => format(parseISO(d), "d MMM", { locale: dateFn
 const meseConAd = (m: string) => /-(04|08)$/.test(m);
 const etichettaMese = (m: string) => inizialeMaiuscola(format(parseISO(`${m}-01`), "MMMM yyyy", { locale: dateFnsCampo() }));
 
-function StatoBadge({ stato }: { stato: StatoRapportino }) {
+function StatoBadge({ stato, ricontrollo }: { stato: StatoRapportino; ricontrollo?: boolean }) {
   const t = useT();
-  return <Badge variant="outline" className={cn("whitespace-nowrap py-0 text-[11px] font-medium", STATI[stato].classe)}>{t(STATI[stato].label)}</Badge>;
+  if (ricontrollo) return <Badge variant="outline" className="whitespace-nowrap border-orange-300 bg-orange-50 py-0 text-[11px] font-medium text-orange-800"><IconaStato stato="ricontrollo" />{t("Da ricontrollare")}</Badge>;
+  return <Badge variant="outline" className={cn("whitespace-nowrap py-0 text-[11px] font-medium", STATI[stato].classe)}><IconaStato stato={stato} />{t(STATI[stato].label)}</Badge>;
 }
 
 const meseScelto = (richiesto: string | null, corrente: string): string =>
@@ -149,7 +165,8 @@ export default function RapportiniCommesse() {
     "rapportini",
     [
       "rap_sezione", "rap_vista", "rap_periodo", "rap_mese", "rap_da", "rap_a",
-      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato", "rap_origine",
+      "rap_giorno", "rap_cantiere", "rap_committente", "rap_persona", "rap_stato", "rap_q", "rap_arretrato", "rap_origine",
+      "rap_r_cantiere", "rap_r_committente", "rap_r_stato", "rap_r_tipo", "rap_r_fatturazione", "rap_r_q",
     ],
     { nonRipristinare: { rap_arretrato: ["1"] } },
   );
@@ -237,6 +254,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const vista = visteDisponibili.some((v) => v.id === vistaRichiesta) ? vistaRichiesta! : "elenco";
   const giorno = params.get("rap_giorno") || "";
   const cantiere = params.get("rap_cantiere") || "";
+  const committente = params.get("rap_committente") || "";
   const persona = params.get("rap_persona") || "";
   const stato = params.get("rap_stato") || "";
   const testo = params.get("rap_q") || "";
@@ -244,6 +262,10 @@ function Pagina({ companyId }: { companyId?: string }) {
   const aperto = params.get("rap_id");
   const arretrato = params.get("rap_arretrato") === "1" && (!stato || stato === "inviato");
   const { canApprove, puoDecidereSu } = useDecisioneRapportino("");
+  const { canViewOrderAmounts } = usePermissions();
+  const [lottoInCorso, setLottoInCorso] = useState(false);
+  const [arretratiAperti, setArretratiAperti] = useState(false);
+  useControlloInDiretta(companyId, lottoInCorso);
   const [scelta, setScelta] = useState<{ chiave: string; ids: Set<string> }>({ chiave: "", ids: new Set() });
 
   const imposta = (patch: Record<string, string | null>, replace = true) =>
@@ -283,18 +305,23 @@ function Pagina({ companyId }: { companyId?: string }) {
   [righe, cercaNeiRapportini]);
 
   const senzaGiorno = useMemo(() => {
-    const base = cantiere || persona || stato || testo ? filtraRapportini(righe, { cantiere, persona, stato, testo }, testiRicerca) : righe;
+    const base = cantiere || committente || persona || stato || testo ? filtraRapportini(righe, { cantiere, committente, persona, stato, testo }, testiRicerca) : righe;
     return arretrato ? base.filter((r) => inArretrato(r, oggi)) : base;
-  }, [righe, cantiere, persona, stato, testo, arretrato, oggi, testiRicerca]);
+  }, [righe, cantiere, committente, persona, stato, testo, arretrato, oggi, testiRicerca]);
   // L'arretrato si conta a prescindere dal suo stesso filtro, così il numero resta e il clic lo toglie.
-  const nArretrato = useMemo(() => contaArretrato(cantiere || persona || testo || giorno ? filtraRapportini(righe, { cantiere, persona, testo, giorno }, testiRicerca) : righe, oggi), [righe, cantiere, persona, testo, giorno, oggi, testiRicerca]);
+  const senzaStato = useMemo(() => cantiere || committente || persona || testo || giorno ? filtraRapportini(righe, { cantiere, committente, persona, testo, giorno }, testiRicerca) : righe, [righe, cantiere, committente, persona, testo, giorno, testiRicerca]);
+  const nArretrato = useMemo(() => contaArretrato(senzaStato, oggi), [senzaStato, oggi]);
+  // L'avanzamento conta sempre anche gli approvati: con «Solo da approvare» il totale non deve ridursi a chi resta.
+  const soloAttesa = stato === "inviato";
+  const avanzamento = useMemo(() => avanzamentoControllo(senzaStato.map(voceControllo)), [senzaStato]);
+  const arretratiPrima = useArretratiControllo("rapportini", { companyId, primaDi: intervallo?.da, soloDi: reportAuthorization.others ? null : user?.id ?? null }).data;
   const filtrate = useMemo(() => giorno ? filtraRapportini(senzaGiorno, { giorno }) : senzaGiorno, [senzaGiorno, giorno]);
   const documenti = useMemo(() => vista === "elenco" ? documentiCantiere(filtrate, [], "rapportino") : [], [filtrate, vista]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
   const mostraAndamento = statisticheAperte && !isMobile && periodo === "mese";
   const andamento = useMemo(() => mostraAndamento ? andamentoMese(senzaGiorno, mese) : [], [mostraAndamento, senzaGiorno, mese]);
   // Senza filtri le tendine e il riepilogo usano gli stessi gruppi.
-  const filtriAttivi = !!(arretrato || giorno || cantiere || persona || stato || testo);
+  const filtriAttivi = !!(arretrato || giorno || cantiere || committente || persona || stato || testo);
   const tuttiCantieri = useMemo(() => perCantiere(righe), [righe]);
   const tuttePersone = useMemo(() => perPersona(righe), [righe]);
   const cantieri = useMemo(() => filtriAttivi ? perCantiere(filtrate) : tuttiCantieri, [filtrate, filtriAttivi, tuttiCantieri]);
@@ -303,14 +330,24 @@ function Pagina({ companyId }: { companyId?: string }) {
   const servonoGiorni = vista === "giorni" || dettaglioAperto;
   const giorni = useMemo(() => servonoGiorni ? perGiorno(filtrate) : [], [filtrate, servonoGiorni]);
 
-  // Le tendine propongono tutto il mese, non solo quello che i filtri lasciano.
+  // Le tendine propongono tutto il mese, non solo quello che i filtri lasciano. Con «Solo da approvare» invece resta
+  // chi ha ancora qualcosa in attesa, col numero, e i numeri seguono gli altri filtri: sono quelli dell'elenco sotto.
+  const vociMenu = useMemo(() => (soloAttesa && (persona || testo || giorno) ? filtraRapportini(righe, { persona, testo, giorno }, testiRicerca) : righe).map(voceControllo),
+    [righe, soloAttesa, persona, testo, giorno, testiRicerca]);
+  const cantieriMenu = useMemo(() => opzioniControllo(committente ? vociMenu.filter((v) => v.committente === committente) : vociMenu, "cantiere", soloAttesa, cantiere), [vociMenu, committente, soloAttesa, cantiere]);
+  const committentiMenu = useMemo(() => opzioniControllo(vociMenu, "committente", soloAttesa, committente), [vociMenu, soloAttesa, committente]);
   const opzioniCantieri = useMemo(() => {
-    const uniche = new Map(tuttiCantieri.map((c) => [c.orderId, { value: c.orderId, label: c.codice ? `${c.nome} · ${c.codice}` : c.nome }]));
-    const voci = [...uniche.values()]
-      .sort((a, b) => a.label.localeCompare(b.label, "it"));
-    const scelto = cantiere && !voci.some((v) => v.value === cantiere) ? [{ value: cantiere, label: t("Cantiere scelto") }] : [];
-    return [{ value: "", label: t("Cantieri") }, ...scelto, ...voci];
-  }, [tuttiCantieri, cantiere, t]);
+    const scelto = cantiere && !cantieriMenu.some((v) => v.value === cantiere) ? [{ value: cantiere, label: t("Cantiere scelto") }] : [];
+    return [{ value: "", label: t("Cantieri") }, ...scelto, ...cantieriMenu];
+  }, [cantieriMenu, cantiere, t]);
+  const opzioniCommittenti = useMemo(() => {
+    const scelto = committente && !committentiMenu.some((v) => v.value === committente) ? [{ value: committente, label: t("Committente scelto") }] : [];
+    const voci = committentiMenu.map((v) => (v.nome === SENZA_COMMITTENTE ? { ...v, label: v.label.replace(SENZA_COMMITTENTE, t(SENZA_COMMITTENTE)) } : v))
+      .map((v) => ({ ...v, nota: soloAttesa && v.attesa > 0 ? t("Cantieri: {cantieri} · Da approvare: {n}", { cantieri: v.cantieriAperti, n: v.attesa }) : undefined }));
+    return [{ value: "", label: t("Committenti") }, ...scelto, ...voci];
+  }, [committentiMenu, committente, soloAttesa, t]);
+  // Finito un cantiere: prima gli altri dello stesso committente, poi il committente dopo (il filtro lo segue).
+  const prossimoCantiere = useMemo(() => soloAttesa && cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "cantiere", true, cantiere), cantiere) : null, [vociMenu, soloAttesa, cantiere]);
   const opzioniPersone = useMemo(() => {
     const voci = tuttePersone.map((p) => ({ value: p.chiave, label: p.ditta ? t("{nome} (ditta)", { nome: String(p.nome ?? "") }) : p.nome }))
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
@@ -318,22 +355,23 @@ function Pagina({ companyId }: { companyId?: string }) {
     return [{ value: "", label: t("Persone") }, ...scelta, ...voci];
   }, [tuttePersone, persona, t]);
 
+  const mesePrima = periodo === "mese" ? { etichetta: t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() }), vai: () => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null }) } : null;
   const schedaPersona = persone.find((p) => p.chiave === personaAperta) ?? null;
   const elencoNavigabile = useMemo(() => dettaglioAperto ? giorni.flatMap((g) => g.righe) : [], [giorni, dettaglioAperto]);
   const indiceAperto = aperto ? elencoNavigabile.findIndex((r) => r.id === aperto) : -1;
   const selezionato = aperto ? righe.find((r) => r.id === aperto) ?? null : null;
   // La selezione vive finché non cambiano filtri o periodo; poi si svuota da sola.
-  const chiaveFiltri = [periodo, periodoLabel, giorno, cantiere, persona, stato, testo, arretrato].join("|");
+  const chiaveFiltri = [periodo, periodoLabel, giorno, cantiere, committente, persona, stato, testo, arretrato].join("|");
   const selezionabili = useMemo(() => canApprove ? filtrate.filter((r) => selezionabile(r, puoDecidereSu)) : [], [canApprove, filtrate, puoDecidereSu]);
   const idSelezionabili = useMemo(() => new Set(selezionabili.map((r) => r.id)), [selezionabili]);
   const sceltiIds = useMemo(() => selezioneValida(scelta.chiave === chiaveFiltri ? scelta.ids : new Set<string>(), selezionabili), [scelta, chiaveFiltri, selezionabili]);
   const sceltiRighe = selezionabili.filter((r) => sceltiIds.has(r.id)).map((r) => ({ id: r.id, orderId: r.order_id, etichetta: `${nomeCantiere(r)} · ${giornoBreve(r.data_lavoro)}` }));
   const alternaUno = (id: string) => setScelta({ chiave: chiaveFiltri, ids: new Set(sceltiIds.has(id) ? [...sceltiIds].filter((x) => x !== id) : [...sceltiIds, id]) });
-  const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_persona: null, rap_stato: null, rap_q: null, rap_vista: null, rap_arretrato: null });
+  const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_committente: null, rap_persona: null, rap_stato: null, rap_q: null, rap_vista: null, rap_arretrato: null });
   const vaiA = (patch: Record<string, string | null>) => imposta({ rap_vista: null, ...patch });
 
   const numeri: { label: string; valore: string; nota?: string; onClick?: () => void; evidenza?: boolean; attivo?: boolean; soloScrivania?: boolean }[] = [
-    { label: t("Rapportini"), valore: totali.rapportini.toLocaleString(intlCampo()) },
+    { label: t("Rapportini"), valore: totali.rapportini.toLocaleString(intlCampo()), attivo: false, onClick: stato ? () => imposta({ rap_stato: null }) : undefined },
     { label: t("Ore lavorate"), valore: ore(totali.ore) },
     { label: t("Cantieri"), valore: totali.cantieri.toLocaleString(intlCampo()) },
     { label: t("Persone"), valore: totali.persone.toLocaleString(intlCampo()), soloScrivania: true },
@@ -356,6 +394,14 @@ function Pagina({ companyId }: { companyId?: string }) {
       evidenza: nArretrato > 0,
       attivo: arretrato,
       onClick: () => imposta(arretrato ? { rap_arretrato: null, rap_stato: null } : { rap_arretrato: "1", rap_stato: "inviato" }),
+    }] : []),
+    ...(arretratiPrima ? [{
+      label: periodo === "mese" ? t("Mesi precedenti") : t("Periodi precedenti"),
+      valore: arretratiPrima.quanti.toLocaleString(intlCampo()),
+      nota: t("Ancora da approvare fino al {data}", { data: format(parseISO(arretratiPrima.al), "dd/MM/yyyy") }),
+      evidenza: true,
+      attivo: false,
+      onClick: () => setArretratiAperti(true),
     }] : []),
     ...(canViewCosts ? [{
       label: t("Manodopera"),
@@ -399,6 +445,8 @@ function Pagina({ companyId }: { companyId?: string }) {
 
       <section className={cn(statisticheAperte && conNumeri && "overflow-hidden rounded-xl border border-slate-200 bg-white")}>
         <OperationalSummary embedded={statisticheAperte && conNumeri} label={t("Riepilogo rapportini")} icon={NotebookPen}
+          prima={conNumeri && avanzamento ? <BarraAvanzamento a={avanzamento} frase={t("{fatti} di {totale} approvati", { fatti: avanzamento.fatti.toLocaleString(intlCampo()), totale: avanzamento.totale.toLocaleString(intlCampo()) })}
+            attivo={stato === "approvato"} onClick={() => imposta({ rap_stato: stato === "approvato" ? null : "approvato" })} /> : undefined}
           title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? t("Tutti i rapportini") : periodoLabel}
           destra={<>
             {conNumeri && (
@@ -489,6 +537,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                 )}
                 {[
                   { key: "rap_cantiere", value: cantiere, label: opzioniCantieri.find((v) => v.value === cantiere)?.label },
+                  { key: "rap_committente", value: committente, label: opzioniCommittenti.find((v) => v.value === committente)?.label },
                   { key: "rap_persona", value: persona, label: opzioniPersone.find((v) => v.value === persona)?.label },
                   { key: "rap_stato", value: stato, label: t(STATI[stato as StatoRapportino]?.label ?? "") },
                   { key: "rap_q", value: testo, label: t("Ricerca: {testo}", { testo }) },
@@ -503,15 +552,17 @@ function Pagina({ companyId }: { companyId?: string }) {
             )}
 
           </>}>
-          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <Input value={testo} onChange={(e) => imposta({ rap_q: e.target.value || null })} placeholder={t("Cerca nei rapportini")}
               aria-label={t("Cerca nei rapportini")} className="h-10 w-full pl-8 text-base sm:h-8 sm:text-xs" />
           </div>
-          <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-36 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
-          <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-32 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
-          <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2"
+          <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
+          <OfficeSelect label={t("Committente")} value={committente} onValueChange={(v) => imposta({ rap_committente: v || null, rap_cantiere: !v || righe.some((r) => r.order_id === cantiere && committenteDi(r).chiave === v) ? cantiere || null : null })} options={opzioniCommittenti} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
+          <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-24 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
+          <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className="h-8 w-32 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2"
             options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
+          <SoloDaControllare etichetta={t("Solo da approvare")} attivo={soloAttesa} onCambia={(v) => imposta({ rap_stato: v ? "inviato" : null })} />
         </BarraElenco>
       )}
 
@@ -528,7 +579,7 @@ function Pagina({ companyId }: { companyId?: string }) {
         </PaginaVuota>
       ) : righe.length === 0 ? (
         <DocumentiVuoti icona={NotebookPen} tuttiIPeriodi={periodo === "tutti" ? null : () => imposta({ rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null, rap_giorno: null })}
-          mesePrima={periodo === "mese" ? { etichetta: t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() }), vai: () => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null }) } : null}>
+          mesePrima={mesePrima}>
           {periodo === "mese"
             ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
             : periodo === "tutti"
@@ -538,15 +589,19 @@ function Pagina({ companyId }: { companyId?: string }) {
       ) : (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
-              onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} />}
-            {filtrate.length === 0 ? (
+              onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} onInCorso={setLottoInCorso}
+              tutti={{ quanti: selezionabili.length, onScegli: () => setScelta({ chiave: chiaveFiltri, ids: new Set(idSelezionabili) }) }} />}
+            {filtrate.length === 0 && soloAttesa && avanzamento && !arretrato && !testo && !persona && !giorno ? (
+              <ControlloFinito prossimo={prossimoCantiere} onProssimo={(p) => imposta({ rap_cantiere: p.value, ...(committente ? { rap_committente: p.committente } : {}) })} onMostraTutti={() => imposta({ rap_stato: null })}
+                mesePrima={mesePrima}
+                frase={cantiere ? t("Cantiere completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : t("Niente da approvare in questo periodo.")} />
+            ) : filtrate.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>
             ) : vista === "elenco" ? (
               <TabellaDocumentiCantiere postoColonne={postoColonne} key={chiaveFiltri} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo}
                   selezione={canApprove ? {
                     scelti: sceltiIds, selezionabile: (r) => idSelezionabili.has(r.id), onAlterna: alternaUno, quanti: selezionabili.length,
-                    onTutti: () => setScelta({ chiave: chiaveFiltri, ids: alternaTutti(sceltiIds, selezionabili) }),
-                    tuttiScelti: selezionabili.length > 0 && sceltiIds.size === selezionabili.length, alcuniScelti: sceltiIds.size > 0 && sceltiIds.size < selezionabili.length,
+                    onPagina: (ids) => setScelta({ chiave: chiaveFiltri, ids: ids.every((id) => sceltiIds.has(id)) ? new Set([...sceltiIds].filter((id) => !ids.includes(id))) : new Set([...sceltiIds, ...ids]) }),
                   } : undefined}
                   azioniRiga={canApprove ? (r) => <AzioniRapportino compatto report={r} orderId={r.order_id} /> : undefined} />
             ) : vista === "giorni" ? (
@@ -597,9 +652,14 @@ function Pagina({ companyId }: { companyId?: string }) {
         <Button variant="outline" size="sm" disabled={indiceAperto === elencoNavigabile.length - 1} onClick={() => imposta({ rap_id: elencoNavigabile[indiceAperto + 1].id })}>{t("Successivo")}<ChevronRight className="ml-1 h-4 w-4" /></Button>
       </div> : null} onChiudi={() => imposta({ rap_id: null }, false)} onDeciso={() => {
         // Approvato o rifiutato: si passa al prossimo da approvare, senza riaprire l'elenco.
-        const prossimo = [...elencoNavigabile.slice(indiceAperto + 1), ...elencoNavigabile.slice(0, Math.max(0, indiceAperto))].find((x) => statoDi(x) === "inviato");
+        const prossimo = [...elencoNavigabile.slice(indiceAperto + 1), ...elencoNavigabile.slice(0, Math.max(0, indiceAperto))].find((x) => daControllare(x));
         imposta({ rap_id: prossimo?.id ?? null }, false);
       }} />
+      {arretratiAperti && intervallo?.da && <ArretratiPerMese companyId={companyId} primaDi={intervallo.da} soloDi={reportAuthorization.others ? null : user?.id ?? null} conRendiconti={canViewOrderAmounts}
+        onChiudi={() => setArretratiAperti(false)}
+        onMese={(sezione, m) => { setArretratiAperti(false); imposta({ rap_periodo: null, rap_mese: m, rap_da: null, rap_a: null,
+          ...(sezione === "rapportini" ? SOLO_ATTESA : { rap_sezione: "rendiconti", rap_rvista: null, rap_r_stato: "bozza", rap_r_cantiere: null, rap_r_committente: null, rap_r_tipo: null, rap_r_fatturazione: null, rap_r_q: null }) }); }}
+        onTutti={() => { setArretratiAperti(false); if (arretratiPrima) imposta({ ...SOLO_ATTESA, rap_periodo: "personalizzato", rap_mese: null, rap_da: arretratiPrima.dal, rap_a: arretratiPrima.al }); }} />}
       {schedaPersona && (
         <GiornatePersonaPopup persona={schedaPersona} righe={righe} puoScrivere={canEditOrders} onChiudi={() => setPersonaAperta(null)}
           onApriRapportino={(id) => { setPersonaAperta(null); imposta({ rap_id: id }, false); }}
@@ -642,7 +702,7 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
       <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
         {foto > 0 && <><ImageIcon className="h-3 w-3" aria-label={t("Foto")} />{foto}</>}
       </span>
-      <span className="col-start-2 row-start-1 text-right"><StatoBadge stato={stato} /></span>
+      <span className="col-start-2 row-start-1 text-right"><StatoBadge stato={stato} ricontrollo={!!r.da_ricontrollare} /></span>
     </button>
   );
 }
@@ -689,7 +749,7 @@ function TabellaGiorni({ giorni, onApri, onPdf, pdfInCorso }: { giorni: GruppoGi
                   <td className={cn(TD, "max-w-[14rem] truncate")} title={personeDi(r).map((p) => p.nome).join(", ") || undefined}>{nomiBrevi(r) || "—"}</td>
                   <td className={cn(TD, "text-right font-semibold text-slate-900")}>{ore(oreDi(r))}</td>
                   <td className={cn(TD, "text-right")}>{foto || "—"}</td>
-                  <td className={TD}><StatoBadge stato={statoDi(r)} /></td>
+                  <td className={TD}><StatoBadge stato={statoDi(r)} ricontrollo={!!r.da_ricontrollare} /></td>
                   <td className="px-1">
                     <button type="button" onClick={(e) => { e.stopPropagation(); onPdf(r); }} disabled={pdfInCorso === r.id}
                       aria-label={t("Scarica il PDF: {cantiere}, {giorno}", { cantiere: String(nomeCantiere(r) ?? ""), giorno: giornoLungo(r.data_lavoro) })} title={t("Scarica PDF")}
@@ -968,7 +1028,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
                 <DialogTitle className="text-lg leading-tight">{nomeCantiere(r)}</DialogTitle>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
                   <span>{giornoLungo(r.data_lavoro)}</span>
-                  <StatoBadge stato={stato} />
+                  <StatoBadge stato={stato} ricontrollo={!!r.da_ricontrollare} />
                 </div>
                 {(codiceAccanto(r.order) || r.order?.work_address) && (
                   <p className="text-xs text-slate-500">{[codiceAccanto(r.order), r.order?.work_address].filter(Boolean).join(" · ")}</p>
@@ -976,6 +1036,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
               </DialogHeader>
 
               <div className="mt-4 space-y-4 text-sm">
+                <ChiHaApprovato r={r} onFatto={onDeciso} />
                 {stato === "rifiutato" && (
                   <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">
                     {r.motivo_rifiuto?.trim() || t("Respinto senza un motivo scritto.")}
