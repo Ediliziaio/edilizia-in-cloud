@@ -8,7 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Send } from "lucide-react";
@@ -194,13 +194,13 @@ export function SupportChatSheet({ initialId, open, onOpenChange, onRead, onRequ
         )}
 
         <div className="border-t p-4 flex gap-2">
-          <Textarea
+          <TestoCheCresce
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t("Scrivi un messaggio...")}
-            className="min-h-[44px] max-h-[120px] resize-none"
-            rows={1}
+            className="min-h-[44px]"
+            minRighe={1} maxAltezza={200}
           />
           <Button
             aria-label={t("Invia")} size="icon"

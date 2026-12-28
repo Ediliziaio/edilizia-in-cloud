@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -163,12 +163,12 @@ export function TemplateManagerDialog({ open, onOpenChange, companyIdOverride }:
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor={`${formId}-body`} className="text-xs">{tr("Testo")}</Label>
-                  <Textarea
+                  <TestoCheCresce
                     id={`${formId}-body`} value={form.body_text}
                     onChange={(e) => setForm((f) => ({ ...f, body_text: e.target.value }))}
                     placeholder={tr("Scrivi il testo del template…")}
-                    rows={8}
-                    className="text-sm resize-y"
+                    minRighe={8} maxAltezza={480}
+                    className="text-sm"
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-1">

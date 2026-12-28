@@ -23,7 +23,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -577,7 +577,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
 
             <div className="border-t p-3">
               <div className="flex items-end gap-2">
-                <Textarea
+                <TestoCheCresce
                   value={draftMessage}
                   onChange={(e) => setDraftMessage(e.target.value)}
                   onKeyDown={(e) => {
@@ -589,8 +589,8 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
                   placeholder={activePersona
                     ? t("Chiedi a {nome}…", { nome: activePersona.display_name })
                     : t("Scegli un assistente")}
-                  rows={1}
-                  className="resize-none min-h-[40px] max-h-32"
+                  minRighe={1} maxAltezza={200}
+                  className="min-h-[40px]"
                   disabled={!activePersonaKey || sendMut.isPending}
                 />
                 <Button

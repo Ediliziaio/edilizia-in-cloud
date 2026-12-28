@@ -7,7 +7,7 @@ import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PenLine, Send, Loader2, Sparkles } from "lucide-react";
 import { isMissingTableError } from "./_shared";
@@ -142,7 +142,7 @@ export function OutreachComposeDialog({ companyId }: { companyId: string }) {
                   {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Genera con AI
                 </Button>
               </div>
-              <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={7} placeholder="Ciao, …" />
+              <TestoCheCresce value={body} onChange={(e) => setBody(e.target.value)} minRighe={7} maxAltezza={420} placeholder="Ciao, …" />
             </div>
           </div>
         )}

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -1355,7 +1356,7 @@ function ThreadPane({
                 </Button>
               )}
             </div>
-            <Textarea
+            <TestoCheCresce
               ref={replyRef}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
@@ -1363,8 +1364,8 @@ function ThreadPane({
                 ? `Scrivi una risposta… partirà da ${mailbox.email}.`
                 : "Scrivi una risposta… partirà dalla stessa casella che ha contattato il prospect."}
               aria-label="Testo della risposta"
-              rows={3}
-              className="resize-none border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
+              minRighe={3} maxAltezza={320}
+              className="border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
               disabled={sending || aiDrafting}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !sending && replyText.trim()) {

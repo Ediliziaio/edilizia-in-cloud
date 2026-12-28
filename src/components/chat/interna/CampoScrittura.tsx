@@ -30,7 +30,7 @@ export interface CampoScritturaProps {
 
 export function CampoScrittura({ bozza, onBozza, risposta, onInvia, occupato, onScrive, areaCampo, silvio }: CampoScritturaProps) {
   const t = useT();
-  const campo = useAutoSizeTextarea(bozza.testo, { maxRows: 5 });
+  const campo = useAutoSizeTextarea(bozza.testo, { maxRows: 8 });
   const scegliFile = useRef<HTMLInputElement>(null);
   const fileASilvio = silvio?.onFile;
 

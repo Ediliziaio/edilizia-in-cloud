@@ -9,7 +9,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -425,7 +425,7 @@ function Workspace({ companyId }: { companyId: string }) {
                   <Label htmlFor="local-flow-message">
                     Messaggio o didascalia
                   </Label>
-                  <Textarea
+                  <TestoCheCresce minRighe={3} maxAltezza={360}
                     id="local-flow-message"
                     value={message}
                     onChange={(e) => {
