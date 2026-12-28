@@ -1,4 +1,5 @@
 /** Difetti 62 e 65: il «Riepilogo» delle fatture e il «Report» contano il fatturato con la stessa regola. */
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { mesiVuoti, togliNoteDiCredito } from "@/hooks/billing/useMonthlyTimeline";
 import { TIPI_FATTURATO, isTipoVendita } from "@/lib/fatturazione/registroVendite";
@@ -35,5 +36,15 @@ describe("fatturato del Riepilogo", () => {
     for (const tipo of ["autofattura", "reverse_charge_interno", "integrazione_beni_ue"]) {
       expect(TIPI_FATTURATO as readonly string[]).not.toContain(tipo);
     }
+  });
+});
+
+describe("fatturato del Report", () => {
+  it("il registro vendite legge anche le fatture senza gestionale di provenienza", () => {
+    const cartella = "supabase/migrations";
+    const corpi = readdirSync(cartella).filter((f) => f.endsWith(".sql")).sort()
+      .flatMap((f) => readFileSync(`${cartella}/${f}`, "utf8").match(/function private\.fattura_registro_vendite_righe[\s\S]*?\n\$\$;/gi) ?? []);
+    expect(corpi.at(-1)).toContain("public.invoices");
+    expect(corpi.at(-1)).not.toContain("external_provider");
   });
 });

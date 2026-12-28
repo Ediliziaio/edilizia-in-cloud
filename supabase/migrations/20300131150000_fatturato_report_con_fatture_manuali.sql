@@ -1,11 +1,12 @@
--- NON APPLICATA: serve il sì di Florin. Poi: apply_migration, riallineare la versione, spostare in supabase/migrations.
---
 -- «Riepilogo» delle fatture e «Report fatturazione» devono dare lo stesso fatturato (difetto 65).
 -- Il registro vendite (Report, CSV, KPI del cruscotto) saltava le righe di `invoices` senza
 -- `external_provider` (dal 20290803092100, senza un motivo scritto). L'elenco, il Riepilogo e
 -- l'indicatore «cliente più grande» le contano già.
 -- L'indicatore del cruscotto si allinea anche sui tipi: parcella, nota di debito, acconti e
 -- riepilogative fanno fatturato, come nel Report.
+
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
 
 create or replace function private.fattura_registro_vendite_righe(p_company uuid)
 returns table(origine text,id uuid,dati jsonb) language sql stable security invoker set search_path='' as $$

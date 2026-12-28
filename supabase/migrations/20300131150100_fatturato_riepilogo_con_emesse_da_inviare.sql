@@ -1,10 +1,12 @@
--- NON APPLICATA: serve il sì di Florin, perché cambia una sua scelta del 16/11/2026
+-- Cambia, col sì del titolare del 28/12/2026, la scelta del 16/11/2026
 -- (20290417210000: «nei numeri delle fatture solo quelle effettivamente inviate»).
--- Poi: apply_migration, riallineare la versione, spostare in supabase/migrations.
 --
 -- Il Report fatturazione e l'indicatore del cruscotto contano le fatture emesse ancora da inviare
 -- allo SDI; il «Riepilogo» no (difetto 65). Con questa il Riepilogo le conta, e come il Report
 -- continua a escludere bozze, scartate, rifiutate, in invio e in errore.
+
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
 
 do $migra$
 declare f record; corpo text; nuovo text; fatte int := 0;

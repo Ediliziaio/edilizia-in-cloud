@@ -15,7 +15,7 @@ vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(name:string)=>{
   if(name!=="fattura_registro_vendite_snapshot") return mock.db.rpc(name,args);
   if(mock.errorTable==="invoices") return Promise.resolve({data:null,error:new Error("Documenti da verificare")});
   const native=(mock.db.tabelle.documenti_fiscali??[]).filter(d=>d.company_id===args.p_company&&!d.deleted_at).map(d=>({origine:"nativa",dati:d}));
-  const importate=(mock.db.tabelle.invoices??[]).filter(d=>d.company_id===args.p_company&&!d.deleted_at&&d.external_provider).map(d=>({origine:"importata",dati:d}));
+  const importate=(mock.db.tabelle.invoices??[]).filter(d=>d.company_id===args.p_company&&!d.deleted_at).map(d=>({origine:"importata",dati:d}));
   return Promise.resolve({data:[...importate,...native],error:null});
 }}}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"a"}));
@@ -41,7 +41,7 @@ describe("Statistiche reali: nativo + importato",()=>{
   it("fatturato netto, bozze escluse, NC sottratte, incassi non a zero e scaduto parziale incluso",async()=>{
     const {result}=renderHook(()=>useDashboardBillingKPI("a"),{wrapper});
     await waitFor(()=>expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toMatchObject({fatturato_mese:900,fatturato_ytd:1100,fatture_emesse_mese:1,fatture_in_bozza:1,incassato_mese:200,da_incassare_totale:790,scaduto:790,fatture_scadute_count:1,fatture_importate_incassi_da_verificare:1});
+    expect(result.current.data).toMatchObject({fatturato_mese:900,fatturato_ytd:1400,fatture_emesse_mese:1,fatture_in_bozza:1,incassato_mese:200,da_incassare_totale:790,scaduto:790,fatture_scadute_count:1,fatture_importate_incassi_da_verificare:2});
   });
   it("scadenze dei prossimi 30 giorni non sono una costante zero",async()=>{
     mock.db.tabelle.documenti_fiscali[0].data_scadenza="2026-10-20";mock.db.tabelle.fattura_pagamento_stato[0].stato_pagamento="in_attesa";
@@ -51,24 +51,24 @@ describe("Statistiche reali: nativo + importato",()=>{
   it("YTD e mese corrente non includono documenti datati nel futuro",async()=>{
     mock.db.tabelle.documenti_fiscali.push({...mock.db.tabelle.documenti_fiscali[0],id:"fine_mese",numero:"50/26",data_emissione:"2026-10-31",imponibile_totale:8888});
     const {result}=renderHook(()=>useDashboardBillingKPI("a"),{wrapper});await waitFor(()=>expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toMatchObject({fatturato_mese:900,fatturato_ytd:1100});
+    expect(result.current.data).toMatchObject({fatturato_mese:900,fatturato_ytd:1400});
   });
   it("top clienti: storico incluso, omonimie non usate come identità, residuo reale",async()=>{
     const {result}=renderHook(()=>useTopClientiByFatturato("a"),{wrapper});await waitFor(()=>expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(1);expect(result.current.data![0]).toMatchObject({nome:"Mario Rossi",fatturato:1100,daIncassare:790,incassiImportatiDaVerificare:true});
+    expect(result.current.data).toHaveLength(1);expect(result.current.data![0]).toMatchObject({nome:"Mario Rossi",fatturato:1400,daIncassare:790,incassiImportatiDaVerificare:true});
   });
   it("report mensile e CSV includono importate, CF, persone fisiche e note già negative",async()=>{
-    render(<ReportFatturazione/>,{wrapper});await screen.findByText(/di cui 2 importati/);
+    render(<ReportFatturazione/>,{wrapper});await screen.findByText(/di cui 3 importati/);
     const months=JSON.parse(screen.getByTestId("mensile").textContent!);
     expect(months.find((m:{mese:string})=>m.mese==="ott 26")).toMatchObject({fatturato:900,incassato:200});
-    expect(months.find((m:{mese:string})=>m.mese==="set 26")).toMatchObject({fatturato:200,incassato:0});
+    expect(months.find((m:{mese:string})=>m.mese==="set 26")).toMatchObject({fatturato:500,incassato:0}); // c'è anche la fattura senza gestionale di provenienza
     fireEvent.click(screen.getByRole("button",{name:/Registro IVA CSV/}));
     const csv=await mock.download.mock.calls[0][0].text();
     expect(csv).toContain("RSSMRA80A01H501U");expect(csv).toContain("Mario Rossi");expect(csv).toContain("FPR 2/26");expect(csv).toContain("-100,00");expect(csv).toContain("importata");expect(csv).not.toContain("9999");
   });
   it("il periodo scelto cambia numeri e file, e il confronto è con gli stessi giorni dell'anno prima",async()=>{
     mock.db.tabelle.documenti_fiscali.push({...mock.db.tabelle.documenti_fiscali[0],id:"anno_prima",numero:"9/25",data_emissione:"2025-10-05",imponibile_totale:450,importo_pagato:0});
-    render(<ReportFatturazione/>,{wrapper});await screen.findByText(/di cui 2 importati/);
+    render(<ReportFatturazione/>,{wrapper});await screen.findByText(/di cui 3 importati/);
     fireEvent.click(screen.getByRole("button",{name:/Ultimi 12 mesi/}));
     fireEvent.click(await screen.findByRole("button",{name:/^Mese corrente/}));
     expect(await screen.findByText(/2 documenti emessi, di cui 0 importati/)).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe("Statistiche reali: nativo + importato",()=>{
       fatturato_mese: 900, fatture_emesse_mese: 1, incassato_mese: 200, da_incassare_totale: 0, scaduto: 0,
     });
     render(<ReportFatturazione />, { wrapper });
-    await screen.findByText(/di cui 3 importati/);
+    await screen.findByText(/di cui 4 importati/);
     const months = JSON.parse(screen.getByTestId("mensile").textContent!);
     expect(months.find((m: { mese: string }) => m.mese === "ott 26")).toMatchObject({ fatturato: 900, incassato: 207 });
     fireEvent.click(screen.getByRole("button", { name: /Registro IVA CSV/ }));
