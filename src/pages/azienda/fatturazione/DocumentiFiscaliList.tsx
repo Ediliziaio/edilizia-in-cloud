@@ -21,7 +21,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { documentoDaConservare } from "@/lib/fatturazione/conservazione";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useDocumentiFiscali, useDeleteDocumento, useUpdateDocumento, useRipristinaDocumento, rileggiDocumentoFiscale } from "@/hooks/useDocumentiFiscali";
-import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplicaDocumento";
+import { preparaCopiaDocumento, siPuoDuplicare, tipoDellaCopia } from "@/lib/fatturazione/duplicaDocumento";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLeggiAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
@@ -624,7 +624,7 @@ function DocumentiFiscaliListInner() {
         // La riga dell'elenco è ridotta (niente righe né pagamento): la copia nasce dal documento intero.
         try {
           const completo = await rileggiDocumentoFiscale(doc.id);
-          navigate(`/azienda/documenti/nuovo?tipo=${doc.tipo}`, { state: preparaCopiaDocumento(completo) });
+          navigate(`/azienda/documenti/nuovo?tipo=${tipoDellaCopia(doc.tipo)}`, { state: preparaCopiaDocumento(completo) });
         } catch (e: unknown) {
           toast.error(tr("Documento non duplicato"), { description: getErrorMessage(e) });
         }

@@ -38,6 +38,11 @@ const CAMPI_DA_COPIARE = [
   "ddt_indirizzo_consegna", "ddt_vettore",
 ] as const satisfies readonly (keyof DocumentoFiscale)[];
 
+/** La differita nasce dalle bolle, e la copia non se le porta: senza bolle è una fattura normale (TD01). */
+export function tipoDellaCopia(tipo: DocumentoFiscale["tipo"]): DocumentoFiscale["tipo"] {
+  return tipo === "fattura_riepilogativa" ? "fattura" : tipo;
+}
+
 /** Un'integrazione regolarizza una sola fattura ricevuta: copiarla la integrerebbe due volte. */
 export function siPuoDuplicare(tipo: string | null | undefined): boolean {
   return !["reverse_charge_interno", "integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(String(tipo));
