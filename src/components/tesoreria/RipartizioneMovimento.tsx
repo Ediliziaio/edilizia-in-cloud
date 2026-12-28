@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Search, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Loader2, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { coincideImporto, combinazioneEsatta, fmtEur, leggiImporto } from "@/lib/finance/reconciliationAnalysis";
+import { TendinaRicerca } from "./TendinaRicerca";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CandidatoRipartizione {
@@ -29,6 +30,12 @@ export interface RigaRipartizione {
   importo: number;
 }
 
+/** Righe mostrate subito negli elenchi dentro la finestra, che non hanno uno scorrimento loro. */
+export const RIGHE_SUBITO = 8;
+
+/** Il server scrive le date come 2026-12-19: a schermo vanno all'italiana. */
+export const dateItaliane = (testo?: string) => testo?.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1");
+
 const inTesto = (n: number) => n.toFixed(2).replace(".", ",");
 
 /**
@@ -46,6 +53,7 @@ export function RipartizioneMovimento({
   onSearch,
   caricando = false,
   onModificata,
+  altre,
 }: {
   /** Quanto del movimento è ancora da abbinare. */
   resto: number;
@@ -58,6 +66,8 @@ export function RipartizioneMovimento({
   caricando?: boolean;
   /** Dice a chi sta sopra se c'è una bozza (scelte o nota) che si perderebbe chiudendo. */
   onModificata?: (modificata: boolean) => void;
+  /** Il pulsante che chiede al server la pagina successiva: sta in fondo alla tendina. */
+  altre?: ReactNode;
 }) {
   const tr = useT();
   const [importi, setImporti] = useState<Record<string, string>>({});
@@ -92,7 +102,8 @@ export function RipartizioneMovimento({
       c.titolo.toLowerCase().includes(q) || (c.sottotitolo ?? "").toLowerCase().includes(q)
       || coincideImporto(q, c.residuo));
   }, [candidati, cerca, onSearch]);
-  const elenco = [...scelti.filter(k => !visibili.some(c => c.key === k)).map(k => perChiave.get(k)!).filter(Boolean), ...visibili];
+  // Una scelta che la nuova ricerca non trova resta in cima alla tendina, con la sua spunta.
+  const inTendina = [...scelti.filter((k) => !visibili.some((c) => c.key === k)).map((k) => perChiave.get(k)!).filter(Boolean), ...visibili];
 
   const attiva = (c: CandidatoRipartizione) => {
     setImporti((prima) => {
@@ -132,62 +143,69 @@ export function RipartizioneMovimento({
         </button>
       )}
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label={tr("Cerca documenti da collegare")} value={cerca} onChange={(e) => { setCerca(e.target.value); onSearch?.(e.target.value); }} placeholder={tr("Cerca numero, nome o importo…")} className="h-8 pl-9 text-sm" />
-      </div>
-
-      <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
-        {caricando && <p role="status" className="text-sm text-muted-foreground">{tr("Ricerca in corso…")}</p>}
-        {!caricando && elenco.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{tr("Nessun risultato.")}</p>}
-        {elenco.map((c) => {
+      <TendinaRicerca testo={tr("Cerca numero, nome o importo…")} etichettaCampo={tr("Cerca documenti da collegare")} segnaposto={tr("Cerca numero, nome o importo…")}
+        cerca={cerca} onCerca={(v) => { setCerca(v); onSearch?.(v); }} caricando={caricando}
+        piede={righe.length > 0 && <p className={cn("text-xs tabular-nums", troppo ? "text-destructive" : "text-muted-foreground")}>{tr("{n} selezionati", { n: righe.length })} · {fmtEur(somma)} / {fmtEur(resto)}</p>}>
+        {!caricando && inTendina.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{tr("Nessun risultato.")}</p>}
+        {inTendina.map((c) => {
           const scelto = c.key in importi;
-          const valore = scelto ? leggiImporto(importi[c.key]) : null;
-          const fuori = scelto && (valore === null || valore <= 0 || valore > c.residuo + 0.004);
           return (
-            <div key={c.key} className={cn("rounded-md border p-2", scelto && "border-primary/40 bg-primary/5")}>
-              <div className="flex items-start gap-2">
-                <Checkbox checked={scelto} onCheckedChange={() => attiva(c)} aria-label={tr("Scegli {titolo}", { titolo: String(c.titolo ?? "") })} className="mt-0.5" />
-                <button type="button" onClick={() => attiva(c)} className="min-w-0 flex-1 text-left">
-                  <span className="flex items-center gap-1.5 text-sm font-medium">
-                    <span className="truncate">{c.titolo}</span>
-                    {c.etichetta && <Badge variant="outline" className="shrink-0 text-[9px] font-normal text-muted-foreground">{c.etichetta}</Badge>}
+            <div key={c.key} className={cn("flex items-start gap-2 rounded-md px-2 py-2 hover:bg-muted", scelto && "bg-primary/5")}>
+              <Checkbox checked={scelto} onCheckedChange={() => attiva(c)} aria-label={tr("Scegli {titolo}", { titolo: String(c.titolo ?? "") })} className="mt-0.5" />
+              <button type="button" tabIndex={-1} onClick={() => attiva(c)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{c.titolo}</span>
+                    {c.etichetta && <Badge variant="outline" className="shrink-0 text-[10px] font-normal text-muted-foreground">{c.etichetta}</Badge>}
                     {c.punteggio !== undefined && c.punteggio >= 60 && (
-                      <Badge variant="outline" className="shrink-0 text-[9px] font-normal">{Math.min(c.punteggio, 100)}%</Badge>
+                      <Badge variant="outline" className="shrink-0 text-[10px] font-normal">{Math.min(c.punteggio, 100)}%</Badge>
                     )}
                   </span>
                   {(c.sottotitolo || c.motivi?.length) && (
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {[c.sottotitolo, ...(c.motivi ?? [])].filter(Boolean).join(" · ")}
+                    <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {[dateItaliane(c.sottotitolo), ...(c.motivi ?? [])].filter(Boolean).join(" · ")}
                     </span>
                   )}
-                </button>
-                <div className="shrink-0 text-right">
-                  <p className="text-sm font-semibold tabular-nums">{fmtEur(c.residuo)}</p>
-                  {c.tipo === "prova_fattura" && <p className="text-[10px] text-muted-foreground">{tr("Importo ancora da documentare in banca")}</p>}
-                  {scelto && (
-                    <Input
-                      value={importi[c.key]}
-                      onChange={(e) => setImporti((p) => ({ ...p, [c.key]: e.target.value }))}
-                      inputMode="decimal"
-                      aria-label={tr("Importo per {titolo}", { titolo: String(c.titolo ?? "") })}
-                      aria-invalid={fuori}
-                      className={cn("mt-1 h-7 w-28 text-right text-xs tabular-nums", fuori && "border-destructive")}
-                    />
-                  )}
-                </div>
-              </div>
+                  {c.tipo === "prova_fattura" && <span className="block text-xs text-muted-foreground">{tr("Importo ancora da documentare in banca")}</span>}
+                </span>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">{fmtEur(c.residuo)}</span>
+              </button>
             </div>
           );
         })}
-      </div>
+        {altre && <div className="p-2">{altre}</div>}
+      </TendinaRicerca>
 
-      <div>
-        <Label className="text-xs">{tr("Nota (opzionale)")}</Label>
-        <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} className="text-sm" />
-      </div>
+      {righe.length > 0 && (
+        <ul className="divide-y rounded-lg border bg-background">
+          {righe.map(({ candidato: c, valore }) => {
+            const fuori = valore === null || valore <= 0 || valore > c.residuo + 0.004;
+            return (
+              <li key={c.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                <div className="min-w-[10rem] flex-1">
+                  <p className="text-sm font-medium [overflow-wrap:anywhere]">{c.titolo}</p>
+                  <p className="text-xs text-muted-foreground tabular-nums">{tr("Residuo")} {fmtEur(c.residuo)}</p>
+                </div>
+                <div className="ml-auto flex items-center gap-1">
+                  <Input value={importi[c.key]} onChange={(e) => setImporti((p) => ({ ...p, [c.key]: e.target.value }))} inputMode="decimal"
+                    aria-label={tr("Importo per {titolo}", { titolo: String(c.titolo ?? "") })} aria-invalid={fuori}
+                    className={cn("h-9 w-28 text-right tabular-nums", fuori && "border-destructive")} />
+                  <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground" disabled={inCorso} onClick={() => attiva(c)}
+                    aria-label={tr("Rimuovi {nome}", { nome: String(c.titolo ?? "") })}><X className="h-4 w-4" /></Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      <div className="flex items-center justify-between gap-3 border-t pt-3">
+      {modificata && <div>
+        <Label className="text-xs" htmlFor="nota-ripartizione">{tr("Nota (opzionale)")}</Label>
+        <Textarea id="nota-ripartizione" value={nota} onChange={(e) => setNota(e.target.value)} rows={2} className="text-sm" />
+      </div>}
+
+      {/* Ferma in fondo alla finestra: mentre si scorre l'elenco si vedono sempre il totale e «Conferma». */}
+      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t bg-background py-2">
         <p className={cn("text-xs", troppo || erroreRiga ? "text-destructive" : "text-muted-foreground")}>
           {erroreRiga
             ? erroreRiga.valore === null

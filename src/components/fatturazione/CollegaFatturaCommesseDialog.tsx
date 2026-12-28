@@ -13,7 +13,7 @@
  * un'unità, si può spostare il costo sulla sua generale con un clic. Sulla generale il costo è un costo comune:
  * il piano dell'operazione lo divide tra le unità quando legge (millesimi, m², importo), senza scriverlo.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Loader2, Package, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -35,6 +35,7 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { CommessaDellOrdine, type OrdineDellaFattura } from "./CommessaDellOrdine";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -47,7 +48,13 @@ export interface FatturaDaCollegare {
 type Riga = { chiave: number; order_id: string; importo: string };
 const testoImporto = (n: number) => (Math.round(n * 100) / 100).toString().replace(".", ",");
 
-export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, speseGenerali, onScegliOrdine, commessaIniziale, suImponibile = false }: {
+export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, speseGenerali, onScegliOrdine, commessaIniziale, suImponibile = false, incorporata = false, ordini, onModificata }: {
+  /** Dentro il riepilogo della fattura (28/12/2026): niente seconda finestra, si divide lì dove si legge «Commessa». */
+  incorporata?: boolean;
+  /** Gli ordini d'acquisto della fattura, per dare la commessa a quelli che non ce l'hanno. */
+  ordini?: OrdineDellaFattura[];
+  /** Dice a chi la contiene se c'è una ripartizione cominciata e non salvata. */
+  onModificata?: (modificata: boolean) => void;
   speseGenerali?: { sigla:string; assegnata:boolean; scegli:()=>void };
   fattura: FatturaDaCollegare; companyId: string; onChiudi: () => void; onScegliOrdine?: () => void; commessaIniziale?: string; suImponibile?: boolean;
 }) {
@@ -65,7 +72,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
       const [{ data: f, error: e1 }, costo, altreFatture] = await Promise.all([
         db.from("fatture_ricevute").select("righe, xml_raw, xml_url, indice_corpo").eq("id", fattura.id).eq("company_id", companyId).maybeSingle(),
         fattura.companyCostId
-          ? db.from("company_costs").select("amount, order_id, allocations, quota_magazzino, quota_magazzino_righe").eq("id", fattura.companyCostId).eq("company_id", companyId).maybeSingle()
+          ? db.from("company_costs").select("amount, order_id, allocations, quota_magazzino, quota_magazzino_righe, order_external_team_id, purchase_order_id").eq("id", fattura.companyCostId).eq("company_id", companyId).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
         fattura.companyCostId
           ? db.from("fatture_ricevute").select("id, tipo_documento").eq("company_id", companyId).eq("company_cost_id", fattura.companyCostId).neq("id", fattura.id)
@@ -102,7 +109,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   // deve lavorare sul residuo contabile effettivo, non sull'imponibile originario.
   const totale = data?.soloNoteCollegate
     ? Math.abs(Number(data.costo?.amount ?? 0))
-    : suImponibile ? imponibile : Math.abs(Number(fattura.totale ?? imponibile));
+    : suImponibile ? imponibile : Math.abs(Number(fattura.totale) || imponibile); // totale a zero con l'imponibile: le quote verrebbero tutte zero
   const baseQuote = data?.soloNoteCollegate ? totale : imponibile;
   // Le operazioni dell'azienda (commesse generali): la scelta rapida in cima e il nome nell'avviso.
   const { data: generali = [] } = useQuery({
@@ -116,6 +123,12 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
       return (g ?? []) as Array<{ id: string; order_code: string | null; description: string | null }>;
     },
   });
+  // Quello che il server rifiuterebbe al salvataggio si dice subito, col rimedio (28/12/2026).
+  const motivoBlocco = suOrdine || !data ? null
+    : data.costo?.order_external_team_id ? t("Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.")
+    : data.costo?.purchase_order_id ? t("Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.")
+    : fattura.imponibile === 0 || (fattura.imponibile == null && !fattura.companyCostId) ? t("Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.")
+    : null;
   const voci = useMemo(() => vociFattura(data?.righe), [data?.righe]);
   const rigaUnica = voci.length === 1 && !data?.soloNoteCollegate && Math.abs(voci[0].imponibile) === baseQuote;
   const salvate = useMemo(() => quoteDelCosto(data?.costo), [data?.costo]);
@@ -225,10 +238,17 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   const [creaBollaMagazzino, setCreaBollaMagazzino] = useState(false);
   const [ricezioni, setRicezioni] = useState<{ fattura: string; documenti: { id: string; numero: string }[] }>();
   const documentiPronti = ricezioni?.fattura === fattura.id ? ricezioni.documenti : [];
-  const puoPreparare = canManagePurchasing && !solaLettura && !suOrdine && data && !data.condiviso &&
+  const puoPreparare = canManagePurchasing && !solaLettura && !suOrdine && !motivoBlocco && data && !data.condiviso &&
     !data.soloNoteCollegate && nessunaBolla && vociMerceSenzaBolla.length > 0 &&
     bolleDaRegistrare.length === 0 && !documentiPronti.length;
   const occupato = useRef(false);
+  // Le quote come sono state aperte: chi chiude senza averle toccate non deve confermare niente.
+  const bozza = JSON.stringify([righe.map((r) => [r.order_id, r.importo]), magazzino, perVoci ? scelte : null]);
+  const [bozzaIniziale, setBozzaIniziale] = useState<string | null>(null);
+  if (letto && bozzaIniziale === null) setBozzaIniziale(bozza);
+  const modificata = bozzaIniziale !== null && bozza !== bozzaIniziale;
+  useEffect(() => { onModificata?.(modificata); }, [modificata, onModificata]);
+  useEffect(() => () => onModificata?.(false), [onModificata]);
   const linkConsegna = (id: string) => `/azienda/ddt/${encodeURIComponent(id)}?conferma=1`;
 
   // Prepara il documento interno una sola volta. Solo ddt_conferma_consegna movimenta la merce.
@@ -417,18 +437,10 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
                 </li>
   );
   const linkDiscreto = "text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-50";
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onChiudi(); }}>
-      {/* «conferma» (640 px): questa finestra chiede una cosa sola, la commessa. Di serie il contenitore
-          operativo è «spazio», cioè 1.280 px, e la regola del foglio di stile batte `max-w-lg`: su un
-          portatile la finestra riempiva lo schermo e «Salva» finiva a destra, fuori vista (19/11/2026).
-          «Voce per voce» mostra una riga per voce e resta comodo anche così. */}
-      <DialogContent ampiezza="conferma" struttura="scorrevole" className="max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("A quale commessa va?")}</DialogTitle>
-        <DialogDescription>{fattura.fornitore ?? t("Fornitore")} · n. {fattura.numero ?? "—"} · <span className="font-medium text-foreground">{formatCurrency(totale)}</span> {data?.soloNoteCollegate ? t("imponibile netto dopo la nota di credito") : suImponibile ? t("imponibile") : t("IVA inclusa")}</DialogDescription>
-        </DialogHeader>
-        {speseGenerali && !suOrdine && !isLoading && !isError && data && !data.condiviso && !salvate.length && !quotaMagazzinoDelCosto(data.costo) && (
+  const importoDaDividere = <><span className="font-medium text-foreground">{formatCurrency(totale)}</span> {data?.soloNoteCollegate ? t("imponibile netto dopo la nota di credito") : suImponibile ? t("imponibile") : t("IVA inclusa")}</>;
+  const corpo = (
+    <>
+        {speseGenerali && !suOrdine && !motivoBlocco && !isLoading && !isError && data && !data.condiviso && !salvate.length && !quotaMagazzinoDelCosto(data.costo) && (
           <div className="space-y-1 rounded-md border p-3 text-sm">
             <Button type="button" variant="outline" disabled={salvataggio || speseGenerali.assegnata} onClick={speseGenerali.scegli}>
               {speseGenerali.sigla} · Spese generali
@@ -436,17 +448,21 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
             <p className="text-xs text-muted-foreground">{speseGenerali.assegnata ? "Già archiviata nelle spese generali. Non serve collegare un cantiere." : "Archivia nel protocollo delle spese generali senza assegnare il costo a un cantiere."}</p>
           </div>
         )}
-        {!suOrdine && apertura !== "come_sempre" && (
+        {!suOrdine && !motivoBlocco && apertura !== "come_sempre" && (
           <p role="status" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
             {apertura === "per_bolla"
               ? t("Solo alcune bolle di questa fattura sono della commessa: le righe delle bolle caricate sono già assegnate alla loro commessa, le altre scegli tu. Quello che non assegni resta da collegare.")
               : t("La fattura è già in parte su altre commesse: qui sotto c’è anche questa, col resto da assegnare. Correggi l’importo se è solo una parte.")}
           </p>
         )}
-        {suOrdine ? (
+        {suOrdine && ordini?.length ? (
+          <CommessaDellOrdine companyId={companyId} fatturaId={fattura.id} ordini={ordini} contabilizzata={!!fattura.companyCostId} onFatto={onChiudi} />
+        ) : suOrdine ? (
           <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             {t("È su un ordine d’acquisto: la commessa viene da lì. Per sceglierla qui, scollegala prima dall’ordine.")}
           </p>
+        ) : motivoBlocco ? (
+          <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">{motivoBlocco}</p>
         ) : data?.condiviso ? (
           <p role="status">{t("Il costo contabilizzato raggruppa più fatture. Una ripartizione su questo costo coinvolgerebbe anche gli altri documenti.")}</p>
         ) : isError ? (
@@ -619,7 +635,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
             </div>
           </div>
         )}
-        {!suOrdine && !isLoading && Math.abs(residuo) > 0.009 && (perVoci || mostraImporti) && (
+        {!suOrdine && !motivoBlocco && !isLoading && Math.abs(residuo) > 0.009 && (perVoci || mostraImporti) && (
           <p className={residuo < 0 ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
             {residuo > 0
               ? (magazzinoNetto > 0 ? t("Restano {valore} fuori dalle commesse e dal magazzino: vanno nelle spese generali.", { valore: formatCurrency(residuo) }) : t("Restano {valore} fuori dalle commesse: vanno nelle spese generali.", { valore: formatCurrency(residuo) }))
@@ -644,17 +660,51 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
           </label>
         )}
         {/* Una riga ancora vuota non è un errore: basta che «Salva» aspetti. */}
-        {problema && dasalvare.every((q) => q.order_id) && <p role="alert" className="text-sm text-destructive">{problema}</p>}
-        <DialogFooter className="items-center gap-2 sm:justify-between">
+        {!motivoBlocco && problema && dasalvare.every((q) => q.order_id) && <p role="alert" className="text-sm text-destructive">{problema}</p>}
+    </>
+  );
+  const piede = (
+    <>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {onScegliOrdine && <button type="button" className={linkDiscreto} onClick={onScegliOrdine}>{suOrdine ? t("Cambia ordine d’acquisto") : t("Va su un ordine d’acquisto")}</button>}
-            {!suOrdine && !data?.condiviso && (salvate.length > 0 || quotaMagazzinoDelCosto(data?.costo) > 0) && <button type="button" className={linkDiscreto} disabled={salvataggio} onClick={() => void salva([], 0)}>{t("Scollega")}</button>}
+            {!suOrdine && !motivoBlocco && !data?.condiviso && (salvate.length > 0 || quotaMagazzinoDelCosto(data?.costo) > 0) && <button type="button" className={linkDiscreto} disabled={salvataggio} onClick={() => void salva([], 0)}>{t("Scollega")}</button>}
           </div>
-          {!suOrdine && !data?.condiviso && (
+          {!suOrdine && !motivoBlocco && !data?.condiviso && (
             <Button type="button" disabled={salvataggio || isLoading || isError || !!problema || (!perVoci && magazzinoIlleggibile) || residuo < 0 || (dasalvare.length === 0 && magazzinoNetto === 0)} onClick={() => void salva(dasalvare, magazzinoNetto)}>
               {salvataggio && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{t("Salva")}
             </Button>
           )}
+    </>
+  );
+  if (incorporata) {
+    return (
+      <section aria-label={t("A quale commessa va?")} className="space-y-3 rounded-lg border border-primary/30 bg-muted/20 p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h4 className="text-sm font-semibold">{t("A quale commessa va?")}</h4>
+            {!suOrdine && !motivoBlocco && <p className="text-xs text-muted-foreground">{importoDaDividere}</p>}
+          </div>
+          <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs" disabled={salvataggio} onClick={onChiudi}>{suOrdine || motivoBlocco ? t("Chiudi") : t("Annulla")}</Button>
+        </div>
+        {corpo}
+        {!suOrdine && !motivoBlocco && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">{piede}</div>}
+      </section>
+    );
+  }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onChiudi(); }}>
+      {/* «conferma» (640 px): questa finestra chiede una cosa sola, la commessa. Di serie il contenitore
+          operativo è «spazio», cioè 1.280 px, e la regola del foglio di stile batte `max-w-lg`: su un
+          portatile la finestra riempiva lo schermo e «Salva» finiva a destra, fuori vista (19/11/2026).
+          «Voce per voce» mostra una riga per voce e resta comodo anche così. */}
+      <DialogContent ampiezza="conferma" struttura="scorrevole" className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t("A quale commessa va?")}</DialogTitle>
+          <DialogDescription>{fattura.fornitore ?? t("Fornitore")} · n. {fattura.numero ?? "—"} · {importoDaDividere}</DialogDescription>
+        </DialogHeader>
+        {corpo}
+        <DialogFooter className="items-center gap-2 sm:justify-between">
+          {piede}
         </DialogFooter>
       </DialogContent>
     </Dialog>

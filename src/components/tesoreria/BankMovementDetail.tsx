@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Loader2,
   Unlink,
+  X,
   BadgeCheck,
   FileText,
   Link2,
@@ -21,7 +22,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -48,6 +48,7 @@ import {
   type BankMovement,
   type BankLink,
   type BankTarget,
+  type ContextKind,
 } from "@/lib/finance/bankWorkspace";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { CHIUSURE_CASSA, chiaveQueryCassa, rpcCassa } from "@/lib/cassaInCloud";
@@ -55,10 +56,14 @@ import type { AccreditoCassa } from "../../../shared/cassaInCloud";
 import { syncBankExternalPayments } from "@/lib/finance/bankExternalPayments";
 import { BankContextEditor } from "./BankContextEditor";
 import {
+  RIGHE_SUBITO,
   RipartizioneMovimento,
+  dateItaliane,
   type CandidatoRipartizione,
   type RigaRipartizione,
 } from "./RipartizioneMovimento";
+import { TendinaRicerca } from "./TendinaRicerca";
+import "@/components/fatturazione/riepilogo-ricevuta.css";
 import { MovimentoSenzaFattura } from "./MovimentoSenzaFattura";
 import NewEntryDialog from "@/components/prima-nota/NewEntryDialog";
 import { prettyTxDesc } from "./txLabel";
@@ -71,6 +76,9 @@ import { AlternativeEsito, BadgeEsito, RigaEsitoMovimento, useEsitoMovimento } f
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cercaMovimentiSimili } from "@/lib/finance/movimentiSimili";
+
+/** Tutto quello che non è commessa o mezzo: si sceglie il tipo e poi si cerca. */
+const ALTRI_RIFERIMENTI: ContextKind[] = ["fornitore", "oda", "f24", "cespite", "dipendente", "cedolino"];
 
 export type BankDetailSection = "documents" | "contexts";
 
@@ -123,17 +131,19 @@ export function BankMovementDetail({
     >
       <DialogContent
         struttura="scorrevole"
-        className="top-[50%] w-[calc(100%-2rem)] max-w-5xl rounded-xl"
+        ampiezza="spazio"
+        className="ricevuta-riepilogo max-h-[92dvh]"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.target as HTMLElement | null)?.focus({ preventScroll: true });
         }}
       >
-        <DialogHeader className="pr-8">
-          <DialogTitle>{t("Dettaglio movimento")}</DialogTitle>
+        <DialogHeader className="ricevuta-testata space-y-2 text-left">
+          <DialogTitle className={q.data ? "text-sm font-medium text-muted-foreground" : undefined}>{t("Dettaglio movimento")}</DialogTitle>
           <DialogDescription className="sr-only">
             {t("Dati bancari, abbinamenti, quote e note interne.")}
           </DialogDescription>
+          {q.data && <TestataMovimento movement={q.data} company={company} />}
         </DialogHeader>
         {q.isPending ? (
           <p role="status">{t("Caricamento movimento…")}</p>
@@ -178,6 +188,45 @@ export function BankMovementDetail({
     </Dialog>
   );
 }
+function useAccreditoPos(company: string, m: BankMovement) {
+  return useQuery({
+    queryKey: [...chiaveQueryCassa(company), "pos-da-banca", m.id],
+    enabled: m.transaction_type === "credit" && m.chiuso_senza_documento === "nessun_costo",
+    queryFn: () => rpcCassa<AccreditoCassa | null>("cassa_in_cloud_accredito_pos", { p_company_id: company, p_id: null, p_tx: m.id }),
+  }).data;
+}
+
+/** Quanto, per cosa, quando e su quale conto: resta ferma in alto come nella fattura ricevuta. */
+function TestataMovimento({ movement: m, company }: { movement: BankMovement; company: string }) {
+  const tr = useT();
+  const pos = useAccreditoPos(company, m);
+  const esito = useEsitoMovimento(company, m.id);
+  const state = bankState(m);
+  const dati = ([
+    ["Conto", m.account_name],
+    ["Data operazione", formatDateIt(m.booking_date)],
+    ["Data valuta", formatDateIt(m.value_date)],
+    ["Stato in banca", m.status === "booked" ? tr("Contabilizzato") : tr("In attesa")],
+    ["IBAN controparte", (m.transaction_type === "credit" ? m.debtor_iban : m.creditor_iban) || m.counterparty_iban],
+    ["Riferimento", m.reference],
+  ] as const).filter(([, v]) => Boolean(v));
+  return <>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pr-6">
+      {m.transaction_type === "credit" ? <ArrowDownLeft className="text-emerald-600" aria-hidden /> : <ArrowUpRight className="text-red-600" aria-hidden />}
+      <span className={`text-2xl font-semibold tabular-nums ${m.amount >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{money(m.amount, "—", m.currency)}</span>
+      <Badge variant="outline" className={state.className}>{pos ? tr("Accredito POS") : tr(state.label)}</Badge>
+      {!pos && <BadgeEsito esito={esito.data} />}
+    </div>
+    <p className="max-h-24 overflow-y-auto whitespace-pre-wrap text-sm font-medium [overflow-wrap:anywhere]">{bankCausale(m)}</p>
+    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      {dati.map(([k, v]) => <div key={k} className="flex min-w-0 flex-wrap gap-x-1.5">
+        <dt className="text-muted-foreground">{tr(k)}</dt>
+        <dd className="[overflow-wrap:anywhere]">{v}</dd>
+      </div>)}
+    </dl>
+  </>;
+}
+
 function Detail({
   movement: m,
   company,
@@ -199,7 +248,8 @@ function Detail({
   const [category, setCategory] = useState(m.category ?? "");
   const [revision, setRevision] = useState(m.links.revision);
   const [busy, setBusy] = useState(false);
-  const [editContexts, setEditContexts] = useState(initialSection === "contexts");
+  // Quale collegamento si sta modificando: si apre sotto la sua riga, uno per volta.
+  const [editContexts, setEditContexts] = useState<ContextKind | "altro" | null>(initialSection === "contexts" ? "commessa" : null);
   const [mode, setMode] = useState<"new" | "existing" | "none" | null>(
     initialSection === "documents" ? "new" : null,
   );
@@ -249,13 +299,9 @@ function Detail({
     return refreshFinancialQueries(client);
   };
   const esito = useEsitoMovimento(company, m.id);
-  const accreditoPos = useQuery({
-    queryKey: [...chiaveQueryCassa(company), "pos-da-banca", m.id],
-    enabled: m.transaction_type === "credit" && m.chiuso_senza_documento === "nessun_costo",
-    queryFn: () => rpcCassa<AccreditoCassa | null>("cassa_in_cloud_accredito_pos", { p_company_id: company, p_id: null, p_tx: m.id }),
-  });
-  const pos = accreditoPos.data;
+  const pos = useAccreditoPos(company, m);
   const [ricercaQuote, cercaQuote] = useState("");
+  const [tutteQuote, setTutteQuote] = useState(false);
   const filtro = ricercaQuote.trim().toLowerCase();
   const quote = m.links.financial.filter(f => m.links.financial.length <= 5 || !filtro || coincideImporto(filtro, f.amount) || [f.label, f.note, monetaryQuota(f.amount), ...(f.jobs ?? []).map(j => j.label)]
     .some(v => v?.toLowerCase().includes(filtro)));
@@ -274,7 +320,6 @@ function Detail({
       setBusy(false);
     }
   }
-  const state = bankState(m);
   const validMatch =
     write &&
     m.status === "booked" &&
@@ -299,7 +344,24 @@ function Detail({
   for (const c of m.links.contexts) if (c.kind === "commessa") commesse.set(c.id, c);
   const contesti = (tipi: string[]) => m.links.contexts.filter((c) => tipi.includes(c.kind));
   const puoContesti = write && !m.links.restricted_contexts;
-  const apriContesti = puoContesti ? () => { setEditContexts(true); setContextDirty(false); } : undefined;
+  const apriContesti = (tipo: ContextKind | "altro") => puoContesti ? () => { setEditContexts(tipo); setContextDirty(false); } : undefined;
+  const chiudiContesti = () => { setEditContexts(null); setContextDirty(false); };
+  const editor = (tipi: ContextKind[]) => (
+    <dd ref={(el) => { if (initialSection === "contexts") startSection.current = el; }} className="col-span-2 min-w-0 scroll-mt-4 rounded-lg border border-primary/30 bg-muted/20 p-3">
+      <BankContextEditor
+        company={company}
+        movement={m}
+        revision={revision}
+        tipi={tipi}
+        tipoIniziale={editContexts && editContexts !== "altro" ? editContexts : undefined}
+        canPersonnel={perms.isAdmin}
+        canMezzi={perms.canViewMezzi}
+        onDirty={() => setContextDirty(true)}
+        onAnnulla={chiudiContesti}
+        onSaved={(r) => { setRevision(r); chiudiContesti(); refresh(); }}
+      />
+    </dd>
+  );
   const noteCambiata = note !== savedAnnotation.note;
   // L'ODA letto nella causale si collega con un clic, per l'intero importo, tenendo gli altri collegamenti.
   const collegaOda = (odaId: string): void =>
@@ -326,63 +388,6 @@ function Detail({
             descrizione: prettyTxDesc(m),
           }} />
       )}
-      <section className="rounded-xl border bg-muted/30 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {m.transaction_type === "credit" ? (
-              <ArrowDownLeft className="text-emerald-600" />
-            ) : (
-              <ArrowUpRight className="text-red-600" />
-            )}
-            <span
-              className={`text-3xl font-semibold tabular-nums ${m.amount >= 0 ? "text-emerald-700" : "text-red-700"}`}
-            >
-              {monetary(m.amount)}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="flex flex-wrap gap-x-2 text-muted-foreground">
-              {tr("Abbinato")} <strong className="text-foreground tabular-nums">{monetary(pos ? pos.netto : m.links.matched)}</strong>
-              {" · "}{tr("da abbinare")} <strong className={`tabular-nums ${m.links.remaining > 0 ? "text-orange-700 dark:text-orange-400" : "text-foreground"}`}>{monetary(m.links.remaining)}</strong>
-            </span>
-            <Badge variant="outline" className={state.className}>
-              {pos ? tr("Accredito POS") : tr(state.label)}
-            </Badge>
-            {!pos && <BadgeEsito esito={esito.data} />}
-          </div>
-        </div>
-        {!pos && m.links.matched > 0 && m.links.remaining > 0 && (
-          <progress aria-label={tr("Quota abbinata")} className="mt-3 block h-2 w-full overflow-hidden rounded-full accent-emerald-600"
-            max={Number(m.links.matched) + Number(m.links.remaining)} value={m.links.matched} />
-        )}
-        <p className="mt-3 whitespace-pre-wrap break-words text-sm font-medium">
-          {bankCausale(m)}
-        </p>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-          {[
-            [
-              "IBAN controparte",
-              (m.transaction_type === "credit" ? m.debtor_iban : m.creditor_iban) || m.counterparty_iban,
-            ],
-            ["Conto", m.account_name],
-            ["Data operazione", formatDateIt(m.booking_date)],
-            ["Data valuta", formatDateIt(m.value_date)],
-            [
-              "Stato in banca",
-              m.status === "booked"
-                ? tr("Contabilizzato")
-                : tr("In attesa"),
-            ],
-            ...(m.reference ? [["Riferimento", m.reference]] : []),
-          ].filter(([,v]) => Boolean(v)).map(([k, v]) => (
-            <div key={k} className="min-w-0">
-              <dt className="text-xs text-muted-foreground">{tr(k)}</dt>
-              <dd className="break-words">{v || "—"}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
       {prove.isError && validMatch && <p role="status" className="text-sm text-muted-foreground">{tr("Confronto con lo storico non disponibile")}</p>}
       {riscontro && <aside className="rounded-xl border bg-muted/30 p-3 text-sm">
         <strong>{tr("Verifiche sul movimento")}</strong>
@@ -391,7 +396,7 @@ function Detail({
         {riscontro.simili != null && <p>{tr(natura === "anticipo_fatture" ? "Riferimento assente o incompleto. Importi uguali di segno opposto entro 180 giorni" : "IBAN assente o incompleto. Giorni con causale simile sul conto negli ultimi 365 giorni")} · {riscontro.simili}. {tr("Verifica i documenti prima di abbinare.")}</p>}
         {riscontro.simili == null && natura === "anticipo_fatture" && <p>{tr("Movimenti di segno opposto con lo stesso riferimento entro 180 giorni")} · {riscontro.opposti}. {tr("Verifica il rientro e la fattura prima di registrare un incasso.")}</p>}
         {riscontro.simili == null && ["addebito_diretto","spesa_bancaria"].includes(natura) && <p>{tr("Giorni con addebiti riconciliati dello stesso importo negli ultimi 365 giorni")} · {riscontro.precedenti} · {tr(natura === "spesa_bancaria" ? "Stessa causale bancaria" : "Stesso IBAN del creditore")}</p>}
-        {natura === "stipendi" && perms.isAdmin && !editContexts && apriContesti && <Button variant="link" size="sm" onClick={apriContesti}>{tr("Verifica e collega il cedolino")}</Button>}
+        {natura === "stipendi" && perms.isAdmin && !editContexts && puoContesti && <Button variant="link" size="sm" onClick={apriContesti("cedolino")}>{tr("Verifica e collega il cedolino")}</Button>}
         <p className="text-xs text-muted-foreground">{tr("Questi riscontri non registrano pagamenti.")}</p>
       </aside>}
       {/* La distinta, prima di tutto il resto: su un addebito Ri.Ba. le rate non si
@@ -400,11 +405,12 @@ function Detail({
       <DistintaDalMovimento companyId={company} movimentoId={m.id} uscita={m.transaction_type === "debit"} />
 
       {/* Un posto solo: ogni legame ha la sua riga, e quel che serve per cambiarlo si apre lì sotto. */}
-      <section className="rounded-xl border p-4" aria-labelledby="collegato-a">
-        <h3 id="collegato-a" className="mb-3 flex items-center gap-2 font-semibold">
+      <div className="ricevuta-overview">
+      <section className="ricevuta-collegamenti space-y-2 rounded-lg border p-3" aria-labelledby="collegato-a">
+        <h3 id="collegato-a" className="flex items-center gap-1.5 text-sm font-semibold">
           <Link2 className="h-4 w-4" /> {tr("A cosa è collegato")}
         </h3>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-[minmax(130px,max-content)_1fr]">
+        <dl className="grid grid-cols-[6.5rem_1fr] items-baseline gap-x-3 gap-y-2.5 text-sm sm:grid-cols-[8.5rem_1fr]">
           {conEsito && !pos && riga("Esito", <RigaEsitoMovimento company={company} movement={m} esito={esito.data!} puoScrivere={write} onCambiato={refresh} />)}
           {pos && riga("Cassa in Cloud", <>
             <span>{tr(pos.chiusure === 1 ? "{n} chiusura" : "{n} chiusure", { n: pos.chiusure })} · {tr("Lordo {importo}", { importo: monetary(pos.lordo) })} · {tr("Commissioni {importo}", { importo: monetary(pos.commissioni) })}</span>
@@ -432,156 +438,21 @@ function Detail({
             />,
           )}
           {riga(
-            "Fatture e pagamenti",
-            <>
-              {m.links.financial.length === 0 && <Nessuno />}
-              {validMatch && (
-                <Azione onClick={() => cambiaModo(mode ? null : "new")} label={tr("Collega fatture e pagamenti")}>
-                  {mode ? tr("Chiudi") : m.links.financial.length ? tr("Aggiungi") : tr("Collega")}
-                </Azione>
-              )}
-              {m.links.remaining > 0 && m.links.matched > 0 && (
-                <span className="text-xs text-orange-700 dark:text-orange-400">{tr("restano {importo}", { importo: String(monetary(m.links.remaining) ?? "") })}</span>
-              )}
-            </>,
-            <>
-              {m.links.financial.length > 5 && <div className="flex w-full items-center gap-3">
-                <input type="search" aria-label={tr("Cerca nelle quote")} placeholder={tr("Cerca documento, importo o commessa")}
-                  className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2" value={ricercaQuote} onChange={e => cercaQuote(e.target.value)} />
-                <span role="status" className="text-xs tabular-nums">{quote.length} / {m.links.financial.length}</span>
-              </div>}
-              {m.links.financial.length > 0 && (
-                <ul className="max-h-72 w-full min-w-0 basis-full divide-y overflow-y-auto rounded-lg border">
-                  {quote.map((f, i) => (
-                    <li key={f.id ?? `legacy-${i}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {f.existing_payment ? tr("Pagamento registrato") : f.kind === "quota_fornitore" ? tr("Quota pagata") : f.kind === "scadenza" ? tr("Scadenza") : tr("Documento")}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate max-sm:basis-full max-sm:order-first" title={f.note ?? f.label}>
-                        {f.url ? (
-                          <Link to={f.url} className="font-medium text-primary hover:underline">{f.label}</Link>
-                        ) : (
-                          <span className="font-medium">{f.label}</span>
-                        )}
-                        {f.jobs?.map((j) => (
-                          <Link key={j.id} to={j.url!} className="ml-2 text-xs text-muted-foreground hover:underline">{j.label}</Link>
-                        ))}
-                      </span>
-                      <span className="shrink-0 font-semibold tabular-nums">{monetary(f.amount)}</span>
-                      {f.id && f.kind === "documento" && !f.existing_payment && <RateIncasso company={company} riconciliazione={f.id} visibility={bankVisibilityKey(perms)} />}
-                      {/* Su un incasso già collegato a una fattura: l'IBAN dell'ordinante diventa la prova
-                          che identifica quel cliente negli incassi futuri (tesoreria_ricorda_iban_da_quota). */}
-                      {write && f.id && m.amount > 0 && (m.debtor_iban || m.counterparty_iban) && (f.kind === "documento" || f.kind === "invoice") && (
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" disabled={busy}
-                          title={tr("Ricorda questo IBAN per il cliente della fattura")} aria-label={tr("Ricorda questo IBAN per il cliente della fattura")}
-                          onClick={() => void act(async () => {
-                            await bankRpc("tesoreria_ricorda_iban_da_quota", { p_company: company, p_riconciliazione: f.id });
-                          }, "IBAN ricordato: identificherà i prossimi bonifici di questo cliente")}>
-                          <BadgeCheck className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                      {write && f.id && f.split && (
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setRemove(f)} disabled={busy}
-                          title={f.existing_payment ? tr("Scollega prova bancaria") : tr("Annulla abbinamento")}
-                          aria-label={f.existing_payment ? tr("Scollega prova bancaria") : tr("Annulla abbinamento")}>
-                          <Unlink className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {simili.length > 0 && onRiconciliaSimili && (
-                <div role="status" className="flex basis-full flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-                  <span className="min-w-0 flex-1">
-                    {tr(simili.length === 1
-                      ? "C'è un movimento simile: riconciliarlo allo stesso modo?"
-                      : "Ci sono {n} movimenti simili: riconciliarli allo stesso modo?", { n: simili.length })}
-                  </span>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onRiconciliaSimili(simili)}>
-                    {tr("Apri la conferma in blocco")}
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSimili([])}>
-                    {tr("No, grazie")}
-                  </Button>
-                </div>
-              )}
-              {m.reconciliation_status === "suggestion" && (
-                <p className="basis-full rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
-                  {tr("Proposta da verificare: c'è una possibile corrispondenza, ma il suggerimento non registra pagamenti.")}
-                  {write && (
-                    <Button variant="link" size="sm" className="ml-1 h-auto p-0 text-xs" disabled={busy}
-                      onClick={() => void act(async () => { await bankRpc("bank_scarta_suggerimento", { p_company: company, p_tx: m.id }); }, "Proposta scartata")}>
-                      {tr("Scarta proposta")}
-                    </Button>
-                  )}
-                </p>
-              )}
-              {/* Le alternative del motore degli esiti; i suggerimenti calcolati qui solo se il motore non risponde. */}
-              {!m.chiuso_senza_documento && !mode && (esito.isError
-                ? <SuggerimentiAbbinamento s={s} resto={m.links.remaining} />
-                : conEsito && <AlternativeEsito company={company} movement={m} esito={esito.data!} puoAbbinare={validMatch} onAbbinato={refresh} />)}
-              {write && !validMatch && !m.chiuso_senza_documento && m.links.remaining > 0 && (
-                <p className="basis-full text-xs text-muted-foreground">
-                  {m.status !== "booked"
-                    ? tr("Attendi che la banca contabilizzi il movimento prima di abbinarlo.")
-                    : m.currency !== "EUR"
-                      ? tr("Movimento in valuta estera: occorre verificare il cambio prima di registrare pagamenti in euro.")
-                      : tr("Questo movimento richiede la verifica degli abbinamenti precedenti.")}
-                </p>
-              )}
-              {validMatch && mode && (
-                <div
-                  ref={(el) => { if (initialSection === "documents") startSection.current = el; }}
-                  className="basis-full scroll-mt-4 space-y-3 rounded-lg border bg-muted/20 p-3"
-                >
-                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Come collegare")}>
-                    <Button size="sm" variant={mode === "new" ? "scelta" : "outline"} aria-label={tr("Collega fatture e scadenze")} onClick={() => cambiaModo("new")}>
-                      <FileText className="mr-1 h-3.5 w-3.5" />{tr("Fatture e scadenze")}
-                    </Button>
-                    {perms.canViewPrimaNota && (
-                      <Button size="sm" variant={mode === "existing" ? "scelta" : "outline"} aria-label={tr("Collega pagamenti già registrati")} onClick={() => cambiaModo("existing")}>
-                        <Link2 className="mr-1 h-3.5 w-3.5" />{tr("Pagamenti già registrati")}
-                      </Button>
-                    )}
-                    {perms.canViewPrimaNota && (
-                      <Button size="sm" variant="outline" aria-label={tr("Dividi in quote")} onClick={() => cambiaModo("dividi")}>
-                        {tr("Dividi in quote")}
-                      </Button>
-                    )}
-                    {m.links.matched === 0 && (
-                      <Button size="sm" variant={mode === "none" ? "scelta" : "outline"} aria-label={tr("Senza fattura")} onClick={() => cambiaModo("none")}>
-                        {tr("Senza fattura")}
-                      </Button>
-                    )}
-                  </div>
-                  {mode === "new" && (
-                    <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); cercaSimili(); }} />
-                  )}
-                  {mode === "existing" && (
-                    <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
-                  )}
-                  {mode === "none" && (
-                    <MovimentoSenzaFattura key={m.id} esito={esito.data ?? undefined} companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
-                  )}
-                </div>
-              )}
-            </>,
-          )}
-          {riga(
             "Commesse",
             <>
               {commesse.size ? [...commesse.values()].map((j) => <Pastiglia valuta={monetary} key={j.id} t={j} importo={(j as { amount?: number }).amount} />) : <Nessuno />}
-              {!editContexts && <Azione onClick={apriContesti} label={tr("Collega una commessa")}>{commesse.size ? tr("Modifica") : tr("Collega")}</Azione>}
+              {!editContexts && <Azione onClick={apriContesti("commessa")} label={tr("Collega una commessa")}>{commesse.size ? tr("Modifica") : tr("Collega")}</Azione>}
             </>,
           )}
+          {editContexts === "commessa" && puoContesti && editor(["commessa"])}
           {riga(
             "Mezzi",
             <>
               {contesti(["mezzo"]).length ? contesti(["mezzo"]).map((c) => <Pastiglia valuta={monetary} key={c.context_id ?? c.id} t={c} importo={c.amount} />) : <Nessuno />}
-              {!editContexts && <Azione onClick={apriContesti} label={tr("Collega un mezzo")}>{contesti(["mezzo"]).length ? tr("Modifica") : tr("Collega")}</Azione>}
+              {!editContexts && perms.canViewMezzi && <Azione onClick={apriContesti("mezzo")} label={tr("Collega un mezzo")}>{contesti(["mezzo"]).length ? tr("Modifica") : tr("Collega")}</Azione>}
             </>,
           )}
+          {editContexts === "mezzo" && puoContesti && editor(["mezzo"])}
           {contesti(["fornitore"]).length > 0 &&
             riga("Fornitori", contesti(["fornitore"]).map((c) => <Pastiglia valuta={monetary} key={c.context_id ?? c.id} t={c} importo={c.amount} />))}
           {contesti(["dipendente", "cedolino"]).length > 0 &&
@@ -591,44 +462,20 @@ function Detail({
               <Fragment key={tipo}>
                 {riga(titolo, <>
                   {contesti([tipo]).map((c) => <Pastiglia valuta={monetary} key={c.context_id ?? c.id} t={c} importo={c.amount} />)}
-                  {!editContexts && <Azione onClick={apriContesti} label={tr("Modifica {titolo}", { titolo: tr(titolo) })}>{tr("Modifica")}</Azione>}
+                  {!editContexts && <Azione onClick={apriContesti(tipo)} label={tr("Modifica {titolo}", { titolo: tr(titolo) })}>{tr("Modifica")}</Azione>}
                 </>)}
               </Fragment>
             ) : null,
           )}
-          {!editContexts && puoContesti && riga(
+          {puoContesti && editContexts !== "commessa" && editContexts !== "mezzo" && riga(
             "Altro",
-            <span className="text-xs text-muted-foreground">
+            !editContexts && <span className="text-xs text-muted-foreground">
               {tr("Fornitore, ordine d'acquisto, F24, cespite o personale:")}{" "}
-              <Azione onClick={apriContesti} label={tr("Collega un altro riferimento")}>{tr("Collega")}</Azione>
+              <Azione onClick={apriContesti("altro")} label={tr("Collega un altro riferimento")}>{tr("Collega")}</Azione>
             </span>,
           )}
+          {puoContesti && editContexts && editContexts !== "commessa" && editContexts !== "mezzo" && editor(ALTRI_RIFERIMENTI)}
           {m.links.restricted_contexts && riga("", <span className="text-xs text-muted-foreground">{tr("Alcuni riferimenti sono riservati: li modifica un amministratore.")}</span>)}
-          {editContexts && puoContesti && (
-            <div
-              ref={(el) => { if (initialSection === "contexts") startSection.current = el; }}
-              className="scroll-mt-4 rounded-lg border bg-muted/20 p-3 sm:col-span-2"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-sm font-medium">{tr("Commesse, fornitori, mezzi e personale")}</p>
-                <Button size="sm" variant="ghost" onClick={() => { setEditContexts(false); setContextDirty(false); }}>{tr("Annulla")}</Button>
-              </div>
-              <BankContextEditor
-                company={company}
-                movement={m}
-                revision={revision}
-                canPersonnel={perms.isAdmin}
-                canMezzi={perms.canViewMezzi}
-                onDirty={() => setContextDirty(true)}
-                onSaved={(r) => {
-                  setRevision(r);
-                  setContextDirty(false);
-                  setEditContexts(false);
-                  refresh();
-                }}
-              />
-            </div>
-          )}
           {perms.canViewBilling && riga(
             "Allegati",
             // Contabile del bonifico, ricevuta, F24 quietanzato: stessi allegati di fatture e costi.
@@ -678,6 +525,153 @@ function Detail({
           )}
         </dl>
       </section>
+        <section className="ricevuta-pagamenti space-y-3 rounded-lg border p-3 text-sm" aria-labelledby="fatture-e-pagamenti">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="fatture-e-pagamenti" className="flex items-center gap-1.5 text-sm font-semibold"><FileText className="h-4 w-4" /> {tr("Fatture e pagamenti")}</h3>
+              {validMatch && (
+                <Button size="sm" variant={mode ? "ghost" : "default"} onClick={() => cambiaModo(mode ? null : "new")} aria-label={tr("Collega fatture e pagamenti")}>
+                  {mode ? tr("Chiudi") : m.links.financial.length ? tr("Aggiungi") : tr("Collega")}
+                </Button>
+              )}
+          </div>
+          <dl aria-label={tr("Quota abbinata")} className="commessa-payment-summary grid grid-cols-3 gap-2">
+            {([["Importo", Math.abs(m.amount)], ["Abbinato", pos ? pos.netto : m.links.matched], ["Da abbinare", m.links.remaining]] as const).map(([nome, valore]) => (
+              <div key={nome} className="min-w-0 rounded-lg border p-3">
+                <dt className="text-xs text-muted-foreground">{tr(nome)}</dt>
+                <dd className={`mt-1 break-words font-semibold tabular-nums ${nome === "Da abbinare" && valore > 0 ? "text-orange-700 dark:text-orange-400" : ""}`}>{monetary(valore)}</dd>
+              </div>
+            ))}
+          </dl>
+          {!pos && m.links.matched > 0 && m.links.remaining > 0 && (
+            <progress aria-label={tr("Quota abbinata")} className="block h-1.5 w-full overflow-hidden rounded-full accent-emerald-600"
+              max={Number(m.links.matched) + Number(m.links.remaining)} value={m.links.matched} />
+          )}
+          {validMatch && mode && (
+            <div
+              ref={(el) => { if (initialSection === "documents") startSection.current = el; }}
+              className="min-w-0 scroll-mt-4 space-y-3 border-t pt-3"
+            >
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr("Come collegare")}>
+                <Button size="sm" variant={mode === "new" ? "scelta" : "outline"} aria-label={tr("Collega fatture e scadenze")} onClick={() => cambiaModo("new")}>
+                  <FileText className="mr-1 h-3.5 w-3.5" />{tr("Fatture e scadenze")}
+                </Button>
+                {perms.canViewPrimaNota && (
+                  <Button size="sm" variant={mode === "existing" ? "scelta" : "outline"} aria-label={tr("Collega pagamenti già registrati")} onClick={() => cambiaModo("existing")}>
+                    <Link2 className="mr-1 h-3.5 w-3.5" />{tr("Pagamenti già registrati")}
+                  </Button>
+                )}
+                {perms.canViewPrimaNota && (
+                  <Button size="sm" variant="outline" aria-label={tr("Dividi in quote")} onClick={() => cambiaModo("dividi")}>
+                    {tr("Dividi in quote")}
+                  </Button>
+                )}
+                {m.links.matched === 0 && (
+                  <Button size="sm" variant={mode === "none" ? "scelta" : "outline"} aria-label={tr("Senza fattura")} onClick={() => cambiaModo("none")}>
+                    {tr("Senza fattura")}
+                  </Button>
+                )}
+              </div>
+              {mode === "new" && (
+                <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); cercaSimili(); }} />
+              )}
+              {mode === "existing" && (
+                <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
+              )}
+              {mode === "none" && (
+                <MovimentoSenzaFattura key={m.id} esito={esito.data ?? undefined} companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
+              )}
+            </div>
+          )}
+              {m.links.financial.length > 5 && <div className="flex w-full items-center gap-3">
+                <input type="search" aria-label={tr("Cerca nelle quote")} placeholder={tr("Cerca documento, importo o commessa")}
+                  className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2" value={ricercaQuote} onChange={e => cercaQuote(e.target.value)} />
+                <span role="status" className="text-xs tabular-nums">{quote.length} / {m.links.financial.length}</span>
+              </div>}
+              {m.links.financial.length > 0 && (
+                <ul className="w-full min-w-0 basis-full divide-y rounded-lg border">
+                  {(tutteQuote ? quote : quote.slice(0, RIGHE_SUBITO)).map((f, i) => (
+                    <li key={f.id ?? `legacy-${i}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {f.existing_payment ? tr("Pagamento registrato") : f.kind === "quota_fornitore" ? tr("Quota pagata") : f.kind === "scadenza" ? tr("Scadenza") : tr("Documento")}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate max-sm:basis-full max-sm:order-first" title={f.note ?? f.label}>
+                        {f.url ? (
+                          <Link to={f.url} className="font-medium text-primary hover:underline">{f.label}</Link>
+                        ) : (
+                          <span className="font-medium">{f.label}</span>
+                        )}
+                        {f.jobs?.map((j) => (
+                          <Link key={j.id} to={j.url!} className="ml-2 text-xs text-muted-foreground hover:underline">{j.label}</Link>
+                        ))}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">{monetary(f.amount)}</span>
+                      {f.id && f.kind === "documento" && !f.existing_payment && <RateIncasso company={company} riconciliazione={f.id} visibility={bankVisibilityKey(perms)} />}
+                      {/* Su un incasso già collegato a una fattura: l'IBAN dell'ordinante diventa la prova
+                          che identifica quel cliente negli incassi futuri (tesoreria_ricorda_iban_da_quota). */}
+                      {write && f.id && m.amount > 0 && (m.debtor_iban || m.counterparty_iban) && (f.kind === "documento" || f.kind === "invoice") && (
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" disabled={busy}
+                          title={tr("Ricorda questo IBAN per il cliente della fattura")} aria-label={tr("Ricorda questo IBAN per il cliente della fattura")}
+                          onClick={() => void act(async () => {
+                            await bankRpc("tesoreria_ricorda_iban_da_quota", { p_company: company, p_riconciliazione: f.id });
+                          }, "IBAN ricordato: identificherà i prossimi bonifici di questo cliente")}>
+                          <BadgeCheck className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {write && f.id && f.split && (
+                        <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={() => setRemove(f)} disabled={busy}
+                          title={f.existing_payment ? tr("Scollega prova bancaria") : tr("Annulla abbinamento")}
+                          aria-label={f.existing_payment ? tr("Scollega prova bancaria") : tr("Annulla abbinamento")}>
+                          <Unlink className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!tutteQuote && quote.length > RIGHE_SUBITO && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setTutteQuote(true)}>{tr("Mostra tutte ({n})", { n: quote.length })}</Button>
+              )}
+              {simili.length > 0 && onRiconciliaSimili && (
+                <div role="status" className="flex basis-full flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  <span className="min-w-0 flex-1">
+                    {tr(simili.length === 1
+                      ? "C'è un movimento simile: riconciliarlo allo stesso modo?"
+                      : "Ci sono {n} movimenti simili: riconciliarli allo stesso modo?", { n: simili.length })}
+                  </span>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onRiconciliaSimili(simili)}>
+                    {tr("Apri la conferma in blocco")}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSimili([])}>
+                    {tr("No, grazie")}
+                  </Button>
+                </div>
+              )}
+              {m.reconciliation_status === "suggestion" && (
+                <p className="basis-full rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
+                  {tr("Proposta da verificare: c'è una possibile corrispondenza, ma il suggerimento non registra pagamenti.")}
+                  {write && (
+                    <Button variant="link" size="sm" className="ml-1 h-auto p-0 text-xs" disabled={busy}
+                      onClick={() => void act(async () => { await bankRpc("bank_scarta_suggerimento", { p_company: company, p_tx: m.id }); }, "Proposta scartata")}>
+                      {tr("Scarta proposta")}
+                    </Button>
+                  )}
+                </p>
+              )}
+              {/* Le alternative del motore degli esiti; i suggerimenti calcolati qui solo se il motore non risponde. */}
+              {!m.chiuso_senza_documento && !mode && (esito.isError
+                ? <SuggerimentiAbbinamento s={s} resto={m.links.remaining} />
+                : conEsito && <AlternativeEsito company={company} movement={m} esito={esito.data!} puoAbbinare={validMatch} onAbbinato={refresh} />)}
+              {write && !validMatch && !m.chiuso_senza_documento && m.links.remaining > 0 && (
+                <p className="basis-full text-xs text-muted-foreground">
+                  {m.status !== "booked"
+                    ? tr("Attendi che la banca contabilizzi il movimento prima di abbinarlo.")
+                    : m.currency !== "EUR"
+                      ? tr("Movimento in valuta estera: occorre verificare il cambio prima di registrare pagamenti in euro.")
+                      : tr("Questo movimento richiede la verifica degli abbinamenti precedenti.")}
+                </p>
+              )}
+        </section>
+      </div>
       {m.links.history.length > 0 && (
         <details className="rounded-xl border p-4">
           <summary className="cursor-pointer text-sm font-medium">{tr("Storico abbinamenti rimossi ({n})", { n: m.links.history.length })}</summary>
@@ -869,12 +863,7 @@ function FinancialPicker({
     }
   }
   return (
-    <div className="space-y-3 border-t pt-3">
-      <p className="text-sm text-muted-foreground">
-        {m.transaction_type === "credit"
-          ? t("Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».")
-          : t("Questa conferma registra nuovi pagamenti. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")}
-      </p>
+    <div className="space-y-3">
       {/* L'errore sta sopra, senza smontare la ripartizione: le scadenze già spuntate e
           gli importi scritti vivono lì dentro, e un timeout della ricerca li cancellava
           tutti (distinta RiBa da 94.856 €, 27/11/2026). */}
@@ -904,8 +893,13 @@ function FinancialPicker({
         }
         onConferma={(r, n) => void confirm(r, n)}
         onModificata={onDirtyChange}
+        altre={altre}
       />
-      {altre}
+      <p className="text-xs text-muted-foreground">
+        {m.transaction_type === "credit"
+          ? t("Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Pagamenti già registrati».")
+          : t("Questa conferma registra nuovi pagamenti. Se sono già presenti in Prima nota, usa «Pagamenti già registrati».")}
+      </p>
       {query.data?.length === 100 && !query.data[99].cursore && (
         <p className="text-xs text-muted-foreground">
           {t("Primi 100 risultati. Usa la ricerca per trovare gli altri documenti.")}
@@ -1000,24 +994,13 @@ function ExistingPicker({
     }
   }
   return (
-    <div className="space-y-3 border-t pt-3">
+    <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         {t("Seleziona gli incassi o pagamenti già registrati che compongono questo bonifico. Saranno collegati per il loro intero importo, senza registrare altri movimenti di cassa.")}
       </p>
-      <Input
-        aria-label={t("Cerca pagamenti già registrati")}
-        placeholder={t("Cerca descrizione, riferimento o data…")}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
       {query.isError && (
         <p role="alert" className="text-sm text-destructive">
           {query.error.message}
-        </p>
-      )}
-      {query.isFetching && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("Ricerca in corso…")}
         </p>
       )}
       {proposti.map((p) => (
@@ -1027,11 +1010,13 @@ function ExistingPicker({
           <span className="block text-xs text-muted-foreground">{t("{n} quote registrate in Prima Nota: toccalo per selezionarle tutte.", { n: p.quote.length })}</span>
         </button>
       ))}
-      <div className="max-h-72 space-y-2 overflow-auto">
+      <TendinaRicerca testo={t("Cerca descrizione, riferimento o data…")} etichettaCampo={t("Cerca pagamenti già registrati")} segnaposto={t("Cerca descrizione, riferimento o data…")}
+        cerca={search} onCerca={setSearch} caricando={query.isFetching}
+        piede={haScelte && <p className="text-xs tabular-nums text-muted-foreground">{t("{n} selezionati", { n: Object.keys(selected).length })} · {money(total)} / {money(m.links.remaining)}</p>}>
         {rows.map((r) => (
           <label
             key={r.id}
-            className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+            className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 hover:bg-muted"
           >
             <Checkbox
               checked={!!selected[r.id]}
@@ -1045,7 +1030,7 @@ function ExistingPicker({
             <span className="min-w-0 flex-1 text-sm">
               <span className="block break-words font-medium">{r.titolo}</span>
               <span className="text-xs text-muted-foreground">
-                {r.sottotitolo}
+                {dateItaliane(r.sottotitolo)}
               </span>
               {gruppoDi(r.id) && (
                 <span className="block text-xs text-primary">{t("Quota di «{descrizione}»: si collega insieme alle altre", { descrizione: String(gruppoDi(r.id)!.descrizione ?? "") })}</span>
@@ -1061,22 +1046,36 @@ function ExistingPicker({
             {t("Nessun pagamento disponibile: verifica che sia già registrato in Prima nota e non sia collegato a un’altra prova bancaria.")}
           </p>
         )}
+        {altre && <div className="p-2">{altre}</div>}
+      </TendinaRicerca>
+      {haScelte && (
+        <ul className="divide-y rounded-lg border bg-background">
+          {Object.values(selected).map((r) => (
+            <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.titolo}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{money(r.residuo)}</span>
+              <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" disabled={busy} aria-label={t("Rimuovi {nome}", { nome: String(r.titolo ?? "") })}
+                onClick={() => { const g = gruppoDi(r.id); seleziona(g ? quoteDelGruppo(g.gruppo) : [r], false); }}><X className="h-4 w-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-background py-3">
+        <p
+          className={`text-sm ${total > m.links.remaining + 0.004 ? "text-destructive" : "text-muted-foreground"}`}
+        >{t("Selezionati {selezionati} · disponibili {disponibili}", { selezionati: String(money(total) ?? ""), disponibili: String(money(m.links.remaining) ?? "") })}</p>
+        <Button
+          disabled={
+            busy ||
+            !Object.keys(selected).length ||
+            total > m.links.remaining + 0.004 ||
+            query.isError
+          }
+          onClick={() => void confirm()}
+        >
+          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("Conferma collegamento")}
+        </Button>
       </div>
-      {altre}
-      <p
-        className={`text-sm ${total > m.links.remaining + 0.004 ? "text-destructive" : "text-muted-foreground"}`}
-      >{t("Selezionati {selezionati} · disponibili {disponibili}", { selezionati: String(money(total) ?? ""), disponibili: String(money(m.links.remaining) ?? "") })}</p>
-      <Button
-        disabled={
-          busy ||
-          !Object.keys(selected).length ||
-          total > m.links.remaining + 0.004 ||
-          query.isError
-        }
-        onClick={() => void confirm()}
-      >
-        {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("Conferma collegamento")}
-      </Button>
     </div>
   );
 }

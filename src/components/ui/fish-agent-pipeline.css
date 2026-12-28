@@ -553,6 +553,15 @@ body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
   .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: hsl(var(--card)); }
 }
 
+/* Con una finestra aperta il vetro si spegne: sta sotto il velo scuro, non si vede, e ricalcolarne la
+   sfocatura a ogni scorrimento è lavoro inutile. È anche la causa sospetta, non dimostrata, della finestra che spariva per un
+   fotogramma scorrendo (video del 28/12/2026).
+   `data-scroll-locked` lo mette Radix quando qualcosa di modale blocca la pagina; i menu a tendina restano fuori. */
+body[data-scroll-locked]:has([role="dialog"], [role="alertdialog"]) .eic-barra-fissa > .eic-workspace-tabs,
+body[data-scroll-locked]:has([role="dialog"], [role="alertdialog"]) .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro),
+body[data-scroll-locked]:has([role="dialog"], [role="alertdialog"]) .eic-workspace .eic-barra-fissa::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-scroll-locked]:has([role="dialog"], [role="alertdialog"]) .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: hsl(var(--card)); }
+
 /* Barra con molte voci: sul tablet perde le icone e resta su una riga sola. */
 @media (min-width: 640px) and (max-width: 939.98px) {
   .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; gap: 0; }
