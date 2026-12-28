@@ -26,6 +26,8 @@ const stato = vi.hoisted(() => ({
   pdf: vi.fn(),
   toastErrore: vi.fn(),
   esporta: vi.fn(),
+  arretrati: null as { quanti: number; dal: string; al: string } | null,
+  chiamateArretrati: [] as unknown[][],
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, role: stato.ruolo, user: { id: "ufficio" } }) }));
@@ -55,6 +57,8 @@ vi.mock("@/components/orders/LaborApprovalDialog", () => ({ LaborApprovalDialog:
 vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () => <div>Blocchi del rapportino</div> }));
 vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
+vi.mock("@/hooks/useArretratiControllo", () => ({ useArretratiControllo: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { data: stato.arretrati }; } }));
+
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";
 
 const Indirizzo = () => {
@@ -79,6 +83,8 @@ beforeEach(() => {
   // invece entra dall'indirizzo nudo.
   sessionStorage.clear();
   localStorage.clear();
+  stato.arretrati = null;
+  stato.chiamateArretrati = [];
   stato.ruolo = undefined;
   stato.canViewCosts = true;
   stato.negaPersonale = false;
@@ -484,4 +490,62 @@ it("mostra 7,25 ore anche nella tabella e nel totale della pagina", () => {
   apri("?tab=rapportini&rap_periodo=tutti", false);
   expect(screen.getByRole("table", { name: "Elenco rapportini" })).toHaveTextContent("7,25 h");
   expect(screen.getByRole("region", { name: "Riepilogo rapportini" })).toHaveTextContent("7,25 h");
+});
+
+describe("Controllo del periodo (28/12/2026)", () => {
+  const riepilogo = () => within(screen.getByRole("region", { name: "Riepilogo rapportini" }));
+  const menu = (nome: string) => {
+    fireEvent.keyDown(screen.getByRole("combobox", { name: nome }), { key: "Enter", code: "Enter" });
+    return screen.getAllByRole("option").map((o) => o.textContent);
+  };
+
+  it("«Solo da approvare» lascia nelle tendine chi ha ancora qualcosa in attesa, col numero", () => {
+    apri("?tab=rapportini");
+    expect(menu("Cantiere")).toEqual(["Cantieri", "Rossi · ORD-1", "Verdi"]);
+    cleanup();
+    apri("?tab=rapportini");
+    fireEvent.click(screen.getByRole("switch", { name: "Solo da approvare" }));
+    expect(indirizzo()).toContain("rap_stato=inviato");
+    expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
+    expect(menu("Cantiere")).toEqual(["Cantieri", "Verdi (1)"]);
+  });
+
+  it("l'avanzamento conta sempre anche gli approvati, e lascia fuori i rifiutati", () => {
+    apri("?tab=rapportini&rap_stato=inviato");
+    expect(riepilogo().getByRole("progressbar", { name: "1 di 2 approvati" })).toHaveAttribute("aria-valuenow", "50");
+    expect(riepilogo().getByText("Cantieri completati: 1 di 2")).toBeInTheDocument();
+  });
+
+  it("senza niente da controllare non c'è un 100% finto", () => {
+    stato.righe = [riga({ id: "r3", stato: "rifiutato" })];
+    apri("?tab=rapportini");
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("finito un cantiere propone il prossimo", () => {
+    apri("?tab=rapportini&rap_stato=inviato&rap_cantiere=o1");
+    expect(screen.getByText("Cantiere completato: niente da approvare.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Passa a Verdi (1)" }));
+    expect(indirizzo()).toContain("rap_cantiere=o2");
+    expect(screen.getByText("Getto soletta")).toBeInTheDocument();
+  });
+
+  it("filtra per committente, e un cantiere di un altro committente non resta appeso", () => {
+    apri("?tab=rapportini&rap_cantiere=o1");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Committente" }), { key: "Enter", code: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "Verdi" }));
+    expect(indirizzo()).toContain("rap_committente=nome%3AVerdi");
+    expect(indirizzo()).not.toContain("rap_cantiere");
+    expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
+  });
+
+  it("dice quanti ne restano prima del periodo e li apre, solo quelli da approvare", () => {
+    stato.arretrati = { quanti: 12, dal: "2026-07-04", al: "2026-08-31" };
+    apri("?tab=rapportini&rap_cantiere=o1");
+    expect(stato.chiamateArretrati[0]).toEqual(["rapportini", expect.objectContaining({ companyId: "c1", primaDi: "2026-09-01" })]);
+    fireEvent.click(riepilogo().getByRole("button", { name: "Mesi precedenti 12" }));
+    expect(stato.chiamate.at(-1)?.[1]).toEqual({ da: "2026-07-04", a: "2026-08-31" });
+    expect(indirizzo()).toContain("rap_stato=inviato");
+    expect(indirizzo()).not.toContain("rap_cantiere");
+  });
 });

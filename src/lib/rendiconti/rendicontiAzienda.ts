@@ -3,7 +3,7 @@
  * Rendiconti. Due letture: la vista `v_rendiconti_giornalieri` (per azienda e intervallo di date) e
  * `orders_visibili` per il nome del cantiere e del committente. Le commesse cancellate non si mostrano.
  */
-import { codiceAccanto, nomeCommessa } from "@/lib/orders/rapportiniMese";
+import { codiceAccanto, nomeCommessa, nomeCommittente } from "@/lib/orders/rapportiniMese";
 import { supabase } from "@/integrations/supabase/client";
 import { rispettaFatturazione, type FiltroFatturazione } from "./riepilogoCommittenti";
 import { COLONNE_TESTATA, leggiTestata, type RendicontoGiornaliero, type StatoRendiconto } from "./rendicontiGiornalieri";
@@ -18,8 +18,6 @@ export type RendicontoAzienda = RendicontoGiornaliero & {
   sciolte?: boolean;
 };
 
-export const SENZA_COMMITTENTE = "Senza committente";
-
 interface CommessaMinima {
   id: string; order_code?: string | null; client_name?: string | null; client_company?: string | null;
   description?: string | null; customer_id?: string | null; deleted_at?: string | null;
@@ -28,8 +26,6 @@ interface CommessaMinima {
 /** La scheda del committente (`orders.customer_id` → profiles): sulle commesse il nome del cliente è spesso vuoto. */
 export interface ProfiloCommittente { id: string; first_name?: string | null; last_name?: string | null; business_name?: string | null }
 
-const pulito = (x: string | null | undefined) => (x ?? "").trim();
-
 /**
  * Aggiunge cantiere e committente a un rendiconto; null se la commessa è cancellata o non visibile.
  * Committente: ragione sociale della scheda, poi l'azienda scritta sulla commessa, poi nome e cognome
@@ -37,14 +33,12 @@ const pulito = (x: string | null | undefined) => (x ?? "").trim();
  */
 export function arricchisciRendiconto(r: RendicontoGiornaliero, commessa: CommessaMinima | undefined, profilo?: ProfiloCommittente): RendicontoAzienda | null {
   if (!commessa || commessa.deleted_at) return null;
-  const persona = [pulito(profilo?.first_name), pulito(profilo?.last_name)].filter(Boolean).join(" ");
-  const committente = pulito(profilo?.business_name) || pulito(commessa.client_company) || persona || pulito(commessa.client_name);
   return {
     ...r,
     commessa_nome: nomeCommessa(commessa) || "Commessa",
     commessa_codice: codiceAccanto(commessa) || null,
     committente_id: commessa.customer_id ?? null,
-    committente_nome: committente || SENZA_COMMITTENTE,
+    committente_nome: nomeCommittente(commessa, profilo),
   };
 }
 

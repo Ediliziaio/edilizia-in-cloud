@@ -20,6 +20,7 @@ import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiorn
 import { PulsantePdfRendiconto } from "@/components/orders/PulsantePdfRendiconto";
 import { RiepilogoCommittentiRendiconti, type FiltroCommittente } from "@/components/orders/RiepilogoCommittentiRendiconti";
 import { RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { BarraAvanzamento, ControlloFinito, SoloDaControllare } from "@/components/orders/ControlloPeriodo";
 import { CorniceRendiconti } from "@/components/orders/CorniceRendiconti";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
 import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
@@ -28,9 +29,12 @@ import { ScriviRendicontoScegliCommessa } from "@/components/orders/ScriviRendic
 import { fmtSafeDate } from "@/components/orders/TesseraGiorno";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePeriodoDocumenti } from "@/hooks/usePeriodoDocumenti";
+import { useArretratiControllo } from "@/hooks/useArretratiControllo";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
+import { avanzamentoControllo, opzioniControllo, prossimoDaControllare, type VoceControllo } from "@/lib/orders/avanzamentoControllo";
+import { SENZA_COMMITTENTE } from "@/lib/orders/rapportiniMese";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
 import { riassuntoTestata, type StatoRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
@@ -47,6 +51,21 @@ const COLORE: Record<StatoRendiconto, string> = {
   annullato: "bg-red-50 text-red-600",
 };
 const VUOTO: RendicontoAzienda[] = [];
+/** I filtri stanno nell'indirizzo, come nei Rapportini, e li ricorda la pagina (28/12/2026): prima si perdevano cambiando
+ *  scheda. Hanno nomi loro: il controllo dei rendiconti è indipendente da quello dei rapportini. */
+const FILTRI_URL: Record<keyof FiltriRendicontiAzienda, string> = {
+  cantiere: "rap_r_cantiere", committente: "rap_r_committente", stato: "rap_r_stato", tipo: "rap_r_tipo", fatturazione: "rap_r_fatturazione", cerca: "rap_r_q",
+};
+const nomeUrl = Object.entries(FILTRI_URL) as Array<[keyof FiltriRendicontiAzienda, string]>;
+const AMMESSI: Partial<Record<keyof FiltriRendicontiAzienda, readonly string[]>> = {
+  stato: ["bozza", "confermato", "annullato"], tipo: ["lavori", "trasporti"], fatturazione: ["validi", "da_fatturare", "bozza", "da_sal", "nel_sal", "fatturato"],
+};
+/** Come entra un rendiconto nel controllo del periodo: gli annullati non contano. */
+const voceControllo = (r: RendicontoAzienda): VoceControllo => ({
+  cantiere: r.order_id, nomeCantiere: r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome,
+  committente: chiaveCommittente(r), nomeCommittente: r.committente_nome,
+  esito: r.stato === "confermato" ? "fatto" : r.stato === "bozza" ? "attesa" : null,
+});
 const RendicontiPeriodoAzienda = lazy(() => import("@/components/orders/RendicontiPeriodoAzienda"));
 const StoricoRendicontiPeriodo = lazy(() => import("@/components/orders/StoricoRendicontiPeriodo"));
 type VistaRendiconti = "elenco" | "committenti" | "dafatturare" | "storico";
@@ -64,7 +83,14 @@ export default function RendicontiAzienda() {
   const [params] = useSearchParams();
   const { intervallo: intervalloScelto, imposta, comando: comandoPeriodo, mesePrima, tuttiIPeriodi } = usePeriodoDocumenti();
 
-  const [filtri, setFiltri] = useState<FiltriRendicontiAzienda>(FILTRI_AZIENDA_VUOTI);
+  const filtri = useMemo(() => {
+    const f = { ...FILTRI_AZIENDA_VUOTI } as Record<keyof FiltriRendicontiAzienda, string>;
+    // Un valore scritto male nell'indirizzo non deve svuotare l'elenco senza dirlo.
+    for (const [k, nome] of nomeUrl) { const v = params.get(nome) ?? ""; f[k] = !v || !AMMESSI[k] || AMMESSI[k]!.includes(v) ? v : ""; }
+    return f as FiltriRendicontiAzienda;
+  }, [params]);
+  const patchFiltri = (f: Partial<FiltriRendicontiAzienda>) => Object.fromEntries(nomeUrl.filter(([k]) => k in f).map(([k, nome]) => [nome, f[k] || null]));
+  const setFiltri = (f: Partial<FiltriRendicontiAzienda>) => imposta(patchFiltri(f));
   const [cercaCommittente, setCercaCommittente] = useState("");
   const rv = params.get("rap_rvista");
   const vista: VistaRendiconti = rv === "committenti" || rv === "dafatturare" || rv === "storico" ? rv : "elenco";
@@ -115,21 +141,30 @@ export default function RendicontiAzienda() {
     return { euro, daFatturare, committenti: chi.size };
   }, [perCommittente]);
 
+  const soloAttesa = filtri.stato === "bozza";
+  // Tutto tranne lo stato: con «Solo da confermare» il totale non deve ridursi a chi resta.
+  const senzaStato = useMemo(() => filtraRendicontiAzienda(righe, { ...filtri, stato: "" }), [righe, filtri]);
+  const avanzamento = useMemo(() => avanzamentoControllo(senzaStato.map(voceControllo)), [senzaStato]);
+  // Le tendine propongono tutto il periodo. Con «Solo da confermare» resta chi ha ancora bozze, col numero, e i
+  // numeri seguono gli altri filtri: sono quelli dell'elenco sotto.
+  const vociMenu = useMemo(() => (soloAttesa ? filtraRendicontiAzienda(righe, { ...filtri, stato: "", cantiere: "", committente: "" }) : righe).map(voceControllo), [righe, soloAttesa, filtri]);
+  const cantieriMenu = useMemo(() => opzioniControllo(filtri.committente ? vociMenu.filter((v) => v.committente === filtri.committente) : vociMenu, "cantiere", soloAttesa, filtri.cantiere),
+    [vociMenu, soloAttesa, filtri.committente, filtri.cantiere]);
   const opzioniCantieri = useMemo(() => {
-    const m = new Map<string, string>();
+    // Senza interruttore il numero è quello dei rendiconti del periodo, com'era.
     const n = new Map<string, number>();
-    for (const r of righe) {
-      if (filtri.committente && chiaveCommittente(r) !== filtri.committente) continue;
-      n.set(r.order_id, (n.get(r.order_id) ?? 0) + 1);
-      m.set(r.order_id, r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome);
-    }
-    return [{ value: "", label: tr("Cantieri") }, ...[...m].map(([value, label]) => ({ value, label: label + " (" + n.get(value) + ")" })).sort((a, b) => a.label.localeCompare(b.label, "it"))];
-  }, [righe, tr, filtri.committente]);
+    for (const v of vociMenu) n.set(v.cantiere, (n.get(v.cantiere) ?? 0) + 1);
+    const voci = cantieriMenu.map((o) => (soloAttesa ? o : { ...o, label: `${o.nome} (${n.get(o.value) ?? 0})` }));
+    const scelto = filtri.cantiere && !voci.some((v) => v.value === filtri.cantiere) ? [{ value: filtri.cantiere, label: tr("Cantiere scelto") }] : [];
+    return [{ value: "", label: tr("Cantieri") }, ...scelto, ...voci];
+  }, [cantieriMenu, vociMenu, soloAttesa, filtri.cantiere, tr]);
   const opzioniCommittenti = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of righe) m.set(chiaveCommittente(r), r.committente_nome);
-    return [{ value: "", label: tr("Committenti") }, ...[...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "it"))];
-  }, [righe, tr]);
+    const voci = opzioniControllo(vociMenu, "committente", soloAttesa, filtri.committente)
+      .map((v) => (v.nome === SENZA_COMMITTENTE ? { ...v, label: v.label.replace(SENZA_COMMITTENTE, tr(SENZA_COMMITTENTE)) } : v));
+    const scelto = filtri.committente && !voci.some((v) => v.value === filtri.committente) ? [{ value: filtri.committente, label: tr("Committente scelto") }] : [];
+    return [{ value: "", label: tr("Committenti") }, ...scelto, ...voci];
+  }, [vociMenu, soloAttesa, filtri.committente, tr]);
+  const arretratiPrima = useArretratiControllo("rendiconti", { companyId: canViewOrderAmounts ? companyId : null, primaDi: vista === "elenco" ? intervallo?.da : null }).data;
 
   const tot = useMemo(() => {
     let euro = 0, bozze = 0, senzaPrezzo = 0, vivi = 0;
@@ -186,10 +221,10 @@ export default function RendicontiAzienda() {
     </span>;
   };
   const dalRiepilogo = (f: FiltroCommittente) => {
-    setFiltri((prima) => ({ ...prima, committente: f.chiave ?? "", cantiere: f.orderId ?? "", fatturazione: f.situazione, stato: "", cerca: "" }));
     // «Per committente» conta tutti i periodi: l'elenco che si apre deve contare le stesse righe,
     // non solo quelle del mese in corso (19/12/2026).
-    imposta({ rap_rvista: null, rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null });
+    imposta({ ...patchFiltri({ committente: f.chiave ?? "", cantiere: f.orderId ?? "", fatturazione: f.situazione, stato: "", cerca: "" }),
+      rap_rvista: null, rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null });
   };
   const apri = (r: RendicontoAzienda) => setAperto({ id: r.id, orderId: r.order_id });
 
@@ -209,6 +244,12 @@ export default function RendicontiAzienda() {
               : righe.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet} mesePrima={vista === "elenco" ? mesePrima : null} tuttiIPeriodi={vista === "elenco" ? tuttiIPeriodi : null}>{tr("Nessun rendiconto in questo periodo.")}</DocumentiVuoti>
               : vista === "committenti" ? perCommittente.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun committente o commessa con questo nome.")}</DocumentiVuoti>
               : <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
+              : filtrati.length === 0 && soloAttesa && !filtri.cerca.trim() && !filtri.tipo && !filtri.fatturazione ? (
+                <div className="rounded-xl border border-slate-200 bg-white">
+                  <ControlloFinito prossimo={filtri.cantiere ? prossimoDaControllare(cantieriMenu, filtri.cantiere) : null} onProssimo={(id) => setFiltri({ cantiere: id })} onMostraTutti={() => setFiltri({ stato: "" })}
+                    frase={filtri.cantiere ? tr("Cantiere completato: niente da confermare.") : tr("Niente da confermare in questo periodo.")} />
+                </div>
+              )
               : filtrati.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun rendiconto con questi filtri.")}</DocumentiVuoti>
               : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -327,25 +368,32 @@ export default function RendicontiAzienda() {
           <CorniceRendiconti
             viste={<><SceltaColonne colonne={tab.scelta} compatto />{viste}</>}
             periodo={comandoPeriodo}
+            avanzamento={caricato && avanzamento ? <BarraAvanzamento a={avanzamento} frase={tr("{fatti} di {totale} confermati", { fatti: avanzamento.fatti.toLocaleString(intlCampo()), totale: avanzamento.totale.toLocaleString(intlCampo()) })} /> : undefined}
             numeri={caricato ? [
               { etichetta: tr("Rendiconti"), valore: tot.vivi },
               { etichetta: tr("Totale"), valore: formatCurrency(tot.euro) },
-              tot.bozze > 0 && { etichetta: tr("Da confermare"), valore: tot.bozze, tono: "ambra" },
+              (tot.bozze > 0 || soloAttesa) && { etichetta: tr("Da confermare"), valore: tot.bozze, tono: "ambra", attivo: soloAttesa, onClick: () => setFiltri({ stato: soloAttesa ? "" : "bozza" }) },
+              arretratiPrima && {
+                etichetta: params.get("rap_periodo") && params.get("rap_periodo") !== "mese" ? tr("Periodi precedenti") : tr("Mesi precedenti"), valore: arretratiPrima.quanti, tono: "ambra",
+                spiega: tr("Ancora da confermare fino al {data}", { data: fmtSafeDate(arretratiPrima.al, "dd/MM/yyyy") }),
+                onClick: () => imposta({ ...patchFiltri({ ...FILTRI_AZIENDA_VUOTI, stato: "bozza" }), rap_periodo: "personalizzato", rap_mese: null, rap_da: arretratiPrima.dal, rap_a: arretratiPrima.al }),
+              },
               tot.senzaPrezzo > 0 && { etichetta: tr("Righe senza prezzo"), valore: tot.senzaPrezzo, tono: "ambra" },
             ] : undefined}
             filtri={<>
               <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                <Input value={filtri.cerca} onChange={(e) => setFiltri((f) => ({ ...f, cerca: e.target.value }))} placeholder={tr("Cerca nei rendiconti")} aria-label={tr("Cerca nei rendiconti")} className="h-8 w-full pl-8 text-xs" />
+                <Input value={filtri.cerca} onChange={(e) => setFiltri({ cerca: e.target.value })} placeholder={tr("Cerca nei rendiconti")} aria-label={tr("Cerca nei rendiconti")} className="h-8 w-full pl-8 text-xs" />
               </div>
-              <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri((f) => ({ ...f, cantiere: v }))} options={opzioniCantieri} className="h-8 w-32 text-xs max-sm:flex-1" />
-              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri((f) => ({ ...f, committente: v, cantiere: !v || righe.some(r => r.order_id === f.cantiere && chiaveCommittente(r) === v) ? f.cantiere : "" }))} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
-              <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri((f) => ({ ...f, stato: v as FiltriRendicontiAzienda["stato"] }))} className="h-8 w-28 text-xs max-sm:flex-1"
+              <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri({ cantiere: v })} options={opzioniCantieri} className="h-8 w-32 text-xs max-sm:flex-1" />
+              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri({ committente: v, cantiere: !v || righe.some(r => r.order_id === filtri.cantiere && chiaveCommittente(r) === v) ? filtri.cantiere : "" })} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
+              <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri({ stato: v as FiltriRendicontiAzienda["stato"] })} className="h-8 w-28 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Bozza") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
+              <SoloDaControllare etichetta={tr("Solo da confermare")} attivo={soloAttesa} onCambia={(v) => setFiltri({ stato: v ? "bozza" : "" })} />
               <OperationalExtraFilters count={(filtri.tipo ? 1 : 0) + (filtri.fatturazione ? 1 : 0)}>
-              <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri((f) => ({ ...f, tipo: v as FiltriRendicontiAzienda["tipo"] }))} className="h-8 w-32 text-xs max-sm:flex-1"
+              <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri({ tipo: v as FiltriRendicontiAzienda["tipo"] })} className="h-8 w-32 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Tipo") }, { value: "lavori", label: tr("Solo lavori") }, { value: "trasporti", label: tr("Solo trasporti") }]} />
-              <OfficeSelect label={tr("Fatturazione")} value={filtri.fatturazione} onValueChange={(v) => setFiltri((f) => ({ ...f, fatturazione: v as FiltriRendicontiAzienda["fatturazione"] }))} className="h-8 w-40 text-xs max-sm:flex-1"
+              <OfficeSelect label={tr("Fatturazione")} value={filtri.fatturazione} onValueChange={(v) => setFiltri({ fatturazione: v as FiltriRendicontiAzienda["fatturazione"] })} className="h-8 w-40 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Fatturazione") }, ...(Object.entries(nomeFatturazione) as Array<[FiltroFatturazione, string]>).map(([value, label]) => ({ value, label }))]} />
               </OperationalExtraFilters>
               {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}

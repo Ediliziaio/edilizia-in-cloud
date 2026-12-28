@@ -32,13 +32,13 @@ export interface RapportinoRiga {
   campi_extra?: unknown;
   foto_urls?: string[] | null;
   costo_manodopera?: number | string | null;
-  order?: { order_code?: string | null; client_name?: string | null; cliente_scheda?: string | null; description?: string | null; work_address?: string | null } | null;
+  order?: { order_code?: string | null; client_name?: string | null; cliente_scheda?: string | null; description?: string | null; work_address?: string | null; customer_id?: string | null; committente?: string | null } | null;
   operaio?: { first_name?: string | null; last_name?: string | null } | null;
   dipendente?: { first_name?: string | null; last_name?: string | null } | null;
 }
 
 export type VistaRapportini = "elenco" | "giorni" | "cantieri" | "persone" | "mappa";
-export interface FiltriRapportini { giorno?: string; cantiere?: string; persona?: string; stato?: string; testo?: string }
+export interface FiltriRapportini { giorno?: string; cantiere?: string; committente?: string; persona?: string; stato?: string; testo?: string }
 
 export interface PersonaDelRapportino {
   chiave: string;
@@ -89,6 +89,26 @@ export function codiceAccanto(o: CommessaNome): string {
 
 /** Il cliente: il nome scritto sulla commessa, altrimenti quello della sua scheda. */
 export const clienteCommessa = (o: RapportinoRiga["order"]) => pulito(o?.client_name) || pulito(o?.cliente_scheda);
+
+export const SENZA_COMMITTENTE = "Senza committente";
+
+/**
+ * Il nome del committente, uguale in Rapportini e Rendiconti: ragione sociale della scheda, poi l'azienda scritta
+ * sulla commessa, poi nome e cognome della scheda, poi il nome scritto sulla commessa.
+ */
+export function nomeCommittente(
+  o: { client_company?: string | null; client_name?: string | null },
+  scheda?: { first_name?: string | null; last_name?: string | null; business_name?: string | null },
+): string {
+  const persona = [pulito(scheda?.first_name), pulito(scheda?.last_name)].filter(Boolean).join(" ");
+  return pulito(scheda?.business_name) || pulito(o.client_company) || persona || pulito(o.client_name) || SENZA_COMMITTENTE;
+}
+
+/** Il committente di un rapportino: l'id della scheda cliente, o il nome quando la scheda non c'è. */
+export function committenteDi(r: Pick<RapportinoRiga, "order">): { chiave: string; nome: string } {
+  const nome = pulito(r.order?.committente) || clienteCommessa(r.order) || SENZA_COMMITTENTE;
+  return { chiave: r.order?.customer_id ?? `nome:${nome}`, nome };
+}
 
 /** La colonna «Cantiere» accanto alla colonna «Cliente»: il codice, che spesso è già il nome. */
 export const commessaInColonna = (o: RapportinoRiga["order"]) =>
@@ -143,6 +163,7 @@ export function filtraRapportini(righe: readonly RapportinoRiga[], f: FiltriRapp
   return righe.filter((r) => {
     if (f.giorno && r.data_lavoro !== f.giorno) return false;
     if (f.cantiere && r.order_id !== f.cantiere) return false;
+    if (f.committente && committenteDi(r).chiave !== f.committente) return false;
     if (f.stato && statoDi(r) !== f.stato) return false;
     if (f.persona && !personeDi(r).some((p) => p.chiave === f.persona)) return false;
     if (testo && !(pronti ? ricerca.matchesPrepared(pronti.get(r.id) ?? []) : ricerca.matches(campiRicercaRapportino(r)))) return false;
