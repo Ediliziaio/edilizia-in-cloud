@@ -55,9 +55,9 @@ export function PianificaSopralluogoDialog({
     setData(prevista ? dataLocale(prevista) : dataLocale(new Date()));
     setOra(prevista ? oraLocale(prevista) : "09:00");
     setDurata("60");
-    setTecnico(sopralluogo.technician_id ?? user?.id ?? SENZA_TECNICO);
+    setTecnico(sopralluogo.technician_id ?? SENZA_TECNICO); // «da assegnare» resta tale
     setAppOperai(true);
-  }, [sopralluogo, user?.id]);
+  }, [sopralluogo]);
 
   const salva = useMutation({
     mutationFn: async () => {
@@ -153,7 +153,9 @@ export function PianificaSopralluogoDialog({
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            {t("L'appuntamento va nel calendario del tecnico e, se ha Google o Apple collegati, anche lì, con nome, telefono e indirizzo del cliente.")}
+            {tecnico === SENZA_TECNICO
+              ? t("Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.")
+              : t("L'appuntamento va nel calendario del tecnico e, se ha Google o Apple collegati, anche lì, con nome, telefono e indirizzo del cliente.")}
           </p>
         </div>
         <DialogFooter>

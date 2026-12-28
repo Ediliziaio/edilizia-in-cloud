@@ -84676,5 +84676,13 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Fără un tehnician, programarea ajunge în calendarul firmei și, dacă Google sau Apple sunt conectate, și acolo, cu numele, telefonul și adresa clientului.",
+  "Aggiorno l'elenco…": "Actualizez lista…",
+  "Fatture importate": "Facturi importate",
+  "Incasso segnato": "Încasare înregistrată",
+  "Acconto segnato": "Avans înregistrat",
+  "Incasso annullato": "Încasare anulată",
+  "Aggiornamento dal programma": "Actualizare din program",
+  "Aggiornamento rifiutato": "Actualizare respinsă",
 };
 export default dizionario;

@@ -84394,5 +84394,13 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "باش تعطي كوميسا للكوموند خاص الصلاحية ديال تبديل الكوميسات.",
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات كاينين فسطورة الكوموند.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة غادي تخرج من {ordini} والحصص ديالها فالكوموندات غادي يتحيدو. من بعد ختار نتا الكوميسات.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "بلا تقني، الموعد كيمشي لتقويم الشركة، وإلا كانو Google ولا Apple مربوطين حتى لتما، بالسمية والتيليفون وعنوان الزبون.",
+  "Aggiorno l'elenco…": "كنحيّن اللائحة…",
+  "Fatture importate": "تستوردو الفاتورات",
+  "Incasso segnato": "تسجل الخلاص",
+  "Acconto segnato": "تسجل التسبيق",
+  "Incasso annullato": "تلغى الخلاص",
+  "Aggiornamento dal programma": "تحيين من البرنامج",
+  "Aggiornamento rifiutato": "التحيين ترفض",
 };
 export default dizionario;

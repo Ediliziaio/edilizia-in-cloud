@@ -84394,5 +84394,13 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "You need the permission to edit jobs to assign one to the order.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinations are set on the order lines.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "The invoice leaves {ordini} and its shares on the orders are removed. Then you choose the jobs.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Without a technician the appointment goes into the company calendar and, if Google or Apple are connected, there too, with the customer's name, phone and address.",
+  "Aggiorno l'elenco…": "Updating the list…",
+  "Fatture importate": "Invoices imported",
+  "Incasso segnato": "Payment recorded",
+  "Acconto segnato": "Part payment recorded",
+  "Incasso annullato": "Payment undone",
+  "Aggiornamento dal programma": "Update from the program",
+  "Aggiornamento rifiutato": "Update rejected",
 };
 export default dizionario;

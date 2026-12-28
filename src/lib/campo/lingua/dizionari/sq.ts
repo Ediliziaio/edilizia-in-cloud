@@ -84656,5 +84656,13 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Pa teknik, takimi shkon në kalendarin e firmës dhe, nëse Google ose Apple janë të lidhura, edhe atje, me emrin, telefonin dhe adresën e klientit.",
+  "Aggiorno l'elenco…": "Po përditësoj listën…",
+  "Fatture importate": "Faturat u importuan",
+  "Incasso segnato": "Arkëtimi u shënua",
+  "Acconto segnato": "Paradhënia u shënua",
+  "Incasso annullato": "Arkëtimi u anulua",
+  "Aggiornamento dal programma": "Përditësim nga programi",
+  "Aggiornamento rifiutato": "Përditësimi u refuzua",
 };
 export default dizionario;

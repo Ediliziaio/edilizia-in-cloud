@@ -35,6 +35,17 @@ const PROVIDERS = [
   { value: "zucchetti", label: "Zucchetti Digital Hub · beta", authType: "zucchetti", icon: "🟧" },
 ] as const;
 
+// Il registro parla a chi usa il programma: niente nomi tecnici.
+const COSA_E_SUCCESSO: Record<string, string> = {
+  import: "Fatture importate",
+  fetch_status: "Stato aggiornato",
+  mark_paid: "Incasso segnato",
+  partial_payment: "Acconto segnato",
+  undo_payment: "Incasso annullato",
+  webhook: "Aggiornamento dal programma",
+  webhook_rejected: "Aggiornamento rifiutato",
+};
+
 // Provider che importano anche le fatture RICEVUTE (il "cassetto fiscale" di fatto:
 // le fatture del cassetto AdE passano tutte dallo SDI, e questi provider le espongono).
 const IMPORTA_RICEVUTE = new Set(["fattureincloud", "aruba", "zucchetti", "itala"]);
@@ -116,6 +127,7 @@ export default function SettingsBilling() {
         .from("billing_sync_log")
         .select("*")
         .eq("company_id", companyId!)
+        .neq("provider", "email") // gli invii via email non sono sincronizzazioni
         .order("executed_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -310,7 +322,7 @@ export default function SettingsBilling() {
     <div className="space-y-4">
       {/* La scelta «Come fatturi?» sta in cima alla pagina (ComeFatturi). Qui il programma collegato: se oggi si
           fattura con Edilizia in Cloud il collegamento resta, e continua a portare le fatture. */}
-      {isNative && (
+      {isNative && integrations.length > 0 && (
         <Alert>
           <AlertDescription className="text-sm">
             {t("Oggi fatturi con Edilizia in Cloud. Il programma collegato qui sotto resta collegato e continua a portare le fatture, ma finché non torni a «Con un altro programma» non le vedrai nell'elenco.")}
@@ -683,11 +695,8 @@ export default function SettingsBilling() {
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline" className="text-xs">{log.provider}</Badge>
-                          <Badge variant="secondary" className="text-xs">{log.action}</Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {log.direction === "push" ? "→" : "←"} {log.direction}
-                          </span>
+                          <Badge variant="outline" className="text-xs">{providerConfig(log.provider)?.label ?? log.provider}</Badge>
+                          <span className="text-xs">{t(COSA_E_SUCCESSO[log.action] ?? "Sincronizzazione")}</span>
                         </div>
                         {log.error_message && (
                           <p className="text-xs text-destructive mt-1 truncate">{log.error_message}</p>

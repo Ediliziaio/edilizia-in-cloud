@@ -30,6 +30,7 @@ it.each([
       const selected = Object.fromEntries(Object.entries(row).filter(([key]) => fields.includes(key)));
       return {
         eq() { return this; },
+        neq() { return this; },
         order() { return table === "billing_integrations" ? { data: [selected] } : { limit: (): { data: never[] } => ({ data: [] }) }; },
       };
     },

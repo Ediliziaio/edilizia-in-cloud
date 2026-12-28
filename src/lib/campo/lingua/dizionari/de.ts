@@ -84394,5 +84394,13 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Um der Bestellung einen Auftrag zuzuweisen, ist die Berechtigung zum Bearbeiten der Aufträge nötig.",
   "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Ohne Techniker kommt der Termin in den Firmenkalender und, wenn Google oder Apple verbunden sind, auch dorthin, mit Name, Telefon und Adresse des Kunden.",
+  "Aggiorno l'elenco…": "Liste wird aktualisiert…",
+  "Fatture importate": "Rechnungen importiert",
+  "Incasso segnato": "Zahlung erfasst",
+  "Acconto segnato": "Anzahlung erfasst",
+  "Incasso annullato": "Zahlung storniert",
+  "Aggiornamento dal programma": "Aktualisierung vom Programm",
+  "Aggiornamento rifiutato": "Aktualisierung abgelehnt",
 };
 export default dizionario;
