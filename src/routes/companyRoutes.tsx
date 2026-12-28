@@ -892,6 +892,7 @@ export default function CompanyRoutesContainer() {
         <Route path="documenti/emesse-importate" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureEmesseImportate /></FeatureRoute>, canEnterBilling)} />
         {/* Indirizzo scritto a mano o da un vecchio collegamento: senza questa riga «fatture-emesse» era preso per il codice di un documento. */}
         <Route path="documenti/fatture-emesse" element={<Navigate to="/azienda/documenti" replace />} />
+        <Route path="documenti/fatture" element={<Navigate to="/azienda/documenti" replace />} />
         <Route path="documenti/ddt" element={<Navigate to="/azienda/documenti?tipo=ddt" replace />} />
         <Route path="documenti/incassi" element={<Navigate to="/azienda/documenti?tab=incassi" replace />} />
         <Route path="documenti/registro-iva" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><RegistroIVA /></FeatureRoute>)} />
