@@ -39,6 +39,7 @@ import { creaConSilvioAcceso } from "./creaConSilvio.ts";
 import { ambitoAllegatoSilvio } from "./silvioAmbitoDocumento.ts";
 import { scadutoPrevisionale } from "./scadutoPrevisionale.ts";
 import { bloccoAiPerUtente } from "./erroriAi.ts";
+import { conCostiDalleRighe } from "./costiPreventivo.mjs";
 import { erroreStrumentoBloccato } from "./silvioBloccoAi.ts";
 
 /**
@@ -1691,10 +1692,18 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       }
       if (!quoteId) return { error: "quote_id o quote_number mancante / non trovato" };
 
-      const { data: quote } = await ctx.supabase.from("quotes")
-        .select("quote_number, status, client_name, title, tipo_lavoro, subtotal, vat_amount, total, totale_costo_interno, totale_overhead, margine_totale_percentuale, created_at, expires_at, sent_at, signed_at, refused_at")
-        .eq("id", quoteId).maybeSingle();
-      if (!quote) return { error: "Preventivo non accessibile" };
+      const { data: testata } = await ctx.supabase.from("quotes")
+        .select("id, source, quote_number, status, client_name, title, tipo_lavoro, subtotal, discount_percent, discount_amount, prezzo_manuale, vat_amount, total, totale_costo_interno, totale_overhead, margine_totale_percentuale, created_at, expires_at, sent_at, signed_at, refused_at")
+        .eq("company_id", ctx.companyId).eq("id", quoteId).maybeSingle();
+      if (!testata) return { error: "Preventivo non accessibile" };
+      // In testata il costo lo scrive solo l'editor: per gli altri preventivi c'è 0, e qui diventava «margine 100%».
+      let costiNonLetti = false;
+      const [completo] = await conCostiDalleRighe(ctx.supabase, ctx.companyId, [testata]).catch((e: unknown) => {
+        console.error("[analyze_quote] costi non letti", e);
+        costiNonLetti = true;
+        return [{ ...testata, totale_costo_interno: null, totale_overhead: null, margine_totale_percentuale: null }];
+      });
+      const { id: _id, source: _source, margine_pct_snapshot: _snapshot, ...quote } = completo;
 
       const { data: items } = await ctx.supabase.from("quote_items")
         .select("name, item_type, quantity, unit_of_measure, unit_price, vat_rate, line_total")
@@ -1725,6 +1734,9 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           win_rate_pct: winRate ? Math.round(winRate) : null,
           valore_medio_vinti_eur: avgWonValue ? Math.round(avgWonValue) : null,
         },
+        ...(quote.totale_costo_interno == null
+          ? { nota_costi: costiNonLetti ? "I costi del preventivo non si sono letti: non dire che mancano, di' di riprovare." : "Il costo di questo preventivo non è completo: non calcolare e non stimare il margine." }
+          : {}),
         nota: "Usa questi dati per: (1) congruenza prezzi voci vs medie aziendali, (2) win-rate benchmark, (3) suggerimenti pratici.",
       };
     },

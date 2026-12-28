@@ -18,6 +18,7 @@ const QUI = fileURLToPath(import.meta.url), RADICE = path.resolve(path.dirname(Q
 /** Ogni pacchetto e lo script che lo costruisce, con i suoi argomenti. */
 export const PACCHETTI = {
   "supabase/functions/_shared/calcoloCommessa.mjs": ["scripts/build-mcp-commessa.mjs"],
+  "supabase/functions/_shared/costiPreventivo.mjs": ["scripts/build-costi-preventivo.mjs"],
   "supabase/functions/_shared/preventivoRenderer.mjs": ["scripts/preventivi-render/build.mjs"],
   "supabase/functions/bgn-genera-pdf/_render.mjs": ["scripts/bgn-render/build.mjs"],
   "supabase/functions/computo-whatsapp/_render.mjs": ["scripts/computo-render/build.mjs"],

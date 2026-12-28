@@ -41,7 +41,7 @@ beforeEach(() => {
   finti.lette = [];
   finti.permessi = { canEditPreventivi: true, canViewMarketingContacts: true, canViewMarketingOpportunities: true, canViewCustomers: true, canViewOrders: true };
   finti.righe = {
-    computo_preventivo_drafts: { contatto: "c1", cliente: "", opportunita: "o1", indirizzo: "Via Roma 1" },
+    computo_preventivo_drafts: { contatto: "c1", cliente: "", opportunita: "o1", indirizzo: "Via Roma 1", voci: [] },
     marketing_contacts: { id: "c1", first_name: "Mario", last_name: "Rossi", company_name: "Rossi Srl", phone: "333", email: null },
     marketing_opportunities: { id: "o1", name: "Tetto Rossi", value: 5000, contact_id: "c1", stage: { name: "Trattativa" } },
   };
@@ -84,6 +84,30 @@ it("computo senza costi: non dice «0,00 €»; chi non li può vedere non li ch
   monta(computo);
   expect((await screen.findAllByText("Costi delle voci non scritti")).length).toBeGreaterThan(0);
   expect(screen.queryByText("Da verificare")).toBeNull();
+});
+
+it("computo inviato con una voce a corpo: il costo vale una volta, non per la quantità", async () => {
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  finti.righe.quotes = { id: "q1", status: "inviata", total: 2440, subtotal: 2000, totale_costo_interno: 0, margine_totale_percentuale: 0 };
+  finti.righe.quote_items = { name: "Ponteggio", unit_of_measure: "mq", quantity: 100, prezzo_acquisto: 1000, is_optional: false, description: null };
+  finti.righe.computo_preventivo_drafts = { ...(finti.righe.computo_preventivo_drafts as object), voci: [{ descrizione: "Ponteggio", progressione_dati: progressioneIniziale({ quantita: 100, vendita: 2000, costo: 1000, basePrezzo: "corpo" }) }] };
+  monta(computo);
+  expect((await screen.findAllByText(/^1\.?000,00/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+});
+
+it("la commessa nel cestino si dice: non è «nessuna», e non si apre", async () => {
+  finti.righe.quotes = { id: "d", status: "convertita", total: 100 };
+  finti.righe.orders = { id: "o", order_code: "LAV-1", deleted_at: "2026-10-10T10:00:00Z" };
+  monta({ ...computo, tipo: "classico", stato_unif: "vinto", stato_raw: "convertita" });
+  expect(await screen.findByText("Commessa nel cestino: LAV-1")).toBeInTheDocument();
+  expect(screen.queryByText("Nessuna commessa")).toBeNull();
+  expect(screen.queryByRole("link", { name: /Apri la commessa/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Vai alla commessa/ })).toBeNull();
+  cleanup();
+  finti.righe.orders = { id: "o", order_code: "LAV-1", deleted_at: null };
+  monta({ ...computo, tipo: "classico", stato_unif: "vinto", stato_raw: "convertita" });
+  expect(await screen.findByRole("link", { name: /Apri la commessa/ })).toHaveAttribute("href", "/azienda/ordini/o");
 });
 
 it("computo mai inviato: i costi si leggono dalla sua bozza", async () => {

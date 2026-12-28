@@ -4,6 +4,7 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { esitoDaRisultatoRouter, registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
+import { conCostiDalleRighe } from "../_shared/costiPreventivo.mjs";
 import { clientDelChiamante, richiediPermesso } from "../_shared/permessoChiamante.ts";
 
 Deno.serve(async (req) => {
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
     const { data: righeQuotes, error: prevErr } = await supabaseAdmin
       .from("quotes")
       .select(
-        "id, quote_number, tipo_lavoro, status, created_at, signed_at, total, totale_costo_interno, totale_overhead, margine_totale_percentuale, client_name, client_company",
+        "id, source, subtotal, discount_percent, discount_amount, prezzo_manuale, quote_number, tipo_lavoro, status, created_at, signed_at, total, totale_costo_interno, totale_overhead, margine_totale_percentuale, client_name, client_company",
       )
       .eq("company_id", company_id)
       .in("status", ["accettata", "convertita"])
@@ -65,10 +66,13 @@ Deno.serve(async (req) => {
 
     if (prevErr) throw new Error(`Preventivi query error: ${prevErr.message}`);
 
+    // Il costo che manca in testata si somma dalle righe: 0 è il valore di partenza, non un costo.
+    const conCosti = await conCostiDalleRighe(supabaseAdmin, company_id, righeQuotes ?? []);
+
     // Stesse chiavi che la vista esponeva e che la pagina si aspetta, più il nome del
     // cliente, che nella vista non c'era: nel prompt usciva sempre «Cliente».
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const preventivi = (righeQuotes ?? []).map((q: any) => ({
+    const preventivi = conCosti.map((q: any) => ({
       quote_id: q.id as string,
       company_id,
       quote_number: q.quote_number as string | null,

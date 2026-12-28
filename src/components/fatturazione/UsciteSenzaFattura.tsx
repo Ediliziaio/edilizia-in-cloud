@@ -5,6 +5,7 @@ import { MarginiUscita, RevisioneUscita } from "./RevisioneUscita";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { usePianoUscite } from "@/hooks/usePianoUscite";
 import { assegnaConto, nomeConto, risolviConto, type ContoUscita } from "@/lib/costi/contoUscita";
+import { ProtocolloUscita } from "./ProtocolloUscita";
 import { SelettoreContoPiano } from "./SelettoreContoPiano";
 /**
  * Le uscite senza fattura: bollo, tassa, F24 di un cantiere. Stanno accanto alle fatture dei fornitori con
@@ -79,6 +80,7 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
   const qc = useQueryClient();
   const permessi = usePermissions();
   const [pagamento, setPagamento] = useState<string | null>(null);
+  const [protocollo, setProtocollo] = useState<{ id: string; name: string; etichetta: string | null } | null>(null);
   const [aperto, setAperto] = useState(false);
   const [dialogoLocale, setDialogoLocale] = useState(false);
   const dialogo = moduloAperto ?? dialogoLocale;
@@ -405,7 +407,7 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
   const larghezzaAzioni = (permessi.canViewCosts ? 1.75 : 0) + (puoModificare ? 1.75 : 0) + 1;
   const conAzioni = permessi.canViewCosts || puoModificare;
   // Minimo in rem e quota dello spazio che avanza: sul grande i nomi si allungano, sul piccolo non si taglia una colonna.
-  const larghezze: Array<[number, number]> = [[larga ? 16 : 9.5,8],[4.5,2],[7,1],[5.5,1],[5.25,0],[6,0],[6.5,0],[8,0],[5,0],[5.5,0],[10,0],[9,0],[8,0],[6,0],[6,0],[6,0],[7,0],[8,0],[7,0],[7,0],[7,0],[5,0],[8,0],[4,0]];
+  const larghezze: Array<[number, number]> = [[larga ? 16 : 9.5,8],[4.5,2],[7,1],[5.5,1],[5.25,0],[6,0],[6.5,0],[8,0],[5,0],[5.5,0],[10,0],[9,0],[8,0],[6,0],[6,0],[6,0],[7,0],[9,0],[7,0],[7,0],[7,0],[5,0],[8,0],[4,0]];
   const griglia = { gridTemplateColumns: attive.map(i => larghezze[i][1] ? `minmax(${larghezze[i][0]}rem,${larghezze[i][1]}fr)` : larghezze[i][0] + "rem").join(" ") };
   const minimo = { minWidth: (attive.reduce((n,i) => n + larghezze[i][0] + 0.5, 0) + (puoModificare ? 2 : 0) + larghezzaAzioni) + "rem" };
   // Le intestazioni che ordinano: un clic il verso naturale, il secondo quello opposto.
@@ -440,7 +442,13 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
           <span style={cella(14)}>{u.mese_competenza || "—"}</span>
           <span style={cella(15)}>{u.documento_riferimento || "—"}</span>
           <span style={cella(16)}>{u.mezzi?.nome || "—"}</span>
-          <span style={cella(17)} className="font-mono">{u.riscontro.cantiere || "—"}</span>
+          <span style={cella(17)} className="font-mono">{puoModificare && riscontri?.get(u.id)?.autorizzato
+            // La riga intera è già un pulsante: qui si ferma il clic, che altrimenti aprirebbe l'uscita.
+            ? <span role="button" tabIndex={0} title={t("Cambia protocollo")} aria-label={`${t("Cambia protocollo")} ${u.riscontro.cantiere ?? ""}`} className="underline-offset-2 hover:underline"
+                onClick={e => { e.stopPropagation(); setProtocollo({ id: u.id, name: u.name, etichetta: u.riscontro.cantiere ?? null }); }}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setProtocollo({ id: u.id, name: u.name, etichetta: u.riscontro.cantiere ?? null }); } }}>
+                {u.riscontro.cantiere || t("Assegna")}</span>
+            : u.riscontro.cantiere || "—"}</span>
           <span style={cella(18)} className="text-right tabular-nums">{u.riscontro.pagato == null ? "—" : formatCurrency(u.riscontro.pagato)}</span>
           <span style={cella(19)} className="text-right tabular-nums">{u.riscontro.residuo == null ? "—" : formatCurrency(u.riscontro.residuo)}</span>
           <span style={cella(20)} className="capitalize">{u.payment_method?.replaceAll("_"," ") || "—"}</span>
@@ -605,6 +613,7 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
     <>
       {daBanca && <Suspense fallback={null}><ChiudiSpeseBancarie companyId={companyId} accounts={contiBanca.data ?? []} open onOpenChange={setDaBanca}
         onFatto={() => { aggiornaCosti(); refreshFinancialQueries(qc); }} /></Suspense>}
+      {protocollo && <ProtocolloUscita key={protocollo.id} companyId={companyId} costo={protocollo} etichetta={protocollo.etichetta} onChiudi={() => setProtocollo(null)} aggiorna={aggiornaCosti} />}
       {pagamento && permessi.canViewCosts && <ExpensePaymentDialog costId={pagamento} onClose={() => {
         setPagamento(null); aggiornaCosti();
       }} />}
@@ -629,7 +638,9 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
           {puoModificare && <a className="text-xs text-primary underline" target="_blank" rel="noopener noreferrer"
             href={"/azienda/costi?tab=spese-fisse&costo=" + encodeURIComponent(costo.id)}>{t("Gestisci ricorrenza in Costi")}</a>}
           {controllo && <div className="rounded-md border bg-muted/30 p-3 text-sm">
-            <strong>{t("Protocollo interno")} {controllo.protocollo || "—"}</strong> · {t("Prot. cantiere")} {controllo.cantiere || "—"} · {t("Prima nota")} {t(controllo.prima)} {controllo.netto != null && formatCurrency(controllo.netto)} · {t("Contabilità generale")} {t(controllo.contabile)} {controllo.scritture}
+            <strong>{t("Protocollo interno")} {controllo.protocollo || "—"}</strong> · {t("Prot. cantiere")} {puoModificare && riscontri?.get(costo.id)?.autorizzato
+              ? <button type="button" className="font-medium text-primary underline underline-offset-2" title={t("Cambia protocollo")} onClick={() => setProtocollo({ id: costo.id, name: costo.name, etichetta: controllo.cantiere ?? null })}>{controllo.cantiere || t("Assegna")}</button>
+              : controllo.cantiere || "—"} · {t("Prima nota")} {t(controllo.prima)} {controllo.netto != null && formatCurrency(controllo.netto)} · {t("Contabilità generale")} {t(controllo.contabile)} {controllo.scritture}
             <p className="mt-1">{t("Mese di competenza")} · {(costo.mese_competenza || costo.documento_data || costo.due_date)?.slice(0,7) || "—"} · {t("Imponibile")} {formatCurrency(costo.amount)} · {t(controllo.esito)}</p>
             {permessi.canViewCosts && permessi.canViewMargins && <MarginiUscita companyId={companyId} costo={costo} />}
             {riscontri?.get(costo.id) && <RevisioneUscita companyId={companyId} versione={costo.updated_at} r={riscontri.get(costo.id)!}

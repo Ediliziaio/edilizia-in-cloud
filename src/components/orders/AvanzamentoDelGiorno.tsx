@@ -228,6 +228,10 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     const p = anteprimaAOggi(l, valoreDelGiorno(l)).percentuale;
     return p > 0 && p < 100;
   };
+  // Prima di «compilata»: i filtri qui sotto la chiamano già durante il disegno (28/12/2026).
+  const contataConApprovazione = (l: LavorazioneDelGiorno) =>
+    l.modo === "quantita" && !l.a_movimenti && !valoreDelGiorno(l) && l.sottofase_id
+      ? giaContate?.get(l.sottofase_id) ?? null : null;
   const compilata = (l: LavorazioneDelGiorno) => chiaveLavorazione(l) in testi || !!valoreDelGiorno(l) || !!contataConApprovazione(l);
   const nInCorso = righe.filter(inCorso).length;
   const vista: Vista = scelta ?? (righe.length > RIGHE_TUTTE && nInCorso > 0 ? "corso" : "tutte");
@@ -250,9 +254,6 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
   };
 
   /** Il campo che si scrive: la quantità del giorno, o la percentuale raggiunta. */
-  const contataConApprovazione = (l: LavorazioneDelGiorno) =>
-    l.modo === "quantita" && !l.a_movimenti && !valoreDelGiorno(l) && l.sottofase_id
-      ? giaContate?.get(l.sottofase_id) ?? null : null;
   const campo = (l: LavorazioneDelGiorno) => {
     const chiave = chiaveLavorazione(l);
     const aQuantita = l.modo === "quantita";

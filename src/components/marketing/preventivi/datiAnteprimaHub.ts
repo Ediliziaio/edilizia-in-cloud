@@ -6,6 +6,7 @@
  * di allora il popup non sapeva niente di costi, note, opportunità e commessa. Qui si legge il
  * progetto, e i costi delle voci dove il progetto non li tiene.
  */
+import { rigaDiConguaglio, righeDelComputo } from "@/lib/preventivi/costiDaRighe";
 import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -133,7 +134,7 @@ export type RigaCosto = { quantity: number | null; prezzo_acquisto: number | nul
  */
 export function costoDalleRighe(righe: RigaCosto[], imponibile: number | null) {
   // Sconto e arrotondamento per aliquota (`conguagliPerAliquota`) sono righe del prezzo: un costo non l'hanno.
-  const vere = righe.filter((v) => !v.is_optional && !v.description?.startsWith("Sulle voci con IVA "));
+  const vere = righe.filter((v) => !v.is_optional && !rigaDiConguaglio(v));
   // Una voce ancora da quantificare ha un costo che non si può contare.
   const conCosto = vere.filter((v) => Number(v.prezzo_acquisto) > 0 && Number(v.quantity));
   if (!conCosto.length) return { costo: null, vociSenzaCosto: vere.length, marginePct: null };
@@ -166,12 +167,9 @@ async function costoDelClassico(company: string, quoteId: string): Promise<Costo
 
 /** Un computo mai inviato non ha ancora righe: i costi stanno nella sua bozza, nel gestionale o solo su questo computer. */
 async function costoDellaBozza(company: string, id: string, utente: string | undefined): Promise<CostoVoci> {
-  const [{ leggiComputoCloud }, { elencaComputiPreventivo }, { economiaAnalisiComputo }, { moltiplicatoreProgressivo }, costi] = await Promise.all([
+  const [{ leggiComputoCloud }, { elencaComputiPreventivo }, { economiaAnalisiComputo }, { moltiplicatoreProgressivo }] = await Promise.all([
     import("@/lib/computo/cloudComputo"), import("@/lib/computo/editorNativo"), import("@/lib/preventivi/analisiCostiEditor"), import("@/lib/preventivi/progressioneVoce"),
-    // `leggiComputoCloud` non dice se i costi non si sono letti: qui una lettura fallita non deve sembrare «non scritti».
-    db.from("computo_preventivo_costi").select("draft_id").eq("company_id", company).eq("draft_id", id).maybeSingle(),
   ]);
-  if (costi.error) throw costi.error;
   const cloud = await leggiComputoCloud(company, id);
   const bozza = cloud?.bozza ?? (utente ? elencaComputiPreventivo(localStorage, company, utente).find((c) => c.id === id)?.bozza : undefined);
   if (!bozza) return { costo: null, vociSenzaCosto: 0, marginePct: null };
@@ -193,10 +191,11 @@ export function useCostoDalleVoci(company: string, r: Pick<UnifiedRow, "id" | "t
     queryFn: async (): Promise<CostoVoci> => {
       if (r.tipo === "classico") return costoDelClassico(company, r.id);
       if (!quote) return costoDellaBozza(company, r.id, utente);
-      const { data, error } = await db.from("quote_items").select("quantity,prezzo_acquisto,is_optional,description")
+      const { data, error } = await db.from("quote_items").select("name,unit_of_measure,quantity,prezzo_acquisto,is_optional,description")
         .eq("company_id", company).eq("quote_id", quote.id);
       if (error) throw error;
-      return costoDalleRighe((data ?? []) as unknown as RigaCosto[], quote.subtotal);
+      const righe = await righeDelComputo(db, company, r.id, (data ?? []) as unknown as Array<RigaCosto & { name: string | null; unit_of_measure: string | null }>);
+      return costoDalleRighe(righe, quote.subtotal);
     },
   });
 }
@@ -280,23 +279,23 @@ export function useSchedeCollegate(company: string, ids: { chi: string[]; opport
   });
 }
 
-/** La commessa nata da un preventivo classico (o dalla sua riga ombra). */
+/** La commessa nata da un preventivo classico (o dalla sua riga ombra). Se è nel cestino lo si dice: non è «nessuna». */
 export function useCommessaDelPreventivo(company: string, quoteId: string | undefined) {
   return useQuery({
-    queryKey: ["hub-commessa", company, quoteId],
+    // «Crea commessa» del computo tiene sotto le stesse prime tre voci solo l'id: la chiave non può essere la stessa.
+    queryKey: ["hub-commessa", company, quoteId, "stato"],
     enabled: !!company && !!quoteId,
     retry: false,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select("id")
+        .select("id,order_code,deleted_at")
         .eq("company_id", company)
         .eq("quote_id", quoteId!)
-        .is("deleted_at", null)
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      return data?.id ?? null;
+      return data && { id: data.id, codice: data.order_code, nelCestino: !!data.deleted_at };
     },
   });
 }
