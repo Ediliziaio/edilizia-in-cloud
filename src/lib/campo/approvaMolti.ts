@@ -6,7 +6,7 @@
  * Costo, avanzamento, rendiconto e giornale li fa il database nei suoi trigger.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { loadLaborReview, recheckLaborApproval } from "./loadLaborReview";
+import { loadLaborReview, recheckLaborApproval, type LaborReview } from "./loadLaborReview";
 import { validateReportPhaseLinks } from "./validateReportPhaseLinks";
 import { messaggioApprovazione } from "./erroreApprovazione";
 import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
@@ -25,9 +25,17 @@ export async function approvaUnRapportino(
   controllo: { fingerprint: string; acknowledged: boolean },
   traduci: (s: string) => string = (s) => s,
 ): Promise<void> {
-  const { companyId, userId, mostraCosti } = ctx;
   const reviewed = await recheckLaborApproval(
-    { companyId, orderId, reportId: rapportinoId, showCosts: mostraCosti }, controllo.fingerprint, controllo.acknowledged);
+    { companyId: ctx.companyId, orderId, reportId: rapportinoId, showCosts: ctx.mostraCosti }, controllo.fingerprint, controllo.acknowledged);
+  await scriviApprovazione(ctx, rapportinoId, orderId, reviewed, traduci);
+}
+
+/** Scrive l'approvazione della versione appena controllata: se intanto è cambiata, `updated_at` non torna e non si scrive. */
+async function scriviApprovazione(
+  ctx: Ctx, rapportinoId: string, orderId: string,
+  reviewed: LaborReview["target"], traduci: (s: string) => string = (s) => s,
+): Promise<void> {
+  const { companyId, userId } = ctx;
   // Prima di rendere il rapporto economicamente efficace, verifica tutti i
   // riferimenti. Una fase estranea non va ignorata DOPO l'approvazione.
   const { data: rapp, error: reportError } = await supabase.from("campo_rapportini")
@@ -78,7 +86,9 @@ export async function approvaRapportini(
       } else if (review.warnings.length) {
         esito = { id: riga.id, esito: "saltato", motivo: `Ha degli avvisi da verificare: aprilo e confermali. ${review.warnings[0]}` };
       } else {
-        await approvaUnRapportino(ctx, riga.id, riga.orderId, { fingerprint: review.fingerprint, acknowledged: false });
+        // Il controllo è di adesso: rifarlo subito raddoppiava le letture (998 per 60 rapportini, 28/12/2026). Nel singolo
+        // invece fra il controllo e il clic passa del tempo, e lì si ripete. Il conflitto di ore lo ferma comunque il database.
+        await scriviApprovazione(ctx, riga.id, riga.orderId, review.target);
         esito = { id: riga.id, esito: "approvato" };
       }
     } catch (e) {

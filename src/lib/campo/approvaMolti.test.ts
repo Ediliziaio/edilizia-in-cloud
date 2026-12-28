@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client", () => {
 import { approvaRapportini } from "./approvaMolti";
 
 const ctx = { companyId: "c", userId: "u", mostraCosti: true };
-const ok = { blockers: [] as string[], warnings: [] as string[], fingerprint: "f" };
+const ok = { blockers: [] as string[], warnings: [] as string[], fingerprint: "f", target: { updated_at: "t", stato: "inviato" } };
 
 beforeEach(() => {
   m.review.mockReset(); m.recheck.mockReset(); m.valida.mockReset(); m.updates.length = 0;
@@ -42,8 +42,9 @@ describe("approvaRapportini", () => {
     expect((r[1] as { motivo: string }).motivo).toBe("Ore non valide: Mario.");
     expect((r[2] as { motivo: string }).motivo).toContain("avvisi");
     expect(m.updates).toEqual(["a", "d"]);
-    // gli avvisi non vengono mai confermati in blocco
-    expect(m.recheck.mock.calls.every((c) => c[2] === false)).toBe(true);
+    // un controllo solo per documento, e chi ha avvisi non viene mai scritto
+    expect(m.review).toHaveBeenCalledTimes(5);
+    expect(m.recheck).not.toHaveBeenCalled();
     expect(avanz).toHaveBeenCalledTimes(5);
     expect(avanz).toHaveBeenLastCalledWith(5, 5);
   });

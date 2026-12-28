@@ -5,7 +5,7 @@
  */
 import { cn } from "@/lib/utils";
 
-export interface NumeroBarra { etichetta: string; valore: string | number; tono?: "ambra" }
+export interface NumeroBarra { etichetta: string; valore: string | number; tono?: "ambra"; spiega?: string; attivo?: boolean; onClick?: () => void }
 
 export function NumeriBarra({ numeri, className }: { numeri: Array<NumeroBarra | false | null | undefined>; className?: string }) {
   return (

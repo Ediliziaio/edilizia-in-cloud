@@ -15,6 +15,8 @@ const EMPTY = "__office_empty__";
 export interface OfficeSelectOption {
   value: string;
   label: ReactNode;
+  /** Seconda riga, solo nel menu aperto: nel pulsante resta la voce. */
+  nota?: string;
   disabled?: boolean;
   /** Optional heading: consecutive options sharing it are shown together. */
   group?: string;
@@ -67,7 +69,7 @@ export function OfficeSelect({
         // aria-label would silently replace the text the person reads.
         aria-label={id ? undefined : label}
         className={cn(
-          "min-w-0 rounded-xl border-border/80 bg-background text-left shadow-sm transition-colors hover:border-blue-300 focus:ring-blue-500/20",
+          "min-w-0 rounded-xl border-border/80 bg-background text-left shadow-sm transition-colors [&_[data-nota]]:hidden hover:border-blue-300 focus:ring-blue-500/20",
           className,
         )}
       >
@@ -83,6 +85,7 @@ export function OfficeSelect({
               className="rounded-md py-1.5 pl-7 pr-3 whitespace-normal break-words focus:bg-blue-50 focus:text-blue-950 dark:focus:bg-blue-950 dark:focus:text-blue-100"
             >
               {option.label}
+              {option.nota && <span data-nota className="block text-[11px] leading-4 text-muted-foreground">{option.nota}</span>}
             </SelectItem>
           ));
           if (!block.group) return <Fragment key={i}>{items}</Fragment>;

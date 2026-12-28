@@ -3,8 +3,9 @@
  * Rendiconti. Due letture: la vista `v_rendiconti_giornalieri` (per azienda e intervallo di date) e
  * `orders_visibili` per il nome del cantiere e del committente. Le commesse cancellate non si mostrano.
  */
-import { codiceAccanto, nomeCommessa } from "@/lib/orders/rapportiniMese";
+import { codiceAccanto, nomeCommessa, nomeCommittente } from "@/lib/orders/rapportiniMese";
 import { supabase } from "@/integrations/supabase/client";
+import type { Ricontrollo } from "@/lib/orders/ricontrollo";
 import { rispettaFatturazione, type FiltroFatturazione } from "./riepilogoCommittenti";
 import { COLONNE_TESTATA, leggiTestata, type RendicontoGiornaliero, type StatoRendiconto } from "./rendicontiGiornalieri";
 
@@ -16,9 +17,12 @@ export type RendicontoAzienda = RendicontoGiornaliero & {
   /** Righe confermate scritte direttamente sulla commessa, senza rendiconto del giorno: un giorno di una
    *  commessa fa una «giornata» (19/12/2026). Non si aprono nell'editor del giorno. */
   sciolte?: boolean;
+  /** Confermato, poi cambiato da un altro e non ancora riguardato: il segno lo mette il database. */
+  da_ricontrollare?: Ricontrollo | null;
 };
 
-export const SENZA_COMMITTENTE = "Senza committente";
+/** Da controllare: ancora in bozza, oppure confermato e poi corretto da un altro. */
+export const rendicontoDaControllare = (r: Pick<RendicontoAzienda, "stato" | "da_ricontrollare">) => r.stato === "bozza" || !!r.da_ricontrollare;
 
 interface CommessaMinima {
   id: string; order_code?: string | null; client_name?: string | null; client_company?: string | null;
@@ -28,8 +32,6 @@ interface CommessaMinima {
 /** La scheda del committente (`orders.customer_id` → profiles): sulle commesse il nome del cliente è spesso vuoto. */
 export interface ProfiloCommittente { id: string; first_name?: string | null; last_name?: string | null; business_name?: string | null }
 
-const pulito = (x: string | null | undefined) => (x ?? "").trim();
-
 /**
  * Aggiunge cantiere e committente a un rendiconto; null se la commessa è cancellata o non visibile.
  * Committente: ragione sociale della scheda, poi l'azienda scritta sulla commessa, poi nome e cognome
@@ -37,14 +39,12 @@ const pulito = (x: string | null | undefined) => (x ?? "").trim();
  */
 export function arricchisciRendiconto(r: RendicontoGiornaliero, commessa: CommessaMinima | undefined, profilo?: ProfiloCommittente): RendicontoAzienda | null {
   if (!commessa || commessa.deleted_at) return null;
-  const persona = [pulito(profilo?.first_name), pulito(profilo?.last_name)].filter(Boolean).join(" ");
-  const committente = pulito(profilo?.business_name) || pulito(commessa.client_company) || persona || pulito(commessa.client_name);
   return {
     ...r,
     commessa_nome: nomeCommessa(commessa) || "Commessa",
     commessa_codice: codiceAccanto(commessa) || null,
     committente_id: commessa.customer_id ?? null,
-    committente_nome: committente || SENZA_COMMITTENTE,
+    committente_nome: nomeCommittente(commessa, profilo),
   };
 }
 
@@ -65,7 +65,7 @@ export function filtraRendicontiAzienda(righe: readonly RendicontoAzienda[], f: 
   return righe.filter((r) => {
     if (f.cantiere && r.order_id !== f.cantiere) return false;
     if (f.committente && chiaveCommittente(r) !== f.committente) return false;
-    if (f.stato && r.stato !== f.stato) return false;
+    if (f.stato && (f.stato === "bozza" ? !rendicontoDaControllare(r) : r.stato !== f.stato)) return false;
     if (f.fatturazione && !rispettaFatturazione(r, f.fatturazione)) return false;
     if (f.tipo && (r.n_trasporti > 0) !== (f.tipo === "trasporti")) return false;
     if (parole.length) {
@@ -160,6 +160,19 @@ export async function righeSciolteAzienda(companyId: string): Promise<Rendiconto
   });
 }
 
+/** Chi ha corretto cosa dopo la conferma. Una lettura che non riesce non ferma l'elenco: manca solo il segno. */
+async function correttiDopo(companyId: string, da: string | null, a: string | null): Promise<Map<string, Ricontrollo>> {
+  let q = db.from("rendiconti_giornalieri").select("id, corretto_da, corretto_il").eq("company_id", companyId).gte("corretto_il", "2026-01-01");
+  if (da) q = q.gte("data", da);
+  if (a) q = q.lte("data", a);
+  const { data, error } = await (q.order("id").range(0, PAGINA - 1) as unknown as Esito<Array<{ id: string; corretto_da: string | null; corretto_il: string }>>);
+  if (error || !data?.length) return new Map();
+  const chi = [...new Set(data.map((r) => r.corretto_da).filter((x): x is string => !!x))];
+  const profili = chi.length ? (await (db.from("profiles").select("id, first_name, last_name").in("id", chi) as unknown as Esito<ProfiloCommittente[]>)).data ?? [] : [];
+  const nomi = new Map(profili.map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
+  return new Map(data.map((r) => [r.id, { da: (r.corretto_da && nomi.get(r.corretto_da)) || null, il: r.corretto_il }]));
+}
+
 export async function elencoRendicontiAzienda(companyId: string, da: string | null, a: string | null): Promise<RendicontoAzienda[]> {
   const grezze: Array<Record<string, unknown>> = [];
   for (let da0 = 0; ; da0 += PAGINA) {
@@ -176,10 +189,10 @@ export async function elencoRendicontiAzienda(companyId: string, da: string | nu
   }
   const testate = grezze.map(leggiTestata);
   // Le schede dei committenti: chi non può leggerle (RLS) vede il nome scritto sulla commessa, la pagina non si ferma.
-  const { commesse, profili } = await commesseEProfili([...new Set(testate.map((t) => t.order_id))]);
+  const [{ commesse, profili }, corretti] = await Promise.all([commesseEProfili([...new Set(testate.map((t) => t.order_id))]), correttiDopo(companyId, da, a)]);
   return testate.flatMap((t) => {
     const c = commesse.get(t.order_id);
     const r = arricchisciRendiconto(t, c, c?.customer_id ? profili.get(c.customer_id) : undefined);
-    return r ? [r] : [];
+    return r ? [{ ...r, da_ricontrollare: corretti.get(r.id) ?? null }] : [];
   });
 }

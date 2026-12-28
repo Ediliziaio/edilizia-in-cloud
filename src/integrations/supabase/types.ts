@@ -112090,6 +112090,9 @@ export type Database = {
           company_id: string
           confermato_at: string | null
           confermato_da: string | null
+          confermato_impronta: string | null
+          corretto_da: string | null
+          corretto_il: string | null
           created_at: string
           created_by: string | null
           data: string
@@ -112110,6 +112113,9 @@ export type Database = {
           company_id: string
           confermato_at?: string | null
           confermato_da?: string | null
+          confermato_impronta?: string | null
+          corretto_da?: string | null
+          corretto_il?: string | null
           created_at?: string
           created_by?: string | null
           data?: string
@@ -112130,6 +112136,9 @@ export type Database = {
           company_id?: string
           confermato_at?: string | null
           confermato_da?: string | null
+          confermato_impronta?: string | null
+          corretto_da?: string | null
+          corretto_il?: string | null
           created_at?: string
           created_by?: string | null
           data?: string
@@ -172028,6 +172037,10 @@ export type Database = {
       rendiconto_giornaliero_riprendi: {
         Args: { p_id: string; p_rapportino_id: string }
         Returns: Json
+      }
+      rendiconto_giornaliero_ricontrolla: {
+        Args: { p_corretto_il: string; p_id: string }
+        Returns: undefined
       }
       rendiconto_giornaliero_salva: { Args: { p: Json }; Returns: string }
       rendiconto_iva_commessa: { Args: { p_order: string }; Returns: Json }

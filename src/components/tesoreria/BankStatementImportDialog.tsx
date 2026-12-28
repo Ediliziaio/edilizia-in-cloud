@@ -4,13 +4,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileSpreadsheet, Sparkles, Loader2, UploadCloud } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Landmark, Sparkles, Loader2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { formatCurrency } from "@/lib/formatters";
 import { useManualTreasury, type ManualAccount, type ManualTxInput } from "@/hooks/useManualTreasury";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { soloEntrate } from "@/lib/finance/avvisiAbbinamento";
 import { dateItaliane } from "./RipartizioneMovimento";
 import { AvvisiLettura, type QuadraturaLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
 
@@ -192,6 +193,15 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
           <DialogTitle>{tr("Importa estratto conto")}</DialogTitle>
           <DialogDescription>{tr("Carica un file CSV/Excel oppure una foto/PDF dell'estratto conto letto dall'AI. Duplicati saltati automaticamente.")}</DialogDescription>
         </DialogHeader>
+        {/* Il conto si sceglie prima di aprire la finestra: senza scriverlo, un estratto finiva sotto un'altra banca. */}
+        <div className="flex gap-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+          <Landmark aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+          <div className="min-w-0">
+            <p>{tr("I movimenti entrano nel conto:")} <strong>{account.display_name || account.account_name || tr("Conto")}</strong></p>
+            <p className="break-all text-xs">{account.iban ? `IBAN ${account.iban}` : tr("IBAN non indicato")}</p>
+            <p className="mt-1 text-xs">{tr("Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.")}</p>
+          </div>
+        </div>
         {erroreImport && <p role="alert" className="text-sm text-destructive">{erroreImport}</p>}
 
         <Tabs defaultValue="file">
@@ -278,6 +288,7 @@ function PreviewList({ rows }: { rows: ManualTxInput[] }) {
   const t = useT();
   if (!rows.length) return <p className="text-xs text-muted-foreground">{t("Nessuna riga valida con la mappatura attuale.")}</p>;
   return (
+    <>
     <div className="rounded border divide-y text-xs">
       {rows.slice(0, 8).map((r, i) => (
         <div key={i} className="flex items-center justify-between gap-2 px-2 py-1">
@@ -287,5 +298,18 @@ function PreviewList({ rows }: { rows: ManualTxInput[] }) {
       ))}
       {rows.length > 8 && <div className="px-2 py-1 text-muted-foreground">{t("… e altri {n}", { n: rows.length - 8 })}</div>}
     </div>
+    {soloEntrate(rows) && (
+      <div role="status" className="flex gap-2 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
+        <p>
+          <strong>{t("Tutti i {n} movimenti risultano entrate.", { n: rows.length })}</strong>{" "}
+          {t("Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.")}{" "}
+          {rows[0].source === "import_csv"
+            ? t("Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.")
+            : t("Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.")}
+        </p>
+      </div>
+    )}
+    </>
   );
 }

@@ -13,6 +13,7 @@ import { formatTreasuryCurrency as money } from "@/lib/treasury";
 import {
   cifreRiferimento, linkCommessa, linkFattura, linkFornitore, linkOda, paroleNome, punteggioCandidato, riferimentoOda, stessaControparte,
 } from "@/lib/finance/collegamentiFinanza";
+import { ElencoAvvisi, useAvvisiAbbinamento } from "./AvvisiAbbinamento";
 import { dateItaliane, type CandidatoRipartizione } from "./RipartizioneMovimento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -78,6 +79,8 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
   const dellaControparte = controparte ? valutati.filter((v) => v.motivi.includes("Stessa controparte")) : [];
   const apertiControparte = Math.round(dellaControparte.reduce((s, v) => s + Number(v.c.residuo), 0) * 100) / 100;
 
+  const controlli = useAvvisiAbbinamento(company, m, migliori.map((v) => ({ ...v.c, motivi: v.motivi })));
+
   async function abbina(c: CandidatoRipartizione) {
     if (!puoAbbinare || inCorso || !migliori.some(v => v.c.key === c.key)) return;
     setInCorso(c.key);
@@ -102,7 +105,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
     }
   }
 
-  return { causale, movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare };
+  return { causale, movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare, controlli };
 }
 export type SuggerimentiMovimento = ReturnType<typeof useSuggerimentiMovimento>;
 
@@ -145,7 +148,7 @@ export function ControparteRiconosciuta({ s, onCollegaOda, odaCollegate = [] }: 
 /** Dentro la riga «Fatture e pagamenti»: i documenti aperti che somigliano di più, abbinabili con un clic. */
 export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento; resto: number }) {
   const t = useT();
-  const { candidati, migliori, abbina, inCorso } = s;
+  const { candidati, migliori, abbina, inCorso, controlli } = s;
   const [review,setReview]=useState<string|null>(null);
   if (!s.puoAbbinare || candidati.isError) return null;
   if (candidati.isPending) return <p role="status" className="basis-full text-xs text-muted-foreground">{t("Cerco i documenti aperti…")}</p>;
@@ -163,7 +166,8 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
           const link = linkCandidato(c);
           const importo = Math.min(Number(c.residuo), resto);
           const token = JSON.stringify([s.movementId,c.key,importo,resto,c.residuo,punteggio]);
-          const uncertain = candidati.hasNextPage || !motivi.includes("Stessa controparte") || punteggio < 70 || importo < resto || importo < Number(c.residuo) ||
+          const avvisi = controlli.avvisi.filter((a) => a.key === c.key);
+          const uncertain = avvisi.length > 0 || controlli.inLettura || controlli.dateNonLette || candidati.hasNextPage || !motivi.includes("Stessa controparte") || punteggio < 70 || importo < resto || importo < Number(c.residuo) ||
             migliori.some(other => other.c.key!==c.key && other.punteggio>=punteggio-5);
           const reviewing = review===token;
           return (
@@ -178,6 +182,7 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
               <Badge variant="outline" className={punteggio >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-orange-200 bg-orange-50 text-orange-700"} title={t("Quanto il documento somiglia al movimento")}>{punteggio}/100</Badge>
               <span className="shrink-0 tabular-nums">{money(Number(c.residuo))}</span>
               {reviewing && <span role="status" className="basis-full rounded-md bg-muted p-2 text-xs">Da abbinare {money(importo)} · Residuo movimento {money(resto-importo)} · Residuo documento {money(Number(c.residuo)-importo)}</span>}
+              {reviewing && <ElencoAvvisi avvisi={avvisi} dateNonLette={controlli.dateNonLette} />}
               {reviewing && <Button size="sm" variant="ghost" onClick={()=>setReview(null)}>{t("Annulla")}</Button>}
               <Button size="sm" className="h-7" variant={punteggio >= 70 ? "default" : "outline"} disabled={!!inCorso || !(importo>0)} onClick={() => {
                   if (uncertain && !reviewing) return setReview(token);

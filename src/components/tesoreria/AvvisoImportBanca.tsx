@@ -16,7 +16,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * sulla connessione e l'ultimo giro in `bank_sync_logs`. Senza collegamenti, o con
  * un collegamento che sta lavorando bene, non si mostra niente.
  */
-export function AvvisoImportBanca({ companyId }: { companyId: string }) {
+/**
+ * Dal 28/12/2026 il guasto si vede anche con i movimenti in elenco (`soloGuasti`, sopra la tabella):
+ * chi guarda movimenti fermi da giorni deve sapere di quale banca sono e da quando non arrivano.
+ */
+export function AvvisoImportBanca({ companyId, soloGuasti = false }: { companyId: string; soloGuasti?: boolean }) {
   const tr = useT();
   const { data } = useQuery({
     queryKey: ["tesoreria", "stato-import-banca", companyId],
@@ -49,13 +53,14 @@ export function AvvisoImportBanca({ companyId }: { companyId: string }) {
 
   if (!data?.length) return null;
   const guasti = data.filter((c) => c.error_message || c.ultimo?.status === "error");
-  const vuoti = data.filter((c) => !c.error_message && c.ultimo?.status === "empty");
-  if (!guasti.length && !vuoti.length) return null;
+  const vuoti = soloGuasti ? [] : data.filter((c) => !c.error_message && c.ultimo?.status === "empty");
+  const daMostrare = soloGuasti ? guasti : [];
+  if (!daMostrare.length && !vuoti.length) return null;
   const quando = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : "—");
 
   return (
-    <div className="mx-auto mt-4 max-w-xl space-y-2 text-left">
-      {guasti.map((c) => (
+    <div className={soloGuasti ? "space-y-2" : "mx-auto mt-4 max-w-xl space-y-2 text-left"}>
+      {daMostrare.map((c) => (
         <div key={c.id} className="flex gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div>
@@ -67,7 +72,9 @@ export function AvvisoImportBanca({ companyId }: { companyId: string }) {
             </p>
             <p className="text-muted-foreground">
               {tr("Ultimo tentativo: {valore}", { valore: quando(c.ultimo?.started_at ?? c.last_sync_at) })}
+              {c.last_sync_at && <> · {tr("Ultimo aggiornamento riuscito: {valore}", { valore: quando(c.last_sync_at) })}</>}
             </p>
+            <p className="mt-1">{tr("Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».")}</p>
           </div>
         </div>
       ))}

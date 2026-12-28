@@ -24,6 +24,7 @@ import { Blocco } from "@/components/orders/BloccoTitolato";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrderWorkPhases } from "@/hooks/useOrderWorkPhases";
 import { useMezzi } from "@/hooks/useMezzi";
+import { ConfermatoDa } from "@/components/orders/ConfermatoDa";
 import { PulsantePdfRendiconto } from "@/components/orders/PulsantePdfRendiconto";
 import { CercaVoceRendiconto } from "@/components/orders/CercaVoceRendiconto";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
@@ -82,9 +83,11 @@ interface Props {
   /** «Rendiconto trasporti»: il foglio nasce con un viaggio già pronto da compilare. */
   partiDaTrasporti?: boolean;
   onClose: () => void;
+  /** Dopo la conferma: il prossimo rendiconto da confermare, quando si sta facendo il controllo. */
+  prossimo?: { etichetta: string; vai: () => void } | null;
 }
 
-export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModificare, partiDaTrasporti = false, onClose }: Props) {
+export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModificare, partiDaTrasporti = false, onClose, prossimo }: Props) {
   const tr = useT();
   const qc = useQueryClient();
   // La conferma dell'app, non quella del browser: `window.confirm` è un dialogo di sistema, fuori
@@ -211,11 +214,13 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const tariffa = ore?.listino_voce_id || ore?.appalto_tariffa_id ? ore : alternativa.data;
   const inCaricamento = predefinite.isLoading || alternativa.isLoading;
   const viste = useRef<string[]>([]);
+  const [versione, setVersione] = useState<string | null>(null);
   const conPrelievi = useRef(false);
   const caricato = useRef<string | null>(null);
   const applica = (d: Awaited<ReturnType<typeof leggiRendiconto>>, conViaggio = false) => {
     viste.current = d.righe.flatMap(r => r.id_riga ? [r.id_riga] : []);
     conPrelievi.current = d.righe.some(r => r.consumo_id);
+    setVersione(d.testata.updated_at ?? null);
     setId(d.testata.id); setStato(d.testata.stato); setNumero(d.testata.numero); setData(d.testata.data);
     setLavori(d.testata.descrizione_lavori ?? ""); setNote(d.testata.note ?? "");
     // «Rendiconto trasporti» su un foglio ancora vuoto: il primo viaggio è già lì da compilare,
@@ -228,6 +233,9 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const lettura = useQuery({
     queryKey: ["rendiconto-giornaliero", rendicontoId, orderId, companyId],
     enabled: !!rendicontoId,
+    // Sempre fresco: dalla copia in memoria si vedeva la versione di prima della correzione di un collega (28/12/2026).
+    gcTime: 0,
+    staleTime: 0,
     queryFn: () => leggiRendiconto(rendicontoId!),
   });
   useEffect(() => {
@@ -581,6 +589,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {tr("Confermato, ma si corregge ancora: quello che salvi resta confermato, finché il giorno non entra nel rendiconto del periodo.")}
           </p>
         )}
+        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} puoModificare={puoModificare} versioneVista={versione} />}
         {rapportiniNuovi > 0 && !salSigillato && stato !== "annullato" && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
             <span>
@@ -956,13 +965,14 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
           </div>
           <div className="flex gap-1.5 max-sm:!flex-none max-sm:w-full max-sm:[&_button:last-child]:flex-1">
             <Button type="button" variant="ghost" onClick={onClose}>{tr("Chiudi")}</Button>
+            {stato === "confermato" && prossimo && <Button type="button" disabled={occupato} title={prossimo.etichetta} onClick={prossimo.vai}>{tr("Prossimo da confermare")}</Button>}
             {modificabile && (
               <>
-                <Button type="button" variant="outline" disabled={occupato} onClick={() => salva.mutate()}>
+                <Button type="button" variant="outline" disabled={occupato || commessa.isLoading} onClick={() => salva.mutate()}>
                   {salva.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Salva")}
                 </Button>
                 {stato === "bozza" && (
-                  <Button type="button" disabled={occupato || righe.length === 0} onClick={async () => {
+                  <Button type="button" disabled={occupato || commessa.isLoading || righe.length === 0} onClick={async () => {
                     const avvisi = [
                       duplicati.size ? tr("Possibile duplicato") + " (" + duplicati.size + ")" : "",
                       rapportiniNuovi > 0 ? tr("Aggiungi le voci dei rapportini nuovi") + " (" + rapportiniNuovi + ")" : "",
