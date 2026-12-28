@@ -176,6 +176,16 @@ describe("la scheda cliente", () => {
     expect(screen.getAllByText("€ 10.000,00 scaduti").length).toBeGreaterThan(0);
   });
 
+  it("quando il saldo vale più della sua rata si legge quanto e perché", async () => {
+    const scheda = stato.rpc.scheda_cliente as unknown as { da_incassare: { id: string; residuo: number }[] };
+    scheda.da_incassare[1].residuo = 7185;
+    mostra();
+    fireEvent.click(await screen.findByRole("button", { name: "Rate / Scadenzario" }));
+    expect(await screen.findByText("restano € 7.185,00")).toBeInTheDocument();
+    expect(screen.getByText("comprende € 2.185,00 non divisi in rate")).toBeInTheDocument();
+    expect(screen.queryByText("restano € 10.000,00")).toBeNull();
+  });
+
   it("la distanza si scrive all'italiana", () => {
     expect(formatDistanceText(58_500)).toBe("59 km");
     expect(formatDistanceText(7_450)).toBe("7,5 km");

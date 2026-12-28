@@ -146,6 +146,14 @@ export function dataBreve(d: unknown): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
 }
 
+/**
+ * Una «riga descrittiva» (quantità 0, prezzo 0, nessun importo) è solo una frase: nel PDF e nell'anteprima
+ * le colonne dei numeri restano vuote invece di «0 pz 0,00 € 22%». L'XML per lo SDI non passa da qui.
+ */
+export function rigaSoloTesto(riga: Record<string, unknown>): boolean {
+  return !riga.prezzo_da_definire && !Number(riga.quantita || 0) && !Number(riga.prezzo_unitario || 0) && !Number(importoRiga(riga) || 0);
+}
+
 /** 13 → "13"; 1.5 → "1,5". */
 export function quantitaLeggibile(q: unknown): string {
   const n = Number(q);

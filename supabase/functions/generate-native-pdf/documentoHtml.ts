@@ -30,6 +30,7 @@ import {
   nomeDestinatario,
   nomeModalitaPagamento,
   quantitaLeggibile,
+  rigaSoloTesto,
   temaFattura,
   vociRiferimenti,
   vociTotali,
@@ -191,17 +192,21 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
     .join("");
 
   // ── Righe ──
-  const righeHtml = righe.map((r, i) => `
+  const righeHtml = righe.map((r, i) => {
+    const soloTesto = rigaSoloTesto(r);
+    const numero = (html: string) => (soloTesto ? "" : html);
+    return `
       <tr>
         <td class="fd-n">${i + 1}</td>
         <td class="fd-descrizione">${esc(r.descrizione) || "—"}${r.codice_articolo ? `<div class="fd-sotto">Cod. ${esc(r.codice_articolo)}</div>` : ""}${r.note_riga ? `<div class="fd-sotto fd-sotto-nota">${esc(r.note_riga)}</div>` : ""}</td>
-        <td class="fd-d">${esc(quantitaLeggibile(r.quantita))}</td>
-        <td class="fd-c">${esc(r.unita_misura)}</td>
-        ${!isDdt ? `<td class="fd-d">${r.prezzo_da_definire ? "Da definire" : euro(r.prezzo_unitario)}</td>
-        ${conSconto ? `<td class="fd-d">${Number(r.sconto_percentuale) > 0 ? `${esc(quantitaLeggibile(r.sconto_percentuale))}%` : ""}</td>` : ""}
-        <td class="fd-c">${aliquota(r.aliquota_iva, r.natura_iva)}</td>
-        <td class="fd-d fd-importo">${r.prezzo_da_definire ? "—" : euro(importoRiga(r))}</td>` : ""}
-      </tr>`).join("");
+        <td class="fd-d">${numero(esc(quantitaLeggibile(r.quantita)))}</td>
+        <td class="fd-c">${numero(esc(r.unita_misura))}</td>
+        ${!isDdt ? `<td class="fd-d">${numero(r.prezzo_da_definire ? "Da definire" : euro(r.prezzo_unitario))}</td>
+        ${conSconto ? `<td class="fd-d">${Number(r.sconto_percentuale) > 0 ? numero(`${esc(quantitaLeggibile(r.sconto_percentuale))}%`) : ""}</td>` : ""}
+        <td class="fd-c">${numero(aliquota(r.aliquota_iva, r.natura_iva))}</td>
+        <td class="fd-d fd-importo">${numero(r.prezzo_da_definire ? "—" : euro(importoRiga(r)))}</td>` : ""}
+      </tr>`;
+  }).join("");
 
   const tabellaRighe = righe.length > 0
     ? `<table class="fd-voci">

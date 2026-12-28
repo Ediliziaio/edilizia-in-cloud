@@ -477,6 +477,8 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
         id: res.uscita_id,
         numero: res.numero,
         destinatario_tipo: destinatario.tipo,
+        // Il nome riscritto a mano dopo la scelta non è più quel fornitore.
+        reso_fornitore: destTipo === "libero" && !!fornitoreId && fornitori.data?.find((f) => f.id === fornitoreId)?.name === liberoRagione,
         destinatario: destinatario.cliente_snapshot?.ragione_sociale || "il destinatario",
         righe: res.created_movements,
       });

@@ -661,8 +661,12 @@ function RateTab({ rate }: { rate: RataRow[] }) {
                 </div>
                 <div className="text-right shrink-0">
                   {r.importo != null && <p className="text-sm font-medium tabular-nums">{euro(r.importo, true)}</p>}
-                  {!r.pagata && r.residuo != null && r.importo != null && r.residuo > 0 && r.residuo < r.importo && (
+                  {!r.pagata && r.residuo != null && r.importo != null && r.residuo > 0 && Math.abs(r.residuo - r.importo) > 0.005 && (
                     <p className="text-[11px] text-muted-foreground tabular-nums">{t("restano {residuo}", { residuo: euro(r.residuo, true) })}</p>
+                  )}
+                  {/* Rate che non coprono il totale con IVA: il server mette la differenza sul saldo. */}
+                  {!r.pagata && r.residuo != null && r.importo != null && r.residuo - r.importo > 0.005 && (
+                    <p className="text-[11px] text-muted-foreground tabular-nums">{t("comprende {importo} non divisi in rate", { importo: euro(r.residuo - r.importo, true) })}</p>
                   )}
                 </div>
               </div>

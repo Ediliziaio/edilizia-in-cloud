@@ -1324,7 +1324,12 @@ export function FinancialSummaryReadOnly({
           <span>{t("Totale")} <strong className="tabular-nums text-foreground">{formatCurrency(totalWithVat)}</strong> {t("IVA inclusa")}</span>
         </p>;
   const lordoParlante = hasBuildingBonus ? totalWithVat * quotaBonificoParlante(bonusLines) : 0;
-  const notePiano = (salPayment || conCostoFinanziaria || vatSplit || lordoParlante > 0) ? <div className="space-y-3">
+  // Un piano senza rata di saldo e scritto senza IVA: le righe sommano meno del totale da incassare e va detto.
+  // Negli «Acconto + SAL» il resto matura coi lavori, non è una differenza.
+  const nonDivisi = salPayment || installments.length === 0 ? 0
+    : Math.round((incassabile - installments.reduce((s, i) => s + importoRata(i), 0)) * 100) / 100;
+  const notePiano = (salPayment || conCostoFinanziaria || vatSplit || lordoParlante > 0 || nonDivisi > 0.05) ? <div className="space-y-3">
+        {nonDivisi > 0.05 && <p role="status" className="text-sm text-orange-800 dark:text-orange-300">{t("{importo} del totale con IVA non sono divisi in rate.", { importo: formatCurrency(nonDivisi) })}</p>}
         {salPayment && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50/40 p-3 text-sm">{t("{piano}: i pagamenti maturano dai lavori certificati. Il residuo del contratto non è una scadenza da incassare oggi.", { piano: salPayment.mode==="advance_sal"?t("Acconto + SAL"):t("Solo SAL") })}</p>}
         {conCostoFinanziaria && (
           <p className="flex justify-between text-sm">

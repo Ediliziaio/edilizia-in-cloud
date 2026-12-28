@@ -35,7 +35,7 @@ export function AvvisoNumerazione({
           <p>
             {t("Sistemalo in")}{" "}
             <Link to={IMPOSTAZIONI} className="font-medium underline underline-offset-2">
-              {t("Impostazioni → Fatturazione → Numeratori")}
+              {t("Impostazioni → Fatturazione → Numerazione")}
             </Link>
             {t(", scrivendo {numero} in «Prossimo numero».", { numero: a.suggerito ?? "" })}
           </p>
@@ -55,7 +55,7 @@ export function AvvisoNumerazione({
             : null}
           {t("Se l'azienda fatturava già con un altro gestionale, il numero va fatto ripartire da dove si era fermata: si imposta in")}{" "}
           <Link to={IMPOSTAZIONI} className="font-medium text-foreground underline underline-offset-2">
-            {t("Impostazioni → Fatturazione → Numeratori")}
+            {t("Impostazioni → Fatturazione → Numerazione")}
           </Link>
           .{" "}{t("Dopo l'emissione non si cambia più.")}
         </p>

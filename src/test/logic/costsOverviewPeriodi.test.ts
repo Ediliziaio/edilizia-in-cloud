@@ -151,4 +151,16 @@ describe("fissi, variabili e di commessa; cosa c'è da pagare", () => {
     expect(scaduti.map((c) => c.amount)).toEqual([1]);
     expect(prossimi.map((c) => c.amount)).toEqual([9, 2, 3]);
   });
+
+  it("con le rate conta quello che resta, con la data di ogni rata (difetto 90)", () => {
+    const fattura = cost({ id: "c1", amount: 200, due_date: "2026-07-01" });
+    const rate = new Map([["c1", [
+      { id: "r0", scadenza: "2026-06-01", residuo: 0 },
+      { id: "r1", scadenza: "2026-07-10", residuo: 122 },
+      { id: "r2", scadenza: "2026-08-10", residuo: null },
+    ]]]);
+    const { scaduti, prossimi } = costiDaPagare([fattura], new Date(2026, 6, 15), rate);
+    expect(scaduti.map((c) => [c.due_date, c.daPagare])).toEqual([["2026-07-10", 122]]);
+    expect(prossimi.map((c) => [c.due_date, c.daPagare])).toEqual([["2026-08-10", null]]);
+  });
 });

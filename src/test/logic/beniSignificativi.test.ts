@@ -72,8 +72,8 @@ describe("conto dal prezzo concordato", () => {
     expect(out.centesimiSpostati).toBe(1);
     const aliquote = out.righe.map((x) => [x.descrizione, x.aliquota_iva, x.prezzo_unitario]);
     expect(aliquote).toEqual([
-      ["corrispettivo imponibile pattuito 25000 euro", "10", 0],
-      ["valore bene significativo (dm 29/12/1999) 13608.52", "10", 0],
+      ["corrispettivo imponibile pattuito 25.000,00 euro", "10", 0],
+      ["valore bene significativo (dm 29/12/1999) 13.608,52", "10", 0],
       ["16 infissi + 1 portoncino bene significativo", "10", 11119.99],
       ["16 infissi + 1 portoncino — quota residua beni significativi", "22", 2488.53],
     ]);
@@ -131,5 +131,26 @@ describe("causale con il valore dei beni (arriva nell'XML)", () => {
     expect(b).toHaveLength(2);
     expect(b[1]).toContain("€ 9.000,00");
     expect(causaliConValoreBeni(undefined, 100)).toHaveLength(1);
+  });
+
+  it("col valore dei beni il corrispettivo è l'imponibile vero, anche con beni sotto il limite (difetto 95)", () => {
+    const altre = [{ numero_linea: 1, descrizione: "manodopera", quantita: 1, prezzo_unitario: 3000, aliquota_iva: "10" } as RigaDocumento];
+    const out = righeConBeniSignificativi({ beni: "caldaia", conto: contoDalValoreBeni(2000, altrePrestazioniDalleRighe(altre)), righeEsistenti: altre, primoNumero: 2, conRigaCorrispettivo: true });
+    expect(out.righe[0].descrizione).toBe("corrispettivo imponibile pattuito 5.000,00 euro");
+  });
+});
+
+describe("la riga «corrispettivo imponibile pattuito» dal valore dei beni", () => {
+  const voce = (importo: number, aliquota: string) => ({ id: aliquota + importo, numero_linea: 1, descrizione: "Manodopera", quantita: 1, unita_misura: "pz", prezzo_unitario: importo, aliquota_iva: aliquota, imponibile: 0, imposta: 0, totale_riga: 0 });
+  const pattuito = (beni: number, righe: ReturnType<typeof voce>[]) => {
+    const altre = { al10: righe.filter(r => r.aliquota_iva === "10").reduce((s, r) => s + r.prezzo_unitario, 0), al22: righe.filter(r => r.aliquota_iva === "22").reduce((s, r) => s + r.prezzo_unitario, 0) };
+    return righeConBeniSignificativi({ beni: "Caldaia", conto: contoDalValoreBeni(beni, altre), righeEsistenti: righe, primoNumero: 2, conRigaCorrispettivo: true }).righe[0].descrizione;
+  };
+  it("beni sotto il limite: resto più beni, non i beni due volte", () => {
+    expect(pattuito(2000, [voce(3000, "10")])).toBe("corrispettivo imponibile pattuito 5.000,00 euro");
+  });
+  it("beni sopra il limite, e altre prestazioni al 22%", () => {
+    expect(pattuito(5000, [voce(3000, "10")])).toBe("corrispettivo imponibile pattuito 8.000,00 euro");
+    expect(pattuito(2000, [voce(3000, "10"), voce(100, "22")])).toBe("corrispettivo imponibile pattuito 5.100,00 euro");
   });
 });

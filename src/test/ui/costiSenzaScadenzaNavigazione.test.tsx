@@ -6,6 +6,8 @@ vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'azien
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canViewForecast:false})}));
 vi.mock('@/hooks/use-mobile',()=>({useIsMobile:()=>false}));
 vi.mock('@/hooks/useCompanyCostsData',()=>({useCompanyCostsData:()=>({isLoading:false,allCostsUnfiltered:[{id:'senza-data',name:'Costo demo',amount:100,cost_type:'variable',category:'Fornitori',due_date:null as null,is_paid:false,isFromOrder:false}]})}));
+// Le rate aperte (difetto 90) si leggono con react-query: qui non servono.
+vi.mock('@tanstack/react-query',()=>({useQuery:()=>({data:new Map()})}));
 afterEach(cleanup);
 function Posizione(){const loc=useLocation();return <output aria-label="Destinazione">{loc.search}</output>;}
 it('il collegamento senza scadenza apre direttamente le variabili con filtro, senza dipendere dal tab legacy',()=>{

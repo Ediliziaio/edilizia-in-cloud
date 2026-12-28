@@ -209,6 +209,8 @@ export function useSalvaViaggio(companyId: string) {
       attempt.current = null;
       void qc.invalidateQueries({ queryKey: viaggiKey(companyId) });
       void qc.invalidateQueries({ queryKey: arriviKey(companyId) });
+      // Un viaggio verificato muove il contachilometri del mezzo: si rilegge anche la scheda.
+      void qc.invalidateQueries({ queryKey: ["mezzi"] });
     },
     onError: () => {
       void qc.invalidateQueries({ queryKey: viaggiKey(companyId) });

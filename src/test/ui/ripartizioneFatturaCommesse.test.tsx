@@ -3,11 +3,11 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RipartizioneFatturaCommesse } from "@/pages/azienda/fatturazione/editor/RipartizioneFatturaCommesse";
-const m = vi.hoisted(() => ({ rpc: vi.fn(), riferimentiError: false, riferimentiLoading: false, riferimenti: [] as Array<{ ordine_id: string; ordine: { id: string; order_code: string; description: string } }>, orders: [
+const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), riferimentiError: false, riferimentiLoading: false, riferimenti: [] as Array<{ ordine_id: string; ordine: { id: string; order_code: string; description: string } }>, orders: [
   { id: "uno", order_code: "COM-1", description: "Primo", total_amount: 100 },
   { id: "due", order_code: "COM-2", description: "Secondo", total_amount: 200 },
 ] }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc, from: m.from } }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda" }));
 vi.mock("@/hooks/billing/useFatturaOrdineLink", () => ({ useOrdiniByFattura: () => ({ data: m.riferimenti, isError: m.riferimentiError, isLoading: m.riferimentiLoading, refetch: vi.fn() }), useSearchOrders: () => ({ data: m.orders }) }));
 beforeEach(() => { m.riferimenti = []; m.riferimentiError = false; m.riferimentiLoading = false; m.rpc.mockReset(); m.rpc.mockImplementation(async (name: string) => name === "fattura_quote_leggi" ? { data: { versione: "v1", totale: 122, configurata: false, quote: [] }, error: null } : { data: { versione: "v2", totale: 122, configurata: true, quote: [{ ordine_id: "uno", importo: 50 }, { ordine_id: "due", importo: 72 }] }, error: null }); });
@@ -19,6 +19,23 @@ describe("ripartizione economica fattura", () => {
     fireEvent.click(screen.getByRole("button", { name: /COM-2/ })); fireEvent.change(screen.getByLabelText("Quota commessa 2"), { target: { value: "72,00" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva ripartizione" }));
     await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("fattura_quote_salva", { p_company: "azienda", p_fattura: "fattura", p_versione: "v1", p_quote: [{ ordine_id: "uno", importo: 50 }, { ordine_id: "due", importo: 72 }] }));
+  });
+  it("la commessa trovata con la ricerca tiene codice e descrizione anche quando la ricerca si svuota", async () => {
+    const prima = m.orders.splice(0, m.orders.length, { id: "vecchia", order_code: "COM-9", description: "Di un anno fa", total_amount: 10 });
+    try {
+      mount(); await open();
+      fireEvent.click(screen.getByRole("button", { name: /COM-9/ }));
+      m.orders.splice(0, m.orders.length);
+      fireEvent.change(screen.getByLabelText("Quota commessa 2"), { target: { value: "5" } });
+      expect(screen.getByText("COM-9 · Di un anno fa")).toBeInTheDocument();
+      expect(screen.queryByText(/Commessa collegata ·/)).toBeNull();
+    } finally { m.orders.splice(0, m.orders.length, ...prima); }
+  });
+  it("riaprendo, il nome di una quota salvata si rilegge per id", async () => {
+    m.rpc.mockResolvedValue({ data: { versione: "v1", totale: 122, configurata: true, quote: [{ ordine_id: "lontana", importo: 50 }] }, error: null });
+    m.from.mockReturnValue({ select: () => ({ in: () => ({ eq: async () => ({ data: [{ id: "lontana", order_code: "COM-7", description: "Tetto" }], error: null as unknown }) }) }) });
+    mount(); await open();
+    expect(await screen.findByText("COM-7 · Tetto")).toBeInTheDocument();
   });
   it("rifiuta importi ambigui e somme superiori al totale", async () => {
     mount(); await open(); const input = screen.getByLabelText("Quota commessa 1");

@@ -85,6 +85,10 @@ const percorsi = new Map(menu.map(m => [m.id, m.path]));
 const controllati = new Set(JSON.parse(readFileSync(new URL("./video-controllati.json", import.meta.url), "utf8")));
 const approvati = new Map(vid.filter(v => v.esito === true || controllati.has(v.base)).map(v => [v.key, v.base]));
 
+// Riprese più recenti e già approvate: prendono il posto del video della guida con lo stesso codice.
+// Un valore vuoto sospende il video (numeri sbagliati, da registrare di nuovo).
+const sostituti = JSON.parse(readFileSync(new URL("./video-sostituti.json", import.meta.url), "utf8"));
+
 const esiti = new Map();
 for (const r of csv(readFileSync(join(fonte, "Impostazioni/Procedure/Matrice-qualita.csv"), "utf8").replace(/^\uFEFF/, ""))) {
   const n = /^Guida (\d+)$/.exec(r["Guida testuale"] ?? "")?.[1];
@@ -100,7 +104,7 @@ for (const c of cards) {
   if (!percorso) throw new Error(`Guida ${id} senza pagina`);
   const a = c.aiuto ?? {};
   const base = (c.video ?? []).map(k => approvati.get(k)).find(Boolean);
-  const filmato = base ? video("guide", `Impostazioni/Procedure/${base}.mp4`) : undefined;
+  const filmato = (sostituti[id] && video("guide", sostituti[id])) || (base ? video("guide", `Impostazioni/Procedure/${base}.mp4`) : undefined);
   guide.push({
     indice: { id, titolo: c.titolo, percorso, domande: a.termini ? [a.termini] : [], faq: (a.faq ?? []).map(f => f[0]), testo: breve([a.scopo, ...c.passi].join(" "), 500), verificata: esiti.get(id) === true },
     dettaglio: {
@@ -118,7 +122,7 @@ for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.end
   for (const g of perUtente(JSON.parse(readFileSync(join(operativo, f), "utf8")).guide)) {
     guide.push({
       indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: [...g.domande, ...(modi[g.chiave] ?? [])], faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
-      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...(g.video && g.provata === true ? { video: video("operative", g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
+      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...((sostituti[g.chiave] ?? g.video) && g.provata === true ? { video: video("operative", sostituti[g.chiave] ?? g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
     });
   }
 }

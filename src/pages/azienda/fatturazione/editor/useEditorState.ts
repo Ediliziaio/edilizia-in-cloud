@@ -27,6 +27,8 @@ import {
 export type EditorState = Partial<DocumentoFiscale> & {
   _initialized?: boolean;
   _precompilaCoordinateAddebito?: boolean;
+  /** Il bollo l'ha tolto la persona: quello automatico non lo rimette. Non si salva. */
+  _bolloToltoAMano?: boolean;
   /** Il piano delle rate com'è stato scelto, col totale di allora: da qui si rifanno quando il totale cambia. */
   _pianoRate?: { totale?: number; importi: number[] };
 };

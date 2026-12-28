@@ -77,7 +77,7 @@ function Modulo({
   const { isNative } = useBillingMode();
   const { generate: generaPdf } = useShipmentDDTPDF();
   const crea = useCreateDdtFromUscita();
-  const [causale, setCausale] = useState<string>(causalePerDestinatario(uscita.destinatario_tipo));
+  const [causale, setCausale] = useState<string>(uscita.reso_fornitore ? "reso" : causalePerDestinatario(uscita.destinatario_tipo));
   const [porto, setPorto] = useState("Franco");
   const [colli, setColli] = useState(uscita.righe > 0 ? String(uscita.righe) : "");
   const [aspetto, setAspetto] = useState("");

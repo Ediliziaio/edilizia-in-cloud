@@ -64,7 +64,10 @@
 .sal-draft-dialog .sal-phase-nav [aria-pressed="true"] { background: hsl(24 95% 53% / .1); color: var(--blu, hsl(var(--primary))); font-weight: 600; }
 .dark .sal-draft-dialog .sal-phase-nav [aria-pressed="true"] { color: hsl(var(--foreground)); }
 .sal-draft-dialog .sal-phase-nav small { margin: 0; }
-.sal-draft-dialog .sal-phase-table, .sal-draft-dialog .sal-phase-table[data-confronto="true"] { min-width: 620px; }
+/* Il nome prende lo spazio che resta dalle colonne fisse: sotto queste misure si scorre di lato,
+   non si stringe il nome fino a una lettera per riga. Colonne fisse (500, 584 col confronto) + 200. */
+.sal-draft-dialog .sal-phase-table { min-width: 700px; }
+.sal-draft-dialog .sal-phase-table[data-confronto="true"] { min-width: 784px; }
 .sal-draft-dialog .sal-col-quantity { width: 150px; }
 .sal-draft-dialog .sal-col-previous { width: 84px; }
 .sal-draft-dialog .sal-col-progress { width: 88px; }

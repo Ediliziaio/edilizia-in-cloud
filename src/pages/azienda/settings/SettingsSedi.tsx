@@ -206,7 +206,8 @@ export default function SettingsSedi() {
   const permissions = usePermissions()
   const company_id = effectiveCompany?.id
   const qc = useQueryClient()
-  const { data: sedi = [], isLoading } = useSediList()
+  const { data: sediLette, isLoading, isError: sediNonLette, refetch: rileggiSedi } = useSediList()
+  const sedi = sediLette ?? []
   const legacyEditSedi = permissions.isAdmin || permissions.canEditSettingsOrders
   const { decide } = useActionPermissions()
   const canCreateSedi = decide('trasversale.1.2', legacyEditSedi).allowed
@@ -531,6 +532,13 @@ export default function SettingsSedi() {
             <div key={i} className="h-20 animate-pulse bg-muted rounded-lg" />
           ))}
         </div>
+      ) : sediNonLette && !sediLette ? (
+        <Alert variant="destructive">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            {t("Non riesco a caricare le sedi")}
+            <Button variant="outline" size="sm" onClick={() => void rileggiSedi()}>{t("Riprova")}</Button>
+          </AlertDescription>
+        </Alert>
       ) : sedi.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-10 gap-4 text-center">

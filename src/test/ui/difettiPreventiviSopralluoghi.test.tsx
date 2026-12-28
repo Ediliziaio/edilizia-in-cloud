@@ -73,7 +73,7 @@ describe("Impostazioni, programma di fatturazione", () => {
   it("senza programma collegato non dice che resta collegato", async () => {
     stato.programmi = []; stato.registro = [];
     conDati(<SettingsBilling />);
-    expect(await screen.findByText("Nessun log di sincronizzazione.")).toBeInTheDocument();
+    expect(await screen.findByText("Nessuna sincronizzazione.")).toBeInTheDocument();
     expect(screen.queryByText(/resta collegato/)).not.toBeInTheDocument();
   });
   it("il registro usa parole normali e lascia fuori le email", async () => {
