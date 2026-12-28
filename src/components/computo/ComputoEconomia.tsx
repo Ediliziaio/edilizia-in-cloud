@@ -154,7 +154,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
       <h3 className="text-sm font-semibold">{tTesto("Sconto")}</h3>
       <div className="flex flex-wrap gap-2">
         <div className="w-full space-y-1 sm:w-40"><Label htmlFor="sconto-tipo" className="text-xs">{tTesto("Tipo di sconto")}</Label>
-          <Select value={s.tipo} onValueChange={tipo => cambiaSconto({ tipo: tipo as BozzaComputo["sconto"]["tipo"] })}>
+          <Select value={s.tipo} onValueChange={tipo => cambiaSconto({ tipo: tipo as BozzaComputo["sconto"]["tipo"], valore: "" /* 60 € non diventano 60% */ })}>
             <SelectTrigger id="sconto-tipo" className="h-9"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="nessuno">{tTesto("Nessuno sconto")}</SelectItem><SelectItem value="percentuale">{tTesto("In percentuale")}</SelectItem><SelectItem value="importo">{tTesto("In euro")}</SelectItem></SelectContent>
           </Select></div>

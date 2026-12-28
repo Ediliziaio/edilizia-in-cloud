@@ -84504,5 +84504,13 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Vérifiez que le fichier vient bien de cette banque. S’il vient d’une autre, fermez et ouvrez le bon compte, ou créez-le.",
   "Ultimo aggiornamento riuscito: {valore}": "Dernière mise à jour réussie : {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Il ne manque que les nouveaux mouvements de cette banque : ceux déjà dans la liste restent. Réessayez avec « Actualiser les mouvements » dans l’onglet « Comptes et banques ».",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Sans technicien, le rendez-vous va dans l'agenda de l'entreprise et, si Google ou Apple sont connectés, là aussi, avec le nom, le téléphone et l'adresse du client.",
+  "Aggiorno l'elenco…": "Mise à jour de la liste…",
+  "Fatture importate": "Factures importées",
+  "Incasso segnato": "Encaissement noté",
+  "Acconto segnato": "Acompte noté",
+  "Incasso annullato": "Encaissement annulé",
+  "Aggiornamento dal programma": "Mise à jour du logiciel",
+  "Aggiornamento rifiutato": "Mise à jour refusée",
 };
 export default dizionario;

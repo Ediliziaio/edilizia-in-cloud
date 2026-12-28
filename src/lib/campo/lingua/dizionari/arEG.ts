@@ -84504,5 +84504,13 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "اتأكد إن الملف بتاع البنك ده. لو بتاع بنك تاني، اقفل وافتح الحساب الصح أو اعمله.",
   "Ultimo aggiornamento riuscito: {valore}": "آخر تحديث ناجح: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "الناقص بس الحركات الجديدة من البنك ده، واللي في القايمة فاضلة زي ما هي. جرّب تاني من «حدّث الحركات» في صفحة «الحسابات والبنوك».",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "من غير فني، الميعاد بيروح في تقويم الشركة، ولو Google أو Apple متوصلين بيروح هناك كمان، باسم العميل وتليفونه وعنوانه.",
+  "Aggiorno l'elenco…": "بحدّث القائمة…",
+  "Fatture importate": "الفواتير اتستوردت",
+  "Incasso segnato": "التحصيل اتسجل",
+  "Acconto segnato": "الدفعة المقدمة اتسجلت",
+  "Incasso annullato": "التحصيل اتلغى",
+  "Aggiornamento dal programma": "تحديث من البرنامج",
+  "Aggiornamento rifiutato": "التحديث اترفض",
 };
 export default dizionario;

@@ -84504,5 +84504,13 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Comprueba que el archivo sea de este banco. Si es de otro, cierra y abre la cuenta correcta, o créala.",
   "Ultimo aggiornamento riuscito: {valore}": "Última actualización correcta: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Solo faltan los movimientos nuevos de este banco: los que ya están en la lista se conservan. Vuelve a intentarlo con «Actualizar movimientos» en la pestaña «Cuentas y bancos».",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Sin técnico, la cita va al calendario de la empresa y, si Google o Apple están conectados, también allí, con nombre, teléfono y dirección del cliente.",
+  "Aggiorno l'elenco…": "Actualizando la lista…",
+  "Fatture importate": "Facturas importadas",
+  "Incasso segnato": "Cobro registrado",
+  "Acconto segnato": "Anticipo registrado",
+  "Incasso annullato": "Cobro anulado",
+  "Aggiornamento dal programma": "Actualización del programa",
+  "Aggiornamento rifiutato": "Actualización rechazada",
 };
 export default dizionario;

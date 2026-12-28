@@ -84786,5 +84786,13 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Verifică dacă fișierul este de la această bancă. Dacă este de la alta, închide și deschide contul corect sau creează-l.",
   "Ultimo aggiornamento riuscito: {valore}": "Ultima actualizare reușită: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Lipsesc doar mișcările noi ale acestei bănci: cele deja în listă rămân. Încearcă din nou cu „Actualizează tranzacțiile” în fila „Conturi și bănci”.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Fără un tehnician, programarea ajunge în calendarul firmei și, dacă Google sau Apple sunt conectate, și acolo, cu numele, telefonul și adresa clientului.",
+  "Aggiorno l'elenco…": "Actualizez lista…",
+  "Fatture importate": "Facturi importate",
+  "Incasso segnato": "Încasare înregistrată",
+  "Acconto segnato": "Avans înregistrat",
+  "Incasso annullato": "Încasare anulată",
+  "Aggiornamento dal programma": "Actualizare din program",
+  "Aggiornamento rifiutato": "Actualizare respinsă",
 };
 export default dizionario;

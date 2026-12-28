@@ -84504,5 +84504,13 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Check that the file belongs to this bank. If it is from another one, close this and open the right account, or create it.",
   "Ultimo aggiornamento riuscito: {valore}": "Last successful update: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Only the new transactions from this bank are missing: those already listed stay. Try again with “Refresh transactions” in the “Accounts and banks” tab.",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Without a technician the appointment goes into the company calendar and, if Google or Apple are connected, there too, with the customer's name, phone and address.",
+  "Aggiorno l'elenco…": "Updating the list…",
+  "Fatture importate": "Invoices imported",
+  "Incasso segnato": "Payment recorded",
+  "Acconto segnato": "Part payment recorded",
+  "Incasso annullato": "Payment undone",
+  "Aggiornamento dal programma": "Update from the program",
+  "Aggiornamento rifiutato": "Update rejected",
 };
 export default dizionario;

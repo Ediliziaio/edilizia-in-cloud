@@ -84766,5 +84766,13 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Kontrollo që skedari të jetë i kësaj banke. Nëse është i një tjetre, mbylle dhe hap llogarinë e duhur, ose krijoje.",
   "Ultimo aggiornamento riuscito: {valore}": "Përditësimi i fundit i suksesshëm: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Mungojnë vetëm lëvizjet e reja të kësaj banke: ato që janë në listë mbeten. Provo përsëri me «Përditëso lëvizjet» te skeda «Llogaritë dhe bankat».",
+  "Senza un tecnico l'appuntamento va nel calendario dell'azienda e, se Google o Apple sono collegati, anche lì, con nome, telefono e indirizzo del cliente.": "Pa teknik, takimi shkon në kalendarin e firmës dhe, nëse Google ose Apple janë të lidhura, edhe atje, me emrin, telefonin dhe adresën e klientit.",
+  "Aggiorno l'elenco…": "Po përditësoj listën…",
+  "Fatture importate": "Faturat u importuan",
+  "Incasso segnato": "Arkëtimi u shënua",
+  "Acconto segnato": "Paradhënia u shënua",
+  "Incasso annullato": "Arkëtimi u anulua",
+  "Aggiornamento dal programma": "Përditësim nga programi",
+  "Aggiornamento rifiutato": "Përditësimi u refuzua",
 };
 export default dizionario;
