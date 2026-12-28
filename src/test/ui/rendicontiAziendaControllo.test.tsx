@@ -9,7 +9,7 @@ const stato = vi.hoisted(() => ({ righe: [] as unknown[], arretrati: null as unk
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, user: { id: "u" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrderAmounts: true, canEditOrders: stato.modifica }) }));
 vi.mock("@/hooks/useArretratiControllo", () => ({ useArretratiControllo: () => ({ data: stato.arretrati }),
-  useArretratiPerMese: () => ({ data: [{ mese: "2026-11", rapportini: 9, rendiconti: 0 }, { mese: "2026-10", rapportini: 3, rendiconti: 5 }], isLoading: false, isError: false, refetch: () => undefined }) }));
+  useArretratiPerMese: () => ({ data: [{ mese: "2026-11", rapportini: 9, rendiconti: 0 }, { mese: "2026-10", rapportini: 3, rendiconti: 5 }], isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/lib/rendiconti/confermaMolti", () => ({ confermaScelto: stato.conferma }));
 vi.mock("@/lib/campo/workDay", async (orig) => ({ ...(await orig<object>()), campoWorkDay: () => "2026-12-28" }));
 vi.mock("@/lib/rendiconti/rendicontiAzienda", async (orig) => ({ ...(await orig<object>()), elencoRendicontiAzienda: async () => stato.righe }));

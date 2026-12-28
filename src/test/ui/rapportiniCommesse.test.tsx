@@ -59,7 +59,7 @@ vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () =
 vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
 vi.mock("@/hooks/useArretratiControllo", () => ({ useArretratiControllo: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { data: stato.arretrati }; },
-  useArretratiPerMese: () => ({ data: [{ mese: "2026-08", rapportini: 9, rendiconti: 0 }, { mese: "2026-07", rapportini: 3, rendiconti: 5 }], isLoading: false, isError: false, refetch: () => undefined }) }));
+  useArretratiPerMese: () => ({ data: [{ mese: "2026-08", rapportini: 9, rendiconti: 0 }, { mese: "2026-07", rapportini: 3, rendiconti: 5 }], isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/lib/campo/approvaMolti", async (orig) => ({ ...(await orig<object>()), approvaRapportini: stato.approva }));
 
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";
