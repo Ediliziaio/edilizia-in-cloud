@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const mock = vi.hoisted(() => ({ rpc: vi.fn(), toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -20,7 +21,7 @@ beforeEach(() => { vi.clearAllMocks(); mock.rpc.mockResolvedValue({}); });
 describe("esito del motore nel popup del movimento", () => {
   it("conferma un'alternativa con la conferma di sempre, passando la quota come importo", async () => {
     const fatto = vi.fn();
-    render(<AlternativeEsito company="c" movement={movimento} esito={esito} puoAbbinare onAbbinato={fatto} />);
+    render(<QueryClientProvider client={new QueryClient()}><AlternativeEsito company="c" movement={movimento} esito={esito} puoAbbinare onAbbinato={fatto} /></QueryClientProvider>);
     expect(screen.getByText("2 alternative")).toBeInTheDocument();
     // Il giroconto non si conferma da qui: è un movimento, non una fattura o una scadenza.
     expect(screen.getByText("a mano")).toBeInTheDocument();

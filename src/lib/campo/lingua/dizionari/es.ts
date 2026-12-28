@@ -84408,5 +84408,12 @@ const dizionario: Dizionario = {
   "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Las opciones por actividad aún no están activas: usa «Datos, límites y plantillas».",
   "Le scelte per singola attività non sono ancora attive.": "Las opciones por actividad aún no están activas.",
   "«Diventa Venditore»": "«Pasa a ser Vendedor»",
+  "nella causale del movimento non compare «{nome}». Controlla che il fornitore sia quello giusto.": "el concepto del movimiento no menciona «{nome}». Comprueba que el proveedor sea el correcto.",
+  "la fattura è del {emissione}, dopo il pagamento del {pagamento}. Controlla che non sia un’altra fattura.": "la factura es del {emissione}, posterior al pago del {pagamento}. Comprueba que no sea otra factura.",
+  "Non è stato possibile leggere la data delle fatture: controllala prima di confermare.": "No se pudo leer la fecha de las facturas: compruébala antes de confirmar.",
+  "Tutti i {n} movimenti risultano entrate.": "Los {n} movimientos aparecen todos como ingresos.",
+  "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Si el extracto también incluye pagos, las salidas se registrarían como cobros y el saldo sería incorrecto.",
+  "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Usa «Entradas/Salidas separadas» y asocia la columna de las salidas, o pon el signo menos delante de las salidas en el archivo.",
+  "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Compara las filas con el documento antes de importar, o usa el archivo CSV o Excel del banco.",
 };
 export default dizionario;

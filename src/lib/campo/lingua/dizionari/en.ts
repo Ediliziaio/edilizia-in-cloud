@@ -84408,5 +84408,12 @@ const dizionario: Dizionario = {
   "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Per-activity choices are not active yet: use “Data, limits and templates”.",
   "Le scelte per singola attività non sono ancora attive.": "Per-activity choices are not active yet.",
   "«Diventa Venditore»": "“Becomes Salesperson”",
+  "nella causale del movimento non compare «{nome}». Controlla che il fornitore sia quello giusto.": "the transaction description does not mention “{nome}”. Check that this is the right supplier.",
+  "la fattura è del {emissione}, dopo il pagamento del {pagamento}. Controlla che non sia un’altra fattura.": "the invoice is dated {emissione}, after the payment of {pagamento}. Check that it is not a different invoice.",
+  "Non è stato possibile leggere la data delle fatture: controllala prima di confermare.": "The invoice dates could not be read: check them before confirming.",
+  "Tutti i {n} movimenti risultano entrate.": "All {n} transactions appear as income.",
+  "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "If the statement also includes payments, the outgoings would be recorded as income and the balance would be wrong.",
+  "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Use “Separate income/outgoings” and map the outgoings column, or put a minus sign in front of the outgoings in the file.",
+  "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Compare the rows with the document before importing, or use the bank’s CSV or Excel file.",
 };
 export default dizionario;

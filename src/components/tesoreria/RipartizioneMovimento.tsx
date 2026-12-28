@@ -54,6 +54,7 @@ export function RipartizioneMovimento({
   caricando = false,
   onModificata,
   altre,
+  avvisi,
 }: {
   /** Quanto del movimento è ancora da abbinare. */
   resto: number;
@@ -68,6 +69,8 @@ export function RipartizioneMovimento({
   onModificata?: (modificata: boolean) => void;
   /** Il pulsante che chiede al server la pagina successiva: sta in fondo alla tendina. */
   altre?: ReactNode;
+  /** Cosa non torna nei documenti scelti: sta sotto le righe, prima di «Conferma». */
+  avvisi?: (scelti: CandidatoRipartizione[]) => ReactNode;
 }) {
   const tr = useT();
   const [importi, setImporti] = useState<Record<string, string>>({});
@@ -198,6 +201,8 @@ export function RipartizioneMovimento({
           })}
         </ul>
       )}
+
+      {righe.length > 0 && avvisi?.(righe.map((r) => r.candidato))}
 
       {modificata && <div>
         <Label className="text-xs" htmlFor="nota-ripartizione">{tr("Nota (opzionale)")}</Label>

@@ -84670,5 +84670,12 @@ const dizionario: Dizionario = {
   "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Zgjedhjet për çdo veprimtari nuk janë ende aktive: përdor «Të dhënat, kufijtë dhe modelet».",
   "Le scelte per singola attività non sono ancora attive.": "Zgjedhjet për çdo veprimtari nuk janë ende aktive.",
   "«Diventa Venditore»": "«Bëhet Shitës»",
+  "nella causale del movimento non compare «{nome}». Controlla che il fornitore sia quello giusto.": "përshkrimi i lëvizjes nuk përmend «{nome}». Kontrollo që furnitori të jetë i duhuri.",
+  "la fattura è del {emissione}, dopo il pagamento del {pagamento}. Controlla che non sia un’altra fattura.": "fatura është e datës {emissione}, pas pagesës së {pagamento}. Kontrollo që të mos jetë një faturë tjetër.",
+  "Non è stato possibile leggere la data delle fatture: controllala prima di confermare.": "Data e faturave nuk u lexua dot: kontrolloje para se të konfirmosh.",
+  "Tutti i {n} movimenti risultano entrate.": "Të {n} lëvizjet dalin të gjitha si hyrje.",
+  "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Nëse ekstrakti përmban edhe pagesa, daljet do të regjistroheshin si arkëtime dhe gjendja do të ishte e gabuar.",
+  "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Përdor «Hyrje/Dalje të ndara» dhe lidh kolonën e daljeve, ose vendos shenjën minus para daljeve në skedar.",
+  "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Krahaso rreshtat me dokumentin para importimit, ose përdor skedarin CSV apo Excel të bankës.",
 };
 export default dizionario;

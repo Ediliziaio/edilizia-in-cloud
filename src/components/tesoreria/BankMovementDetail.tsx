@@ -1,3 +1,4 @@
+import { AvvisiAbbinamento } from "@/components/tesoreria/AvvisiAbbinamento";
 import { coincideImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useCandidatiBanca } from "./useCandidatiBanca";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -894,6 +895,7 @@ function FinancialPicker({
         onConferma={(r, n) => void confirm(r, n)}
         onModificata={onDirtyChange}
         altre={altre}
+        avvisi={(scelti) => <AvvisiAbbinamento company={company} movimento={m} documenti={scelti} />}
       />
       <p className="text-xs text-muted-foreground">
         {m.transaction_type === "credit"

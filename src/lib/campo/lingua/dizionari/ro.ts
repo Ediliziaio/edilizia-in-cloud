@@ -84690,5 +84690,12 @@ const dizionario: Dizionario = {
   "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Alegerile pe fiecare activitate nu sunt încă active: folosește «Date, limite și modele».",
   "Le scelte per singola attività non sono ancora attive.": "Alegerile pe fiecare activitate nu sunt încă active.",
   "«Diventa Venditore»": "«Devine Agent de vânzări»",
+  "nella causale del movimento non compare «{nome}». Controlla che il fornitore sia quello giusto.": "descrierea mișcării nu conține „{nome}”. Verifică dacă furnizorul este cel corect.",
+  "la fattura è del {emissione}, dopo il pagamento del {pagamento}. Controlla che non sia un’altra fattura.": "factura este din {emissione}, după plata din {pagamento}. Verifică să nu fie altă factură.",
+  "Non è stato possibile leggere la data delle fatture: controllala prima di confermare.": "Data facturilor nu a putut fi citită: verific-o înainte de a confirma.",
+  "Tutti i {n} movimenti risultano entrate.": "Toate cele {n} mișcări apar ca intrări.",
+  "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "Dacă extrasul conține și plăți, ieșirile ar fi înregistrate ca încasări, iar soldul ar fi greșit.",
+  "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "Folosește „Intrări/Ieșiri separate” și asociază coloana ieșirilor sau pune semnul minus în fața ieșirilor din fișier.",
+  "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "Compară rândurile cu documentul înainte de import sau folosește fișierul CSV ori Excel al băncii.",
 };
 export default dizionario;

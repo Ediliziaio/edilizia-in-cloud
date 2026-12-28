@@ -84408,5 +84408,12 @@ const dizionario: Dizionario = {
   "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "خيارات كل نشاط على حدة غير مفعّلة بعد: استخدم «البيانات والحدود والنماذج».",
   "Le scelte per singola attività non sono ancora attive.": "خيارات كل نشاط على حدة غير مفعّلة بعد.",
   "«Diventa Venditore»": "«يصبح بائعًا»",
+  "nella causale del movimento non compare «{nome}». Controlla che il fornitore sia quello giusto.": "بيان الحركة مفيهوش «{nome}». اتأكد إن ده المورد الصح.",
+  "la fattura è del {emissione}, dopo il pagamento del {pagamento}. Controlla che non sia un’altra fattura.": "الفاتورة بتاريخ {emissione}، بعد الدفع اللي تم في {pagamento}. اتأكد إنها مش فاتورة تانية.",
+  "Non è stato possibile leggere la data delle fatture: controllala prima di confermare.": "ماقدرناش نقرا تاريخ الفواتير: راجعه قبل التأكيد.",
+  "Tutti i {n} movimenti risultano entrate.": "كل الحركات وعددها {n} ظاهرة كإيرادات.",
+  "Se nell’estratto ci sono anche pagamenti, le uscite entrerebbero come incassi e il saldo sarebbe sbagliato.": "لو كشف الحساب فيه كمان مدفوعات، المصروفات هتتسجل كإيرادات والرصيد هيبقى غلط.",
+  "Usa «Entrate/Uscite separate» e associa la colonna delle uscite, oppure metti il segno meno davanti alle uscite nel file.": "استخدم «الوارد/الصادر منفصلين» واربط عمود المصروفات، أو حط علامة ناقص قدام المصروفات في الملف.",
+  "Confronta le righe con il documento prima di importare, oppure usa il file CSV o Excel della banca.": "قارن الصفوف بالمستند قبل الاستيراد، أو استخدم ملف CSV أو Excel بتاع البنك.",
 };
 export default dizionario;

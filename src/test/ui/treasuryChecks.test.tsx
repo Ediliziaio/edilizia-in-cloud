@@ -32,10 +32,22 @@ it("distingue due conti o valute e non segnala una stessa riga due volte",()=>{
 it.each([["2026-03-28T19:00Z","2026-03-29T05:00Z"],["2026-10-24T20:30Z","2026-10-25T06:00Z"],["2026-12-14T06:00Z","2026-12-14T17:00Z"]])("orario italiano dopo %s",(from,to)=>{
  expect(nextBankSlot(new Date(from))).toEqual(new Date(to));
 });
+it("un abbinamento pieno ma con la fattura successiva al pagamento chiede conferma e dice perché",()=>{
+ const abbina=vi.fn();
+ const c={tipo:"ricevuta",id:"fatt",key:"k",titolo:"Fattura 9",residuo:60};
+ const controlli={avvisi:[{tipo:"data",key:"k",titolo:"Fattura 9",emissione:"2026-12-20",pagamento:"2026-12-12"}],inLettura:false,dateNonLette:false};
+ const s={movementId:"m1",candidati:{},puoAbbinare:true,abbina,controlli,migliori:[{c,punteggio:100,motivi:["Stesso importo","Stessa controparte"]}]} as unknown as SuggerimentiMovimento;
+ render(<SuggerimentiAbbinamento s={s} resto={60}/>);
+ fireEvent.click(screen.getByRole("button",{name:/Abbina Fattura 9/}));
+ expect(abbina).not.toHaveBeenCalled();
+ expect(screen.getByText(/dopo il pagamento del/)).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Conferma"}));
+ expect(abbina).toHaveBeenCalledExactlyOnceWith(c);
+});
 it("un abbinamento parziale richiede conferma e si annulla senza scrivere",()=>{
  const abbina=vi.fn();
  const c={tipo:"costo",id:"fatt",key:"k",titolo:"Acquisto",residuo:90};
- const s={movementId:"m1",candidati:{},puoAbbinare:true,abbina,migliori:[{c,punteggio:80,motivi:["Stessa controparte"]}]} as unknown as SuggerimentiMovimento;
+ const s={movementId:"m1",candidati:{},puoAbbinare:true,abbina,controlli:{avvisi:[],inLettura:false,dateNonLette:false},migliori:[{c,punteggio:80,motivi:["Stessa controparte"]}]} as unknown as SuggerimentiMovimento;
  const view=render(<SuggerimentiAbbinamento s={s} resto={60}/>);
  const start=()=>fireEvent.click(screen.getByRole("button",{name:/Abbina Acquisto/}));
  start();
