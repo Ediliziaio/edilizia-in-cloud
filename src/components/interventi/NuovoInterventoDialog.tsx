@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyCustomers } from "@/hooks/useCompanyCustomers";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
+import { AvvisoCommessaInAssistenza } from "@/components/tickets/AvvisoCommessaInAssistenza";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -460,6 +461,8 @@ export function NuovoInterventoDialog({
               </Select>
             </div>
           )}
+
+          {customerId && <AvvisoCommessaInAssistenza companyId={effectiveCompany?.id} orderId={orderId} />}
 
           {/* Note */}
           <div className="space-y-1.5">
