@@ -15,6 +15,7 @@
  * Solo titolare e ufficio (company_admin, company_staff) dell'azienda.
  */
 import { getCorsHeaders } from "../_shared/headers.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { conArchivioDelServer } from "../_shared/archivioDelServer.ts";
 import { ruoliNellAzienda } from "../_shared/amministraAzienda.ts";

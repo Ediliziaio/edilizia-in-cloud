@@ -34,7 +34,9 @@ describe("le funzioni che leggono un archivio chiuso agli utenti", () => {
     ["collaudo-commessa", /conArchivioDelServer\(supabaseAdmin,[\s\S]{0,220}, bucket\)/],
     ["fea-firmatario-azienda", /conArchivioDelServer\(conUtente,[\s\S]{0,220}, "fea-identita"\)/],
   ])("%s lo dichiara col nome scritto nel codice", (funzione, attesa) => {
-    expect(readFileSync(`supabase/functions/${funzione}/index.ts`, "utf8")).toMatch(attesa);
+    const codice = readFileSync(`supabase/functions/${funzione}/index.ts`, "utf8");
+    expect(codice).toMatch(attesa);
+    expect(codice).toMatch(/import \{ ?createClient ?\} from/);
   });
   it("il verbale di collaudo usa il suo archivio fisso", () => {
     expect(readFileSync("supabase/functions/collaudo-commessa/index.ts", "utf8")).toContain('const bucket = "order-acceptance-reports";');
