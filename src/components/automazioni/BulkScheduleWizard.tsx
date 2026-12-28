@@ -21,6 +21,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -492,10 +493,10 @@ export function BulkScheduleWizard({ open, onClose, daModificare = null }: Props
             {templateMode === "static" && (
               <div>
                 <Label className="text-xs">{tr("Testo")}</Label>
-                <Textarea
+                <TestoCheCresce
                   value={templateBody}
                   onChange={(e) => setTemplateBody(e.target.value)}
-                  rows={4}
+                  minRighe={4} maxAltezza={360}
                   className="mt-1"
                 />
                 <div className="mt-2">

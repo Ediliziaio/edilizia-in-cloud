@@ -24,9 +24,9 @@ export function CompanyWhatsappEditor({ text, onTextChange, file, onFileChange, 
   const [tools,setTools]=useState(false);
   useLayoutEffect(()=>{
     const el=input.current;
-    if(!compact || !el) return;
+    if(!el) return;
     el.style.height="auto";
-    el.style.height=Math.min(el.scrollHeight,128)+"px";
+    el.style.height=Math.min(el.scrollHeight,compact?200:420)+"px";
   },[text,compact,preview]);
   const attach=(files:FileList)=>{
     if(!files.length || busy || recording) return;
@@ -61,7 +61,7 @@ export function CompanyWhatsappEditor({ text, onTextChange, file, onFileChange, 
       </div>}
       {preview ? <div className="w-full max-h-40 overflow-auto bg-emerald-50/40 p-4"><div className="ml-auto max-w-[90%] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm border bg-background p-3 text-sm">{text || "Il tuo messaggio apparirà qui."}</div><p className="mt-3 text-xs text-muted-foreground">Il testo viene inviato con la sintassi WhatsApp: *grassetto*, _corsivo_.</p></div> :
         <Textarea ref={input} id={id} aria-label={label} placeholder="Scrivi il messaggio…" value={text} disabled={busy} maxLength={Math.max(limit, text.length)}
-          rows={compact?1:5} className={(compact?"min-h-10 min-w-0 flex-1 resize-none px-2 py-2.5 ":"min-h-40 resize-y p-3 ")+"border-0 shadow-none focus-visible:ring-inset focus-visible:ring-1"}
+          rows={compact?1:5} className={(compact?"min-h-10 min-w-0 flex-1 resize-none px-2 py-2.5 ":"min-h-40 resize-none p-3 ")+"border-0 shadow-none focus-visible:ring-inset focus-visible:ring-1"}
           onChange={e => onTextChange(e.target.value)} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!disabled && !recording && !busy && !tooLong && (text.trim() || file)) onSend(); } }} />}
       {compact && !file && <VoiceDraft disabled={disabled || busy} lock={v=>{setRecording(v);onRecording?.(v)}} attach={onFileChange}/>}
       {file?.type==="audio/wav" && <VoicePreview file={file}/>}

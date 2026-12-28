@@ -325,4 +325,66 @@ describe("contabilità: il giornale dai documenti", () => {
       expect(await saldi()).toEqual({ "06.02": -40, "30.04": 140 });
     });
   });
+
+  // Dopo «dopo la correzione»: parte dal generatore già corretto, com'è in produzione.
+  describe("note di credito: lo storno conta una volta sola", () => {
+    const emessa = (n: number, tipo: string, stato: string) => metti("documenti_fiscali", { id: id(n), company_id: az, tipo, numero: `E-${n}`, anno: 2026, data_emissione: "2026-02-10", stato,
+      imponibile_totale: 50000, iva_totale: 11000, totale_documento: 61000 });
+    /** `pagato` è quello che dicono i saldi della fattura: rate, banca, segnata pagata a mano. */
+    const storno = (fattura: number, importo: number, pagato: number) => db.exec(`insert into note_credito_storni(company_id,fattura_id,importo) values('${az}','${id(fattura)}',${importo});
+      insert into test_saldi values('${id(fattura)}',${pagato})`);
+    beforeAll(async () => {
+      await db.exec(`create table if not exists note_credito_storni(company_id uuid, fattura_id uuid, importo numeric);
+        create table if not exists test_saldi(id uuid, pagato numeric);
+        create or replace function private.fatture_ricevute_calcola_saldi(p_company_id uuid, p_anno integer, p_fattura uuid) returns table(id uuid, pagato numeric)
+          language sql stable as $$ select t.id, t.pagato from public.test_saldi t where t.id = p_fattura $$;`);
+      const sql = await readFile("supabase/migrations/20300131201000_contabilita_note_di_credito_una_volta.sql", "utf8");
+      await db.exec(`begin; ${sql} commit;`);
+      await db.exec(`begin; ${sql} commit;`);
+    }, 60000);
+
+    it("fattura emessa stornata per intero: ricavo, IVA e cliente a zero, non sotto", async () => {
+      await emessa(20, "fattura", "stornata");
+      await emessa(21, "nota_credito", "emessa");
+      await genera();
+      expect(await saldi()).toEqual({});
+    });
+    it("una fattura annullata resta fuori", async () => {
+      await emessa(20, "fattura", "annullata");
+      await genera();
+      expect(await saldi()).toEqual({});
+    });
+    it("fattura fornitore chiusa tutta dalla nota: nessuna uscita dalla banca", async () => {
+      await ricevuta(30, { pagata_il: "2026-03-01" });
+      await storno(30, 1220, 0);
+      await genera();
+      expect(await saldi()).toEqual({ "05.10": 220, "13.04": -1220, "30.01": 1000 });
+    });
+    it("la nota arriva dopo la registrazione: il pagamento già scritto si toglie", async () => {
+      await ricevuta(30, { pagata_il: "2026-03-01" });
+      await genera();
+      expect(await saldi()).toEqual({ "05.10": 220, "30.01": 1000 });
+      await storno(30, 1220, 0);
+      await genera();
+      expect(await saldi()).toEqual({ "05.10": 220, "13.04": -1220, "30.01": 1000 });
+    });
+    it("nota per metà: esce solo l'altra metà", async () => {
+      await ricevuta(30, { pagata_il: "2026-03-01" });
+      await storno(30, 610, 610);
+      await genera();
+      expect(await saldi()).toMatchObject({ "13.04": -610 });
+    });
+    it("pagata per intero prima della nota: il pagamento resta intero", async () => {
+      await ricevuta(30, { pagata_il: "2026-03-01" });
+      await storno(30, 1220, 1220);
+      await genera();
+      expect(await saldi()).toEqual({ "05.10": 220, "30.01": 1000 });
+    });
+    it("con la ritenuta, la parte non pagata non la versa nessuno", async () => {
+      await ricevuta(30, { pagata_il: "2026-03-01", ritenuta_importo: 200, netto_a_pagare: 1020 });
+      await storno(30, 510, 510);
+      await genera();
+      expect(await saldi()).toMatchObject({ "13.12": -100, "13.04": -610 });
+    });
+  });
 });

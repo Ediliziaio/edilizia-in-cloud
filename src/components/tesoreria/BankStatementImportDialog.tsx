@@ -12,19 +12,12 @@ import { formatCurrency } from "@/lib/formatters";
 import { useManualTreasury, type ManualAccount, type ManualTxInput } from "@/hooks/useManualTreasury";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { soloEntrate } from "@/lib/finance/avvisiAbbinamento";
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
+import { colonneEstratto, importoEstratto, possibiliDoppioni } from "@/lib/finance/letturaEstratto";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { dateItaliane } from "./RipartizioneMovimento";
 import { AvvisiLettura, type QuadraturaLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
 
-// "1.234,56" (IT) o "1234.56" → number
-function parseAmount(v: unknown): number {
-  if (v == null) return NaN;
-  let s = String(v).trim().replace(/[€\s]/g, "");
-  if (s === "") return NaN;
-  if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", "."); // 1.234,56
-  else if (s.includes(",")) s = s.replace(",", "."); // 1234,56
-  const n = Number(s);
-  return isFinite(n) ? n : NaN;
-}
 // "31/12/2026" | "2026-12-31" | "31-12-2026" → yyyy-MM-dd
 function parseDate(v: unknown): string | null {
   if (!v) return null;
@@ -38,10 +31,6 @@ function parseDate(v: unknown): string | null {
   const data = `${anno}-${m.padStart(2, "0")}-${giorno.padStart(2, "0")}`;
   const utc = new Date(`${data}T00:00:00Z`);
   return Number.isFinite(utc.getTime()) && utc.toISOString().slice(0, 10) === data ? data : null;
-}
-function detect(headers: string[], keys: string[]): string {
-  const h = headers.find((x) => keys.some((k) => x.toLowerCase().includes(k)));
-  return h ?? "__none__";
 }
 // CSV robusto: autodetect delimitatore ; o , con gestione virgolette
 function parseCSV(text: string): Record<string, string>[] {
@@ -67,6 +56,7 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
 }) {
   const tr = useT();
   const { bulkInsert } = useManualTreasury();
+  const confirm = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const [rawRows, setRawRows] = useState<Record<string, string>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
@@ -74,6 +64,7 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
   const [amountMode, setAmountMode] = useState<"single" | "split">("single");
   const [aiRows, setAiRows] = useState<ManualTxInput[]>([]);
   const [avvisiAi, setAvvisiAi] = useState<{ lettura?: RiepilogoLettura; quadratura?: QuadraturaLettura | null } | null>(null);
+  const [daCsv, setDaCsv] = useState(false);
   const [busy, setBusy] = useState(false);
   const [erroreImport, setErroreImport] = useState<string | null>(null);
 
@@ -81,7 +72,9 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
     setBusy(true);
     try {
       let rows: Record<string, string>[] = [];
-      if (f.name.toLowerCase().endsWith(".csv") || f.type.includes("csv")) {
+      const csv = f.name.toLowerCase().endsWith(".csv") || f.type.includes("csv");
+      setDaCsv(csv);
+      if (csv) {
         rows = parseCSV(await f.text());
       } else {
         const ExcelJS = (await import("exceljs")).default;
@@ -106,13 +99,8 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
       if (!rows.length) { toast.error(tr("File vuoto o non leggibile")); return; }
       const hs = Object.keys(rows[0]);
       setHeaders(hs); setRawRows(rows);
-      setMap({
-        date: detect(hs, ["data", "date", "valuta"]),
-        desc: detect(hs, ["descr", "causale", "operazione", "dettagli"]),
-        amount: detect(hs, ["importo", "amount", "saldo"]),
-        entrate: detect(hs, ["entrate", "accredit", "avere", "dare in"]),
-        uscite: detect(hs, ["uscite", "addebit", "dare", "avere out"]),
-      });
+      const proposta = colonneEstratto(hs);
+      setMap(proposta.colonne); setAmountMode(proposta.modo);
     } catch (e) { toast.error(tr("Errore lettura file"), { description: String((e as Error).message) }); }
     finally { setBusy(false); }
   }
@@ -125,9 +113,9 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
     return rawRows.map((r) => {
       const date = parseDate(r[map.date]);
       let amount: number;
-      if (amountMode === "single") amount = parseAmount(r[map.amount]);
+      if (amountMode === "single") amount = importoEstratto(r[map.amount], daCsv);
       else {
-        const inc = parseAmount(r[map.entrate]); const out = parseAmount(r[map.uscite]);
+        const inc = importoEstratto(r[map.entrate], daCsv); const out = importoEstratto(r[map.uscite], daCsv);
         amount = (isFinite(inc) ? Math.abs(inc) : 0) - (isFinite(out) ? Math.abs(out) : 0);
       }
       if (!date || !isFinite(amount) || amount === 0) return null;
@@ -176,6 +164,23 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
     setErroreImport(null);
     if (!rows.length) { setErroreImport(tr("Nessun movimento valido da importare")); return; }
     try {
+      // Lo stesso mese da CSV e poi da PDF ha causali diverse: si riconosce da data e importo. Due pagamenti
+      // uguali nello stesso giorno possono essere veri, quindi decide chi importa.
+      const date = rows.map((r) => r.booking_date).sort();
+      const presenti = await tutteLePagine<{ booking_date: string; amount: number; external_transaction_id: string | null }>((da, a) => supabase
+        .from("bank_transactions").select("booking_date, amount, external_transaction_id")
+        .eq("account_id", account.id).gte("booking_date", date[0]).lte("booking_date", date[date.length - 1])
+        .order("id").range(da, a) as never);
+      const chiavi = new Set(presenti.map((p) => p.external_transaction_id));
+      const chiaveDi = (r: ManualTxInput) => `${account.id}:${r.external_transaction_id}`.slice(0, 250);
+      const nuove = rows.filter((r) => !chiavi.has(chiaveDi(r)));
+      const giaRiconosciute = new Set(rows.map(chiaveDi));
+      const doppioni = possibiliDoppioni(nuove, presenti.filter((p) => !giaRiconosciute.has(p.external_transaction_id ?? "")));
+      if (doppioni > 0 && !await confirm({
+        title: tr("{n} movimenti potrebbero essere già presenti", { n: doppioni }),
+        description: tr("Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte."),
+        confirmLabel: tr("Importa comunque"),
+      })) return;
       await bulkInsert.mutateAsync({ account_id: account.id, rows, source: rows[0].source === "import_ai" ? "import_ai" : "import_csv" });
       onImported(); onOpenChange(false);
       setRawRows([]); setHeaders([]); setAiRows([]); setAvvisiAi(null);

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
+import { endOfMonth, format, parseISO, startOfMonth, subDays, subMonths } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -302,6 +302,16 @@ export function usePrimaNota(
       .order("id", { ascending: false }).range(da, a));
   };
 
+  /** Il saldo del giorno prima del periodo, con gli stessi filtri: il registro stampato parte da lì, non da zero. */
+  const saldoPrimaDelPeriodo = async (): Promise<number> => {
+    if (!parametri.p_from_date) return 0;
+    const { data, error } = await supabase.rpc("prima_nota_riepilogo_filtrato", {
+      ...parametri, p_from_date: undefined, p_to_date: format(subDays(parseISO(parametri.p_from_date), 1), "yyyy-MM-dd"),
+    });
+    if (error) throw error;
+    return Number(data?.[0]?.saldo ?? 0);
+  };
+
   const createMutation = useMutation({
     retry: false,
     mutationFn: async (richiesta: RichiestaRegistrazioneManuale) => {
@@ -491,5 +501,6 @@ export function usePrimaNota(
     removeMany: deleteManyMutation,
     update: updateMutation,
     fetchAllForExport,
+    saldoPrimaDelPeriodo,
   };
 }

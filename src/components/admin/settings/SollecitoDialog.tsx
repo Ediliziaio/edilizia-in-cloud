@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { linkWhatsApp } from "@/lib/opportunita/appuntamentoPrecompilato";
 import { mesiAperti, type EventoCliente, type IncassoRegistro } from "./contiServizi";
@@ -95,7 +95,7 @@ function Contenuto<T extends ContrattoRiga>({ cliente, incassi, meseCorrente, se
     </DialogHeader>
     <div className="grid gap-1.5">
       <Label htmlFor="testo-sollecito">Messaggio</Label>
-      <Textarea id="testo-sollecito" value={testo} onChange={(e) => setTesto(e.target.value)} rows={11} />
+      <TestoCheCresce id="testo-sollecito" value={testo} onChange={(e) => setTesto(e.target.value)} minRighe={11} maxAltezza={480} />
     </div>
     <p className="text-xs text-muted-foreground" aria-live="polite">
       {isLoading ? "Cerco telefono ed email…" : isError ? <>Non riesco a leggere i recapiti. <button type="button" className="underline" onClick={() => void refetch()}>Riprova</button></>

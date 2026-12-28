@@ -16,6 +16,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { DialogContentGenerale as DialogContent } from "@/components/orders/generali/design/DialogGenerale";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useGeneraleInvestitori, useInviaRendiconto } from "@/hooks/useGeneraleInvestitori";
@@ -266,7 +267,7 @@ function Contenuto({ onOpenChange, riepilogo, fonteId, conti, numeriPiano, vendi
           <div className="space-y-1.5">
             <Label htmlFor="rend-messaggio">{t("Messaggio")}</Label>
             <p className="text-xs text-muted-foreground">{t("Comincia con «Gentile {nome},».", { nome: fonte.nome })}</p>
-            <Textarea id="rend-messaggio" rows={6} value={messaggio} onChange={(e) => setMessaggio(e.target.value)} maxLength={4000} />
+            <TestoCheCresce id="rend-messaggio" minRighe={6} maxAltezza={420} value={messaggio} onChange={(e) => setMessaggio(e.target.value)} maxLength={4000} />
           </div>
           {!puoInviare && <p className="text-xs text-muted-foreground">{t("Puoi scaricare il PDF; per inviarlo, e per salvarlo nello storico, serve il permesso di modificare la commessa.")}</p>}
         </form>

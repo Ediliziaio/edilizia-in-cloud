@@ -149,6 +149,8 @@ function SuppliersList({
   // I numeri in alto parlano di tutti i fornitori: non cambiano mentre si cerca o si filtra.
   const somma = (campo: "oda_total" | "scadenze_importo" | "scaduto_importo") =>
     suppliers.reduce((s, f) => s + (f[campo] || 0), 0);
+  // Se a un fornitore manca il residuo, nessuna somma è vera.
+  const ignoto = suppliers.some((f) => f.residuo_ignoto);
   const residuo = somma("scadenze_importo");
   const scaduto = somma("scaduto_importo");
   const conScadenze = suppliers.filter((f) => (f.scadenze_aperte ?? 0) > 0).length;
@@ -200,13 +202,13 @@ function SuppliersList({
           { icon: Truck, valore: attesa(suppliers.filter((s) => s.is_active).length), etichetta: t("Fornitori attivi") },
           { icon: Package, valore: attesa(euro(somma("oda_total"))), etichetta: t("Totale OdA") },
           {
-            icon: CreditCard, valore: attesa(euro(residuo)), etichetta: "Da pagare",
+            icon: CreditCard, valore: attesa(ignoto ? "—" : euro(residuo)), etichetta: "Da pagare",
             nota: conScadenze ? `${conScadenze} ${conScadenze === 1 ? "fornitore" : "fornitori"}` : undefined,
             premuto: solo === "aperte", onClick: () => premi("aperte"),
           },
           {
             icon: AlertTriangle, etichetta: "Già scaduto",
-            valore: scaduto > 0 && !isLoading ? <span className="text-red-700">{euro(scaduto)}</span> : attesa(euro(scaduto)),
+            valore: ignoto ? attesa("—") : scaduto > 0 && !isLoading ? <span className="text-red-700">{euro(scaduto)}</span> : attesa(euro(scaduto)),
             premuto: solo === "scadute", onClick: () => premi("scadute"),
           },
         ]}
@@ -314,7 +316,7 @@ function TabellaMovimenti({ fornitori, onApri }: { fornitori: SupplierWithStats[
   const referente = (s: SupplierWithStats) =>
     s.contact_name ? `${s.contact_name}${s.contact_role ? ` · ${s.contact_role}` : ""}` : t("Referente da aggiungere");
   const scaduto = (s: SupplierWithStats) =>
-    (s.scaduto_importo ?? 0) > 0 ? <strong className="text-red-700">{formatCurrency(s.scaduto_importo ?? 0)}</strong> : "—";
+    !s.residuo_ignoto && (s.scaduto_importo ?? 0) > 0 ? <strong className="text-red-700">{formatCurrency(s.scaduto_importo ?? 0)}</strong> : "—";
 
   if (mobile)
     return (
@@ -327,7 +329,7 @@ function TabellaMovimenti({ fornitori, onApri }: { fornitori: SupplierWithStats[
             </div>
             <dl className="grid grid-cols-3 gap-2 text-xs tabular-nums">
               <div><dt className="text-muted-foreground">Ordinato</dt><dd className="font-medium">{s.oda_count ? formatCurrency(s.oda_total ?? 0) : "—"}</dd></div>
-              <div><dt className="text-muted-foreground">Da pagare</dt><dd className="font-medium">{s.scadenze_aperte ? formatCurrency(s.scadenze_importo ?? 0) : "—"}</dd></div>
+              <div><dt className="text-muted-foreground">Da pagare</dt><dd className="font-medium">{s.scadenze_aperte && !s.residuo_ignoto ? formatCurrency(s.scadenze_importo ?? 0) : "—"}</dd></div>
               <div><dt className="text-muted-foreground">Scaduto</dt><dd>{scaduto(s)}</dd></div>
             </dl>
           </article>
@@ -365,7 +367,7 @@ function TabellaMovimenti({ fornitori, onApri }: { fornitori: SupplierWithStats[
             <TableCell><RatingStars rating={s.rating} /></TableCell>
             <TableCell className="text-right tabular-nums">{s.oda_count || "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{s.oda_count ? formatCurrency(s.oda_total ?? 0) : "—"}</TableCell>
-            <TableCell className="text-right font-semibold tabular-nums">{s.scadenze_aperte ? formatCurrency(s.scadenze_importo ?? 0) : "—"}</TableCell>
+            <TableCell className="text-right font-semibold tabular-nums">{s.scadenze_aperte && !s.residuo_ignoto ? formatCurrency(s.scadenze_importo ?? 0) : "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{s.scadenze_aperte || "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{scaduto(s)}</TableCell>
             <TableCell className="text-right text-xs tabular-nums">{s.prossima_scadenza ? dataBreve(s.prossima_scadenza) : "—"}</TableCell>
@@ -560,8 +562,8 @@ function SupplierDetail({
       ) : (
         <FasciaNumeri>
           <Dato icona={Package} valore={euro(totalOda)} nome={t("Totale OdA")} spiega={ordiniValidi.length === 1 ? "1 ordine" : t("{n} ordini", { n: ordiniValidi.length })} />
-          <Dato icona={CreditCard} valore={euro(totalPagato)} nome={t("Totale pagato")} />
-          <Dato icona={CalendarClock} valore={euro(supplier.scadenze_importo || 0)} nome="Da pagare" spiega={`${supplier.scadenze_aperte ?? 0} ${supplier.scadenze_aperte === 1 ? "scadenza" : "scadenze"}`} />
+          <Dato icona={CreditCard} valore={supplier.residuo_ignoto ? "—" : euro(totalPagato)} nome={t("Totale pagato")} />
+          <Dato icona={CalendarClock} valore={supplier.residuo_ignoto ? "—" : euro(supplier.scadenze_importo || 0)} nome="Da pagare" spiega={`${supplier.scadenze_aperte ?? 0} ${supplier.scadenze_aperte === 1 ? "scadenza" : "scadenze"}`} />
           <Dato icona={AlertTriangle} valore={scaduteCount} tono="urgente" nome={t("Scadute")} />
         </FasciaNumeri>
       )}

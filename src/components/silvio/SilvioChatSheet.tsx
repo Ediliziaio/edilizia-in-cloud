@@ -306,7 +306,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
 
   const [draft, setDraft] = useState("");
   // Textarea auto-grow stile WhatsApp: 1 → 5 righe, poi scroll interno
-  const draftTextareaRef = useAutoSizeTextarea(draft, { maxRows: 5 });
+  const draftTextareaRef = useAutoSizeTextarea(draft, { maxRows: 8 });
   const appliedPrefillRef = useRef<string | null>(null);
   // AI Test Lab — selettore modello (visibile solo per Demo Azienda + utente demo)
   const aiSelector = useAIModelSelector('silvio_chat', 'text');

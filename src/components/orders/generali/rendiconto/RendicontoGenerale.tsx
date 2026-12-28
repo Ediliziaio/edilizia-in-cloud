@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Textarea } from "@/components/ui/textarea";
 import { StoricoDossier } from "@/components/orders/generali/rendiconto/StoricoDossier";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -515,7 +516,7 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="dossier-messaggio">{t("Messaggio")}</Label>
-                <Textarea id="dossier-messaggio" rows={5} className="text-sm" value={messaggio} onChange={(e) => setMessaggio(e.target.value)} maxLength={4000} />
+                <TestoCheCresce id="dossier-messaggio" minRighe={5} maxAltezza={420} className="text-sm" value={messaggio} onChange={(e) => setMessaggio(e.target.value)} maxLength={4000} />
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="dossier-excel" checked={conExcel} onCheckedChange={(v) => setConExcel(v === true)} />

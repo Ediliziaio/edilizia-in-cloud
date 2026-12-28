@@ -33,7 +33,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -442,13 +442,13 @@ function QuickContactEditor({
               <>
                 <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
                   <p className="pb-1 text-xs text-muted-foreground">A {phone}</p>
-                  <Textarea
+                  <TestoCheCresce
                     placeholder={tr("Scrivi l'SMS…")} aria-label={tr("Testo dell'SMS")}
                     value={smsText}
                     onChange={(e) => setSmsText(e.target.value.slice(0, SMS_MAX))}
                     onKeyDown={handleComposerKeyDown}
-                    rows={8}
-                    className="min-h-[180px] resize-y border-0 px-0 text-sm shadow-none focus-visible:ring-0"
+                    minRighe={8} maxAltezza={420}
+                    className="border-0 px-0 text-sm shadow-none focus-visible:ring-0"
                   />
                   {pannello === "ai" && (
                     <AiAssistRow
@@ -531,12 +531,12 @@ function QuickContactEditor({
                   <p className="text-[11px] text-muted-foreground">
                     {tr("Invio dal pool di numeri non-ufficiali. Il mittente è scelto per tag e capacità giornaliera.")}
                   </p>
-                  <Textarea
+                  <TestoCheCresce
                     placeholder={tr("Scrivi il messaggio WhatsApp…")}
                     value={waLocaleText}
                     onChange={(e) => setWaLocaleText(e.target.value)}
-                    rows={8}
-                    className="text-sm resize-y min-h-[160px]"
+                    minRighe={8} maxAltezza={420}
+                    className="text-sm"
                   />
                   <div className="flex justify-end">
                     <Button
@@ -614,19 +614,19 @@ function QuickContactEditor({
                     onChange={(e) => setEmailSubject(e.target.value.slice(0, 200))}
                     className="h-9 rounded-none border-0 border-b px-0 text-sm font-medium shadow-none focus-visible:ring-0"
                   />
-                  <Textarea
+                  <TestoCheCresce
                     placeholder={tr("Scrivi l'email…")} aria-label={tr("Testo dell'email")}
                     value={emailBody}
                     onChange={(e) => { setEmailBody(e.target.value.slice(0, 50_000)); setAvvisoAllegato(false); }}
                     onKeyDown={handleComposerKeyDown}
-                    rows={11}
-                    className="min-h-[220px] resize-y rounded-none border-0 px-0 text-sm shadow-none focus-visible:ring-0"
+                    minRighe={11} maxAltezza={640}
+                    className="rounded-none border-0 px-0 text-sm shadow-none focus-visible:ring-0"
                   />
 
                   {/* La firma dove la vedrà il cliente, in fondo al testo */}
                   <div className="pb-2 text-xs text-muted-foreground">
                     {sigEnabled && sigEdit ? (
-                      <Textarea placeholder={tr("La tua firma (es. Nome Cognome · Azienda · tel)…")} aria-label={tr("Firma")} value={sigText} onChange={(e) => setSigText(e.target.value.slice(0, 1000))} rows={3} className="text-xs" />
+                      <TestoCheCresce placeholder={tr("La tua firma (es. Nome Cognome · Azienda · tel)…")} aria-label={tr("Firma")} value={sigText} onChange={(e) => setSigText(e.target.value.slice(0, 1000))} minRighe={3} maxAltezza={240} className="text-xs" />
                     ) : sigEnabled && sigText ? (
                       <p className="whitespace-pre-wrap">{sigText}</p>
                     ) : null}
@@ -762,12 +762,12 @@ function AiAssistRow({
           </button>
         ))}
       </div>
-      <Textarea
+      <TestoCheCresce
         placeholder={tr("Cosa vuoi dire? Es: «proponi un sopralluogo per gli impianti del condominio la prossima settimana»")}
         value={instruction}
         onChange={(e) => setInstruction(e.target.value.slice(0, 1000))}
-        rows={2}
-        className="text-xs resize-none bg-white"
+        minRighe={2} maxAltezza={160}
+        className="text-xs bg-white"
       />
       <div className="flex items-center gap-1.5">
         <Select value={tone} onValueChange={setTone}>
