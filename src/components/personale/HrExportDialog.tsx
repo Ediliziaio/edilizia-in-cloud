@@ -130,7 +130,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
     ["completo", "Fascicolo completo", "Tutti i dettagli previsti per il destinatario."],
   ];
   if (destinatario === "commercialista") {
-    opzioniPdf.unshift(["commesse", "Ore per commessa", "Cantieri per settimana e ore giornaliere con codice, nome e indirizzo."]);
+    opzioniPdf.unshift(["commesse", "Ore per commessa", "Scheda per operaio, totali per commessa, settimane, assenze e differenze."]);
   }
 
   function chiudi() {
@@ -255,7 +255,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
                 <span className="block text-sm font-semibold">{t(label)}</span><span className="mt-1 block text-xs text-slate-600">{t(descrizione)}</span>
               </label>)}
           </div>
-          <p className="mt-2 text-xs text-slate-500">{t(destinatario === "consulente" ? "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio." : destinatario === "commercialista" ? "In Excel trovi subito i fogli Settimane e Giorni per commessa, seguiti dai dettagli del mese." : "L’Excel contiene sempre tutti i fogli di dettaglio per il destinatario scelto.")}</p>
+          <p className="mt-2 text-xs text-slate-500">{t(destinatario === "consulente" ? "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio." : destinatario === "commercialista" ? "In Excel clicca sul nome nel foglio Mese per aprire la scheda individuale. Puoi filtrare i dettagli per persona, commessa e giorno." : "L’Excel contiene sempre tutti i fogli di dettaglio per il destinatario scelto.")}</p>
         </fieldset>
         {!caricaFonti && !erroreHR && <section aria-label={t("Contenuto dell’esportazione")} className="rounded-xl bg-slate-100 p-3 text-xs text-slate-700" aria-live="polite">
           <p className="font-semibold">{t("Nel documento")}: {t(selezionate.length === 1 ? "1 profilo" : "{n} profili", { n: selezionate.length })}{includeHr ? ` · ${t(giornateIncluse === 1 ? "1 giornata HR" : "{n} giornate HR", { n: giornateIncluse })}` : ""}</p>
@@ -288,9 +288,9 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
         <Button type="button" variant="outline" className="min-h-11 max-sm:hidden" onClick={chiudi}>{t("Chiudi")}</Button>
         {(Object.keys(FORMATI) as Formato[]).map(formato => {
           const { icona: Icona, label } = FORMATI[formato];
-          return <Button key={formato} type="button" className="min-h-11 gap-2" variant={formato === "pdf" ? "default" : "outline"}
+          return <Button key={formato} type="button" className="h-auto min-h-11 gap-2 whitespace-normal" variant={formato === "pdf" ? "default" : "outline"}
             disabled={impossibile || !haDati || !!busy} onClick={() => void scarica(formato)}>
-            <Icona aria-hidden="true" className="size-4" />{t(label)}
+            <Icona aria-hidden="true" className="size-4" />{t(destinatario === "commercialista" ? formato === "pdf" ? "Scarica PDF per commercialista" : "Scarica Excel dettagliato" : label)}
           </Button>;
         })}
       </DialogFooter>

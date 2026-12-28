@@ -158,7 +158,7 @@ it("blocca il download già in preparazione quando vengono revocati i costi", as
   app.pdf.mockReturnValue(rendering.promise);
   const view = render(dialog());
   fireEvent.click(screen.getByRole("radio", { name: "Commercialista" }));
-  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF per commercialista" }));
   await waitFor(() => expect(app.pdf).toHaveBeenCalledTimes(1));
   expect(app.model).toHaveBeenCalledWith(expect.objectContaining({ canReadCosts: true }));
   expect(app.sources).toHaveBeenLastCalledWith("2026-09", { includeHr: true, includeCantiere: true });
@@ -298,22 +298,33 @@ it.each(["revision", "preview"])("annulla il PDF in corso al cambio di %s anche 
   app.pdf.mockReturnValue(rendering.promise);
   const view = render(dialog());
   fireEvent.click(screen.getByRole("radio", { name: "Commercialista" }));
-  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF per commercialista" }));
   await waitFor(() => expect(app.pdf).toHaveBeenCalledTimes(1));
   if (cambio === "revision") app.revision++;
   else app.preview = "profilo-b";
   view.rerender(dialog());
   await act(async () => rendering.resolve(new Uint8Array(8)));
   expect(app.save).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Scarica PDF" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Scarica PDF per commercialista" })).toBeEnabled();
 });
 
 it("propone le commesse al commercialista e scarica il PDF dedicato", async () => {
   render(dialog());
   fireEvent.click(screen.getByRole("radio", { name: "Commercialista" }));
   expect(screen.getByRole("radio", { name: "Ore per commessa" })).toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF per commercialista" }));
   await waitFor(() => expect(app.save).toHaveBeenCalledOnce());
   expect(app.summary).toHaveBeenCalledWith({}, true);
   expect(app.save.mock.calls[0][1]).toBe("personale-2026-09-commercialista-commesse.pdf");
+});
+
+it("scarica l’Excel dettagliato del commercialista per la sola persona selezionata", async () => {
+  render(dialog());
+  fireEvent.click(screen.getByRole("radio", { name: "Commercialista" }));
+  changeFormControl(screen.getByLabelText("Persona"), { target: { value: "p1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Scarica Excel dettagliato" }));
+  await waitFor(() => expect(app.save).toHaveBeenCalledOnce());
+  expect(app.read).toHaveBeenCalledWith("azienda-a", ["p1"], "commercialista", expect.any(AbortSignal));
+  expect(app.model.mock.calls[0][0].unassigned).toEqual([]);
+  expect(app.save.mock.calls[0][1]).toBe("personale-2026-09-commercialista.xlsx");
 });

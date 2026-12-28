@@ -22,6 +22,7 @@ export interface HrExportTable {
   totalKeys?: string[];
   totalValues?: Record<string, number | null>;
   freezeColumns?: number;
+  nuovaPagina?: boolean;
 }
 export interface HrExportPackage {
   title?: string;
@@ -136,6 +137,8 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
   wb.title = `${pack.title ?? "Prospetto mensile"} ${pack.month} · ${pack.companyName}`;
   wb.calcProperties.fullCalcOnLoad = true;
   if (pack.foglio) aggiungiFoglioPresenze(wb, pack.foglio, pack);
+  const primo = pack.tables[0]?.name === "Mese" && pack.tables.some(t => t.name === "Commesse per persona") ? pack.tables[0] : null;
+  const apertura = primo ? wb.addWorksheet(primo.name, { views: [{ state: "frozen", ySplit: 2, xSplit: 1 }] }) : null;
   const info = wb.addWorksheet("Informazioni");
   info.columns = [{ width: 23 }, { width: 82 }];
   info.mergeCells("A1:B1");
@@ -149,10 +152,11 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
     r.getCell(1).font = { name: "Arial", size: 11, bold: true, color: { argb: `FF${ORANGE}` } };
   }
   const names = new Set(["informazioni", "history", ...(pack.foglio ? ["presenze"] : [])]);
+  if (primo) names.add(primo.name.toLowerCase());
   const fogli = new Map<string, Foglio>();
   for (const table of pack.tables) {
     if (!table.columns.length || fogli.has(table.name)) throw new Error(`Struttura foglio non valida: ${table.name}`);
-    const sheet = wb.addWorksheet(nomeFoglio(table.name, names), { views: [{ state: "frozen", ySplit: 2,
+    const sheet = table === primo && apertura ? apertura : wb.addWorksheet(nomeFoglio(table.name, names), { views: [{ state: "frozen", ySplit: 2,
       ...(table.freezeColumns ? { xSplit: Math.min(table.columns.length, Math.max(0, Math.floor(table.freezeColumns))) } : {}) }] });
     fogli.set(table.name, { table, sheet });
   }
@@ -202,6 +206,41 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
       });
       coloraRiga(totals, PALE, NAVY);
       totals.height = 24;
+    }
+  }
+  if (primo && apertura) {
+    const { schedeDipendenti } = await import("./hrExportSummary");
+    const sezioni = schedeDipendenti(primo, new Map(pack.tables.map(t => [t.name, t])));
+    let scheda: Worksheet | undefined;
+    let indice = 0;
+    for (const sezione of sezioni) {
+      if (sezione.nuovaPagina) {
+        const nome = nomeFoglio("Scheda " + (++indice), names);
+        scheda = wb.addWorksheet(nome, { views: [{ state: "frozen", ySplit: 1 }],
+          pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1" } });
+        scheda.columns = [20, 23, 36, 40, 18, 19, 18, 18, 46].map(width => ({ width }));
+        const link = apertura.getCell(FIRST_ROW + indice - 1, 1);
+        link.value = { text: String(link.value), hyperlink: "#'" + nome + "'!A1" };
+        link.font = { name: "Arial", size: 10, underline: true, color: { argb: "FF155DA1" } };
+      }
+      if (!scheda) throw new Error("Scheda dipendente senza intestazione.");
+      if (!sezione.nuovaPagina) scheda.addRow([]);
+      const titolo = scheda.addRow([neutralizeXlsxCell(sezione.nuovaPagina ? `${sezione.title}   ·   ${pack.companyName}   ·   ${pack.month}` : sezione.title)]);
+      scheda.mergeCells(titolo.number, 1, titolo.number, 9);
+      coloraRiga(titolo, NAVY, "FFFFFF", 12);
+      titolo.height = 26;
+      const intestazione = scheda.addRow(sezione.columns.map(c => c.label));
+      coloraRiga(intestazione, PALE, NAVY);
+      intestazione.height = 26;
+      for (const r of sezione.rows) {
+        const linea = scheda.addRow(sezione.columns.map(c => neutralizeXlsxCell(valore(c, r[c.key]))));
+        linea.alignment = { vertical: "top", wrapText: true };
+        sezione.columns.forEach((c,i) => {
+          const cella = linea.getCell(i + 1);
+          if (c.type === "date") cella.numFmt = "dd/mm/yyyy";
+          if (typeof cella.value === "number") cella.numFmt = formatoNumero(cella.value);
+        });
+      }
     }
   }
   return new Uint8Array(await wb.xlsx.writeBuffer()).buffer;
@@ -287,7 +326,8 @@ export async function creaHrPdf(pack: HrExportPackage): Promise<Uint8Array> {
         corpo.push(cols.map((c, j) => ({ text: tabella.totalKeys?.includes(c.key) ? testoPdf(c, totale(tabella, c)) : j === labelIndex ? "Totale" : "",
           alignment: tabella.totalKeys?.includes(c.key) ? "right" : "left", bold: true, fillColor: `#${PALE}` })));
       }
-      content.push({ margin: [0, 10, 0, 0], table: { widths, headerRows: 2, dontBreakRows: mantieniRigheIntere, body: corpo }, layout: {
+      content.push({ ...(tabella.nuovaPagina && !i ? { pageBreak: "before" } : {}),
+        margin: [0, 10, 0, 0], table: { widths, headerRows: 2, dontBreakRows: mantieniRigheIntere, body: corpo }, layout: {
         hLineWidth: () => 0.35, vLineWidth: () => 0, hLineColor: () => "#D3DFE8",
         paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => pack.compactPdf ? 1.5 : 3, paddingBottom: () => pack.compactPdf ? 1.5 : 3,
       } });

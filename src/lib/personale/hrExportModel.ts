@@ -93,7 +93,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     "I campi mancanti restano vuoti. Le causali e i dati segnalati richiedono verifica.",
   ];
   const cfMancanti = people.filter(p => !p.codice_fiscale?.trim()).length;
-  if (cfMancanti && recipient !== "cantiere") notes.push(`Codice fiscale non presente per ${cfMancanti} persone del prospetto.`);
+  if (cfMancanti && recipient !== "cantiere") notes.push(`Codice fiscale mancante · ${cfMancanti} ${cfMancanti === 1 ? "profilo" : "profili"}.`);
   const giornate: Record<string, string | number | null>[] = [];
   const dataGenerazione = new Date(input.generatedAt);
   if (!Number.isFinite(dataGenerazione.getTime())) throw new Error("Data di generazione non valida.");
@@ -121,6 +121,10 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     giornate.push({ profiloId: r.persona.id, cognome: r.persona.cognome, nome: r.persona.nome,
       data, ordinarie: valido ? Math.round((totale - extra) * 100) / 100 : null,
       straordinarie: extra, totale, causale: g ? statoPresenzaHr(causaleGiornata(cella) ?? g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
+      ...(recipient === "commercialista" ? {
+        mancanti: numero(g?.ore_mancanti),
+        assenze: [...new Set(richieste.map(x => statoPresenzaHr(x.tipo).label))].join(", "),
+      } : {}),
       oreCausale: richiestaSingola.length === 1 ? numero(richiestaSingola[0].ore_richieste) : null,
       cantiere: cella.oreCantiere.length ? cantiereApprovate : null,
       cantiereAttesa: cella.oreCantiere.length ? cantiereAttesa : null,
@@ -186,7 +190,8 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     tables.push({ name: "Ore cantieri", title: "Ore attribuite ai cantieri", columns, rows: cantiere, totalKeys: ["ore"] });
     if (recipient === "commercialista" && cantiere.some(r => r.stato === "Approvato" && r.costo == null)) notes.push("Sono presenti costi storici mancanti: il prospetto non costituisce un totale completo del costo della manodopera.");
     if (recipient === "commercialista") {
-      tables.unshift(...prospettoCommesse(input, attribuite));
+      tables.unshift(...prospettoCommesse(input, attribuite, giornate));
+      notes.push("I giorni lavorati comprendono le date con ore di presenza o di cantiere approvate, una sola volta. Le ore di presenza includono solo le registrazioni disponibili.");
       notes.push("Le settimane vanno da lunedì a domenica, limitatamente al mese scelto. Ogni commessa conta una volta per dipendente e settimana. I conteggi settimanali e giornalieri per commessa escludono le ore senza profilo.");
     }
     input.unassigned.forEach(r => controllaData(r.day));
