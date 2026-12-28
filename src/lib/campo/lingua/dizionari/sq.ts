@@ -33541,6 +33541,8 @@ const dizionario: Dizionario = {
   "Protocollo interno: 1, 2, 3… per anno": "Protokolli i brendshëm: 1, 2, 3… për vit",
   "Prot.": "Prot.",
   "Prot. cantiere": "Prot. kantieri",
+  "Protocollo aggiornato": "Protokolli u përditësua",
+  "Vuoto: il prossimo numero": "Bosh: numri i radhës",
   "Protocollo cantiere:": "Protokolli i kantierit:",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "Protokolli i kantierit: një numër radhor për çdo punë, që nuk rifillon në janar",
   "Scadenza fattura": "Afati i faturës",

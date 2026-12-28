@@ -33541,6 +33541,8 @@ const dizionario: Dizionario = {
   "Protocollo interno: 1, 2, 3… per anno": "Număr de înregistrare intern: 1, 2, 3… pe an",
   "Prot.": "Nr. înreg.",
   "Prot. cantiere": "Nr. înreg. șantier",
+  "Protocollo aggiornato": "Număr de înregistrare actualizat",
+  "Vuoto: il prossimo numero": "Gol: următorul număr",
   "Protocollo cantiere:": "Nr. înreg. șantier:",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "Numărul de înregistrare al șantierului: un număr progresiv pe fiecare lucrare, care nu se reia în ianuarie",
   "Scadenza fattura": "Scadența facturii",

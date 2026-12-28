@@ -115,3 +115,83 @@ it("protocolli, pagamenti, scadenze, conti, storni e visibilità", async () => {
     expect(await stato()).toMatchObject({netto:null,prima:"Non disponibile",verifica:false});
   } finally { await db.close(); }
 }, 30000);
+
+it("il protocollo di cantiere si corregge a mano e resta dopo i salvataggi", async () => {
+  const db = new PGlite();
+  const id = (n: number) => "'00000000-0000-0000-0000-"+String(n).padStart(12,"0")+"'";
+  const a=id(1), b=id(2), c=id(3), k=id(6), g=id(20), h=id(22), d=id(7), e=id(9);
+  const sql = readFileSync("supabase/migrations/20291225163000_uscite_protocollo_riscontro.sql","utf8");
+  const nuova = readFileSync("supabase/migrations/20300131097000_uscite_protocollo_cantiere_modificabile.sql","utf8");
+  const numero = async (costo: string) => (await db.query<{ cantiere: string }>(`select cantiere from riscontro_uscite(${a},array[${costo}]::uuid[])`)).rows[0].cantiere;
+  const cambia = (costo: string, cartella: string, n: string, azienda = a) => db.exec(`select uscita_protocolla_cantiere(${azienda},${costo},${cartella},${n})`);
+  try {
+    await db.exec(`
+      create schema private; create schema auth; create role authenticated; create role anon;
+      create type app_role as enum('super_admin');
+      create function auth.uid() returns uuid language sql as $$select ${a}::uuid$$;
+      create function has_role(uuid,app_role) returns boolean language sql as $$select false$$;
+      create function user_can_read_accountant_company(uuid) returns boolean language sql as $$select false$$;
+      create function get_my_company_id() returns uuid language sql as $$select ${a}::uuid$$;
+      create function e_amministratore_di(uuid) returns boolean language sql as $$select false$$;
+      create function has_permission(uuid,text) returns boolean language sql as $$select current_setting('test.pn',true) is distinct from 'no'$$;
+      create function contabilita_puo_leggere(uuid) returns boolean language sql as $$select current_setting('test.cg',true) is distinct from 'no'$$;
+      create function utente_bloccato() returns boolean language sql as $$select false$$;
+      create function contabilita_puo_scrivere(uuid) returns boolean language sql as $$select $1=${a} and current_setting('test.write',true) is distinct from 'no'$$;
+      create table companies(id uuid primary key,contabilita_generale_attiva boolean default true); insert into companies values(${a}),(${b});
+      create table company_costs(id uuid primary key,company_id uuid,due_date date,senza_fattura boolean default true,
+        annullato_il timestamptz,documento_data date,created_at timestamptz default now(),conto_generale_id uuid default ${k},order_id uuid,allocations jsonb,
+        amount numeric default 100,vat_rate numeric default 22,category text,mese_competenza date,is_paid boolean default true,paid_date date,updated_at timestamptz default now());
+      create table orders(id uuid,company_id uuid,commessa_generale_id uuid,created_at timestamptz,deleted_at timestamptz,protocollo_sigla text,order_code text);
+      create table fattura_allegati(company_id uuid,company_cost_id uuid);
+      create function company_sigla_spese_generali_leggi(uuid) returns text language sql as $$select 'SG'$$;
+      create function utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;
+      create function user_can_access_company(uuid) returns boolean language sql as $$select true$$;
+      create function dettaglio_pagamento_costo(uuid) returns jsonb language sql as $$select '{"da_verificare":false}'::jsonb$$;
+      alter table company_costs enable row level security;
+      create policy mia on company_costs for select using(company_id=${a});
+      create table prima_nota_entries(id uuid,company_id uuid,cost_id uuid,scadenza_id uuid,amount numeric,direction text);
+      create table scadenze(id uuid,company_id uuid,cost_id uuid,paid_amount numeric);
+      grant update,delete on company_costs to authenticated;
+      create policy scrivi on company_costs for update using(company_id=${a});
+      create policy elimina on company_costs for delete using(company_id=${a});
+      create table contabilita_scritture(id uuid,company_id uuid,origine text,origine_id uuid,esercizio int,numero int,storno_di uuid);
+      create table contabilita_righe(scrittura_id uuid,company_id uuid,conto_id uuid,dare numeric,avere numeric);
+      create table contabilita_conti(id uuid,company_id uuid,codice_standard text);
+      grant usage on schema auth to authenticated;
+      grant select on all tables in schema public to authenticated;
+      insert into company_costs values(${c},${a},'2026-03-01'),(${id(7)},${a},'2026-01-01'),(${id(8)},${b},'2026-03-01');
+      insert into orders values(${g},${a},null,now(),null,'Che','CHERUBINI'),(${id(21)},${a},${g},now(),null,null,'Figlia'),
+        (${h},${a},null,now(),null,'Cal','CALLIMACO'),(${id(23)},${b},null,now(),null,'Alt','ALTRUI');
+      begin; ${sql} commit; alter table company_costs add column name text default 'Bollo'; begin; ${nuova} commit; begin; ${nuova} commit;
+      update company_costs set order_id=${g} where id in (${c},${d});
+      insert into company_costs(id,company_id,due_date,order_id) values(${e},${a},'2026-05-01',${g});
+      set role authenticated;`);
+    const iniziali = [await numero(c), await numero(d), await numero(e)];
+    expect([...iniziali].sort()).toEqual(["Che-USF-1","Che-USF-2","Che-USF-3"]);
+    expect(iniziali[2]).toBe("Che-USF-3");
+    // Numero a mano, doppione rifiutato col nome dell'uscita, errore di battitura che non lascia il salto.
+    await cambia(e,"null","500");
+    await cambia(e,"null","12");
+    expect(await numero(e)).toBe("Che-USF-12");
+    await expect(cambia(c,"null","12")).rejects.toThrow(/già dell'uscita/);
+    await expect(cambia(c,"null","0")).rejects.toThrow(/parte da 1/);
+    await db.exec(`reset role; insert into company_costs(id,company_id,due_date,order_id) values(${id(30)},${a},'2026-05-01',${g}); set role authenticated;`);
+    expect(await numero(id(30))).toBe("Che-USF-13");
+    // Altra cartella: la figlia vale la generale, e un salvataggio dello stesso costo non la annulla.
+    await cambia(c,`'${h.slice(1,-1)}'`,"null");
+    expect(await numero(c)).toBe("Cal-USF-1");
+    await db.exec(`reset role; update company_costs set order_id=order_id,allocations=allocations where id=${c}; set role authenticated;`);
+    expect(await numero(c)).toBe("Cal-USF-1");
+    await cambia(d,`'${id(21).slice(1,-1)}'`,"20");
+    expect(await numero(d)).toBe("Che-USF-20");
+    // Se il costo passa davvero altrove, la numerazione riparte da sola.
+    await db.exec(`reset role; update company_costs set order_id=null where id=${c}; set role authenticated;`);
+    expect(await numero(c)).toMatch(/^SG-USF-/);
+    await expect(cambia(c,`'${id(23).slice(1,-1)}'`,"null")).rejects.toThrow(/non valida/);
+    await expect(cambia(c,"'boh'","null")).rejects.toThrow(/non valida/);
+    await expect(cambia(id(8),"'SG'","1",b)).rejects.toThrow(/permesso/);
+    await db.exec("set test.write='no'");
+    await expect(cambia(c,"'SG'","9")).rejects.toThrow(/permesso/);
+    expect((await db.query(`select 1 from uscite_storico where costo=${e} and 'protocollo_cantiere'=any(campi)`)).rows).toHaveLength(2);
+  } finally { await db.close(); }
+}, 30000);

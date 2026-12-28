@@ -71660,6 +71660,8 @@ const dizionario: Dizionario = {
   "IVA, liquidazioni e F24 → Contabilità generale": "IVA, liquidations et F24 → Comptabilité générale",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "Protocole du chantier : un numéro suivi par affaire, qui ne repart pas en janvier",
   "Prot. cantiere": "Prot. chantier",
+  "Protocollo aggiornato": "Numéro de protocole mis à jour",
+  "Vuoto: il prossimo numero": "Vide : le prochain numéro",
   "Protocollo cantiere:": "Protocole chantier :",
   "Ricezione e detraibilità degli acquisti": "Réception et déductibilité des achats",
   "{collegate} collegate al listino generale: il prezzo di questo committente vale anche nei rapportini.": "{collegate} reliées au tarif général : le prix de ce donneur d’ordre vaut aussi dans les rapports.",
