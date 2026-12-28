@@ -3,7 +3,7 @@ import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { useState, useMemo } from "react";
-import { format, startOfMonth, endOfMonth, isPast } from "date-fns";
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
 import {
   useMovimentiCassa,
@@ -47,7 +47,8 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { numeroScritto } from "@/lib/parseDecimalIT";
-import { METODI_INCASSO, residuoDaIncassare } from "@/lib/fatturazione/incassi";
+import { METODI_INCASSO, residuoDaIncassare, residuoScaduto } from "@/lib/fatturazione/incassi";
+import { giorniDaOggi } from "@/lib/finance/collegamentiFinanza";
 import { STATI_REGISTRO_INCASSI, TIPI_PAGABILI, fattureDaIncassare } from "@/lib/fatturazione/fattureIncassabili";
 import { useRipartizioneIncasso } from "@/hooks/useRipartizioneIncasso";
 import { QuoteDellIncasso } from "@/components/fatturazione/QuoteDellIncasso";
@@ -85,18 +86,20 @@ export default function RegistroIncassi({
   const monthStart = format(startOfMonth(now), "yyyy-MM-dd");
   const monthEnd = format(endOfMonth(now), "yyyy-MM-dd");
 
-  const { data: movimenti, isLoading: movLoading } = useMovimentiCassa();
+  const { data: movimenti, isLoading: movLoading, isError: movErrore, refetch: rileggiMovimenti } = useMovimentiCassa();
+  // L'elenco si ferma ai più recenti; il totale del mese legge tutto il mese.
+  const { data: movimentiMese, isError: meseErrore, refetch: rileggiMese } = useMovimentiCassa({ data_da: monthStart, data_a: monthEnd, tipo: "incasso", tutti: true });
   const createMovimento = useCreateMovimento();
   const deleteMovimento = useDeleteMovimento();
 
   // Le fatture con qualcosa da incassare: si scelgono qui, fanno i totali e l'elenco «Fatture da incassare».
-  const { data: invoicesData } = useDocumentiFiscali({
+  const { data: invoicesData, isError: fattureErrore, refetch: rileggiFatture } = useDocumentiFiscali({
     tipo: TIPI_PAGABILI,
     stato: STATI_REGISTRO_INCASSI,
     perPage: 1000, // KPI/selezione su TUTTI gli aperti, non solo i primi 50 (default paginazione)
   });
   // Quanto hanno già stornato le note di credito non si incassa.
-  const { data: noteData } = useDocumentiFiscali({ tipo: "nota_credito", emessi: true, perPage: 1000 });
+  const { data: noteData, isError: noteErrore, refetch: rileggiNote } = useDocumentiFiscali({ tipo: "nota_credito", emessi: true, perPage: 1000 });
   const unpaidInvoices = useMemo(
     () => fattureDaIncassare(invoicesData?.documenti ?? [], noteData?.documenti ?? []),
     [invoicesData?.documenti, noteData?.documenti],
@@ -104,22 +107,19 @@ export default function RegistroIncassi({
 
   // KPIs
   const kpis = useMemo(() => {
-    const movs = movimenti ?? [];
-    const incassatoMese = movs
-      .filter(
-        (m) =>
-          m.data_movimento >= monthStart &&
-          m.data_movimento <= monthEnd &&
-          m.tipo === "incasso",
-      )
+    const incassatoMese = (movimentiMese ?? [])
       .reduce((sum, m) => sum + Number(m.importo_netto_banca ?? m.importo), 0);
     const daIncassare = unpaidInvoices.reduce((sum, d) => sum + residuoDaIncassare(d), 0);
-    const scaduto = unpaidInvoices
-      .filter((d) => d.data_scadenza && isPast(new Date(d.data_scadenza)))
-      .reduce((sum, d) => sum + residuoDaIncassare(d), 0);
+    const scaduto = unpaidInvoices.reduce((sum, d) => sum + residuoScaduto(d), 0);
     const nonScaduto = daIncassare - scaduto;
     return { incassatoMese, daIncassare, scaduto, saldo: nonScaduto };
-  }, [movimenti, unpaidInvoices, monthStart, monthEnd]);
+  }, [movimentiMese, unpaidInvoices]);
+  // Una lettura fallita non è «zero»: il numero resta vuoto e si può riprovare.
+  const residuiIgnoti = fattureErrore || noteErrore;
+  const letturaFallita = movErrore || meseErrore || residuiIgnoti;
+  const riprova = () => { void rileggiMovimenti(); void rileggiMese(); void rileggiFatture(); void rileggiNote(); };
+  const incassatoMese = meseErrore ? "—" : formatCurrency(kpis.incassatoMese);
+  const daFatture = (v: number) => (residuiIgnoti ? "—" : formatCurrency(v));
 
   // Form state
   const [formDocId, setFormDocId] = useState("");
@@ -213,12 +213,7 @@ export default function RegistroIncassi({
         (a.data_scadenza ?? "").localeCompare(b.data_scadenza ?? ""),
       )
       .map((d) => {
-        const scad = new Date(d.data_scadenza!);
-        const oggi = new Date();
-        oggi.setHours(0, 0, 0, 0);
-        const diff = Math.ceil(
-          (scad.getTime() - oggi.getTime()) / (1000 * 60 * 60 * 24),
-        );
+        const diff = giorniDaOggi(d.data_scadenza!);
         let urgency: "scaduta" | "oggi" | "settimana" | "futuro" = "futuro";
         if (diff < 0) urgency = "scaduta";
         else if (diff === 0) urgency = "oggi";
@@ -414,18 +409,25 @@ export default function RegistroIncassi({
             </SheetContent>
           </Sheet>
 
+      {letturaFallita && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+          <span>{t("Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.")}</span>
+          <Button size="sm" variant="outline" onClick={riprova}>{t("Riprova")}</Button>
+        </div>
+      )}
+
       {isMobile ? (
         // Da telefono due numeri: incassato del mese e scaduto.
         <KpiMobili voci={[
-          { label: t("Incassato mese"), valore: formatCurrency(kpis.incassatoMese), tono: "text-[color:var(--blu)]" },
-          { label: t("Scaduto"), valore: formatCurrency(kpis.scaduto), tono: kpis.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: () => setTab("scadenzario") },
+          { label: t("Incassato mese"), valore: incassatoMese, tono: "text-[color:var(--blu)]" },
+          { label: t("Scaduto"), valore: daFatture(kpis.scaduto), tono: kpis.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: () => setTab("scadenzario") },
         ]} />
       ) : (
         <OperationalSummary label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
-          <OperationalSummaryMetric label={t("Incassato mese")} value={formatCurrency(kpis.incassatoMese)} hint={t("netto di ritenute e commissioni registrate")} tone="blue" />
-          <OperationalSummaryMetric label={t("Da incassare")} value={formatCurrency(kpis.daIncassare)} hint={t("fatture aperte")} tone="blue" onClick={() => setTab("scadenzario")} />
-          <OperationalSummaryMetric label={t("Scaduto")} value={formatCurrency(kpis.scaduto)} hint={t("da sollecitare")} tone="orange" onClick={() => setTab("scadenzario")} />
-          <OperationalSummaryMetric label={t("Non scaduto")} value={formatCurrency(kpis.saldo)} hint={t("ancora nei termini")} tone="blue" />
+          <OperationalSummaryMetric label={t("Incassato mese")} value={incassatoMese} hint={t("netto di ritenute e commissioni registrate")} tone="blue" />
+          <OperationalSummaryMetric label={t("Da incassare")} value={daFatture(kpis.daIncassare)} hint={t("fatture aperte")} tone="blue" onClick={() => setTab("scadenzario")} />
+          <OperationalSummaryMetric label={t("Scaduto")} value={daFatture(kpis.scaduto)} hint={t("da sollecitare")} tone="orange" onClick={() => setTab("scadenzario")} />
+          <OperationalSummaryMetric label={t("Non scaduto")} value={daFatture(kpis.saldo)} hint={t("ancora nei termini")} tone="blue" />
         </OperationalSummary>
       )}
 
@@ -582,7 +584,7 @@ export default function RegistroIncassi({
       {tab === "scadenzario" && <div>
           {/* Mobile: righe da ~52px, testo 13/11px, giorni al posto del badge. */}
           <div className="space-y-2 max-sm:space-y-1">
-            {scadenzario.length === 0 && (
+            {scadenzario.length === 0 && !residuiIgnoti && (
               <div className="text-center py-12 text-muted-foreground max-sm:py-4 max-sm:text-xs">
                 {t("Nessuna scadenza aperta")}
               </div>

@@ -84832,5 +84832,10 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Rată de {importo}",
   "L'incasso va sulla commessa {nome}.": "Încasarea merge la lucrarea {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Pentru a înregistra încasarea, repartizează toată suma pe lucrări.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "Suma deja plătită nu este vizibilă cu permisiunile tale.",
+  "{n} movimenti potrebbero essere già presenti": "{n} mișcări ar putea fi deja prezente",
+  "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "În acest cont există deja mișcări cu aceeași dată și aceeași sumă. Dacă imporți, soldul le poate număra de două ori.",
+  "Importa comunque": "Importă oricum",
+  "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nu pot citi toate datele: cifrele care lipsesc nu sunt zero.",
 };
 export default dizionario;

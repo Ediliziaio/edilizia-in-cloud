@@ -46,9 +46,9 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (name: string, args: unknown) => {
-      expect(name).toBe("commesse_importi_finanziari");
+      expect(["commesse_importi_finanziari", "commesse_incassi_senza_rata"]).toContain(name);
       expect(args).toEqual({ p_company_id: "company", p_ids: ["order"] });
-      const result: { data: { id: string }[]; error: null } = { data: [{ id: "order" }], error: null };
+      const result: { data: { id: string }[]; error: null } = { data: name === "commesse_incassi_senza_rata" ? [] : [{ id: "order" }], error: null };
       return { ...result, abortSignal: async () => result };
     },
     from: (table: string) => {

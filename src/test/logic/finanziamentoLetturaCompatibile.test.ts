@@ -3,7 +3,7 @@ import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse
 const mock = vi.hoisted(() => ({ from: vi.fn(), select: vi.fn(), eq: vi.fn(), in: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from, rpc: mock.rpc } }));
 const rows = [{ id: "commessa", payment_type: "financing", financing_cost: 300 }];
-beforeEach(() => { vi.clearAllMocks(); mock.rpc.mockResolvedValue({data:[{id:"commessa"}],error:null}); mock.from.mockReturnValue(mock); mock.select.mockReturnValue(mock); mock.eq.mockReturnValue(mock); });
+beforeEach(() => { vi.clearAllMocks(); mock.rpc.mockImplementation(async (nome: string) => ({data:nome==="commesse_incassi_senza_rata"?[]:[{id:"commessa"}],error:null as null})); mock.from.mockReturnValue(mock); mock.select.mockReturnValue(mock); mock.eq.mockReturnValue(mock); });
 it("aggiunge la modalità senza perdere il resto della commessa e limita l'azienda", async () => {
   mock.in.mockResolvedValue({ data: [{ id: "commessa", financing_cost_mode: "separato" }], error: null });
   expect(await leggiModalitaCommesse("azienda", rows)).toMatchObject([{ ...rows[0], financing_cost_mode: "separato" }]);

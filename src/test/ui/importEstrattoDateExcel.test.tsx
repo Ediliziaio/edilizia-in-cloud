@@ -3,8 +3,16 @@ import { expect, it, vi } from "vitest";
 import ExcelJS from "exceljs";
 import { BankStatementImportDialog } from "@/components/tesoreria/BankStatementImportDialog";
 
-const mock = vi.hoisted(() => ({ importRows: vi.fn(async () => undefined) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const mock = vi.hoisted(() => ({
+  importRows: vi.fn(async () => undefined), confirm: vi.fn(async () => false),
+  presenti: [] as { booking_date: string; amount: number; external_transaction_id: string | null }[],
+}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
+  const q: Record<string, unknown> = { range: async () => ({ data: mock.presenti, error: null as null }) };
+  for (const m of ["select", "eq", "gte", "lte", "order"]) q[m] = () => q;
+  return q;
+} } }));
+vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => mock.confirm }));
 vi.mock("@/hooks/useManualTreasury", () => ({ useManualTreasury: () => ({ bulkInsert: { mutateAsync: mock.importRows } }) }));
 
 it("legge la stessa data da una cella Excel nativa e da una cella testuale e segnala la riga non valida", async () => {
@@ -59,4 +67,23 @@ it("dice in quale conto entrano i movimenti, con l'IBAN, prima di scegliere il f
   expect(screen.getByText(/Controlla che il file sia di questa banca/)).toBeInTheDocument();
   rerender(<BankStatementImportDialog account={{ ...conto, iban: null }} open onOpenChange={() => undefined} onImported={() => undefined} />);
   expect(screen.getByText("IBAN non indicato")).toBeInTheDocument();
+});
+
+it("se il conto ha già gli stessi movimenti da un altro file chiede prima di importarli", async () => {
+  mock.importRows.mockClear(); mock.confirm.mockClear();
+  mock.presenti = [{ booking_date: "2026-11-20", amount: 100, external_transaction_id: "banca:1" }];
+  const file = new File(["Data;Descrizione;Importo\n20/11/2026;Bonifico;100,00\n21/11/2026;Altro;1.234\n"], "estratto.csv", { type: "text/csv" });
+  const { baseElement } = render(<BankStatementImportDialog
+    account={{ id: "conto", display_name: "Conto test", account_name: null, currency: "EUR", iban: null, opening_balance: 0, current_balance: 0, is_active: true }}
+    open onOpenChange={() => undefined} onImported={() => undefined}
+  />);
+  fireEvent.change(baseElement.querySelector('input[accept^=".csv"]')!, { target: { files: [file] } });
+  fireEvent.click(await screen.findByRole("button", { name: "Importa 2 movimenti" }));
+  await waitFor(() => expect(mock.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "1 movimenti potrebbero essere già presenti" })));
+  expect(mock.importRows).not.toHaveBeenCalled();
+  mock.confirm.mockResolvedValueOnce(true);
+  fireEvent.click(screen.getByRole("button", { name: "Importa 2 movimenti" }));
+  await waitFor(() => expect(mock.importRows).toHaveBeenCalledWith(expect.objectContaining({ rows: [
+    expect.objectContaining({ amount: 100 }), expect.objectContaining({ amount: 1234 }),
+  ] })));
 });
