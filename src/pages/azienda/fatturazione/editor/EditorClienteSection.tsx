@@ -2,7 +2,7 @@ import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
 import { sedeFiscale, normalizzaSede } from "../../../../../supabase/functions/_shared/sedeFiscale";
 import { provinciaClienteAssente } from "../../../../../supabase/functions/_shared/controlliFatturaSdi";
 import { cambiaTipoCliente, datiClienteMancanti, ePrivato, nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
-import { useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { Search, X, ChevronDown, Plus, MapPin, Building2, Pencil, AlertTriangle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,8 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useAnagraficheNative } from "@/hooks/useAnagraficheNative";
 import { validaPartitaIva, validaCodiceFiscale } from "@/lib/fatturazione/validazioniAnagrafiche";
 import {
-  payloadAnagrafica, problemiNuovoCliente, pulisciNuovoCliente, snapshotDaForm,
+  campiAnagraficaModificati, formDaSnapshot, payloadAnagrafica, problemiNuovoCliente, pulisciNuovoCliente,
+  snapshotDaAnagrafica, snapshotDaForm,
   type NuovoClienteForm,
 } from "@/lib/fatturazione/clienteAnagrafica";
 import type { ClienteSnapshot } from "@/types/fatturazione";
@@ -84,6 +85,15 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   const { data: anagrafiche } = useAnagraficheNative(search);
 
   const snapshot = state.cliente_snapshot;
+  // Il cliente com'era quando si è aperta la modifica: «Fine modifica» confronta con questo.
+  const primaDellaModifica = useRef<{ anagraficaId: string; snapshot: ClienteSnapshot } | null>(null);
+  useEffect(() => {
+    primaDellaModifica.current = editingSnapshot && snapshot && state.anagrafica_id
+      ? { anagraficaId: state.anagrafica_id, snapshot }
+      : null;
+    // Solo all'apertura o al cambio di cliente: a ogni tasto si perderebbe il punto di partenza.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingSnapshot, state.anagrafica_id]);
   // Un cliente scelto dall'anagrafica ma senza nome (succede: i privati importati hanno
   // solo codice fiscale e indirizzo) resta davanti agli occhi, da completare: prima
   // spariva e sembrava di non aver scelto niente.
@@ -98,32 +108,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   }, [anagrafiche]);
 
   function selectCliente(a: Record<string, unknown>) {
-    const tipoCliente = (a.tipo_cliente as ClienteSnapshot["tipo_cliente"]) ?? "B2B";
-    const nome = a.nome as string | undefined;
-    const cognome = a.cognome as string | undefined;
-    // «||» e non «??»: una ragione sociale vuota ("") non vale come nome.
-    const ragioneSociale = (a.ragione_sociale as string) || `${nome ?? ""} ${cognome ?? ""}`.trim();
-    const snap: ClienteSnapshot = {
-      ragione_sociale: ragioneSociale,
-      // For B2C (persone fisiche), copy nome/cognome separately for FatturaPA XML
-      ...(tipoCliente === "B2C" && nome ? { nome } : {}),
-      ...(tipoCliente === "B2C" && cognome ? { cognome } : {}),
-      partita_iva: a.partita_iva as string | undefined,
-      codice_fiscale: a.codice_fiscale as string | undefined,
-      codice_sdi: a.codice_sdi as string | undefined,
-      pec: a.pec as string | undefined,
-      indirizzo_via: a.indirizzo_via as string | undefined,
-      indirizzo_cap: a.indirizzo_cap as string | undefined,
-      indirizzo_comune: a.indirizzo_comune as string | undefined,
-      indirizzo_provincia: a.indirizzo_provincia as string | undefined,
-      indirizzo_nazione: (a.indirizzo_nazione as string) ?? "IT",
-      tipo_cliente: tipoCliente,
-      // Ente che non applica lo split (anagrafica, lotto 1): decide il valore di partenza.
-      ...(typeof a.split_payment === "boolean" ? { split_payment: a.split_payment } : {}),
-      // CIG/CUP scritti sul cliente: la fattura li propone come riferimento «dall'anagrafica».
-      ...(a.cig ? { cig: String(a.cig) } : {}),
-      ...(a.cup ? { cup: String(a.cup) } : {}),
-    };
+    const snap = snapshotDaAnagrafica(a);
     dispatch({ type: "SET_CLIENTE", anagrafica_id: a.id as string, snapshot: normalizzaSede(snap) });
     setSearch("");
     setIsOpen(false);
@@ -237,18 +222,13 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
       if (snapshot) updateSnapshotFields(normalizzaSede(snapshot));
       return;
     }
-    const pulita = pulisciNuovoCliente({
-      tipo: ePrivato(snapshot) ? "B2C" : snapshot.tipo_cliente === "PA" ? "PA" : "B2B",
-      nome: snapshot.nome, cognome: snapshot.cognome, ragioneSociale: snapshot.ragione_sociale,
-      partitaIva: snapshot.partita_iva, codiceFiscale: snapshot.codice_fiscale, codiceSdi: snapshot.codice_sdi,
-      pec: snapshot.pec, indirizzo_via: snapshot.indirizzo_via, indirizzo_cap: snapshot.indirizzo_cap,
-      indirizzo_comune: snapshot.indirizzo_comune, indirizzo_provincia: snapshot.indirizzo_provincia,
-      indirizzo_nazione: snapshot.indirizzo_nazione,
-    });
-    const aggiornata = { ...snapshotDaForm(pulita), tipo_cliente: snapshot.tipo_cliente };
+    const aggiornata = { ...snapshotDaForm(formDaSnapshot(snapshot)), tipo_cliente: snapshot.tipo_cliente };
     dispatch({ type: "SET_CLIENTE", anagrafica_id: state.anagrafica_id, snapshot: aggiornata });
-    const { tipo, attivo, ...campi } = payloadAnagrafica(aggiornata);
-    void tipo; void attivo;
+    // In anagrafica tornano solo i campi corretti adesso: quelli che sul documento erano già
+    // vuoti non devono cancellare i dati del cliente.
+    const prima = primaDellaModifica.current;
+    const campi = prima?.anagraficaId === state.anagrafica_id ? campiAnagraficaModificati(prima.snapshot, snapshot) : {};
+    if (Object.keys(campi).length === 0) return;
     const { error } = await supabase.from("anagrafiche_native" as never)
       .update(campi as never).eq("id", state.anagrafica_id).eq("company_id", companyId);
     if (error) toast.error(tr("Dati non salvati in anagrafica"), { description: error.message });

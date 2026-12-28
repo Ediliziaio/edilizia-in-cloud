@@ -1,39 +1,20 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronDown, PlayCircle, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { ContestoPagina } from "@/components/guide/Guide";
 import { Guida, Scelte } from "@/components/guide/RisposteGuide";
-import { usePermissions } from "@/hooks/usePermissions";
-import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
-import { caricaArchivio, creaRicerca, filtroPermessi, type Archivio, type VoceArchivio } from "@/lib/guide/archivio";
+import { useGuideAmmesse } from "@/components/guide/useGuideAmmesse";
+import { creaRicerca, type VoceArchivio } from "@/lib/guide/archivio";
 import { raggruppaPerArea } from "@/lib/guide/aree";
 import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
-import { macroAreas } from "@/lib/sidebarConfig";
-
-const MENU = macroAreas.flatMap(a => a.items.map(i => i.url));
 
 /** Ricerca, lavori di tutti i giorni e guide pagina per pagina. Sta in «Guide e video» e nella formazione. */
 export default function GuideContenuto() {
-  const ctx = useContext(ContestoPagina);
-  const { isAdmin } = usePermissions();
-  const { voci } = useVociImpostazioni();
-  const [archivio, imposta] = useState<Archivio | null>();
+  const { ctx, archivio, guide } = useGuideAmmesse();
   const [ricerca, setRicerca] = useState("");
   const [aperta, apri] = useState<VoceArchivio>();
   const [areaAperta, apriArea] = useState<string>();
   const [argomento, apriArgomento] = useState<string>();
 
-  useEffect(() => {
-    let vivo = true;
-    caricaArchivio().then(a => vivo && imposta(a), () => vivo && imposta(null));
-    return () => { vivo = false; };
-  }, []);
-
-  const vociMenu = ctx?.vociMenu;
-  const guide = useMemo(() => {
-    const ammessa = filtroPermessi({ menu: MENU, ammesse: vociMenu ?? [], impostazioni: voci.map(v => v.url), isAdmin });
-    return (archivio?.guide ?? []).filter(g => ammessa(g.percorso));
-  }, [archivio, vociMenu, voci, isAdmin]);
   const aree = useMemo(() => raggruppaPerArea(guide), [guide]);
   const argomenti = useMemo(() => guideDiTuttiIGiorni(guide), [guide]);
   const scelto = argomenti.find(c => c.id === argomento);

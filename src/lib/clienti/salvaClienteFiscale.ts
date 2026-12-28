@@ -18,8 +18,10 @@ export async function salvaClienteFiscale(opz: {
   conUfficio?: boolean;
   /** Allinea anche il profilo del cliente (tipo, ragione sociale, P.IVA, CF). */
   aggiornaProfilo?: boolean;
+  /** Creazione: i campi vuoti non cancellano quelli di un'anagrafica già esistente. */
+  soloCompilati?: boolean;
 }): Promise<string> {
-  const dati = payloadSalvaAnagrafica(opz.form, { conUfficio: opz.conUfficio });
+  const dati = payloadSalvaAnagrafica(opz.form, { conUfficio: opz.conUfficio, soloCompilati: opz.soloCompilati });
 
   if (opz.clienteId) {
     const { data, error } = await supabase.rpc("salva_anagrafica_cliente", {
@@ -30,7 +32,12 @@ export async function salvaClienteFiscale(opz: {
     if (opz.aggiornaProfilo) {
       // Chi ha solo il permesso fatturazione può non poter scrivere il profilo:
       // l'anagrafica (che fa fede per la fattura) è già salvata.
-      const { error: e2 } = await supabase.from("profiles").update(campiProfiloDaForm(opz.form)).eq("id", opz.clienteId);
+      const campi: Partial<ReturnType<typeof campiProfiloDaForm>> = campiProfiloDaForm(opz.form);
+      // Il cliente «creato» può essere uno che c'era già. Un ente invece la P.IVA vuota la vuole:
+      // il server ci sposta il suo codice fiscale di 11 cifre.
+      if (opz.soloCompilati && campi.fiscal_code == null) delete campi.fiscal_code;
+      if (opz.soloCompilati && campi.vat_number == null && opz.form.tipo === "B2B") delete campi.vat_number;
+      const { error: e2 } = await supabase.from("profiles").update(campi).eq("id", opz.clienteId);
       if (e2) logger.warn("Profilo cliente non allineato:", e2.message);
     }
     return data as string;

@@ -10,6 +10,7 @@
 //   6. Ritorna access_id + requires_signup flag
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ruoliNellAzienda } from "../_shared/amministraAzienda.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { render as renderInviteEmail } from "../_shared/email-templates/accountant-company-invite.ts";
@@ -125,26 +126,9 @@ Deno.serve(async (req) => {
     }
 
     // 3. Verifica caller è admin/owner della company
-    const { data: membership } = await admin
-      .from("user_company_memberships")
-      .select("role")
-      .eq("user_id", callerId)
-      .eq("company_id", companyId)
-      .in("role", ["owner", "admin"])
-      .maybeSingle();
-
-    // Fallback: super_admin globale può sempre invitare
-    let isAuthorized = !!membership;
-    if (!isAuthorized) {
-      const { data: superRole } = await admin
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", callerId)
-        .eq("role", "super_admin")
-        .maybeSingle();
-      isAuthorized = !!superRole;
-    }
-
+    // Il ruolo si cercava in una tabella mai esistita: ogni titolare riceveva 403 (28/12/2026).
+    const ruoli = await ruoliNellAzienda(admin, callerId, companyId);
+    const isAuthorized = ruoli.includes("company_admin") || ruoli.includes("super_admin");
     if (!isAuthorized) {
       return json(
         req,

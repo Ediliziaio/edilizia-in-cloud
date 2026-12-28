@@ -97,6 +97,35 @@ export function snapshotDaForm(form: NuovoClienteForm): ClienteSnapshot {
   };
 }
 
+/** Il cliente del documento preso dalla sua anagrafica fiscale (riga di anagrafiche_native). */
+export function snapshotDaAnagrafica(a: Record<string, unknown>): ClienteSnapshot {
+  const tipoCliente = (a.tipo_cliente as ClienteSnapshot["tipo_cliente"]) ?? "B2B";
+  const nome = a.nome as string | undefined;
+  const cognome = a.cognome as string | undefined;
+  return {
+    // «||» e non «??»: una ragione sociale vuota ("") non vale come nome.
+    ragione_sociale: (a.ragione_sociale as string) || `${nome ?? ""} ${cognome ?? ""}`.trim(),
+    // Per i privati nome e cognome restano separati: servono all'XML FatturaPA.
+    ...(tipoCliente === "B2C" && nome ? { nome } : {}),
+    ...(tipoCliente === "B2C" && cognome ? { cognome } : {}),
+    partita_iva: a.partita_iva as string | undefined,
+    codice_fiscale: a.codice_fiscale as string | undefined,
+    codice_sdi: a.codice_sdi as string | undefined,
+    pec: a.pec as string | undefined,
+    indirizzo_via: a.indirizzo_via as string | undefined,
+    indirizzo_cap: a.indirizzo_cap as string | undefined,
+    indirizzo_comune: a.indirizzo_comune as string | undefined,
+    indirizzo_provincia: a.indirizzo_provincia as string | undefined,
+    indirizzo_nazione: (a.indirizzo_nazione as string) ?? "IT",
+    tipo_cliente: tipoCliente,
+    // Ente che non applica lo split (anagrafica, lotto 1): decide il valore di partenza.
+    ...(typeof a.split_payment === "boolean" ? { split_payment: a.split_payment } : {}),
+    // CIG/CUP scritti sul cliente: la fattura li propone come riferimento «dall'anagrafica».
+    ...(a.cig ? { cig: String(a.cig) } : {}),
+    ...(a.cup ? { cup: String(a.cup) } : {}),
+  };
+}
+
 const TIPO_SOGGETTO: Record<string, string> = { B2C: "fisico", B2B: "giuridico", PA: "pa", Estero: "estero" };
 
 /** La riga di anagrafiche_native per questo cliente (senza company_id e id). */
@@ -120,4 +149,27 @@ export function payloadAnagrafica(s: ClienteSnapshot): Record<string, unknown> {
     indirizzo_nazione: vuotoNull(s.indirizzo_nazione) ?? "IT",
     attivo: true,
   };
+}
+
+/** Il cliente del documento come form, per ripulirlo con le stesse regole del cliente nuovo. */
+export function formDaSnapshot(s: ClienteSnapshot): NuovoClienteForm {
+  return {
+    tipo: s.tipo_cliente === "B2C" && !t(s.partita_iva) ? "B2C" : s.tipo_cliente === "PA" ? "PA" : "B2B",
+    nome: s.nome, cognome: s.cognome, ragioneSociale: s.ragione_sociale,
+    partitaIva: s.partita_iva, codiceFiscale: s.codice_fiscale, codiceSdi: s.codice_sdi,
+    pec: s.pec, indirizzo_via: s.indirizzo_via, indirizzo_cap: s.indirizzo_cap,
+    indirizzo_comune: s.indirizzo_comune, indirizzo_provincia: s.indirizzo_provincia,
+    indirizzo_nazione: s.indirizzo_nazione,
+  };
+}
+
+/**
+ * Cosa riportare in anagrafica dopo «Fine modifica»: solo i campi toccati in quella modifica.
+ * Un dato che sul documento mancava già non è una correzione. Il 28/12/2026 una fattura nata
+ * senza via, codice destinatario e PEC li ha cancellati dall'anagrafica del cliente.
+ */
+export function campiAnagraficaModificati(prima: ClienteSnapshot, dopo: ClienteSnapshot): Record<string, unknown> {
+  const riga = (s: ClienteSnapshot) => payloadAnagrafica({ ...snapshotDaForm(formDaSnapshot(s)), tipo_cliente: s.tipo_cliente });
+  const vecchia = riga(prima);
+  return Object.fromEntries(Object.entries(riga(dopo)).filter(([k, v]) => v !== vecchia[k]));
 }

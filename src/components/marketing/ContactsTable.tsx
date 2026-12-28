@@ -28,6 +28,7 @@ export interface MarketingContact {
   company_name: string | null;
   fiscal_code?: string | null;
   vat_number?: string | null;
+  sede_id?: string | null;
   tags: string[];
   notes: string | null;
   source: string | null;

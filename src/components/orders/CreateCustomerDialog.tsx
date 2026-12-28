@@ -362,9 +362,16 @@ export function CreateCustomerDialog({
         try {
           await salvaClienteFiscale({
             clienteId: newCustomerId,
-            form: { tipo: isPa ? "PA" : "B2B", ragioneSociale: fullName.trim(), codiceFiscale: fiscalCode.trim() || undefined, partitaIva: vatNumber.trim() || undefined, email: email.trim() || undefined },
+            form: {
+              tipo: isPa ? "PA" : "B2B", ragioneSociale: fullName.trim(), codiceFiscale: fiscalCode.trim() || undefined,
+              partitaIva: vatNumber.trim() || undefined, email: email.trim() || undefined, telefono: cleanPhone ?? undefined,
+              indirizzoVia: billingFields.address ?? undefined, indirizzoCap: billingFields.postal_code ?? undefined,
+              indirizzoComune: billingFields.city ?? undefined, indirizzoProvincia: billingFields.province ?? undefined,
+              indirizzoNazione: billingFields.country,
+            },
             conUfficio: isPa,
             aggiornaProfilo: true,
+            soloCompilati: true,
           });
         } catch (fiscErr) {
           toast.warning(t("Cliente creato, dati per la fattura da completare"), { description: messaggioErrore(fiscErr) });

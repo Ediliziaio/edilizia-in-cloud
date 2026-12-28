@@ -104,7 +104,7 @@ it("consente di cercare prima della chat e tornare ai canali senza inviare il te
   fireEvent.click(screen.getByText("Apri assistenza"));
   expect(screen.getByText("Chat con il team")).toBeVisible();
   expect(screen.getByText("Silvio Assistente AI")).toBeVisible();
-  fireEvent.click(screen.getByText("Cerca una guida"));
+  fireEvent.click(screen.getByText("Guide e video del gestionale"));
   expect(screen.getByLabelText("Cerca nelle guide")).toHaveValue("");
   expect(screen.queryByText("Silvio Assistente AI")).toBeNull();
   expect(conteggio("Passaggi dalle guide all’assistenza")).toBe("1");
@@ -120,7 +120,7 @@ it("ritira la scorciatoia con la funzione spenta e conserva i canali", () => {
   try {
     apri(true);
     fireEvent.click(screen.getByText("Apri assistenza"));
-    expect(screen.queryByText("Cerca una guida")).toBeNull();
+    expect(screen.queryByText("Guide e video del gestionale")).toBeNull();
     expect(screen.getByText("Chat con il team")).toBeVisible();
   } finally {
     vi.unstubAllEnvs();
@@ -133,7 +133,7 @@ it("conta un giudizio una volta e permette di chiedere aiuto dopo un no", () => 
   fireEvent.click(screen.getByText("No"));
   expect(screen.queryByText("Sì")).toBeNull();
   fireEvent.click(screen.getByText("Apri assistenza"));
-  fireEvent.click(screen.getByText("Cerca una guida"));
+  fireEvent.click(screen.getByText("Guide e video del gestionale"));
   expect(conteggio("Guide aperte")).toBe("1");
   expect(conteggio("Giudizi negativi")).toBe("1");
   expect(conteggio("Giudizi positivi")).toBe("0");
