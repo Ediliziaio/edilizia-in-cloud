@@ -270,7 +270,7 @@ function Detail({
     else if (next === "dividi") setDividi(true);
     else setMode(next);
   };
-  const startSection = useRef<HTMLDivElement | null>(null);
+  const startSection = useRef<HTMLElement | null>(null);
   // «Fai lo stesso per i simili» (lotto D): dopo una conferma a mano, gli altri movimenti aperti della
   // stessa controparte con una proposta forte. Solo un avviso: la conferma resta nella conferma in blocco.
   const [simili, setSimili] = useState<string[]>([]);
