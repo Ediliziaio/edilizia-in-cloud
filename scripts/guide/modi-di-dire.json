@@ -139,7 +139,9 @@
   "ci sto perdendo su questo lavoro",
   "quanto mi resta sul cantiere",
   "il cantiere è in perdita",
-  "sto spendendo troppo su quel lavoro"
+  "sto spendendo troppo su quel lavoro",
+  "quanto mi costa davvero questo lavoro",
+  "quanto mi sta costando il cantiere"
  ],
  "comm-foto-documenti": [
   "dove metto le foto del lavoro",
@@ -150,7 +152,11 @@
   "devo fatturare",
   "emettere una fattura al cliente",
   "preparare la fattura e mandarla",
-  "fare fattura al condominio"
+  "fare fattura al condominio",
+  "come faccio a fare una fattura",
+  "prima fattura come si fa",
+  "creare una fattura nuova",
+  "voglio fatturare al cliente come faccio"
  ],
  "fatt-commessa-acconto-sal-saldo": [
   "devo chiedere un acconto",
@@ -162,12 +168,18 @@
   "il cliente ha saldato",
   "la banca mi ha accreditato il pagamento",
   "segnare che ha pagato",
-  "ho preso un assegno dal cliente"
+  "ho preso un assegno dal cliente",
+  "dove metto che la fattura l'hanno pagata"
  ],
  "fatt-chi-deve-pagare": [
   "quanto mi devono",
   "chi non mi ha ancora pagato",
-  "soldi da incassare"
+  "soldi da incassare",
+  "un cliente non mi ha pagato",
+  "clienti in ritardo con i pagamenti",
+  "elenco fatture non pagate",
+  "fatture scadute dei clienti",
+  "quanti soldi devo prendere dai clienti"
  ],
  "fatt-sollecito-cliente": [
   "non mi paga da mesi",
@@ -233,6 +245,7 @@
  ],
  "fatt-creare-stampare-ddt": [
   "documento di trasporto per il furgone",
-  "fare la bolla per consegnare la merce"
+  "fare la bolla per consegnare la merce",
+  "devo fare una bolla per portare il materiale in cantiere"
  ]
 }

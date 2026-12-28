@@ -7,10 +7,10 @@ import lavoro from "../fixtures/guideLavoro.json";
 import domandeLavoro from "../fixtures/guideDomandeLavoro.json";
 import domande from "../fixtures/guideDomandeFatturazione.json";
 
-// Le guide di fatturazione si cercano in mezzo a tutte le altre pubblicate, come nell'app.
-const pubblicate = (JSON.parse(readFileSync("public/guide/indice.json", "utf8")) as { guide: GuidaIndicizzata[] }).guide
-  .filter(g => ![...fatturazione, ...lavoro].some(f => f.id === g.id));
-const { cerca } = creaRicerca([...fatturazione, ...lavoro, ...pubblicate]);
+// Si cerca nell'archivio pubblicato, come nell'app. Le copie di prova servono solo per le guide non ancora pubblicate.
+const pubblicate = (JSON.parse(readFileSync("public/guide/indice.json", "utf8")) as { guide: GuidaIndicizzata[] }).guide;
+const online = new Set(pubblicate.map(g => g.id));
+const { cerca } = creaRicerca([...[...fatturazione, ...lavoro].filter(f => !online.has(f.id)), ...pubblicate]);
 const mostrate = (e: EsitoRicerca) => e.tipo === "trovata" ? [e.guida] : e.tipo === "nessuna" ? e.vicine : e.guide;
 
 describe("domande vere sulla fatturazione", () => {
