@@ -759,7 +759,9 @@ export function useEmittiDocumento() {
 
       const clienteSnapshot = d.cliente_snapshot as Record<string, unknown> | null;
       if (!clienteSnapshot?.ragione_sociale) {
-        throw new Error("Il cliente è obbligatorio per emettere il documento");
+        throw new Error(tipo === "reverse_charge_interno" || tipo.startsWith("integrazione_")
+          ? "Il fornitore è obbligatorio per emettere il documento"
+          : "Il cliente è obbligatorio per emettere il documento");
       }
 
       // Una sola transazione server: data italiana di oggi per le bozze senza
