@@ -407,6 +407,7 @@ function prefillDaPreventivo(quote, rows) {
   const quoteTyped = quote;
   return {
     description: quoteTyped.title || quoteTyped.description || quoteTyped.quote_number || "",
+    eliminato: !!q.deleted_at,
     totalAmount: contratto.imponibile,
     vatRate: contratto.aliquotaMedia,
     version: Number(q.version ?? 1),

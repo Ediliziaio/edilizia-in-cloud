@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -13,19 +13,25 @@ interface Props {
   azienda: string;
   /** La commessa appena creata in questa pagina ha già il suo avviso. */
   esclusa: string | null;
+  /** Le pipeline sono state lette: prima non si sa se una commessa è già assegnata. */
+  lette: boolean;
   /** Le commesse che una pipeline ce l'hanno già: assegnate dalla bacheca, l'avviso non serve più. */
   assegnate: Record<string, string>;
   assegna: (commessa: string, fase: string, precedente: null) => Promise<void>;
 }
 
 /** In «Nuova commessa», comunque si apra: le commesse create rimaste senza la loro pipeline. */
-export function AvvisoPipelineDaAssegnare({ azienda, esclusa, assegnate, assegna }: Props) {
+export function AvvisoPipelineDaAssegnare({ azienda, esclusa, lette, assegnate, assegna }: Props) {
   const t = useT();
   const [, rileggi] = useState(0);
   const [inCorso, setInCorso] = useState<string | null>(null);
   const togli = (commessa: string) => { dimenticaPipelineDaAssegnare(azienda, commessa); rileggi((n) => n + 1); };
   const righe = leggiPipelineDaAssegnare(azienda).filter((r) => r.commessa !== esclusa && !assegnate[r.commessa]);
-  if (!righe.length) return null;
+  useEffect(() => {
+    if (!lette) return;
+    for (const r of leggiPipelineDaAssegnare(azienda)) if (assegnate[r.commessa]) dimenticaPipelineDaAssegnare(azienda, r.commessa);
+  }, [azienda, lette, assegnate]);
+  if (!lette || !righe.length) return null;
   return (
     <Alert className="border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40">
       <AlertTriangle className="h-4 w-4 text-orange-600" />

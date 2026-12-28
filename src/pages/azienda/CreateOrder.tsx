@@ -24,7 +24,7 @@ import { rigaConQuantitaIntera } from "@/lib/orders/quantitaIntera";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuotePrefill } from "@/hooks/useQuotePrefill";
-import { improntaPreventivo, preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
+import { improntaPreventivo, preventivoNonVinto, riagganciaRighe, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 import { annullaVintoConLaCommessa, clienteDelPreventivo, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
 import { ImportFromQuotePicker } from "@/components/orders/ImportFromQuotePicker";
 import { codiceNormalizzato, indirizzoCantiereDalContratto, trovaClienteDaContratto, type ClienteAnagrafica } from "@/lib/clienti/clienteDaContratto";
@@ -516,6 +516,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   useEffect(() => {
     if (!quotePrefill || !selectedQuoteId || preventivoDaVincere) return;
     if (appliedQuoteRef.current === selectedQuoteId) return; // una volta per preventivo scelto
+    // Finito nel cestino dopo la bozza: lo scollega l'effetto qui sotto.
+    if (quotePrefill.eliminato && !preventivoDaUrl && bozzaDelPreventivoRef.current?.id === selectedQuoteId) return;
     appliedQuoteRef.current = selectedQuoteId;
     // Preventivo con computo: le voci ci sono già, i materiali da ordinare li propone l'AI appena creata.
     if (quotePrefill.computoDraftId && !materialiAITolti.current) {
@@ -525,8 +527,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     setPreventivoApplicato(impronta);
     // Bozza ripresa: il preventivo era già qui dentro, e quello che è stato cambiato a mano non si tocca.
     const ripresa = bozzaDelPreventivoRef.current?.id === selectedQuoteId ? bozzaDelPreventivoRef.current.impronta : null;
-    if (ripresa === impronta || createdOrderIdRef.current) return;
-    if (ripresa) toast.info(t("Il preventivo è cambiato"), { description: t("Righe, importo e pagamenti della bozza sono stati aggiornati."), duration: 10000 });
+    if (createdOrderIdRef.current) return;
+    if (ripresa === impronta) { setOrderItems((righe) => riagganciaRighe(righe, quotePrefill.orderItems)); return; }
+    if (ripresa) toast.info(t("Il preventivo è cambiato"), { description: t("Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati."), duration: 10000 });
     setContrattoImportato(null);
     setOfficeAssignments({});
     setContractSource(null);
@@ -547,17 +550,17 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       setBonusLines(quotePrefill.bonusLines);
       setValue("has_building_bonus", true);
     }
-  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, ripartenze]);
+  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, preventivoDaUrl, ripartenze]);
 
   // Il preventivo della bozza ripresa non c'è più (o non lo si può più vedere): si dice, e la commessa si può creare lo stesso.
   useEffect(() => {
     if (preventivoDaUrl || !selectedQuoteId || bozzaDelPreventivoRef.current?.id !== selectedQuoteId || createdOrderIdRef.current) return;
-    if ((errorePreventivo as { code?: string } | null)?.code !== "PGRST116") return;
+    if ((errorePreventivo as { code?: string } | null)?.code !== "PGRST116" && !quotePrefill?.eliminato) return;
     bozzaDelPreventivoRef.current = null;
     setPreventivoApplicato(null);
     setSelectedQuoteId(null);
     toast.warning(t("Il preventivo della bozza non è più disponibile"), { description: t("I dati restano qui, ma la commessa non sarà collegata a un preventivo."), duration: 10000 });
-  }, [errorePreventivo, preventivoDaUrl, selectedQuoteId, t]);
+  }, [errorePreventivo, quotePrefill?.eliminato, preventivoDaUrl, selectedQuoteId, t]);
 
   // Import da preventivo via selettore: se ci sono già righe, chiede conferma
   // (la sostituzione è esplicita e voluta dall'utente).
@@ -572,6 +575,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     bozzaDelPreventivoRef.current = null;
     appliedQuoteRef.current = null;
     clienteDelPreventivoRef.current = null;
+    setPreventivoApplicato(null);
     setSelectedQuoteId(qid);
     setRipartenze((n) => n + 1);
   };
@@ -1720,12 +1724,12 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       const sceltaPipeline={pipelineId:getValues("pipeline_id"),faseId:getValues("pipeline_stage_id")};
       if(sceltaPipeline.pipelineId!==PIPELINE_PRINCIPALE){
         try {await assegnaPipelineNuovaCommessa(sceltaPipeline,order.id,pipelineCommessa.assegnaFase);setPipelineDaCompletare(false);if(effectiveCompany?.id)dimenticaPipelineDaAssegnare(effectiveCompany.id,order.id);}
-        catch(error){pipelineNonAssegnata=true;setPipelineDaCompletare(true);saveDraft({...datiBozza,commessaCreataId:order.id,pipelineDaCompletare:true});toast.error(t("Commessa creata, assegnazione alla pipeline da completare"),{description:t("La commessa esiste già: usa Riprova assegnazione, senza crearne un’altra. {errore}",{errore:error instanceof Error?error.message:""}),duration:15000});}
+        catch(error){pipelineNonAssegnata=true;setPipelineDaCompletare(true);toast.error(t("Commessa creata, assegnazione alla pipeline da completare"),{description:t("La commessa esiste già: usa Riprova assegnazione, senza crearne un’altra. {errore}",{errore:error instanceof Error?error.message:""}),duration:15000});}
       }
-      if (!pipelineNonAssegnata) {
-        if("fasiDaVerificare" in order && order.fasiDaVerificare)saveDraft({...datiBozza,commessaCreataId:order.id,pipelineDaCompletare:false});
-        else clearDraft();
-      }
+      // La pipeline rimasta indietro sta nel suo elenco: tenuta anche in bozza, «Nuova commessa» si riapriva sempre
+      // su questa commessa, coi campi spenti.
+      if("fasiDaVerificare" in order && order.fasiDaVerificare)saveDraft({...datiBozza,commessaCreataId:order.id,pipelineDaCompletare:pipelineNonAssegnata});
+      else clearDraft();
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: ["letture-contratto-salvate"] });
       queryClient.invalidateQueries({ queryKey: ["margin"] });
@@ -2060,8 +2064,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               await assegnaPipelineNuovaCommessa(scelta,createdOrderId,pipelineCommessa.assegnaFase);
               setPipelineDaCompletare(false);
               if(effectiveCompany?.id)dimenticaPipelineDaAssegnare(effectiveCompany.id,createdOrderId);
-              // Conserva il recupero della commessa e delle eventuali altre operazioni già in bozza.
-              saveDraft({...datiBozza,commessaCreataId:createdOrderId,pipelineDaCompletare:false});
+              // Con un contratto restano i collegamenti da completare; senza, non c'è più niente da recuperare.
+              if(contrattoImportato)saveDraft({...datiBozza,commessaCreataId:createdOrderId,pipelineDaCompletare:false});
+              else clearDraft();
               toast.success(t("Pipeline assegnata alla commessa esistente"));
             }catch(error){toast.error(t("Assegnazione non completata"),{description:error instanceof Error?error.message:t("Riprova o verifica la pipeline dalla bacheca.")});}
             finally{setAssegnazioneInCorso(false);}
@@ -2073,7 +2078,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         </AlertDescription>
       </Alert>}
 
-      {effectiveCompany?.id && !createOrderMutation.isPending && <AvvisoPipelineDaAssegnare azienda={effectiveCompany.id} esclusa={createdOrderId} assegnate={pipelineCommessa.fasiPerCommessa} assegna={pipelineCommessa.assegnaFase} />}
+      {effectiveCompany?.id && !createOrderMutation.isPending && <AvvisoPipelineDaAssegnare azienda={effectiveCompany.id} esclusa={createdOrderId} lette={!pipelineCommessa.caricamento && !pipelineCommessa.errore} assegnate={pipelineCommessa.fasiPerCommessa} assegna={pipelineCommessa.assegnaFase} />}
 
       {/* Draft restored banner */}
       {draftRestored && !createdOrderId && (

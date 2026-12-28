@@ -25087,7 +25087,7 @@ const dizionario: Dizionario = {
   "La copia parte in bozza: aprila e adattala.": "Kopja nis si draft: hape dhe përshtate.",
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "«{nome}» u krijua, por pipeline-i i saj nuk është caktuar.",
   "Il preventivo è cambiato": "Oferta ka ndryshuar",
-  "Righe, importo e pagamenti della bozza sono stati aggiornati.": "Rreshtat, shuma dhe pagesat e draftit u përditësuan.",
+  "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Përshkrimi, rreshtat, shuma dhe pagesat e draftit u përditësuan.",
   "Il preventivo della bozza non è più disponibile": "Oferta e draftit nuk është më e disponueshme",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "Të dhënat mbeten këtu, por puna nuk do të lidhet me një ofertë.",
   "La copia parte in bozza, senza l'analisi costi.": "Kopja fillon si draft, pa analizën e kostove.",

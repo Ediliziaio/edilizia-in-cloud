@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AnteprimaHub } from "@/components/marketing/preventivi/AnteprimaHub";
 import { costoDalleRighe, type RigaCosto } from "@/components/marketing/preventivi/datiAnteprimaHub";
 import { bozzaVuota, voceVuota } from "@/lib/computo/editorNativo";
+import { progressioneIniziale } from "@/lib/preventivi/progressioneVoce";
 import type { UnifiedRow } from "@/components/marketing/preventivi/UnifiedPreventiviList";
 
 const finti = vi.hoisted(() => ({ righe: {} as Record<string, unknown>, permessi: {} as Record<string, boolean>, genera: vi.fn(), apri: vi.fn(), lette: [] as string[] }));
@@ -92,6 +93,17 @@ it("computo mai inviato: i costi si leggono dalla sua bozza", async () => {
   finti.righe.computo_preventivo_costi = { draft_id: id, costi: { [voce]: "12" } };
   monta({ ...computo, id }, "33333333-3333-4333-8333-333333333333");
   expect((await screen.findAllByText(/1\.?200,00/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+});
+
+it("computo mai inviato: una voce a corpo costa una volta sola", async () => {
+  const id = "11111111-1111-4111-8111-111111111111", voce = "22222222-2222-4222-8222-222222222222";
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  finti.righe.computo_preventivo_drafts = { id, revision: 1, updated_at: "2026-12-28T00:00:00Z", payload: { ...bozzaVuota(), voci: [{ ...voceVuota(), id: voce, descrizione: "Ponteggio", unita: "corpo", quantita: "100", prezzo: "2000",
+    progressione_dati: progressioneIniziale({ quantita: 100, vendita: 2000, costo: 1000, basePrezzo: "corpo" }) }] } };
+  finti.righe.computo_preventivo_costi = { draft_id: id, costi: { [voce]: "1000" } };
+  monta({ ...computo, id }, "33333333-3333-4333-8333-333333333333");
+  expect((await screen.findAllByText(/^1\.?000,00/)).length).toBeGreaterThan(0);
   expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
 });
 

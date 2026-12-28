@@ -25010,7 +25010,7 @@ const dizionario: Dizionario = {
   "La copia parte in bozza: aprila e adattala.": "النسخة كتبدا كمسودة: حلّها وعدّلها.",
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "«{nome}» تخلقات، ولكن البيپلاين ديالها مازال ما تحددش.",
   "Il preventivo è cambiato": "الدوفي تبدّل",
-  "Righe, importo e pagamenti della bozza sono stati aggiornati.": "السطور والمبلغ والدفعات ديال المسودة تحدّثو.",
+  "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "الوصف والسطور والمبلغ والدفعات ديال المسودة تحدّثو.",
   "Il preventivo della bozza non è più disponibile": "الدوفي ديال المسودة ما بقاش متوفر",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "المعطيات غادي يبقاو هنا، ولكن الشونتي ما غاديش يكون مربوط بشي دوفي.",
   "La copia parte in bozza, senza l'analisi costi.": "النسخة كتبدا كمسودة، بلا تحليل التكاليف.",

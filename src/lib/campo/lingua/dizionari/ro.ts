@@ -25087,7 +25087,7 @@ const dizionario: Dizionario = {
   "La copia parte in bozza: aprila e adattala.": "Copia pornește ca ciornă: deschide-o și adapteaz-o.",
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "„{nome}” a fost creată, dar pipeline-ul nu este atribuit.",
   "Il preventivo è cambiato": "Oferta s-a schimbat",
-  "Righe, importo e pagamenti della bozza sono stati aggiornati.": "Rândurile, suma și plățile ciornei au fost actualizate.",
+  "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Descrierea, rândurile, suma și plățile ciornei au fost actualizate.",
   "Il preventivo della bozza non è più disponibile": "Oferta ciornei nu mai este disponibilă",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "Datele rămân aici, dar lucrarea nu va fi legată de o ofertă.",
   "La copia parte in bozza, senza l'analisi costi.": "Copia începe ca ciornă, fără analiza costurilor.",

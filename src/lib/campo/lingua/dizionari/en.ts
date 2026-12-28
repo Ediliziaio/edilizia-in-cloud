@@ -25010,7 +25010,7 @@ const dizionario: Dizionario = {
   "La copia parte in bozza: aprila e adattala.": "The copy starts as a draft: open it and adapt it.",
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "“{nome}” was created, but its pipeline is not assigned.",
   "Il preventivo è cambiato": "The quote has changed",
-  "Righe, importo e pagamenti della bozza sono stati aggiornati.": "The draft's lines, amount and payments have been updated.",
+  "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Description, lines, amount and payments of the draft have been updated.",
   "Il preventivo della bozza non è più disponibile": "The draft's quote is no longer available",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "The data stays here, but the job will not be linked to a quote.",
   "La copia parte in bozza, senza l'analisi costi.": "The copy starts as a draft, without the cost analysis.",

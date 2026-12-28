@@ -25010,7 +25010,7 @@ const dizionario: Dizionario = {
   "La copia parte in bozza: aprila e adattala.": "Die Kopie startet als Entwurf: öffne sie und passe sie an.",
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "„{nome}“ wurde erstellt, aber die Pipeline ist nicht zugeordnet.",
   "Il preventivo è cambiato": "Das Angebot hat sich geändert",
-  "Righe, importo e pagamenti della bozza sono stati aggiornati.": "Positionen, Betrag und Zahlungen des Entwurfs wurden aktualisiert.",
+  "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Beschreibung, Positionen, Betrag und Zahlungen des Entwurfs wurden aktualisiert.",
   "Il preventivo della bozza non è più disponibile": "Das Angebot des Entwurfs ist nicht mehr verfügbar",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "Die Daten bleiben hier, aber der Auftrag wird mit keinem Angebot verknüpft.",
   "La copia parte in bozza, senza l'analisi costi.": "Die Kopie beginnt als Entwurf, ohne die Kostenanalyse.",

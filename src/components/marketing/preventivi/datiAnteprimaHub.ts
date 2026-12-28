@@ -166,8 +166,8 @@ async function costoDelClassico(company: string, quoteId: string): Promise<Costo
 
 /** Un computo mai inviato non ha ancora righe: i costi stanno nella sua bozza, nel gestionale o solo su questo computer. */
 async function costoDellaBozza(company: string, id: string, utente: string | undefined): Promise<CostoVoci> {
-  const [{ leggiComputoCloud }, { elencaComputiPreventivo }, { economiaAnalisiComputo }, costi] = await Promise.all([
-    import("@/lib/computo/cloudComputo"), import("@/lib/computo/editorNativo"), import("@/lib/preventivi/analisiCostiEditor"),
+  const [{ leggiComputoCloud }, { elencaComputiPreventivo }, { economiaAnalisiComputo }, { moltiplicatoreProgressivo }, costi] = await Promise.all([
+    import("@/lib/computo/cloudComputo"), import("@/lib/computo/editorNativo"), import("@/lib/preventivi/analisiCostiEditor"), import("@/lib/preventivi/progressioneVoce"),
     // `leggiComputoCloud` non dice se i costi non si sono letti: qui una lettura fallita non deve sembrare «non scritti».
     db.from("computo_preventivo_costi").select("draft_id").eq("company_id", company).eq("draft_id", id).maybeSingle(),
   ]);
@@ -177,7 +177,8 @@ async function costoDellaBozza(company: string, id: string, utente: string | und
   if (!bozza) return { costo: null, vociSenzaCosto: 0, marginePct: null };
   const { voci, imponibile } = economiaAnalisiComputo(bozza);
   return costoDalleRighe(voci.filter((v) => v.inclusa).map((v) => ({
-    quantity: v.quantita, prezzo_acquisto: v.costoUnitario, is_optional: false, description: null,
+    // A corpo il costo vale una volta sola, qualunque sia la quantità.
+    quantity: moltiplicatoreProgressivo(v.quantita, v.basePrezzo, v.detrazione), prezzo_acquisto: v.costoUnitario, is_optional: false, description: null,
   })), imponibile);
 }
 

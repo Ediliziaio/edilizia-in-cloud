@@ -96,6 +96,27 @@ describe("nuova commessa da un preventivo: la bozza ripresa", () => {
     apri("/azienda/ordini/nuovo?quote_id=A");
     await pagina(DA_A, (b) => expect(b).toMatchObject({ internalNotes: "nota", description: "Bagno del preventivo", totalAmount: "2400" }));
   });
+  it("risalvato identico, con le righe ricreate: niente si perde e le righe puntano a quelle nuove", async () => {
+    const conId = (id: string) => preventivo({ orderItems: [{ ...preventivo().orderItems[0], origine_preventivo_id: id }] });
+    finti.preventivi.A = conId("vecchia");
+    apri("/azienda/ordini/nuovo?quote_id=A");
+    await salvata(DA_A, (b) => expect(b.preventivoApplicato).toBeTruthy());
+    cleanup();
+    scrivi(DA_A, { description: "Corretta a mano" });
+    finti.preventivi.A = conId("nuova");
+    apri("/azienda/ordini/nuovo?quote_id=A");
+    await pagina(DA_A, (b) => expect(b).toMatchObject({ description: "Corretta a mano", orderItems: [{ origine_preventivo_id: "nuova" }] }));
+  });
+  it("preventivo finito nel cestino: si scollega, il lavoro resta", async () => {
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "scegli A" }));
+    await salvata(LIBERA, (b) => expect(b.quoteId).toBe("A"));
+    cleanup();
+    scrivi(LIBERA, { description: "Corretta a mano" });
+    finti.preventivi.A = preventivo({ eliminato: true });
+    apri();
+    await pagina(LIBERA, (b) => { expect(b.quoteId ?? null).toBeNull(); expect(b.description).toBe("Corretta a mano"); });
+  });
   it("preventivo sparito: i dati restano, il collegamento no", async () => {
     apri();
     fireEvent.click(await screen.findByRole("button", { name: "scegli A" }));
@@ -129,5 +150,6 @@ describe("pipeline rimasta da assegnare", () => {
     apri();
     await screen.findByRole("button", { name: "scegli A" });
     expect(screen.queryByText(/C-1 · Bagno/)).toBeNull();
+    expect(localStorage.getItem(chiave)).toBeNull();
   });
 });

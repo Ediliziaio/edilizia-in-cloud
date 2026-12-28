@@ -25010,7 +25010,7 @@ const dizionario: Dizionario = {
   "La copia parte in bozza: aprila e adattala.": "La copie démarre en brouillon : ouvre-la et adapte-la.",
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "« {nome} » a été créé, mais son pipeline n'est pas attribué.",
   "Il preventivo è cambiato": "Le devis a changé",
-  "Righe, importo e pagamenti della bozza sono stati aggiornati.": "Les lignes, le montant et les paiements du brouillon ont été mis à jour.",
+  "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "La description, les lignes, le montant et les paiements du brouillon ont été mis à jour.",
   "Il preventivo della bozza non è più disponibile": "Le devis du brouillon n'est plus disponible",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "Les données restent ici, mais le chantier ne sera pas lié à un devis.",
   "La copia parte in bozza, senza l'analisi costi.": "La copie démarre en brouillon, sans l'analyse des coûts.",
