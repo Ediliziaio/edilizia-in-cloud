@@ -13,8 +13,10 @@ import { REGISTRO } from "../../../../shared/silvio-commessa/registro.ts";
 import { leggiComputoCloud } from "@/lib/computo/cloudComputo";
 import { codiciSenzaCosto, type CostoListino } from "@/lib/computo/costiDalListino";
 import type { BozzaComputo } from "@/lib/computo/editorNativo";
-import { frammentoDaPreventivo, modelloDelPreventivo, moduloDelPreventivo, MODULI_EDILI } from "./preventivo";
-import { frammentoDaComputo } from "./computo";
+import {
+  computoSenzaFasi, frammentoDaPreventivo, modelloDelPreventivo, moduloDelPreventivo, MODULI_EDILI, nomiDelPreventivo,
+} from "./preventivo";
+import { frammentoDaComputo, tempiDelComputo } from "./computo";
 import { frammentiPerCompletare, type DatiCommessaEsistente } from "./commessa";
 import { COLONNE_CONTRATTO, frammentoDaContratto } from "./contratto";
 import { attachmentStorage } from "@/components/orders/filePreviewUtils";
@@ -83,10 +85,18 @@ export async function leggiFrammentiPreventivo(quoteId: string, inizio?: string 
   const frammenti: Frammento[] = [];
   let modulo: Parameters<typeof frammentoDaPreventivo>[0]["modulo"] = null;
   let cronoprogrammaModello: unknown = null;
+  let tempi: ReturnType<typeof tempiDelComputo> | null = null;
 
   if (sorgente?.chiave === "computo") {
-    const computo = await leggiFrammentoComputo(String(quote.company_id), sorgente.progettoId, inizio, calendario);
-    if (computo) frammenti.push(computo);
+    const azienda = String(quote.company_id);
+    const computo = await leggiComputoCloud(azienda, sorgente.progettoId);
+    if (computo) {
+      const nomeFase = nomiDelPreventivo((righe ?? []) as Riga[]) ?? undefined;
+      const { bozza } = computo;
+      const fr = frammentoDaComputo({ bozza, id: sorgente.progettoId, listino: await listinoPerBozza(azienda, bozza), inizio, calendario, nomeFase });
+      if (nomeFase) tempi = tempiDelComputo({ bozza, nomeFase });
+      frammenti.push(nomeFase ? computoSenzaFasi(fr) : fr);
+    }
   } else if (sorgente && MODULI_EDILI[sorgente.chiave]) {
     const { prefisso } = MODULI_EDILI[sorgente.chiave];
     const progetto = await una(`${prefisso}_progetti`, "*", sorgente.progettoId);
@@ -101,7 +111,8 @@ export async function leggiFrammentiPreventivo(quoteId: string, inizio?: string 
     }
   }
 
-  const preventivo = frammentoDaPreventivo({ quote, righe: (righe ?? []) as Riga[], modulo, cronoprogrammaModello, inizio, calendario });
+  const preventivo = frammentoDaPreventivo({ quote, righe: (righe ?? []) as Riga[], modulo, cronoprogrammaModello, calendario,
+    tempiComputo: tempi?.piano, inizio: inizio || tempi?.inizioSuggerito });
   frammenti.unshift(preventivo);
   const conFasi = frammenti.some((f) => f.aree.fasi?.["fasi.order_work_phases"]);
   const tipo = modelloDelPreventivo({ quote, modulo });

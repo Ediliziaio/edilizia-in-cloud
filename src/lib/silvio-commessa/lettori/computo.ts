@@ -45,6 +45,23 @@ export interface DatiComputo {
   inizio?: string | null;
   /** Il calendario dell'azienda per le date (revisione 1/11, L10): senza, le sole feste nazionali. */
   calendario?: CalendarioCantiere;
+  /** Il nome della fase da un capitolo, quando il computo ha il suo preventivo (`nomiDelPreventivo`). */
+  nomeFase?: (capitolo: string) => string;
+}
+
+/** Il computo coi nomi di fase del suo preventivo, nelle voci e nel cronoprogramma. */
+function conNomi(b: BozzaComputo, nome: ((c: string) => string) | undefined): BozzaComputo {
+  if (!nome) return b;
+  return {
+    ...b, voci: b.voci.map((v) => ({ ...v, capitolo: nome(v.capitolo) })),
+    cronoprogramma: { ...b.cronoprogramma, fasi: b.cronoprogramma.fasi.map((f) => ({ ...f, nome: nome(f.nome) })) },
+  };
+}
+
+/** I tempi scritti nel cronoprogramma del computo, per le fasi del suo preventivo. */
+export function tempiDelComputo(dati: Pick<DatiComputo, "bozza" | "nomeFase">) {
+  const { cronoprogramma } = conNomi(dati.bozza, dati.nomeFase);
+  return pianoDaCronoprogrammaComputo({ ...cronoprogramma, fasi: normalizzaFasi(cronoprogramma.fasi) });
 }
 
 /**
@@ -76,7 +93,7 @@ function vociDellaBozza(bozza: BozzaComputo): VoceDiCapitolo[] {
 
 export function frammentoDaComputo(dati: DatiComputo): Frammento {
   const conListino = dati.listino?.length ? applicaCostiListino(dati.bozza.voci, dati.listino) : null;
-  const bozza: BozzaComputo = conListino ? { ...dati.bozza, voci: conListino.voci } : dati.bozza;
+  const bozza = conNomi(conListino ? { ...dati.bozza, voci: conListino.voci } : dati.bozza, dati.nomeFase);
   const fonte: Fonte = {
     tipo: "computo", id: dati.id ?? null,
     etichetta: dati.etichetta || `computo ${bozza.numero.trim() || bozza.titolo.trim() || "senza titolo"}`, dove: null,

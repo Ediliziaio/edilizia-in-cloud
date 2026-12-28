@@ -9,8 +9,9 @@ import type { FaseDelPiano, Frammento, PianoCommessa, RataDelPiano } from "../..
 import { fondi, pianoVuoto } from "../../../shared/silvio-commessa/fondi.ts";
 import { completezzaPiano } from "../../../shared/silvio-commessa/completezza.ts";
 import { variabile } from "../../../shared/silvio-commessa/registro.ts";
-import { frammentoDaPreventivo, moduloDelPreventivo } from "@/lib/silvio-commessa/lettori/preventivo";
-import { frammentoDaComputo } from "@/lib/silvio-commessa/lettori/computo";
+import { righeDaComputo } from "@/lib/computo/commessaDaComputo";
+import { computoSenzaFasi, frammentoDaPreventivo, moduloDelPreventivo, nomiDelPreventivo } from "@/lib/silvio-commessa/lettori/preventivo";
+import { frammentoDaComputo, tempiDelComputo } from "@/lib/silvio-commessa/lettori/computo";
 import { frammentoDaCommessa } from "@/lib/silvio-commessa/lettori/commessa";
 import { bozzaComputoSchema, type BozzaComputo } from "@/lib/computo/editorNativo";
 
@@ -399,5 +400,47 @@ describe("dai frammenti al piano", () => {
     expect(p.conflitti.map((c) => c.chiave)).toContain("economia.total_amount");
     expect(p.fonti.map((f) => f.tipo)).toEqual(["preventivo", "computo"]);
     expect(completezzaPiano(p).punteggio).toBeGreaterThanOrEqual(55);
+  });
+
+  // Come `leggiFrammentiPreventivo` quando il preventivo vinto è nato da un computo.
+  const vinto = (b: BozzaComputo, cambia: (b: BozzaComputo) => BozzaComputo = (x) => x) => {
+    const righe = righeDaComputo({ bozza: b, aliquotaIva: 10, conCosti: true, companyId: "az-1" }, "q-c") as unknown as Record<string, unknown>[];
+    const ora = cambia(b), nomeFase = nomiDelPreventivo(righe)!, tempi = tempiDelComputo({ bozza: ora, nomeFase });
+    const preventivo = frammentoDaPreventivo({ quote: { id: "q-c", quote_number: "P-1", title: b.titolo, status: "accettata" }, righe, tempiComputo: tempi.piano, inizio: tempi.inizioSuggerito });
+    const daComputo = computoSenzaFasi(frammentoDaComputo({ bozza: ora, id: "c-1", nomeFase }));
+    return { piano: fondi(fondi(pianoVuoto("az-1"), preventivo), daComputo), capitoli: [...new Set(righe.map((r) => (r.custom_field_values as { computo: { capitolo: string } }).computo.capitolo))] };
+  };
+
+  it("computo vinto con la super-categoria: una fase per capitolo, col nome che le dà il preventivo e i tempi del computo", () => {
+    const b = bozzaComputo();
+    b.voci = b.voci.filter((v) => !v.opzionale).map((v) => ({ ...v, capitolo: `ECO · ${v.capitolo}` }));
+    b.cronoprogramma.fasi = [
+      { ...b.cronoprogramma.fasi[0], nome: "ECO · Demolizioni", durata: 10 },
+      { ...b.cronoprogramma.fasi[0], id: "c2", nome: "ECO · Murature", inizio: 11, durata: 7 },
+    ];
+    const { piano, capitoli } = vinto(b);
+    const fasi = val<FaseDelPiano[]>(piano, "fasi.order_work_phases")!;
+    expect(fasi.map((f) => [f.name, f.giorni])).toEqual([["Demolizioni", 10], ["Murature", 7]]);
+    expect(fasi.map((f) => f.name)).toEqual(capitoli);
+    expect(fasi[0].start_date).toBe(LUNEDI);
+    expect(val<{ fase: string }[]>(piano, "costi.previsti")!.map((c) => c.fase)).toEqual(["Demolizioni"]);
+    expect(piano.conflitti.filter((c) => c.chiave.startsWith("fasi."))).toEqual([]);
+  });
+
+  it("computo ritoccato dopo il vinto: le fasi restano quelle del preventivo, senza un conflitto", () => {
+    const { piano, capitoli } = vinto(bozzaComputo(), (b) => ({ ...b, voci: b.voci.map((v) => (v.capitolo === "Murature" ? { ...v, capitolo: "Tramezzi" } : v)) }));
+    expect(val<FaseDelPiano[]>(piano, "fasi.order_work_phases")!.map((f) => f.name)).toEqual(capitoli);
+    expect(piano.conflitti.filter((c) => c.chiave.startsWith("fasi."))).toEqual([]);
+  });
+
+  it("capitolo vuoto: «Lavorazioni», come nella commessa", () => {
+    const b = bozzaComputo(); b.voci = [{ ...b.voci[0], capitolo: "" }]; b.cronoprogramma.fasi = [];
+    expect(val<FaseDelPiano[]>(vinto(b).piano, "fasi.order_work_phases")!.map((f) => f.name)).toEqual(["Lavorazioni"]);
+  });
+
+  it("un computo grande senza cronoprogramma: niente mesi di giornate inventate", () => {
+    const b = bozzaComputo(); b.voci = ["A", "B", "C", "D"].map((c) => ({ ...b.voci[0], id: c, capitolo: c, quantita: "100000" })); b.cronoprogramma.fasi = [];
+    const fasi = val<FaseDelPiano[]>(vinto(b).piano, "fasi.order_work_phases")!;
+    expect(fasi[0].giorni).toBeUndefined(); expect(fasi[0].start_date).toBeUndefined();
   });
 });

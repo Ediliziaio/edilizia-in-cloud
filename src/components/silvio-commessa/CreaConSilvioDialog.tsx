@@ -630,7 +630,7 @@ export default function CreaConSilvioDialog(props: CreaConSilvioDialogProps) {
         {/* ── Barra ─────────────────────────────────────────────── */}
         {!esito && (
           <footer className={cn("border-t bg-white px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:px-5", tastiera && "max-lg:hidden")}>
-            {errore && <p role="alert" className="mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{errore}</p>}
+            {errore && <p role="alert" className="mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{tr(errore)}</p>}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1 text-sm text-slate-700">
                 <p className={cn(vuota && "hidden")}>
