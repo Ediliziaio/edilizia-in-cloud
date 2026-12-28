@@ -3,6 +3,7 @@
  * IVA, incassato, da incassare e scaduto dell'anno, o del mese scelto nella
  * striscia. Niente grafico (scelta del titolare): i sei numeri e la striscia.
  * Contano solo le fatture davvero emesse (niente bozze né native da inviare).
+ * Nelle emesse fatturato, imponibile e IVA sono al netto delle note di credito.
  *
  * L'incassato è quello DELLE fatture del periodo, anche se arrivato il mese
  * dopo: l'incasso per data di arrivo sta nel Registro incassi e in Tesoreria.
@@ -69,10 +70,13 @@ export interface TestiRiepilogo {
   notaIncassato: string;
   /** Per le ricevute pagare di più non è «buono»: il pagato resta neutro. */
   incassatoBuono: boolean;
+  /** La nota sotto l'imponibile, quando non è solo «senza IVA». */
+  notaImponibile?: string;
 }
 
 export const TESTI_EMESSE: TestiRiepilogo = {
   totale: "Fatturato", incassato: "Incassato", daIncassare: "Da incassare", notaIncassato: "di queste fatture, anche dopo", incassatoBuono: true,
+  notaImponibile: "senza IVA, tolte le note di credito",
 };
 
 export const TESTI_RICEVUTE: TestiRiepilogo = {
@@ -155,7 +159,7 @@ export function RiepilogoFatture({
           />
         ))}
       />
-      <OperationalSummaryMetric isLoading={attesa} tone="blue" label={t("Imponibile")} value={cifra(s.imponibile)} hint={nota(s.imponibile, t("senza IVA"))} />
+      <OperationalSummaryMetric isLoading={attesa} tone="blue" label={t("Imponibile")} value={cifra(s.imponibile)} hint={nota(s.imponibile, t(testi.notaImponibile ?? "senza IVA"))} />
       <OperationalSummaryMetric isLoading={attesa} tone="blue" label="IVA" value={cifra(s.iva)}
         hint={nota(s.iva, s.imponibile > 0 ? t("{percentuale}% dell'imponibile", { percentuale: ((s.iva / s.imponibile) * 100).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) : undefined)} />
       <OperationalSummaryMetric isLoading={attesa} tone="blue" label={t(testi.incassato)}
