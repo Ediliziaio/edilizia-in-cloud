@@ -81,7 +81,9 @@ const [menu, vid, cards] = leggiJson(pagina, inizio + segno.length);
 const corretti = JSON.parse(readFileSync(new URL("./percorsi-corretti.json", import.meta.url), "utf8"));
 const percorsi = new Map(menu.map(m => [m.id, m.path]));
 // Solo i video approvati nel controllo qualità.
-const approvati = new Map(vid.filter(v => v.esito === true).map(v => [v.key, v.base]));
+// Ai video approvati si aggiungono quelli ricontrollati fotogramma per fotogramma (nessuna sfocatura, solo dati di prova).
+const controllati = new Set(JSON.parse(readFileSync(new URL("./video-controllati.json", import.meta.url), "utf8")));
+const approvati = new Map(vid.filter(v => v.esito === true || controllati.has(v.base)).map(v => [v.key, v.base]));
 
 const esiti = new Map();
 for (const r of csv(readFileSync(join(fonte, "Impostazioni/Procedure/Matrice-qualita.csv"), "utf8").replace(/^\uFEFF/, ""))) {

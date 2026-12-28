@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  ArrowUpRight, Briefcase, Building2, ClipboardList, FileSignature, Handshake, Mail, MapPin, Phone, Target, UserRound, type LucideIcon,
+  ArrowUpRight, Briefcase, Building2, ClipboardList, FileSignature, Handshake, Mail, MapPin, Pencil, Phone, Target, UserRound, type LucideIcon,
 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency as eur } from "@/lib/formatters";
@@ -28,6 +28,11 @@ import { BloccaPrezzoCard } from "@/components/orders/BloccaPrezzoCard";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { CronologiaInvii } from "./CronologiaInvii";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
+import { AllegatiInterni } from "./AllegatiInterni";
+import { NuovaVersioneDialog, useSeriePreventivo, VersioniSerie } from "./VersioniSerie";
+import { esitoOffertaModulo } from "@/lib/moduli/esitoOffertaModulo";
+import { preventivoModificabile } from "@/lib/quoteStatus";
+import { tipoDocumento, versioneGiaInCommessa } from "@/lib/preventivi/versioniPreventivo";
 import { AppuntiPreventivo } from "./AppuntiPreventivo";
 import { useAccessoAppunti } from "./useAccessoAppunti";
 import { useAuth } from "@/contexts/AuthContext";
@@ -323,6 +328,8 @@ export function AnteprimaHub({
   targaTipo,
   targaStato,
   apriInvio,
+  trova,
+  apri,
 }: {
   r: UnifiedRow;
   company: string;
@@ -334,6 +341,9 @@ export function AnteprimaHub({
   targaStato?: Targa;
   /** Aperto da un link «invia»: per il preventivo classico la finestra d'invio è già lì. */
   apriInvio?: boolean;
+  /** La riga di un altro preventivo dell'elenco, per mostrare e aprire le altre versioni. */
+  trova?: (id: string) => UnifiedRow | null;
+  apri?: (r: UnifiedRow) => void;
 }) {
   const t = useT(),
     perm = usePermissions();
@@ -369,7 +379,7 @@ export function AnteprimaHub({
   const fotovoltaico = r.tipo === "fotovoltaico";
   const impianto = useImpiantoFotovoltaico(company, r.id, r.data ?? null, fotovoltaico);
   // Una bozza si apre direttamente nella modifica: il bottone lo dice.
-  const apriInModifica = modifica && r.stato_unif === "bozza" && r.href.endsWith("/modifica");
+  const apriInModifica = modifica && ((r.stato_unif === "bozza" && r.href.endsWith("/modifica")) || (r.tipo === "computo" && ["bozza", "in_corso"].includes(r.stato_unif)));
   const commessaQuote = useCommessaDelPreventivo(company, q?.id);
   const commessa = p?.ordineId ?? (commessaQuote.data && !commessaQuote.data.nelCestino ? commessaQuote.data.id : null);
   const commessaNelCestino = !commessa && commessaQuote.data?.nelCestino ? commessaQuote.data : null;
@@ -472,6 +482,18 @@ export function AnteprimaHub({
     companyId: company, id: r.id, computo: r.tipo === "computo", modulo: r.tipo === "classico" || r.tipo === "computo" ? undefined : modulo,
   });
   const chiuso = ["vinto", "perso"].includes(r.stato_unif);
+  // Vinto, o rifiutato dal cliente: non si riscrive, «Modifica» apre una nuova versione. Uno scaduto si modifica e si rimanda.
+  const daRifare = modifica && letture && (r.stato_unif === "vinto" || firmato || (r.stato_unif === "perso" && !!esitoOffertaModulo(q)))
+    && !(r.tipo === "classico" && preventivoModificabile(q?.status ?? r.stato_raw));
+  const [nuovaVersione, chiediVersione] = useState(false);
+  const serie = useSeriePreventivo(company, r.tipo, r.id);
+  const versioni = serie.data?.versioni ?? [];
+  const versione = versioni.find((v) => v.id === r.id)?.numero ?? 1;
+  const commessaDiSerie = !commessa && serie.data?.commessa ? serie.data.commessa : null;
+  // Accettata una versione nuova con la commessa già aperta: ci va solo la differenza.
+  const portaDifferenza = commessaDiSerie && q?.status === "accettata" && !!perm.canEditOrders && !!perm.canViewOrders && !perm.solaLettura
+    && serie.data && !serie.data.quotes.find((x) => x.id === q.id)?.commessa && versioneGiaInCommessa(serie.data, q.id)
+    ? `/azienda/ordini/${commessaDiSerie.id}?lavoro_extra_da=${q.id}` : null;
   const perdi = mosse.find((m) => m.d === "perso");
   const riapri = chiuso ? mosse.find((m) => m.d === "in_corso") : undefined;
   const altreMosse = mosse.filter((m) => m !== perdi && m !== riapri);
@@ -711,7 +733,7 @@ export function AnteprimaHub({
                   {fotovoltaico ? numeriFv : costoEMargine}
                   {fotovoltaico ? costoEMargine : (
                     <>
-                      <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} soloLargo />
+                      <Numero label={t("Versione")} valore={serie.isError ? "—" : versione} soloLargo />
                       <Numero label={t("Scadenza")} valore={giorno(r.scadenza) ?? "—"} nota={notaScadenza} />
                     </>
                   )}
@@ -905,6 +927,8 @@ export function AnteprimaHub({
                     {pdf && q.pdf_storage_path && <Pdf key={q.pdf_storage_path} path={q.pdf_storage_path} />}
                   </Sezione>
                 )}
+
+                <AllegatiInterni company={company} tipo={tipoDocumento(r.tipo)} id={r.id} modifica={modifica} />
               </div>
 
               <aside className="min-w-0 space-y-6 lg:border-l lg:pl-6">
@@ -930,6 +954,16 @@ export function AnteprimaHub({
                     )}
                   </Sezione>
                 )}
+                {versioni.length > 1 && (
+                  <VersioniSerie versioni={versioni} corrente={r.id} trova={(id) => (id === r.id ? r : trova?.(id) ?? null)}
+                    apri={(altra) => { if (possoUscire()) apri?.(altra); }} />
+                )}
+                {commessaDiSerie && (
+                  <p className="text-muted-foreground">
+                    {t("Un'altra versione è già la commessa {codice}. I suoi importi non cambiano da soli.", { codice: commessaDiSerie.codice ?? "" })}
+                  </p>
+                )}
+                {serie.isError && <p role="alert" className="text-destructive">{t("Versioni non disponibili.")}</p>}
                 <Sezione titolo={t("Andamento")}>
                   <ol className="space-y-1.5">
                     {andamento.map(([k, v]) => (
@@ -971,12 +1005,22 @@ export function AnteprimaHub({
             </div>
             <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
               {r.tipo === "classico" ? (
-                <AzioniPreventivoClassico id={r.id} statoElenco={r.stato_raw} apriInvio={apriInvio} possoUscire={possoUscire} chiudi={chiudi} />
+                <AzioniPreventivoClassico id={r.id} statoElenco={r.stato_raw} apriInvio={apriInvio} possoUscire={possoUscire} chiudi={chiudi} serieInCommessa={!serie.isSuccess || !!commessaDiSerie} />
               ) : (
-                <Button asChild variant="brand">
+                <Button asChild variant={daRifare ? "outline" : "brand"}>
                   <Link to={r.href} aria-label={t(apriInModifica ? "Modifica preventivo" : "Apri preventivo")}>
                     {t(apriInModifica ? (telefonino ? "Modifica" : "Modifica preventivo") : telefonino ? "Apri" : "Apri preventivo")}
                   </Link>
+                </Button>
+              )}
+              {daRifare && (
+                <Button variant={r.tipo === "classico" || portaDifferenza ? "outline" : "brand"} onClick={() => possoUscire() && chiediVersione(true)}>
+                  <Pencil className="mr-1.5 size-4" />{t("Modifica")}
+                </Button>
+              )}
+              {portaDifferenza && (
+                <Button asChild variant="brand">
+                  <Link to={portaDifferenza}><Briefcase className="mr-1.5 size-4" />{t("Porta la differenza in commessa")}</Link>
                 </Button>
               )}
             </div>
@@ -1000,6 +1044,7 @@ export function AnteprimaHub({
           apriVinto(false);
         }}
       />
+      {nuovaVersione && <NuovaVersioneDialog company={company} tipo={r.tipo} id={r.id} numero={r.numero} conCommessa={!!(commessa || commessaDiSerie)} chiudi={() => chiediVersione(false)} />}
       {carta && (
           <FirmatoSuCartaDialog
             open

@@ -148,6 +148,17 @@ describe("Lotto C, il modulo", () => {
     expect(screen.getByRole("button", { name: "Salva ed emetti" })).toBeDisabled();
   });
 
+  it("un verbale senza lavori eseguiti (0 €) non si può emettere", async () => {
+    stato.sal = [];
+    stato.fasi = stato.fasi.map((f) => ({ ...f, status: "da_iniziare", percentuale: 0 }));
+    disegna();
+    fireEvent.click((await screen.findAllByRole("button", { name: /Nuovo verbale|Prepara SAL/ }))[0]);
+    await screen.findByLabelText("Descrizione *", { selector: "#sal-desc-0" });
+    fireEvent.click(screen.getByRole("button", { name: "Controlla riepilogo" }));
+    expect(await screen.findByRole("button", { name: "Salva ed emetti" })).toBeDisabled();
+    expect(screen.getByText(/non si può emettere/)).toBeInTheDocument();
+  });
+
   it("«Salva ed emetti»: bozza, certificato e emissione in un passaggio", async () => {
     disegna();
     await screen.findByText("SAL #1");

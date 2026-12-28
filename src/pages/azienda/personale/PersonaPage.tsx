@@ -19,6 +19,7 @@ import { DatiMancanti } from "@/components/hr/scheda/DatiMancanti";
 import { PresenzePersona, SaldiPersona, TabellaPagamenti } from "@/components/hr/scheda/RiepiloghiPersona";
 import { AccessoAppInScheda, useStatiAppOperai } from "@/components/manodopera/AccessoAppOperaio";
 import { CalendarioPresenze } from "@/components/manodopera/CalendarioPresenze";
+import { assenzeDopoLaFine, eCessato, periodoRapporto } from "@/lib/personale/periodoRapporto";
 import { LinkAccessoDialog } from "@/components/manodopera/LinkAccessoDialog";
 import { PeriodiOperaio } from "@/components/manodopera/PeriodiOperaio";
 import { Cantieri, Documenti, Mezzi, Riquadro, SquadraOperaio, type DocumentoInElenco } from "@/components/manodopera/RiquadriOperaio";
@@ -202,12 +203,12 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
       </>}
 
       {mancanti.length > 0 && <div className="overflow-hidden rounded-xl border border-orange-200 [&>div]:border-b-0"><DatiMancanti mancanti={mancanti} onVai={(scheda, campo) => setVoce({ scheda, campo })} onTutti={insieme.length ? () => setFinestra("compila") : undefined} /></div>}
-      {puoModificare && <DaSistemare p={p} senza={senza} onCarica={(carica) => setFinestra({ carica })} onDocumenti={() => setVoce({ scheda: "documenti" })} onContratto={() => setVoce({ scheda: "contratto" })} />}
+      {puoModificare && <DaSistemare p={p} mezzi={vedeMezzi ? s?.mezzi : undefined} senza={senza} onCarica={(carica) => setFinestra({ carica })} onDocumenti={() => setVoce({ scheda: "documenti" })} onContratto={() => setVoce({ scheda: "contratto" })} />}
       {s && <SquadraOperaio s={s} modificabile={s.puo_modificare && !permessi.solaLettura && !!p.attivo && !!p.lavora_in_cantiere} />}
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-3">
-          {vedeOperai ? <CalendarioPresenze profiloId={p.id} onCorreggi={puoModificare ? (giorno) => setFinestra({ giorno }) : undefined} />
+          {vedeOperai ? <CalendarioPresenze profiloId={p.id} rapporto={periodoRapporto(p)} onCorreggi={puoModificare ? (giorno) => setFinestra({ giorno }) : undefined} />
             : <div className="rounded-xl border bg-white p-3 shadow-sm"><PresenzePersona persona={p} /></div>}
           {puoModificare && <FerieAssenze p={p} onApri={() => setVoce({ scheda: "assenze" })} onNuova={p.attivo ? () => setFinestra("assenza") : undefined} />}
           {vedePaghe && <Riquadro titolo={t("Cedolini e pagamenti")} icona={Banknote}
@@ -299,20 +300,32 @@ const TONO_RICHIESTA: Record<string, { nome: string; classe: string }> = {
 const NOMI_RICHIESTA: Record<string, string> = { ferie: "Ferie", rol: "ROL", lutto: "Lutto", legge_104: "Legge 104", sciopero: "Sciopero", congedo_studio: "Congedo studio" };
 
 /** Ciò che scade o aspetta una decisione, accanto ai dati che mancano: un clic e si è dove si sistema. */
-function DaSistemare({ p, senza, onCarica, onDocumenti, onContratto }: { p: HrProfilo; senza: ReturnType<typeof documentiMancanti>; onCarica: (tipo: HrDocumentoCategoria) => void; onDocumenti: () => void; onContratto: () => void }) {
+function DaSistemare({ p, mezzi, senza, onCarica, onDocumenti, onContratto }: { p: HrProfilo; mezzi?: { id: string; nome: string }[]; senza: ReturnType<typeof documentiMancanti>; onCarica: (tipo: HrDocumentoCategoria) => void; onDocumenti: () => void; onContratto: () => void }) {
   const t = useT();
   const { data: documenti } = useHrDocumenti(p.id);
   const { data: richieste } = useRichiesteAssenzaPersona(p.company_id, p.id, p.user_id);
-  if (!p.attivo) return null;
+  const voce = "rounded underline underline-offset-2 hover:no-underline";
+  const riquadro = "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-orange-50 px-6 py-2 text-xs text-orange-900 max-sm:px-4";
+  // Chi se ne è andato non ha più documenti da rinnovare, ma può avere cose da ridare e ferie da togliere.
+  if (eCessato(p, oggiRoma())) {
+    const dopo = assenzeDopoLaFine(richieste ?? [], p.data_cessazione);
+    if (!mezzi?.length && !dopo.length) return null;
+    return (
+      <div className={riquadro}>
+        <span className="font-medium">{t("Da sistemare")}:</span>
+        {(mezzi ?? []).map((m) => <Link key={m.id} className={voce} to={`/azienda/mezzi/${m.id}`}>{t("Deve ridare: {nome}", { nome: m.nome })}</Link>)}
+        {dopo.map((r) => <Link key={r.id} className={voce} to={linkRichiesta(r.id)}>{t("{nome} dopo la fine del rapporto: dal {data}", { nome: t(NOMI_RICHIESTA[r.tipo] ?? tipoAssenzaLabel(r.tipo)), data: formatDateIt(r.data_inizio!) })}</Link>)}
+      </div>
+    );
+  }
   const oggi = oggiRoma(), traDueMesi = new Date(Date.parse(oggi) + 60 * 86_400_000).toISOString().slice(0, 10);
   const stati = statiDocumenti(documenti ?? []);
   const scadenze = (documenti ?? []).map((d) => ({ d, stato: stati.get(d.id)!.stato })).filter((x) => x.stato === "scaduto" || x.stato === "in_scadenza");
   const inAttesa = (richieste ?? []).filter((r) => r.stato === "in_attesa");
   const finisce = p.data_cessazione && p.data_cessazione >= oggi && p.data_cessazione <= traDueMesi ? p.data_cessazione : null;
   if (!senza.length && !scadenze.length && !inAttesa.length && !finisce) return null;
-  const voce = "rounded underline underline-offset-2 hover:no-underline";
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-orange-50 px-6 py-2 text-xs text-orange-900 max-sm:px-4">
+    <div className={riquadro}>
       <span className="font-medium">{t("Da sistemare")}:</span>
       {senza.map((d) => <button key={d.chiave} type="button" className={voce} onClick={() => onCarica(d.categorie[0])}>{t("Carica: {nome}", { nome: t(d.etichetta) })}</button>)}
       {scadenze.map(({ d, stato }) => <button key={d.id} type="button" className={cn(voce, stato === "scaduto" && "font-medium text-red-700")} onClick={onDocumenti}>

@@ -8,6 +8,7 @@ const dati: Record<string, unknown[]> = {
     { id: "f1", numero_fattura: "101", data_fattura: "2026-09-01", tipo_documento: "TD01", totale_documento: 1220, netto_a_pagare: 1220, stato: "contabilizzata", company_cost_id: "c1", storico_esterno: false, costo: { is_paid: false, paid_date: null } },
     { id: "f2", numero_fattura: "102", data_fattura: "2026-10-20", tipo_documento: "TD01", totale_documento: 500, netto_a_pagare: 500, stato: "non_letta", company_cost_id: null, storico_esterno: false, costo: null },
   ],
+  residui: [{ id: "r1", residuo: 0 }, { id: "r2", residuo: 510 }],
   rate_fornitori: [
     { id: "r1", fattura_ricevuta_id: "f1", company_cost_id: "c1", numero: 1, scadenza: "2026-09-30", importo: 610, metodo: "riba", stato: "pagata", pagata_il: "2026-09-30" },
     { id: "r2", fattura_ricevuta_id: "f1", company_cost_id: "c1", numero: 2, scadenza: "2026-10-31", importo: 610, metodo: "riba", stato: "da_pagare", pagata_il: null },
@@ -23,7 +24,11 @@ catena.then = (ok: (v: unknown) => unknown) => {
   aPagine = false;
   return Promise.resolve({ data, error: null }).then(ok);
 };
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => { tabella = t; return catena; } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  from: (t: string) => { tabella = t; return catena; },
+  // Il residuo del server: sulla RiBa aperta è già stato versato un acconto di 100 euro.
+  rpc: () => { tabella = "residui"; return catena; },
+} }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: (): string => "az1" }));
 
 import { FattureDebitiFornitore } from "@/components/suppliers/FattureDebitiFornitore";
@@ -43,7 +48,8 @@ describe("scheda fornitore: Fatture e debiti", () => {
     expect(screen.getByText("Rate e RiBa da pagare")).toBeTruthy();
     fireEvent.click(screen.getByText("Estratto conto"));
     expect(screen.getByText("Pagamento Fattura 101 · rata 1")).toBeTruthy();
-    // 1220 − 610 + 500 = 1110 di saldo finale
-    expect(screen.getAllByText(/1\.110,00/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Acconto Fattura 101 · rata 2")).toBeTruthy();
+    // 1220 − 610 − 100 + 500 = 1010 di saldo finale
+    expect(screen.getAllByText(/1\.010,00/).length).toBeGreaterThan(0);
   });
 });

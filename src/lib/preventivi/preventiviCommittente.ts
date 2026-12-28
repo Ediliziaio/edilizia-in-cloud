@@ -304,6 +304,11 @@ const virgola = (n: number) => String(arrotonda(n)).replace(".", ",");
 const dueDecimali = (n: number) => Math.abs(arrotonda(n) - n) < 1e-9;
 const giornoIT = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
+/** L'imponibile accettato: subtotale meno sconto, o totale meno IVA. */
+export const imponibilePreventivo = (q: Pick<TestataPerVariante, "subtotal" | "discount_amount" | "total" | "vat_amount">) => Number(q.subtotal) > 0
+  ? arrotonda(Number(q.subtotal) - Number(q.discount_amount ?? 0))
+  : arrotonda(Number(q.total ?? 0) - Number(q.vat_amount ?? 0));
+
 /**
  * La bozza del lavoro extra dal preventivo accettato. Le voci passano una per una se la loro somma è l'imponibile
  * del preventivo; con sconti, prezzo a mano o quantità con più di due decimali si passa all'importo a corpo
@@ -313,9 +318,7 @@ export function bozzaLavoroExtra(q: TestataPerVariante, righe: RigaPerVariante[]
   const numero = q.quote_number ?? "";
   const vere = righe.filter((r) =>
     !r.is_optional && !["nota", "subtotale", "sconto"].includes(r.item_category ?? "") && Number(r.quantity ?? 0) > 0 && (r.name ?? "").trim());
-  const imponibile = Number(q.subtotal) > 0
-    ? arrotonda(Number(q.subtotal) - Number(q.discount_amount ?? 0))
-    : arrotonda(Number(q.total ?? 0) - Number(q.vat_amount ?? 0));
+  const imponibile = imponibilePreventivo(q);
   const prezzoNetto = (r: RigaPerVariante) => Number(r.unit_price ?? 0) * (1 - Number(r.discount_percent ?? 0) / 100);
   const somma = arrotonda(vere.reduce((s, r) => s + arrotonda(Number(r.quantity) * prezzoNetto(r)), 0));
   const perVoci = vere.length > 0

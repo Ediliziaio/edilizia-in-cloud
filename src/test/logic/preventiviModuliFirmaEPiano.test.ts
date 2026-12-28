@@ -67,7 +67,7 @@ describe("la copia di firma di un preventivo di modulo", () => {
     expect(azioni).toContain('const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;');
     // Crea commessa: niente per le righe di modulo, solo per chi può creare commesse (il venditore di serie no,
     // 25/09/2026), e niente se il preventivo ha già la sua (6/10/2026: una commessa sola per preventivo).
-    expect(azioni).toContain('const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder;');
+    expect(azioni).toContain('const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder && !serieInCommessa;');
     expect(azioni.match(/\{daTrasformare && /g)).toHaveLength(3);
     expect(azioni).not.toMatch(/quote\.status === "accettata" && [^!]/);
     expect(leggi("src/components/marketing/preventivi/UnifiedPreventiviList.tsx")).toContain("const vero = progettoDiFirma(riga?.source);");

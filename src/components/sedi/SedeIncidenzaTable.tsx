@@ -56,10 +56,10 @@ export function SedeIncidenzaTable({ periodo: scelto }: { periodo?: { da: string
                   <span className="text-xs capitalize text-muted-foreground">{s.tipo}</span>
                 </span>
               </td>
-              <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(s.ricavi)}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(s.margine)}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{s.ricavi > 0 ? formatCurrency(s.ricavi) : "—"}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{s.ricavi > 0 ? formatCurrency(s.margine) : "—"}</td>
               {/* Le fasce uniche del margine (0, 10, 25): qui erano 35 e 20. */}
-              <td className={`px-2 py-2 text-right font-bold tabular-nums ${tonoMargine(s.margine_pct).testo}`}>{formatPercent(s.margine_pct)}</td>
+              <td className={`px-2 py-2 text-right font-bold tabular-nums ${tonoMargine(s.margine_pct).testo}`}>{s.ricavi > 0 ? formatPercent(s.margine_pct) : "—"}</td>
               <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatPercent(s.incidenza_ricavi)}</td>
               <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatPercent(s.incidenza_margine)}</td>
               <td className="px-2 py-2 text-right"><PillolaVariazione pct={s.delta_incidenza} unita=" pt" neutra={Math.abs(s.delta_incidenza) <= 2} /></td>

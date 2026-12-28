@@ -195,7 +195,12 @@ function ContenutoPurchaseOrderDetail() {
       const { data, error } = await supabase.from("supplier_rfqs").select("id, rfq_number, supplier_id_aggiudicato")
         .eq("company_id", effectiveCompany!.id).eq("purchase_order_id", odaId!).maybeSingle();
       if (error) throw error;
-      return data;
+      if (!data?.supplier_id_aggiudicato) return data ? { ...data, haOriginale: false } : data;
+      // «Apri l’originale» solo se l'offerta vinta ha davvero un file o un'email con allegati.
+      const { data: offerte, error: erroreOfferta } = await supabase.from("supplier_rfq_suppliers").select("allegato_url, email_inbox_id")
+        .eq("rfq_id", data.id).eq("supplier_id", data.supplier_id_aggiudicato);
+      if (erroreOfferta) throw erroreOfferta;
+      return { ...data, haOriginale: (offerte ?? []).some((o) => !!o.allegato_url || !!o.email_inbox_id) };
     },
   });
   const contabilita = useContabilitaOda(odaId ?? "", order?.status ?? "bozza", permissions.canViewCosts);
@@ -578,7 +583,7 @@ function ContenutoPurchaseOrderDetail() {
           richiesta={rdo ? { testo: richiestaOrigine?.rfq_number || t("Apri la richiesta"), apri: () => navigate(rdo) }
             : origineOrdine.isError ? { testo: t("Lettura non disponibile") } : undefined}
           originale={order.attachment_url ? { testo: t("Apri l’originale"), apri: () => setOriginaleFornitoreAperto(true) }
-            : rdo && richiestaOrigine?.supplier_id_aggiudicato && permissions.canViewCosts
+            : rdo && richiestaOrigine && "haOriginale" in richiestaOrigine && richiestaOrigine.haOriginale && permissions.canViewCosts
               ? { testo: t("Apri l’originale"), apri: () => navigate(`${rdo}?originale=aggiudicata`) }
               : { testo: t("non allegato") }}
           bolle={ddtOrdine.isLoading ? { testo: t("Caricamento…") }

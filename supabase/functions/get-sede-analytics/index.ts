@@ -121,6 +121,26 @@ Deno.serve(async (req) => {
       s.trend.push({ mese: r.mese, margine_pct: r.margine_pct })
     }
 
+    // Preventivi e vinti si contano dai preventivi: la vista cercava lo stato «accettato»,
+    // che non esiste (è «accettata»), e contava anche quelli nel cestino.
+    const VINTI = ['accettato', 'accettata', 'firmato', 'firmata', 'approvato', 'approvata', 'convertita', 'vinto']
+    for (const s of Object.values(bySede) as any[]) { s.n_preventivi = 0; s.preventivi_vinti = 0 }
+    for (let inizio = 0; ; inizio += 1000) {
+      let q = supabase.from('quotes').select('id, sede_id, status')
+        .eq('company_id', company_id).not('sede_id', 'is', null).is('deleted_at', null)
+      if (da) q = q.gte('created_at', da)
+      if (a)  q = q.lte('created_at', `${a}T23:59:59.999`)
+      const { data: preventivi, error: erroreP } = await q.order('id').range(inizio, inizio + 999)
+      if (erroreP) throw erroreP
+      for (const p of preventivi ?? []) {
+        const s = bySede[p.sede_id as string]
+        if (!s) continue
+        s.n_preventivi += 1
+        if (VINTI.includes(String(p.status ?? '').toLowerCase())) s.preventivi_vinti += 1
+      }
+      if ((preventivi?.length ?? 0) < 1000) break
+    }
+
     // Aggiungi incidenza calcolata
     const result = Object.values(bySede).map((s: any) => ({
       ...s,

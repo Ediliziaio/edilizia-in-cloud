@@ -91,6 +91,10 @@ vi.mock("sonner", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: async () => ({ data: { user: { id: "utente-1" } } }) },
+    rpc: () => {
+      const b = { select: () => b, order: () => b, range: async () => ({ data: [] as unknown[], error: null as unknown }) };
+      return b;
+    },
     from: (table: string) => {
       let op = "read";
       let unica = false;

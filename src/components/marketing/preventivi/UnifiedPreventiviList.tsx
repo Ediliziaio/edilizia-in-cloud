@@ -84,7 +84,7 @@ import {
 } from "@/lib/preventivi/statoUnificato";
 import { normalizzaStatoPreventivo } from "../../../../supabase/functions/_shared/statoPreventivo";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTableSelection } from "@/hooks/useTableSelection";
 import { UnifiedBulkToolbar, eliminaComputi, spostaNelCestino } from "./UnifiedBulkToolbar";
@@ -282,6 +282,8 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
   useEffect(() => {
     void queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("unified-prev") && q.state.data !== undefined });
   }, [queryClient]);
+  // Mentre si rilegge, le righe in memoria possono ancora avere il titolo di prima: lo si dice.
+  const rileggendo = useIsFetching({ predicate: (q) => String(q.queryKey[0]).startsWith("unified-prev") && q.state.data !== undefined }) > 0;
   const sel = useTableSelection();
   const { moduli } = useModuliVendita();
   const colonne = useColonneTabella("preventivi-v2", COLONNE_PREVENTIVI);
@@ -1494,13 +1496,15 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
         </GruppoFiltri>
       </PannelloFiltri>
 
+      {rileggendo && <p role="status" className="text-xs text-muted-foreground md:hidden">{tr("Aggiorno l'elenco…")}</p>}
+
       {/* Ricerca e filtri restano nello stesso posto nelle due viste. */}
       <div className="max-md:hidden">
       <BarraElenco
         label={tr("Filtri")}
         sotto={filtriAttivi || undefined}
         destra={<>
-          <span role="status" className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground max-lg:sr-only">{tr("{n} preventivi", { n: filtered.length })}</span>
+          <span role="status" className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground max-lg:sr-only">{rileggendo ? tr("Aggiorno l'elenco…") : tr("{n} preventivi", { n: filtered.length })}</span>
           {!isMobile && canExportClients && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExportExcel} disabled={erroreElenco || isLoading || exporting || !filtered.length} aria-label={tr("Esporta Excel")} title={tr("Esporta Excel")}>{exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}</Button>}
           <BottoneGrafici aperti={insightsOpen} onCambia={setInsightsOpen} />
           {visualizzazione === "elenco" && <SceltaColonne colonne={colonne} compatto />}
@@ -1777,7 +1781,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
           navigate(`/azienda/ristrutturazione/${id}/modifica`);
         }} />
 
-      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} apriInvio={invioPer===preview.id} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>{setInvioPer(null);mostra(null)}} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
+      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} apriInvio={invioPer===preview.id} company={companyId} trova={id=>allRows.find(x=>x.id===id)??null} apri={mostra} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>{setInvioPer(null);mostra(null)}} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
       {/* ─── Sheet filtri laterale ─── */}
       <UnifiedFiltersSheet
         open={filtersOpen}

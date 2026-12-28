@@ -19,6 +19,7 @@
  *   - BarcodeScanner per aprire la camera (una scansione sola)
  */
 
+import { perInputDataOra } from "@/lib/admin/dataOraLocale";
 import { LinguetteFiltro } from "@/components/mezzi/LinguetteFiltro";
 import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
@@ -297,7 +298,7 @@ function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
     linked_entity_id: qr.linked_entity_id ?? "",
     access_level: qr.access_level ?? "public",
     status: qr.status === "archived" ? "inactive" : qr.status,
-    expires_at: qr.expires_at ? qr.expires_at.slice(0, 16) : "",
+    expires_at: perInputDataOra(qr.expires_at),
   };
 }
 
@@ -1091,10 +1092,11 @@ function PanoramicaTab() {
           .eq("company_id", companyId),
         supabase.from("stock_units").select("id", { count: "exact", head: true })
           .eq("company_id", companyId).eq("status", "available"),
+        // Solo le letture di un codice: carichi e scarichi fatti a mano restano nell'elenco ma non sono scansioni.
         supabase.from("warehouse_scan_events").select("id", { count: "exact", head: true })
-          .eq("company_id", companyId).gte("created_at", sevenDaysAgo),
+          .eq("company_id", companyId).neq("scanned_code", "").gte("created_at", sevenDaysAgo),
         supabase.from("warehouse_scan_events").select("id", { count: "exact", head: true })
-          .eq("company_id", companyId).gte("created_at", sevenDaysAgo).eq("resolution_status", "matched"),
+          .eq("company_id", companyId).neq("scanned_code", "").gte("created_at", sevenDaysAgo).eq("resolution_status", "matched"),
       ]);
       const failedCount = [items, itemsBc, itemsSer, units, unitsAvail, scans, scansMatched].find((res) => res.error);
       if (failedCount?.error) throw failedCount.error;
@@ -1233,13 +1235,13 @@ function PanoramicaTab() {
                         {format(new Date(s.created_at), "dd MMM HH:mm", { locale: itLocale })}
                       </TableCell>
                       <TableCell className="font-mono text-xs">
-                        {s.scanned_code?.trim() ? (s.scanned_code.length > 32 ? `${s.scanned_code.slice(0, 32)}…` : s.scanned_code) : t("Codice non registrato")}
+                        {s.scanned_code?.trim() ? (s.scanned_code.length > 32 ? `${s.scanned_code.slice(0, 32)}…` : s.scanned_code) : t("Fatto a mano")}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-[10px]">{t(scanTypeLabel(s.scan_type))}</Badge>
                       </TableCell>
                       <TableCell>
-                        <ResolutionBadge status={s.resolution_status} />
+                        {s.scanned_code?.trim() ? <ResolutionBadge status={s.resolution_status} /> : <span className="text-xs text-muted-foreground">—</span>}
                       </TableCell>
                     </TableRow>
                   ))}

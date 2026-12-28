@@ -75,11 +75,11 @@ const riga = (id: string, over: Record<string, unknown>) => ({
   percentuale_avanzamento: 0, created_at: "2026-05-01T10:00:00Z", ...over,
 });
 
-function apri() {
+function apri(indirizzo = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[indirizzo]}>
         <TooltipProvider>
           <MarginalitaCantieri />
         </TooltipProvider>
@@ -612,4 +612,15 @@ describe("Lavori aperti, frase in testata e dati da completare (26/12/2026)", ()
     fireEvent.click(screen.getByRole("button", { name: /^Costi 1$/, hidden: true }));
     expect(elenco.textContent).not.toContain("INCORSO");
   });
+});
+
+it("con la sede nell'indirizzo l'elenco mostra solo le sue commesse, anche con una sede sola", async () => {
+  stato.sedi = [{ sede_id: "S1", nome: "Milano", margine_pct: 0 }];
+  stato.tabelle.orders = [{ id: "SANA", sede_id: "S1" }, { id: "PERDITA", sede_id: null }];
+  apri("/?sede=S1");
+  expect(await screen.findByText("Solo le commesse della sede «Milano».")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText(/lavori PERDITA/)).not.toBeInTheDocument());
+  expect(screen.getAllByText(/lavori SANA/).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Mostra tutte le sedi" }));
+  expect((await screen.findAllByText(/lavori PERDITA/)).length).toBeGreaterThan(0);
 });

@@ -35,6 +35,17 @@ const PROVIDERS = [
   { value: "zucchetti", label: "Zucchetti Digital Hub · beta", authType: "zucchetti", icon: "🟧" },
 ] as const;
 
+/** Le operazioni del registro in parole semplici. */
+const OPERAZIONI_REGISTRO: Record<string, string> = {
+  import: "Importazione dei documenti",
+  fetch_status: "Controllo dello stato di una fattura",
+  webhook: "Avviso arrivato dal programma",
+  webhook_rejected: "Avviso del programma rifiutato",
+  mark_paid: "Invio del saldo di una fattura",
+  partial_payment: "Invio di un incasso parziale",
+  undo_payment: "Annullamento di un incasso",
+};
+
 // Provider che importano anche le fatture RICEVUTE (il "cassetto fiscale" di fatto:
 // le fatture del cassetto AdE passano tutte dallo SDI, e questi provider le espongono).
 const IMPORTA_RICEVUTE = new Set(["fattureincloud", "aruba", "zucchetti", "itala"]);
@@ -94,7 +105,7 @@ export default function SettingsBilling() {
   const companyId = effectiveCompany?.id;
 
   // Integrations
-  const { data: integrations = [], isLoading } = useQuery({
+  const { data: integrations = [], isLoading, isSuccess: programmiLetti } = useQuery({
     queryKey: ["billing_integrations", companyId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -109,13 +120,16 @@ export default function SettingsBilling() {
   });
 
   // Sync logs
-  const { data: syncLogs = [], isLoading: logsLoading } = useQuery({
+  const { data: syncLogs = [], isLoading: logsLoading, isError: registroNonLetto } = useQuery({
     queryKey: ["billing_sync_log", companyId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("billing_sync_log")
         .select("*")
         .eq("company_id", companyId!)
+        // Solo i programmi di fatturazione: nel registro finiscono anche gli invii email, e il filtro va
+        // nella lettura perché non occupino le 50 righe.
+        .in("provider", PROVIDERS.map((p) => p.value))
         .order("executed_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -310,7 +324,8 @@ export default function SettingsBilling() {
     <div className="space-y-4">
       {/* La scelta «Come fatturi?» sta in cima alla pagina (ComeFatturi). Qui il programma collegato: se oggi si
           fattura con Edilizia in Cloud il collegamento resta, e continua a portare le fatture. */}
-      {isNative && (
+      {/* Solo se un programma è davvero collegato: finché non è letto non si dice né sì né no. */}
+      {isNative && programmiLetti && integrations.some((i) => i.is_active) && (
         <Alert>
           <AlertDescription className="text-sm">
             {t("Oggi fatturi con Edilizia in Cloud. Il programma collegato qui sotto resta collegato e continua a portare le fatture, ma finché non torni a «Con un altro programma» non le vedrai nell'elenco.")}
@@ -670,6 +685,8 @@ export default function SettingsBilling() {
                 <div className="space-y-2">
                   {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />)}
                 </div>
+              ) : registroNonLetto ? (
+                <p className="text-center py-8 text-muted-foreground">{t("Non sono riuscito a leggere il registro. Riprova tra poco.")}</p>
               ) : syncLogs.length === 0 ? (
                 <p className="text-center py-8 text-muted-foreground">{t("Nessun log di sincronizzazione.")}</p>
               ) : (
@@ -683,11 +700,9 @@ export default function SettingsBilling() {
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline" className="text-xs">{log.provider}</Badge>
-                          <Badge variant="secondary" className="text-xs">{log.action}</Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {log.direction === "push" ? "→" : "←"} {log.direction}
-                          </span>
+                          <Badge variant="outline" className="text-xs">{providerConfig(log.provider)?.label ?? log.provider}</Badge>
+                          <span>{t(OPERAZIONI_REGISTRO[log.action] ?? "Operazione con il programma")}</span>
+                          {log.status !== "success" && <span className="text-xs text-destructive">{t("Non riuscita")}</span>}
                         </div>
                         {log.error_message && (
                           <p className="text-xs text-destructive mt-1 truncate">{log.error_message}</p>

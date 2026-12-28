@@ -2760,7 +2760,8 @@ function OrderDetailInner() {
             ? nomeClienteProfilo(order.customer)
             : "Cliente sconosciuto"
         }
-        installments={displayInstallments}
+        // Con il saldo calcolato, come nell'elenco: la rata salvata o di ripiego può valere 0.
+        installments={resolvedInstallments}
         statoRate={statoRate}
       />}
       <FatturazioneSpentaDialog open={fatturazioneSpenta} onOpenChange={setFatturazioneSpenta} puoAttivare={permissions.isAdmin} />

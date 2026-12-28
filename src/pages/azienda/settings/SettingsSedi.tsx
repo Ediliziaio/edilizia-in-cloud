@@ -153,11 +153,11 @@ function SedeAttivitaStrip({ a, onOpen }: { a?: SedeAnalyticsData; onOpen: () =>
       <div className="grid grid-cols-4 gap-1">
         <div>
           <div className="text-[10px] text-muted-foreground">{t("Ricavi")}</div>
-          <div className="text-xs font-semibold tabular-nums">{formatCurrencyCompact(a.ricavi)}</div>
+          <div className="text-xs font-semibold tabular-nums">{a.ricavi > 0 ? formatCurrencyCompact(a.ricavi) : "—"}</div>
         </div>
         <div>
           <div className="text-[10px] text-muted-foreground">{t("Margine")}</div>
-          <div className={`text-xs font-semibold ${margineColor(a.margine_pct)}`}>{Math.round(a.margine_pct)}%</div>
+          <div className={`text-xs font-semibold ${a.ricavi > 0 ? margineColor(a.margine_pct) : ""}`}>{a.ricavi > 0 ? `${Math.round(a.margine_pct)}%` : "—"}</div>
         </div>
         <div>
           <div className="text-[10px] text-muted-foreground">Lead</div>
@@ -231,7 +231,7 @@ export default function SettingsSedi() {
   // Click sulle metriche → apri la Marginalità già filtrata su questa sede.
   const openMarginalitaSede = (sedeId: string) => {
     setSediSelezionate([sedeId])
-    navigate('/azienda/ordini?tab=marginalita')
+    navigate(`/azienda/ordini?tab=marginalita&sede=${sedeId}`)
   }
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -777,8 +777,8 @@ export default function SettingsSedi() {
                             className="group mt-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1 py-0.5 text-xs transition-colors hover:bg-muted/50"
                             title={t("Apri la marginalità di questa sede")}
                           >
-                            <span className="text-muted-foreground">{t("Ricavi")} <b className="text-foreground tabular-nums">{formatCurrencyCompact(a.ricavi)}</b></span>
-                            <span className="text-muted-foreground">{t("Margine")} <b className={`tabular-nums ${margineColor(a.margine_pct)}`}>{Math.round(a.margine_pct)}%</b></span>
+                            <span className="text-muted-foreground">{t("Ricavi")} <b className="text-foreground tabular-nums">{a.ricavi > 0 ? formatCurrencyCompact(a.ricavi) : "—"}</b></span>
+                            <span className="text-muted-foreground">{t("Margine")} <b className={`tabular-nums ${a.ricavi > 0 ? margineColor(a.margine_pct) : ""}`}>{a.ricavi > 0 ? `${Math.round(a.margine_pct)}%` : "—"}</b></span>
                             <span className="text-muted-foreground">Lead <b className="text-foreground tabular-nums">{a.n_lead}</b></span>
                             <span className="text-muted-foreground">{t("Preventivi")} <b className="text-foreground tabular-nums">{a.preventivi_vinti}/{a.n_preventivi}</b></span>
                             <ArrowRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />

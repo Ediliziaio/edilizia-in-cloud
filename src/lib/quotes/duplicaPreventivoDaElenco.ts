@@ -6,6 +6,7 @@ import { copiaPreventivoAtomica } from './copiaPreventivoAtomica';
  * ristrutturazioni) conservano il loro percorso. Gli altri usano la stessa
  * transazione atomica degli editor, senza copiare firme o scrivere sugli originali. */
 const percorsi = {
+  ristrutturazione: '/azienda/ristrutturazione/',
   bagni: '/azienda/bagni/', tetti: '/azienda/tetti/',
   climatizzazione: '/azienda/climatizzazione/', elettrico: '/azienda/elettrico/',
   termoidraulico: '/azienda/termoidraulico/', pavimenti: '/azienda/pavimenti/',
@@ -31,12 +32,12 @@ async function costiDelComputo(companyId: string, id: string): Promise<Costi> {
  * La copia sul server porta i costi solo dove è accesa la funzione «analisi costi» (28/12/2026: quasi nessuna
  * azienda). Senza, quelli scritti nelle voci del computo si riportano qui, con i permessi di chi duplica.
  */
-export async function duplicaPreventivoDaElenco(tipo: Tipo, sourceId: string, companyId: string) {
+export async function duplicaPreventivoDaElenco(tipo: Tipo, sourceId: string, companyId: string, { nuovaVersione = false } = {}) {
   const conAnalisiCosti = await puoCopiareCosti(companyId, tipo, sourceId);
   const costi = tipo === 'computo' && !conAnalisiCosti ? await costiDelComputo(companyId, sourceId) : null;
   const copia = await copiaPreventivoAtomica({
-    companyId, sourceId, tipo,
-    opzioni: { mantieniCliente: tipo === 'computo', conAllegati: false, conAnalisiCosti },
+    companyId, sourceId, tipo, ...(nuovaVersione ? { nuovaVersione } : {}),
+    opzioni: { mantieniCliente: nuovaVersione || tipo === 'computo', conAllegati: false, conAnalisiCosti },
   });
   let costiNonCopiati = false;
   if (costi) {
