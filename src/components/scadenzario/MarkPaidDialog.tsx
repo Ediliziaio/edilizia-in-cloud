@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { oggiInItalia } from "../../../shared/silvio-commessa/date";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
@@ -27,13 +28,20 @@ interface Props {
   isPending: boolean;
 }
 
-export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm, isPending }: Props) {
+export default function MarkPaidDialog(props: Props) {
+  const { scadenza } = props;
+  if (!props.open || !scadenza) return null;
+  // Ogni apertura riparte dal residuo, senza ereditare il conto della registrazione precedente.
+  return <ModuloPagamento key={`${scadenza.company_id}:${scadenza.id}`} {...props} scadenza={scadenza} />;
+}
+
+function ModuloPagamento({ scadenza, open, onOpenChange, onConfirm, isPending }: Props & { scadenza: Scadenza }) {
   const t = useT();
   const isMobile = useIsMobile();
-  const remaining = scadenza ? scadenza.amount - scadenza.paid_amount : 0;
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("bonifico");
-  const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const remaining = scadenza.amount - scadenza.paid_amount;
+  const [amount, setAmount] = useState(() => testoDelNumero(alCentesimo(remaining)));
+  const [method, setMethod] = useState<string>(() => gruppoMetodo(scadenza.payment_method) ?? "bonifico");
+  const [date, setDate] = useState(() => oggiInItalia());
   const [notes, setNotes] = useState("");
   const [accountLabel, setAccountLabel] = useState("banca");
   const [numero, setNumero] = useState("");
@@ -42,38 +50,19 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
   const registraEffetto = useRegistraEffetto();
   const effettiFonte = useEffettiFonte(scadenza?.company_id, { scadenzaId: scadenza?.id }, open && !!scadenza);
   const conEffetto = metodiConEffetto(method);
-  const oggi = new Date().toLocaleDateString("en-CA");
+  const oggi = oggiInItalia();
   const dataFutura = conEffetto && date > oggi;
+  const pagamentoFuturo = !conEffetto && date > oggi;
   const libero = residuoLibero(remaining, effettiFonte.coperto);
   // Vuoto o che non si legge = nessun importo: non si registra.
   const importo = numeroScritto(amount) || 0;
-
-  // Prefill all'APERTURA. NB: con dialog controllato Radix invoca onOpenChange solo
-  // per interazioni interne (Esc/X/overlay), mai quando il parent setta open=true →
-  // il vecchio handleOpen non scattava: importo mai precompilato col residuo e, alla
-  // seconda apertura su un'ALTRA scadenza, restavano importo/note precedenti
-  // (rischio di registrare un pagamento sbagliato).
-  const scadenzaId = scadenza?.id;
-  useEffect(() => {
-    if (open && scadenza) {
-      setAmount(testoDelNumero(alCentesimo(scadenza.amount - scadenza.paid_amount)));
-      // Un codice solo per la RiBa: le scadenze vecchie possono dire ancora «ri.ba».
-      setMethod(gruppoMetodo(scadenza.payment_method) ?? "bonifico");
-      setDate(new Date().toLocaleDateString("en-CA"));
-      setNotes("");
-      setNumero("");
-      setBanca("");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, scadenzaId]);
-
-  if (!scadenza) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{scadenza.direction === "entrata" ? t("Registra incasso") : t("Registra pagamento")}</DialogTitle>
+          <DialogDescription className="sr-only">{scadenza.description}</DialogDescription>
         </DialogHeader>
         {/* Mobile: campi a due colonne (importo e conto, metodo e data), via le note. */}
         <div className="space-y-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-3 max-sm:space-y-0">
@@ -111,10 +100,11 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
             </div>
             <div className="space-y-2">
               <Label htmlFor="scadenza-data">{conEffetto ? (method === "assegno" ? t("Data dell'assegno") : t("Data effetto")) : <>{t("Data")}<span className="max-sm:hidden"> {scadenza.direction === "entrata" ? t("incasso") : t("pagamento")}</span></>}</Label>
-              <Input id="scadenza-data" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input id="scadenza-data" type="date" required max={conEffetto ? undefined : oggi} value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
 
+          {pagamentoFuturo && <p role="alert" className="text-sm text-destructive max-sm:col-span-2">{t("Scegli una data non futura.")}</p>}
           {conEffetto && (
             <div className="grid grid-cols-2 gap-3 max-sm:col-span-2 max-sm:gap-2">
               <div className="space-y-2">
@@ -169,7 +159,7 @@ export default function MarkPaidDialog({ scadenza, open, onOpenChange, onConfirm
                 accountLabel,
               });
             }}
-            disabled={isPending || registraEffetto.isPending || permissions.solaLettura || importo <= 0 || importo > alCentesimo(libero) || (dataFutura && !date)}
+            disabled={isPending || registraEffetto.isPending || permissions.solaLettura || importo <= 0 || importo > alCentesimo(libero) || !date || pagamentoFuturo}
           >
             {registraEffetto.isPending || isPending ? t("Salvataggio...") : dataFutura ? t("Registra assegno") : t("Registra")}
           </Button>

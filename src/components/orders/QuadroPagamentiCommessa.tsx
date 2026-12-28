@@ -1,3 +1,4 @@
+import { useQuadroPagamenti } from "@/hooks/useQuadroPagamenti";
 /**
  * Economia → Incassi: in cima, lo stato della commessa in una lettura. Quanto è
  * entrato e quanto deve entrare (rate e SAL del cliente), quanto è uscito e
@@ -21,8 +22,8 @@ import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Paperclip, Receipt, Wallet 
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import {
-  CATEGORIE, STATO_USCITA, documentoUscita, filtraUscite, normalizzaQuadro, riepilogoCategorie, totaliQuadro,
-  type FiltroUscite, type Uscita,
+  CATEGORIE, STATO_USCITA, documentoUscita, filtraUscite, riepilogoCategorie, totaliQuadro,
+  type FiltroUscite, type QuadroPagamenti, type Uscita,
 } from "@/lib/orders/quadroPagamenti";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { IvaCommessa } from "./IvaCommessa";
@@ -56,19 +57,7 @@ const dataIt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").rever
 
 const euroOTrattino = (n: number | null) => (n == null ? "—" : formatCurrency(n));
 
-export function useQuadroPagamenti(orderId: string) {
-  return useQuery({
-    // «order-supplier-payments» è fra le chiavi che si aggiornano dopo ogni pagamento registrato.
-    queryKey: ["order-supplier-payments", "quadro", orderId],
-    enabled: !!orderId,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data, error } = await db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId });
-      if (error) throw error;
-      return normalizzaQuadro(data);
-    },
-  });
-}
+export { useQuadroPagamenti };
 
 interface Props {
   orderId: string;
@@ -91,7 +80,7 @@ interface Props {
 
 export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, onApriUscite, incassi, conIva = true, vistaUnificata = false, documenti }: Props) {
   const t = useT();
-  const { data, isLoading, isError, refetch } = useQuadroPagamenti(orderId);
+  const { data, isLoading, isError, refetch } = useQuadroPagamenti(orderId, mostraIncassi || mostraUscite || !!documenti);
   const totali = useMemo(() => totaliQuadro({ rate: data?.rate ?? [], uscite: data?.uscite ?? [],crediti_misura:data?.crediti_misura,incassi_unita:data?.incassi_unita }), [data]);
 
   const senzaAccessoCliente = <p role="note" className="rounded-lg border bg-background p-4 text-sm text-muted-foreground">{t("Il tuo ruolo non permette di consultare fatture e incassi del cliente. I costi restano nella scheda Costi e Fatture Fornitori.")}</p>;
@@ -423,7 +412,7 @@ function KpiUscite({ totali }: { totali: ReturnType<typeof totaliQuadro> }) {
 }
 
 /** I SAL al cliente e la rata che li incassa: le rate si gestiscono nella scheda degli incassi. */
-function SalCliente({ sal }: { sal: ReturnType<typeof normalizzaQuadro>["sal_cliente"] }) {
+function SalCliente({ sal }: { sal: QuadroPagamenti["sal_cliente"] }) {
   const t = useT();
   return (
     <Card>
