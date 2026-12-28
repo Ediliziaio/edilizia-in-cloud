@@ -83708,6 +83708,8 @@ const dizionario: Dizionario = {
   "Scheda non creata. Riprova.": "البطاقة ما تصاوباتش. عاود جرّب.",
   "Scheda PDF": "بطاقة PDF",
   "Carica: {nome}": "حمّل: {nome}",
+  "Deve ridare: {nome}": "خاصو يرجّع: {nome}",
+  "{nome} dopo la fine del rapporto: dal {data}": "{nome} من بعد نهاية الخدمة: من {data}",
   "Storia non disponibile": "التاريخ ما متوفرش",
   "Vedi tutta ({n})": "شوف كلشي ({n})",
   "Assunzione": "التوظيف",

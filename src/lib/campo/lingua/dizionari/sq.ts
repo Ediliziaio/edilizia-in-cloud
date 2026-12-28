@@ -83970,6 +83970,8 @@ const dizionario: Dizionario = {
   "Scheda non creata. Riprova.": "Skeda nuk u krijua. Provo përsëri.",
   "Scheda PDF": "Skeda PDF",
   "Carica: {nome}": "Ngarko: {nome}",
+  "Deve ridare: {nome}": "Duhet të dorëzojë: {nome}",
+  "{nome} dopo la fine del rapporto: dal {data}": "{nome} pas përfundimit të marrëdhënies së punës: nga {data}",
   "Storia non disponibile": "Historiku nuk është i disponueshëm",
   "Vedi tutta ({n})": "Shiko të gjitha ({n})",
   "Assunzione": "Punësimi",

@@ -83708,6 +83708,8 @@ const dizionario: Dizionario = {
   "Scheda non creata. Riprova.": "Datenblatt nicht erstellt. Bitte erneut versuchen.",
   "Scheda PDF": "PDF-Datenblatt",
   "Carica: {nome}": "Hochladen: {nome}",
+  "Deve ridare: {nome}": "Muss zurückgeben: {nome}",
+  "{nome} dopo la fine del rapporto: dal {data}": "{nome} nach Ende des Arbeitsverhältnisses: ab {data}",
   "Storia non disponibile": "Verlauf nicht verfügbar",
   "Vedi tutta ({n})": "Alle anzeigen ({n})",
   "Assunzione": "Einstellung",

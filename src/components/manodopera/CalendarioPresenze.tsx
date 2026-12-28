@@ -14,6 +14,7 @@ import { etichettaGiornata, formatOra, formatOre } from "@/lib/manodopera/giorna
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { fuoriDalRapporto, type PeriodoRapporto } from "@/lib/personale/periodoRapporto";
 
 const INTESTAZIONE = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -42,7 +43,7 @@ function coloreGiorno(g: GiornoOperaio): string {
   return "bg-white text-slate-300";
 }
 
-export function CalendarioPresenze({ profiloId, onCorreggi }: { profiloId: string; /** Chi può scrivere le presenze corregge il giorno da qui. */ onCorreggi?: (giorno: GiornoOperaio) => void }) {
+export function CalendarioPresenze({ profiloId, rapporto, onCorreggi }: { profiloId: string; /** Fuori da queste date un giorno senza timbrature non è da controllare. */ rapporto?: PeriodoRapporto; /** Chi può scrivere le presenze corregge il giorno da qui. */ onCorreggi?: (giorno: GiornoOperaio) => void }) {
   const tr = useT();
   const oggi = oggiRoma();
   const [mese, setMese] = useState(primoDelMese(oggi));
@@ -59,7 +60,7 @@ export function CalendarioPresenze({ profiloId, onCorreggi }: { profiloId: strin
       return righe ?? [];
     },
   });
-  const data = useMemo(() => conCorrezioni(letti ?? [], corrette ?? []), [letti, corrette]);
+  const data = useMemo(() => fuoriDalRapporto(conCorrezioni(letti ?? [], corrette ?? []), rapporto), [letti, corrette, rapporto]);
 
   // Si apre sull'ultimo giorno lavorato del mese (o su oggi).
   const ultimo = [...data].reverse().find((d) => d.stato === "presente")?.data ?? (data.some((d) => d.data === oggi) ? oggi : data[0]?.data) ?? null;
