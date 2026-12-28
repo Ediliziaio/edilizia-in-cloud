@@ -1,6 +1,3 @@
--- NON APPLICATA: serve il sì di Florin. Poi va spostata in supabase/migrations/,
--- applicata con apply_migration e riallineata la versione (vedi CLAUDE.md).
---
 -- Difetto 55 delle prove delle guide: un viaggio con il contachilometri scritto non
 -- aggiornava il mezzo, e l'avviso del tagliando arrivava tardi o mai. Vale solo per
 -- i viaggi verificati dall'ufficio, e il contatore non torna mai indietro (come per
@@ -28,6 +25,5 @@ end;
 $$;
 revoke all on function public.mezzi_viaggi_aggiorna_contatore() from public, anon, authenticated;
 
-drop trigger if exists trg_mezzi_viaggi_contatore on public.mezzi_viaggi;
-create trigger trg_mezzi_viaggi_contatore after insert or update of stato, contatore_fine on public.mezzi_viaggi
+create or replace trigger trg_mezzi_viaggi_contatore after insert or update of stato, contatore_fine on public.mezzi_viaggi
   for each row execute function public.mezzi_viaggi_aggiorna_contatore();
