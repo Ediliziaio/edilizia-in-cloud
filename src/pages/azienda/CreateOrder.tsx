@@ -285,8 +285,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const [pipelineDaCompletare,setPipelineDaCompletare]=useState(false);
   const [assegnazioneInCorso,setAssegnazioneInCorso]=useState(false);
   /** Finché la pipeline non è assegnata la commessa resta in un elenco: si ritrova comunque si riapra «Nuova commessa». */
-  const ricordaPipeline=(commessa:string,values:{pipeline_id:string;pipeline_stage_id?:string;order_code?:string;description?:string})=>{
-    if(!effectiveCompany?.id||values.pipeline_id===PIPELINE_PRINCIPALE||!values.pipeline_stage_id)return;
+  const ricordaPipeline=(commessa:string,values:{pipeline_id?:string;pipeline_stage_id?:string;order_code?:string;description?:string})=>{
+    if(!effectiveCompany?.id||!values.pipeline_id||values.pipeline_id===PIPELINE_PRINCIPALE||!values.pipeline_stage_id)return;
     ricordaPipelineDaAssegnare(effectiveCompany.id,{commessa,nome:[values.order_code,values.description].map(v=>v?.trim()).filter(Boolean).join(" · "),pipelineId:values.pipeline_id,faseId:values.pipeline_stage_id});
   };
 

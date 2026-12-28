@@ -206,7 +206,7 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
  */
 export function improntaPreventivo(p: QuotePrefill): string {
   // Risalvare un preventivo identico ricrea le righe con id nuovi: non è un cambiamento.
-  const righe = p.orderItems.map((r) => ({ ...r, origine_preventivo_id: undefined }));
+  const righe = p.orderItems.map((r) => ({ ...r, origine_preventivo_id: undefined as undefined }));
   const testo = JSON.stringify([p.description, p.totalAmount, p.vatRate, righe, p.installments, p.hasFinancing, p.bonusLines]);
   let h = 5381;
   for (let i = 0; i < testo.length; i++) h = (Math.imul(h, 33) ^ testo.charCodeAt(i)) >>> 0;

@@ -178,7 +178,7 @@ async function costoDellaBozza(company: string, id: string, utente: string | und
   const { voci, imponibile } = economiaAnalisiComputo(bozza);
   return costoDalleRighe(voci.filter((v) => v.inclusa).map((v) => ({
     // A corpo il costo vale una volta sola, qualunque sia la quantità.
-    quantity: moltiplicatoreProgressivo(v.quantita, v.basePrezzo, v.detrazione), prezzo_acquisto: v.costoUnitario, is_optional: false, description: null,
+    quantity: moltiplicatoreProgressivo(v.quantita, v.basePrezzo, v.detrazione), prezzo_acquisto: v.costoUnitario, is_optional: false, description: null as null,
   })), imponibile);
 }
 

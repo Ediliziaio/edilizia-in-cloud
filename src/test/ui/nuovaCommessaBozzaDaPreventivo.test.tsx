@@ -18,13 +18,13 @@ vi.mock("@/integrations/supabase/client", () => {
     } });
     return p;
   };
-  return { supabase: { from: catena, rpc: async () => ({ data: null as null, error: null as null }), channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: () => undefined,
-    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-    functions: { invoke: async () => ({ data: null, error: null }) }, storage: { from: () => ({}) } } };
+  return { supabase: { from: catena, rpc: async () => ({ data: null as null, error: null as null }), channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: (): void => {},
+    auth: { getSession: async () => ({ data: { session: null as null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    functions: { invoke: async () => ({ data: null as null, error: null as null }) }, storage: { from: () => ({}) } } };
 });
 vi.mock("@/contexts/AuthContext", async (vero) => ({ ...(await vero<object>()), useAuth: () => ({ role: "company_admin", user: { id: "u" }, profile: { id: "u" }, effectiveCompany: { id: "az", name: "Demo" } }) }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: CLIENTI, isFetched: true }) }));
-vi.mock("@/lib/orders/pipelineLocali", async (vero) => ({ ...(await vero<object>()), usePipelineLocali: () => ({ pipeline: [], fasiPerCommessa: finti.assegnate, assegnaFase: finti.assegna, caricamento: false }) }));
+vi.mock("@/lib/orders/pipelineLocali", async (vero) => ({ ...(await vero<object>()), usePipelineLocali: () => ({ pipeline: [] as unknown[], fasiPerCommessa: finti.assegnate, assegnaFase: finti.assegna, caricamento: false }) }));
 vi.mock("@/components/orders/ImportFromQuotePicker", () => ({ ImportFromQuotePicker: ({ onSelect }: { onSelect: (id: string) => void }) => <>
   <button type="button" onClick={() => onSelect("A")}>scegli A</button><button type="button" onClick={() => onSelect("B")}>scegli B</button></> }));
 const CLIENTI = vi.hoisted(() => ["c1", "c2"].map((id) => ({ id, first_name: "Mario", last_name: id, full_name: id, email: null as string | null })));
