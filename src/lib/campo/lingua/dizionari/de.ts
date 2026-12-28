@@ -84398,5 +84398,15 @@ const dizionario: Dizionario = {
   "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Die Liste konnte nicht gelesen werden. Versuche es gleich noch einmal.",
   "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Lade eine Kopie deiner Daten herunter oder beantrage die Löschung deines Kontos.",
   "Apri «I miei dati»": "„Meine Daten“ öffnen",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} wird zur Hauptrolle anstelle von {prima}.",
+  "Tiene i permessi d'ufficio.": "Die Büroberechtigungen bleiben erhalten.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "Zurück: im Profil unter „Berechtigungen“ bei „Hauptrolle“ „{prima}“ wählen und dann mit den aktuellen Berechtigungen bestätigen.",
+  "Diventa {ruolo}?": "Zu {ruolo} machen?",
+  "Diventa {ruolo}": "Wird {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "„Wird …“ ändert die Hauptrolle; „Auch …“ behält sie und zeigt die Person zusätzlich an. Gilt sofort.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Bleibt auf „Nur Lesen“: ansehen ja, ändern nein. Nach der Bestätigung unten abschaltbar.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Die Einstellungen je Tätigkeit sind noch nicht aktiv: nutze „Daten, Grenzen und Vorlagen“.",
+  "Le scelte per singola attività non sono ancora attive.": "Die Einstellungen je Tätigkeit sind noch nicht aktiv.",
+  "«Diventa Venditore»": "„Wird Verkäufer“",
 };
 export default dizionario;

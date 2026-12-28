@@ -84680,5 +84680,15 @@ const dizionario: Dizionario = {
   "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Nu am reușit să citesc lista. Încearcă din nou în scurt timp.",
   "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Descarcă o copie a datelor tale sau cere ștergerea contului.",
   "Apri «I miei dati»": "Deschide «Datele mele»",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} devine rolul principal, în locul rolului {prima}.",
+  "Tiene i permessi d'ufficio.": "Își păstrează permisiunile de birou.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "Pentru a reveni: în fișa sa, la «Permisiuni», alege «{prima}» la rolul principal și confirmă păstrând permisiunile actuale.",
+  "Diventa {ruolo}?": "Devine {ruolo}?",
+  "Diventa {ruolo}": "Devine {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "«Devine…» schimbă rolul principal; «Și…» îl păstrează și adaugă unde apare. Se aplică imediat.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Rămâne pe «Doar citire»: poate consulta, nu modifica. După confirmare o poți dezactiva mai jos.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Alegerile pe fiecare activitate nu sunt încă active: folosește «Date, limite și modele».",
+  "Le scelte per singola attività non sono ancora attive.": "Alegerile pe fiecare activitate nu sunt încă active.",
+  "«Diventa Venditore»": "«Devine Agent de vânzări»",
 };
 export default dizionario;

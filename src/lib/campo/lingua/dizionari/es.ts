@@ -84398,5 +84398,15 @@ const dizionario: Dizionario = {
   "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "No he podido leer la lista. Inténtalo de nuevo en un momento.",
   "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Descarga una copia de tus datos o pide la eliminación de tu cuenta.",
   "Apri «I miei dati»": "Abrir «Mis datos»",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} pasa a ser el rol principal, en lugar de {prima}.",
+  "Tiene i permessi d'ufficio.": "Conserva los permisos de oficina.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "Para volver atrás: en su ficha, en «Permisos», elige «{prima}» como rol principal y confirma manteniendo los permisos actuales.",
+  "Diventa {ruolo}?": "¿Pasa a ser {ruolo}?",
+  "Diventa {ruolo}": "Pasa a ser {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "«Pasa a ser…» cambia el rol principal; «También…» lo mantiene y añade dónde aparece. Se aplica al momento.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Sigue en «Solo lectura»: podrá consultar pero no modificar. Tras confirmar puedes quitarlo abajo.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Las opciones por actividad aún no están activas: usa «Datos, límites y plantillas».",
+  "Le scelte per singola attività non sono ancora attive.": "Las opciones por actividad aún no están activas.",
+  "«Diventa Venditore»": "«Pasa a ser Vendedor»",
 };
 export default dizionario;

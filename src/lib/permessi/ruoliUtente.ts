@@ -103,3 +103,24 @@ export const TESTI_RUOLO_AGGIUNTIVO: Record<RuoloAggiuntivo, { nome: string; cos
     tolto: "Non entra più nell'Area Campo. La scheda dipendente e lo storico restano.",
   },
 };
+
+/**
+ * Un ruolo «aggiuntivo» che sta più in alto di quello principale lo sostituisce: a un Operatore «anche Call
+ * Center» lo fa diventare Call Center. Non si cambia la classifica (sposterebbe accessi veri): lo si dice.
+ */
+export function diventaPrincipale(principale: string | null | undefined, aggiunto: RuoloAggiuntivo): boolean {
+  const attuale = ORDINE_RUOLO_PRINCIPALE.indexOf(principale as RuoloAzienda);
+  return attuale >= 0 && ORDINE_RUOLO_PRINCIPALE.indexOf(aggiunto) < attuale;
+}
+
+/** La domanda prima di un'aggiunta che cambia il ruolo principale. */
+export function confermaDiventa(principale: string, aggiunto: RuoloAggiuntivo, t: (testo: string, valori?: Record<string, string>) => string) {
+  const ruolo = t(NOME_RUOLO[aggiunto]);
+  const prima = t(nomeRuolo(principale));
+  const frasi = [
+    t("{ruolo} diventa il suo ruolo principale, al posto di {prima}.", { ruolo, prima }),
+    principale === "company_staff" ? t("Tiene i permessi d'ufficio.") : "",
+    t("Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».", { prima }),
+  ];
+  return { title: t("Diventa {ruolo}?", { ruolo }), description: frasi.filter(Boolean).join(" "), confirmLabel: t("Diventa {ruolo}", { ruolo }) };
+}

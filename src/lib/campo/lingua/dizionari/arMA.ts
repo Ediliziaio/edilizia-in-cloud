@@ -84398,5 +84398,15 @@ const dizionario: Dizionario = {
   "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "ما قدرتش نقرا الليستة. عاود حاول من بعد شوية.",
   "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "هبط نسخة من المعطيات ديالك ولا طلب تمسح الحساب ديالك.",
   "Apri «I miei dati»": "حل «المعطيات ديالي»",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} كيولي هو الدور الرئيسي ديالو فبلاصة {prima}.",
+  "Tiene i permessi d'ufficio.": "كيبقاو عندو الصلاحيات ديال البيرو.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "باش ترجع: فالفيشة ديالو، ف«Permessi»، ختار «{prima}» ف«الدور الرئيسي» ومن بعد «أكد وخلي الصلاحيات الحالية».",
+  "Diventa {ruolo}?": "واش يولي {ruolo}؟",
+  "Diventa {ruolo}": "يولي {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "الاختيارات «يولي…» كتبدل الدور الرئيسي، و«حتى…» كتخليه وكتزيد فين يبان. كيتطبقو دغيا.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "كيبقى ف«القراية فقط»: يقدر يشوف وما يبدلش. من بعد التأكيد تقدر تحيدها هنا لتحت.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "الاختيارات ديال كل نشاط بوحدو مازال ما خداماش: استعمل «المعطيات والحدود والنماذج».",
+  "Le scelte per singola attività non sono ancora attive.": "الاختيارات ديال كل نشاط بوحدو مازال ما خداماش.",
+  "«Diventa Venditore»": "«يولي بائع»",
 };
 export default dizionario;

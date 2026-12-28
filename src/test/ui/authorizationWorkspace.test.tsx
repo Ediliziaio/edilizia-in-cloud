@@ -1042,3 +1042,18 @@ it.each(["operaio", "capo"])("modello %s limitato ai cantieri assegnati", async 
   expect(screen.getByText(model === "capo" ? "6 modifiche in bozza" : "4 modifiche in bozza")).toBeInTheDocument();
   expect(saveAuthorizationUser).not.toHaveBeenCalled();
 });
+
+// Difetto 78: con nessuna azione collegata le scelte sono tutte spente; la pagina lo dice e apre l'altra scheda.
+it("senza azioni attive lo dice invece di lasciare le scelte spente senza spiegazione", async () => {
+  vi.mocked(fetchAuthorizationBindings).mockResolvedValue({ [read]: { ...binding, ready: false } });
+  fixture(false, undefined, "/", "company_staff");
+  expect(await screen.findByText(/Le scelte per singola attività non sono ancora attive/)).toBeInTheDocument();
+});
+
+it("senza azioni attive, chi amministra trova aperta «Dati, limiti e modelli»", async () => {
+  vi.mocked(fetchAuthorizationBindings).mockResolvedValue({ [read]: { ...binding, ready: false } });
+  vi.mocked(fetchAuthorizationUser).mockResolvedValue({ ...source(), management: { mode: "administrator", editableActions: null, targetIsAdministrator: false } } as AuthorizationUserWorkspace);
+  fixture();
+  expect(await screen.findByText(/non sono ancora attive: usa/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("Modificare commessa · Autorizzazione")).toBeNull();
+});

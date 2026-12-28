@@ -84398,5 +84398,15 @@ const dizionario: Dizionario = {
   "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "تعذرت قراءة القائمة. حاول مرة أخرى بعد قليل.",
   "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "نزّل نسخة من بياناتك أو اطلب حذف حسابك.",
   "Apri «I miei dati»": "افتح «بياناتي»",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "يصبح {ruolo} هو الدور الرئيسي بدلاً من {prima}.",
+  "Tiene i permessi d'ufficio.": "يحتفظ بصلاحيات المكتب.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "للرجوع: في صفحته، ضمن «Permessi»، اختر «{prima}» في «الدور الرئيسي» ثم «تأكيد مع إبقاء الصلاحيات الحالية».",
+  "Diventa {ruolo}?": "هل يصبح {ruolo}؟",
+  "Diventa {ruolo}": "يصبح {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "خيارات «يصبح…» تغيّر الدور الرئيسي، وخيارات «أيضًا…» تبقيه وتضيف أماكن ظهوره. تُطبَّق فورًا.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "يبقى في وضع «القراءة فقط»: يمكنه الاطلاع دون تعديل. بعد التأكيد يمكنك إزالته أدناه.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "خيارات كل نشاط على حدة غير مفعّلة بعد: استخدم «البيانات والحدود والنماذج».",
+  "Le scelte per singola attività non sono ancora attive.": "خيارات كل نشاط على حدة غير مفعّلة بعد.",
+  "«Diventa Venditore»": "«يصبح بائعًا»",
 };
 export default dizionario;
