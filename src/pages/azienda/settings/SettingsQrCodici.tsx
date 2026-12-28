@@ -27,6 +27,7 @@ import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { oraLocalePerCampo } from "@/lib/oraLocalePerCampo";
 import { QR_SETTINGS_ACTIONS } from "@/lib/authorization/qrSettingsAccess";
 import { useQrSettingsAuthorization } from "@/hooks/useQrSettingsAuthorization";
 import {
@@ -297,7 +298,7 @@ function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
     linked_entity_id: qr.linked_entity_id ?? "",
     access_level: qr.access_level ?? "public",
     status: qr.status === "archived" ? "inactive" : qr.status,
-    expires_at: qr.expires_at ? qr.expires_at.slice(0, 16) : "",
+    expires_at: oraLocalePerCampo(qr.expires_at),
   };
 }
 

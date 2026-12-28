@@ -433,7 +433,7 @@ export default function GbpConnectionCard() {
           <AlertDialogHeader>
             <AlertDialogTitle data-guide-id="integrazioni-gbp-avviso-scollega">{t("Scollegare Google Business Profile?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.")}
+              {t("Le recensioni importate vengono rimosse da EiC; su Google restano. Ricollegando puoi importarle di nuovo.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
