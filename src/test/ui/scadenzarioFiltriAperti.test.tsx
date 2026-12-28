@@ -198,7 +198,8 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
     expect(state.writes).not.toHaveBeenCalled();
   });
   it("aspetta che la ricerca sia applicata e scarica lo stesso risultato visibile", async () => {
-    setup();
+    // Con un testo cercato il periodo si applica nella pagina: il finto database non filtra le date.
+    setup("/?periodo=anno&anno=all");
     await screen.findByText("Incasso aperto");
     const esporta = bottoniEsporta()[0];
     fireEvent.change(screen.getByRole("textbox", { name: "Cerca nello scadenzario" }), { target: { value: "  Incasso parziale  " } });

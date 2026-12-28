@@ -58,6 +58,8 @@ interface Props {
   tutteSelezionate?: boolean;
   selezioneParziale?: boolean;
   inCorso?: boolean;
+  /** Elenco in rilettura: non si registra un pagamento su righe forse già cambiate. */
+  aggiornando?: boolean;
   /** La riga si paga qui, anche se viene da un documento (23/11/2026: le rate dei fornitori). */
   pagaSulPosto?: (s: Scadenza) => boolean;
   /**
@@ -89,7 +91,7 @@ const monthLabel = (d: Date | null) => {
 interface TotaliMese { incassi: number | null; pagamenti: number; apertoIn: number | null; apertoOut: number }
 
 
-export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, solaLettura = false, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
+export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, solaLettura = false, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, aggiornando = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
   const mostrate = colonne ?? colonneVisibili(DEF_SCADENZE);
   const tTesto = useT();
   const azionePagamento = (s: Scadenza) => pagaSulPosto?.(s) ? tTesto("Paga") : scadenzaDaFonte(s) ? tTesto("Apri fonte") : s.direction === "entrata" ? tTesto("Incassa") : tTesto("Paga");
@@ -207,8 +209,9 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 ) : solaLettura && !scadenzaDaFonte(s) ? null : (
                   <button
                     type="button"
+                    disabled={aggiornando && !(scadenzaDaFonte(s) && !pagaSulPosto?.(s))}
                     // «Apri fonte» sul telefono sta nel dettaglio che si apre toccando la riga.
-                    className={`relative z-10 -mb-1.5 min-h-11 min-w-11 px-1 text-sm font-semibold leading-tight text-primary ${scadenzaDaFonte(s) && !pagaSulPosto?.(s) ? "max-sm:hidden" : ""}`}
+                    className={`relative z-10 -mb-1.5 min-h-11 min-w-11 px-1 text-sm font-semibold leading-tight text-primary disabled:opacity-50 ${scadenzaDaFonte(s) && !pagaSulPosto?.(s) ? "max-sm:hidden" : ""}`}
                     onClick={(e) => { e.stopPropagation(); onMarkPaid(s); }}
                   >
                     {azionePagamento(s)}
@@ -361,7 +364,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                       />
                     )}
                     {!isPaid && !isCancelled && !(solaLettura && !scadenzaDaFonte(s)) && (
-                      <Button variant="ghost" size="sm" className="h-7 px-1.5 text-xs" onClick={() => onMarkPaid(s)}>
+                      <Button variant="ghost" size="sm" className="h-7 px-1.5 text-xs" disabled={aggiornando && !(scadenzaDaFonte(s) && !pagaSulPosto?.(s))} onClick={() => onMarkPaid(s)}>
                         <CreditCard className="mr-1 h-3.5 w-3.5" />{azionePagamento(s)}
                       </Button>
                     )}

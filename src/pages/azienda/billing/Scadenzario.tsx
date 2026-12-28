@@ -31,6 +31,7 @@ import { StrisciaMesi } from "@/components/scadenzario/StrisciaMesi";
 import { RiepilogoPeriodo, type RiquadroPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { DaPagare } from "@/components/scadenzario/DaPagare";
 import { QuadraturaScadenzario } from "@/components/scadenzario/QuadraturaScadenzario";
+import { filtraRigheScadenzario, leggiRicerca } from "@/lib/finance/ricercaScadenzario";
 import { giornoPrima, useRiepilogoPeriodo } from "@/lib/finance/riepilogoPeriodoScadenzario";
 import { DaVedereSubito, type DaVedere } from "@/components/scadenzario/DaVedereSubito";
 import { useSettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
@@ -393,7 +394,7 @@ function ScadenzarioContenuto() {
     annoGrafico: annoStriscia,
   }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, annoStriscia, escludiCoperti]);
 
-  const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, togliPagamento, updateNotes } = useScadenzario(page, pageSize, serverFilters);
+  const { scadenze, isLoading, isFetching, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, isSummaryError, markPaid, create, cancel, cancelMany, update, annullaIncasso, togliPagamento, updateNotes } = useScadenzario(page, pageSize, serverFilters);
   const [daAnnullare, setDaAnnullare] = useState<Scadenza | null>(null);
   const [daModificare, setDaModificare] = useState<Scadenza | null>(null);
   const [erroriAnnullamento, setErroriAnnullamento] = useState<Array<{ nome: string; motivo: string }>>([]);
@@ -456,12 +457,14 @@ function ScadenzarioContenuto() {
   // non solo la pagina visibile. Righe, colonne e file li costruisce esportaScadenzario.ts.
   const caricaPerEsportazione = async (filtri: ScadenzarioFilters = serverFilters): Promise<Scadenza[]> => {
     if (!companyId) return [];
-    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {periodo: filtri, cartella: filtri.cartella, search: filtri.search, conteggio: false})
-      .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
-        orders(order_code, description, indirizzo_lavori, client_name, client_company),
-        company_costs(name, order_id, allocations, notes, documento_riferimento),
-        marketing_contacts(first_name, last_name, company_name)`), filtri)
-      .order("due_date", { ascending: true, nullsFirst: false }).order("id").range(from, to));
+    const data = filtri.search?.trim()
+      ? filtraRigheScadenzario(await leggiRicerca(queryClient, companyId, filtri.search, filtri.cartella), filtri)
+      : await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {periodo: filtri, cartella: filtri.cartella, conteggio: false})
+        .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
+          orders(order_code, description, indirizzo_lavori, client_name, client_company),
+          company_costs(name, order_id, allocations, notes, documento_riferimento),
+          marketing_contacts(first_name, last_name, company_name)`), filtri)
+        .order("due_date", { ascending: true, nullsFirst: false }).order("id").range(from, to));
     const complete = await completaCommesseScadenze(companyId, data as unknown as Scadenza[]);
     const complete2 = await completaPerEsportazione(companyId, complete);
     const note = await noteFattureScadenze(companyId, complete2);
@@ -824,6 +827,7 @@ function ScadenzarioContenuto() {
               tutteSelezionate={selezione.tutte}
               selezioneParziale={selezione.parziale}
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
+              aggiornando={isFetching}
               onAnnullaIncasso={!permessi.solaLettura && !studio ? setDaAnnullare : undefined}
               onAdd={!puoCreare ? undefined : () => setNewOpen(true)}
               onRowClick={(s) => void apriDocumentoScadenza(s)}
