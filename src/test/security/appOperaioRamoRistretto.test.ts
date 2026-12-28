@@ -54,3 +54,28 @@ describe("app operaio nelle aziende col ramo ristretto", () => {
     expect(riga).toContain("geolocation=(self)");
   });
 });
+
+// 28/12/2026: mandate al corpo ufficiale, queste letture mostravano le commesse riservate a chi ne è
+// escluso. Il controllo sugli id ricevuti non le copre: elencano tutta l'azienda, senza nessun id.
+describe("le letture di tutta l'azienda restano ristrette", () => {
+  const sql = readFileSync("supabase/migrations/20300131143195_letture_azienda_di_nuovo_ristrette.sql", "utf8");
+  const elenco = (sql.match(/\$elenco\$([\s\S]*?)\$elenco\$/)?.[1] ?? "").trim().split(/\s+/);
+
+  it.each(["rapportini_costi", "manodopera_diario", "ufficio_cantieri_oggi", "ufficio_da_approvare", "piano_cantiere_avanzamenti"])(
+    "%s torna filtrata",
+    (nome) => expect(elenco).toContain(nome),
+  );
+
+  it("nessuna migrazione successiva le riapre", () => {
+    const dopo = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql") && f > "20300131143195_letture_azienda_di_nuovo_ristrette.sql");
+    for (const file of dopo) {
+      const testo = readFileSync(`supabase/migrations/${file}`, "utf8");
+      if (!testo.includes("commercial_raw_rpc_") || !testo.includes("commercial_rpc_entita_visibili")) continue;
+      expect(elenco.filter((nome) => new RegExp(`\\b${nome}\\b`).test(testo)), file).toEqual([]);
+    }
+  });
+
+  it("le ricezioni si riconoscono anche con le scritture al corpo ufficiale", () => {
+    expect(sql).toContain("'private.authorization_rpc_implementazioni('");
+  });
+});
