@@ -23,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import {
   CATEGORIE, STATO_USCITA, documentoUscita, filtraUscite, riepilogoCategorie, totaliQuadro,
-  type FiltroUscite, type Uscita,
+  type FiltroUscite, type QuadroPagamenti, type Uscita,
 } from "@/lib/orders/quadroPagamenti";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { IvaCommessa } from "./IvaCommessa";
@@ -412,7 +412,7 @@ function KpiUscite({ totali }: { totali: ReturnType<typeof totaliQuadro> }) {
 }
 
 /** I SAL al cliente e la rata che li incassa: le rate si gestiscono nella scheda degli incassi. */
-function SalCliente({ sal }: { sal: ReturnType<typeof normalizzaQuadro>["sal_cliente"] }) {
+function SalCliente({ sal }: { sal: QuadroPagamenti["sal_cliente"] }) {
   const t = useT();
   return (
     <Card>
