@@ -83,7 +83,7 @@ export function Scelte({ titolo, guide, apri }: { titolo: string; guide: VoceArc
       <div className="divide-y rounded-xl border">
         {guide.map(g => (
           <button key={g.id} type="button" onClick={() => apri(g)} className="flex w-full items-center gap-2 rounded-lg p-3 text-left text-sm hover:bg-muted">
-            <span className="flex-1 font-medium">{g.titolo}</span><ChevronRight aria-hidden className="h-4 w-4" />
+            <span className="flex-1 font-medium">{g.titolo}</span>{g.video && <Play aria-label="Con video" className="h-3.5 w-3.5 shrink-0 text-primary" />}<ChevronRight aria-hidden className="h-4 w-4" />
           </button>
         ))}
       </div>
