@@ -2,6 +2,8 @@
  * Il corpo delle schede cliente, committente e contatto.
  * Da computer l'anagrafica è sempre in vista a sinistra; a destra le sezioni col loro nome; in mezzo
  * il diario, quando c'è posto (dai 1400 px), altrimenti è la prima delle sezioni accanto.
+ * La colonna destra si chiude a ogni larghezza da computer (28/12/2026): resta una striscia di icone e il diario
+ * prende tutto il posto. Sotto i 1400 px il diario non si smonta, così quello che si sta scrivendo resta.
  * Da telefono e tablet: le sezioni, anagrafica compresa, e sotto il diario.
  */
 import type { ReactNode } from "react";
@@ -21,7 +23,7 @@ export function ColonneScheda({
   sezioni: SezioneLaterale[];
   attiva: string;
   onCambia: (key: string) => void;
-  /** La colonna destra: chiusa resta una striscia di icone e il diario si allarga (solo con tre colonne). */
+  /** La colonna destra: chiusa resta una striscia di icone e il diario si allarga. */
   aperto: boolean;
   onAperto: (aperto: boolean) => void;
   anagrafica: ReactNode;
@@ -34,7 +36,7 @@ export function ColonneScheda({
   const stretto = useSchermoStretto();
   const senzaTerza = useSottoLarghezza(1400);
   const diarioNelPannello = !stretto && senzaTerza;
-  const treColonne = !stretto && !senzaTerza;
+  const chiusa = !stretto && !aperto;
 
   const elenco: SezioneLaterale[] = [...sezioni];
   if (stretto) elenco.splice(1, 0, { key: SEZIONE_ANAGRAFICA, label: "Anagrafica" });
@@ -53,20 +55,22 @@ export function ColonneScheda({
       {!diarioNelPannello && (
         <div className="order-2 flex min-h-[22rem] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card lg:order-none lg:min-h-0">{diario}</div>
       )}
-      {treColonne && !aperto ? (
-        <StrisciaSezioni sezioni={elenco} onApri={() => onAperto(true)} onScegli={(k) => { onCambia(k); onAperto(true); }} />
-      ) : (
+      {(!chiusa || diarioNelPannello) && (
       <PannelloLateraleScheda
-        onChiudi={treColonne ? () => onAperto(false) : undefined}
+        onChiudi={stretto ? undefined : () => onAperto(false)}
+        senzaMenu={chiusa}
         id={id}
         sezioni={elenco}
-        attiva={scelta}
+        attiva={chiusa ? SEZIONE_DIARIO : scelta}
         onCambia={onCambia}
         largo={diarioNelPannello}
         fissa={stretto ? { key: SEZIONE_ANAGRAFICA, contenuto: anagrafica } : diarioNelPannello ? { key: SEZIONE_DIARIO, contenuto: diario, pieno: true } : undefined}
       >
         {children}
       </PannelloLateraleScheda>
+      )}
+      {chiusa && (
+        <StrisciaSezioni sezioni={sezioni} onApri={() => onAperto(true)} onScegli={(k) => { onCambia(k); onAperto(true); }} />
       )}
     </div>
   );

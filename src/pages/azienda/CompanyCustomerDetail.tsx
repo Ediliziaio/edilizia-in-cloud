@@ -59,6 +59,7 @@ import { APPALTATORE_MODULE_FLAG } from "@/hooks/useAppaltatoreModule";
 import { useSchermoStretto } from "@/hooks/useSchermoStretto";
 import { emailVera, useComunicazioniScheda, useContattoCollegato } from "@/hooks/useComunicazioniScheda";
 import { euro, oggiRoma, rateConResiduo, totaleDaIncassare, type SchedaCliente } from "@/lib/clienti/schedaCliente";
+import { computiNonInElenco, leggiComputiDelCliente } from "@/lib/preventivi/computiDelCliente";
 import { azioniSuggerite } from "@/lib/clienti/cosaFareAdesso";
 import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
 import { useAnagraficaFiscaleCliente } from "@/hooks/useAnagraficaFiscaleCliente";
@@ -161,13 +162,25 @@ export default function CompanyCustomerDetail() {
   // ripreparava le regole di accesso, oltre 200 ms a tabella. La funzione
   // scheda_cliente le legge con i permessi di chi guarda e prepara una volta.
   const { data: scheda, error: schedaError, isLoading: schedaLoading, refetch: refetchScheda } = useQuery({
-    queryKey: ["scheda-cliente", id, effectiveCompany?.id, user?.id, role, viewAsUserId],
+    queryKey: ["scheda-cliente", id, effectiveCompany?.id, user?.id, role, viewAsUserId, customer?.marketing_contact_id ?? null],
     enabled: !!id && !!effectiveCompany?.id && !!customer,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).rpc("scheda_cliente", { p_customer_id: id, p_company_id: effectiveCompany!.id });
+      const lettura = (supabase as any).rpc("scheda_cliente", { p_customer_id: id, p_company_id: effectiveCompany!.id });
+      // I preventivi fatti col computo non stanno in `quotes` finché non parte la firma (28/12/2026).
+      const [{ data, error }, computi] = await Promise.all([
+        lettura,
+        leggiComputiDelCliente(effectiveCompany!.id, id!, customer?.marketing_contact_id).catch((e: unknown): null => { console.error("Computi del cliente non letti", e); return null; }),
+      ]);
       if (error) throw new Error("Non riesco a leggere commesse, fatture e preventivi del cliente: riprova tra poco.");
-      return (data ?? null) as SchedaCliente | null;
+      const letta = (data ?? null) as SchedaCliente | null;
+      if (!letta) return null;
+      const elenco = letta.preventivi ?? [];
+      return {
+        ...letta,
+        computiNonLetti: computi === null,
+        preventivi: [...elenco, ...computiNonInElenco(computi ?? [], elenco)].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
+      };
     },
   });
   const orders = scheda?.ordini ?? [];
@@ -389,6 +402,7 @@ export default function CompanyCustomerDetail() {
   const openTickets = tickets.filter((t) => !TICKET_CHIUSI.has(String(t.status ?? ""))).length;
   const PREVENTIVI_IN_ATTESA = new Set(["in_corso", "inviata", "inviato", "visualizzata", "visualizzato", "sent"]);
   const preventiviInAttesa = preventivi.filter((p) => PREVENTIVI_IN_ATTESA.has(String(p.status ?? ""))).length;
+  const preventiviInBozza = preventivi.filter((p) => p.status === "bozza").length;
   const apri = (chiave: string) => {
     setSezione(chiave);
     if (!schermoStretto) setDestraAperta(true);
@@ -557,7 +571,7 @@ export default function CompanyCustomerDetail() {
               tono: daIncassare?.scaduto ? "rosso" : undefined,
               onClick: () => apri("rate"),
             },
-            { label: tr("Preventivi"), value: preventivi.length, sub: preventivi.length === 0 ? tr("Nessun preventivo") : preventiviInAttesa > 0 ? tr("{n} in attesa di risposta", { n: preventiviInAttesa }) : tr("nessuno in attesa"), onClick: () => apri("preventivi") },
+            { label: tr("Preventivi"), value: scheda.computiNonLetti ? "—" : preventivi.length, sub: scheda.computiNonLetti ? tr("Non riesco a leggere i preventivi: riprova tra poco.") : preventivi.length === 0 ? tr("Nessun preventivo") : preventiviInAttesa > 0 ? tr("{n} in attesa di risposta", { n: preventiviInAttesa }) : preventiviInBozza > 0 ? tr("{n} in bozza", { n: preventiviInBozza }) : tr("nessuno in attesa"), onClick: () => apri("preventivi") },
             { label: tr("Assistenza aperta"), value: openTickets, sub: tickets.length > 0 ? tr("su {n} richieste", { n: tickets.length }) : tr("Nessuna richiesta"), onClick: () => apri("assistenza") },
           ]}
         />
@@ -685,6 +699,7 @@ export default function CompanyCustomerDetail() {
             customerEmail={customerEmailClean}
             orders={orders}
             preventivi={preventivi}
+            preventiviNonLetti={scheda.computiNonLetti}
             tickets={tickets}
             rapportini={rapportini}
             fatture={fattureCliente}

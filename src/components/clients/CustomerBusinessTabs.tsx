@@ -156,6 +156,8 @@ interface CustomerBusinessTabsProps {
   customerEmail?: string | null;
   orders: OrderRow[];
   preventivi: PreventivoRow[];
+  /** Una parte dei preventivi non si è letta: si dice, invece di mostrare un elenco incompleto. */
+  preventiviNonLetti?: boolean;
   tickets: TicketRow[];
   rapportini: RapportinoRow[];
   fatture: FatturaRow[];
@@ -864,6 +866,7 @@ export function CustomerBusinessTabs({
   customerEmail,
   orders,
   preventivi,
+  preventiviNonLetti = false,
   tickets,
   rapportini,
   fatture,
@@ -994,7 +997,7 @@ export function CustomerBusinessTabs({
       <TabsContent value="preventivi">
         {/* Cliente privato: lo stesso riquadro del committente, con le azioni (14/11/2026). */}
         {!perCommittente && companyId
-          ? <PreventiviCliente customerId={customerId} companyId={companyId} elenco={preventivi} />
+          ? <PreventiviCliente customerId={customerId} companyId={companyId} elenco={preventivi} nonLetti={preventiviNonLetti} />
           : <PreventiviTab items={preventivi} customerId={customerId} customerFullName={customerFullName} />}
       </TabsContent>
       <TabsContent value="assistenza">
