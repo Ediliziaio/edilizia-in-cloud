@@ -409,6 +409,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         if (!(e instanceof NumeroOccupatoError)) throw e;
         // Il computo, e con lui il PDF, prende il numero nuovo: così il documento e l'elenco dicono lo stesso.
         cambiaParte({ numero: e.numero });
+        // «Annulla» non deve rimettere il numero di un altro.
+        setStorico(h => h.map(b => ({ ...b, numero: e.numero })));
         // Chi invia ha già in mano il PDF col numero vecchio: lo si rifà col prossimo clic.
         if (invio || tentativo === 3) throw new Error(tr("Il numero di questo preventivo era già usato: ora è {numero}. Riprova.", { numero: e.numero }), { cause: e });
       }

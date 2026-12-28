@@ -4,6 +4,7 @@
  * preventivo va prima segnato come vinto (`preventivoNonVinto`).
  */
 import { supabase } from "@/integrations/supabase/client";
+import { eAncoraQuelCliente, type ClienteAnagrafica } from "@/lib/clienti/clienteDaContratto";
 
 /** Segna vinto il preventivo letto nel modulo e restituisce la sua nuova versione. */
 export async function segnaVintoConLaCommessa(companyId: string, quoteId: string, versione: number): Promise<number> {
@@ -44,12 +45,14 @@ export function ricordaClientePerLaCommessa(quoteId: string | null, clienteId: s
 
 /**
  * Il cliente della commessa di un preventivo: quello appena scelto o creato, poi quello del preventivo se è davvero
- * fra i clienti dell'azienda. «nuovo»: c'è solo un nome, va creato. null: non c'è niente da proporre.
+ * fra i clienti dell'azienda ed è ancora la persona scritta sul preventivo. «nuovo»: c'è solo un nome, va creato. null: non c'è niente da proporre.
  */
 export function clienteDelPreventivo(
-  cliente: { name: string; customerId: string | null }, clienti: { id: string }[], giaScelto: string | null,
+  cliente: { name: string; company: string; fiscalCode: string; vatNumber: string; customerId: string | null },
+  clienti: readonly ClienteAnagrafica[], giaScelto: string | null,
 ): { id: string } | "nuovo" | null {
   if (giaScelto) return { id: giaScelto };
-  if (cliente.customerId && clienti.some((c) => c.id === cliente.customerId)) return { id: cliente.customerId };
+  const collegato = cliente.customerId ? clienti.find((c) => c.id === cliente.customerId) : undefined;
+  if (collegato && eAncoraQuelCliente({ nomi: [cliente.name, cliente.company], codiceFiscale: cliente.fiscalCode, partitaIva: cliente.vatNumber }, collegato)) return { id: collegato.id };
   return cliente.name.trim() ? "nuovo" : null;
 }

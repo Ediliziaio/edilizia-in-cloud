@@ -100,12 +100,21 @@ describe("quale preventivo diventa commessa", () => {
     ricordaClientePerLaCommessa("q", null); expect(clienteSceltoPerLaCommessa("q")).toBeNull();
   });
   it("usa il cliente del preventivo se è dell'azienda; «Nuovo cliente» solo se manca", () => {
-    const clienti = [{ id: "c1" }, { id: "c2" }];
-    expect(clienteDelPreventivo({ name: "Rossi", customerId: "c1" }, clienti, null)).toEqual({ id: "c1" });
-    expect(clienteDelPreventivo({ name: "Rossi", customerId: "c1" }, clienti, "c2")).toEqual({ id: "c2" });
-    expect(clienteDelPreventivo({ name: "Rossi", customerId: "di-un-altra-azienda" }, clienti, null)).toBe("nuovo");
-    expect(clienteDelPreventivo({ name: "Rossi", customerId: null }, clienti, null)).toBe("nuovo");
-    expect(clienteDelPreventivo({ name: " ", customerId: null }, clienti, null)).toBeNull();
+    const clienti = [
+      { id: "c1", first_name: "Mario", last_name: "Rossi", fiscal_code: "RSSMRA80A01F205X" },
+      { id: "c2", first_name: null as string | null, last_name: null as string | null, business_name: "Verdi S.r.l.", vat_number: "IT01234567890" },
+    ];
+    const sul = (x: Partial<Parameters<typeof clienteDelPreventivo>[0]>) => ({ name: "Rossi Mario", company: "", fiscalCode: "", vatNumber: "", customerId: "c1" as string | null, ...x });
+    expect(clienteDelPreventivo(sul({}), clienti, null)).toEqual({ id: "c1" });
+    expect(clienteDelPreventivo(sul({}), clienti, "c2")).toEqual({ id: "c2" });
+    expect(clienteDelPreventivo(sul({ name: "Luca Verdi", company: "Verdi srl", customerId: "c2" }), clienti, null)).toEqual({ id: "c2" });
+    expect(clienteDelPreventivo(sul({ name: "Altro nome", vatNumber: "01234567890", customerId: "c2" }), clienti, null)).toEqual({ id: "c2" });
+    expect(clienteDelPreventivo(sul({ customerId: "di-un-altra-azienda" }), clienti, null)).toBe("nuovo");
+    expect(clienteDelPreventivo(sul({ customerId: null }), clienti, null)).toBe("nuovo");
+    expect(clienteDelPreventivo(sul({ name: " ", customerId: null }), clienti, null)).toBeNull();
+    // Cliente cambiato nel computo dopo l'invio: il preventivo tiene il collegamento vecchio, la commessa no.
+    expect(clienteDelPreventivo(sul({ name: "Anna Bianchi" }), clienti, null)).toBe("nuovo");
+    expect(clienteDelPreventivo(sul({ fiscalCode: "BNCNNA80A41F205X" }), clienti, null)).toBe("nuovo");
     expect(prefillDaPreventivo({ client_name: "Rossi", customer_id: "c1" }, []).client.customerId).toBe("c1");
   });
 });

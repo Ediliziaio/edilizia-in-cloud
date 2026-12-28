@@ -2054,7 +2054,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                         id="customer"
                         clienti={customerOptions}
                         value={field.value || ""}
-                        onChange={field.onChange}
+                        // Se la pagina riparte vale questa scelta, non il cliente del preventivo.
+                        onChange={(id) => { field.onChange(id); ricordaClientePerLaCommessa(selectedQuoteId, id); }}
                         onNuovo={canEditOrders || canEditCustomers ? (testo) => {
                           setNuovoDaRicerca(
                             !testo ? undefined

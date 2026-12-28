@@ -61,6 +61,22 @@ function esito(candidati: ClienteAnagrafica[], per: "codice" | "email" | "nome")
   return null;
 }
 
+/**
+ * Il cliente dell'anagrafica è ancora la persona scritta sul documento (28/12/2026)? Se nel computo si cambia cliente
+ * dopo l'invio, il preventivo prende il nome nuovo ma tiene il collegamento vecchio. Codice fiscale o partita IVA
+ * uguali bastano; se ci sono tutti e due e sono diversi non è lui; altrimenti decide il nome.
+ */
+export function eAncoraQuelCliente(
+  sul: { nomi: (string | null | undefined)[]; codiceFiscale?: string | null; partitaIva?: string | null }, cliente: ClienteAnagrafica,
+): boolean {
+  const coppie = [[sul.codiceFiscale, cliente.fiscal_code], [sul.partitaIva, cliente.vat_number]]
+    .map((c) => c.map(codiceNormalizzato)).filter(([a, b]) => a && b);
+  if (coppie.some(([a, b]) => a === b)) return true;
+  if (coppie.length) return false;
+  const suoi = [`${cliente.first_name ?? ""} ${cliente.last_name ?? ""}`, cliente.business_name].map(paroleDelNome).filter(Boolean);
+  return sul.nomi.map(paroleDelNome).some((n) => !!n && suoi.includes(n));
+}
+
 export function trovaClienteDaContratto(dal: ClienteDelContratto, clienti: readonly ClienteAnagrafica[]): EsitoAggancio {
   const codici = [dal.codice_fiscale, dal.partita_iva].map(codiceNormalizzato).filter((c) => c.length >= 11);
   if (codici.length) {
