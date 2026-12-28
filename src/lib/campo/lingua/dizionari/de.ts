@@ -8969,6 +8969,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "Nur SAL",
   "Contratto: imponibile": "Vertrag: netto",
   "IVA mista 10% e 22%": "Gemischte MwSt. 10% und 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} des Gesamtbetrags inkl. MwSt. sind nicht auf Raten verteilt.",
   "IVA {aliquota}%": "MwSt. {aliquota}%",
   "IVA inclusa": "inkl. MwSt.",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "Von der Bank einbehaltener Betrag — in der Steuererklärung zurückholbar",

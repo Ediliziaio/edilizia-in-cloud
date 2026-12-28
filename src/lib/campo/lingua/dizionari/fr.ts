@@ -8969,6 +8969,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "SAL uniquement",
   "Contratto: imponibile": "Contrat : HT",
   "IVA mista 10% e 22%": "TVA mixte 10% et 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} du total TTC ne sont pas répartis en échéances.",
   "IVA {aliquota}%": "TVA {aliquota}%",
   "IVA inclusa": "TVA incluse",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "Montant retenu par la banque — récupérable dans la déclaration",

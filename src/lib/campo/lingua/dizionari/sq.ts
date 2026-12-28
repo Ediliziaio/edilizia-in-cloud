@@ -9929,6 +9929,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "Vetëm SAL",
   "Contratto: imponibile": "Kontrata: baza e tatueshme",
   "IVA mista 10% e 22%": "TVSH e përzier 10% dhe 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} nga totali me TVSH nuk janë ndarë në këste.",
   "IVA {aliquota}%": "TVSH {aliquota}%",
   "IVA inclusa": "TVSH e përfshirë",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "Shuma e mbajtur nga banka — e rikuperueshme në deklaratë",
