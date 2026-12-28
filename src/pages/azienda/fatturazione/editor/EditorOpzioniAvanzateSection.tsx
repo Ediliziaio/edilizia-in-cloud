@@ -43,10 +43,13 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
   // l'interruttore non faceva niente e il bollo restava un suggerimento.
   const tipoConBollo = !["nota_credito", "preventivo", "proforma", "ddt"].includes(String(state.tipo ?? ""));
   const bolloMessoDaNoi = useRef(false);
-  const bolloToltoAMano = useRef(false);
   useEffect(() => {
     if (disabled || !tipoConBollo || !azienda || azienda.bollo_virtuale_auto === false) return;
-    if (bolloToltoAMano.current) return;
+    // La scelta fatta a mano (qui o sotto le righe) vale più dell'automatismo.
+    if (state._bolloToltoAMano) {
+      bolloMessoDaNoi.current = false;
+      return;
+    }
     if (bolloDovuto && !state.bollo_virtuale) {
       bolloMessoDaNoi.current = true;
       dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: true });
@@ -54,7 +57,7 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
       bolloMessoDaNoi.current = false;
       dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: false });
     }
-  }, [disabled, tipoConBollo, azienda, bolloDovuto, state.bollo_virtuale, dispatch]);
+  }, [disabled, tipoConBollo, azienda, bolloDovuto, state.bollo_virtuale, state._bolloToltoAMano, dispatch]);
   const attive = [
     state.bollo_virtuale && t("Bollo"),
     (state.sconto_globale_percentuale ?? 0) > 0 && t("Sconto"),
@@ -80,8 +83,8 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
                 <Switch
                   checked={state.bollo_virtuale ?? false}
                   onCheckedChange={(v) => {
-                    bolloToltoAMano.current = !v;
                     bolloMessoDaNoi.current = false;
+                    setField("_bolloToltoAMano", !v);
                     setField("bollo_virtuale", v);
                   }}
                   disabled={disabled}

@@ -203,7 +203,10 @@ export function righeConBeniSignificativi(p: {
     const out: RigaDocumento[] = [];
     let n = primoNumero;
     if (p.conRigaCorrispettivo) {
-      const pattuito = p.totaleConcordato ? due(p.totaleConcordato / 1.1) : due(conto.valoreBeni + (conto.quota10 + 0));
+      // Dal valore dei beni: l'imponibile è tutto il resto (al 10% e al 22%) più i beni. Fino al 28/12/2026 era
+      // «beni + quota al 10% dei beni», che coi beni sotto il limite li contava due volte.
+      const altre = altrePrestazioniDalleRighe(righeEsistenti);
+      const pattuito = p.totaleConcordato ? due(p.totaleConcordato / 1.1) : due(altre.al10 + altre.al22 + conto.valoreBeni);
       out.push(riga(n++, `corrispettivo imponibile pattuito ${numeroPuntato(pattuito)} euro`, 0, "10"));
     }
     out.push(riga(n++, `valore bene significativo (dm 29/12/1999) ${numeroPuntato(conto.valoreBeni)}`, 0, "10"));

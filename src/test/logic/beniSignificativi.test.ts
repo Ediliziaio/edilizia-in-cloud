@@ -133,3 +133,18 @@ describe("causale con il valore dei beni (arriva nell'XML)", () => {
     expect(causaliConValoreBeni(undefined, 100)).toHaveLength(1);
   });
 });
+
+describe("la riga «corrispettivo imponibile pattuito» dal valore dei beni", () => {
+  const voce = (importo: number, aliquota: string) => ({ id: aliquota + importo, numero_linea: 1, descrizione: "Manodopera", quantita: 1, unita_misura: "pz", prezzo_unitario: importo, aliquota_iva: aliquota, imponibile: 0, imposta: 0, totale_riga: 0 });
+  const pattuito = (beni: number, righe: ReturnType<typeof voce>[]) => {
+    const altre = { al10: righe.filter(r => r.aliquota_iva === "10").reduce((s, r) => s + r.prezzo_unitario, 0), al22: righe.filter(r => r.aliquota_iva === "22").reduce((s, r) => s + r.prezzo_unitario, 0) };
+    return righeConBeniSignificativi({ beni: "Caldaia", conto: contoDalValoreBeni(beni, altre), righeEsistenti: righe, primoNumero: 2, conRigaCorrispettivo: true }).righe[0].descrizione;
+  };
+  it("beni sotto il limite: resto più beni, non i beni due volte", () => {
+    expect(pattuito(2000, [voce(3000, "10")])).toBe("corrispettivo imponibile pattuito 5000 euro");
+  });
+  it("beni sopra il limite, e altre prestazioni al 22%", () => {
+    expect(pattuito(5000, [voce(3000, "10")])).toBe("corrispettivo imponibile pattuito 8000 euro");
+    expect(pattuito(2000, [voce(3000, "10"), voce(100, "22")])).toBe("corrispettivo imponibile pattuito 5100 euro");
+  });
+});
