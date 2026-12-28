@@ -108,6 +108,18 @@ const mostra = () => render(
 );
 
 describe("la scheda cliente", () => {
+  it("il preventivo fatto col computo si conta e compare nel pannello (28/12/2026)", async () => {
+    (stato.rpc.scheda_cliente as unknown as { preventivi: unknown[] }).preventivi = [];
+    stato.tabelle.computo_preventivo_drafts = [{ id: "c1", title: "Ristrutturazione Appartamento", total: 34650, updated_at: "2026-12-21T17:28:13Z", numero: null }];
+    mostra();
+    const numero = await screen.findByRole("button", { name: "Preventivi 1" });
+    fireEvent.click(numero);
+    expect((await screen.findAllByRole("button", { name: "Ristrutturazione Appartamento" })).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Nessun preventivo a questo cliente.")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Bozza").length).toBeGreaterThan(0);
+    expect(numero).toHaveTextContent("in bozza");
+  });
+
   it("dice quanto c'è da incassare e quanto è scaduto", async () => {
     mostra();
     const daIncassare = (await screen.findByText("Da incassare", { selector: "span" })).closest("button")!;

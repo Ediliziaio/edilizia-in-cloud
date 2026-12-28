@@ -110,6 +110,9 @@ export function linkPreventivo(
   return costruisci ? costruisci(id) : null;
 }
 
+/** Il «tipo» dei preventivi fatti col computo nella scheda cliente: non stanno nella vista, li aggiunge `computiDelCliente`. */
+export const TITOLO_COMPUTO = "computo";
+
 /**
  * Nella scheda cliente (`scheda_cliente`) il tipo arriva nel campo del titolo, e l'id è quello del preventivo del
  * suo modulo: aprirlo come un preventivo generico portava a una pagina che non lo trova.
@@ -118,6 +121,7 @@ export function linkDallaScheda(
   p: { id: string; title?: string | null; status?: string | null },
   puoModificare = false,
 ): string {
+  if (p.title === TITOLO_COMPUTO) return percorsoComputoNativo(p.id);
   const tipo = p.title && Object.hasOwn(PERCORSO, p.title) ? p.title : "classico";
   // Il fotovoltaico passa dalla sua pagina, che manda da sola una bozza alla modifica se chi apre ne ha i permessi.
   return linkPreventivo(tipo, p.id, p.status, puoModificare && tipo !== "fotovoltaico") ?? `/azienda/marketing/preventivi/${p.id}`;

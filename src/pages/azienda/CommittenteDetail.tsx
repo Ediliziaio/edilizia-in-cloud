@@ -91,6 +91,7 @@ import type { ComposeContext } from "@/pages/azienda/email/components/EmailCompo
 import { queryKeys } from "@/lib/queryKeys";
 import { eventiCommittente, type RendicontoNelDiario } from "@/lib/appalto/diarioCommittente";
 import { PreventiviCommittente, type PreventivoScheda } from "@/components/committenti/PreventiviCommittente";
+import { computiNonInElenco, leggiComputiDelCliente } from "@/lib/preventivi/computiDelCliente";
 import { preventivoDaRichiamare } from "@/lib/preventivi/preventiviCommittente";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -328,6 +329,13 @@ export default function CommittenteDetail() {
       return (data ?? []) as PreventivoScheda[];
     },
   });
+  // Quelli fatti col computo non stanno in `quotes` finché non parte la firma (28/12/2026).
+  const computi = useQuery({
+    queryKey: ["preventivi-committente", "computi", companyId, id, marketingContactId],
+    enabled: !!companyId && !!id && committente.isSuccess,
+    queryFn: () => leggiComputiDelCliente(companyId!, id!, marketingContactId),
+  });
+  const altriPreventivi = computiNonInElenco(computi.data ?? [], preventivi.data ?? []);
 
   const numeriCommittente = useQuery({
     queryKey: ["appalto-sal", id, "numeri-scheda", companyId],
@@ -542,7 +550,7 @@ export default function CommittenteDetail() {
   const conteggi: Record<string, number | undefined> = {
     contratti: elencoContratti.length,
     listino: vedeImporti ? tariffeInUso.length : undefined,
-    preventivi: preventivi.data?.length,
+    preventivi: preventivi.data && computi.data ? preventivi.data.length + altriPreventivi.length : undefined,
     commesse: elencoLavori.length,
     documenti: scheda?.fatture.length ?? 0,
     appuntamenti: scheda?.appuntamenti.length ?? 0,
@@ -861,8 +869,9 @@ export default function CommittenteDetail() {
           committenteId={c.id}
           companyId={companyId ?? ""}
           preventivi={preventivi.data ?? []}
-          caricamento={preventivi.isLoading}
-          errore={preventivi.isError}
+          altri={altriPreventivi}
+          caricamento={preventivi.isLoading || computi.isLoading}
+          errore={preventivi.isError || computi.isError}
           commesse={elencoLavori}
           oggi={oggi}
           vedeImporti={vedeImporti}
