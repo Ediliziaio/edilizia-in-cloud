@@ -78,8 +78,7 @@ begin
     -- 3. La parte che non passa dal cliente.
     ('public.rate_da_incassare(uuid)', $a$q.order_id=r.order_id),d.importo_pagato,0)$a$,
      $b$q.order_id=r.order_id),coalesce(d.importo_pagato,0)+least(greatest(0,d.totale_documento-coalesce(d.totale_da_pagare,d.totale_documento)),greatest(0,r.importo-coalesce(d.totale_da_pagare,d.totale_documento))),0)$b$),
-    ('public.rate_da_incassare(uuid)', $a$greatest(0, o.totale - coalesce(inc.i, 0))$a$,
-     $b$greatest(0, o.totale - coalesce(inc.i, 0) - coalesce(ne.non_esigibile, 0))$b$),
+    -- Prima il collegamento, poi chi lo usa: ogni passo viene compilato da solo.
     ('public.rate_da_incassare(uuid)', $a$    left join incassato inc on inc.order_id = ord.order_id$a$,
      $b$    left join incassato inc on inc.order_id = ord.order_id
     left join (select dn.ordine_id, sum(dn.totale_documento - dn.totale_da_pagare) as non_esigibile
@@ -93,16 +92,11 @@ begin
                                    and om.order_type = 'appaltatore_lavoro' and om.valorizzazione = 'a_misura')
                   and not exists (select 1 from public.unita_immobiliari um2 where um2.order_id = dn.ordine_id)
                 group by dn.ordine_id) ne on ne.ordine_id = ord.order_id$b$),
+    ('public.rate_da_incassare(uuid)', $a$greatest(0, o.totale - coalesce(inc.i, 0))$a$,
+     $b$greatest(0, o.totale - coalesce(inc.i, 0) - coalesce(ne.non_esigibile, 0))$b$),
     ('public.allinea_rata_da_fattura()', $a$coalesce(NEW.importo_pagato, 0) >= coalesce(r.amount, 0) - 0.01 THEN$a$,
      $b$coalesce(NEW.importo_pagato, 0) + greatest(0, coalesce(NEW.totale_documento, 0) - coalesce(NEW.totale_da_pagare, NEW.totale_documento, 0)) >= coalesce(r.amount, 0) - 0.01 THEN$b$),
     -- 2. Crediti a una data.
-    ('private.cg_crediti_clienti_al(uuid,date)', $a$      when e.origine = 'documenti_fiscali' and e.data_incasso_documento > p_rif$a$,
-     $b$      -- Con gli incassi registrati contano le loro date; l'incassato senza movimento vale dalla data scritta.
-      when e.origine = 'documenti_fiscali' and mv.documento_id is not null
-        then e.segno * greatest(0, e.totale_documento - coalesce(mv.entro, 0)
-          - case when e.data_incasso_documento is null or e.data_incasso_documento <= p_rif
-                 then greatest(0, e.incassato_documento - mv.tutti) else 0 end)
-      when e.origine = 'documenti_fiscali' and e.data_incasso_documento > p_rif$b$),
     ('private.cg_crediti_clienti_al(uuid,date)', $a$           d.pagato_at::date as data_incasso_documento,$a$,
      $b$           (d.pagato_at at time zone 'Europe/Rome')::date as data_incasso_documento,
            coalesce(d.importo_pagato, 0) as incassato_documento,$b$),
@@ -111,9 +105,19 @@ begin
     left join (select m.documento_id, sum(m.importo) as tutti, sum(m.importo) filter (where m.data_movimento <= p_rif) as entro
                  from public.movimenti_cassa_native m
                 where m.company_id = p_company and m.tipo = 'incasso' and m.documento_id is not null
-                group by m.documento_id) mv on mv.documento_id = e.id$b$)
+                group by m.documento_id) mv on mv.documento_id = e.id$b$),
+    ('private.cg_crediti_clienti_al(uuid,date)', $a$      when e.origine = 'documenti_fiscali' and e.data_incasso_documento > p_rif$a$,
+     $b$      -- Con gli incassi registrati contano le loro date; l'incassato senza movimento vale dalla data scritta.
+      when e.origine = 'documenti_fiscali' and mv.documento_id is not null
+        then e.segno * greatest(0, e.totale_documento - coalesce(mv.entro, 0)
+          - case when e.data_incasso_documento is null or e.data_incasso_documento <= p_rif
+                 then greatest(0, e.incassato_documento - mv.tutti) else 0 end)
+      when e.origine = 'documenti_fiscali' and e.data_incasso_documento > p_rif$b$)
   ) t(funzione, prima, dopo) loop
-    v_def := pg_get_functiondef(x.funzione::regprocedure);
+    -- In produzione questo commento non c'è, nella ricostruzione dai file sì: il pezzo cercato lo attraversa.
+    v_def := replace(pg_get_functiondef(x.funzione::regprocedure), $c$      -- Le scadenze già esplicite della commessa hanno precedenza: non si
+      -- aggiunge una seconda previsione dello stesso credito.
+$c$, '');
     if strpos(v_def, x.dopo) > 0 then continue; end if;
     v_n := (length(v_def) - length(replace(v_def, x.prima, ''))) / length(x.prima);
     if v_n <> 1 then raise exception '%: il punto «%» c''è % volte', x.funzione, left(btrim(x.prima), 70), v_n; end if;
