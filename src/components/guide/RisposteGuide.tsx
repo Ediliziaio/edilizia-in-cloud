@@ -7,6 +7,7 @@ import { apribile, caricaArchivio, creaRicerca, filtroPermessi, type Archivio, t
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
 import { GiudizioGuida } from "./MetricheGuide";
+import { VideoGuida } from "./VideoGuida";
 import { useMetricheGuide } from "./statisticheGuide";
 
 type Props = {
@@ -42,6 +43,7 @@ function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
       {letta?.id === voce.id && !d && <p role="alert">La guida non si è aperta. <button type="button" className="underline" onClick={() => { leggi(undefined); riprova(n => n + 1); }}>Riprova</button></p>}
       {d && <>
         {d.risposta && <p>{d.risposta}</p>}
+        {d.video && <VideoGuida key={d.video} file={d.video} titolo={voce.titolo} />}
         <Blocco titolo="Prima di iniziare">{d.requisiti}</Blocco>
         <Blocco titolo="Come ci arrivi">{d.percorsoMenu}</Blocco>
         <ol className="list-decimal space-y-2 pl-5">{d.passi.map((t, i) => <li key={i}>{t}</li>)}</ol>

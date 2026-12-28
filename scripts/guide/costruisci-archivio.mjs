@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Le frasi scritte come verbale di collaudo («nella prova il campo era vuoto») diventano istruzioni per chi legge.
@@ -60,13 +60,25 @@ function csv(testo) {
 }
 
 const pagina = readFileSync(join(fonte, "Impostazioni/Procedure/index.html"), "utf8");
+/** Video da caricare nello spazio «video-guide»: nome nello spazio → file di partenza. */
+const daCaricare = new Map();
+const scheda = "/Volumes/Florin/Guide-EIC-2612";
+function video(cartella, file) {
+  const origine = [join(fonte, file), join(scheda, file)].find(existsSync);
+  if (!origine) return undefined;
+  const nome = `${cartella}/${basename(origine).replace(/[^A-Za-z0-9_.-]/g, "_")}`;
+  daCaricare.set(nome, origine);
+  return nome;
+}
 const segno = "const [menu,vid,cards]=";
 const inizio = pagina.indexOf(segno);
 if (inizio < 0) throw new Error("Elenco delle guide non trovato in index.html: la pagina ha cambiato forma");
-const [menu, , cards] = leggiJson(pagina, inizio + segno.length);
+const [menu, vid, cards] = leggiJson(pagina, inizio + segno.length);
 /** Guide che in index.html stanno sotto una pagina vicina a quella giusta. */
 const corretti = JSON.parse(readFileSync(new URL("./percorsi-corretti.json", import.meta.url), "utf8"));
 const percorsi = new Map(menu.map(m => [m.id, m.path]));
+// Solo i video approvati nel controllo qualità.
+const approvati = new Map(vid.filter(v => v.esito === true).map(v => [v.key, v.base]));
 
 const esiti = new Map();
 for (const r of csv(readFileSync(join(fonte, "Impostazioni/Procedure/Matrice-qualita.csv"), "utf8").replace(/^\uFEFF/, ""))) {
@@ -82,10 +94,13 @@ for (const c of cards) {
   const percorso = corretti[id] ?? c.percorsoDiretto ?? percorsi.get(c.id);
   if (!percorso) throw new Error(`Guida ${id} senza pagina`);
   const a = c.aiuto ?? {};
+  const base = (c.video ?? []).map(k => approvati.get(k)).find(Boolean);
+  const filmato = base ? video("guide", `Impostazioni/Procedure/${base}.mp4`) : undefined;
   guide.push({
     indice: { id, titolo: c.titolo, percorso, domande: a.termini ? [a.termini] : [], faq: (a.faq ?? []).map(f => f[0]), testo: breve([a.scopo, ...c.passi].join(" "), 500), verificata: esiti.get(id) === true },
     dettaglio: {
       passi: c.passi, attenzione: c.attenzione, verifica: c.verifica,
+      ...(filmato ? { video: filmato } : {}),
       ...(a.scopo && a.scopo !== c.titolo ? { risposta: a.scopo } : {}),
       requisiti: a.requisiti, percorsoMenu: a.percorso, campi: a.campi, esempio: a.esempio, effetti: a.effetti, correzione: a.correzione,
       errori: a.errore && a.errore !== c.attenzione ? [["Se qualcosa va storto", a.errore]] : [],
@@ -98,7 +113,7 @@ for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.end
   for (const g of perUtente(JSON.parse(readFileSync(join(operativo, f), "utf8")).guide)) {
     guide.push({
       indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: [...g.domande, ...(modi[g.chiave] ?? [])], faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
-      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
+      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...(g.video && g.provata === true ? { video: video("operative", g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
     });
   }
 }
@@ -128,5 +143,7 @@ mkdirSync(uscita, { recursive: true });
 for (const f of readdirSync(uscita)) if (/^(indice|blocco-\d+)\.json$/.test(f)) rmSync(join(uscita, f));
 writeFileSync(join(uscita, "indice.json"), JSON.stringify({ versione, guide: indice }));
 testi.forEach((t, n) => writeFileSync(join(uscita, `blocco-${n}.json`), t));
+if (process.env.VIDEO_LISTA) writeFileSync(process.env.VIDEO_LISTA, JSON.stringify([...daCaricare]));
+console.log(`${daCaricare.size} video collegati`);
 const operative = scelte.filter(g => g.indice.principale).length;
 console.log(`${scelte.length} guide su ${guide.length} (${operative} operative), ${testi.length} blocchi, versione ${versione} → ${uscita}`);

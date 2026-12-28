@@ -7,7 +7,7 @@ import { creaRicerca, type GuidaIndicizzata } from "./ricerca";
 export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number }
 export interface DettaglioGuida {
   passi: string[]; attenzione?: string; verifica?: string; risposta?: string; requisiti?: string;
-  percorsoMenu?: string; campi?: string; esempio?: string; effetti?: string; correzione?: string; dopo?: string;
+  percorsoMenu?: string; video?: string; campi?: string; esempio?: string; effetti?: string; correzione?: string; dopo?: string;
   errori: [string, string][]; faq: [string, string][]; correlate: string[];
 }
 export interface Archivio { guide: VoceArchivio[]; dettaglio: (voce: VoceArchivio) => Promise<DettaglioGuida> }
