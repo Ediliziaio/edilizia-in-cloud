@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = {
         select: () => q,
         eq: () => q,
-        neq: (c: string, v: string) => { stato.filtri.push(`${c}!=${v}`); return q; },
+        in: (c: string, v: string[]) => { stato.filtri.push(`${c} in ${v.join(",")}`); return q; },
         order: () => q,
         limit: () => q,
         then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: righe() as unknown, error: null as unknown }).then(ok),
@@ -80,10 +80,11 @@ describe("Impostazioni, programma di fatturazione", () => {
     stato.programmi = [{ id: "p", provider: "fattureincloud", is_active: true, created_at: "2026-01-01" }];
     stato.registro = [{ id: "l", provider: "fattureincloud", action: "mark_paid", direction: "push", status: "success", executed_at: "2026-12-28T10:00:00Z" }];
     conDati(<SettingsBilling />);
-    expect(await screen.findByText("Incasso segnato")).toBeInTheDocument();
+    expect(await screen.findByText("Invio del saldo di una fattura")).toBeInTheDocument();
     expect(screen.queryByText("mark_paid")).not.toBeInTheDocument();
     expect(screen.queryByText("push")).not.toBeInTheDocument();
     expect(screen.getByText(/resta collegato/)).toBeInTheDocument();
-    expect(stato.filtri).toContain("provider!=email");
+    expect(stato.filtri.join()).toContain("provider in fattureincloud");
+    expect(stato.filtri.join()).not.toContain("email");
   });
 });
