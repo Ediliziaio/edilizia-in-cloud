@@ -1,3 +1,4 @@
+import type { Ricontrollo } from "./ricontrollo";
 import { compileDocumentSearch, type PreparedDocumentSearch } from "@/lib/search/documentTextSearch";
 import { leggiValori, valoreInTesto } from "../../../supabase/functions/_shared/moduliCantiere";
 /**
@@ -35,6 +36,12 @@ export interface RapportinoRiga {
   order?: { order_code?: string | null; client_name?: string | null; cliente_scheda?: string | null; description?: string | null; work_address?: string | null; customer_id?: string | null; committente?: string | null } | null;
   operaio?: { first_name?: string | null; last_name?: string | null } | null;
   dipendente?: { first_name?: string | null; last_name?: string | null } | null;
+  approvato_da?: string | null;
+  approvato_at?: string | null;
+  /** Chi l'ha approvato, se il nome si può leggere. */
+  approvatore?: string | null;
+  /** Approvato e poi corretto da un altro: vedi `lib/orders/ricontrollo`. */
+  da_ricontrollare?: Ricontrollo | null;
 }
 
 export type VistaRapportini = "elenco" | "giorni" | "cantieri" | "persone" | "mappa";
@@ -55,6 +62,8 @@ const nomeDi = (p?: { first_name?: string | null; last_name?: string | null } | 
   [p?.first_name, p?.last_name].map((v) => (v ?? "").trim()).filter(Boolean).join(" ");
 
 export const statoDi = (r: RapportinoRiga): StatoRapportino => statoRapportino(r) ?? "inviato";
+/** Da guardare: mai approvato, oppure approvato e poi corretto da un altro. */
+export const daControllare = (r: RapportinoRiga) => statoDi(r) === "inviato" || !!r.da_ricontrollare;
 /** Conta nei numeri del mese: già inviato all'ufficio e non respinto. */
 export const contaNeiNumeri = (r: RapportinoRiga) => {
   const stato = statoDi(r);
@@ -164,7 +173,7 @@ export function filtraRapportini(righe: readonly RapportinoRiga[], f: FiltriRapp
     if (f.giorno && r.data_lavoro !== f.giorno) return false;
     if (f.cantiere && r.order_id !== f.cantiere) return false;
     if (f.committente && committenteDi(r).chiave !== f.committente) return false;
-    if (f.stato && statoDi(r) !== f.stato) return false;
+    if (f.stato && (f.stato === "inviato" ? !daControllare(r) : statoDi(r) !== f.stato)) return false;
     if (f.persona && !personeDi(r).some((p) => p.chiave === f.persona)) return false;
     if (testo && !(pronti ? ricerca.matchesPrepared(pronti.get(r.id) ?? []) : ricerca.matches(campiRicercaRapportino(r)))) return false;
     return true;
@@ -202,7 +211,7 @@ export function totaliRapportini(righe: readonly RapportinoRiga[]): TotaliRappor
     cantieri: new Set(buoni.map((r) => r.order_id)).size,
     persone: persone.size,
     giorni: new Set(buoni.map((r) => r.data_lavoro)).size,
-    daApprovare: righe.filter((r) => statoDi(r) === "inviato").length,
+    daApprovare: righe.filter(daControllare).length,
     rifiutati: righe.filter((r) => statoDi(r) === "rifiutato").length,
     foto,
     costo: Math.round(costo * 100) / 100,

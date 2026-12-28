@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternaTutti, contaArretrato, giorniFermo, inArretrato, selezionabile, selezioneValida } from "./approvazioneMultipla";
+import { contaArretrato, giorniFermo, inArretrato, selezionabile, selezioneValida } from "./approvazioneMultipla";
 
 const r = (o: Record<string, unknown> = {}) => ({ data_lavoro: "2026-11-20", user_id: "u1", stato: "inviato", approvato: false, ...o }) as never;
 const tutti = () => true;
@@ -21,11 +21,5 @@ describe("approvazione a lotti", () => {
   });
   it("la selezione perde ciò che non è più visibile", () => {
     expect([...selezioneValida(new Set(["a", "b"]), [{ id: "b" }, { id: "c" }])]).toEqual(["b"]);
-  });
-  it("seleziona tutti alterna", () => {
-    const v = [{ id: "a" }, { id: "b" }];
-    expect(alternaTutti(new Set(["a"]), v).size).toBe(2);
-    expect(alternaTutti(new Set(["a", "b"]), v).size).toBe(0);
-    expect(alternaTutti(new Set(), []).size).toBe(0);
   });
 });

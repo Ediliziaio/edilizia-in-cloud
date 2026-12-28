@@ -28,6 +28,7 @@ const stato = vi.hoisted(() => ({
   esporta: vi.fn(),
   arretrati: null as { quanti: number; dal: string; al: string } | null,
   chiamateArretrati: [] as unknown[][],
+  approva: vi.fn(),
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, role: stato.ruolo, user: { id: "ufficio" } }) }));
@@ -57,7 +58,9 @@ vi.mock("@/components/orders/LaborApprovalDialog", () => ({ LaborApprovalDialog:
 vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () => <div>Blocchi del rapportino</div> }));
 vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
-vi.mock("@/hooks/useArretratiControllo", () => ({ useArretratiControllo: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { data: stato.arretrati }; } }));
+vi.mock("@/hooks/useArretratiControllo", () => ({ useArretratiControllo: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { data: stato.arretrati }; },
+  useArretratiPerMese: () => ({ data: [{ mese: "2026-08", rapportini: 9, rendiconti: 0 }, { mese: "2026-07", rapportini: 3, rendiconti: 5 }], isLoading: false, isError: false, refetch: () => undefined }) }));
+vi.mock("@/lib/campo/approvaMolti", async (orig) => ({ ...(await orig<object>()), approvaRapportini: stato.approva }));
 
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";
 
@@ -524,7 +527,7 @@ describe("Controllo del periodo (28/12/2026)", () => {
 
   it("finito un cantiere propone il prossimo", () => {
     apri("?tab=rapportini&rap_stato=inviato&rap_cantiere=o1");
-    expect(screen.getByText("Cantiere completato: niente da approvare.")).toBeInTheDocument();
+    expect(screen.getByText("Cantiere completato. Approvati: 1 di 1.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Passa a Verdi (1)" }));
     expect(indirizzo()).toContain("rap_cantiere=o2");
     expect(screen.getByText("Getto soletta")).toBeInTheDocument();
@@ -544,8 +547,71 @@ describe("Controllo del periodo (28/12/2026)", () => {
     apri("?tab=rapportini&rap_cantiere=o1");
     expect(stato.chiamateArretrati[0]).toEqual(["rapportini", expect.objectContaining({ companyId: "c1", primaDi: "2026-09-01" })]);
     fireEvent.click(riepilogo().getByRole("button", { name: "Mesi precedenti 12" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aprili tutti insieme" }));
     expect(stato.chiamate.at(-1)?.[1]).toEqual({ da: "2026-07-04", a: "2026-08-31" });
     expect(indirizzo()).toContain("rap_stato=inviato");
     expect(indirizzo()).not.toContain("rap_cantiere");
+  });
+
+  it("gli arretrati si aprono anche mese per mese", () => {
+    stato.arretrati = { quanti: 12, dal: "2026-07-04", al: "2026-08-31" };
+    apri("?tab=rapportini&rap_cantiere=o1");
+    fireEvent.click(riepilogo().getByRole("button", { name: "Mesi precedenti 12" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rapportini, Agosto 2026: 9" }));
+    expect(stato.chiamate.at(-1)?.[1]).toBe("2026-08");
+    expect(indirizzo()).toContain("rap_stato=inviato");
+    expect(indirizzo()).not.toContain("rap_cantiere");
+  });
+
+  it("l'avanzamento mostra solo gli approvati, e di nuovo tutti", () => {
+    apri("?tab=rapportini");
+    const barra = () => riepilogo().getByRole("button", { name: /1 di 2 approvati/ });
+    fireEvent.click(barra());
+    expect(indirizzo()).toContain("rap_stato=approvato");
+    fireEvent.click(barra());
+    expect(indirizzo()).not.toContain("rap_stato");
+  });
+
+  it("approvato e poi corretto da un altro torna da guardare, ma resta approvato", () => {
+    stato.ruolo = "company_admin";
+    stato.righe = [riga({ id: "r1", approvato_at: "2026-09-03T08:00:00Z", approvatore: "Ugo Neri", da_ricontrollare: { da: "Mara Lodi", il: "2026-09-04T08:00:00Z" } })];
+    apri("?tab=rapportini&rap_stato=inviato");
+    expect(within(screen.getByRole("table")).getByText("Da ricontrollare")).toBeInTheDocument();
+    expect(riepilogo().getByRole("progressbar", { name: "0 di 1 approvati" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Seleziona il rapportino/ }), "in blocco non si ricontrolla").not.toBeInTheDocument();
+    cleanup();
+    apri("?tab=rapportini&rap_id=r1");
+    expect(screen.getByText(/Approvato da Ugo Neri/)).toBeInTheDocument();
+    expect(screen.getByText(/Corretto da Mara Lodi dopo l'approvazione/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ricontrollato" })).toBeInTheDocument();
+  });
+
+  describe("più rapportini insieme", () => {
+    beforeEach(() => {
+      stato.ruolo = "company_admin";
+      stato.righe = Array.from({ length: 60 }, (_, i) => riga({ id: `m${i}`, order_id: i % 2 ? "o1" : "o2", stato: "inviato", user_id: "operaio" }));
+      stato.approva.mockReset().mockImplementation(async (_c: unknown, [r]: { id: string }[]) => [r.id === "m1" ? { id: "m1", esito: "saltato", motivo: "Rete assente" } : { id: r.id, esito: "approvato" }]);
+    });
+
+    it("la casella in testa sceglie solo la pagina; tutti i filtrati con un clic in più", () => {
+      apri("?tab=rapportini");
+      fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona i rapportini da approvare di questa pagina" }));
+      expect(screen.getByRole("button", { name: "Approva 50 rapportini" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Scegli tutti (60)" }));
+      expect(screen.getByRole("button", { name: "Approva 60 rapportini" })).toBeInTheDocument();
+    });
+
+    it("prima chiede col numero, poi approva solo gli scelti e dice chi è rimasto e perché", async () => {
+      apri("?tab=rapportini");
+      const caselle = screen.getAllByRole("checkbox", { name: /Seleziona il rapportino/ });
+      fireEvent.click(caselle[0]); fireEvent.click(caselle[1]);
+      fireEvent.click(screen.getByRole("button", { name: "Approva 2 rapportini" }));
+      expect(screen.getByText("Rapportini da approvare: 2 · Cantieri: 2")).toBeInTheDocument();
+      expect(stato.approva).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Sì, approva" }));
+      expect(await screen.findByText("1 approvati")).toBeInTheDocument();
+      expect(stato.approva).toHaveBeenCalledTimes(2);
+      expect(within(screen.getByRole("list", { name: "Rapportini lasciati in attesa" })).getByText("Rete assente")).toBeInTheDocument();
+    });
   });
 });

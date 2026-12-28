@@ -11,7 +11,7 @@ export interface ArretratiControllo { quanti: number; dal: string; al: string }
 
 type Esito = PromiseLike<{ data: Record<string, unknown>[] | null; count: number | null; error: unknown }>;
 interface Q {
-  select: (c: string, o: { count: "exact" }) => Q; eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q; lt: (c: string, v: string) => Q;
+  select: (c: string, o?: { count: "exact" }) => Q; range: (da: number, a: number) => Q; eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q; lt: (c: string, v: string) => Q;
   order: (c: string) => Q; limit: (n: number) => Q; abortSignal: (s: AbortSignal) => Q; then: Esito["then"];
 }
 const db = supabase as unknown as { from: (t: string) => Q };
@@ -42,6 +42,51 @@ export function useArretratiControllo(tipo: "rapportini" | "rendiconti", { compa
       const dal = data?.[0]?.[giorno];
       if (!count || typeof dal !== "string") return null;
       return { quanti: count, dal, al: format(subDays(parseISO(primaDi!), 1), "yyyy-MM-dd") };
+    },
+  });
+}
+
+export interface ArretratiDelMese { mese: string; rapportini: number; rendiconti: number }
+const PAGINA = 1000;
+
+/** I giorni dei documenti da controllare prima di una data: solo la data, a pagine di mille. */
+async function giorniArretrati(tipo: "rapportini" | "rendiconti", companyId: string, primaDi: string, soloDi: string | null | undefined, signal: AbortSignal): Promise<string[]> {
+  const rapportini = tipo === "rapportini", giorno = rapportini ? "data_lavoro" : "data";
+  const giorni: string[] = [];
+  for (;;) {
+    let q = db.from(rapportini ? "campo_rapportini" : "rendiconti_giornalieri").select(`${giorno}, order:orders!inner(deleted_at)`)
+      .eq("company_id", companyId).eq("stato", rapportini ? "inviato" : "bozza").is("order.deleted_at", null).lt(giorno, primaDi);
+    if (rapportini) q = q.is("annullato_at", null);
+    if (rapportini && soloDi) q = q.eq("user_id", soloDi);
+    const { data, error } = await q.order(giorno).order("id").range(giorni.length, giorni.length + PAGINA - 1).abortSignal(signal);
+    if (error) throw error;
+    giorni.push(...(data ?? []).map((r) => String(r[giorno])));
+    if ((data?.length ?? 0) < PAGINA) return giorni;
+  }
+}
+
+/** Mese per mese, dal più recente. Si legge solo quando si apre il riquadro. */
+export function useArretratiPerMese({ companyId, primaDi, soloDi, conRendiconti }: { companyId: string | null | undefined; primaDi: string; soloDi?: string | null; conRendiconti: boolean }) {
+  return useQuery({
+    queryKey: ["commesse-rapportini", companyId, "arretrati-mesi", primaDi, soloDi ?? null, conRendiconti],
+    enabled: !!companyId,
+    retry: false,
+    queryFn: async ({ signal }): Promise<ArretratiDelMese[]> => {
+      const [rapportini, rendiconti] = await Promise.all([
+        giorniArretrati("rapportini", companyId!, primaDi, soloDi, signal),
+        conRendiconti ? giorniArretrati("rendiconti", companyId!, primaDi, null, signal) : [],
+      ]);
+      const mesi = new Map<string, ArretratiDelMese>();
+      const conta = (giorni: string[], cosa: "rapportini" | "rendiconti") => {
+        for (const g of giorni) {
+          const mese = g.slice(0, 7), m = mesi.get(mese) ?? { mese, rapportini: 0, rendiconti: 0 };
+          m[cosa] += 1;
+          mesi.set(mese, m);
+        }
+      };
+      conta(rapportini, "rapportini");
+      conta(rendiconti, "rendiconti");
+      return [...mesi.values()].sort((a, b) => b.mese.localeCompare(a.mese));
     },
   });
 }

@@ -7,7 +7,7 @@ const v = (cantiere: string, esito: VoceControllo["esito"], committente = "k1"):
 describe("avanzamento del controllo", () => {
   it("conta controllati, in attesa e cantieri finiti; rifiutati e annullati restano fuori", () => {
     expect(avanzamentoControllo([v("a", "fatto"), v("a", "fatto"), v("b", "fatto"), v("b", "attesa"), v("c", null)]))
-      .toEqual({ totale: 4, fatti: 3, attesa: 1, percento: 75, cantieri: 2, cantieriCompletati: 1 });
+      .toEqual({ totale: 4, fatti: 3, attesa: 1, percento: 75, cantieri: 2, cantieriCompletati: 1, committenti: 1, committentiCompletati: 0 });
   });
   it("niente da controllare non è 100%", () => {
     expect(avanzamentoControllo([])).toBeNull();
@@ -32,9 +32,13 @@ describe("tendine del controllo", () => {
   it("il cantiere scelto e finito resta visibile con zero", () => {
     expect(opzioniControllo(voci, "cantiere", true, "como")[0].label).toBe("COMO (0)");
   });
-  it("il prossimo segue l'ordine, poi riparte; se non c'è più niente è null", () => {
+  it("il menu dice anche su quanti cantieri sono sparsi", () => {
+    const altri = [...voci, v("arese", "attesa")];
+    expect(opzioniControllo(altri, "committente", true).map((o) => [o.value, o.cantieriAperti, o.attesa])).toEqual([["k1", 2, 3], ["k2", 1, 1]]);
+  });
+  it("il prossimo resta sullo stesso committente finché ne ha, poi passa agli altri; se non c'è più niente è null", () => {
     const o = opzioniControllo(voci, "cantiere", true, "como");
-    expect(prossimoDaControllare(o, "como")?.value).toBe("lecco");
+    expect(prossimoDaControllare(o, "como")?.value, "Monza è dello stesso committente di Como").toBe("monza");
     expect(prossimoDaControllare(o, "monza")?.value).toBe("lecco");
     expect(prossimoDaControllare(opzioniControllo([v("a", "fatto")], "cantiere", true, "a"), "a")).toBeNull();
   });
