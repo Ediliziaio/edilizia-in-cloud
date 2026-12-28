@@ -33,7 +33,7 @@ describe("ripartizione economica fattura", () => {
   });
   it("riaprendo, il nome di una quota salvata si rilegge per id", async () => {
     m.rpc.mockResolvedValue({ data: { versione: "v1", totale: 122, configurata: true, quote: [{ ordine_id: "lontana", importo: 50 }] }, error: null });
-    m.from.mockReturnValue({ select: () => ({ in: () => ({ eq: async () => ({ data: [{ id: "lontana", order_code: "COM-7", description: "Tetto" }], error: null }) }) }) });
+    m.from.mockReturnValue({ select: () => ({ in: () => ({ eq: async () => ({ data: [{ id: "lontana", order_code: "COM-7", description: "Tetto" }], error: null as unknown }) }) }) });
     mount(); await open();
     expect(await screen.findByText("COM-7 · Tetto")).toBeInTheDocument();
   });

@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
@@ -315,13 +315,13 @@ export function TicketDetailDrawer({
                 </span>
               </div>
               <div className="flex gap-2">
-                <Textarea
+                <TestoCheCresce
                   value={risposta}
                   onChange={(e) => setRisposta(e.target.value)}
                   placeholder="Scrivi una risposta..."
-                  rows={3}
+                  minRighe={3} maxAltezza={280}
                   className={cn(
-                    "resize-none text-sm",
+                    "text-sm",
                     rispostaOver && "border-destructive",
                   )}
                   onKeyDown={(e) => {

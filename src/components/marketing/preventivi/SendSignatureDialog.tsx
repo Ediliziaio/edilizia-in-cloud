@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { CheckCircle, Copy, ExternalLink, Loader2, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -165,7 +165,7 @@ export function SendSignatureDialog({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="sig-message">{t("Messaggio (opzionale)")}</Label>
-                  <Textarea id="sig-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={2} />
+                  <TestoCheCresce id="sig-message" value={message} onChange={(e) => setMessage(e.target.value)} minRighe={3} maxAltezza={320} />
                 </div>
               </div>
             </details>

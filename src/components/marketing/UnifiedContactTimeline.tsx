@@ -116,7 +116,7 @@ function emailBody(subject: string | null | undefined, text: string | null | und
 // Indicatore di stato (stile WhatsApp) per i messaggi inviati.
 function StatusTick({ status }: { status?: string }) {
   if (!status) return null;
-  if (status === "failed") return <AlertTriangle className="h-3 w-3 text-red-300" />;
+  if (status === "failed") return <AlertTriangle className="h-3 w-3 text-red-600 dark:text-red-400" />;
   if (status === "sent") return <Check className="h-3 w-3 opacity-80" />;
   if (status === "delivered" || status === "read") return <CheckCheck className="h-3 w-3 opacity-90" />;
   return <Clock className="h-3 w-3 opacity-70" />;
@@ -856,7 +856,7 @@ export function UnifiedContactTimeline({
                           )}>
                             <div className="flex items-center gap-1.5 border-b bg-blue-50/70 px-3 py-1.5 text-[11px]">
                               <Mail className="h-3.5 w-3.5 text-blue-600" />
-                              <span className="font-semibold text-blue-700">{out ? t("Email inviata") : t("Email ricevuta")}</span>
+                              <span className="font-semibold text-blue-700">{out ? (event.status === "failed" ? `Email · ${t("Non inviato")}` : t("Email inviata")) : t("Email ricevuta")}</span>
                               <span className="ml-auto text-muted-foreground">{format(new Date(event.timestamp), "HH:mm")}</span>
                               {out && <StatusTick status={event.status} />}
                             </div>
@@ -875,18 +875,22 @@ export function UnifiedContactTimeline({
                       );
                     }
                     const riga = rigaPercorsoWhatsApp(perc);
+                    // Un messaggio non partito non può sembrare uno inviato (video del 23/12/2026).
+                    const fallito = out && event.status === "failed";
                     return (
                       <div key={event.id} className={cn("flex", out ? "justify-end" : "justify-start")}>
                         <div
                           className={cn(
                             "max-w-[78%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug whitespace-pre-wrap break-words shadow-sm",
-                            out
+                            fallito
+                              ? "border border-red-300 bg-red-50 text-red-900 rounded-br-sm dark:border-red-800 dark:bg-red-950/40 dark:text-red-100"
+                              : out
                               ? "bg-emerald-600 text-white rounded-br-sm"
                               : "bg-muted text-foreground rounded-bl-sm border-l-4 border-l-emerald-500",
                           )}
                         >
                           {riga && (
-                            <p className={cn("mb-0.5 text-[10px]", out ? "text-emerald-100" : "text-muted-foreground")}>{riga}</p>
+                            <p className={cn("mb-0.5 text-[10px]", fallito ? "text-red-700 dark:text-red-300" : out ? "text-emerald-100" : "text-muted-foreground")}>{riga}</p>
                           )}
                           {(!event.files?.length || !["Allegato", "📎 Allegato"].includes(event.description ?? "")) && <p>{event.description || t("(vuoto)")}</p>}
                           {!!event.files?.length && <div className="w-56 max-w-full text-foreground">
@@ -895,9 +899,11 @@ export function UnifiedContactTimeline({
                           <div
                             className={cn(
                               "mt-0.5 flex items-center justify-end gap-1 text-[10px] max-sm:text-[11px]",
-                              out ? "text-emerald-100" : "text-muted-foreground",
+                              fallito ? "text-red-700 dark:text-red-300" : out ? "text-emerald-100" : "text-muted-foreground",
                             )}
                           >
+                            {/* Il WhatsApp ufficiale ha già «Non consegnato» col motivo nel testo. */}
+                            {fallito && event.type !== "message_whatsapp" && <span className="font-semibold">{t("Non inviato")} ·</span>}
                             <span>{event.channelLabel}</span>
                             <span>·</span>
                             <span>{format(new Date(event.timestamp), "HH:mm")}</span>

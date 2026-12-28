@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { ClienteSnapshot } from "@/types/fatturazione";
@@ -270,14 +270,13 @@ export function EditorSendEmailDialog({ companyId, state, open, onOpenChange, sa
           {/* Messaggio personalizzato */}
           <div className="space-y-1.5">
             <Label htmlFor="document-email-message" className="text-sm font-medium">{t("Messaggio (opzionale)")}</Label>
-            <Textarea
+            <TestoCheCresce
               id="document-email-message"
               disabled={!canPrepare || isSending}
               placeholder={t("Aggiungi un messaggio personalizzato per il cliente...")}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              rows={3}
-              className="resize-none"
+              minRighe={4} maxAltezza={360}
             />
             <p className="text-[11px] text-muted-foreground">
               {t("Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.")}

@@ -11,7 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -361,12 +361,13 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
             className="h-8 text-sm"
           />
           <div className="flex items-end gap-2">
-            <Textarea
+            <TestoCheCresce
               placeholder={tr("Scrivi l'email…")}
               value={body}
               onChange={(e) => setBody(e.target.value.slice(0, 50_000))}
-              rows={2}
-              className="text-sm resize-y min-h-[56px]"
+              minRighe={2}
+              maxAltezza={280}
+              className="text-sm"
             />
             <Button
               size="icon"
@@ -457,12 +458,13 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
             {numeriLocali.length > 1 && ` ${tr("(o dal numero già usato con questo contatto)")}`} {tr("· canale non ufficiale")}
           </p>
           <div className="flex items-end gap-2">
-            <Textarea
+            <TestoCheCresce
               placeholder={tr("Messaggio WhatsApp a {telefono}…", { telefono: telefono ?? "" })}
               value={testoLocale}
               onChange={(e) => setTestoLocale(e.target.value.slice(0, 4000))}
-              rows={2}
-              className="text-sm resize-y min-h-[56px]"
+              minRighe={2}
+              maxAltezza={280}
+              className="text-sm"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -503,13 +505,14 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
               </div>
             )}
             <div className="flex items-end gap-2">
-              <Textarea
+              <TestoCheCresce
                 placeholder={tr("Messaggio {etichetta}…", { etichetta: String(etichetta ?? "") })}
                 value={testoSocial}
                 onChange={(e) => setTestoSocial(e.target.value.slice(0, 1000))}
-                rows={2}
+                minRighe={2}
+                maxAltezza={280}
                 disabled={!aperta}
-                className="text-sm resize-y min-h-[56px]"
+                className="text-sm"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();

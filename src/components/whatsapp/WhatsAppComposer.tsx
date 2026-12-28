@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConversationDraftField } from "@/hooks/useConversationDraftField";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -64,7 +64,6 @@ interface Props {
 export function WhatsAppComposer({ phone, onSend, isSending, className, contactFields, seedText, seedAt, compatto, draftKey, senderChoices }: Props) {
   const tr = useT();
   const access = useWhatsAppAccess();
-  const areaRef = useRef<HTMLTextAreaElement>(null);
   const sendLock = useRef(false);
   const seededDraftVersion = useRef(0);
   const intent = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -170,7 +169,6 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
       if (seededDraftVersion.current === sendingDraftVersion) {
         setText("");
         setTemplateDraft("");
-        if (areaRef.current) areaRef.current.style.height = "";
       }
     } catch (error) {
       setSendError(error instanceof Error ? error.message : tr("Invio non confermato. Il testo è conservato."));
@@ -253,27 +251,22 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
       {/* Corpo: testo libero oppure modello */}
       {mode === "text" && compatto ? (
         <div className="flex items-end gap-2">
-          <textarea
+          <TestoCheCresce
             disabled={localSending || isSending}
-            ref={areaRef}
+            minRighe={1}
+            maxAltezza={180}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onInput={(e) => {
-              const el = e.currentTarget;
-              el.style.height = "auto";
-              el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void handleSend();
               }
             }}
-            rows={1}
             enterKeyHint="send"
             placeholder={tr("Scrivi un messaggio")}
             maxLength={4096}
-            className="block w-full resize-none rounded-xl border border-blue-200 bg-slate-50 px-3 py-2 text-base md:text-[14px] leading-snug focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:border-transparent dark:bg-[#2a3942] dark:border-blue-900/40"
+            className="block w-full resize-none rounded-xl border border-blue-200 bg-slate-50 px-3 py-2 text-base md:text-[14px] leading-snug focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-0 focus-visible:border-transparent dark:bg-[#2a3942] dark:border-blue-900/40"
           />
           <Button
             size="icon"
@@ -286,11 +279,12 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
           </Button>
         </div>
       ) : mode === "text" ? (
-        <Textarea
+        <TestoCheCresce
           disabled={localSending || isSending}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          rows={3}
+          minRighe={3}
+          maxAltezza={280}
           placeholder={tr("Scrivi il messaggio WhatsApp…")}
           maxLength={4096}
         />

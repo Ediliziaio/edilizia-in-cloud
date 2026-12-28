@@ -1,3 +1,4 @@
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * EmailClientPage — ingresso del client email personale
@@ -2410,11 +2411,11 @@ function DemoMailboxExperience() {
               />
             </div>
             <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
-              <textarea
+              <TestoCheCresce
+                minRighe={composeExpanded ? 10 : 5}
+                maxAltezza={640}
                 aria-label={t("Corpo email")}
-                className={composeExpanded
-                  ? "min-h-[280px] w-full resize-none bg-transparent text-sm leading-7 text-slate-700 outline-none placeholder:text-slate-400"
-                  : "min-h-[130px] w-full resize-none bg-transparent text-sm leading-7 text-slate-700 outline-none placeholder:text-slate-400"}
+                className="border-0 bg-transparent p-0 leading-7 text-slate-700 placeholder:text-slate-400 focus-visible:ring-0 focus-visible:ring-offset-0"
                 value={composeDraft.body}
                 placeholder={t("Scrivi qui il messaggio. Silvio può generare una bozza partendo dal contesto di cliente, fornitore, ordine, bolla o preventivo.")}
                 onChange={(event) => setComposeDraft((draft) => ({ ...draft, body: event.target.value }))}
