@@ -207,7 +207,8 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
   // Rende il numero come il backend (formatta_numero_documento): stesso template nella scheda.
   const renderNumero = (formato: string | null | undefined, prefisso: string, n: number, anno: number): string => {
     const tpl = formato && String(formato).trim() ? String(formato) : "{prefisso}-{yyyy}-{nnnn}";
-    return tpl.replaceAll("{prefisso}", prefisso).replaceAll("{yyyy}", String(anno)).replaceAll("{yy}", String(anno).slice(-2)).replaceAll("{nnnn}", String(n).padStart(4, "0")).replaceAll("{n}", String(n));
+    const num = Number.isNaN(n) ? "—" : null;
+    return tpl.replaceAll("{prefisso}", prefisso).replaceAll("{yyyy}", String(anno)).replaceAll("{yy}", String(anno).slice(-2)).replaceAll("{nnnn}", num ?? String(n).padStart(4, "0")).replaceAll("{n}", num ?? String(n));
   };
 
   // Le serie di fatture e note ripartono da 1 a gennaio (genera_numero_documento_native): un contatore di un
@@ -217,6 +218,12 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
     const annoSerie = campo === "ultimo_numero_fattura" ? current.anno_corrente_fattura : campo === "ultimo_numero_nc" ? current.anno_corrente_nc : annoOggi;
     return !(campo in form) && (annoSerie ?? 0) < annoOggi ? 0 : current[campo] ?? 0;
   };
+  // Il «Prossimo numero» mentre si scrive può restare vuoto (NaN): non si mostra e non si salva.
+  const prossimoNumero = (campo: Parameters<typeof ultimoNumero>[0]): string => {
+    const n = ultimoNumero(campo);
+    return Number.isNaN(n) ? "" : String(n + 1);
+  };
+  const numeroMancante = (["ultimo_numero_fattura", "ultimo_numero_nc", "ultimo_numero_ddt"] as const).some((c) => Number.isNaN(form[c]));
 
   // Il numero dell'anteprima è quello vero: prefisso, formato e prossimo numero della Numerazione.
   const numeroDiProva = renderNumero(
@@ -238,6 +245,10 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
     // Va nell'XML e nel piè dei documenti: un testo che non si legge non diventa «nessun capitale».
     if (Number.isNaN(form.capitale_sociale)) {
       toast.error(t("Modifiche non salvate"), { description: `${t("Capitale sociale versato (€)")}: ${t("Numero non valido")}` });
+      return;
+    }
+    if (numeroMancante) {
+      toast.error(t("Modifiche non salvate"), { description: `${t("Prossimo numero")}: ${t("Numero non valido")}` });
       return;
     }
     // Testo pulito: l'IBAN incollato dall'home banking porta spazi e tabulazioni, e il nome
@@ -919,7 +930,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     <Input
                       type="number"
                       min={1}
-                      value={ultimoNumero(item.numero) + 1}
+                      value={prossimoNumero(item.numero)}
                       onChange={(e) => updateField(item.numero, Math.max(0, parseInt(e.target.value) - 1))}
                     />
                   </div>

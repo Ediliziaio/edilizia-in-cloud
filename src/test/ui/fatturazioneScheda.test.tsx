@@ -625,4 +625,16 @@ describe("numerazione a cavallo d'anno", () => {
     await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
     expect(JSON.stringify(stato.aggiornamenti[0])).not.toContain("anno_corrente");
   });
+
+  it.each([0, 1, 2])("casella %s svuotata: niente NaN e non si salva", (i) => {
+    apri();
+    fireEvent.change(numeri()[i], { target: { value: "" } });
+    expect(numeri()[i]).toHaveValue(null);
+    expect(document.body.textContent).not.toContain("NaN");
+    salva();
+    expect(stato.aggiornamenti).toHaveLength(0);
+    expect(JSON.stringify(stato.messaggi)).toContain("Prossimo numero");
+    fireEvent.change(numeri()[i], { target: { value: "7" } });
+    expect(numeri()[i]).toHaveValue(7);
+  });
 });
