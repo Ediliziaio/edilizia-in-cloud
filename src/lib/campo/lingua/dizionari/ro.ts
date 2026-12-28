@@ -84676,5 +84676,10 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
+  "Fatto a mano": "Făcut manual",
+  "Il prezzo letto nel PDF è:": "Prețul citit în PDF este:",
+  "quanto lo paghi (va in «Costo»)": "cât plătești (merge în «Cost»)",
+  "il tuo prezzo di vendita (va in «Base»)": "prețul tău de vânzare (merge în «Bază»)",
+  "Apri «Materiali e servizi»": "Deschide «Materiale și servicii»",
 };
 export default dizionario;

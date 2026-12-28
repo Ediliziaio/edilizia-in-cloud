@@ -84656,5 +84656,10 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
+  "Fatto a mano": "Bërë me dorë",
+  "Il prezzo letto nel PDF è:": "Çmimi i lexuar në PDF është:",
+  "quanto lo paghi (va in «Costo»)": "sa paguan ti (shkon te «Kosto»)",
+  "il tuo prezzo di vendita (va in «Base»)": "çmimi yt i shitjes (shkon te «Bazë»)",
+  "Apri «Materiali e servizi»": "Hap «Materiale dhe shërbime»",
 };
 export default dizionario;

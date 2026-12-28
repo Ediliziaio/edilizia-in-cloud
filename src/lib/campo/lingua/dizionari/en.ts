@@ -84394,5 +84394,10 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "You need the permission to edit jobs to assign one to the order.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinations are set on the order lines.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "The invoice leaves {ordini} and its shares on the orders are removed. Then you choose the jobs.",
+  "Fatto a mano": "Done by hand",
+  "Il prezzo letto nel PDF è:": "The price read in the PDF is:",
+  "quanto lo paghi (va in «Costo»)": "what you pay (goes into “Cost”)",
+  "il tuo prezzo di vendita (va in «Base»)": "your selling price (goes into “Base”)",
+  "Apri «Materiali e servizi»": "Open “Materials and services”",
 };
 export default dizionario;

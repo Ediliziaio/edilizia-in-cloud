@@ -84394,5 +84394,10 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pour donner une affaire à la commande, il faut l’autorisation de modifier les affaires.",
   "Le destinazioni sono sulle righe dell’ordine.": "Les destinations sont sur les lignes de la commande.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La facture sort de {ordini} et ses parts sur les commandes sont supprimées. Ensuite, vous choisissez les affaires.",
+  "Fatto a mano": "Fait à la main",
+  "Il prezzo letto nel PDF è:": "Le prix lu dans le PDF est :",
+  "quanto lo paghi (va in «Costo»)": "ce que vous payez (va dans « Coût »)",
+  "il tuo prezzo di vendita (va in «Base»)": "votre prix de vente (va dans « Base »)",
+  "Apri «Materiali e servizi»": "Ouvrir « Matériaux et services »",
 };
 export default dizionario;

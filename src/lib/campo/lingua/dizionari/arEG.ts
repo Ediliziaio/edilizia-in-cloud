@@ -84394,5 +84394,10 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "عشان تدي شغلانة لأمر الشراء لازم صلاحية تعديل الشغلانات.",
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات محددة على سطور الأمر.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة هتخرج من {ordini} وحصصها على الأوامر هتتشال. بعدها اختار إنت الشغلانات.",
+  "Fatto a mano": "تم يدويا",
+  "Il prezzo letto nel PDF è:": "السعر المقروء في ملف PDF هو:",
+  "quanto lo paghi (va in «Costo»)": "ما تدفعه (يذهب إلى «التكلفة»)",
+  "il tuo prezzo di vendita (va in «Base»)": "سعر البيع الخاص بك (يذهب إلى «الأساس»)",
+  "Apri «Materiali e servizi»": "افتح «المواد والخدمات»",
 };
 export default dizionario;

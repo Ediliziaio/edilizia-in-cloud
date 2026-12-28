@@ -84394,5 +84394,10 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "باش تعطي كوميسا للكوموند خاص الصلاحية ديال تبديل الكوميسات.",
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات كاينين فسطورة الكوموند.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة غادي تخرج من {ordini} والحصص ديالها فالكوموندات غادي يتحيدو. من بعد ختار نتا الكوميسات.",
+  "Fatto a mano": "تدار باليد",
+  "Il prezzo letto nel PDF è:": "الثمن اللي تقرا فالـPDF هو:",
+  "quanto lo paghi (va in «Costo»)": "اللي كتخلص (كيمشي لـ«التكلفة»)",
+  "il tuo prezzo di vendita (va in «Base»)": "ثمن البيع ديالك (كيمشي لـ«الأساس»)",
+  "Apri «Materiali e servizi»": "حل «المواد والخدمات»",
 };
 export default dizionario;
