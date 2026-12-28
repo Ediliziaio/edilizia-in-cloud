@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { creaMetricheGuide, ContestoStatistiche } from "./statisticheGuide";
 import { GiudizioGuida, RiepilogoGuide } from "./MetricheGuide";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 import type { Procedura } from "./ancore";
 import { ContestoVociMenu } from "./vociMenu";
@@ -56,10 +57,11 @@ function corrisponde(g: Guida, domanda: string) {
 
 export function CercaPrimaDellaChat({ chiudi }: { chiudi: () => void }) {
   const ctx = useContext(Contesto);
+  const t = useT();
   if (!ctx?.assistenza || ctx.guida?.area === "assistenza" || import.meta.env.VITE_EIC_GUIDE_ASSISTENZA === "false") return null;
   return (
-    <Button type="button" className="w-full justify-start gap-2" variant="outline" onClick={() => { chiudi(); ctx.apri(); }}>
-      <Search className="h-4 w-4" aria-hidden /> Cerca una guida
+    <Button type="button" className="h-auto w-full justify-start gap-3 rounded-xl p-3 text-left" variant="outline" onClick={() => { chiudi(); ctx.apri(); }}>
+      <BookOpen className="h-5 w-5 shrink-0 text-primary" aria-hidden /> {t("Guide e video del gestionale")}
     </Button>
   );
 }
