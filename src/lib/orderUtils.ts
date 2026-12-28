@@ -522,7 +522,7 @@ function rateDellaCommessa(order: OrderPaymentDetails): InstallmentLike[] {
  */
 export function getAmountCollected(order: OrderPaymentDetails): number {
   if(order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura') return order.crediti_misura?.incassato ?? 0;
-  return Math.max(order.incasso_unita_lordo ?? 0, calculateCollectedGrossFromInstallments({
+  const daRate = calculateCollectedGrossFromInstallments({
     installments: rateDellaCommessa(order),
     totalAmount: contrattoPattuito(order),
     vatRate: order.vat_rate ?? 22,
@@ -531,7 +531,16 @@ export function getAmountCollected(order: OrderPaymentDetails): number {
     financingCostMode: order.financing_cost_mode,
     includeFinancing: true,
     varianti: order.variazioni ? variantiApprovateDatate(order.variazioni) : undefined,
-  }));
+  });
+  // Le fatture incassate senza una rata contano anche loro, fino a quanto resta della commessa.
+  const senzaRata = order.incasso_senza_rata
+    ? Math.min(order.incasso_senza_rata, Math.max(0, incassabileDellaCommessa(order) - daRate)) : 0;
+  return Math.max(order.incasso_unita_lordo ?? 0, Math.round((daRate + senzaRata) * 100) / 100);
+}
+
+/** Il totale ivato, meno il costo trattenuto dalla finanziaria e la parte di IVA o ritenuta che il cliente versa allo Stato. */
+function incassabileDellaCommessa(order: OrderPaymentDetails): number {
+  return getGrossOrderAmount(order) - costoTrattenuto(financingCostForOrder(order), order.financing_cost_mode) - (order.non_esigibile ?? 0);
 }
 
 /**
@@ -542,10 +551,9 @@ export function getAmountCollected(order: OrderPaymentDetails): number {
  */
 export function getAmountDue(order: OrderPaymentDetails): number {
   if(order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura') return order.crediti_misura?.residuo ?? 0;
-  const incassabile = getGrossOrderAmount(order) - costoTrattenuto(financingCostForOrder(order), order.financing_cost_mode);
   // Arrotondato ai centesimi: toglie il rumore in virgola mobile del totale
   // ivato (es. 110000.000…1) così la somma su molte commesse resta pulita.
-  return Math.max(0, Math.round((incassabile - getAmountCollected(order)) * 100) / 100);
+  return Math.max(0, Math.round((incassabileDellaCommessa(order) - getAmountCollected(order)) * 100) / 100);
 }
 
 /**
@@ -573,12 +581,16 @@ export function listinoNonPianificato(order: OrderPaymentDetails): number {
 
 export function getPendingPayments(order: OrderWithDetails): string[] {
   if(order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura') return order.crediti_misura?.residuo ? ['Fatture emesse'] : [];
+  if (getAmountDue(order) <= 0.01) return [];
+  // Il piano vero, quando c'è: le colonne-riassunto non conoscono le rate oltre la seconda.
+  const aperte = (order.installments ?? []).filter((r) => !r.is_paid && (r.type === 'balance' || Number(r.amount) > 0));
+  if (aperte.length) return aperte.map((r) => (r as { label?: string | null }).label || (r.type === 'balance' ? 'Saldo' : r.type === 'financing' ? 'Finanz.' : 'Acconto'));
   const pending: string[] = [];
   if (order.deposit_amount > 0 && !order.deposit_paid) pending.push("Acc. 1");
   if (order.deposit_2_amount && order.deposit_2_amount > 0 && !order.deposit_2_paid) pending.push("Acc. 2");
   if (order.balance_amount > 0 && !order.balance_paid) pending.push("Saldo");
   if (order.financing_amount && order.financing_amount > 0 && !order.financing_paid) pending.push("Finanz.");
-  return pending;
+  return pending.length ? pending : ["Da incassare"];
 }
 
 export function getGrossOrderAmount(order: Pick<OrderWithDetails, "total_amount" | "vat_rate" | "vat_breakdown" | "variazioni"> & ImportiFinanziari): number {

@@ -14,6 +14,7 @@ import {
   type EsitoIncassi,
 } from "@/lib/fatturazione/incassi";
 import type { DocumentoFiscale } from "@/types/fatturazione";
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { validaBonifico } from "@/lib/fatturazione/bonificiParlanti";
 import type { QuotaIncasso } from "@/lib/fatturazione/quoteIncasso";
 
@@ -32,6 +33,8 @@ export interface MovimentoCassa {
 }
 
 export interface MovimentiFilters {
+  /** Legge tutte le righe a pagine, invece delle 500 più recenti. */
+  tutti?: boolean;
   data_da?: string;
   data_a?: string;
   tipo?: string;
@@ -45,20 +48,24 @@ export function useMovimentiCassa(filters: MovimentiFilters = {}) {
     queryKey: ["movimenti-cassa", companyId, filters],
     enabled: !!companyId,
     queryFn: async () => {
+     const leggi = (da: number, a: number) => {
       let query = supabase
         .from("movimenti_cassa_native" as never)
         .select("*")
         .eq("company_id", companyId!)
         .order("data_movimento", { ascending: false })
-        .limit(500);
+        .order("id")
+        .range(da, a);
 
       if (filters.data_da) query = query.gte("data_movimento", filters.data_da);
       if (filters.data_a) query = query.lte("data_movimento", filters.data_a);
       if (filters.tipo) query = query.eq("tipo", filters.tipo);
       if (filters.documento_id)
         query = query.eq("documento_id", filters.documento_id);
-
-      const { data, error } = await query;
+      return query;
+     };
+      if (filters.tutti) return tutteLePagine<MovimentoCassa>((da, a) => leggi(da, a) as never);
+      const { data, error } = await leggi(0, 499);
       if (error) throw error;
       return (data as unknown as MovimentoCassa[]) ?? [];
     },

@@ -84509,5 +84509,9 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Échéance de {importo}",
   "L'incasso va sulla commessa {nome}.": "L'encaissement va sur le chantier {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Pour enregistrer l'encaissement, répartissez tout le montant entre les chantiers.",
+  "{n} movimenti potrebbero essere già presenti": "{n} mouvements sont peut-être déjà présents",
+  "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "Ce compte contient déjà des mouvements avec la même date et le même montant. Si vous importez, le solde peut les compter deux fois.",
+  "Importa comunque": "Importer quand même",
+  "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Impossible de lire toutes les données : les chiffres manquants ne sont pas zéro.",
 };
 export default dizionario;
