@@ -84808,5 +84808,6 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Këst prej {importo}",
   "L'incasso va sulla commessa {nome}.": "Arkëtimi shkon te puna {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Për të regjistruar arkëtimin, caktoje gjithë shumën te punët.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "Shuma e paguar tashmë nuk shihet me lejet tuaja.",
 };
 export default dizionario;

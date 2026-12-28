@@ -18,6 +18,7 @@ import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import {
   ETICHETTA_STATO_PAGAMENTO,
   estrattoConto,
+  restoIgnoto,
   restoRata,
   statoFatture,
   totaliFornitore,
@@ -112,7 +113,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
           .abortSignal(signal) as never);
         for (const r of letti) residui.set(r.id, r.residuo);
       }
-      return { fatture, rate: rate.map((r) => ({ ...r, residuo: residui.get(r.id) ?? null })) };
+      return { fatture, rate: rate.map((r) => ({ ...r, residuo: residui.get(r.id) })) };
     },
   });
 
@@ -120,6 +121,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
   const righe = useMemo(() => (q.data ? statoFatture(q.data.fatture, q.data.rate, giorno) : []), [q.data, giorno]);
   const totali = useMemo(() => totaliFornitore(righe, giorno), [righe, giorno]);
   const conto = useMemo(() => estrattoConto(righe), [righe]);
+  const ignoto = (q.data?.rate ?? []).some(restoIgnoto);
   const aperte = useMemo(
     () => (q.data?.rate ?? []).filter((r) => r.stato !== "pagata" && r.stato !== "stornata" && !(r.residuo != null && Number(r.residuo) <= 0)).sort((a, b) => (a.scadenza ?? "9999").localeCompare(b.scadenza ?? "9999")),
     [q.data],
@@ -136,12 +138,13 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
 
   return (
     <div className="space-y-3">
+      {ignoto && <p role="status" className="text-xs text-muted-foreground">{t("Quanto è già stato pagato non è visibile con i tuoi permessi.")}</p>}
       {(righe.length > 0 || aperte.length > 0) && (
         <div className="grid grid-cols-2 gap-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
           {[
             { nome: t("Fatturato"), valore: totali.fatturato },
-            { nome: t("Pagato"), valore: totali.pagato, tinta: "text-emerald-700" },
-            { nome: "Fatture da pagare", valore: totali.daPagare, scaduto: totali.scaduto },
+            { nome: t("Pagato"), valore: ignoto ? null : totali.pagato, tinta: "text-emerald-700" },
+            { nome: "Fatture da pagare", valore: ignoto ? null : totali.daPagare, scaduto: ignoto ? 0 : totali.scaduto },
             // Le note di credito compaiono solo quando ci sono; «da registrare» lo dice l'avviso qui sotto.
             ...(totali.noteCredito !== 0 ? [{ nome: t("Note di credito"), valore: totali.noteCredito }] : []),
           ].map((r) => (
@@ -150,7 +153,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
                 {r.nome}
                 {!!r.scaduto && <span className="text-red-700 max-[1359px]:hidden"> · {Math.round(r.scaduto).toLocaleString("it-IT", { useGrouping: true })} € scaduti</span>}
               </p>
-              <p className={`text-base font-semibold tabular-nums ${r.tinta ?? ""}`}>{formatCurrency(r.valore)}</p>
+              <p className={`text-base font-semibold tabular-nums ${r.tinta ?? ""}`}>{r.valore === null ? "—" : formatCurrency(r.valore)}</p>
             </div>
           ))}
         </div>
@@ -216,7 +219,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
                     <Badge className={`${COLORE[r.stato]} font-normal`}>{t(ETICHETTA_STATO_PAGAMENTO[r.stato])}</Badge>
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{formatCurrency(r.importo)}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{r.residuo > 0 ? formatCurrency(r.residuo) : "—"}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{r.residuo > 0 && !r.rate.some(restoIgnoto) ? formatCurrency(r.residuo) : "—"}</td>
                   <td className="hidden px-3 py-1.5 sm:table-cell">{r.prossimaScadenza ? formatDateIt(r.prossimaScadenza) : "—"}</td>
                 </tr>
               ))}
@@ -242,7 +245,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
                   <td className="px-3 py-1.5">{m.descrizione}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{m.dare ? formatCurrency(m.dare) : ""}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{m.avere ? formatCurrency(m.avere) : ""}</td>
-                  <td className="px-3 py-1.5 text-right font-medium tabular-nums">{formatCurrency(m.saldo)}</td>
+                  <td className="px-3 py-1.5 text-right font-medium tabular-nums">{ignoto ? "—" : formatCurrency(m.saldo)}</td>
                 </tr>
               ))}
             </tbody>
