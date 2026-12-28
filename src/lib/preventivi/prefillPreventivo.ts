@@ -213,14 +213,18 @@ export function improntaPreventivo(p: QuotePrefill): string {
   return `${testo.length}-${h.toString(36)}`;
 }
 
-/** Le righe della bozza puntano ancora alle righe del preventivo di prima del salvataggio: si riagganciano per nome. */
+/** Le righe della bozza puntano ancora alle righe del preventivo di prima del salvataggio: si riagganciano per nome,
+ * quantità e prezzo. Se le righe possibili sono più d'una non si sceglie a caso: prenderebbe il costo di un'altra. */
 export function riagganciaRighe(bozza: OrderItem[], preventivo: OrderItem[]): OrderItem[] {
   const validi = new Set(preventivo.map((r) => r.origine_preventivo_id).filter(Boolean));
   if (bozza.every((r) => !r.origine_preventivo_id || validi.has(r.origine_preventivo_id))) return bozza;
   const usati = new Set(bozza.map((r) => r.origine_preventivo_id).filter((id) => validi.has(id)));
   return bozza.map((r) => {
     if (!r.origine_preventivo_id || validi.has(r.origine_preventivo_id)) return r;
-    const nuovo = preventivo.find((v) => v.origine_preventivo_id && v.name === r.name && !usati.has(v.origine_preventivo_id))?.origine_preventivo_id;
+    const stessoNome = preventivo.filter((v) => v.origine_preventivo_id && v.name === r.name && !usati.has(v.origine_preventivo_id));
+    const uguali = stessoNome.filter((v) => v.quantity === r.quantity && v.unit_price === r.unit_price);
+    const possibili = uguali.length ? uguali : stessoNome;
+    const nuovo = possibili.length === 1 ? possibili[0].origine_preventivo_id : undefined;
     if (nuovo) usati.add(nuovo);
     return { ...r, origine_preventivo_id: nuovo };
   });

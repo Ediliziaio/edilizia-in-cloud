@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
+import { riagganciaRighe, type QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
 
 /** La pagina vera di «Nuova commessa»: la bozza che salva dice che cosa ha in mano. */
 const finti = vi.hoisted(() => ({ preventivi: {} as Record<string, unknown>, errore: null as null | { code: string }, assegna: vi.fn(), assegnate: {} as Record<string, string> }));
@@ -112,10 +112,11 @@ describe("nuova commessa da un preventivo: la bozza ripresa", () => {
     fireEvent.click(await screen.findByRole("button", { name: "scegli A" }));
     await salvata(LIBERA, (b) => expect(b.quoteId).toBe("A"));
     cleanup();
-    scrivi(LIBERA, { description: "Corretta a mano" });
-    finti.preventivi.A = preventivo({ eliminato: true });
+    scrivi(LIBERA, { description: "Corretta a mano", customerId: "c2" });
+    sessionStorage.clear();
+    finti.preventivi.A = preventivo({ eliminato: true, client: { ...preventivo().client, name: "Mario c1", customerId: "c1" } });
     apri();
-    await pagina(LIBERA, (b) => { expect(b.quoteId ?? null).toBeNull(); expect(b.description).toBe("Corretta a mano"); });
+    await pagina(LIBERA, (b) => { expect(b.quoteId ?? null).toBeNull(); expect(b.customerId).toBe("c2"); expect(b.description).toBe("Corretta a mano"); });
   });
   it("preventivo sparito: i dati restano, il collegamento no", async () => {
     apri();
@@ -125,6 +126,16 @@ describe("nuova commessa da un preventivo: la bozza ripresa", () => {
     finti.preventivi = {}; finti.errore = { code: "PGRST116" };
     apri();
     await pagina(LIBERA, (b) => { expect(b.quoteId ?? null).toBeNull(); expect(b.description).toBe("Bagno del preventivo"); });
+  });
+});
+
+describe("righe del preventivo ricreate", () => {
+  const riga = (id: string | undefined, quantity: number) => ({ ...preventivo().orderItems[0], name: "Finestra", quantity, origine_preventivo_id: id });
+  it("con lo stesso nome conta anche la quantità, e nel dubbio non si aggancia", () => {
+    const ids = (r: ReturnType<typeof riagganciaRighe>) => r.map((x) => x.origine_preventivo_id);
+    expect(ids(riagganciaRighe([riga("v2", 2)], [riga("n1", 1), riga("n2", 2)]))).toEqual(["n2"]);
+    expect(ids(riagganciaRighe([riga("v2", 2)], [riga("n1", 2), riga("n2", 2)]))).toEqual([undefined]);
+    expect(ids(riagganciaRighe([riga("v1", 9)], [riga("n1", 1)]))).toEqual(["n1"]);
   });
 });
 

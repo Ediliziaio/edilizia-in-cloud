@@ -970,7 +970,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   // Il cliente del preventivo: quello scelto per lui, se è fra i clienti dell'azienda. Solo se manca si apre
   // «Nuovo cliente» già compilato: fino al 28/12/2026 si apriva sempre, e nasceva un doppione.
   useEffect(() => {
-    if (!quotePrefill || !selectedQuoteId || preventivoDaVincere || !clientiLetti) return;
+    if (!quotePrefill || quotePrefill.eliminato || !selectedQuoteId || preventivoDaVincere || !clientiLetti) return;
     if (clienteDelPreventivoRef.current === selectedQuoteId) return;
     clienteDelPreventivoRef.current = selectedQuoteId;
     // Bozza ripresa: il cliente scelto a mano resta quello.
@@ -1954,9 +1954,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     if (invoiceSource.isError) return <Alert variant="destructive"><AlertDescription>{invoiceSource.error instanceof Error ? invoiceSource.error.message : t("Fattura non disponibile.")} <Button variant="link" onClick={() => navigate("/azienda/documenti/emesse-importate")}>{t("Torna alle fatture")}</Button></AlertDescription></Alert>;
     if (invoiceSource.data?.order_id || isNotaCredito(invoiceSource.data?.document_type)) return <Alert><AlertDescription>{t("Il documento è già collegato oppure è una nota di credito: non genera un nuovo cantiere.")} <Button variant="link" onClick={() => navigate(invoiceSource.data?.order_id ? `/azienda/ordini/${invoiceSource.data.order_id}` : "/azienda/documenti/emesse-importate")}>{t("Apri collegamento")}</Button></AlertDescription></Alert>;
   }
+  const avvisoPipeline = effectiveCompany?.id && !createOrderMutation.isPending && <AvvisoPipelineDaAssegnare azienda={effectiveCompany.id} esclusa={createdOrderId} lette={!pipelineCommessa.caricamento && !pipelineCommessa.errore} assegnate={pipelineCommessa.fasiPerCommessa} assegna={pipelineCommessa.assegnaFase} />;
   if (!canCreateOrder && !createdOrderId) {
     return (
-      <div className="max-w-lg mx-auto mt-12 px-4">
+      <div className="max-w-lg mx-auto mt-12 space-y-4 px-4">
+        {avvisoPipeline}
         {isScopriPlan ? (
           <UpgradeScopriWall type="max_orders" inline />
         ) : (
@@ -2064,8 +2066,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               await assegnaPipelineNuovaCommessa(scelta,createdOrderId,pipelineCommessa.assegnaFase);
               setPipelineDaCompletare(false);
               if(effectiveCompany?.id)dimenticaPipelineDaAssegnare(effectiveCompany.id,createdOrderId);
-              // Con un contratto restano i collegamenti da completare; senza, non c'è più niente da recuperare.
-              if(contrattoImportato)saveDraft({...datiBozza,commessaCreataId:createdOrderId,pipelineDaCompletare:false});
+              // La bozza resta solo se c'era ancora qualcosa da completare: riscriverla fermerebbe «Nuova commessa» qui.
+              if(contrattoImportato&&loadDraft()?.commessaCreataId===createdOrderId)saveDraft({...datiBozza,commessaCreataId:createdOrderId,pipelineDaCompletare:false});
               else clearDraft();
               toast.success(t("Pipeline assegnata alla commessa esistente"));
             }catch(error){toast.error(t("Assegnazione non completata"),{description:error instanceof Error?error.message:t("Riprova o verifica la pipeline dalla bacheca.")});}
@@ -2078,7 +2080,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         </AlertDescription>
       </Alert>}
 
-      {effectiveCompany?.id && !createOrderMutation.isPending && <AvvisoPipelineDaAssegnare azienda={effectiveCompany.id} esclusa={createdOrderId} lette={!pipelineCommessa.caricamento && !pipelineCommessa.errore} assegnate={pipelineCommessa.fasiPerCommessa} assegna={pipelineCommessa.assegnaFase} />}
+      {avvisoPipeline}
 
       {/* Draft restored banner */}
       {draftRestored && !createdOrderId && (
