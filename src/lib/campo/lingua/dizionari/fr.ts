@@ -67090,6 +67090,7 @@ const dizionario: Dizionario = {
   "Vai ai documenti": "Aller aux documents",
   "Crea un altro template": "Créer un autre modèle",
   "Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.": "Formations, procédures et supports qui t’ont été attribués. Ta progression est enregistrée automatiquement.",
+  "Guide e video del gestionale": "Guides et vidéos du logiciel",
   "Cerca corso o procedura": "Rechercher une formation ou une procédure",
   "Caricamento corsi…": "Chargement des formations…",
   "Impossibile caricare i corsi": "Impossible de charger les formations",

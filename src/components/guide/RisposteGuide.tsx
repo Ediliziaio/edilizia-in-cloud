@@ -21,7 +21,7 @@ function Blocco({ titolo, children }: { titolo: string; children?: ReactNode }) 
   return children ? <p><strong>{titolo}</strong> {children}</p> : null;
 }
 
-function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
+export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
   voce: VoceArchivio; archivio: Archivio; vicine: VoceArchivio[]; apri: (v: VoceArchivio) => void;
 } & Pick<Props, "chiudi" | "assistenza" | "avvia">) {
   const [letta, leggi] = useState<{ id: string; d?: DettaglioGuida }>();
@@ -76,7 +76,7 @@ function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
   );
 }
 
-function Scelte({ titolo, guide, apri }: { titolo: string; guide: VoceArchivio[]; apri: (v: VoceArchivio) => void }) {
+export function Scelte({ titolo, guide, apri }: { titolo: string; guide: VoceArchivio[]; apri: (v: VoceArchivio) => void }) {
   return (
     <section aria-label={titolo}>
       <h3 className="mb-2 text-sm font-semibold">{titolo}</h3>

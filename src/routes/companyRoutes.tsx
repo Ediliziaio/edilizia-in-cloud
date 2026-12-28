@@ -480,6 +480,7 @@ const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/Contabilita
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
 const PersonaPage = lazy(() => import("@/pages/azienda/personale/PersonaPage"));
 const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
+const GuidePage = lazy(() => import("@/pages/azienda/guide/GuidePage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
 // PurchaseOrdersList now rendered as tab inside OrdersList — lazy import removed
@@ -852,6 +853,8 @@ export default function CompanyRoutesContainer() {
         <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
         {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}
         <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage /></FeatureRoute>)} />
+        {/* Tutte le guide e i video, per area del menu: ognuno vede quelle delle sue pagine. */}
+        <Route path="guide" element={<GuidePage />} />
         {/* I corsi da seguire, per tutti: canViewFormazione è acceso per lo staff e lo toglie l'amministratore. */}
         <Route path="formazione" element={withCompanyPermission("canViewFormazione", <FormazioneDipendente />)} />
         <Route path="personale/timbratura" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><TimbraturaKiosk /></FeatureRoute>)} />

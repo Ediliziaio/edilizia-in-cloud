@@ -67090,6 +67090,7 @@ const dizionario: Dizionario = {
   "Vai ai documenti": "روح للمستندات",
   "Crea un altro template": "اعمل template تاني",
   "Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.": "الكورسات، الإجراءات والمواد المسندة لك. تقدّمك بيتحفظ لوحده.",
+  "Guide e video del gestionale": "أدلة وفيديوهات البرنامج",
   "Cerca corso o procedura": "دوّر على كورس أو إجراء",
   "Caricamento corsi…": "بنحمّل الكورسات…",
   "Impossibile caricare i corsi": "مقدرتش أحمّل الكورسات",
