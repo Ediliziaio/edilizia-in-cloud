@@ -84677,5 +84677,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Nu am reușit să citesc lista. Încearcă din nou în scurt timp.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Descarcă o copie a datelor tale sau cere ștergerea contului.",
+  "Apri «I miei dati»": "Deschide «Datele mele»",
 };
 export default dizionario;

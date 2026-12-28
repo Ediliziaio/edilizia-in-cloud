@@ -84395,5 +84395,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Para asignar el encargo a la orden se necesita el permiso de modificar los encargos.",
   "Le destinazioni sono sulle righe dell’ordine.": "Los destinos están en las líneas de la orden.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La factura sale de {ordini} y se quitan sus cuotas en las órdenes. Después eliges tú los encargos.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "No he podido leer la lista. Inténtalo de nuevo en un momento.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Descarga una copia de tus datos o pide la eliminación de tu cuenta.",
+  "Apri «I miei dati»": "Abrir «Mis datos»",
 };
 export default dizionario;

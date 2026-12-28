@@ -84657,5 +84657,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Nuk arrita ta lexoj listën. Provo përsëri pas pak.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Shkarko një kopje të të dhënave ose kërko fshirjen e llogarisë.",
+  "Apri «I miei dati»": "Hap «Të dhënat e mia»",
 };
 export default dizionario;
