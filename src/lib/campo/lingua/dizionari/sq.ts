@@ -84810,5 +84810,10 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Këst prej {importo}",
   "L'incasso va sulla commessa {nome}.": "Arkëtimi shkon te puna {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Për të regjistruar arkëtimin, caktoje gjithë shumën te punët.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "Shuma e paguar tashmë nuk shihet me lejet tuaja.",
+  "{n} movimenti potrebbero essere già presenti": "{n} lëvizje mund të jenë tashmë të pranishme",
+  "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "Në këtë llogari ka tashmë lëvizje me të njëjtën datë dhe të njëjtën shumë. Nëse importon, saldoja mund t'i numërojë dy herë.",
+  "Importa comunque": "Importo gjithsesi",
+  "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nuk mund t'i lexoj të gjitha të dhënat: numrat që mungojnë nuk janë zero.",
 };
 export default dizionario;

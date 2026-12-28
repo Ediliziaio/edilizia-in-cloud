@@ -929,13 +929,27 @@ export function buildForecastLedger(
       (invoices.has(r.invoice_id) || invoiceDeadlines.has(r.invoice_id))) ||
       (!!r.documento_fiscale_id &&
         nativeDeadlines.has(r.documento_fiscale_id)));
-  const countedRate = s.rateDaIncassare.filter((d) => {
+  // Quanto è già in elenco per la fattura di una rata. Una fattura più piccola della rata non la
+  // cancella: resta la differenza (stessa regola di scadenzario_fonti nel database). Di una fattura
+  // importata conta tutto l'importo, perché il residuo della rata non toglie quello che ha già incassato.
+  const inElenco = new Map<string, number>();
+  const somma = (chiave: string, cents: number) => inElenco.set(chiave, (inElenco.get(chiave) ?? 0) + cents);
+  for (const d of s.deadlines) {
+    if (d.direction !== "entrata" || d.status === "annullata") continue;
+    if (d.invoice_id) { if (!invoices.has(d.invoice_id)) somma(d.invoice_id, toCents(d.amount)); }
+    else if (!closed(d.status)) for (const doc of docIds(d)) somma(doc, Math.max(0, toCents(d.amount) - toCents(d.paid_amount)));
+  }
+  for (const i of s.invoices) somma(i.id, toCents(i.total));
+  const countedRate = s.rateDaIncassare.flatMap((d) => {
     const rata = rate.get(d.id);
-    return !(
-      rata?.order?.deleted_at ||
-      orderMap.get(d.order_id)?.deleted_at ||
-      giaInScadenza(rata)
-    );
+    if (rata?.order?.deleted_at || orderMap.get(d.order_id)?.deleted_at) return [];
+    if (!giaInScadenza(rata)) return [d];
+    if (d.amount == null) return [];
+    const fattura = rata!.documento_fiscale_id && nativeDeadlines.has(rata!.documento_fiscale_id) ? rata!.documento_fiscale_id : rata!.invoice_id!;
+    const coperto = Math.min(toCents(d.amount), inElenco.get(fattura) ?? 0);
+    inElenco.set(fattura, (inElenco.get(fattura) ?? 0) - coperto);
+    const resto = toCents(d.amount) - coperto;
+    return resto > 1 ? [{ ...d, amount: resto / 100 }] : [];
   });
   // Doppio conteggio rata + fattura: una fattura (o la sua scadenza) è certamente la stessa cosa
   // di una rata solo se la rata la indica (invoice_id / documento_fiscale_id). Se la commessa ha

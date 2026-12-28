@@ -84548,5 +84548,10 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "قسط ديال {importo}",
   "L'incasso va sulla commessa {nome}.": "التحصيل غادي يتسجل على الشانطي {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "باش تسجل التحصيل، فرّق المبلغ كامل على الشانطيات.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "المبلغ اللي تخلص ما باينش مع الصلاحيات ديالك.",
+  "{n} movimenti potrebbero essere già presenti": "{n} حركة يمكن تكون ديجا كاينة",
+  "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "هاد الحساب فيه ديجا حركات بنفس التاريخ ونفس المبلغ. إلا استوردتي، الرصيد يقدر يحسبهم جوج مرات.",
+  "Importa comunque": "استورد واخا هكاك",
+  "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "ما قدرتش نقرا كاع المعطيات: الأرقام اللي ناقصة ماشي صفر.",
 };
 export default dizionario;

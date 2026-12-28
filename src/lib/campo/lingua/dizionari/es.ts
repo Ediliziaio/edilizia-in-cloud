@@ -84548,5 +84548,10 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Plazo de {importo}",
   "L'incasso va sulla commessa {nome}.": "El cobro va a la obra {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Para registrar el cobro, asigna todo el importe a las obras.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "El importe ya pagado no es visible con tus permisos.",
+  "{n} movimenti potrebbero essere già presenti": "{n} movimientos podrían estar ya registrados",
+  "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "En esta cuenta ya hay movimientos con la misma fecha y el mismo importe. Si importas, el saldo puede contarlos dos veces.",
+  "Importa comunque": "Importar de todos modos",
+  "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "No puedo leer todos los datos: los números que faltan no son cero.",
 };
 export default dizionario;
