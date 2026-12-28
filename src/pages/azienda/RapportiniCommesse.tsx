@@ -1035,6 +1035,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
               </DialogHeader>
 
               <div className="mt-4 space-y-4 text-sm">
+                <ChiHaApprovato r={r} onFatto={onDeciso} />
                 {stato === "rifiutato" && (
                   <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">
                     {r.motivo_rifiuto?.trim() || t("Respinto senza un motivo scritto.")}
@@ -1071,7 +1072,6 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
                   </dl>
                 )}
                 {conCosti && <QuadroEconomicoRapportino rapportinoId={r.id} puoModificare={puoModificare} />}
-                <ChiHaApprovato r={r} onFatto={onDeciso} />
                 <StoricoRapportino rapportinoId={r.id} />
                 <div className="flex flex-wrap gap-2"><AzioniRapportino report={r} orderId={r.order_id} onFatto={onChiudi} /></div>
                 <PulsantePdfRapportino report={r} orderId={r.order_id} className="w-full" />
