@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import type { DocumentoFiscale, TipoDocumento, StatoDocumento } from "@/types/fatturazione";
 import { giornoItaliano, ricercaDocumenti } from "@/lib/fatturazione/filtriDocumenti";
 import { stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
+import { conStornoSdi, storniSdi } from "@/lib/fatturazione/storniSdi";
 import { TIPI_STORNABILI } from "@/lib/fatturazione/fattureIncassabili";
 import { emessaMaiUscita, TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import type { RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
@@ -190,6 +191,11 @@ export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
  * resta com'è: il database rifiuta comunque un incasso oltre il residuo.
  */
 async function conStornato(doc: DocumentoFiscale): Promise<DocumentoFiscale> {
+  const [completo] = await conStornoSdi(doc.company_id, [await conImportoStornato(doc)]);
+  return completo;
+}
+
+async function conImportoStornato(doc: DocumentoFiscale): Promise<DocumentoFiscale> {
   if (!TIPI_STORNABILI.includes(doc.tipo) || ["bozza", "annullata"].includes(doc.stato)) return doc;
   try {
     return { ...doc, stornato: await stornatoDellaFattura(doc.id) };
@@ -211,6 +217,9 @@ export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}, pagin
     queryFn: async ({ signal }) => {
       const timeout = createTimeoutSignal(DOCUMENTI_QUERY_TIMEOUT_MS, signal);
       try {
+        // «Da inviare SDI» è un elenco di cose da fare: chi è stornato per intero e mai partito non ci sta.
+        const fuoriDallaCoda = filters.sdi === "da_inviare" && !filters.showDeleted
+          ? [...await storniSdi(companyId!)].filter(([, esito]) => esito === "non_inviata").map(([id]) => id) : [];
         const leggi = async (soloId: boolean, ids?: string[]) => {
           let query = supabase
             .from((soloId ? "documenti_fiscali_elenco_con_importate" : filters.conImportate ? "documenti_fiscali_elenco_operativo" : "documenti_fiscali_elenco") as never)
@@ -257,6 +266,7 @@ export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}, pagin
           if (filters.sdi && !filters.showDeleted) {
             query = (filters.sdi === "esterna" ? query.eq("origine", "importata") : query.eq("elenco_fase_sdi", filters.sdi))
               .not("stato", "in", "(annullata,stornata)");
+            if (fuoriDallaCoda.length) query = query.not("id", "in", `(${fuoriDallaCoda.join(",")})`);
           }
           if (filters.conImportate) {
             // Filtri AND distinti dalla OR della barra libera (anche insieme).
@@ -308,7 +318,7 @@ export function useDocumentiFiscali(filters: DocumentiFiscaliFilters = {}, pagin
         }
 
         return {
-          documenti: data.map(r => mapRow(r)),
+          documenti: await conStornoSdi(companyId!, data.map(r => mapRow(r))),
           total: count ?? 0,
           page,
           perPage,
@@ -573,7 +583,7 @@ export function useUpdateDocumento() {
       // Riaprendo subito la bozza si vede già la versione confermata dal
       // salvataggio, anche mentre la rilettura dal server è in corso.
       queryClient.setQueryData<DocumentoFiscale>(queryKeys.documentiFiscali.detail(doc.id), (precedente) =>
-        precedente && { ...doc, stornato: precedente.stornato },
+        precedente && { ...doc, stornato: precedente.stornato, storno_sdi: precedente.storno_sdi },
       );
       refreshFinancialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });

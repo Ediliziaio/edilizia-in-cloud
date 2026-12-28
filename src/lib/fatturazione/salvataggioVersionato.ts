@@ -22,7 +22,7 @@ export function documentoInvariatoPerSalvataggio(prima: object, dopo: object): b
     return valore;
   };
   const a = prima as Record<string, unknown>, b = dopo as Record<string, unknown>;
-  const ignorati = new Set(["version", "updated_at", "pdf_url"]);
+  const ignorati = new Set(["version", "updated_at", "pdf_url", "storno_sdi"]);
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k =>
     ignorati.has(k) || JSON.stringify(normalizza(a[k])) === JSON.stringify(normalizza(b[k])));
 }

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
 
-const s = vi.hoisted(() => ({ ops: [] as unknown[][], risposte: [] as { data: Record<string, unknown>[]; count: number | null; error: Error | null }[], sospesa: false, errore: false, rpc: vi.fn() }));
+const s = vi.hoisted(() => ({ ops: [] as unknown[][], risposte: [] as { data: Record<string, unknown>[]; count: number | null; error: Error | null }[], sospesa: false, errore: false, rpc: vi.fn((..._: unknown[]): Promise<unknown> => Promise.resolve({ data: [], error: null })) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-a" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: s.rpc,
@@ -41,7 +41,15 @@ describe("Query elenco fatture: archivio, azienda e filtri combinati", () => {
     expect(ors[0][1]).toContain("note_interne.imatch.");
     expect(String(s.ops.find(o => o[0] === "select")![1]).split(",")).not.toContain("allegati");
     expect(result.current.data).toMatchObject({ total: 225, page: 8, documenti: [{ stornato: 100, note_interne: "Riservata" }] });
-    expect(s.rpc).not.toHaveBeenCalled();
+    // Le note si cercano nella stessa query. L'unica lettura a parte dice chi non sta nella coda SDI.
+    expect(s.rpc.mock.calls).toEqual([["fatture_stornate_non_inviate", { p_company_id: "azienda-a", p_documenti: null }]]);
+    expect(s.ops.filter(o => o[0] === "not" && o[1] === "id")).toEqual([]);
+  });
+  it("«Da inviare SDI» lascia fuori le fatture stornate per intero e mai partite, non quelle a cui manca solo la fattura", async () => {
+    s.rpc.mockResolvedValueOnce({ data: [{ documento_id: "x1", esito: "non_inviata" }, { documento_id: "x2", esito: "manca_fattura" }], error: null });
+    const { result } = renderHook(() => useDocumentiFiscali({ conImportate: true, sdi: "da_inviare" }), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(s.ops).toContainEqual(["not", "id", "in", "(x1)"]);
   });
   it("un errore della ricerca è un errore, non un archivio vuoto", async () => {
     s.errore = true;

@@ -38,7 +38,15 @@ export interface DocFaseSdi extends DocCassetto {
   sdi_id_trasmissione?: string | null;
   trasmissione?: string | null;
   cliente_snapshot?: { tipo_cliente?: string | null } | null;
+  /** Fattura mai inviata e stornata per intero (`storniSdi`): si legge a parte, non è una colonna. */
+  storno_sdi?: StornoSdi | null;
 }
+
+/**
+ * `non_inviata`: né la fattura né la nota di credito che la storna per intero sono andate allo SDI. Vale per tutte e due.
+ * `manca_fattura`: la nota di credito è partita e la fattura no.
+ */
+export type StornoSdi = "non_inviata" | "manca_fattura";
 
 /** True solo durante la trasmissione (claim atomico lato server). */
 export function isInvioInCorso(doc: DocCassetto): boolean {
@@ -59,6 +67,7 @@ export function puoReinviare(doc: DocCassetto): boolean {
 
 export type FaseSdi =
   | "da_inviare"
+  | "stornata_non_inviata"
   | "invio_in_corso"
   | "in_elaborazione"
   | "inviata"
@@ -71,8 +80,8 @@ export interface StatoSdiVisibile {
   fase: FaseSdi;
   /** Come la si chiama sulla fattura: «Da inviare SDI», «In elaborazione», «Inviata». */
   etichetta: string;
-  /** attesa = tocca a te · lavoro = tocca allo SDI · ok = fatto · errore = da sistemare */
-  tono: "attesa" | "lavoro" | "ok" | "errore";
+  /** attesa = tocca a te · lavoro = tocca allo SDI · ok = fatto · errore = da sistemare · neutro = solo da sapere */
+  tono: "attesa" | "lavoro" | "ok" | "errore" | "neutro";
   /** Cosa vuol dire e cosa fare, in una o due frasi. */
   spiegazione: string;
 }
@@ -162,11 +171,23 @@ export function faseSdi(doc: DocFaseSdi): StatoSdiVisibile | null {
     };
   }
 
+  // Stornata per intero prima di partire (28/12/2026): si dice com'è, senza giorni che scadono. Se inviarle o no è una
+  // scelta fiscale di chi la guarda: qui non si consiglia niente e le regole d'invio (`puoInviare`) restano quelle di prima.
+  if (doc.storno_sdi === "non_inviata") {
+    return doc.tipo === "nota_credito"
+      ? { fase: "stornata_non_inviata", etichetta: "Non inviata", tono: "neutro",
+          spiegazione: "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata." }
+      : { fase: "stornata_non_inviata", etichetta: "Stornata, non inviata", tono: "neutro",
+          spiegazione: "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI." };
+  }
+
   return {
     fase: "da_inviare",
     etichetta: "Da inviare SDI",
     tono: "attesa",
-    spiegazione: "Emessa ma non ancora inviata allo SDI: senza invio non ha valore fiscale. Va trasmessa entro 12 giorni dalla data della fattura.",
+    spiegazione: doc.storno_sdi === "manca_fattura"
+      ? "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura."
+      : "Emessa ma non ancora inviata allo SDI: senza invio non ha valore fiscale. Va trasmessa entro 12 giorni dalla data della fattura.",
   };
 }
 
