@@ -2,9 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-// La migrazione aspetta in migrations-pending finché non viene applicata, poi passa in migrations.
+// Applicata in produzione il 28/12/2026.
 const nome = "_valore_opportunita_scritto_a_mano.sql";
-const cartella = ["supabase/migrations-pending", "supabase/migrations"].find((c) => readdirSync(c).some((f) => f.endsWith(nome)))!;
+const cartella = "supabase/migrations";
 const sql = readFileSync(`${cartella}/${readdirSync(cartella).find((f) => f.endsWith(nome))}`, "utf8");
 
 const az = "00000000-0000-0000-0000-0000000000a1";
