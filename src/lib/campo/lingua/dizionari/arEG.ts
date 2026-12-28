@@ -6509,6 +6509,7 @@ const dizionario: Dizionario = {
   "Aggiungi e manda in firma": "ضيف وابعت للإمضة",
   "Crea e manda in firma": "اعمل وابعت للإمضة",
   "Non riesco a leggere fasi e voci della commessa.": "مش قادر أقرا مراحل وبنود الشغلانة.",
+  "Non riesco a leggere gli articoli della commessa: chiudi e riapri la finestra.": "مش قادر أقرأ أصناف الطلبية: اقفل النافذة وافتحها تاني.",
   "Carico il computo della commessa…": "بحمّل حصر كميات الشغلانة…",
   "Affida e manda il contratto": "اسند وابعت العقد",
   "Carico fasi e voci della commessa…": "بحمّل مراحل وبنود الشغلانة…",

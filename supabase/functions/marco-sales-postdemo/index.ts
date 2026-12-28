@@ -15,6 +15,7 @@ import {
   callLLM,
   getCustomerContext,
   completeWorkflowRun,
+  mettiInBozza,
   jsonResponse,
   errorResponse,
   corsResponse,
@@ -129,14 +130,10 @@ Risposta SOLO JSON.
     }
 
     // ─── Enqueue azione (sempre approval_required per sales — high risk) ──
-    await supabase.rpc("silvio_admin_enqueue_action", {
-      p_action_type: workflow_key === "sales.proposal_generator" ? "sales.proposal" : "sales.followup_email",
-      p_target_company_id: company_id,
-      p_payload: {
-        workflow_key,
-        ...parsed,
-        from_persona: "marco_sales",
-      },
+    await mettiInBozza(supabase, workflow_key === "sales.proposal_generator" ? "sales.proposal" : "sales.followup_email", company_id, {
+      workflow_key,
+      ...parsed,
+      from_persona: "marco_sales",
     });
 
     // ─── Logga interazione demo_completed ─────────────────────────────

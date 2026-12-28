@@ -121,6 +121,8 @@ function AIQuotePanelSession({
   const [trascrizione, setTrascrizione] = useState("");
   // Foto input (upload foto schizzo/preventivo cartaceo)
   const [fotoFiles, setFotoFiles] = useState<File[]>([]);
+  // Mentre le nuove foto si alleggeriscono non si genera: partirebbero quelle di prima.
+  const [preparandoFoto, setPreparandoFoto] = useState(false);
   const [fotoPreviewUrls, setFotoPreviewUrls] = useState<string[]>([]);
   const fotoPreviewRef = useRef<string[]>([]);
   useEffect(() => { fotoPreviewRef.current = fotoPreviewUrls; }, [fotoPreviewUrls]);
@@ -586,11 +588,15 @@ function AIQuotePanelSession({
                   accept="image/*"
                   multiple
                   className="hidden"
+                  disabled={preparandoFoto}
                   onChange={async (e) => {
                     const scelti = Array.from(e.target.files ?? []).slice(0, MAX_FOTO_COUNT);
                     e.target.value = "";
+                    // Finestra chiusa senza scegliere: le foto già caricate restano.
+                    if (scelti.length === 0) return;
                     // Le foto del telefono si alleggeriscono prima di controllare il peso.
-                    const files = await alleggerisciFoto(scelti);
+                    setPreparandoFoto(true);
+                    const files = await alleggerisciFoto(scelti).finally(() => setPreparandoFoto(false));
                     const valid = files.filter((f) => f.type.startsWith(FOTO_MIME_PREFIX) && f.size <= MAX_FOTO_MB * 1024 * 1024);
                     if (valid.length < files.length) {
                       toast.error(tr("Alcune foto sono state escluse (solo immagini, max {n}MB)", { n: MAX_FOTO_MB }));
@@ -651,7 +657,7 @@ function AIQuotePanelSession({
 
                 <Button
                   onClick={generaDaFoto}
-                  disabled={fotoFiles.length === 0 || isGenerating}
+                  disabled={fotoFiles.length === 0 || isGenerating || preparandoFoto}
                   className="w-full bg-violet-600 hover:bg-violet-700 text-white"
                 >
                   <Sparkles className="h-4 w-4 mr-2" /> {tr("Estrai e genera preventivo")} →

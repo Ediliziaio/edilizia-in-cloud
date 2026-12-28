@@ -21,6 +21,37 @@ import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { STATI_AZIONE } from "./shared";
 import type { QueueAction } from "./shared";
 
+/** Il testo scritto da un assistente (Sofia, Marco, Giorgio): da qui non parte, si legge e si copia. */
+function BozzaAssistente({ azione }: { azione: QueueAction }) {
+  const p = azione.payload ?? {};
+  const testo = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const oggetto = testo(p.subject);
+  const noti = [testo(p.body), testo(p.reply), testo(p.draft)].filter(Boolean);
+  const corpo = noti.length > 0
+    ? noti.join("\n\n")
+    : Object.entries(p)
+        .filter(([chiave]) => !["workflow_key", "from_persona", "target_company_id"].includes(chiave))
+        .map(([chiave, v]) => `${chiave}: ${testo(v) ?? JSON.stringify(v, null, 2)}`)
+        .join("\n\n");
+  return (
+    <div className="space-y-2 p-3 text-sm">
+      <p className="text-xs text-muted-foreground">È una bozza: non parte da sola. Copiala per inviarla, poi cancellala dalla coda.</p>
+      {oggetto && <p className="font-medium">{oggetto}</p>}
+      <p className="whitespace-pre-wrap break-words">{corpo}</p>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          navigator.clipboard.writeText([oggetto, corpo].filter(Boolean).join("\n\n"))
+            .then(() => toast.success("Testo copiato"), () => toast.error("Copia non riuscita: seleziona il testo a mano"));
+        }}
+      >
+        Copia il testo
+      </Button>
+    </div>
+  );
+}
+
 export function QueueTab() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -144,6 +175,7 @@ export function QueueTab() {
                 { titolo: "Ultimo errore", cella: (a) => a.last_error ? <TestoLungo testo={a.last_error} /> : "—" },
               ]}
               comandi={comandi}
+              dettaglio={(a) => a.status === "awaiting_approval" ? <BozzaAssistente azione={a} /> : null}
             />
           )}
         </CardContent>

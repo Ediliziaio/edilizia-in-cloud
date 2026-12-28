@@ -23,6 +23,7 @@ import {
   callLLM,
   getCustomerContext,
   completeWorkflowRun,
+  mettiInBozza,
   jsonResponse,
   errorResponse,
   corsResponse,
@@ -99,18 +100,14 @@ Deno.serve(async (req: Request) => {
       return errorResponse("LLM output not valid JSON", 500);
     }
 
-    // Enqueue email su silvio_action_queue (Florin la approverà o auto se workflow=auto)
-    const { data: actionId, error: enqueueErr } = await supabase.rpc("silvio_admin_enqueue_action", {
-      p_action_type: "email.outbound.onboarding",
-      p_target_company_id: company_id,
-      p_payload: {
-        workflow_key,
-        subject: parsed.subject,
-        body: parsed.body,
-        rationale: parsed.rationale,
-        from_persona: "sofia_onboarding",
-      },
-    }).single();
+    // La bozza va in silvio_action_queue, in attesa: non parte da sola.
+    const actionId = await mettiInBozza(supabase, "email.outbound.onboarding", company_id, {
+      workflow_key,
+      subject: parsed.subject,
+      body: parsed.body,
+      rationale: parsed.rationale,
+      from_persona: "sofia_onboarding",
+    });
 
     // Log interaction (pending)
     await supabase.from("customer_interactions").insert({
@@ -120,7 +117,7 @@ Deno.serve(async (req: Request) => {
       ai_persona_key: "sofia_onboarding",
       subject: parsed.subject,
       body: parsed.body,
-      metadata: { workflow_key, workflow_run_id: run_id, action_id: actionId },
+      metadata: { workflow_key, workflow_run_id: run_id, action_id: actionId, bozza: true },
     });
 
     await completeWorkflowRun(supabase, run_id, "completed", {
