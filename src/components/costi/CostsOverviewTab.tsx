@@ -309,7 +309,7 @@ export function CostsOverviewTab({
     if (rate.data) return costiDaPagare(allCosts, oggi, rate.data);
     // Finché le rate non sono lette (o non si leggono) l'elenco c'è, gli importi no: l'intero sarebbe sbagliato.
     const { scaduti, prossimi } = costiDaPagare(allCosts, oggi);
-    const senzaImporto = (c: DaPagare) => ({ ...c, daPagare: null });
+    const senzaImporto = (c: DaPagare): DaPagare => ({ ...c, daPagare: null });
     return { scaduti: scaduti.map(senzaImporto), prossimi: prossimi.map(senzaImporto) };
   }, [allCosts, rate.data]);
   const idTrend = idSvg(useId());
