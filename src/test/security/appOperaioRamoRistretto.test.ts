@@ -40,4 +40,17 @@ describe("app operaio nelle aziende col ramo ristretto", () => {
       if (bolla) expect(bolla, f).not.toContain("commercial_rls_rpc_");
     }
   });
+
+  it("l'elenco cantieri legge solo le righe di chi chiama, senza unire le viste protette", () => {
+    const ultima = file.filter((n) => n >= "20300131001900").reverse().map(leggi).find((s) => /FUNCTION public\.authorization_field_sites\(/.test(s))!;
+    expect(ultima).toContain("a.employee_id=ANY(mie_schede)");
+    expect(ultima).toContain("a.external_team_id=ANY(mie_squadre)");
+    expect(ultima).not.toMatch(/order_employees_visibili a JOIN/);
+  });
+
+  it("scanner e posizione restano permessi alle nostre pagine", () => {
+    const riga = /^ {2}Permissions-Policy: .*/m.exec(readFileSync(join(process.cwd(), "public/_headers"), "utf8"))![0];
+    expect(riga).toContain("camera=(self)");
+    expect(riga).toContain("geolocation=(self)");
+  });
 });
