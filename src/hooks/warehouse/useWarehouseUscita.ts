@@ -37,7 +37,7 @@ export interface UscitaDestinatario {
   customer_id?: string | null;
   order_id?: string | null;
   /** Per 'libero': dati digitati a mano. */
-  libero?: { ragione_sociale?: string; indirizzo?: string; partita_iva?: string } | null;
+  libero?: { ragione_sociale?: string; indirizzo?: string; partita_iva?: string; reso_fornitore?: boolean } | null;
   /** Snapshot anagrafico per il DDT (compilato dal cliente o dai dati liberi). */
   cliente_snapshot?: Partial<ClienteSnapshot> | null;
 }
@@ -54,7 +54,7 @@ export interface UscitaRow {
   destinatario_tipo: "cliente" | "cantiere" | "libero";
   customer_id: string | null;
   order_id: string | null;
-  destinatario_libero: { ragione_sociale?: string } | null;
+  destinatario_libero: { ragione_sociale?: string; reso_fornitore?: boolean } | null;
   cliente_snapshot: Partial<ClienteSnapshot> | null;
   vettore: VettoreJson | null;
   righe: Array<{
