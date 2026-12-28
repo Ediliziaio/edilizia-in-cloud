@@ -68,7 +68,7 @@ export default function DynamicQrRedirect() {
         /* A missing/network response is unavailable, never a permissive fallback. */
       }
       if (cancelled) return;
-      if (result && !result.available && result.login_required) {
+      if (result && !result.available && "login_required" in result && result.login_required) {
         segnaQrDopoAccesso(token);
         navigate("/login", { replace: true });
         return;

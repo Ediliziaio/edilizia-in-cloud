@@ -43,7 +43,7 @@ describe("fatturato del Report", () => {
   it("il registro vendite legge anche le fatture senza gestionale di provenienza", () => {
     const cartella = "supabase/migrations";
     const corpi = readdirSync(cartella).filter((f) => f.endsWith(".sql")).sort()
-      .flatMap((f) => readFileSync(`${cartella}/${f}`, "utf8").match(/function private\.fattura_registro_vendite_righe[\s\S]*?\n\$\$;/gi) ?? []);
+      .flatMap((f): string[] => readFileSync(`${cartella}/${f}`, "utf8").match(/function private\.fattura_registro_vendite_righe[\s\S]*?\n\$\$;/gi) ?? []);
     expect(corpi.at(-1)).toContain("public.invoices");
     expect(corpi.at(-1)).not.toContain("external_provider");
   });

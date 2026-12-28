@@ -583,7 +583,7 @@ function ContenutoPurchaseOrderDetail() {
           richiesta={rdo ? { testo: richiestaOrigine?.rfq_number || t("Apri la richiesta"), apri: () => navigate(rdo) }
             : origineOrdine.isError ? { testo: t("Lettura non disponibile") } : undefined}
           originale={order.attachment_url ? { testo: t("Apri l’originale"), apri: () => setOriginaleFornitoreAperto(true) }
-            : rdo && richiestaOrigine?.haOriginale && permissions.canViewCosts
+            : rdo && richiestaOrigine && "haOriginale" in richiestaOrigine && richiestaOrigine.haOriginale && permissions.canViewCosts
               ? { testo: t("Apri l’originale"), apri: () => navigate(`${rdo}?originale=aggiudicata`) }
               : { testo: t("non allegato") }}
           bolle={ddtOrdine.isLoading ? { testo: t("Caricamento…") }
