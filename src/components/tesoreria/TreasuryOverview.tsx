@@ -23,6 +23,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { prettyTxDesc } from "./txLabel";
 import { RibaFornitoriCard } from "./RibaFornitoriCard";
 import { DistinteAddebitiCard } from "./DistinteAddebitiCard";
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { UsciteSenzaDocumentoCard } from "./UsciteSenzaDocumentoCard";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { VisteElenco } from "@/components/orders/BarraElenco";
@@ -131,13 +132,16 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
         .eq("company_id", companyId);
       if (conto) recentiQ = recentiQ.eq("account_id", conto);
 
-      let trendQ = supabase
-        .from("bank_transactions")
-        .select("booking_date, amount", {count:"exact"})
-        .eq("status","booked")
-        .eq("company_id", companyId)
-        .gte("booking_date", sinceStr);
-      if (conto) trendQ = trendQ.eq("account_id", conto);
+      // A pagine: il server dà mille righe per volta e chi ne ha di più restava senza grafico.
+      const andamento = tutteLePagine<{ booking_date: string; amount: number }>((da, a) => {
+        const q = supabase
+          .from("bank_transactions")
+          .select("booking_date, amount")
+          .eq("status","booked")
+          .eq("company_id", companyId)
+          .gte("booking_date", sinceStr);
+        return (conto ? q.eq("account_id", conto) : q).order("booking_date", { ascending: true }).order("id").range(da, a);
+      }).then((data) => ({ data, error: null as { message: string } | null }), (error) => ({ data: null as null, error: error as { message: string } }));
 
       const [summaryRes, cashFlowRes, catRes, txRes, trendRes, accountsRes] = await Promise.all([
         supabase.rpc("get_treasury_summary", { p_company_id: companyId, p_account_id: conto } as never),
@@ -146,7 +150,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
         recentiQ.order("booking_date", { ascending: false }).limit(5),
         // Andamento saldo: movimenti ultimi 90 giorni, cumulati a ritroso dal
         // saldo attuale → serie giornaliera (del conto scelto, se filtrato).
-        trendQ.order("booking_date", { ascending: true }).limit(5000),
+        andamento,
         supabase.from("bank_accounts_operativi").select("*").eq("company_id", companyId),
       ]);
 
@@ -205,8 +209,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
         setRecentTxs(txRes.data || []);
       }
 
-      if (trendRes.error || summaryRes.error || !summaryRes.data?.length ||
-          trendRes.count !== trendRes.data?.length) {
+      if (trendRes.error || summaryRes.error || !summaryRes.data?.length) {
         // Senza il saldo attuale (summary) la serie sarebbe ancorata a 0 →
         // grafico fuorviante: meglio nasconderlo.
         if (trendRes.error) console.error("[TreasuryOverview] Errore trend saldo:", trendRes.error.message);

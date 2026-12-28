@@ -55,7 +55,9 @@ const DEFINITIVI_TRA_PRIVATI = ["RC", "MC"];
  * per rispondere, poi lo SDI manda la decorrenza. Senza un limite, una fattura
  * con un esito che non sappiamo leggere si chiederebbe per sempre.
  */
-const GIORNI_MASSIMI = 45;
+// Conta dall'emissione perché la data d'invio non è scritta: una fattura può partire settimane dopo, e con 45
+// giorni quelle spedite tardi restavano «inviata» per sempre. Chiesta a mano, si controlla sempre.
+const GIORNI_MASSIMI = 120;
 
 serveConMetricheRapida("sdi-stato-tick", async (req) => {
   const cors = { ...getCorsHeaders(req), "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -111,9 +113,8 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
         .not("sdi_id_trasmissione", "is", null)
         .not("stato", "in", `(${STATI_NON_AGGIORNABILI_SDI.join(",")})`)
         .eq("trasmissione", "sdi")
-        .is("deleted_at", null)
-        .gte("data_emissione", dal);
-      return soloDocumento ? q.eq("id", soloDocumento) : q;
+        .is("deleted_at", null);
+      return soloDocumento ? q.eq("id", soloDocumento) : q.gte("data_emissione", dal);
     };
     // Due letture semplici invece di un filtro combinato: senza esito finale, e
     // quelle verso la PA consegnate che aspettano ancora la risposta dell'ente.

@@ -84546,5 +84546,10 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Instalment of {importo}",
   "L'incasso va sulla commessa {nome}.": "The payment goes to job {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "To record the payment, assign the full amount to the jobs.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "The amount already paid is not visible with your permissions.",
+  "{n} movimenti potrebbero essere già presenti": "{n} transactions may already be there",
+  "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "This account already has transactions with the same date and amount. If you import, the balance may count them twice.",
+  "Importa comunque": "Import anyway",
+  "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "I can't read all the data: the missing numbers are not zero.",
 };
 export default dizionario;

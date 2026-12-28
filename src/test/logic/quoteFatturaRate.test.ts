@@ -33,7 +33,8 @@ describe('una fattura suddivisa nel piano',()=>{
  });
  it('le trattenute non diventano incassi e l’anteprima torna al centesimo',()=>{
   const r=decorate(900);expect(r.map(r=>r.quota_fattura_non_esigibile)).toEqual([30,40,30]);
-  expect(incassiConFatture(input(r),[{...doc,totale_da_pagare:900}])).toMatchObject({incassatoLordo:700,daIncassareLordo:300});
+  // Dei 1.000 il cliente ne paga 900: 100 li versa allo Stato e non restano «da incassare».
+  expect(incassiConFatture(input(r),[{...doc,totale_da_pagare:900}])).toMatchObject({incassatoLordo:700,daIncassareLordo:200});
   const q=anteprimaQuote([{id:'a',position:0,amount:.33},{id:'b',position:1,amount:.33},{id:'c',position:2,amount:.34}],{totale_documento:1,totale_da_pagare:.98,importo_pagato:.98});
   expect(Math.round(q.reduce((s,q)=>s+q.incassato,0)*100)).toBe(98);
  });

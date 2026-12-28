@@ -607,10 +607,19 @@ describe("source amounts and exact duplicate links", () => {
         documento_fiscale_id: id,
       },
     ];
-    s.rateDaIncassare = [{ id: "r", order_id: "o", amount: 1000, expected_date: today }];
+    // `rate_da_incassare` dà il residuo: i 200 già incassati sulla fattura sono tolti.
+    s.rateDaIncassare = [{ id: "r", order_id: "o", amount: 800, expected_date: today }];
     expect(buildForecastLedger(s, today).movements.map((m) => m.cents)).toEqual(
       [80000],
     );
+    // Fattura più piccola della sua rata: resta in previsione la parte non fatturata.
+    s.rateDaIncassare = [{ id: "r", order_id: "o", amount: 1300, expected_date: today }];
+    expect(buildForecastLedger(s, today).movements.map((m) => m.cents).sort((a, b) => a - b)).toEqual(
+      [50000, 80000],
+    );
+    // Importo nascosto: la rata già fatturata non ricompare.
+    s.rateDaIncassare = [{ id: "r", order_id: "o", amount: null as never, expected_date: today }];
+    expect(buildForecastLedger(s, today).movements.map((m) => m.cents)).toEqual([80000]);
   });
   it("ignores a stale open deadline on a paid invoice", () => {
     const s = emptyForecastSources();
