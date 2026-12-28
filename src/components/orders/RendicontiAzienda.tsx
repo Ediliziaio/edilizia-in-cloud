@@ -206,7 +206,7 @@ export default function RendicontiAzienda() {
     { chiave: "righe", titolo: tr("Righe"), valore: (r) => r.righe, destra: true, classe: "w-12 max-xl:hidden" },
     { chiave: "fatturazione", titolo: tr("Fatturazione"), classe: "w-40 max-lg:hidden" },
     { chiave: "totale", titolo: tr("Totale"), valore: (r) => r.totale, destra: true, classe: "w-24" },
-    { chiave: "stato", titolo: tr("Stato"), valore: (r) => r.stato, classe: "w-20" },
+    { chiave: "stato", titolo: tr("Stato"), valore: (r) => r.stato, classe: "w-32" },
     { chiave: "pdf", titolo: tr("Azioni"), ultima: true, destra: true, classe: "w-44" },
   ]);
 
