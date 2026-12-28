@@ -457,7 +457,8 @@ export function CreaFatturaDialog({
   }, [open, installments]);
 
   // ── Fetch order items ────────────────────────────────────────
-  const { data: orderItems = [], isLoading: itemsLoading } = useQuery({
+  // Articoli o fasi non letti non sono «nessuno»: la voce sparirebbe dalla scelta senza dire perché.
+  const { data: orderItems = [], isLoading: itemsLoading, isLoadingError: articoliNonLetti } = useQuery({
     queryKey: ["order-items-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -473,7 +474,7 @@ export function CreaFatturaDialog({
 
   // ── Fasi, voci del computo, SAL e fatture già fatte sulla commessa ───
   // importo_venduto è null per chi non può vedere gli importi: le fasi non si propongono.
-  const { data: fasi = [], isLoading: fasiLoading } = useQuery({
+  const { data: fasi = [], isLoading: fasiLoading, isLoadingError: fasiNonLette } = useQuery({
     queryKey: ["order-fasi-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -486,7 +487,7 @@ export function CreaFatturaDialog({
       return (data || []) as unknown as FaseRow[];
     },
   });
-  const { data: voci = [] } = useQuery({
+  const { data: voci = [], isLoadingError: vociNonLette } = useQuery({
     queryKey: ["order-voci-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -1498,6 +1499,8 @@ export function CreaFatturaDialog({
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
               {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-orange-800">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {articoliNonLetti && <p role="alert" className="text-xs text-orange-800">{tr("Non riesco a leggere gli articoli della commessa: chiudi e riapri la finestra.")}</p>}
+              {(fasiNonLette || vociNonLette) && <p role="alert" className="text-xs text-orange-800">{tr("Non riesco a leggere fasi e voci della commessa.")}</p>}
               {salNonLetti && <p role="alert" className="text-xs text-orange-800">{tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.")}</p>}
               {documentiErrore && (
                 <p className="flex items-start gap-1.5 text-[11px] text-orange-800 dark:text-orange-300 leading-snug">

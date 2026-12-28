@@ -12,7 +12,7 @@
  * i testi «a corpo / contratto del committente». I preventivi dei moduli (fotovoltaico, serramenti…) non stanno in
  * `quotes`: arrivano in `altri` e restano collegamenti, la commessa si fa dal loro preventivatore.
  */
-import { linkDallaScheda, linkRigaQuotes } from "@/lib/preventivi/linkPreventivo";
+import { TITOLO_COMPUTO, linkDallaScheda, linkRigaQuotes } from "@/lib/preventivi/linkPreventivo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -43,8 +43,8 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 
 export type PreventivoScheda = PreventivoCommittente & { source?: string | null };
 export interface CommessaScheda { id: string; order_code: string | null; description: string | null; quote_id?: string | null }
-/** Un preventivo di un modulo (fotovoltaico, serramenti…): solo da aprire. */
-export interface PreventivoAltro { id: string; quote_number: string | null; title: string | null; total: number | null; status: string | null; created_at: string }
+/** Un preventivo di un modulo (fotovoltaico, serramenti…) o col computo: solo da aprire. */
+export interface PreventivoAltro { id: string; quote_number: string | null; title: string | null; total: number | null; status: string | null; created_at: string; expires_at?: string | null }
 
 const giornoIT = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
 
@@ -145,7 +145,7 @@ export function PreventiviCommittente({
                 </div>
                 {q.title && <p className="line-clamp-1 text-xs text-muted-foreground">{q.title}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-normal", conf.className)}>{conf.label}</Badge>
+                  <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-normal", conf.className)}>{t(conf.label)}</Badge>
                   <span>{giornoIT(q.created_at)}</span>
                   {(stato === "inviato" || stato === "scaduto") && q.expires_at && <span>{stato === "scaduto" ? t("scaduto il {data}", { data: giornoIT(q.expires_at) }) : t("valido fino al {data}", { data: giornoIT(q.expires_at) })}</span>}
                   {motivo && <span className="text-red-700">{motivo}</span>}
@@ -184,7 +184,9 @@ export function PreventiviCommittente({
               </li>
             );
           })}
-          {altri.map((q) => (
+          {altri.map((q) => {
+            const conf = STATI_COMMITTENTE[statoCommittente(q, oggi)];
+            return (
             <li key={q.id} className="py-2">
               <div className="flex items-baseline justify-between gap-2">
                 <button type="button" className="min-w-0 truncate text-left text-sm font-medium hover:underline"
@@ -195,12 +197,13 @@ export function PreventiviCommittente({
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                 {q.title && q.quote_number && <span className="capitalize">{q.title}</span>}
-                {q.status && <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal">{q.status}</Badge>}
+                {q.status && <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-normal", conf.className)}>{t(conf.label)}</Badge>}
                 <span>{giornoIT(q.created_at)}</span>
-                <span>{t("dal preventivatore del modulo")}</span>
+                {q.title !== TITOLO_COMPUTO && <span>{t("dal preventivatore del modulo")}</span>}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

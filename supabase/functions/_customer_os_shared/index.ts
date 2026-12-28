@@ -13,6 +13,7 @@
  */
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isInternalRequest } from "../_shared/auth.ts";
+import { avvisaSuperAdmin } from "../_shared/avvisaSuperAdmin.ts";
 
 // ─── Supabase admin client ──────────────────────────────────────────────
 export function createAdminClient(): SupabaseClient {
@@ -177,6 +178,43 @@ export async function completeWorkflowRun(
     p_tokens_output: llmResponse?.tokensOutput ?? null,
     p_cost_usd: llmResponse?.costUsd ?? null,
   });
+}
+
+// ─── Avvisi e bozze ─────────────────────────────────────────────────────
+/**
+ * Avviso nella campanella dello staff. Fino al 28/12/2026 i cinque assistenti scrivevano in
+ * `notifications` con `recipient_role` e `metadata`, colonne mai esistite: ogni avviso andava perso
+ * senza errore, riepilogo del mattino compreso.
+ */
+export async function avvisaStaff(
+  supabase: SupabaseClient,
+  avviso: { tipo: string; titolo: string; testo: string; companyId?: string | null; url?: string; push?: boolean },
+): Promise<void> {
+  await avvisaSuperAdmin(supabase, {
+    tipo: avviso.tipo,
+    titolo: avviso.titolo,
+    testo: avviso.testo,
+    url: avviso.url ?? "/admin/ai",
+    entityType: avviso.companyId ? "company" : undefined,
+    entityId: avviso.companyId ?? null,
+    push: avviso.push ?? false,
+  });
+}
+
+/** Mette una bozza nella coda, in attesa: non parte niente da sola. Lancia se non si salva. */
+export async function mettiInBozza(
+  supabase: SupabaseClient,
+  tipo: string,
+  companyId: string,
+  payload: Record<string, unknown>,
+): Promise<string> {
+  const { data, error } = await supabase.rpc("silvio_admin_enqueue_action", {
+    p_action_type: tipo,
+    p_target_company_id: companyId,
+    p_payload: payload,
+  });
+  if (error) throw new Error(`Bozza non salvata: ${error.message}`);
+  return data as string;
 }
 
 // ─── Auth helper ────────────────────────────────────────────────────────

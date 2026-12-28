@@ -157,7 +157,7 @@ export default function SettingsPrivacy() {
 
       {/* Mobile: solo i consensi; esportazione, cancellazione e storico delle
           richieste si gestiscono al computer. */}
-      <Tabs defaultValue="consents" className="space-y-4">
+      <Tabs defaultValue={new URLSearchParams(window.location.search).get("sezione") === "dati" ? "data" : "consents"} className="space-y-4">
         <TabsList className="max-sm:hidden">
           <TabsTrigger value="consents" className="gap-2"><Shield className="h-4 w-4" aria-hidden="true" /> {t("Consensi")}</TabsTrigger>
           <TabsTrigger value="data" className="gap-2"><Download className="h-4 w-4" aria-hidden="true" /> {t("I miei dati")}</TabsTrigger>

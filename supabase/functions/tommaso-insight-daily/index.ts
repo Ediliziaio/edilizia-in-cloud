@@ -14,6 +14,7 @@ import {
   createAdminClient,
   callLLM,
   completeWorkflowRun,
+  avvisaStaff,
   jsonResponse,
   errorResponse,
   corsResponse,
@@ -164,17 +165,11 @@ Output JSON.
 
             // Notifica Florin per upsell candidate con confidence > 0.6
             if (parsed.confidence >= 0.6) {
-              await supabase.from("notifications").insert({
-                recipient_role: "super_admin",
-                type: "upsell_opportunity",
-                title: `💰 Upsell: ${c.name} (+${parsed.expected_mrr_uplift_eur ?? "?"}€/mese)`,
-                body: `${parsed.evidence}\n\n→ ${parsed.suggested_action}`,
-                metadata: {
-                  company_id: c.company_id,
-                  signal_type: parsed.signal_type,
-                  confidence: parsed.confidence,
-                  mrr_uplift: parsed.expected_mrr_uplift_eur,
-                },
+              await avvisaStaff(supabase, {
+                tipo: "upsell_opportunity",
+                titolo: `Possibile passaggio di piano: ${c.name} (+${parsed.expected_mrr_uplift_eur ?? "?"} €/mese)`,
+                testo: `${parsed.evidence}\n\n→ ${parsed.suggested_action}`,
+                companyId: c.company_id as string,
               });
             }
           }

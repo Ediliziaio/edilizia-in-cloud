@@ -6,8 +6,8 @@
  * rifiutato o scaduto diventa una revisione.
  *
  * L'elenco resta quello di `scheda_cliente` (contatto CRM, cliente collegato, email): qui si leggono solo i campi
- * che le azioni richiedono, per gli id che la scheda ha già trovato. I preventivi dei moduli non sono in `quotes`
- * e restano collegamenti.
+ * che le azioni richiedono, per gli id che la scheda ha già trovato. I preventivi dei moduli e quelli col computo non
+ * sono in `quotes` e restano collegamenti.
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,11 +18,13 @@ import {
   PreventiviCommittente, type CommessaScheda, type PreventivoAltro, type PreventivoScheda,
 } from "@/components/committenti/PreventiviCommittente";
 
-export function PreventiviCliente({ customerId, companyId, elenco }: {
+export function PreventiviCliente({ customerId, companyId, elenco, nonLetti = false }: {
   customerId: string;
   companyId: string;
   /** I preventivi che la scheda ha trovato (anche quelli dei moduli). */
   elenco: PreventivoAltro[];
+  /** La scheda non è riuscita a leggerli tutti. */
+  nonLetti?: boolean;
 }) {
   const permessi = usePermissions();
   const ids = useMemo(() => elenco.map((p) => p.id).sort(), [elenco]);
@@ -68,7 +70,7 @@ export function PreventiviCliente({ customerId, companyId, elenco }: {
       preventivi={classici}
       altri={preventivi.isLoading ? [] : altri}
       caricamento={preventivi.isLoading || commesse.isLoading}
-      errore={preventivi.isError || commesse.isError}
+      errore={nonLetti || preventivi.isError || commesse.isError}
       commesse={commesse.data ?? []}
       oggi={oggiRoma()}
       vedeImporti={permessi.canViewOrderAmounts}

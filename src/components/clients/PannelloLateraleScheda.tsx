@@ -1,11 +1,12 @@
 /**
  * La colonna destra delle schede cliente e committente: le sezioni col loro nome e il numero,
- * sempre in vista, e sotto la sezione scelta.
+ * sempre in vista, e sotto la sezione scelta. Nella colonna stretta (28/12/2026) il menu sta su una riga: le icone
+ * col numero, e il nome solo per la sezione aperta; le altre lo dicono al passaggio del mouse.
  * Da telefono e tablet è lo stesso pannello, a tutta larghezza sopra il diario.
  * Il contenuto lo decide la pagina; qui ci sono solo la forma e la scelta.
  */
 import type { ReactNode } from "react";
-import { PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, type LucideIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -32,7 +33,7 @@ export function StrisciaSezioni({ sezioni, onApri, onScegli }: { sezioni: Sezion
     <nav aria-label={t("Sezioni")} className="flex w-11 shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-xl border bg-card py-1.5 scrollbar-hide">
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" aria-label={t("Apri la colonna")} onClick={onApri} className={bottone}><PanelRightOpen className="h-4 w-4" /></button>
+          <button type="button" aria-label={t("Apri la colonna")} onClick={onApri} className={bottone}><ChevronsLeft className="h-4 w-4" /></button>
         </TooltipTrigger>
         <TooltipContent side="left">{t("Apri la colonna")}</TooltipContent>
       </Tooltip>
@@ -61,6 +62,7 @@ export function PannelloLateraleScheda({
   attiva,
   onCambia,
   largo,
+  senzaMenu,
   fissa,
   onChiudi,
   children,
@@ -71,6 +73,8 @@ export function PannelloLateraleScheda({
   onCambia: (key: string) => void;
   /** Prende tutto lo spazio che resta, invece della larghezza di una colonna. */
   largo?: boolean;
+  /** Solo il contenuto: le sezioni stanno nella striscia accanto. */
+  senzaMenu?: boolean;
   /** Una sezione che resta montata anche quando se ne guarda un'altra: quello che si sta scrivendo non si perde. */
   fissa?: { key: string; contenuto: ReactNode; /** Riempie il pannello e scorre da sé. */ pieno?: boolean };
   /** Presente dove la colonna si può chiudere per allargare quella in mezzo. */
@@ -85,15 +89,25 @@ export function PannelloLateraleScheda({
     <section
       id={id}
       aria-label={sezione ? t(sezione.label) : t("Pannello")}
-      className={cn("flex min-w-0 scroll-mt-16 flex-col overflow-hidden rounded-xl border bg-card lg:min-h-0", largo ? "lg:flex-1" : "lg:w-[25rem] lg:shrink-0 2xl:w-[32rem]")}
+      className={cn("flex min-w-0 scroll-mt-16 flex-col overflow-hidden rounded-xl border bg-card lg:min-h-0", largo ? "lg:flex-1" : "lg:w-[23rem] lg:shrink-0 2xl:w-[27rem]")}
     >
       <h3 className="sr-only">{sezione ? t(sezione.label) : t("Pannello")}</h3>
-      {/* Da telefono una riga sola che scorre; da computer vanno a capo, così si leggono tutte. */}
-      <div className="flex shrink-0 items-start border-b">
-      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-1.5 scrollbar-hide lg:flex-wrap lg:overflow-visible">
+      {/* Da telefono una riga sola che scorre; nella colonna stretta le icone; dove c'è posto i nomi. */}
+      {!senzaMenu && <div className="flex shrink-0 items-start border-b">
+      {onChiudi && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" aria-label={t("Chiudi la colonna")} onClick={onChiudi} className="my-1.5 ml-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronsRight className="h-4 w-4" /></button>
+          </TooltipTrigger>
+          <TooltipContent side="left">{t("Chiudi la colonna")}</TooltipContent>
+        </Tooltip>
+      )}
+      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-1.5 scrollbar-hide lg:gap-0.5 lg:flex-wrap lg:overflow-visible">
         {sezioni.map((s) => {
           const accesa = attiva === s.key;
-          return (
+          const Icona = largo === false ? s.icona : undefined;
+          const soloIcona = !!Icona && !accesa;
+          const bottone = (
             <button
               key={s.key}
               type="button"
@@ -102,24 +116,24 @@ export function PannelloLateraleScheda({
               onClick={() => onCambia(s.key)}
               className={cn(
                 "inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-7",
+                Icona && "lg:gap-0.5 lg:px-1.5",
                 accesa ? "bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {t(s.corto ?? s.label)}
+              {Icona && <Icona className="hidden h-4 w-4 shrink-0 lg:block" aria-hidden="true" />}
+              <span className={cn(soloIcona && "lg:hidden", Icona && "lg:px-0.5")}>{t(s.corto ?? s.label)}</span>
               {!!s.conteggio && <span className="tabular-nums opacity-70">{s.conteggio}</span>}
             </button>
           );
+          return soloIcona ? (
+            <Tooltip key={s.key}>
+              <TooltipTrigger asChild>{bottone}</TooltipTrigger>
+              <TooltipContent side="bottom">{t(s.label)}{s.conteggio ? ` · ${s.conteggio}` : ""}</TooltipContent>
+            </Tooltip>
+          ) : bottone;
         })}
       </div>
-      {onChiudi && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button type="button" aria-label={t("Chiudi la colonna")} onClick={onChiudi} className="m-1.5 ml-0 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><PanelRightClose className="h-4 w-4" /></button>
-          </TooltipTrigger>
-          <TooltipContent side="left">{t("Chiudi la colonna")}</TooltipContent>
-        </Tooltip>
-      )}
-      </div>
+      </div>}
       {fissa && (
         <div className={cn(!suFissa && "hidden", suFissa && (fissa.pieno ? "flex min-h-0 flex-1 flex-col" : "space-y-3 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"))}>{fissa.contenuto}</div>
       )}
