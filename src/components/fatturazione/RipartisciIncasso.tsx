@@ -14,7 +14,16 @@ interface Props {
 /** The user explicitly decides which job receives each part of the receipt. */
 export function RipartisciIncasso({ commesse, importi, totaleCentesimi, onChange }: Props) {
   const t = useT();
-  const { assegnato } = verificaQuoteIncasso(commesse, importi, totaleCentesimi);
+  const { assegnato, valido } = verificaQuoteIncasso(commesse, importi, totaleCentesimi);
+  if (commesse.length === 1) {
+    const [unica] = commesse;
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t("L'incasso va sulla commessa {nome}.", { nome: unica.nome })}{" "}
+        {t("Da incassare")}: {formatCurrency(Math.max(0, unica.totale - unica.incassato))}
+      </p>
+    );
+  }
   return (
     <fieldset className="space-y-3 rounded-lg border p-3">
       <legend className="px-1 text-sm font-medium">{t("Ripartisci l'incasso tra le commesse")}</legend>
@@ -38,6 +47,9 @@ export function RipartisciIncasso({ commesse, importi, totaleCentesimi, onChange
       <p className="text-xs text-muted-foreground">
         {t("Importo assegnato")}: {formatCurrency(assegnato / 100)} / {formatCurrency(totaleCentesimi / 100)}
       </p>
+      {!valido && totaleCentesimi > 0 && (
+        <p className="text-xs text-destructive">{t("Per registrare l'incasso, assegna tutto l'importo alle commesse.")}</p>
+      )}
     </fieldset>
   );
 }

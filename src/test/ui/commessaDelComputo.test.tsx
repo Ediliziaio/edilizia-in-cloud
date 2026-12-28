@@ -8,11 +8,12 @@ import { annullaVintoConLaCommessa, clienteDelPreventivo, clienteSceltoPerLaComm
 import { diventaVintoConLaCommessa, prefillDaPreventivo, preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 
 const finti = vi.hoisted(() => ({ quote: null as Record<string, unknown> | null, ordine: null as { id: string } | null, totale: 100, righe: [{ version: 5 }] as { version: number }[],
-  conferma: vi.fn(() => Promise.resolve(false)), update: vi.fn(), eq: vi.fn(), info: vi.fn(), ordini: true }));
-vi.mock("sonner", () => ({ toast: { info: finti.info, error: vi.fn() } }));
+  conferma: vi.fn(() => Promise.resolve(false)), update: vi.fn(), eq: vi.fn(), info: vi.fn(), errore: vi.fn(), serie: false, ordini: true }));
+vi.mock("sonner", () => ({ toast: { info: finti.info, error: finti.errore } }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, v?: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v?.[k] ?? "") }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPreventivi: true, solaLettura: false, canEditOrders: finti.ordini, canViewOrders: true }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => finti.conferma }));
+vi.mock("@/lib/preventivi/versioniPreventivo", () => ({ SERIE_GIA_IN_COMMESSA: "serie già in commessa", serieGiaInCommessa: () => Promise.resolve(finti.serie) }));
 vi.mock("@/lib/moduli/quoteBridge", () => ({ getModuleQuote: () => Promise.resolve(finti.quote) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => {
   const q = { update: (v: unknown) => { finti.update(v); return q; }, eq: (...a: unknown[]) => { finti.eq(...a); return q; }, is: () => q, limit: () => q,
@@ -25,7 +26,7 @@ const prepara = vi.fn(() => Promise.resolve("q")), apri = vi.fn();
 const monta = (vuoto = false) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
   <CommessaDelComputo companyId="a" draftId="d" vuoto={vuoto} totale={100} prepara={prepara} onApriCommessa={apri} /></MemoryRouter></QueryClientProvider>);
 const premi = async () => { const b = await screen.findByRole("button", { name: "Crea commessa" }); await waitFor(() => expect(b).toBeEnabled()); fireEvent.click(b); };
-beforeEach(() => { vi.clearAllMocks(); Object.assign(finti, { quote: null, ordine: null, totale: 100, righe: [{ version: 5 }], ordini: true }); });
+beforeEach(() => { vi.clearAllMocks(); Object.assign(finti, { quote: null, ordine: null, totale: 100, righe: [{ version: 5 }], serie: false, ordini: true }); });
 afterEach(cleanup);
 
 describe("Crea commessa nella testata del computo", () => {
@@ -50,6 +51,12 @@ describe("Crea commessa nella testata del computo", () => {
     monta(); await premi();
     await waitFor(() => expect(apri).toHaveBeenCalledWith("q"));
     expect(finti.conferma).not.toHaveBeenCalled(); expect(finti.info).not.toHaveBeenCalled();
+  });
+  it("un'altra versione è già una commessa: non ne nasce una seconda", async () => {
+    finti.quote = { id: "q", status: "accettata" }; finti.serie = true;
+    monta(); await premi();
+    await waitFor(() => expect(finti.errore).toHaveBeenCalledWith("Commessa non preparata", { description: "serie già in commessa" }));
+    expect(prepara).not.toHaveBeenCalled(); expect(apri).not.toHaveBeenCalled();
   });
   it("se la commessa c'è già, la apre invece di farne un'altra", async () => {
     finti.quote = { id: "q", status: "convertita" }; finti.ordine = { id: "o" };

@@ -22,6 +22,8 @@ export interface RigaIncasso {
   /** Il nome dello stato, già in italiano (si traduce in pagina). */
   etichettaStato: string;
   importo: number | null;
+  /** La rata intera, quando la sua fattura è di meno: in colonna vale la fattura. */
+  rataIntera?: number;
   incassato: number | null;
   residuo: number | null;
   /** Quando deve entrare, finché resta qualcosa da incassare. */
@@ -40,6 +42,14 @@ export function rigaIncasso(voce: VoceIncasso, importoRata: (r: Installment) => 
   const { rata, documento: d } = voce;
   if (rata) {
     const importo = importoRata(rata);
+    // Una fattura più piccola della sua rata (un acconto sul saldo) vale per quello che è. Con la rata intera il totale
+    // superava il fatturato: 266 mila su 159 mila, perché le altre fatture della commessa si aggiungevano (28/12/2026).
+    const dellaFattura = d && rata.documento_quota_lorda == null && !d.quota_da_verificare && documentoConIncassi(d) && !isDocumentoScartatoSdi(d.sdi_stato)
+      ? importoFatturaCommessa(d) : null;
+    if (d && dellaFattura != null && dellaFattura < importo - 0.011) {
+      return { ...rigaIncasso({ ...voce, rata: undefined }, importoRata, oggi), voce, rataIntera: importo,
+        incassatoIl: rata.is_paid ? giorno(rata.paid_date) : null };
+    }
     const parziale = Number(rata.fattura?.importo_pagato ?? 0);
     const incassato = rata.is_paid ? importo : parziale > 0 ? centesimi(parziale) : 0;
     const residuo = rata.is_paid ? 0 : centesimi(rata.quota_fattura_residua ?? Math.max(0, importo - parziale));

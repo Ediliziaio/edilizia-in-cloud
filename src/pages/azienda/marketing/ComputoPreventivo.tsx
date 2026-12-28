@@ -7,6 +7,7 @@ import { CollegamentiComputoNativo } from "@/components/computo/CollegamentiComp
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import ComputoNativoEditor from "@/components/computo/ComputoNativoEditor";
+import { AvvisoComputoVinto } from "@/components/computo/AvvisoComputoVinto";
 import ComputoCloudEditor from "@/components/computo/ComputoCloudEditor";
 import { ComputoDaVarianteDialog } from "@/components/computo/ComputoDaVarianteDialog";
 import { computoCloudAttivo, ultimoComputoCollegato } from "@/lib/computo/cloudComputo";
@@ -138,7 +139,9 @@ export default function ComputoPreventivo() {
       <p role="alert" className="rounded-lg border border-orange-200 bg-orange-50 text-orange-950 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200 p-3 text-sm">{prefillPianta.error?.message ?? prefillPianta.data?.errorePianta ?? t("Il collegamento richiede l’accesso alle planimetrie e la modifica dei preventivi.")}</p>}
     {cloudAttivo ? (
       <ComputoCloudEditor key={key} {...editorProps} companyId={effectiveCompany.id} draftId={id}
-        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento} />
+        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento}>
+        <AvvisoComputoVinto companyId={effectiveCompany.id} draftId={id} />
+      </ComputoCloudEditor>
     ) : <ComputoNativoEditor key={key} {...editorProps} companyId={effectiveCompany.id} />}
     {daPlanimetria && puoUsarePlanimetria && <ComputoDaVarianteDialog companyId={effectiveCompany.id} userId={user.id}
       onChiudi={()=>setDaPlanimetria(false)} onApri={bozzaId=>{

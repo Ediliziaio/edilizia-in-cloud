@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { emptyVariationDraft } from "@/lib/orders/variationDraft";
+import { bozzaDifferenzaVersione, documentoDiQuote, leggiSerieInCommessa, versioneGiaInCommessa } from "@/lib/preventivi/versioniPreventivo";
 import { bozzaLavoroExtra, type RigaPerVariante, type TestataPerVariante } from "@/lib/preventivi/preventiviCommittente";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OdVSection } from "./OdVSection";
@@ -38,7 +39,7 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
       const db = supabase as any;
       const [{ data: q, error: e1 }, { data: righe, error: e2 }, { data: giaCommessa, error: e3 }] = await Promise.all([
         db.from("quotes")
-          .select("id, status, variante_id, quote_number, title, description, signed_at, signed_by_name, subtotal, discount_amount, total, vat_amount")
+          .select("id, source, status, variante_id, quote_number, title, description, signed_at, signed_by_name, subtotal, discount_amount, total, vat_amount")
           .eq("id", quoteId).eq("company_id", companyId).maybeSingle(),
         db.from("quote_items")
           .select("name, description, quantity, unit_price, unit_of_measure, item_category, is_optional, discount_percent")
@@ -51,14 +52,29 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
       if (q.status !== "accettata" || q.variante_id || (giaCommessa ?? []).length > 0) {
         throw new Error(t("Questo preventivo non è accettato, oppure è già diventato una commessa o un lavoro extra."));
       }
-      return { q: q as TestataPerVariante, righe: (righe ?? []) as RigaPerVariante[] };
+      // Una versione nuova di un preventivo già in commessa porta solo la differenza, mai due volte lo stesso importo.
+      const documento = documentoDiQuote(q);
+      const serie = documento && await leggiSerieInCommessa(companyId, documento.tipo, documento.id);
+      let versioni: { nuova: number; prima: TestataPerVariante & { numero: number } } | null = null;
+      if (serie?.commessa) {
+        if (serie.commessa.id !== orderId) throw new Error(t("Una versione precedente di questo preventivo è già nella commessa {codice}: porta la differenza lì.", { codice: serie.commessa.codice ?? "" }));
+        const prima = versioneGiaInCommessa(serie, q.id);
+        if (!prima) throw new Error(t("Non trovo l'importo della versione già in commessa: scrivi il lavoro extra a mano, con la sola differenza."));
+        versioni = { nuova: serie.quotes.find((x) => x.id === q.id)?.numero ?? prima.numero + 1, prima };
+      }
+      return { q: q as TestataPerVariante, righe: (righe ?? []) as RigaPerVariante[], versioni };
     },
   });
-  const bozza = useMemo(() => (preventivo.data ? bozzaLavoroExtra(preventivo.data.q, preventivo.data.righe, {
-    ...emptyVariationDraft(),
-    documentCompanyName: context.companyName, documentCompanyDetails: context.companyDetails,
-    documentCustomerName: context.customerName, documentCustomerDetails: context.customerAddress,
-  }) : null), [preventivo.data, context.companyName, context.companyDetails, context.customerName, context.customerAddress]);
+  const bozza = useMemo(() => {
+    if (!preventivo.data) return null;
+    const { q, righe, versioni } = preventivo.data;
+    const base = {
+      ...emptyVariationDraft(),
+      documentCompanyName: context.companyName, documentCompanyDetails: context.companyDetails,
+      documentCustomerName: context.customerName, documentCustomerDetails: context.customerAddress,
+    };
+    return versioni ? bozzaDifferenzaVersione({ ...q, numero: versioni.nuova }, versioni.prima, righe, base) : bozzaLavoroExtra(q, righe, base);
+  }, [preventivo.data, context.companyName, context.companyDetails, context.customerName, context.customerAddress]);
 
   /** Alla chiusura del lavoro extra: se è stato salvato, il preventivo lo ricorda e diventa convertito. */
   const chiusa = async () => {
@@ -100,7 +116,7 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{t("Lavoro extra dal preventivo {numero}", { numero: preventivo.data?.q.quote_number ?? "" })}</DialogTitle>
-          <DialogDescription>{t("Voci e importo vengono dal preventivo accettato. Controlla e salva.")}</DialogDescription>
+          <DialogDescription>{preventivo.data?.versioni ? t("È la differenza fra la nuova versione e quella già in commessa. Controlla e salva.") : t("Voci e importo vengono dal preventivo accettato. Controlla e salva.")}</DialogDescription>
         </DialogHeader>
         <OdVSection orderId={orderId} companyId={companyId} context={context} bozzaIniziale={{ id: idVariante, bozza }} onBozzaChiusa={() => void chiusa()} />
       </DialogContent>
