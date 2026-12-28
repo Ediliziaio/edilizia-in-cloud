@@ -8,18 +8,17 @@ import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
  * Embeddato in EmailOAuthConnectionsCard come collapsible per ogni account.
  * Si salva uscendo dal campo o con «Salva ora».
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Loader2, Check } from "lucide-react";
+import { Loader2, Check, ImagePlus } from "lucide-react";
 import { AnteprimaFirma } from "@/components/email/AnteprimaFirma";
 import { useAuth } from "@/contexts/AuthContext";
-import { htmlFirma, larghezzaLogo, logoNellaFirma, logoPerFirma, pulisciFirma } from "@/lib/email/firma";
+import { FORMATI_FIRMA, formatoFirma, htmlFirma, larghezzaLogo, logoNellaFirma, logoPerFirma, pulisciFirma, type FormatoFirma } from "@/lib/email/firma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 
@@ -40,8 +39,20 @@ Tel: +39 333 1234567
 Web: www.ediliziarossi.it`;
 
 const senzaSegni = (testo: string | null | undefined) => (testo ?? "").replace(/¬/g, "");
-/** Chi non ha ancora una firma parte col logo; chi ce l'ha tiene la sua scelta. */
-const logoDiPartenza = (testo: string | null | undefined, html: string | null | undefined) => !testo?.trim() || !!logoNellaFirma(html);
+const NOMI_FORMATI: Record<FormatoFirma, string> = { moderna: "Moderna", classica: "Classica", essenziale: "Essenziale", compatta: "Compatta" };
+/** Chi ha già una firma aziendale riconoscibile trova pronti il suo formato e la sua immagine. */
+const FIRME_PRONTE: Record<string, { formato: FormatoFirma; immagine: string }> = {
+  "7c87c209-7868-42d0-ad98-6c95ac6de196": { formato: "classica", immagine: "https://app.ediliziaincloud.com/loghi/impresa-vulcano-certificazioni.png" },
+};
+const misuraImmagine = (url: string) => new Promise<number>((fatto) => {
+  const immagine = new Image();
+  const finito = () => fatto(larghezzaLogo(immagine.naturalWidth, immagine.naturalHeight));
+  immagine.onload = finito;
+  immagine.onerror = finito;
+  setTimeout(finito, 4000);
+  immagine.src = url;
+});
+interface Scelta { formato: FormatoFirma; immagine: string | null }
 
 export function EmailSignatureEditor({
   connectionId,
@@ -58,7 +69,10 @@ export function EmailSignatureEditor({
   const [saved, setSaved] = useState(false);
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const [conLogo, setConLogo] = useState(logoDiPartenza(initialText, initialHtml));
+  // Finché non sceglie, vale quello che è salvato; senza firma, il formato pronto o il logo dell'azienda.
+  const [scelta, setScelta] = useState<Scelta | null>(null);
+  const [caricando, setCaricando] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const dati = useQuery({
     queryKey: ["dati-per-firma", user?.id, companyId],
     enabled: !!companyId && !!user?.id,
@@ -72,20 +86,20 @@ export function EmailSignatureEditor({
       return { azienda: azienda.data, persona: persona.data };
     },
   });
-  // Il logo già scelto resta, anche se la lettura dell'azienda non riesce.
-  const logo = logoPerFirma(dati.data?.azienda?.logo_url) ?? logoNellaFirma(initialHtml);
+  const pronta = companyId ? FIRME_PRONTE[companyId] : undefined;
+  const logoAzienda = logoPerFirma(dati.data?.azienda?.logo_url);
+  const salvata = logoNellaFirma(initialHtml);
+  const attuale: Scelta = scelta ?? (initialText?.trim()
+    ? { formato: formatoFirma(initialHtml), immagine: salvata }
+    : { formato: pronta?.formato ?? "moderna", immagine: pronta?.immagine ?? logoAzienda });
+  const immagini = [...new Set([logoAzienda, pronta?.immagine, salvata, attuale.immagine].filter((u): u is string => !!u))];
   const misura = useQuery({
-    queryKey: ["misura-logo-firma", logo],
-    enabled: !!logo,
+    queryKey: ["misura-logo-firma", attuale.immagine],
+    enabled: !!attuale.immagine,
     staleTime: Infinity,
-    queryFn: () => new Promise<number>((fatto) => {
-      const immagine = new Image();
-      immagine.onload = () => fatto(larghezzaLogo(immagine.naturalWidth, immagine.naturalHeight));
-      immagine.onerror = () => fatto(larghezzaLogo(0, 0));
-      immagine.src = logo!;
-    }),
+    queryFn: () => misuraImmagine(attuale.immagine!),
   });
-  const anteprima = text.trim() && htmlFirma(text, conLogo ? logo : null, misura.data);
+  const anteprima = text.trim() && htmlFirma(text, attuale.immagine, misura.data, attuale.formato);
   const precompila = () => {
     const { azienda, persona } = dati.data ?? {};
     const telefono = persona?.phone || azienda?.phone;
@@ -94,22 +108,21 @@ export function EmailSignatureEditor({
       azienda?.business_name || azienda?.name,
       telefono && `Tel. ${telefono}`, emailAddress, azienda?.website,
     ].filter(Boolean).join("\n"));
-    setConLogo(!!logo);
     setDirty(true);
     setSaved(false);
   };
 
   useEffect(() => {
     setText(senzaSegni(initialText));
-    setConLogo(logoDiPartenza(initialText, initialHtml));
+    setScelta(null);
     setDirty(false);
   }, [initialText, initialHtml, connectionId]);
 
   const saveMutation = useMutation({
-    mutationFn: async ({ testo, logoAttivo }: { testo: string; logoAttivo: boolean }) => {
+    mutationFn: async ({ testo, formato, immagine }: Scelta & { testo: string }) => {
       if (!canEdit) throw new Error(t("Non hai il permesso di modificare questa connessione."));
       const trimmed = pulisciFirma(testo);
-      const newHtml = trimmed ? htmlFirma(trimmed, logoAttivo ? logo : null, misura.data) : null;
+      const newHtml = trimmed ? htmlFirma(trimmed, immagine, immagine ? await misuraImmagine(immagine) : undefined, formato) : null;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
         .from("email_oauth_connections")
@@ -136,11 +149,39 @@ export function EmailSignatureEditor({
     },
   });
 
-  const handleBlur = () => {
-    if (canEdit && dirty && text !== (initialText ?? "")) {
-      saveMutation.mutate({ testo: text, logoAttivo: conLogo });
+  const scegli = (cambio: Partial<Scelta>) => {
+    const prima = scelta;
+    const nuova = { ...attuale, ...cambio };
+    setScelta(nuova);
+    if (text.trim()) saveMutation.mutate({ testo: text, ...nuova }, { onError: () => setScelta(prima) });
+  };
+
+  const caricaImmagine = async (file: File | undefined) => {
+    if (!file || !companyId) return;
+    if (!/^image\/(png|jpeg|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+      toast.error(t("Caricamento non riuscito"), { description: "PNG, JPG, GIF · max 2 MB" });
+      return;
+    }
+    setCaricando(true);
+    try {
+      const percorso = `${companyId}/firme/${crypto.randomUUID()}.${file.type.split("/")[1].replace("jpeg", "jpg")}`;
+      const { error } = await supabase.storage.from("company-logos").upload(percorso, file, { contentType: file.type, cacheControl: "31536000" });
+      if (error) throw error;
+      scegli({ immagine: supabase.storage.from("company-logos").getPublicUrl(percorso).data.publicUrl });
+    } catch (e) {
+      toast.error(t("Caricamento non riuscito"), { description: testoGrezzoErrore(e) });
+    } finally {
+      setCaricando(false);
     }
   };
+
+  const handleBlur = () => {
+    if (canEdit && dirty && text !== (initialText ?? "")) {
+      saveMutation.mutate({ testo: text, ...attuale });
+    }
+  };
+
+  const bloccato = !canEdit || saveMutation.isPending || caricando;
 
   return (
     <div className="space-y-2 rounded-md border bg-muted/20 p-3">
@@ -188,22 +229,39 @@ export function EmailSignatureEditor({
             type="button"
             size="sm"
             className="h-8"
-            onClick={() => saveMutation.mutate({ testo: text, logoAttivo: conLogo })}
+            onClick={() => saveMutation.mutate({ testo: text, ...attuale })}
             disabled={!canEdit || saveMutation.isPending}
           >
             {t("Salva ora")}
           </Button>
         )}
       </div>
-      {logo && text.trim() && (
-        <label className="flex min-h-9 items-center gap-2 text-sm">
-          <Switch checked={conLogo} disabled={!canEdit || saveMutation.isPending} aria-label={t("Logo dell'azienda")}
-            onCheckedChange={(attivo) => {
-              setConLogo(attivo);
-              if (text.trim()) saveMutation.mutate({ testo: text, logoAttivo: attivo }, { onError: () => setConLogo(!attivo) });
-            }} />
-          {t("Logo dell'azienda")}
-        </label>
+      {text.trim() && (
+        <>
+          <div role="group" aria-label={t("Formato")} className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-medium text-muted-foreground">{t("Formato")}</span>
+            {FORMATI_FIRMA.map((f) => (
+              <Button key={f} type="button" size="sm" className="h-8" variant={attuale.formato === f ? "default" : "outline"}
+                aria-pressed={attuale.formato === f} disabled={bloccato} onClick={() => scegli({ formato: f })}>{t(NOMI_FORMATI[f])}</Button>
+            ))}
+          </div>
+          <div role="group" aria-label={t("Immagine")} className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-medium text-muted-foreground">{t("Immagine")}</span>
+            {immagini.map((url, i) => (
+              <button key={url} type="button" aria-pressed={attuale.immagine === url} disabled={bloccato} onClick={() => scegli({ immagine: url })}
+                aria-label={url === logoAzienda ? t("Logo dell'azienda") : `${t("Immagine")} ${i + 1}`}
+                className={`rounded-md border bg-white p-1 ${attuale.immagine === url ? "border-blue-600 ring-1 ring-blue-600" : ""}`}>
+                <img src={url} alt="" className="h-8 w-auto max-w-[120px] object-contain" />
+              </button>
+            ))}
+            <Button type="button" size="sm" variant="outline" className="h-8" disabled={bloccato} onClick={() => fileRef.current?.click()}>
+              {caricando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImagePlus className="mr-1 h-4 w-4" />}{t("Carica immagine")}
+            </Button>
+            {attuale.immagine && <Button type="button" size="sm" variant="ghost" className="h-8" disabled={bloccato} onClick={() => scegli({ immagine: null })}>{t("Rimuovi immagine")}</Button>}
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif" className="hidden" aria-label={t("Carica immagine")}
+              onChange={(e) => { void caricaImmagine(e.target.files?.[0]); e.target.value = ""; }} />
+          </div>
+        </>
       )}
       {anteprima && (
         <div role="group" aria-label={t("Anteprima")}>

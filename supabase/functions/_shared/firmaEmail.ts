@@ -49,39 +49,80 @@ function conCollegamenti(riga: string): string {
 const eSaluto = (riga: string) => /^(cordial|distint|un saluto|saluti|grazie|buon)/i.test(riga.trim());
 const eRigaDivisoria = (riga: string) => /^\s*[_\-–—=*]{4,}\s*$/.test(riga);
 
-/**
- * L'impaginazione: logo a sinistra (sopra, se è largo), nome in evidenza, recapiti sotto; quello che segue una riga di
- * trattini (l'avviso di riservatezza) in piccolo. Tabelle e stili in linea, perché Outlook legge solo quelli.
- */
-export function htmlFirma(testo: string, logo?: string | null, larghezza = 110): string | null {
-  const righe = pulisciFirma(testo).split("\n");
-  if (!righe.join("") && !logo) return null;
-  const divisoria = righe.findIndex(eRigaDivisoria);
-  const principali = (divisoria < 0 ? righe : righe.slice(0, divisoria)).join("\n").trim();
-  const avviso = divisoria < 0 ? "" : righe.slice(divisoria + 1).filter((r) => !eRigaDivisoria(r)).join("\n").trim();
+/** I formati fra cui si sceglie nel profilo. Quello scelto si conserva dentro l'html salvato. */
+export const FORMATI_FIRMA = ["moderna", "classica", "essenziale", "compatta"] as const;
+export type FormatoFirma = typeof FORMATI_FIRMA[number];
+export const formatoFirma = (html: string | null | undefined): FormatoFirma =>
+  FORMATI_FIRMA.find((f) => html?.includes(`data-formato="${f}"`)) ?? "moderna";
 
-  let nomeFatto = false;
-  const dati = principali ? principali.split("\n").map((riga) => {
-    if (!riga.trim()) return `<div style="height:8px;line-height:8px">&nbsp;</div>`;
-    const nome = !nomeFatto && !eSaluto(riga);
-    if (nome) nomeFatto = true;
-    return `<div style="${nome ? "font-size:15px;line-height:21px;font-weight:bold;color:#0f172a" : "font-size:13px;line-height:19px;color:#475569"}">${conCollegamenti(riga.trim())}</div>`;
-  }).join("") : "";
+const eAzienda = (riga: string) => riga.length < 80
+  && (/\bs\.?\s?(r\.?\s?l|p\.?\s?a|n\.?\s?c|a\.?\s?s)\b/i.test(riga) || /^(impresa|ditta|studio)\b/i.test(riga)) && !/@|www\./i.test(riga);
+
+/** Saluto, persona, azienda e avviso: si riconoscono dal testo, chi scrive non compila moduli. */
+function parti(testo: string) {
+  const blocchi: string[][] = [[]];
+  for (const riga of pulisciFirma(testo).split("\n")) {
+    if (eRigaDivisoria(riga)) blocchi.push([]); else blocchi[blocchi.length - 1].push(riga.trim());
+  }
+  const righe = blocchi[0].filter(Boolean);
+  const avviso = blocchi.slice(1).map((b) => b.join("\n").trim()).filter(Boolean).join("\n").split("\n");
+  // Nelle firme di Outlook la ragione sociale sta spesso sotto la riga, prima dell'avviso.
+  if (avviso[0] && eAzienda(avviso[0])) righe.push(avviso.shift()!);
+  const saluto = righe[0] && eSaluto(righe[0]) ? righe.shift()! : "";
+  const dove = righe.findIndex((r, i) => i > 0 && eAzienda(r));
+  return { saluto, righe, dove, avviso: avviso.join("\n").trim() };
+}
+
+/**
+ * L'impaginazione. L'immagine è il logo o i marchi di certificazione: quelle larghe stanno sopra i dati.
+ * Tabelle e stili in linea, perché Outlook legge solo quelli.
+ */
+export function htmlFirma(testo: string, logo?: string | null, larghezza = 110, formato: FormatoFirma = "moderna"): string | null {
+  const { saluto, righe, dove, avviso } = parti(testo);
+  if (!saluto && !righe.length && !avviso && !logo) return null;
+  const riga = (r: string, stile: string) => `<div style="${stile}">${conCollegamenti(r)}</div>`;
   const immagine = logo ? `<img src="${scappa(logo)}" alt="" width="${larghezza}" style="display:block;width:${larghezza}px;height:auto;border:0"/>` : "";
-  const cella = "vertical-align:middle;";
+  const spazio = (px: number) => `<div style="height:${px}px;line-height:${px}px;font-size:1px">&nbsp;</div>`;
+  const note = (stile: string) => avviso ? spazio(12) + `<div style="max-width:760px;${stile}">${avviso.split("\n").map(conCollegamenti).join("<br/>")}</div>` : "";
+  const notePiccole = note("font-size:11px;line-height:15px;color:#94a3b8");
+  const chiuso = (contenuto: string, carattere = CARATTERE) => `<div data-formato="${formato}" style="${carattere}">${contenuto}</div>`;
+
+  if (formato === "classica") {
+    const base = "font-size:14px;line-height:19px;color:#000000";
+    const persona = dove < 0 ? righe : righe.slice(0, dove);
+    const azienda = dove < 0 ? [] : righe.slice(dove);
+    return chiuso(
+      (saluto ? riga(saluto, base) + spazio(16) : "") + persona.map((r) => riga(r, base)).join("")
+      + (azienda.length || immagine ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="290" style="width:290px"><tr><td style="border-bottom:1px solid #000000;height:8px;line-height:8px;font-size:1px">&nbsp;</td></tr></table>` + spazio(14) : "")
+      + azienda.map((r, i) => riga(r, i ? base : `${base};font-weight:bold`)).join("")
+      + (immagine ? spazio(8) + immagine : "") + note("font-size:12px;line-height:17px;color:#000000"),
+      "font-family:Cambria,Georgia,'Times New Roman',serif;");
+  }
+
+  const grigio = "font-size:13px;line-height:19px;color:#475569";
+  const inizio = saluto ? riga(saluto, "font-size:14px;line-height:20px;color:#0f172a") + spazio(12) : "";
+  const nome = righe[0] ? riga(righe[0], "font-size:15px;line-height:21px;font-weight:bold;color:#0f172a") : "";
+  const altre = righe.slice(1);
+
+  if (formato === "essenziale")
+    return chiuso(inizio + nome + altre.map((r) => riga(r, grigio)).join("") + (immagine ? spazio(10) + immagine : "") + notePiccole);
+  if (formato === "compatta")
+    return chiuso(inizio + nome + (altre.length ? `<div style="${grigio}">${altre.map(conCollegamenti).join(" &nbsp;&middot;&nbsp; ")}</div>` : "")
+      + (immagine ? spazio(8) + immagine : "") + notePiccole);
+
   const sopra = larghezza > 150;
+  const dati = nome + altre.map((r) => riga(r, grigio)).join("");
   const tabella = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;${CARATTERE}"><tr>`
-    + (immagine ? `<td style="${cella}padding:${sopra ? "0 0 12px 0" : "2px 16px 2px 0"}">${immagine}</td>${sopra ? "</tr><tr>" : ""}` : "")
-    + (dati ? `<td style="${cella}padding:2px 0 2px 14px;border-left:3px solid #2563eb">${dati}</td>` : "")
+    + (immagine ? `<td style="vertical-align:middle;padding:${sopra ? "0 0 12px 0" : "2px 16px 2px 0"}">${immagine}</td>${sopra && dati ? "</tr><tr>" : ""}` : "")
+    + (dati ? `<td style="vertical-align:middle;padding:2px 0 2px 14px;border-left:3px solid #2563eb">${dati}</td>` : "")
     + "</tr></table>";
-  const piccolo = avviso ? `<div style="${CARATTERE}margin-top:12px;max-width:640px;font-size:11px;line-height:15px;color:#94a3b8">${avviso.split("\n").map((r) => conCollegamenti(r.trim())).join("<br/>")}</div>` : "";
-  return (immagine || dati ? tabella : "") + piccolo;
+  return chiuso(inizio + (immagine || dati ? tabella : "") + notePiccole);
 }
 
 /** La firma pronta da mostrare e da spedire. L'html si rifà sempre dal testo: vale anche per le firme già salvate. */
 export function anteprimaFirma(f: FirmaCasella | null | undefined): { testo: string; html: string } | null {
   const testo = pulisciFirma(f?.signature_text ?? "");
-  const html = htmlFirma(testo, logoNellaFirma(f?.signature_html), larghezzaSalvata(f?.signature_html));
+  const html = htmlFirma(testo, logoNellaFirma(f?.signature_html), larghezzaSalvata(f?.signature_html), formatoFirma(f?.signature_html));
   return html ? { testo, html } : null;
 }
 

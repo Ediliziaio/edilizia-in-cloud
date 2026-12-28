@@ -1,7 +1,7 @@
 // 28/12/2026: la firma scritta nel profilo non entrava nelle email scritte dalla Posta e dalle Conversazioni.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { conFirma, htmlFirma, larghezzaLogo, logoNellaFirma, logoPerFirma, pulisciFirma, senzaFirma } from "@/lib/email/firma";
+import { conFirma, htmlFirma, formatoFirma, larghezzaLogo, logoNellaFirma, logoPerFirma, pulisciFirma, senzaFirma } from "@/lib/email/firma";
 
 const testo = "Mario Rossi\nUfficio tecnico";
 const firma = { signature_text: testo, signature_html: htmlFirma(testo) };
@@ -72,5 +72,18 @@ describe("firma in fondo alle email", () => {
     const { html } = conFirma({ html: "<p>Ciao</p>", text: "Ciao" }, { signature_text: "Rossi", signature_html: salvata });
     expect(html).toMatch(/width="240".*<\/tr><tr>.*Rossi/);
     expect(htmlFirma("Rossi", "https://esempio.it/l.png", larghezzaLogo(300, 300))).not.toContain("</tr><tr>");
+  });
+  it("formato classico: persona, riga, ragione sociale in grassetto, marchi, avviso; e resta quello scelto", () => {
+    const testo = "Cordiali saluti\n\nMaria Bianchi\nUfficio segreteria\n__________\nImpresa Esempio s.r.l.\n\nNOTICE\nRiservato";
+    const salvata = htmlFirma(testo, "https://esempio.it/marchi.png", 240, "classica");
+    expect(formatoFirma(salvata)).toBe("classica");
+    const { html } = conFirma({ html: "<p>Ciao</p>", text: "Ciao" }, { signature_text: testo, signature_html: salvata });
+    expect(html).toMatch(/Cordiali saluti.*Maria Bianchi.*Ufficio segreteria.*border-bottom:1px solid.*font-weight:bold">Impresa Esempio s\.r\.l\..*marchi\.png.*NOTICE/);
+  });
+  it("ogni formato tiene tutti i dati", () => {
+    for (const formato of ["moderna", "classica", "essenziale", "compatta"] as const) {
+      const h = htmlFirma("Mario Rossi\nGeometra\nRossi S.r.l.\nTel. 02 1\n-----\nAvviso", "https://esempio.it/l.png", 110, formato)!;
+      for (const pezzo of ["Mario Rossi", "Geometra", "Rossi S.r.l.", "Tel. 02 1", "Avviso", "l.png"]) expect(h).toContain(pezzo);
+    }
   });
 });
