@@ -72,7 +72,7 @@ insert into fatture_ricevute(id,company_id,stato,totale_documento) values('${
     });
 
     // Pagata al netto della ritenuta: 12.000 + 2.640 di IVA − 1.380 = 13.260. Il costo è l'imponibile, non il bonifico.
-    const nuova = readFileSync("supabase/migrations/20300131200000_uscita_prende_imponibile_fattura.sql", "utf8");
+    const nuova = readFileSync("supabase/migrations/20300131200500_uscita_prende_imponibile_fattura.sql", "utf8");
     await db.exec(nuova);
     await db.exec(nuova);
     await db.exec(`insert into company_costs(id,company_id,amount,vat_rate,senza_fattura,is_paid,paid_date) values('${id(11)}','${id(3)}',13260,0,true,true,'2026-12-10');
