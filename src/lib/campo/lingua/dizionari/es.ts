@@ -84424,5 +84424,8 @@ const dizionario: Dizionario = {
   "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Lista sin filtrar: no se cargaron las sedes de las obras.",
   "Filtro per sede in corso…": "Filtrando por sede…",
   "Solo le commesse della sede «{sede}».": "Solo las obras de la sede «{sede}».",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "No he podido leer la lista. Inténtalo de nuevo en un momento.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Descarga una copia de tus datos o pide la eliminación de tu cuenta.",
+  "Apri «I miei dati»": "Abrir «Mis datos»",
 };
 export default dizionario;

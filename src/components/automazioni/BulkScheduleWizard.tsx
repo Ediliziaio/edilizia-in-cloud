@@ -275,6 +275,8 @@ export function BulkScheduleWizard({ open, onClose, daModificare = null }: Props
         description: tr("Verrà inviato secondo lo schedule scelto."),
       });
       void qc.invalidateQueries({ queryKey: ["automation-flows"] });
+      // La finestra si apre anche da Impostazioni → Notifiche, che legge il suo elenco.
+      void qc.invalidateQueries({ queryKey: ["settings-notifiche-bulk-flows"] });
       reset();
       onClose();
     },

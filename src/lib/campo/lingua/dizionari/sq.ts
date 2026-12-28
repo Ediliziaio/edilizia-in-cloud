@@ -84686,5 +84686,8 @@ const dizionario: Dizionario = {
   "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Lista nuk është filtruar: selitë e porosive nuk u ngarkuan.",
   "Filtro per sede in corso…": "Po filtrohet sipas selisë…",
   "Solo le commesse della sede «{sede}».": "Vetëm porositë e selisë «{sede}».",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Nuk arrita ta lexoj listën. Provo përsëri pas pak.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Shkarko një kopje të të dhënave ose kërko fshirjen e llogarisë.",
+  "Apri «I miei dati»": "Hap «Të dhënat e mia»",
 };
 export default dizionario;

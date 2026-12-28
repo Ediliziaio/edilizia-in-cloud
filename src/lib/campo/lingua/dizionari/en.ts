@@ -84424,5 +84424,8 @@ const dizionario: Dizionario = {
   "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "List not filtered: the branches of the jobs did not load.",
   "Filtro per sede in corso…": "Filtering by branch…",
   "Solo le commesse della sede «{sede}».": "Only the jobs of branch «{sede}».",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "I couldn't read the list. Try again shortly.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Download a copy of your data or ask to have your account deleted.",
+  "Apri «I miei dati»": "Open “My data”",
 };
 export default dizionario;

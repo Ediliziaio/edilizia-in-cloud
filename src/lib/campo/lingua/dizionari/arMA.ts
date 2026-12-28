@@ -84424,5 +84424,8 @@ const dizionario: Dizionario = {
   "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "اللائحة ما تفلتراتش: المقرات ديال الأوراش ما تحملوش.",
   "Filtro per sede in corso…": "كنفلترو على حساب المقر…",
   "Solo le commesse della sede «{sede}».": "غير الأوراش ديال المقر «{sede}».",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "ما قدرتش نقرا الليستة. عاود حاول من بعد شوية.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "هبط نسخة من المعطيات ديالك ولا طلب تمسح الحساب ديالك.",
+  "Apri «I miei dati»": "حل «المعطيات ديالي»",
 };
 export default dizionario;

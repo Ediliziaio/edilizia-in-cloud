@@ -84706,5 +84706,8 @@ const dizionario: Dizionario = {
   "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Lista nu e filtrată: sediile comenzilor nu s-au încărcat.",
   "Filtro per sede in corso…": "Se filtrează după sediu…",
   "Solo le commesse della sede «{sede}».": "Doar comenzile sediului «{sede}».",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Nu am reușit să citesc lista. Încearcă din nou în scurt timp.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Descarcă o copie a datelor tale sau cere ștergerea contului.",
+  "Apri «I miei dati»": "Deschide «Datele mele»",
 };
 export default dizionario;
