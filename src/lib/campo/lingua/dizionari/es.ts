@@ -84558,5 +84558,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "En esta cuenta ya hay movimientos con la misma fecha y el mismo importe. Si importas, el saldo puede contarlos dos veces.",
   "Importa comunque": "Importar de todos modos",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "No puedo leer todos los datos: los números que faltan no son cero.",
+  "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "El albarán no está confirmado: hay mercancía llegada sin albarán. Abre el pedido para vincularla o indicar que es otra entrega y vuelve a confirmar.",
 };
 export default dizionario;

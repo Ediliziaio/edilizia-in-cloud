@@ -84558,5 +84558,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "الحساب ده فيه بالفعل حركات بنفس التاريخ ونفس المبلغ. لو استوردت، الرصيد ممكن يحسبها مرتين.",
   "Importa comunque": "استورد برضه",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "مش قادر أقرأ كل البيانات: الأرقام الناقصة مش صفر.",
+  "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "إذن التسليم لم يتأكد: فيه بضاعة وصلت من غير إذن. افتح أمر الشراء عشان تربطها أو تحدد إنها توريدة تانية، وبعدين أكد تاني.",
 };
 export default dizionario;

@@ -84840,5 +84840,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "În acest cont există deja mișcări cu aceeași dată și aceeași sumă. Dacă imporți, soldul le poate număra de două ori.",
   "Importa comunque": "Importă oricum",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nu pot citi toate datele: cifrele care lipsesc nu sunt zero.",
+  "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Avizul nu este confirmat: există marfă sosită fără aviz. Deschide comanda ca s-o legi sau să marchezi că este altă livrare, apoi confirmă din nou.",
 };
 export default dizionario;

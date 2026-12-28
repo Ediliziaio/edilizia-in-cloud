@@ -84558,5 +84558,6 @@ const dizionario: Dizionario = {
   "Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte.": "This account already has transactions with the same date and amount. If you import, the balance may count them twice.",
   "Importa comunque": "Import anyway",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "I can't read all the data: the missing numbers are not zero.",
+  "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "The delivery note is not confirmed: some goods arrived without one. Open the order to link them or mark that it is a different delivery, then confirm again.",
 };
 export default dizionario;
