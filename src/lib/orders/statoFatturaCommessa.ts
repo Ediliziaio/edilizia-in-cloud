@@ -22,8 +22,8 @@ export interface StatoFattura {
   ordine: number;
 }
 
-const TONO_SDI: Record<'attesa' | 'lavoro' | 'ok' | 'errore', { tono: TonoFattura; ordine: number }> = {
-  errore: { tono: 'rosso', ordine: 0 }, attesa: { tono: 'ambra', ordine: 1 }, lavoro: { tono: 'blu', ordine: 4 }, ok: { tono: 'verde', ordine: 6 },
+const TONO_SDI: Record<'attesa' | 'lavoro' | 'ok' | 'errore' | 'neutro', { tono: TonoFattura; ordine: number }> = {
+  errore: { tono: 'rosso', ordine: 0 }, attesa: { tono: 'ambra', ordine: 1 }, lavoro: { tono: 'blu', ordine: 4 }, ok: { tono: 'verde', ordine: 6 }, neutro: { tono: 'grigio', ordine: 8 },
 };
 const EMESSA: StatoFattura = { etichetta: 'Emessa', tono: 'blu', ordine: 5 };
 const BOZZA: StatoFattura = { etichetta: 'Bozza', tono: 'ambra', ordine: 2 };
