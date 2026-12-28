@@ -78,6 +78,15 @@ interface SupplierScadenzaSummary {
   amount: number | string | null;
   paid_amount: number | string | null;
   due_date?: string | null;
+  cost_id?: string | null;
+}
+
+interface SupplierRataAperta {
+  id: string;
+  company_cost_id: string | null;
+  scadenza: string | null;
+  importo: number | string | null;
+  cost: { supplier_id: string | null; annullato_il: string | null } | null;
 }
 
 export function useOperationalSuppliers() {
@@ -88,7 +97,7 @@ export function useOperationalSuppliers() {
   const suppliersQuery = useQuery({
     queryKey: ["operational-suppliers", companyId],
     queryFn: async () => {
-      const [suppliers, odaStats, scadStats] = await Promise.all([
+      const [suppliers, odaStats, scadStats, rateAperte, residui] = await Promise.all([
         loadCatalogPages<SupplierBaseRow>((from, to) =>
           supabase
             .from("suppliers")
@@ -103,39 +112,70 @@ export function useOperationalSuppliers() {
             .from("purchase_orders")
             .select("id, supplier_id, total")
             .eq("company_id", companyId!)
-            .neq("status", "annullato")
+            // Una bozza non è mai partita verso il fornitore: non è un acquisto.
+            .not("status", "in", "(annullato,bozza)")
             .order("id")
             .range(from, to),
         ),
         loadCatalogPages<SupplierScadenzaSummary>((from, to) =>
           supabase
             .from("scadenze")
-            .select("id, supplier_id, amount, paid_amount, status, due_date")
+            .select("id, supplier_id, amount, paid_amount, status, due_date, cost_id")
             .eq("company_id", companyId!)
             .eq("tipo", "pagamento_fornitore")
             .in("status", ["da_pagare", "parziale"])
             .order("id")
             .range(from, to),
         ),
+        // Le fatture registrate hanno le rate, non sempre una scadenza: il debito sta lì.
+        loadCatalogPages<SupplierRataAperta>((from, to) =>
+          supabase
+            .from("rate_fornitori")
+            .select("id, company_cost_id, scadenza, importo, cost:company_costs!inner(supplier_id, annullato_il)")
+            .eq("company_id", companyId!)
+            .not("stato", "in", "(pagata,stornata)")
+            .order("id")
+            .range(from, to) as unknown as PromiseLike<{ data: SupplierRataAperta[] | null; error: { message: string } | null }>,
+        ),
+        loadCatalogPages<{ id: string; residuo: number | null }>((from, to) =>
+          supabase
+            .rpc("scadenzario_rate_fornitori", { p_company_id: companyId! })
+            .select("id, residuo")
+            .order("id")
+            .range(from, to),
+        ),
       ]);
 
       const oggi = format(new Date(), "yyyy-MM-dd");
-      const residuo = (sc: SupplierScadenzaSummary) => Number(sc.amount) - Number(sc.paid_amount);
+      // Stessa cifra dello Scadenzario: acconti e movimenti di banca già tolti.
+      const restoRate = new Map(residui.map((r) => [r.id, r.residuo]));
+      const conScadenza = new Set(scadStats.map((sc) => sc.cost_id).filter(Boolean));
+      const daRate = rateAperte
+        .filter((r) => r.cost && !r.cost.annullato_il && !conScadenza.has(r.company_cost_id))
+        .map((r) => ({
+          supplier_id: r.cost!.supplier_id,
+          due_date: r.scadenza,
+          resto: Number(restoRate.get(r.id) ?? r.importo ?? 0),
+        }))
+        .filter((r) => r.resto > 0);
+      const daScadenze = scadStats.map((sc) => ({
+        supplier_id: sc.supplier_id,
+        due_date: sc.due_date,
+        resto: Number(sc.amount) - Number(sc.paid_amount),
+      }));
+      const debiti = [...daScadenze, ...daRate];
       return suppliers.map((s) => {
         const myOda = odaStats.filter((o) => o.supplier_id === s.id);
-        const myScad = scadStats.filter((sc) => sc.supplier_id === s.id);
+        const myScad = debiti.filter((sc) => sc.supplier_id === s.id);
         return {
           ...s,
           oda_count: myOda.length,
           oda_total: myOda.reduce((sum, o) => sum + Number(o.total || 0), 0),
           scadenze_aperte: myScad.length,
-          scadenze_importo: myScad.reduce(
-            (sum, sc) => sum + residuo(sc),
-            0,
-          ),
+          scadenze_importo: myScad.reduce((sum, sc) => sum + sc.resto, 0),
           scaduto_importo: myScad
             .filter((sc) => sc.due_date && sc.due_date.slice(0, 10) < oggi)
-            .reduce((sum, sc) => sum + residuo(sc), 0),
+            .reduce((sum, sc) => sum + sc.resto, 0),
           prossima_scadenza:
             myScad
               .map((sc) => sc.due_date?.slice(0, 10))

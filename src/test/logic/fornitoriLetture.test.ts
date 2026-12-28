@@ -36,6 +36,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           return b;
         },
         neq: () => b,
+        not: () => b,
         in: () => b,
         range: async (from: number, to: number) => {
           state.requests.push({ table, from, filtri });
@@ -50,6 +51,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           return { data: rows.slice(from, to + 1), error: null as null };
         },
       };
+      return b;
+    },
+    rpc: () => {
+      const b = { select: () => b, order: () => b, range: async (from: number, to: number) => ({ data: (state.tables.residui ?? []).slice(from, to + 1), error: null as null }) };
       return b;
     },
   },
@@ -98,6 +103,17 @@ describe("Letture complete e separate per azienda", () => {
     });
     for (const request of state.requests)
       expect(request.filtri).toContainEqual(["company_id", "demo"]);
+  });
+  it("il da pagare conta le rate delle fatture, al netto degli acconti, senza doppioni", async () => {
+    state.tables.suppliers = [{ id: "f0", company_id: "demo", name: "F" }];
+    const rata = (id: string, cost: string, importo: number) => ({ id, company_id: "demo", company_cost_id: cost, scadenza: "2030-01-31", importo, cost: { supplier_id: "f0", annullato_il: null as null } });
+    state.tables.rate_fornitori = [rata("r1", "c1", 244), rata("r2", "c2", 100)];
+    state.tables.residui = [{ id: "r1", residuo: 122 }, { id: "r2", residuo: 100 }];
+    // Il costo c2 ha già la sua scadenza: la sua rata non si conta due volte.
+    state.tables.scadenze = [{ id: "s1", company_id: "demo", tipo: "pagamento_fornitore", supplier_id: "f0", amount: 100, paid_amount: 0, cost_id: "c2", due_date: "2030-02-28" }];
+    useOperationalSuppliers();
+    const result = (await state.queries[0].queryFn()) as Array<{ scadenze_importo: number; scadenze_aperte: number }>;
+    expect(result[0]).toMatchObject({ scadenze_importo: 222, scadenze_aperte: 2 });
   });
   it("la prima nota del dettaglio non si ferma a 50 o 1000 movimenti", async () => {
     state.tables.prima_nota_entries = Array.from({ length: 1201 }, (_, i) => ({

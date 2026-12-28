@@ -33,7 +33,13 @@ export interface RataFornitore {
   metodo: string | null;
   stato: string | null;
   pagata_il: string | null;
+  /** Quanto manca davvero, acconti tolti: lo calcola il server, come per lo Scadenzario. */
+  residuo?: number | string | null;
 }
+
+/** Quanto resta di una rata aperta; senza il dato del server vale l'importo intero. */
+export const restoRata = (r: RataFornitore) => cent(r.residuo ?? r.importo) / 100;
+const aperta = (r: RataFornitore) => r.stato !== "pagata" && r.stato !== "stornata" && !(r.residuo != null && cent(r.residuo) <= 0);
 
 export type StatoPagamento = "pagata" | "parziale" | "scaduta" | "da_pagare" | "da_registrare" | "nota_credito" | "stornata";
 
@@ -85,9 +91,10 @@ export function statoFatture(fatture: FatturaFornitore[], rate: RataFornitore[],
       return { fattura: f, stato: "nota_credito", importo, pagato: 0, residuo: 0, prossimaScadenza: null, rate: proprie };
     }
     if (proprie.length) {
-      const pagato = proprie.filter((r) => r.stato === "pagata").reduce((s, r) => s + cent(r.importo), 0) / 100;
+      const pagato = proprie.filter((r) => r.stato !== "stornata")
+        .reduce((s, r) => s + cent(r.importo) - (aperta(r) ? cent(restoRata(r)) : 0), 0) / 100;
       // Una rata stornata non è stata pagata e non è più da pagare: l'ha chiusa una nota di credito.
-      const aperte = proprie.filter((r) => r.stato !== "pagata" && r.stato !== "stornata");
+      const aperte = proprie.filter(aperta);
       const prossima = aperte.map((r) => r.scadenza).filter((d): d is string => !!d).sort()[0] ?? null;
       const ridotte = proprie.some((r) => r.stato === "stornata");
       const stato: StatoPagamento = !aperte.length
@@ -101,7 +108,7 @@ export function statoFatture(fatture: FatturaFornitore[], rate: RataFornitore[],
       const residuo = !aperte.length
         ? 0
         : aperte.every((r) => r.importo != null)
-          ? aperte.reduce((s, r) => s + cent(r.importo), 0) / 100
+          ? aperte.reduce((s, r) => s + cent(restoRata(r)), 0) / 100
           : Math.max(0, cent(importo) - cent(pagato)) / 100;
       return { fattura: f, stato, importo, pagato, residuo, prossimaScadenza: prossima, rate: proprie };
     }
@@ -148,7 +155,16 @@ export function estrattoConto(righe: RigaFattura[]): MovimentoConto[] {
         fatturaId: f.id,
       });
     }
-    if (!pagate.length && r.stato === "pagata") {
+    // Versato in parte su una rata ancora aperta, oppure rata coperta dagli acconti.
+    let acconti = 0;
+    for (const x of r.rate) {
+      if (x.stato === "pagata" || x.stato === "stornata") continue;
+      const versato = cent(x.importo) - (aperta(x) ? cent(restoRata(x)) : 0);
+      if (versato <= 0) continue;
+      acconti += versato;
+      mov.push({ data: x.pagata_il, descrizione: `Acconto ${nome}${r.rate.length > 1 ? ` · rata ${x.numero ?? ""}` : ""}`, dare: versato / 100, avere: 0, fatturaId: f.id });
+    }
+    if (!pagate.length && !acconti && r.stato === "pagata") {
       mov.push({
         data: f.costo?.paid_date ?? f.data_fattura,
         descrizione: `Pagamento ${nome}${f.storico_esterno ? " (storico)" : ""}`,
@@ -184,8 +200,8 @@ export function totaliFornitore(righe: RigaFattura[], oggi: string): TotaliForni
     if (r.stato === "da_registrare") t.daRegistrare += cent(r.residuo);
     else t.daPagare += cent(r.residuo);
     t.scaduto += r.rate
-      .filter((x) => x.stato !== "pagata" && x.stato !== "stornata" && x.scadenza && x.scadenza < oggi)
-      .reduce((s, x) => s + cent(x.importo), 0);
+      .filter((x) => aperta(x) && x.scadenza && x.scadenza < oggi)
+      .reduce((s, x) => s + cent(restoRata(x)), 0);
   }
   return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v / 100])) as unknown as TotaliFornitore;
 }

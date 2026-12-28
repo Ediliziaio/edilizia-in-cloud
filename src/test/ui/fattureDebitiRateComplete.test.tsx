@@ -6,6 +6,12 @@ import { MemoryRouter } from "react-router-dom";
 const scenario = vi.hoisted(() => ({ erroreSecondaPagina: false }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-demo" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  // Nessun residuo calcolato: valgono gli importi delle rate.
+  rpc: () => {
+    const q = { select: () => q, in: () => q, order: () => q, range: () => q, abortSignal: () => q,
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [] as unknown[], error: null as unknown }).then(ok) };
+    return q;
+  },
   from: (table: string) => {
     let start = 0, end = 999;
     const query: Record<string, unknown> = {};
