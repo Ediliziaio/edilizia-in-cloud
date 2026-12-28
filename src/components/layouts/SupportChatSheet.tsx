@@ -1,4 +1,4 @@
-import { PassoGuida } from "@/components/guide/Guide";
+import { CercaPrimaDellaChat, PassoGuida } from "@/components/guide/Guide";
 import { ThreadDesk } from "@/components/admin/support/ThreadDesk";
 import { supportTicketDetails } from "@/components/admin/support/supportInbox";
 import { SupportMessageBody } from "@/components/SupportMeeting";
@@ -130,6 +130,7 @@ export function SupportChatSheet({ initialId, open, onOpenChange, onRead, onRequ
           <SheetTitle>{t("Assistenza")}</SheetTitle>
           <SheetDescription>{t("Chat con il supporto")}</SheetDescription>
         </SheetHeader>
+        <div className="px-3 pt-3"><CercaPrimaDellaChat chiudi={() => onOpenChange(false)} /></div>
         <PassoGuida testi={{ team: threads
           ? "Seleziona Chat generale per scrivere al team. Per seguire una richiesta già aperta, selezionala qui."
           : "Scrivi il problema e premi Invia. Verifica che il messaggio compaia nella chat." }} />

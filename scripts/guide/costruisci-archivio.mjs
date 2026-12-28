@@ -66,8 +66,11 @@ const scheda = "/Volumes/Florin/Guide-EIC-2612";
 function video(cartella, file) {
   const origine = [join(fonte, file), join(scheda, file)].find(existsSync);
   if (!origine) return undefined;
-  const nome = `${cartella}/${basename(origine).replace(/[^A-Za-z0-9_.-]/g, "_")}`;
-  daCaricare.set(nome, origine);
+  // Se il video è stato rimontato senza sfocature si prende quello, con un nome suo.
+  const nitido = [join(fonte, file), join(scheda, file)].map(p => p.replace("/Impostazioni/Procedure/", "/Impostazioni/Procedure-nitide/")).find(p => p.includes("Procedure-nitide") && existsSync(p));
+  const pulito = basename(origine).replace(/[^A-Za-z0-9_.-]/g, "_");
+  const nome = `${cartella}/${nitido ? pulito.replace(/\.mp4$/, "-nitido.mp4") : pulito}`;
+  daCaricare.set(nome, nitido ?? origine);
   return nome;
 }
 const segno = "const [menu,vid,cards]=";

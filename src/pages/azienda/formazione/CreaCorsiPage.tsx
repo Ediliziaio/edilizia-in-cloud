@@ -1,4 +1,5 @@
 import { PassoGuida } from "@/components/guide/Guide";
+import SchedaManuale from "@/components/guide/SchedaManuale";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
 import { MoreHorizontal, Search, SquarePen } from "lucide-react";
@@ -100,6 +101,7 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
       </>}
     nuovo={{ etichetta: t("Nuovo corso"), disabled: !query.isSuccess, onClick: () => setFinestra({ tipo: "nuovo" }) }}>
 
+    <SchedaManuale />
     {query.isSuccess && <PassoGuida testi={{ gestisci: !corsi.length
       ? "Non ci sono corsi da gestire. Verifica con il responsabile prima di crearne uno."
       : !visti.length ? "Cancella la ricerca e seleziona Tutti gli stati e Tutte le aree."

@@ -1,5 +1,7 @@
 import { PassoGuida } from "@/components/guide/Guide";
 import GuideContenuto from "@/components/guide/GuideContenuto";
+import ManualeCorso from "@/components/guide/ManualeCorso";
+import SchedaManuale from "@/components/guide/SchedaManuale";
 /**
  * «La mia formazione»: i corsi da seguire, per chiunque in azienda (anche chi li crea).
  *
@@ -146,7 +148,7 @@ export default function FormazioneDipendente() {
   const t = useT();
   const telefono = useIsMobile();
   const [parametri, setParametri] = useSearchParams();
-  const vista = parametri.get("vista") === "guide" ? "guide" : "corsi";
+  const vista = parametri.get("vista") === "guide" ? "guide" : parametri.get("vista") === "manuale" ? "manuale" : "corsi";
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
   const userId = user?.id ?? null;
@@ -300,6 +302,10 @@ export default function FormazioneDipendente() {
   const senza = (corsi: PortalLearningCourse[]) => corsi.filter((c) => c.id !== adesso?.id);
   const inRitardo = daFare.filter((c) => c.id !== adesso?.id && scaduto(enrollmentByCourse.get(c.id)?.dueAt, avanzamentoDi(c.id))).length;
 
+  if (vista === "manuale") {
+    return <div className="mx-auto w-full max-w-5xl"><ManualeCorso chiudi={() => setParametri({}, { replace: true })} /></div>;
+  }
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
       {telefono && <TestataScheda titolo={t("La mia formazione")} icona={BookOpen} />}
@@ -310,6 +316,7 @@ export default function FormazioneDipendente() {
         ))}
       </div>
       {vista === "guide" ? <GuideContenuto /> : <>
+      <SchedaManuale />
       <header className="flex flex-wrap items-center gap-2">
         {!telefono && <h1 className="mr-auto text-xl font-bold">{t("La mia formazione")}</h1>}
         <Button asChild variant="outline" size="sm" className="h-8 text-xs">
