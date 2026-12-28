@@ -9,7 +9,7 @@
  */
 import { Smartphone } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Button } from "@/components/ui/button";
 import { calcolaPartiSms } from "@/lib/sms-utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -78,13 +78,13 @@ export function SmsMessaggioEditor({ value, onChange, previewNome = "Mario", err
 
       {/* Textarea con counter */}
       <div className="relative">
-        <Textarea
+        <TestoCheCresce
           id="messaggio"
           value={value}
           onChange={(e) => onChange(e.target.value.slice(0, MAX_SMS_CHARS))}
-          rows={4}
+          minRighe={4} maxAltezza={320}
           placeholder={t("Scrivi il tuo messaggio SMS...")}
-          className={`resize-none pr-14 ${error ? "border-destructive" : ""}`}
+          className={`pr-14 ${error ? "border-destructive" : ""}`}
         />
         <span className={`absolute bottom-2 right-2 text-xs ${counterColor}`}>
           {charCount}/{smsInfo.caratteriPerParte}

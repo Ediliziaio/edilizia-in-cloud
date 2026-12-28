@@ -11,7 +11,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -160,7 +160,7 @@ export function AzioniInvioImportata(
             </div>
             <div>
               <Label>{t("Messaggio")}</Label>
-              <Textarea disabled={!canPrepare} value={messaggio} onChange={(e) => setMessaggio(e.target.value)} rows={isMobile ? 6 : 9} className="resize-y" />
+              <TestoCheCresce disabled={!canPrepare} value={messaggio} onChange={(e) => setMessaggio(e.target.value)} minRighe={isMobile ? 6 : 9} maxAltezza={480} />
               <p className="mt-1 text-xs text-muted-foreground max-sm:hidden">{t("Il riepilogo del documento (righe e totali) viene aggiunto sotto il messaggio.")}</p>
             </div>
           </div>

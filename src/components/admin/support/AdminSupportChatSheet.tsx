@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import styles from "./SupportDesk.module.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -380,7 +380,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
             </div>
             <div className="flex shrink-0 items-end gap-2 bg-card p-3">
               <CannedResponsesPicker onSelect={(content) => setNewMessage((draft) => draft.trim() ? draft + "\n\n" + content : content)} />
-              <Textarea
+              <TestoCheCresce
                 value={newMessage}
                 onChange={(event) => { const text = event.target.value; setNewMessage(() => text); }}
                 onKeyDown={(event) => {
@@ -391,8 +391,8 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
                 }}
                 aria-label="Risposta"
                 placeholder={colleague ? "In carico a un collega" : "Scrivi una risposta…"}
-                className="max-h-28 min-h-11 flex-1 resize-y"
-                rows={1}
+                className="min-h-11 flex-1"
+                minRighe={1} maxAltezza={200}
               />
               <Button type="button" size="icon" aria-label="Invia risposta" className="h-11 w-11 shrink-0" onClick={() => void handleSend()} disabled={!newMessage.trim() || sending || !user || colleague || convLoading || convError}>
                 <Send aria-hidden="true" className="h-4 w-4" />

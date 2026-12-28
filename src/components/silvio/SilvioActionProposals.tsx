@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -521,10 +521,10 @@ function ProposalEditDialog({
               </div>
               <div>
                 <Label>{t("Testo (HTML)")}</Label>
-                <Textarea
+                <TestoCheCresce
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  rows={10}
+                  minRighe={10} maxAltezza={480}
                   placeholder={t("(lascia vuoto per usare il template predefinito)")}
                   className="text-xs font-mono"
                 />

@@ -14,6 +14,7 @@ import {assertCommercialMessageSend,commercialMessageColumns,commercialManualMes
  * piattaforma (TELNYX_MASTER_API_KEY), come le campagne.
  */
 import { risolviTelnyx } from "./telnyxApiKey.ts";
+import { numeroWhatsApp } from "./sequenzaContatto.ts";
 
 const ENTITA_AMMESSE = ["preventivo", "cantiere", "fattura", "intervento", "documento"];
 const TIPI_AMMESSI = ["manual", "automation", "api"];
@@ -92,13 +93,16 @@ export async function inviaSmsSingolo(admin: any, p: {
       throw error;
     }
   }
+  // Telnyx vuole +39…: in anagrafica il numero è spesso scritto con gli spazi o senza prefisso.
+  const cifre = numeroWhatsApp(p.to);
+  const destinatario = cifre ? `+${cifre}` : p.to;
   let res: Response;
   try {
     await assertCommercialMessageSend(admin,commercialInput);
     res = await fetch("https://api.telnyx.com/v2/messages", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: mittente, to: p.to, text: p.body, type: "SMS", ...(profiloInvio ? { messaging_profile_id: profiloInvio } : {}) }),
+      body: JSON.stringify({ from: mittente, to: destinatario, text: p.body, type: "SMS", ...(profiloInvio ? { messaging_profile_id: profiloInvio } : {}) }),
     });
   } catch (e) {
     await admin.from("sms_messages").update({ status: "failed", error_message: `Rete: ${e instanceof Error ? e.message : e}`.slice(0, 500) }).eq("id", riga.id);

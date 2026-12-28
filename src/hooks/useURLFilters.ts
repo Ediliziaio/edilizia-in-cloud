@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useParametriSubito } from "@/hooks/useParametriSubito";
 
 type ParamDef<T> = {
   key: string;
@@ -47,10 +48,12 @@ export function useURLFilters<
   // L'indirizzo a cui si sta lavorando, insieme a quello letto al rendering da cui è partito.
   const inCostruzione = useRef<{ base: string; params: URLSearchParams } | null>(null);
 
+  const [letti, segna] = useParametriSubito(searchParams);
+
   // Read current values from URL
   const params = {} as any;
   for (const [stateKey, def] of Object.entries(defs)) {
-    const raw = searchParams.get(def.key);
+    const raw = letti.get(def.key);
     if (raw !== null && raw !== "") {
       params[stateKey] = def.deserialize ? def.deserialize(raw) : raw;
     } else {
@@ -67,8 +70,9 @@ export function useURLFilters<
     const next = inCostruzione.current?.base === base ? inCostruzione.current.params : new URLSearchParams(searchParams);
     modifica(next);
     inCostruzione.current = { base, params: next };
+    segna(new URLSearchParams(next));
     setSearchParams(new URLSearchParams(next), { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, segna]);
 
   const setParam = useCallback(<K extends keyof D>(key: K, value: D[K]["defaultValue"]) => {
     scrivi((next) => applica(next, defsRef.current[key as string], value));
