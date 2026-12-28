@@ -47,6 +47,9 @@ export interface CommercialQuoteRow {
   status?: string | null;
   total?: number | string | null;
   subtotal?: number | string | null;
+  discount_amount?: number | string | null;
+  discount_percent?: number | string | null;
+  prezzo_manuale?: number | string | null;
   created_at?: string | null;
   sent_at?: string | null;
   signed_at?: string | null;
@@ -638,7 +641,7 @@ function buildLeadQuality(contacts: CommercialContactRow[]): CommercialPerforman
 function buildMargin(quotes: CommercialQuoteRow[]): CommercialPerformanceReport["margin"] {
   const marginRows = quotes
     .map((quote) => {
-      const valueCents = quoteValueCents(quote);
+      const valueCents = quoteNetCents(quote);
       const marginCents = quoteMarginCents(quote);
       return marginCents === null || valueCents <= 0 ? null : { valueCents, marginCents };
     })
@@ -738,8 +741,14 @@ function opportunityValueCents(opportunity: CommercialOpportunityRow) {
   return toCents(opportunity.value);
 }
 
+/** Il venduto senza IVA e già scontato: i costi sono senza IVA, e tolti dal totale ivato gonfiavano il margine. */
+function quoteNetCents(quote: CommercialQuoteRow) {
+  const subtotal = toCents(quote.subtotal);
+  return subtotal > 0 ? subtotal - toCents(quote.discount_amount) : quoteValueCents(quote);
+}
+
 export function quoteMarginCents(quote: CommercialQuoteRow) {
-  const valueCents = quoteValueCents(quote);
+  const valueCents = quoteNetCents(quote);
   const internalCost = toCents(quote.totale_costo_interno);
   const overhead = toCents(quote.totale_overhead);
   if (valueCents > 0 && (internalCost > 0 || overhead > 0)) return valueCents - internalCost - overhead;
@@ -752,7 +761,7 @@ export function quoteMarginCents(quote: CommercialQuoteRow) {
 
 /** Il margine di un preventivo col peso per le medie: lo stesso conto in ogni riquadro. `null` se non è noto. */
 export function quoteMarginPesato(quote: CommercialQuoteRow): { pct: number; valore: number } | null {
-  const valore = quoteValueCents(quote), margine = quoteMarginCents(quote);
+  const valore = quoteNetCents(quote), margine = quoteMarginCents(quote);
   return margine === null || valore <= 0 ? null : { pct: (margine / valore) * 100, valore };
 }
 

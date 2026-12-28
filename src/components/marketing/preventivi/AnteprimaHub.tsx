@@ -371,7 +371,8 @@ export function AnteprimaHub({
   // Una bozza si apre direttamente nella modifica: il bottone lo dice.
   const apriInModifica = modifica && r.stato_unif === "bozza" && r.href.endsWith("/modifica");
   const commessaQuote = useCommessaDelPreventivo(company, q?.id);
-  const commessa = p?.ordineId ?? commessaQuote.data ?? null;
+  const commessa = p?.ordineId ?? (commessaQuote.data && !commessaQuote.data.nelCestino ? commessaQuote.data.id : null);
+  const commessaNelCestino = !commessa && commessaQuote.data?.nelCestino ? commessaQuote.data : null;
   const computo = useCollegamentiComputo(company, r.id, r.tipo === "computo");
   const opportunita = q?.opportunity_id || p?.opportunitaId || computo.data?.opportunita || null;
   // Le schede vere dietro al preventivo: contatto, cliente, opportunità, sopralluogo.
@@ -768,7 +769,7 @@ export function AnteprimaHub({
                             <Collegamento key={x.id} icona={ClipboardList} etichetta={t("Sopralluogo")} nome={x.codice || t("Sopralluogo")} vai={`/azienda/sopralluoghi/${x.id}`} />
                           ))}
                           {!commessaQuote.isLoading && (
-                            <Collegamento icona={Briefcase} etichetta={t("Commessa")} nome={commessa ? t("Apri la commessa") : null} vai={commessa && perm.canViewOrders ? `/azienda/ordini/${commessa}` : null} vuoto={perm.canViewOrders ? t("Nessuna commessa") : undefined} />
+                            <Collegamento icona={Briefcase} etichetta={t("Commessa")} nome={commessa ? t("Apri la commessa") : null} vai={commessa && perm.canViewOrders ? `/azienda/ordini/${commessa}` : null} vuoto={!perm.canViewOrders ? undefined : commessaNelCestino ? [t("Commessa nel cestino"), commessaNelCestino.codice].filter(Boolean).join(": ") : commessaQuote.isError ? t("Errore nel caricamento dei dati") : t("Nessuna commessa")} />
                           )}
                           {modifica && !firmato && !schede.isError && (!chi.length || !opportunita || (eliminate && (contattoNascosto || opportunitaNascosta))) && (
                             <Link className="inline-block text-xs text-muted-foreground underline hover:text-foreground" to={r.href}>

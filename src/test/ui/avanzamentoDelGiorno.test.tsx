@@ -333,3 +333,26 @@ describe("Quantità già contate approvando il rapportino", () => {
     expect(quantitaContateConApprovazione({ ...rapportino, firma_cliente_url: "firma.png" }).size).toBe(0);
   });
 });
+
+// 28/12/2026: con più di 40 lavorazioni e almeno una in corso la griglia parte da «In corso», e quel filtro
+// chiamava una funzione dichiarata più sotto: il rendiconto si chiudeva con «Qualcosa è andato storto».
+describe("una commessa con tante lavorazioni", () => {
+  const tante = () => Array.from({ length: 62 }, (_, i) => sottofase({
+    sottofase_id: `s${i}`, lavorazione: `Voce ${i}`, ...(i === 0 ? { quantita_fatta: 10, percentuale: 25 } : {}),
+  }));
+
+  it("si apre su quelle in corso", async () => {
+    disegna(tante());
+    expect(await screen.findByText("Voce 0")).toBeInTheDocument();
+    expect(screen.queryByText("Voce 1")).toBeNull();
+  });
+
+  it("passa da «Tutte» a «Compilate» senza fermarsi", async () => {
+    disegna(tante());
+    await screen.findByText("Voce 0");
+    fireEvent.click(screen.getByRole("button", { name: /^Tutte/ }));
+    expect(await screen.findByText("Voce 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Compilate/ }));
+    await waitFor(() => expect(screen.queryByText("Voce 1")).toBeNull());
+  });
+});

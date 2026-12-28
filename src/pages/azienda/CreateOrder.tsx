@@ -168,6 +168,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     },
   });
   const invoiceAppliedRef = useRef<string | null>(null);
+  const garaApplicataRef = useRef(false);
   // Preventivo da importare: parte da ?quote_id ma è scegliibile anche in pagina
   // tramite il selettore ImportFromQuotePicker.
   // Fermo all'apertura, come la bozza che ne dipende.
@@ -182,7 +183,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const fontiSilvio = useMemo(() => fontiDalLink(searchParams), [searchParams]);
   const appliedQuoteRef = useRef<string | null>(null);
   // La bozza ripresa era già nata da questo preventivo: con quale impronta, se era già stato riportato.
-  const bozzaDelPreventivoRef = useRef<{ id: string; impronta: string | null } | null>(null);
+  const bozzaDelPreventivoRef = useRef<{ id: string; impronta: string | null; contratto: boolean } | null>(null);
   const [preventivoApplicato, setPreventivoApplicato] = useState<string | null>(null);
   // «Cancella bozza» fa ripartire dal preventivo, anche se è lo stesso di prima.
   const [ripartenze, setRipartenze] = useState(0);
@@ -353,8 +354,13 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     setInstallments(contrattoImportato ? newInstallments : prefillExpectedDates(newInstallments));
   };
 
+  // Da una commessa generale o da una gara la bozza ha una chiave sua: non copre quella di una commessa libera.
+  const [origineBozza] = useState(() => {
+    const generale = searchParams.get("generale"), gara = searchParams.get("gara");
+    return generale ? `generale-${generale}` : gara ? `gara-${gara}` : null;
+  });
   // ── Draft auto-save ─────────────────────────────────────────
-  const { loadDraft, saveDraft, clearDraft, draftRestored, setDraftRestored, dateToIso, isoToDate } = useOrderDraft(effectiveCompany?.id, undefined, preventivoDaUrl);
+  const { loadDraft, saveDraft, clearDraft, draftRestored, setDraftRestored, dateToIso, isoToDate } = useOrderDraft(effectiveCompany?.id, undefined, preventivoDaUrl, origineBozza);
   const { bonusMultipli: bonusMultipliEnabled } = useBonusFiscaliFlags();
   // Le fasi con cui parte la commessa: il modello di partenza dell'azienda, se ne ha scelto uno.
   const fasiDiPartenza = useFasiDiPartenza();
@@ -422,13 +428,13 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     cantiereTouchedRef.current = false;
     indirizzoContrattoRef.current = null;
     lastCantiereCustomerRef.current = null;
-    // Un ordine creato da una commessa generale parte pulito: la bozza è di un'altra commessa nuova.
-    const draft = searchParams.get("generale") || searchParams.get("gara") ? null : loadDraft();
+    // Da una commessa generale o da una gara si riprende solo la loro bozza (`origineBozza`), mai quella di un'altra commessa.
+    const draft = loadDraft();
     if (!draft || !bozzaHaContenuto(draft)) return;
     if (draft.quoteId) {
       // Scelto dal selettore: senza questo tornavano le righe ma non il collegamento, e la commessa nasceva sciolta.
       setSelectedQuoteId(draft.quoteId);
-      bozzaDelPreventivoRef.current = { id: draft.quoteId, impronta: draft.preventivoApplicato ?? null };
+      bozzaDelPreventivoRef.current = { id: draft.quoteId, impronta: draft.preventivoApplicato ?? null, contratto: !!draft.contractExtract };
       setPreventivoApplicato(draft.preventivoApplicato ?? null);
       materialiAITolti.current = draft.materialiDalComputoTolti === true;
     }
@@ -468,7 +474,6 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       const ex = parseContractExtract(draft.contractExtract);
       standardApplicatoRef.current = ex; // Conserva eventuali adattamenti manuali della bozza.
       setContrattoImportato(ex);
-    setOfficeAssignments({});
     }
     if (draft.orderItems?.length) setOrderItems(draft.orderItems);
     if (draft.bonusLines?.length) setBonusLines(draft.bonusLines);
@@ -529,7 +534,10 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     const ripresa = bozzaDelPreventivoRef.current?.id === selectedQuoteId ? bozzaDelPreventivoRef.current.impronta : null;
     if (createdOrderIdRef.current) return;
     if (ripresa === impronta) { setOrderItems((righe) => riagganciaRighe(righe, quotePrefill.orderItems)); return; }
-    if (ripresa) toast.info(t("Il preventivo è cambiato"), { description: t("Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati."), duration: 10000 });
+    if (ripresa) toast.info(t("Il preventivo è cambiato"), { description: [
+      t("Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati."),
+      bozzaDelPreventivoRef.current?.contratto && t("I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo."),
+    ].filter(Boolean).join(" "), duration: 10000 });
     setContrattoImportato(null);
     setOfficeAssignments({});
     setContractSource(null);
@@ -550,7 +558,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       setBonusLines(quotePrefill.bonusLines);
       setValue("has_building_bonus", true);
     }
-  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, preventivoDaUrl, ripartenze]);
+  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, preventivoDaUrl, ripartenze, t]);
 
   // Il preventivo della bozza ripresa non c'è più (o non lo si può più vedere): si dice, e la commessa si può creare lo stesso.
   useEffect(() => {
@@ -901,7 +909,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     setContractSource(null);
     standardApplicatoRef.current = null;
     clearDraft();
-    reset({ ...orderDefaultValues,
+    reset({ ...orderDefaultValues, pipeline_id: pipelineDaPercorso,
       customer_id: customers.find(customer => customer.id === customerIdDaUrl)?.id ?? "",
       assigned_to: onlyAssigned ? user?.id ?? "" : "",
     });
@@ -925,13 +933,15 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     appliedQuoteRef.current = null;
     clienteDelPreventivoRef.current = null;
     bozzaDelPreventivoRef.current = null;
+    // Anche i dati della fattura o della gara da cui si è aperta la pagina tornano, come all'apertura.
+    invoiceAppliedRef.current = null;
+    garaApplicataRef.current = false;
     materialiAITolti.current = false;
     setComputoDaCollegare(null);
     setPreventivoApplicato(null);
     setSelectedQuoteId(preventivoDaUrl);
     setRipartenze((n) => n + 1);
-  }, [preventivoDaUrl, clearDraft, reset, modelloIniziale, scegliModelloFasi, customers, customerIdDaUrl, onlyAssigned, user?.id]);
-
+  }, [preventivoDaUrl, clearDraft, reset, modelloIniziale, scegliModelloFasi, customers, customerIdDaUrl, onlyAssigned, user?.id, pipelineDaPercorso]);
 
 
   // ── Cliente passato nell'indirizzo (?customer_id) ─────────────────────────
@@ -960,13 +970,12 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     queryKey: ["gara-vinta-per-commessa", effectiveCompany?.id, garaDaUrl], enabled: !!effectiveCompany?.id && !!garaDaUrl, staleTime: 60_000,
     queryFn: () => leggiGaraVinta(effectiveCompany!.id, garaDaUrl!),
   });
-  const garaApplicataRef = useRef(false);
   useEffect(() => {
     if (!garaVinta || garaApplicataRef.current) return;
     garaApplicataRef.current = true;
     if (!getValues("description")?.trim()) setValue("description", garaVinta.titolo);
     if (!getValues("internal_notes")?.trim()) setValue("internal_notes", garaVinta.nota);
-  }, [garaVinta, getValues, setValue]);
+  }, [garaVinta, getValues, setValue, ripartenze]);
   // Il cliente del preventivo: quello scelto per lui, se è fra i clienti dell'azienda. Solo se manca si apre
   // «Nuovo cliente» già compilato: fino al 28/12/2026 si apriva sempre, e nasceva un doppione.
   useEffect(() => {
@@ -1002,7 +1011,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     if (!getValues("description")?.trim()) setValue("description",prefill.description);
     if (!getValues("internal_notes")?.trim()) setValue("internal_notes",prefill.internal_notes);
     // Non copia importo, incassi, date lavori, avanzamento o articoli da ordinare.
-  }, [invoiceSource.data,effectiveCompany?.id,invoiceId,getValues,setValue]);
+  }, [invoiceSource.data,effectiveCompany?.id,invoiceId,getValues,setValue,ripartenze]);
 
   // Nuovo lavoro per un cliente che c'è già: si riparte dalle righe di un suo lavoro precedente (09/11/2026).
   // Anche da un suo preventivo di tempo fa: si copiano le righe, senza legare la commessa a quel preventivo

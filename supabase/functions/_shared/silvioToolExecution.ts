@@ -653,7 +653,7 @@ export function applyStaffScope(data: unknown, scope: StaffScope, domain?: strin
         if(!scope.nascondiIncassi && typeof v === "boolean" && /^(incassata_tutta|is_paid|deposit_paid|balance_paid|is_fully_paid)$/i.test(k)) {out[k]=v;continue;}
         const economicPersonal = /salary|stipend|retribuz|hourly|costo_orario|tariffa|cedolin|net_salary|gross_salary|inps/i.test(k) || (personal && /cost|costo|budget|preventivo|note/i.test(k));
         if (scope.nascondiPersonale && economicPersonal) { out[k] = VALORE_NASCOSTO; continue; }
-        if (scope.nascondiCosti && /cost|costo|acquist|consuntivo|costi|spes[ae]/i.test(k) && typeof v !== "object") { out[k] = VALORE_NASCOSTO; continue; }
+        if (scope.nascondiCosti && /cost|costo|acquist|consuntivo|costi|spes[ae]|overhead/i.test(k) && typeof v !== "object") { out[k] = VALORE_NASCOSTO; continue; }
         if (scope.nascondiIncassi && /is_paid|paid_date|deposit_paid|balance_paid|incassata_tutta|is_fully_paid|stato_incass|stato_pagament/i.test(k)) { out[k] = VALORE_NASCOSTO; continue; }
         if (scope.nascondiMargini && RE_MARGINE.test(k)) { out[k] = VALORE_NASCOSTO; continue; }
         if (importiQui && RE_IMPORTO.test(k) && !/cost|costo|acquist/i.test(k) && typeof v !== "object") { out[k] = VALORE_NASCOSTO; continue; }

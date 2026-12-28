@@ -219,7 +219,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   return <div className="space-y-3 md:flex md:flex-1 md:flex-col">
     {pronto && children}
     {stato.errore && <div role="alert" className="space-y-2 rounded-md border border-allerta-300 bg-allerta-50 p-3 text-sm text-allerta-950">
-      <p>{stato.errore}</p>
+      <p>{tr(stato.errore)}</p>
       <Button variant="outline" size="sm" disabled={caricando} onClick={() => {
         if (stato.conflitto) { void riapri(); return; }
         flushSync(() => setStato(s => ({ ...s, pronto: false })));
