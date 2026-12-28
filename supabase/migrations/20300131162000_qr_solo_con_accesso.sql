@@ -2,8 +2,7 @@
 -- pubblica cercava solo access_level='public'. Ora lo apre chi è collegato e lavora nella stessa azienda
 -- (non i clienti né i segnalatori, non un utente bloccato, non un'altra azienda). Chi non è collegato
 -- riceve solo «serve l'accesso». I permessi di esecuzione restano quelli di prima.
--- IN ATTESA del sì di Florin: poi si applica con apply_migration, si sposta in supabase/migrations con la
--- versione registrata e si riallinea il registro.
+-- Applicata il 28/12/2026.
 CREATE OR REPLACE FUNCTION public.authorization_resolve_public_qr(_token text,_user_agent text DEFAULT NULL,_referrer text DEFAULT NULL,_device jsonb DEFAULT '{}'::jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

@@ -27,7 +27,7 @@ beforeAll(async () => {
     INSERT INTO multi_company_access VALUES('${UTENTI.collegato}','${AZIENDA}','active',null),('${UTENTI.scaduto}','${AZIENDA}','active',now()-interval '1 day');`);
   await db.exec(readFileSync("supabase/migrations/20261229004000_company_dynamic_qr_codes.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810075000_public_qr_resolver_compatibility.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations-pending/qr_solo_con_accesso.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20300131162000_qr_solo_con_accesso.sql", "utf8"));
   await db.exec(`GRANT USAGE ON SCHEMA public,auth TO anon,authenticated;
     INSERT INTO company_qr_codes(id,company_id,name,qr_type,destination_url,public_token,access_level,created_by)
     VALUES('${QR}','${AZIENDA}','Interno','url','/azienda/magazzino','interno','private','${UTENTI.titolare}');`);
