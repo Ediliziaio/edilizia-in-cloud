@@ -84404,5 +84404,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "El importe ya incluye el IVA",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Ningún trabajo ejecutado: el acta vale 0 € y no se puede emitir. Escribe las cantidades o los porcentajes.",
   "È un reso a un fornitore? Sceglilo qui": "¿Es una devolución a un proveedor? Elígelo aquí",
+  "Importazione dei documenti": "Importación de documentos",
+  "Controllo dello stato di una fattura": "Comprobación del estado de una factura",
+  "Avviso arrivato dal programma": "Aviso recibido del programa",
+  "Avviso del programma rifiutato": "Aviso del programa rechazado",
+  "Invio del saldo di una fattura": "Envío del saldo de una factura",
+  "Invio di un incasso parziale": "Envío de un cobro parcial",
+  "Annullamento di un incasso": "Anulación de un cobro",
+  "Operazione con il programma": "Operación con el programa",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "No he podido leer el registro. Inténtalo de nuevo en un momento.",
 };
 export default dizionario;

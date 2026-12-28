@@ -84404,5 +84404,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "The amount already includes VAT",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "No work done: the report is worth €0 and cannot be issued. Enter the quantities or percentages.",
   "È un reso a un fornitore? Sceglilo qui": "Is this a return to a supplier? Choose it here",
+  "Importazione dei documenti": "Document import",
+  "Controllo dello stato di una fattura": "Invoice status check",
+  "Avviso arrivato dal programma": "Notice received from the program",
+  "Avviso del programma rifiutato": "Program notice rejected",
+  "Invio del saldo di una fattura": "Invoice payment sent",
+  "Invio di un incasso parziale": "Partial payment sent",
+  "Annullamento di un incasso": "Payment cancellation",
+  "Operazione con il programma": "Operation with the program",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "I couldn't read the log. Try again shortly.",
 };
 export default dizionario;

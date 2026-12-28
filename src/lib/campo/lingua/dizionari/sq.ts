@@ -84666,5 +84666,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "Shuma e përfshin tashmë TVSH-në",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Asnjë punë e kryer: procesverbali vlen 0 € dhe nuk mund të lëshohet. Shkruani sasitë ose përqindjet.",
   "È un reso a un fornitore? Sceglilo qui": "Është kthim te një furnitor? Zgjidheni këtu",
+  "Importazione dei documenti": "Importimi i dokumenteve",
+  "Controllo dello stato di una fattura": "Kontrolli i gjendjes së një fature",
+  "Avviso arrivato dal programma": "Njoftim i ardhur nga programi",
+  "Avviso del programma rifiutato": "Njoftimi i programit u refuzua",
+  "Invio del saldo di una fattura": "Dërgimi i shlyerjes së një fature",
+  "Invio di un incasso parziale": "Dërgimi i një arkëtimi të pjesshëm",
+  "Annullamento di un incasso": "Anulimi i një arkëtimi",
+  "Operazione con il programma": "Veprim me programin",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Nuk arrita ta lexoj regjistrin. Provo përsëri pas pak.",
 };
 export default dizionario;

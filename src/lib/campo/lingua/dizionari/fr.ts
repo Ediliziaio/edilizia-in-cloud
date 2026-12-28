@@ -84404,5 +84404,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "Le montant comprend déjà la TVA",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Aucun travail réalisé : le procès-verbal vaut 0 € et ne peut pas être émis. Saisissez les quantités ou les pourcentages.",
   "È un reso a un fornitore? Sceglilo qui": "C'est un retour à un fournisseur ? Choisissez-le ici",
+  "Importazione dei documenti": "Importation des documents",
+  "Controllo dello stato di una fattura": "Vérification de l'état d'une facture",
+  "Avviso arrivato dal programma": "Avis reçu du logiciel",
+  "Avviso del programma rifiutato": "Avis du logiciel refusé",
+  "Invio del saldo di una fattura": "Envoi du solde d'une facture",
+  "Invio di un incasso parziale": "Envoi d'un encaissement partiel",
+  "Annullamento di un incasso": "Annulation d'un encaissement",
+  "Operazione con il programma": "Opération avec le logiciel",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Impossible de lire le registre. Réessayez dans un instant.",
 };
 export default dizionario;

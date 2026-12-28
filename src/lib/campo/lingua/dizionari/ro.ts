@@ -84686,5 +84686,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "Suma include deja TVA",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Nicio lucrare executată: procesul-verbal valorează 0 € și nu poate fi emis. Scrie cantitățile sau procentele.",
   "È un reso a un fornitore? Sceglilo qui": "Este un retur la un furnizor? Alege-l aici",
+  "Importazione dei documenti": "Importul documentelor",
+  "Controllo dello stato di una fattura": "Verificarea stării unei facturi",
+  "Avviso arrivato dal programma": "Notificare primită de la program",
+  "Avviso del programma rifiutato": "Notificarea programului respinsă",
+  "Invio del saldo di una fattura": "Trimiterea achitării unei facturi",
+  "Invio di un incasso parziale": "Trimiterea unei încasări parțiale",
+  "Annullamento di un incasso": "Anularea unei încasări",
+  "Operazione con il programma": "Operațiune cu programul",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Nu am reușit să citesc registrul. Încearcă din nou în scurt timp.",
 };
 export default dizionario;

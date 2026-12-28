@@ -84404,5 +84404,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "Der Betrag enthält bereits die MwSt.",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Keine ausgeführten Arbeiten: Das Protokoll ist 0 € wert und kann nicht ausgestellt werden. Geben Sie Mengen oder Prozentsätze ein.",
   "È un reso a un fornitore? Sceglilo qui": "Rücksendung an einen Lieferanten? Hier auswählen",
+  "Importazione dei documenti": "Import der Dokumente",
+  "Controllo dello stato di una fattura": "Statusprüfung einer Rechnung",
+  "Avviso arrivato dal programma": "Meldung vom Programm erhalten",
+  "Avviso del programma rifiutato": "Meldung des Programms abgelehnt",
+  "Invio del saldo di una fattura": "Übermittlung der Zahlung einer Rechnung",
+  "Invio di un incasso parziale": "Übermittlung eines Teilzahlungseingangs",
+  "Annullamento di un incasso": "Stornierung eines Zahlungseingangs",
+  "Operazione con il programma": "Vorgang mit dem Programm",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Das Protokoll konnte nicht gelesen werden. Versuche es gleich noch einmal.",
 };
 export default dizionario;

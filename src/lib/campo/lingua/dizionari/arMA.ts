@@ -84404,5 +84404,14 @@ const dizionario: Dizionario = {
   "L'importo comprende già l'IVA": "المبلغ فيه الضريبة على القيمة المضافة",
   "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "حتى خدمة ما تدارت: المحضر قيمتو 0 € وما يمكنش يتخرج. كتب الكميات ولا النسب.",
   "È un reso a un fornitore? Sceglilo qui": "واش هادي رجوع للمورد؟ ختارو هنا",
+  "Importazione dei documenti": "استيراد الوثائق",
+  "Controllo dello stato di una fattura": "التحقق من حالة فاتورة",
+  "Avviso arrivato dal programma": "إشعار وصل من البرنامج",
+  "Avviso del programma rifiutato": "ترفض الإشعار ديال البرنامج",
+  "Invio del saldo di una fattura": "صيفط الأداء ديال فاتورة",
+  "Invio di un incasso parziale": "صيفط تحصيل جزئي",
+  "Annullamento di un incasso": "إلغاء تحصيل",
+  "Operazione con il programma": "عملية مع البرنامج",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "ما قدرتش نقرا السجل. عاود حاول من بعد شوية.",
 };
 export default dizionario;
