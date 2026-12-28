@@ -15,7 +15,7 @@ import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/a
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
 import { regole, trova } from "@/lib/custom-fields/anagrafica";
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
-import { useState, useMemo, useEffect, useLayoutEffect, useRef, forwardRef } from "react";
+import { useState, useMemo, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
 import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
 import { CustomFieldValueEditor } from "@/components/shared/CustomFieldValueEditor";
@@ -48,6 +48,7 @@ import { NotaModificabile } from "@/components/marketing/NotaModificabile";
 import { puoModificareNota } from "@/lib/marketing/modificaNota";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -231,18 +232,9 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   }, [effectiveCompany?.id, id]);
   const canSendCompanyLocal = !companyWa.data?.record_only && !permissions.isLoading && (permissions.canEditMarketing || permissions.canEditMarketingContacts || permissions.canEditSettingsIntegrations);
   const [waLocaleSending, setWaLocaleSending] = useState(false);
-  // Auto-grow della textarea composer: cresce col contenuto fino a max-height,
-  // poi scrolla. shadcn Textarea è statica, quindi lo facciamo a mano.
-  const composerRef = useRef<HTMLTextAreaElement>(null);
-  const autoGrow = (el: HTMLTextAreaElement | null) => {
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-  };
-  // Reset altezza quando il testo si svuota (dopo l'invio) o cambia canale.
-  useEffect(() => {
-    if (composerRef.current && !messageText) composerRef.current.style.height = "auto";
-  }, [messageText, messageChannel]);
+  // Il campo del messaggio cresce col testo, anche quando lo riempie un modello: si rilegge intero prima di inviare.
+  const righeMessaggio = compatta ? 2 : 3;
+  const altezzaMassimaMessaggio = compatta ? 250 : 280;
   // Arricchimento dati via motore lead-scraper (solo piattaforma):
   // pre-flight (conferma/ricerca sito) → scraping sito + VIES (visura light)
   // + firmografici/PEC openapi.it → verifica di coerenza P.IVA sito↔contatto.
@@ -1537,17 +1529,16 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             ) : messageChannel === "whatsapp_locale" ? (
               <>
                 {!isPlatformContext && companyWa.data?.record_only && <p className="text-xs text-muted-foreground" role="status">WhatsApp QR Code è disponibile soltanto dalle schede autorizzate. Scegli esplicitamente un altro canale per questo invio.</p>}
-                <Textarea
-                  ref={composerRef}
+                <TestoCheCresce
+                  minRighe={righeMessaggio}
+                  maxAltezza={altezzaMassimaMessaggio}
                   placeholder={tr("Scrivi il messaggio WhatsApp…")}
                   disabled={!isPlatformContext && !canSendCompanyLocal}
                   aria-label={`${tr("Scrivi un messaggio")} · WhatsApp QR Code`}
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value.slice(0, 4096))}
-                  onInput={(e) => autoGrow(e.currentTarget)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendWaLocale(); } }}
-                  rows={1}
-                  className="border-0 bg-muted/50 shadow-none text-xs min-h-[36px] max-h-32 resize-none py-2 flex-1"
+                  className="border bg-background shadow-none text-sm leading-relaxed py-2 flex-1"
                 />
                 <Button
                   size="icon"
@@ -1561,13 +1552,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </>
             ) : (
               <>
-                <Textarea
-                  ref={composerRef}
+                <TestoCheCresce
+                  minRighe={righeMessaggio}
+                  maxAltezza={altezzaMassimaMessaggio}
                   placeholder={messageChannel === "email" ? tr("Scrivi l'email…") : tr("Scrivi l'SMS…")}
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value.slice(0, 5000))}
-                  onInput={(e) => autoGrow(e.currentTarget)}
-                  rows={1}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey && messageText.trim() && !sendMessage.isPending) {
                       e.preventDefault();
@@ -1581,7 +1571,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                       });
                     }
                   }}
-                  className="border-0 bg-muted/50 shadow-none text-xs min-h-[36px] max-h-32 resize-none py-2 flex-1"
+                  className="border bg-background shadow-none text-sm leading-relaxed py-2 flex-1"
                 />
                 <Button
                   size="icon"
@@ -1603,6 +1593,9 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </>
             )}
           </div>
+          {messageChannel !== "whatsapp" && !compatta && (
+            <p className="px-3 pb-2 text-right text-xs text-muted-foreground">{tr("Invio per spedire, Maiusc+Invio per andare a capo")}</p>
+          )}
 
         </div>
     </>
