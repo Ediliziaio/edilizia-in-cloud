@@ -28,7 +28,7 @@ describe("l'avviso sulla numerazione prima di emettere", () => {
     expect(avviso).toHaveTextContent("arriva già alla 238");
     expect(avviso).toHaveTextContent("dovrebbe essere la 239");
     // E dice dove si sistema, perché dopo l'emissione non si cambia più.
-    expect(screen.getByRole("link", { name: /Numeratori/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Numerazione/ })).toHaveAttribute(
       "href",
       expect.stringContaining("sezione=numeratori"),
     );

@@ -27368,7 +27368,7 @@ const dizionario: Dizionario = {
   "Il numero {prossimo} è già stato usato.": "Le numéro {prossimo} a déjà été utilisé.",
   "Nell'archivio di questa azienda il {anno} arriva già alla {massimo}: la prossima dovrebbe essere la {suggerito}. Se emetti adesso, esce un numero doppio — e il numero di una fattura emessa non si cambia più da qui.": "Dans l’archive de cette entreprise, l’année {anno} va déjà jusqu’à {massimo} : la prochaine devrait être la {suggerito}. Si tu émets maintenant, un numéro en double sort — et le numéro d’une facture émise ne se modifie plus d’ici.",
   "Sistemalo in": "Corrige-le dans",
-  "Impostazioni → Fatturazione → Numeratori": "Paramètres → Facturation → Numéroteurs",
+  "Impostazioni → Fatturazione → Numerazione": "Paramètres → Facturation → Numérotation",
   ", scrivendo {numero} in «Prossimo numero».": ", en écrivant {numero} dans « Prochain numéro ».",
   "È la prima fattura di questa azienda.": "C’est la première facture de cette entreprise.",
   "Uscirà con il numero": "Elle sortira avec le numéro",

@@ -27458,7 +27458,7 @@ const dizionario: Dizionario = {
   "Il numero {prossimo} è già stato usato.": "Numărul {prossimo} a fost deja folosit.",
   "Nell'archivio di questa azienda il {anno} arriva già alla {massimo}: la prossima dovrebbe essere la {suggerito}. Se emetti adesso, esce un numero doppio — e il numero di una fattura emessa non si cambia più da qui.": "În arhiva acestei firme, {anno} ajunge deja la {massimo}: următoarea ar trebui să fie {suggerito}. Dacă emiți acum, iese un număr dublu — iar numărul unei facturi emise nu se mai poate schimba de aici.",
   "Sistemalo in": "Rezolvă în",
-  "Impostazioni → Fatturazione → Numeratori": "Setări → Facturare → Numerotare",
+  "Impostazioni → Fatturazione → Numerazione": "Setări → Facturare → Numerotare",
   ", scrivendo {numero} in «Prossimo numero».": ", scriind {numero} în «Următorul număr».",
   "È la prima fattura di questa azienda.": "Este prima factură a acestei firme.",
   "Uscirà con il numero": "Va ieși cu numărul",

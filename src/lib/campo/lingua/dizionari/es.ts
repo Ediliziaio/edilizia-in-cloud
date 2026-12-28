@@ -27368,7 +27368,7 @@ const dizionario: Dizionario = {
   "Il numero {prossimo} è già stato usato.": "El número {prossimo} ya se ha usado.",
   "Nell'archivio di questa azienda il {anno} arriva già alla {massimo}: la prossima dovrebbe essere la {suggerito}. Se emetti adesso, esce un numero doppio — e il numero di una fattura emessa non si cambia più da qui.": "En el archivo de esta empresa el {anno} ya llega a la {massimo}: la siguiente debería ser la {suggerito}. Si emites ahora, sale un número repetido, y el número de una factura emitida ya no se puede cambiar desde aquí.",
   "Sistemalo in": "Corrígelo en",
-  "Impostazioni → Fatturazione → Numeratori": "Ajustes → Facturación → Numeradores",
+  "Impostazioni → Fatturazione → Numerazione": "Ajustes → Facturación → Numeración",
   ", scrivendo {numero} in «Prossimo numero».": ", escribiendo {numero} en «Próximo número».",
   "È la prima fattura di questa azienda.": "Es la primera factura de esta empresa.",
   "Uscirà con il numero": "Saldrá con el número",

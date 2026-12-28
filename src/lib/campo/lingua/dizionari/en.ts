@@ -27368,7 +27368,7 @@ const dizionario: Dizionario = {
   "Il numero {prossimo} è già stato usato.": "Number {prossimo} has already been used.",
   "Nell'archivio di questa azienda il {anno} arriva già alla {massimo}: la prossima dovrebbe essere la {suggerito}. Se emetti adesso, esce un numero doppio — e il numero di una fattura emessa non si cambia più da qui.": "In this company's archive {anno} already goes up to {massimo}: the next one should be {suggerito}. If you issue now, a duplicate number comes out — and the number of an issued invoice can no longer be changed from here.",
   "Sistemalo in": "Fix it in",
-  "Impostazioni → Fatturazione → Numeratori": "Settings → Invoicing → Number sequences",
+  "Impostazioni → Fatturazione → Numerazione": "Settings → Invoicing → Numbering",
   ", scrivendo {numero} in «Prossimo numero».": ", by writing {numero} in «Next number».",
   "È la prima fattura di questa azienda.": "It's this company's first invoice.",
   "Uscirà con il numero": "It will be issued with number",
