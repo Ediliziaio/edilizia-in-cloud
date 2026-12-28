@@ -52606,7 +52606,7 @@ const dizionario: Dizionario = {
   "Ultima sincronizzazione:": "Ultima sincronizare:",
   "recensioni": "recenzii",
   "Scollegare Google Business Profile?": "Deconectezi Google Business Profile?",
-  "Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.": "Recenziile deja importate rămân în EiC, dar nu vei mai primi actualizări noi de la Google. Poți reconecta oricând.",
+  "Le recensioni importate vengono rimosse da EiC; su Google restano. Ricollegando puoi importarle di nuovo.": "Recenziile importate se șterg din EiC; pe Google rămân. Dacă reconectezi, le poți importa din nou.",
   "Google Ads collegato — seleziona l'account": "Google Ads conectat — selectează contul",
   "Errore selezione account": "Eroare la selectarea contului",
   "Sync completata: {n} campagne": "Sincronizare finalizată: {n} campanii",

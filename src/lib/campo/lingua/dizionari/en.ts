@@ -52511,7 +52511,7 @@ const dizionario: Dizionario = {
   "Ultima sincronizzazione:": "Last sync:",
   "recensioni": "reviews",
   "Scollegare Google Business Profile?": "Unlink Google Business Profile?",
-  "Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.": "The reviews already imported stay in EiC, but you will no longer get new updates from Google. You can link it again at any time.",
+  "Le recensioni importate vengono rimosse da EiC; su Google restano. Ricollegando puoi importarle di nuovo.": "The imported reviews are removed from EiC; they stay on Google. If you link it again, you can import them again.",
   "Google Ads collegato — seleziona l'account": "Google Ads linked — select the account",
   "Errore selezione account": "Error selecting the account",
   "Sync completata: {n} campagne": "Sync complete: {n} campaigns",

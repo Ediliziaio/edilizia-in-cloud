@@ -52606,7 +52606,7 @@ const dizionario: Dizionario = {
   "Ultima sincronizzazione:": "Sinkronizimi i fundit:",
   "recensioni": "vlerësime",
   "Scollegare Google Business Profile?": "Ta shkëput Google Business Profile?",
-  "Le recensioni già importate restano in EiC, ma non riceverai più nuovi aggiornamenti da Google. Puoi ricollegare in qualsiasi momento.": "Vlerësimet e importuara tashmë mbeten në EiC, por nuk do të marrësh më përditësime të reja nga Google. Mund ta rilidhësh në çdo kohë.",
+  "Le recensioni importate vengono rimosse da EiC; su Google restano. Ricollegando puoi importarle di nuovo.": "Vlerësimet e importuara hiqen nga EiC; në Google mbeten. Kur ta rilidhësh, mund t'i importosh përsëri.",
   "Google Ads collegato — seleziona l'account": "Google Ads u lidh — zgjidh llogarinë",
   "Errore selezione account": "Gabim në zgjedhjen e llogarisë",
   "Sync completata: {n} campagne": "Sinkronizimi përfundoi: {n} fushata",
