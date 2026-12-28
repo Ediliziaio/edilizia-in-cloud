@@ -84450,5 +84450,18 @@ const dizionario: Dizionario = {
   "{n} confermati": "{n} confirmés",
   "È cambiato mentre lo guardavi: aprilo e controllalo.": "Il a changé pendant que vous le regardiez : ouvrez-le et contrôlez-le.",
   "È stato annullato.": "Il a été annulé.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Impossible de lire la liste. Réessayez dans un instant.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Téléchargez une copie de vos données ou demandez la suppression de votre compte.",
+  "Apri «I miei dati»": "Ouvrir « Mes données »",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} devient son rôle principal, à la place de {prima}.",
+  "Tiene i permessi d'ufficio.": "Les droits de bureau sont conservés.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "Pour revenir en arrière : dans sa fiche, sous « Permissions », choisissez « {prima} » comme rôle principal puis confirmez en gardant les droits actuels.",
+  "Diventa {ruolo}?": "Devient {ruolo} ?",
+  "Diventa {ruolo}": "Devient {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "« Devient… » change le rôle principal ; « Aussi… » le conserve et ajoute où la personne apparaît. Appliqué immédiatement.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Reste en « Lecture seule » : consultation sans modification. Après confirmation, désactivable ci-dessous.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Les choix par activité ne sont pas encore actifs : utilisez « Données, limites et modèles ».",
+  "Le scelte per singola attività non sono ancora attive.": "Les choix par activité ne sont pas encore actifs.",
+  "«Diventa Venditore»": "« Devient Commercial »",
 };
 export default dizionario;

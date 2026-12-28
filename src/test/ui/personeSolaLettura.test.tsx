@@ -109,7 +109,7 @@ describe("Schede di Persone & Accessi", () => {
     apri();
     const dettagli = screen.getByText("Una persona può avere più ruoli").closest("details")!;
     expect(dettagli).not.toHaveAttribute("open");
-    expect(dettagli).toHaveTextContent("Aggiungi ruolo Venditore");
+    expect(dettagli).toHaveTextContent("Diventa Venditore");
   });
 });
 

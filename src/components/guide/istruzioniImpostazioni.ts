@@ -11,7 +11,7 @@ export const istruzioniImpostazioni: Record<string, string[]> = {
   ],
   "/azienda/impostazioni/persone": [
     "In «Utenti» cerca la persona e controlla quali ruoli possiede già. Se l’accesso è in sola lettura, chiedi all’amministratore di intervenire.",
-    "Per un impiegato che svolge anche attività commerciali, apri il menu della sua riga e scegli «Aggiungi ruolo Venditore».",
+    "Per un impiegato che svolge anche attività commerciali, apri il menu della sua riga e scegli «Diventa Venditore»: diventa il ruolo principale e i permessi d’ufficio restano.",
     "Controlla i dati prima di confermare. Passa a «Venditori» e verifica che la persona compaia senza un secondo account."
   ],
   "/azienda/impostazioni/branding": [
