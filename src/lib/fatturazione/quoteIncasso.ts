@@ -64,6 +64,13 @@ export function verificaQuoteIncasso(
   if (ids.size !== commesse.length || !Number.isSafeInteger(totaleCentesimi) || totaleCentesimi <= 0) {
     return { quote: [], valido: false, assegnato: 0 };
   }
+  // Una commessa sola: non c'è niente da ripartire, l'incasso è tutto suo. Finché il campo restava vuoto
+  // «Registra incasso» rimaneva spento senza dire perché (28/12/2026).
+  if (commesse.length === 1) {
+    const [unica] = commesse;
+    const disponibile = Math.round((unica.totale - unica.incassato) * 100);
+    return { quote: [{ ordine_id: unica.ordine_id, centesimi: totaleCentesimi }], valido: totaleCentesimi <= disponibile, assegnato: totaleCentesimi };
+  }
   let valido = !Object.entries(importi).some(([id, valore]) => !ids.has(id) && valore.trim() !== "");
   let assegnato = 0;
   const quote: QuotaIncasso[] = [];

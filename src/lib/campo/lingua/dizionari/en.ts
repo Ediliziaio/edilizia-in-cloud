@@ -84544,5 +84544,7 @@ const dizionario: Dizionario = {
   "Questo preventivo è già vinto e resta com'era: per cambiarlo crea una nuova versione": "This quote is already won and stays as it was: to change it, create a new version",
   "Un'altra versione di questo preventivo è già una commessa: aprila dal preventivo e portaci la differenza.": "Another version of this quote is already a job: open it from the quote and add the difference.",
   "Rata di {importo}": "Instalment of {importo}",
+  "L'incasso va sulla commessa {nome}.": "The payment goes to job {nome}.",
+  "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "To record the payment, assign the full amount to the jobs.",
 };
 export default dizionario;

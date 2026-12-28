@@ -84544,5 +84544,7 @@ const dizionario: Dizionario = {
   "Questo preventivo è già vinto e resta com'era: per cambiarlo crea una nuova versione": "Dieses Angebot ist bereits gewonnen und bleibt unverändert: Für Änderungen eine neue Version erstellen",
   "Un'altra versione di questo preventivo è già una commessa: aprila dal preventivo e portaci la differenza.": "Eine andere Version dieses Angebots ist bereits ein Auftrag: vom Angebot aus öffnen und die Differenz übernehmen.",
   "Rata di {importo}": "Rate über {importo}",
+  "L'incasso va sulla commessa {nome}.": "Der Zahlungseingang geht an den Auftrag {nome}.",
+  "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Um den Zahlungseingang zu erfassen, den gesamten Betrag auf die Aufträge verteilen.",
 };
 export default dizionario;

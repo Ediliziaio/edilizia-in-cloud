@@ -84806,5 +84806,7 @@ const dizionario: Dizionario = {
   "Questo preventivo è già vinto e resta com'era: per cambiarlo crea una nuova versione": "Kjo ofertë është fituar dhe mbetet siç ishte: për ta ndryshuar krijo një version të ri",
   "Un'altra versione di questo preventivo è già una commessa: aprila dal preventivo e portaci la differenza.": "Një version tjetër i kësaj oferte është tashmë punë: hape nga oferta dhe shto diferencën.",
   "Rata di {importo}": "Këst prej {importo}",
+  "L'incasso va sulla commessa {nome}.": "Arkëtimi shkon te puna {nome}.",
+  "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Për të regjistruar arkëtimin, caktoje gjithë shumën te punët.",
 };
 export default dizionario;
