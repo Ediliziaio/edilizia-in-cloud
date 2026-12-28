@@ -89,6 +89,7 @@ it("costo dalle righe: parziale se ne manca uno, senza opzionali né righe di sc
   expect(costoDalleRighe([riga({}), riga({ is_optional: true }), riga({ prezzo_acquisto: null, description: "Sulle voci con IVA 10%" })], 100))
     .toEqual({ costo: 50, vociSenzaCosto: 0, marginePct: 50 });
   expect(costoDalleRighe([riga({}), riga({ prezzo_acquisto: 0 })], 100)).toEqual({ costo: 50, vociSenzaCosto: 1, marginePct: null });
+  expect(costoDalleRighe([riga({}), riga({ quantity: 0 })], 100)).toMatchObject({ costo: 50, vociSenzaCosto: 1, marginePct: null });
   expect(costoDalleRighe([], 100)).toEqual({ costo: null, vociSenzaCosto: 0, marginePct: null });
 });
 

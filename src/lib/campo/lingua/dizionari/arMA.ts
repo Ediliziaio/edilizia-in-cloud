@@ -25008,7 +25008,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "ماقدرتش نحطو ف البوبيلا",
   "La revisione parte in bozza, agganciata a questo preventivo.": "المراجعة كتبدا كمسودة، مربوطة بهاد الدوفي.",
   "La copia parte in bozza: aprila e adattala.": "النسخة كتبدا كمسودة: حلّها وعدّلها.",
-  "La copia parte in bozza, senza l'analisi costi: con i tuoi permessi non si può copiare.": "النسخة كتبدا كمسودة، بلا تحليل التكاليف: الصلاحيات ديالك ما كتسمحش بنسخو.",
+  "La copia parte in bozza, senza l'analisi costi.": "النسخة كتبدا كمسودة، بلا تحليل التكاليف.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "المراجعة تخلقات. التحليل ديال التكاليف كاين ف الأصلي.",
   "Preventivo non trovato": "الدوفي مالقيناهش",
   "Preventivo nel cestino": "الدوفي ف البوبيلا",

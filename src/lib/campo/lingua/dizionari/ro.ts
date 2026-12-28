@@ -25085,7 +25085,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "Nu am reușit s-o mut în coș",
   "La revisione parte in bozza, agganciata a questo preventivo.": "Revizia pornește ca ciornă, legată de această ofertă.",
   "La copia parte in bozza: aprila e adattala.": "Copia pornește ca ciornă: deschide-o și adapteaz-o.",
-  "La copia parte in bozza, senza l'analisi costi: con i tuoi permessi non si può copiare.": "Copia începe ca ciornă, fără analiza costurilor: permisiunile tale nu permit copierea ei.",
+  "La copia parte in bozza, senza l'analisi costi.": "Copia începe ca ciornă, fără analiza costurilor.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "Revizia a fost creată. Analiza costurilor e disponibilă pe original.",
   "Preventivo non trovato": "Ofertă negăsită",
   "Preventivo nel cestino": "Ofertă în coș",

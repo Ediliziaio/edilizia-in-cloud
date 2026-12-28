@@ -23,6 +23,11 @@ describe("commessa dal computo", () => {
   it("senza il permesso dei costi il costo non passa alla commessa", () => {
     expect(righeDaComputo({ bozza, aliquotaIva: 10, conCosti: false, companyId: "c" }, "q")[0].prezzo_acquisto).toBeNull();
   });
+  it("voce in percentuale: anche il costo diventa l'importo a corpo", () => {
+    const voci = [{ ...voceVuota(), descrizione: "Oneri", unita: "%", quantita: "21174,63", prezzo: "30", costo: "20" }];
+    const [r] = righeDaComputo({ bozza: { ...bozzaVuota(), voci }, aliquotaIva: 10, conCosti: true, companyId: "c" }, "q");
+    expect(r).toMatchObject({ quantity: 1, unit_price: 6352.39, prezzo_acquisto: 4234.93 });
+  });
   it("le rate diventano fasi: l'ultima è il saldo, e il momento d'incasso arriva fino alla commessa", () => {
     const fasi = fasiDaRate([
       { ...vuota, descrizione: "Acconto", percentuale: 30, importo: 300, evento: "firma_contratto" },

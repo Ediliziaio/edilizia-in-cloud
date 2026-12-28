@@ -271,7 +271,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
   const companyId = useEffectiveCompanyId();
   // Numero, cliente e totale dei preventivi: si esportano solo con «Esporta
   // Clienti» (gli amministratori ce l'hanno sempre). Il database lo ricontrolla.
-  const { canExportClients: nativoEsporta, onlyAssigned, canEditPreventivi, canEditMarketingOpportunities, solaLettura } = usePermissions();
+  const { canExportClients: nativoEsporta, onlyAssigned, canEditPreventivi, canEditMarketingOpportunities, canViewCosts, canViewMargins, solaLettura } = usePermissions();
   const esporta = useEsportaClientiAuthorization();
   const canExportClients = nativoEsporta && esporta.preventivi;
   // La pagina di modifica del fotovoltaico chiede anche il permesso sulle opportunità.
@@ -373,10 +373,10 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
         const copia = await duplicaPreventivoDaElenco(r.tipo, r.id, companyId);
         if (copia.nonAllegate.length) toast.warning(tr("Preventivo duplicato"), { description: tr("La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.", { numero: copia.nonAllegate.length }), duration: 10000 });
         vai = copia.href;
-        senzaCosti = !copia.conAnalisiCosti;
+        senzaCosti = copia.costiNonCopiati || !canViewCosts || !canViewMargins;
       }
       void queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && String(q.queryKey[0]).startsWith("unified-prev") });
-      toast.success(tr("Preventivo duplicato"), { description: senzaCosti ? tr("La copia parte in bozza, senza l'analisi costi: con i tuoi permessi non si può copiare.") : tr("La copia parte in bozza: aprila e adattala.") });
+      toast.success(tr("Preventivo duplicato"), { description: senzaCosti ? tr("La copia parte in bozza, senza l'analisi costi.") : tr("La copia parte in bozza: aprila e adattala.") });
       navigate(vai);
     } catch (e) {
       toast.error(tr("Duplicazione non riuscita"), { description: messaggioErrore(e) });

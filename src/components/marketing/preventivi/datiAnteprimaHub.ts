@@ -134,7 +134,8 @@ export type RigaCosto = { quantity: number | null; prezzo_acquisto: number | nul
 export function costoDalleRighe(righe: RigaCosto[], imponibile: number | null) {
   // Sconto e arrotondamento per aliquota (`conguagliPerAliquota`) sono righe del prezzo: un costo non l'hanno.
   const vere = righe.filter((v) => !v.is_optional && !v.description?.startsWith("Sulle voci con IVA "));
-  const conCosto = vere.filter((v) => Number(v.prezzo_acquisto) > 0);
+  // Una voce ancora da quantificare ha un costo che non si può contare.
+  const conCosto = vere.filter((v) => Number(v.prezzo_acquisto) > 0 && Number(v.quantity));
   if (!conCosto.length) return { costo: null, vociSenzaCosto: vere.length, marginePct: null };
   const costo = Math.round(conCosto.reduce((s, v) => s + Number(v.prezzo_acquisto) * (Number(v.quantity) || 0), 0) * 100) / 100;
   const vociSenzaCosto = vere.length - conCosto.length;
@@ -145,6 +146,8 @@ export function useCostoDelComputo(company: string, quote: { id: string; subtota
   return useQuery({
     queryKey: ["hub-costo-computo", company, quote?.id, quote?.subtotal],
     enabled: !!abilitato && !!company && !!quote,
+    // Si possono cambiare i soli costi: l'imponibile, che è nella chiave, resta lo stesso.
+    staleTime: 0,
     retry: false,
     queryFn: async () => {
       const { data, error } = await db.from("quote_items").select("quantity,prezzo_acquisto,is_optional,description")

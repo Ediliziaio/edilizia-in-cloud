@@ -19,7 +19,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     const rows = table === 'rst_progetti' || (table === 'bgn_progetti' && mocks.extra === 'bagni') ? [{ id: table === 'rst_progetti' ? 'p1' : 'b1', code: table === 'rst_progetti' ? 'RST-001' : 'BGN-001', stato: 'bozza', cliente_nome: 'Cliente prova', totale: 5286.87, created_by: 'u1', created_at: '2026-10-16T05:00:00Z', updated_at: '2026-10-16T05:00:00Z' }] : [];
     const b: Record<string, unknown> = {};
     for (const m of ['select','eq','neq','or','in','is','not','gte','gt','lte','lt','ilike','like','order','range','limit','filter','returns','maybeSingle','single']) b[m] = () => b;
-    b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null, count: rows.length }).then(ok);
+    b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === 'computo_preventivo_costi' ? null : rows, error: null, count: rows.length }).then(ok);
     return b;
   }, rpc: mocks.rpc,
 } }));
