@@ -8976,6 +8976,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "Solo SAL",
   "Contratto: imponibile": "Contrato: base imponible",
   "IVA mista 10% e 22%": "IVA mixto 10% y 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} del total con IVA no están repartidos en plazos.",
   "IVA {aliquota}%": "IVA {aliquota}%",
   "IVA inclusa": "IVA incluido",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "Importe retenido por el banco — recuperable en la declaración",

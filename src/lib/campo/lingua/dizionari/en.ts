@@ -8976,6 +8976,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "SAL only",
   "Contratto: imponibile": "Contract: taxable amount",
   "IVA mista 10% e 22%": "Mixed VAT 10% and 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} of the total with VAT is not split into instalments.",
   "IVA {aliquota}%": "VAT {aliquota}%",
   "IVA inclusa": "VAT included",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "Amount withheld by the bank — recoverable in the tax return",

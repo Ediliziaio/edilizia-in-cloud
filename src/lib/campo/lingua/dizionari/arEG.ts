@@ -8976,6 +8976,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "SAL بس",
   "Contratto: imponibile": "العقد: الخاضع للضريبة",
   "IVA mista 10% e 22%": "IVA مختلطة 10% و 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} من الإجمالي بالضريبة مش متقسمين على أقساط.",
   "IVA {aliquota}%": "IVA {aliquota}%",
   "IVA inclusa": "شامل IVA",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "المبلغ اللي خصمه البنك — بيترجع في الإقرار",

@@ -9936,6 +9936,7 @@ const dizionario: Dizionario = {
   "Solo SAL": "Doar SAL",
   "Contratto: imponibile": "Contract: bază impozabilă",
   "IVA mista 10% e 22%": "TVA mixt 10% și 22%",
+  "{importo} del totale con IVA non sono divisi in rate.": "{importo} din totalul cu TVA nu sunt împărțiți în rate.",
   "IVA {aliquota}%": "TVA {aliquota}%",
   "IVA inclusa": "TVA inclus",
   "Importo trattenuto dalla banca — recuperabile in dichiarazione": "Sumă reținută de bancă — recuperabilă în declarație",
