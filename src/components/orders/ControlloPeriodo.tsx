@@ -21,7 +21,7 @@ export function BarraAvanzamento({ a, frase }: { a: Avanzamento; frase: string }
         <span className="truncate font-medium text-slate-600 dark:text-slate-300">{frase}</span>
         <span className="shrink-0 font-semibold tabular-nums text-[color:var(--blu)] dark:text-white">{a.percento}%</span>
       </p>
-      <div role="progressbar" aria-label={frase} aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.percento} className="my-0.5 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+      <div role="progressbar" aria-label={frase} aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.percento} className="my-0.5 h-1.5 overflow-hidden rounded-full bg-slate-400/40 dark:bg-slate-700">
         <div className={cn("h-full rounded-full", finito ? "bg-emerald-600" : "bg-blue-600")} style={{ width: `${a.percento}%` }} />
       </div>
       <p className="truncate text-[11px] leading-4 text-slate-500 dark:text-slate-400">{cantieri}</p>
@@ -31,7 +31,7 @@ export function BarraAvanzamento({ a, frase }: { a: Avanzamento; frase: string }
 
 export function SoloDaControllare({ etichetta, attivo, onCambia }: { etichetta: string; attivo: boolean; onCambia: (attivo: boolean) => void }) {
   return (
-    <label className={cn("inline-flex h-8 shrink-0 cursor-pointer select-none items-center gap-2 whitespace-nowrap rounded-xl border px-2.5 text-xs font-medium max-sm:h-10 max-sm:w-full max-sm:justify-between max-sm:text-sm",
+    <label className={cn("inline-flex h-8 shrink-0 cursor-pointer select-none items-center gap-2 whitespace-nowrap rounded-xl border px-2.5 text-xs font-medium max-sm:h-10 max-sm:flex-[1_1_55%] max-sm:justify-between max-sm:text-sm",
       attivo ? "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white" : "border-border/80 bg-background text-slate-600 dark:text-slate-300")}>
       {etichetta}
       <Switch checked={attivo} onCheckedChange={onCambia} aria-label={etichetta} className="h-4 w-7 data-[state=checked]:bg-orange-600 [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-3" />

@@ -253,7 +253,7 @@ export default function RendicontiAzienda() {
               : filtrati.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun rendiconto con questi filtri.")}</DocumentiVuoti>
               : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full table-fixed border-collapse text-xs">
+                  <table className="w-full table-fixed border-collapse text-xs max-sm:min-w-[38rem]">
                     <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                     <thead>
                       <tr className="border-b bg-slate-50 text-left text-[11px] text-slate-500">
@@ -346,7 +346,7 @@ export default function RendicontiAzienda() {
               totCommittenti.daFatturare > 0 && { etichetta: tr("Da fatturare"), valore: formatCurrency(totCommittenti.daFatturare), tono: "ambra" },
             ] : undefined}
             filtri={<>
-              <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+              <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <Input value={cercaCommittente} onChange={(e) => setCercaCommittente(e.target.value)} placeholder={tr("Cerca committente o commessa")} aria-label={tr("Cerca committente o commessa")} className="h-8 w-full pl-8 text-xs" />
               </div>
@@ -381,13 +381,13 @@ export default function RendicontiAzienda() {
               tot.senzaPrezzo > 0 && { etichetta: tr("Righe senza prezzo"), valore: tot.senzaPrezzo, tono: "ambra" },
             ] : undefined}
             filtri={<>
-              <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+              <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <Input value={filtri.cerca} onChange={(e) => setFiltri({ cerca: e.target.value })} placeholder={tr("Cerca nei rendiconti")} aria-label={tr("Cerca nei rendiconti")} className="h-8 w-full pl-8 text-xs" />
               </div>
-              <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri({ cantiere: v })} options={opzioniCantieri} className="h-8 w-32 text-xs max-sm:flex-1" />
-              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri({ committente: v, cantiere: !v || righe.some(r => r.order_id === filtri.cantiere && chiaveCommittente(r) === v) ? filtri.cantiere : "" })} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
-              <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri({ stato: v as FiltriRendicontiAzienda["stato"] })} className="h-8 w-28 text-xs max-sm:flex-1"
+              <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri({ cantiere: v })} options={opzioniCantieri} className="h-8 w-32 text-xs max-sm:min-w-0 max-sm:flex-[1_1_40%]" />
+              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri({ committente: v, cantiere: !v || righe.some(r => r.order_id === filtri.cantiere && chiaveCommittente(r) === v) ? filtri.cantiere : "" })} options={opzioniCommittenti} className="h-8 w-32 text-xs max-sm:min-w-0 max-sm:flex-[1_1_40%]" />
+              <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri({ stato: v as FiltriRendicontiAzienda["stato"] })} className="h-8 w-28 text-xs max-sm:min-w-0 max-sm:flex-[1_1_28%]"
                 options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Bozza") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
               <SoloDaControllare etichetta={tr("Solo da confermare")} attivo={soloAttesa} onCambia={(v) => setFiltri({ stato: v ? "bozza" : "" })} />
               <OperationalExtraFilters count={(filtri.tipo ? 1 : 0) + (filtri.fatturazione ? 1 : 0)}>

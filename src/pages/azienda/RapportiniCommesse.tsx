@@ -537,15 +537,15 @@ function Pagina({ companyId }: { companyId?: string }) {
             )}
 
           </>}>
-          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <Input value={testo} onChange={(e) => imposta({ rap_q: e.target.value || null })} placeholder={t("Cerca nei rapportini")}
               aria-label={t("Cerca nei rapportini")} className="h-10 w-full pl-8 text-base sm:h-8 sm:text-xs" />
           </div>
-          <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-36 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
-          <OfficeSelect label={t("Committente")} value={committente} onValueChange={(v) => imposta({ rap_committente: v || null, rap_cantiere: !v || righe.some((r) => r.order_id === cantiere && committenteDi(r).chiave === v) ? cantiere || null : null })} options={opzioniCommittenti} className="h-8 w-36 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
-          <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-32 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
-          <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2"
+          <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
+          <OfficeSelect label={t("Committente")} value={committente} onValueChange={(v) => imposta({ rap_committente: v || null, rap_cantiere: !v || righe.some((r) => r.order_id === cantiere && committenteDi(r).chiave === v) ? cantiere || null : null })} options={opzioniCommittenti} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
+          <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-24 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
+          <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className="h-8 w-32 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2"
             options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
           <SoloDaControllare etichetta={t("Solo da approvare")} attivo={soloAttesa} onCambia={(v) => imposta({ rap_stato: v ? "inviato" : null })} />
         </BarraElenco>
