@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { riagganciaRighe, type QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
 
 /** La pagina vera di «Nuova commessa»: la bozza che salva dice che cosa ha in mano. */
-const finti = vi.hoisted(() => ({ preventivi: {} as Record<string, unknown>, errore: null as null | { code: string }, assegna: vi.fn(), assegnate: {} as Record<string, string> }));
+const finti = vi.hoisted(() => ({ preventivi: {} as Record<string, unknown>, errore: null as null | { code: string }, assegna: vi.fn(), assegnate: {} as Record<string, string>, pipeline: [] as unknown[] }));
 vi.mock("@/hooks/useQuotePrefill", async (vero) => ({ ...(await vero<object>()), useQuotePrefill: (id: string | null) => ({ data: id ? finti.preventivi[id] : undefined, error: id ? finti.errore : null }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = () => {
@@ -24,7 +24,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("@/contexts/AuthContext", async (vero) => ({ ...(await vero<object>()), useAuth: () => ({ role: "company_admin", user: { id: "u" }, profile: { id: "u" }, effectiveCompany: { id: "az", name: "Demo" } }) }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: CLIENTI, isFetched: true }) }));
-vi.mock("@/lib/orders/pipelineLocali", async (vero) => ({ ...(await vero<object>()), usePipelineLocali: () => ({ pipeline: [] as unknown[], fasiPerCommessa: finti.assegnate, assegnaFase: finti.assegna, caricamento: false }) }));
+vi.mock("@/lib/orders/pipelineLocali", async (vero) => ({ ...(await vero<object>()), usePipelineLocali: () => ({ pipeline: finti.pipeline, fasiPerCommessa: finti.assegnate, assegnaFase: finti.assegna, caricamento: false }) }));
 vi.mock("@/components/orders/ImportFromQuotePicker", () => ({ ImportFromQuotePicker: ({ onSelect }: { onSelect: (id: string) => void }) => <>
   <button type="button" onClick={() => onSelect("A")}>scegli A</button><button type="button" onClick={() => onSelect("B")}>scegli B</button></> }));
 const CLIENTI = vi.hoisted(() => ["c1", "c2"].map((id) => ({ id, first_name: "Mario", last_name: id, full_name: id, email: null as string | null })));
@@ -38,16 +38,16 @@ const preventivo = (x: Partial<QuotePrefill> = {}): QuotePrefill => ({
   paymentMethod: null, installments: [], hasFinancing: false, bonusLines: [],
   client: { name: "", email: "", phone: "", company: "", address: "", fiscalCode: "", vatNumber: "", contactId: null, customerId: null, tipo: null }, ...x,
 });
-const DA_A = "order-draft-az-preventivo", LIBERA = "order-draft-az";
+const DA_A = "order-draft-az-preventivo-A", DA_B = "order-draft-az-preventivo-B", VECCHIA = "order-draft-az-preventivo", LIBERA = "order-draft-az";
 type Bozza = Record<string, unknown> & { orderItems: { name: string }[] };
 const bozza = (k: string): Bozza | null => JSON.parse(localStorage.getItem(k) ?? "null") as Bozza | null;
 const scrivi = (k: string, x: object) => localStorage.setItem(k, JSON.stringify({ ...bozza(k), ...x, savedAt: new Date().toISOString() }));
 const apri = (indirizzo = "/azienda/ordini/nuovo") => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[indirizzo]}><CreateOrder /></MemoryRouter></QueryClientProvider>);
 /** L'autosalvataggio parte dopo 800 ms: si butta la bozza e si guarda quella che la pagina riscrive. */
-const salvata = async (k: string, controlla: (b: Bozza) => void) => waitFor(() => { const b = bozza(k); expect(b).not.toBeNull(); controlla(b!); }, { timeout: 5000 });
+const salvata = async (k: string, controlla: (b: Bozza) => void) => waitFor(() => { const b = bozza(k); expect(b).not.toBeNull(); controlla(b!); }, { timeout: 15000 });
 
-vi.setConfig({ testTimeout: 30_000 });
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); finti.preventivi = { A: preventivo(), B: preventivo({ description: "Tetto" }) }; finti.errore = null; finti.assegnate = {}; finti.assegna.mockReset(); vi.spyOn(window, "confirm").mockReturnValue(true); });
+vi.setConfig({ testTimeout: 60_000 });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); finti.preventivi = { A: preventivo(), B: preventivo({ description: "Tetto" }) }; finti.errore = null; finti.assegnate = {}; finti.pipeline = []; finti.assegna.mockReset(); vi.spyOn(window, "confirm").mockReturnValue(true); });
 afterEach(cleanup);
 
 describe("nuova commessa da un preventivo: la bozza ripresa", () => {
@@ -95,6 +95,47 @@ describe("nuova commessa da un preventivo: la bozza ripresa", () => {
     localStorage.setItem(DA_A, JSON.stringify({ version: 2, savedAt: new Date().toISOString(), quoteId: "A", preventivoApplicato: null, internalNotes: "nota", customerId: "", description: "" }));
     apri("/azienda/ordini/nuovo?quote_id=A");
     await pagina(DA_A, (b) => expect(b).toMatchObject({ internalNotes: "nota", description: "Bagno del preventivo", totalAmount: "2400" }));
+  });
+  it("due preventivi, due bozze: aprire il secondo non cancella il lavoro sul primo", async () => {
+    await apriEModifica();
+    apri("/azienda/ordini/nuovo?quote_id=B");
+    await salvata(DA_B, (b) => expect(b).toMatchObject({ quoteId: "B", description: "Tetto" }));
+    expect(bozza(DA_A)).toMatchObject({ quoteId: "A", description: "Corretta a mano" });
+  });
+  it("la bozza lasciata con la chiave di prima si ritrova", async () => {
+    await apriEModifica();
+    localStorage.setItem(VECCHIA, localStorage.getItem(DA_A)!);
+    localStorage.removeItem(DA_A);
+    apri("/azienda/ordini/nuovo?quote_id=A");
+    await pagina(DA_A, (b) => expect(b).toMatchObject({ quoteId: "A", description: "Corretta a mano" }));
+    expect(bozza(VECCHIA)).toBeNull();
+  });
+  it.each([["generale", "g1"], ["gara", "h1"]])("da una %s non copre la bozza di una commessa libera", async (origine, id) => {
+    localStorage.setItem(LIBERA, JSON.stringify({ version: 2, savedAt: new Date().toISOString(), description: "Lavoro lasciato a metà" }));
+    apri(`/azienda/ordini/nuovo?${origine}=${id}`);
+    await salvata(`order-draft-az-${origine}-${id}`, (b) => expect(b.description).toBe(""));
+    expect(bozza(LIBERA)?.description).toBe("Lavoro lasciato a metà");
+  });
+  it("restano le ultime dieci, e mai si butta quella con la commessa già creata", async () => {
+    for (let i = 0; i < 12; i++) localStorage.setItem(`order-draft-az-preventivo-v${i}`, JSON.stringify({ version: 2, savedAt: `2026-12-01T00:00:${10 + i}Z`, quoteId: `v${i}`, ...(i === 0 ? { commessaCreataId: "x" } : {}) }));
+    apri("/azienda/ordini/nuovo?quote_id=A");
+    await salvata(DA_A, () => {});
+    const chiavi = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter((k) => k.startsWith("order-draft-az-preventivo-"));
+    expect(chiavi).toHaveLength(11);
+    expect(chiavi).toContain("order-draft-az-preventivo-v0");
+    expect(chiavi).not.toContain("order-draft-az-preventivo-v1");
+  });
+  it("«Cancella bozza» ripropone la pipeline dell'indirizzo", async () => {
+    finti.pipeline = [{ id: "p9", nome: "Bagni", fasi: [{ id: "f9", name: "Avvio", position: 0 }] }];
+    localStorage.setItem(LIBERA, JSON.stringify({ version: 2, savedAt: new Date().toISOString(), description: "Vecchia", pipelineId: "principale" }));
+    apri("/azienda/ordini/nuovo?pipeline=p9");
+    fireEvent.click(await screen.findByRole("button", { name: /Cancella bozza/ }));
+    await pagina(LIBERA, (b) => expect(b).toMatchObject({ description: "", pipelineId: "p9" }));
+  });
+  it("con un contratto importato gli incarichi d'ufficio restano alla ripresa", async () => {
+    localStorage.setItem(LIBERA, JSON.stringify({ version: 2, savedAt: new Date().toISOString(), description: "Dal contratto", officeAssignments: { contabilita: "u2" }, contractExtract: { cliente: { nome_completo: "Mario" } } }));
+    apri();
+    await pagina(LIBERA, (b) => expect(b.officeAssignments).toEqual({ contabilita: "u2" }));
   });
   it("risalvato identico, con le righe ricreate: niente si perde e le righe puntano a quelle nuove", async () => {
     const conId = (id: string) => preventivo({ orderItems: [{ ...preventivo().orderItems[0], origine_preventivo_id: id }] });

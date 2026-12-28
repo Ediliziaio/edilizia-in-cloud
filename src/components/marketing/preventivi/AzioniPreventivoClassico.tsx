@@ -190,7 +190,7 @@ export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, p
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select("id, order_code")
+        .select("id, order_code, deleted_at")
         .eq("quote_id", id!)
         .maybeSingle();
       if (error) throw error;
@@ -295,7 +295,8 @@ export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, p
           {converting ? t("Creazione…") : t("Crea commessa")}
         </Button>
       )}
-      {linkedOrder && puoVedereCommessa && (
+      {/* Nel cestino non si apre: il riquadro «Collegamenti» dice dov'è finita. */}
+      {linkedOrder && !linkedOrder.deleted_at && puoVedereCommessa && (
         <Button variant={puoMandare || puoModificare ? "outline" : "brand"} onClick={() => vai(`/azienda/ordini/${linkedOrder.id}`)}>
           <HardHat className="mr-1.5 size-4" />{t("Vai alla commessa")}{linkedOrder.order_code ? ` ${linkedOrder.order_code}` : ""}
         </Button>

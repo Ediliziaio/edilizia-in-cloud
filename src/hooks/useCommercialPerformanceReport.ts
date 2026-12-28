@@ -1,4 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { conCostiDalleRighe } from "@/lib/preventivi/costiDaRighe";
 import { enrichCommercialOpportunities } from "@/lib/commercial/api";
 import { giornoLocale, leggiReport, punteggiReport } from "@/lib/reporting/reportRows";
 import { useMemo } from "react";
@@ -34,6 +36,7 @@ export function useCommercialPerformanceReport({
   soloConfronto?: boolean;
 }) {
   const { user, role, viewAsUserId } = useAuth();
+  const { canViewMargins } = usePermissions();
   const { fromIso, toIso } = useMemo(() => {
     if (fromDateProp) {
       return { fromIso: fromDateProp, toIso: toDateProp ?? null };
@@ -44,7 +47,7 @@ export function useCommercialPerformanceReport({
   }, [fromDateProp, toDateProp, daysBack]);
 
   const query = useQuery({
-    queryKey: ["commercial-performance-report", companyId, fromIso, toIso, monthlyTargetCents, user?.id, role, viewAsUserId, soloConfronto],
+    queryKey: ["commercial-performance-report", companyId, fromIso, toIso, monthlyTargetCents, user?.id, role, viewAsUserId, soloConfronto, canViewMargins],
     queryFn: async () => {
       if (!companyId) {
         return emptyData();
@@ -53,7 +56,7 @@ export function useCommercialPerformanceReport({
       const [contacts, appointments, quotes, opportunities, orders] = await Promise.all([
         fetchContacts(companyId, fromIso, toIso),
         soloConfronto ? [] : fetchAppointments(companyId, fromIso, toIso),
-        fetchQuotes(companyId, fromIso, toIso),
+        fetchQuotes(companyId, fromIso, toIso, canViewMargins),
         soloConfronto ? [] : fetchOpportunities(companyId),
         soloConfronto ? [] : fetchOrders(companyId, fromIso, toIso),
       ]);
@@ -122,15 +125,17 @@ async function fetchAppointments(companyId: string, fromDate: string, toDate: st
     return leggiReport<CommercialAppointmentRow>((da, a) => q.range(da, a));
 }
 
-async function fetchQuotes(companyId: string, fromDate: string, toDate: string | null): Promise<CommercialQuoteRow[]> {
+async function fetchQuotes(companyId: string, fromDate: string, toDate: string | null, conMargini: boolean): Promise<CommercialQuoteRow[]> {
     let q = table("quotes")
-      .select("id, contact_id, opportunity_id, quote_number, title, status, total, subtotal, created_at, sent_at, signed_at, refused_at, refused_reason, salesperson_id, assigned_to, source, margine_totale_percentuale, margine_pct_snapshot, totale_costo_interno, totale_overhead")
+      .select("id, contact_id, opportunity_id, quote_number, title, status, total, subtotal, discount_amount, discount_percent, prezzo_manuale, created_at, sent_at, signed_at, refused_at, refused_reason, salesperson_id, assigned_to, source, margine_totale_percentuale, margine_pct_snapshot, totale_costo_interno, totale_overhead")
       .eq("company_id", companyId)
       .gte("created_at", fromDate)
       .is("deleted_at", null);
     if (toDate) q = q.lte("created_at", toDate);
     q = q.order("created_at", { ascending: false }).order("id");
-    return leggiReport<CommercialQuoteRow>((da, a) => q.range(da, a));
+    const righe = await leggiReport<CommercialQuoteRow>((da, a) => q.range(da, a));
+    // Il costo che manca in testata si somma dalle righe, solo per chi vede i margini: il report non mostra altro.
+    return conMargini ? conCostiDalleRighe(supabase, companyId, righe) : righe;
 }
 
 async function fetchOpportunities(companyId: string): Promise<CommercialOpportunityRow[]> {

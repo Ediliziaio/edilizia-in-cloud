@@ -25088,6 +25088,8 @@ const dizionario: Dizionario = {
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "«{nome}» u krijua, por pipeline-i i saj nuk është caktuar.",
   "Il preventivo è cambiato": "Oferta ka ndryshuar",
   "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Përshkrimi, rreshtat, shuma dhe pagesat e draftit u përditësuan.",
+  "I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo.": "Të dhënat e lexuara nga kontrata e importuar u hoqën: nëse të duhen ende, importoje përsëri.",
+  "I costi di questo computo non si leggono. Non è stato modificato niente: riprova fra poco.": "Kostot e këtij preventivi nuk lexohen. Asgjë nuk është ndryshuar: provo përsëri pas pak.",
   "Il preventivo della bozza non è più disponibile": "Oferta e draftit nuk është më e disponueshme",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "Të dhënat mbeten këtu, por puna nuk do të lidhet me një ofertë.",
   "La copia parte in bozza, senza l'analisi costi.": "Kopja fillon si draft, pa analizën e kostove.",

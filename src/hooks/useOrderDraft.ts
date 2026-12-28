@@ -99,6 +99,22 @@ function getDraftKey(companyId: string, orderId?: string) {
     : `${DRAFT_KEY_PREFIX}${companyId}`;
 }
 
+const BOZZE_TENUTE = 10;
+
+/** Le bozze per origine non si accumulano: restano le ultime dieci. Mai toccate quelle con la commessa già creata a metà. */
+function togliBozzeVecchie(companyId: string, corrente: string) {
+  const prefissi = ["preventivo-", "generale-", "gara-"].map((p) => `${DRAFT_KEY_PREFIX}${companyId}-${p}`);
+  const altre = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "")
+    .filter((k) => k !== corrente && prefissi.some((p) => k.startsWith(p)));
+  if (altre.length < BOZZE_TENUTE) return;
+  altre.map((k) => {
+    let d: Partial<OrderDraftData> = {};
+    try { d = JSON.parse(localStorage.getItem(k) ?? "{}"); } catch { /* illeggibile: la prima a uscire */ }
+    return { k, quando: d.savedAt ?? "", creata: !!d.commessaCreataId };
+  }).filter((b) => !b.creata).sort((a, b) => b.quando.localeCompare(a.quando)).slice(BOZZE_TENUTE - 1)
+    .forEach((b) => localStorage.removeItem(b.k));
+}
+
 function dateToIso(d: Date | undefined): string | null {
   return d ? d.toISOString() : null;
 }
@@ -111,10 +127,14 @@ function isoToDate(s: string | null | undefined): Date | undefined {
 /**
  * `quoteId` = «Nuova commessa» aperta da un preventivo. Ha una bozza a parte, che vale solo per quel preventivo
  * (28/12/2026): prima riprendeva quella dell'ultima commessa lasciata a metà, e note, date, cantiere e fasi di un
- * altro lavoro finivano insieme alle righe del preventivo.
+ * altro lavoro finivano insieme alle righe del preventivo. Ogni preventivo ha la sua: con una sola per tutti, aprirne
+ * un secondo cancellava il lavoro lasciato a metà sul primo.
+ *
+ * `origine` = aperta da una commessa generale o da una gara («generale-…», «gara-…»): si scrive a parte, per non
+ * coprire la bozza di una commessa libera.
  */
-export function useOrderDraft(companyId: string | undefined, orderRecordId?: string, quoteId?: string | null) {
-  const orderId = orderRecordId ?? (quoteId ? "preventivo" : undefined);
+export function useOrderDraft(companyId: string | undefined, orderRecordId?: string, quoteId?: string | null, origine?: string | null) {
+  const orderId = orderRecordId ?? (quoteId ? `preventivo-${quoteId}` : origine ?? undefined);
   const [draftRestored, setDraftRestored] = useState(false);
 
   /**
@@ -134,7 +154,17 @@ export function useOrderDraft(companyId: string | undefined, orderRecordId?: str
     if (!companyId) return null;
     try {
       const chiave = getDraftKey(companyId, orderId);
-      const raw = localStorage.getItem(chiave);
+      // Fino al 28/12/2026 la bozza da preventivo era una sola: chi ne ha lasciata una la ritrova.
+      const vecchia = !orderRecordId && quoteId ? getDraftKey(companyId, "preventivo") : null;
+      let raw = localStorage.getItem(chiave);
+      if (!raw && vecchia) {
+        const prima = localStorage.getItem(vecchia);
+        if (prima && (JSON.parse(prima) as OrderDraftData).quoteId === quoteId) {
+          raw = prima;
+          localStorage.setItem(chiave, prima);
+          localStorage.removeItem(vecchia);
+        }
+      }
       if (!raw) return null;
       const draft = JSON.parse(raw) as OrderDraftData;
 
@@ -159,17 +189,18 @@ export function useOrderDraft(companyId: string | undefined, orderRecordId?: str
     } catch {
       return null;
     }
-  }, [companyId, orderId, quoteId]);
+  }, [companyId, orderId, orderRecordId, quoteId]);
 
   const saveDraft = useCallback((data: Omit<OrderDraftData, "savedAt">) => {
     if (!companyId) return;
     try {
       const toSave: OrderDraftData = { ...data, savedAt: new Date().toISOString(), version: DRAFT_VERSION };
       localStorage.setItem(getDraftKey(companyId, orderId), JSON.stringify(toSave));
+      if (!orderRecordId && orderId) togliBozzeVecchie(companyId, getDraftKey(companyId, orderId));
     } catch {
       // localStorage full or unavailable
     }
-  }, [companyId, orderId]);
+  }, [companyId, orderId, orderRecordId]);
 
   const clearDraft = useCallback(() => {
     if (!companyId) return;

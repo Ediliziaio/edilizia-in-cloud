@@ -63,6 +63,16 @@ describe("computo nel gestionale per ogni azienda", () => {
     expect(t.eq).toHaveBeenCalledWith("company_id", company);
     expect(t.eq).toHaveBeenCalledWith("id", id);
   });
+  it("costi non letti: lo dice invece di aprire il computo senza costi, che il salvataggio cancellerebbe", async () => {
+    const bozza = table({ data: { id, revision: 1, payload: bozzaVuota(), updated_at: "2026-12-28" }, error: null });
+    const costi = table({ data: null, error: { message: "giù" } });
+    api.from.mockImplementation((nome: string) => nome === "computo_preventivo_costi" ? costi : bozza);
+    await expect(leggiComputoCloud(company, id)).rejects.toThrow("I costi di questo computo non si leggono");
+    // Chi non ha il permesso riceve zero righe senza errore: apre come prima.
+    const nessuno = table({ data: null, error: null });
+    api.from.mockImplementation((nome: string) => nome === "computo_preventivo_costi" ? nessuno : bozza);
+    expect(await leggiComputoCloud(company, id)).toMatchObject({ id, revision: 1 });
+  });
   it("aggiorna solo la revisione letta, mai con upsert", async () => {
     const t = table({ data: { id, revision: 3 }, error: null });
     await salvaComputoCloud(company, id, "scope", bozzaVuota(), 2);

@@ -25011,6 +25011,8 @@ const dizionario: Dizionario = {
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "«{nome}» se ha creado, pero su pipeline no está asignado.",
   "Il preventivo è cambiato": "El presupuesto ha cambiado",
   "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Se han actualizado la descripción, las líneas, el importe y los pagos del borrador.",
+  "I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo.": "Se han quitado los datos leídos del contrato importado: si aún los necesitas, vuelve a importarlo.",
+  "I costi di questo computo non si leggono. Non è stato modificato niente: riprova fra poco.": "No se pueden leer los costes de este cómputo. No se ha modificado nada: inténtalo de nuevo en un momento.",
   "Il preventivo della bozza non è più disponibile": "El presupuesto del borrador ya no está disponible",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "Los datos se quedan aquí, pero la obra no estará vinculada a un presupuesto.",
   "La copia parte in bozza, senza l'analisi costi.": "La copia empieza como borrador, sin el análisis de costes.",
