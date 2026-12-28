@@ -115,6 +115,14 @@ describe("Letture complete e separate per azienda", () => {
     const result = (await state.queries[0].queryFn()) as Array<{ scadenze_importo: number; scadenze_aperte: number }>;
     expect(result[0]).toMatchObject({ scadenze_importo: 222, scadenze_aperte: 2 });
   });
+  it("se il server non può calcolare il residuo lo dice, invece di spacciare l'importo intero", async () => {
+    state.tables.suppliers = [{ id: "f0", company_id: "demo", name: "F" }];
+    state.tables.rate_fornitori = [{ id: "r1", company_id: "demo", company_cost_id: "c1", scadenza: "2030-01-31", importo: 244, cost: { supplier_id: "f0", annullato_il: null as null } }];
+    state.tables.residui = [{ id: "r1", residuo: null }];
+    useOperationalSuppliers();
+    const result = (await state.queries[0].queryFn()) as Array<{ residuo_ignoto: boolean }>;
+    expect(result[0].residuo_ignoto).toBe(true);
+  });
   it("la prima nota del dettaglio non si ferma a 50 o 1000 movimenti", async () => {
     state.tables.prima_nota_entries = Array.from({ length: 1201 }, (_, i) => ({
       id: `n${i}`,

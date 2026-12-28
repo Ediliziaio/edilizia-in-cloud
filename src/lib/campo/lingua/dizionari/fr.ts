@@ -84546,5 +84546,6 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Échéance de {importo}",
   "L'incasso va sulla commessa {nome}.": "L'encaissement va sur le chantier {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Pour enregistrer l'encaissement, répartissez tout le montant entre les chantiers.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "Le montant déjà payé n'est pas visible avec vos autorisations.",
 };
 export default dizionario;

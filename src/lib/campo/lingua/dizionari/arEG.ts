@@ -84546,5 +84546,6 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "قسط بقيمة {importo}",
   "L'incasso va sulla commessa {nome}.": "التحصيل هيتسجل على الشغلانة {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "علشان تسجل التحصيل، وزّع المبلغ كله على الشغلانات.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "المبلغ المدفوع مش ظاهر بالصلاحيات بتاعتك.",
 };
 export default dizionario;

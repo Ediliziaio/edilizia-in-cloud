@@ -57,13 +57,15 @@ export interface SupplierWithStats {
   scadenze_importo?: number;
   /** Quanto, del residuo, aveva la scadenza prima di oggi. */
   scaduto_importo?: number;
+  /** Il residuo non si può calcolare con questi permessi: le somme si mostrano «—». */
+  residuo_ignoto?: boolean;
   /** La prima scadenza ancora aperta da oggi in poi (AAAA-MM-GG). */
   prossima_scadenza?: string | null;
 }
 
 type SupplierBaseRow = Omit<
   SupplierWithStats,
-  "oda_count" | "oda_total" | "scadenze_aperte" | "scadenze_importo" | "scaduto_importo" | "prossima_scadenza"
+  "oda_count" | "oda_total" | "scadenze_aperte" | "scadenze_importo" | "scaduto_importo" | "residuo_ignoto" | "prossima_scadenza"
 >;
 
 interface SupplierOdaSummary {
@@ -156,12 +158,14 @@ export function useOperationalSuppliers() {
           supplier_id: r.cost!.supplier_id,
           due_date: r.scadenza,
           resto: Number(restoRate.get(r.id) ?? r.importo ?? 0),
+          ignoto: restoRate.get(r.id) === null && r.importo != null,
         }))
         .filter((r) => r.resto > 0);
       const daScadenze = scadStats.map((sc) => ({
         supplier_id: sc.supplier_id,
         due_date: sc.due_date,
         resto: Number(sc.amount) - Number(sc.paid_amount),
+        ignoto: false,
       }));
       const debiti = [...daScadenze, ...daRate];
       return suppliers.map((s) => {
@@ -172,6 +176,7 @@ export function useOperationalSuppliers() {
           oda_count: myOda.length,
           oda_total: myOda.reduce((sum, o) => sum + Number(o.total || 0), 0),
           scadenze_aperte: myScad.length,
+          residuo_ignoto: myScad.some((sc) => sc.ignoto),
           scadenze_importo: myScad.reduce((sum, sc) => sum + sc.resto, 0),
           scaduto_importo: myScad
             .filter((sc) => sc.due_date && sc.due_date.slice(0, 10) < oggi)

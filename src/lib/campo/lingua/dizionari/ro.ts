@@ -84828,5 +84828,6 @@ const dizionario: Dizionario = {
   "Rata di {importo}": "Rată de {importo}",
   "L'incasso va sulla commessa {nome}.": "Încasarea merge la lucrarea {nome}.",
   "Per registrare l'incasso, assegna tutto l'importo alle commesse.": "Pentru a înregistra încasarea, repartizează toată suma pe lucrări.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "Suma deja plătită nu este vizibilă cu permisiunile tale.",
 };
 export default dizionario;
