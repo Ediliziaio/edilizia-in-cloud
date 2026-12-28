@@ -5,7 +5,9 @@
  * uscendo il lavoro andava perso. Qui il payload non può più contenere stringhe
  * vuote dove il database vuole un uuid, una data o un numero.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { MOTIVI_STORNO } from "@/lib/fatturazione/motivoStorno";
 import { buildSavePayload } from "@/pages/azienda/fatturazione/editor/useEditorState";
 
 const stato = (extra: Record<string, unknown> = {}) => ({
@@ -35,6 +37,11 @@ describe("payload di salvataggio della bozza", () => {
     expect(p.arrotondamento).toBeNull();
   });
 
+  it("il motivo dello storno di una nota di credito si salva; non scelto resta vuoto", () => {
+    expect((buildSavePayload(stato({ tipo: "nota_credito", motivo_storno: "reso" })) as Record<string, unknown>).motivo_storno).toBe("reso");
+    expect((buildSavePayload(stato()) as Record<string, unknown>).motivo_storno).toBeNull();
+  });
+
   it("un uuid vero resta com'è", () => {
     const id = "644d382c-d808-4bfb-8a23-528b6dd11035";
     expect((buildSavePayload(stato({ anagrafica_id: id })) as Record<string, unknown>).anagrafica_id).toBe(id);
@@ -52,5 +59,17 @@ describe("payload di salvataggio della bozza", () => {
     expect(p.subtotale).toBe(0);
     expect(p.totale_documento).toBe(0);
     expect(p.imponibile_totale).toBe(100);
+  });
+});
+
+describe("motivo dello storno", () => {
+  const migrazione = readFileSync("supabase/migrations/20300131086000_nota_credito_motivo_storno.sql", "utf8");
+  it("le scelte del menu sono quelle che il database accetta, e chi ha i permessi per azione lo può salvare", () => {
+    const ammessi = /motivo_storno IN \(([^)]*)\)/.exec(migrazione)?.[1].replace(/'/g, "").split(",");
+    expect(ammessi).toEqual(MOTIVI_STORNO.map((m) => m.valore));
+    expect(migrazione).toContain("'documento_correlato_id','motivo_storno'");
+  });
+  it("è un appunto interno: il file per lo SDI non lo legge", () => {
+    expect(readFileSync("supabase/functions/_shared/generateXML.ts", "utf8")).not.toContain("motivo_storno");
   });
 });

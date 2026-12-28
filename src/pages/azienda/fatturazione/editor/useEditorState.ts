@@ -76,6 +76,7 @@ const TRACKED_FIELDS = [
   "note_documento",
   "note_interne",
   "documento_correlato_id",
+  "motivo_storno",
   "fattura_riferimento",
   "data_emissione",
   "data_scadenza",
@@ -157,7 +158,7 @@ const VUOTO_E_NULL = [
   "anagrafica_id", "data_scadenza", "data_validita", "ddt_data_ora_consegna", "ddt_numero_colli", "probabilita_chiusura",
   "sconto_globale_percentuale", "sconto_globale_valore", "bollo_importo", "ritenuta_aliquota", "cassa_aliquota", "cassa_imponibile",
   "rivalsa_aliquota", "altra_ritenuta_aliquota", "arrotondamento", "ddt_porto",
-  "ufficio_pa_id", "ordine_id", "documento_correlato_id",
+  "ufficio_pa_id", "ordine_id", "documento_correlato_id", "motivo_storno",
 ] as const;
 
 /** I totali derivati sono NOT NULL: un NaN (campo numerico svuotato) diventa 0, non null. */

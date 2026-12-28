@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { prefillDaPreventivo, type QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
+import { prefillDaPreventivo, preventivoNonVinto, type QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
 
 export {
   prefillDaPreventivo, righePreventivoPerCommessa, type QuotePrefill, type QuotePrefillClient,
@@ -16,7 +16,8 @@ export function useQuotePrefill(quoteId: string | null | undefined) {
   return useQuery<QuotePrefill | null>({
     queryKey: ["quote-prefill", quoteId],
     enabled: !!quoteId,
-    staleTime: 60_000,
+    // Non ancora vinto: si rilegge sempre, chi l'ha appena segnato vinto non deve restare fermo per un minuto.
+    staleTime: (q) => (q.state.data && preventivoNonVinto(q.state.data.stato) ? 0 : 60_000),
     queryFn: async () => {
       if (!quoteId) return null;
 

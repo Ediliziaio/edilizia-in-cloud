@@ -41985,6 +41985,7 @@ export type Database = {
           iva_totale: number
           metodo_pagamento_codice: string | null
           metodo_pagamento_nome: string | null
+          motivo_storno: string | null
           nome_banca: string | null
           note_documento: string | null
           note_interne: string | null
@@ -42092,6 +42093,7 @@ export type Database = {
           iva_totale?: number
           metodo_pagamento_codice?: string | null
           metodo_pagamento_nome?: string | null
+          motivo_storno?: string | null
           nome_banca?: string | null
           note_documento?: string | null
           note_interne?: string | null
@@ -42199,6 +42201,7 @@ export type Database = {
           iva_totale?: number
           metodo_pagamento_codice?: string | null
           metodo_pagamento_nome?: string | null
+          motivo_storno?: string | null
           nome_banca?: string | null
           note_documento?: string | null
           note_interne?: string | null
@@ -151259,6 +151262,7 @@ export type Database = {
             iva_totale: number
             metodo_pagamento_codice: string | null
             metodo_pagamento_nome: string | null
+            motivo_storno: string | null
             nome_banca: string | null
             note_documento: string | null
             note_interne: string | null

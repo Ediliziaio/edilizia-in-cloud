@@ -376,6 +376,8 @@ export interface DocumentoFiscale {
   riferimenti_ordine?: unknown[];
   riferimenti_ddt?: unknown[];
   documento_correlato_id?: string;
+  /** Nota di credito: perché si storna. Appunto interno, non va nell'XML (`lib/fatturazione/motivoStorno`). */
+  motivo_storno?: string | null;
   fattura_riferimento?: { fonte: "native" | "importate" | "manuale"; id?: string; numero: string; data: string } | null;
   /** Nota di credito emessa su una fattura importata (invoices.id): collegamento esterno, non FK a documenti_fiscali. */
   fattura_esterna_origine_id?: string;

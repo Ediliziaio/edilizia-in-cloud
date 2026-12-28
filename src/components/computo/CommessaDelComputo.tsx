@@ -1,6 +1,7 @@
 /**
- * «Crea commessa» nella testata del computo, accanto allo stato (22/12/2026). La firma non serve: il
- * preventivo passa a «Vinto» quando la commessa viene salvata. Se la commessa c'è già, il pulsante la apre.
+ * «Crea commessa» nella testata del computo, accanto allo stato (22/12/2026). La firma non serve, ma il
+ * preventivo dev'essere vinto (28/12/2026): da una bozza o da un inviato il pulsante dice cosa fare prima.
+ * Se la commessa c'è già, il pulsante la apre.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, Loader2 } from "lucide-react";
@@ -12,7 +13,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { getModuleQuote } from "@/lib/moduli/quoteBridge";
-import { preventivoAperto } from "@/lib/preventivi/prefillPreventivo";
+import { preventivoAperto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 import { mapClassicoStato } from "@/lib/preventivi/statoUnificato";
 import { formatEuro } from "@/lib/computo/computoStrutturato";
 
@@ -49,11 +50,22 @@ export function CommessaDelComputo({ companyId, draftId, disabilitato, vuoto, to
   const stato = mapClassicoStato(documento.data?.status ?? "bozza");
   // Perso o annullato: la commessa non si può fare finché non si riapre.
   const chiuso = stato !== "vinto" && !preventivoAperto(documento.data?.status ?? "bozza");
+  // Non spegne il pulsante: dal telefono il motivo di un pulsante spento non si legge.
+  const daVincere = stato !== "vinto" && !chiuso;
   const crea = useMutation({
     mutationFn: async () => {
+      // Lo stato in memoria può essere di qualche minuto fa: il cliente ha firmato, o è stato segnato vinto altrove.
+      if (daVincere) {
+        const { data, error } = await documento.refetch();
+        if (error) throw new Error("Non riesco a leggere il preventivo: riprova.");
+        if (mapClassicoStato(data?.status ?? "bozza") !== "vinto") {
+          toast.info(t("Preventivo non ancora vinto"), { description: t(SOLO_DA_UN_VINTO) });
+          return null;
+        }
+      }
       const quoteId = await prepara();
       // Un vinto non si riscrive: la commessa nasce coi suoi importi, non con quelli cambiati dopo.
-      if (stato === "vinto" && totale !== null) {
+      if (totale !== null) {
         const { data, error } = await supabase.from("quotes").select("total, signed_at").eq("id", quoteId).maybeSingle();
         if (error || !data) throw new Error(t("Non riesco a leggere il preventivo: riprova."));
         const vinto = Number(data.total);
@@ -82,7 +94,7 @@ export function CommessaDelComputo({ companyId, draftId, disabilitato, vuoto, to
   // Già commessa ma non visibile a chi guarda, o stato non letto: niente pulsante che poi fallirebbe.
   if (!permessi.canEditOrders || !permessi.canEditPreventivi || permessi.solaLettura || documento.isError || documento.data?.status === "convertita") return null;
   const perche = stato === "altro" ? t("Il preventivo è annullato: la commessa non si può creare.") : chiuso ? t("Il preventivo è perso: riaprilo dallo stato per creare la commessa.") : vuoto ? t("Aggiungi almeno una lavorazione per creare la commessa.")
-    : t("Porta cliente, voci e rate nella commessa. Quando la salvi, il preventivo passa a Vinto.");
+    : daVincere ? t(SOLO_DA_UN_VINTO) : t("Porta cliente, voci e rate nella commessa.");
   return <Button type="button" variant="outline" size="sm" title={perche} disabled={disabilitato || vuoto || chiuso || crea.isPending || documento.isLoading || commessa.isLoading}
     className={stato === "vinto" ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white" : undefined} onClick={() => crea.mutate()}>
     {crea.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Briefcase className="mr-1.5 h-4 w-4" />}{t("Crea commessa")}</Button>;
