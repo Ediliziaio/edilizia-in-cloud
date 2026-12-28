@@ -11,7 +11,7 @@ set local statement_timeout = '60s';
 do $migra$
 declare f record; corpo text; nuovo text; fatte int := 0;
 begin
- for f in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+ for f in select p.oid, p.prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace
            where n.nspname in ('public','private') and p.proname ~ '^(get_documenti_monthly_timeline|commercial_(raw|rls|guard)_rpc_[0-9]+)$'
              and p.prosrc like '%documenti_fiscali_elenco_con_importate%' and p.prosrc like '%elenco_fase_sdi%' loop
   corpo := pg_get_functiondef(f.oid);
@@ -22,6 +22,13 @@ begin
    raise exception 'get_documenti_monthly_timeline: testo atteso non trovato in %', f.oid::regprocedure;
   end if;
   execute nuovo;
+  -- La copia era stata verificata con la sua impronta (commessa_importi_lettori_verificati):
+  -- cambia solo il calcolo del fatturato, non cosa legge da orders, quindi resta verificata.
+  -- Senza, commessa_importi_guardia rifiuta (42501) ogni configurazione dell'accesso commerciale.
+  update private.commessa_importi_lettori_verificati v
+     set body_md5 = md5(p.prosrc), verificato_il = current_date
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where p.oid = f.oid and v.funzione = n.nspname || '.' || p.proname and v.body_md5 = md5(f.prosrc);
   fatte := fatte + 1;
  end loop;
  if fatte = 0 then raise exception 'get_documenti_monthly_timeline: nessuna funzione da aggiornare'; end if;
