@@ -52,7 +52,7 @@ const dalPreventivo: Frammento = {
 
 function prepara(preventivo: PreventivoDelComputo | null, orderId: string | null = null) {
   const rpc = vi.fn(async () => ({ data: { order_id: "o1", colonne: 1, fasi: 0, voci: 0, rate: 0 }, error: null }));
-  const riga = async () => ({ data: { id: "b1", updated_at: "t", stato: "bozza" }, error: null });
+  const riga = async () => ({ data: { id: "b1", updated_at: "t", stato: "bozza" }, error: null as unknown });
   const q: Record<string, unknown> = {};
   for (const k of ["select", "insert", "update", "eq", "neq", "gt", "order", "limit"]) q[k] = () => q;
   q.single = q.maybeSingle = riga;
@@ -137,7 +137,7 @@ describe("Silvio: commessa da un computo", () => {
 
 describe("il preventivo di un computo", () => {
   beforeEach(() => { db.quotes = []; db.orders = []; db.errore = null; });
-  const q = (x: Record<string, unknown>) => ({ id: QUOTE, company_id: A, source: `modulo:computo:${COMPUTO}`, status: "accettata", deleted_at: null, ...x });
+  const q = (x: Record<string, unknown>) => ({ id: QUOTE, company_id: A, source: `modulo:computo:${COMPUTO}`, status: "accettata", deleted_at: null as unknown, ...x });
 
   it("si trova dal legame, solo nell'azienda e non nel cestino", async () => {
     expect(await leggiPreventivoDelComputo(A, COMPUTO)).toBeNull();
