@@ -6,7 +6,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Riquadro, SchedaInAttesa } from "./Riquadro";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Input } from "@/components/ui/input";
 import { Send, Loader2, Search } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -103,12 +103,11 @@ export function CompanyNotes({ companyId }: CompanyNotesProps) {
       </div>
     )}>
       <div className="flex items-end gap-2 border-b p-3">
-        <Textarea
+        <TestoCheCresce minRighe={2} maxAltezza={280}
           aria-label="Nuova nota"
           placeholder="Aggiungi una nota... (⌘/Ctrl + Enter per inviare)"
           value={newNote}
           onChange={(e) => setNewNote(e.target.value)}
-          className="min-h-[60px] resize-none"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
           }}

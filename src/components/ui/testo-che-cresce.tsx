@@ -29,10 +29,16 @@ export const TestoCheCresce = React.forwardRef<HTMLTextAreaElement, TestoCheCres
     const adatta = React.useCallback(() => {
       const el = interno.current;
       if (!el) return;
+      // Per misurarlo il campo si restringe un attimo: chi lo contiene perderebbe il punto a cui era arrivato.
+      const scorsi: Array<[HTMLElement, number]> = [];
+      for (let su = el.parentElement; su; su = su.parentElement) if (su.scrollTop > 0) scorsi.push([su, su.scrollTop]);
+      const dentro = el.scrollTop;
       el.style.height = "auto";
       const alta = Math.min(el.scrollHeight + 2, maxAltezza);
       el.style.height = `${alta}px`;
       el.style.overflowY = el.scrollHeight + 2 > maxAltezza ? "auto" : "hidden";
+      el.scrollTop = dentro;
+      for (const [su, punto] of scorsi) su.scrollTop = punto;
     }, [maxAltezza]);
 
     React.useLayoutEffect(adatta, [value, adatta]);

@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -110,8 +110,8 @@ export default function RisposteRapide({ onScegli, categoria = "risposta", etich
           <div className="space-y-2">
             <Input value={titolo} onChange={(e) => setTitolo(e.target.value.slice(0, 60))}
               placeholder="Titolo (es. Richiesta preventivo)" className="h-8 text-xs" autoFocus />
-            <Textarea value={testo} onChange={(e) => setTesto(e.target.value.slice(0, 2000))}
-              placeholder="Testo… puoi usare {{nome}}" rows={4} className="resize-none text-xs" />
+            <TestoCheCresce value={testo} onChange={(e) => setTesto(e.target.value.slice(0, 2000))}
+              placeholder="Testo… puoi usare {{nome}}" minRighe={4} maxAltezza={320} className="text-xs" />
             <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <input type="checkbox" checked={usoOvunque} onChange={(e) => setUsoOvunque(e.target.checked)} />
               Usabile anche {categoria === "risposta" ? "nelle campagne" : "come risposta in chat"}
