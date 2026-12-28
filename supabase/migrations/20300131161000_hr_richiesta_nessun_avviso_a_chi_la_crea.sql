@@ -1,7 +1,6 @@
 -- Difetto 59 delle guide: «Crea e approva» sulle ferie mandava in campanella, a chi le aveva appena
 -- create e approvate, la richiesta da decidere. Chi crea una richiesta per un altro non riceve l'avviso.
--- IN ATTESA del sì di Florin: poi si applica con apply_migration, si sposta in supabase/migrations con la
--- versione registrata e si riallinea il registro. Se il testo della funzione non è quello atteso si ferma.
+-- Applicata il 28/12/2026. Se il testo della funzione non è quello atteso si ferma.
 set local lock_timeout = '3s';
 DO $migrazione$
 declare
