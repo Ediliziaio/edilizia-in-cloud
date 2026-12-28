@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useReducer } from "react";
 
-const fornitore = { id: "f1", name: "Discarica Prova", vat_number: "DE123456789", fiscal_code: null, address: "Hauptstr. 1", city: "Berlin", postal_code: "10115", province: null, country: "DE", pec: null, codice_sdi: null };
+const fornitore = { id: "f1", name: "Discarica Prova", vat_number: "DE123456789", fiscal_code: null as string | null, address: "Hauptstr. 1", city: "Berlin", postal_code: "10115", province: null as string | null, country: "DE", pec: null as string | null, codice_sdi: null as string | null };
 vi.mock("@/hooks/useFornitoriPerDocumento", async (originale) => ({
   ...(await originale<typeof import("@/hooks/useFornitoriPerDocumento")>()),
   useFornitoriPerDocumento: () => ({ data: [fornitore], isError: false }),
@@ -17,7 +17,7 @@ import { editorReducer, type EditorState } from "@/pages/azienda/fatturazione/ed
 const ultimo = {} as { stato: EditorState };
 const annota = (s: EditorState) => { ultimo.stato = s; };
 function Prova({ tipo }: { tipo: string }) {
-  const [state, dispatch] = useReducer(editorReducer as never, { tipo, righe: [] } as never) as [EditorState, never];
+  const [state, dispatch] = useReducer(editorReducer as never, { tipo, righe: [] } as never) as unknown as [EditorState, never];
   annota(state);
   return <EditorClienteSection state={state} dispatch={dispatch} />;
 }

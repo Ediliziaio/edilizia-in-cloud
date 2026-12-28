@@ -14,7 +14,7 @@ vi.mock("@/integrations/supabase/client", () => {
       from: () => q,
       rpc: async (_n: string, a: { p_oda: string }) => ({
         data: { candidati: a.p_oda === "o1" ? [{ ddt_id: "b1", esclusa: false, residuo_ricezione: 3 }] : [{ ddt_id: "b1", esclusa: true, residuo_ricezione: 3 }] },
-        error: null,
+        error: null as null,
       }),
     },
   };
