@@ -6,6 +6,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AnteprimaHub } from "@/components/marketing/preventivi/AnteprimaHub";
 import { costoDalleRighe, type RigaCosto } from "@/components/marketing/preventivi/datiAnteprimaHub";
+import { bozzaVuota, voceVuota } from "@/lib/computo/editorNativo";
+import { progressioneIniziale } from "@/lib/preventivi/progressioneVoce";
 import type { UnifiedRow } from "@/components/marketing/preventivi/UnifiedPreventiviList";
 
 const finti = vi.hoisted(() => ({ righe: {} as Record<string, unknown>, permessi: {} as Record<string, boolean>, genera: vi.fn(), apri: vi.fn(), lette: [] as string[] }));
@@ -30,8 +32,8 @@ const computo: UnifiedRow = {
   stato_unif: "bozza", stato_raw: "bozza", totale: 100, data: "2026-12-22", href: "/computo",
 };
 const sposta = vi.fn(() => Promise.resolve());
-const monta = (r: UnifiedRow) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-  <AnteprimaHub r={r} company="a" chiudi={() => undefined} sposta={sposta} targaStato={{ label: "Vinto", className: "" }} />
+const monta = (r: UnifiedRow, azienda = "a") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+  <AnteprimaHub r={r} company={azienda} chiudi={() => undefined} sposta={sposta} targaStato={{ label: "Vinto", className: "" }} />
 </MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
@@ -82,6 +84,43 @@ it("computo senza costi: non dice «0,00 €»; chi non li può vedere non li ch
   monta(computo);
   expect((await screen.findAllByText("Costi delle voci non scritti")).length).toBeGreaterThan(0);
   expect(screen.queryByText("Da verificare")).toBeNull();
+});
+
+it("computo mai inviato: i costi si leggono dalla sua bozza", async () => {
+  const id = "11111111-1111-4111-8111-111111111111", voce = "22222222-2222-4222-8222-222222222222";
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  finti.righe.computo_preventivo_drafts = { id, revision: 1, updated_at: "2026-12-28T00:00:00Z", payload: { ...bozzaVuota(), voci: [{ ...voceVuota(), id: voce, descrizione: "Scavo", unita: "mc", quantita: "100", prezzo: "24", costo: "" }] } };
+  finti.righe.computo_preventivo_costi = { draft_id: id, costi: { [voce]: "12" } };
+  monta({ ...computo, id }, "33333333-3333-4333-8333-333333333333");
+  expect((await screen.findAllByText(/1\.?200,00/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+});
+
+it("computo mai inviato: una voce a corpo costa una volta sola", async () => {
+  const id = "11111111-1111-4111-8111-111111111111", voce = "22222222-2222-4222-8222-222222222222";
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  finti.righe.computo_preventivo_drafts = { id, revision: 1, updated_at: "2026-12-28T00:00:00Z", payload: { ...bozzaVuota(), voci: [{ ...voceVuota(), id: voce, descrizione: "Ponteggio", unita: "corpo", quantita: "100", prezzo: "2000",
+    progressione_dati: progressioneIniziale({ quantita: 100, vendita: 2000, costo: 1000, basePrezzo: "corpo" }) }] } };
+  finti.righe.computo_preventivo_costi = { draft_id: id, costi: { [voce]: "1000" } };
+  monta({ ...computo, id }, "33333333-3333-4333-8333-333333333333");
+  expect((await screen.findAllByText(/^1\.?000,00/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+});
+
+it("classico con costo 0 in testata: conta le righe, lo sconto e le spese generali", async () => {
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  const riga = { id: "i1", quantity: 10, unit_price: 100, discount_percent: 0, vat_rate: 10, prezzo_acquisto: 50, is_optional: false, item_category: "prodotto", progressione_dati: null as null };
+  finti.righe.quotes = { id: "d", status: "accettata", total: 880, subtotal: 1000, totale_costo_interno: 0, margine_totale_percentuale: 0, discount_percent: 20, prezzo_manuale: null };
+  finti.righe.quote_items = riga;
+  finti.righe.preventivo_impostazioni = { overhead_percentuale: 10 };
+  monta({ ...computo, tipo: "classico" });
+  expect((await screen.findAllByText(/500,00/)).length).toBeGreaterThan(0);
+  // 800 netti − 500 − 50 di spese generali.
+  expect(screen.getAllByText(/^31,[23]%$/).length).toBeGreaterThan(0);
+  cleanup();
+  finti.righe.quote_items = { ...riga, prezzo_acquisto: 0 };
+  monta({ ...computo, tipo: "classico" });
+  expect((await screen.findAllByText("Costi delle voci non scritti")).length).toBeGreaterThan(0);
 });
 
 it("costo dalle righe: parziale se ne manca uno, senza opzionali né righe di sconto", () => {

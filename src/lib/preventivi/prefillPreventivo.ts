@@ -93,6 +93,8 @@ export interface QuotePrefill {
   version: number;
   /** Vinto nella forma vecchia: salvando la commessa si riscrive «accettata» (`segnaVintoConLaCommessa`). */
   diventaVinto: boolean;
+  /** Nel cestino: non può più diventare una commessa. */
+  eliminato?: boolean;
   /** Lo stato letto: si rimette se la commessa non nasce. */
   stato: string;
   workLines: Array<{ name: string; quantity: number; unit_of_measure?: string | null }>;
@@ -167,6 +169,7 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
 
   return {
     description: quoteTyped.title || quoteTyped.description || quoteTyped.quote_number || "",
+    eliminato: !!q.deleted_at,
     totalAmount: contratto.imponibile,
     vatRate: contratto.aliquotaMedia,
     version: Number(q.version ?? 1),
@@ -195,4 +198,34 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
       tipo: (["privato", "azienda", "pa"] as const).find((t) => t === (quoteTyped as { client_tipo?: string | null }).client_tipo) ?? null,
     },
   };
+}
+
+/**
+ * L'impronta di quello che il preventivo porta nella commessa. Ripresa la bozza, se è la stessa di quando era stato
+ * riportato le righe corrette a mano restano; se il preventivo nel frattempo è cambiato, si riporta di nuovo.
+ */
+export function improntaPreventivo(p: QuotePrefill): string {
+  // Risalvare un preventivo identico ricrea le righe con id nuovi: non è un cambiamento.
+  const righe = p.orderItems.map((r) => ({ ...r, origine_preventivo_id: undefined as undefined }));
+  const testo = JSON.stringify([p.description, p.totalAmount, p.vatRate, righe, p.installments, p.hasFinancing, p.bonusLines]);
+  let h = 5381;
+  for (let i = 0; i < testo.length; i++) h = (Math.imul(h, 33) ^ testo.charCodeAt(i)) >>> 0;
+  return `${testo.length}-${h.toString(36)}`;
+}
+
+/** Le righe della bozza puntano ancora alle righe del preventivo di prima del salvataggio: si riagganciano per nome,
+ * quantità e prezzo. Se le righe possibili sono più d'una non si sceglie a caso: prenderebbe il costo di un'altra. */
+export function riagganciaRighe(bozza: OrderItem[], preventivo: OrderItem[]): OrderItem[] {
+  const validi = new Set(preventivo.map((r) => r.origine_preventivo_id).filter(Boolean));
+  if (bozza.every((r) => !r.origine_preventivo_id || validi.has(r.origine_preventivo_id))) return bozza;
+  const usati = new Set(bozza.map((r) => r.origine_preventivo_id).filter((id) => validi.has(id)));
+  return bozza.map((r) => {
+    if (!r.origine_preventivo_id || validi.has(r.origine_preventivo_id)) return r;
+    const stessoNome = preventivo.filter((v) => v.origine_preventivo_id && v.name === r.name && !usati.has(v.origine_preventivo_id));
+    const uguali = stessoNome.filter((v) => v.quantity === r.quantity && v.unit_price === r.unit_price);
+    const possibili = uguali.length ? uguali : stessoNome;
+    const nuovo = possibili.length === 1 ? possibili[0].origine_preventivo_id : undefined;
+    if (nuovo) usati.add(nuovo);
+    return { ...r, origine_preventivo_id: nuovo };
+  });
 }

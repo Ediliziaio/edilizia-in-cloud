@@ -13,6 +13,7 @@ import type { PreventivoTipo, UnifiedRow } from "./UnifiedPreventiviList";
 
 // I progetti dei moduli hanno generazioni di tipi diverse: si leggono con colonne esplicite.
 const db = supabase as unknown as SupabaseClient;
+const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 
 type Progetto = {
   tabella: string;
@@ -79,7 +80,6 @@ export function useDatiProgetto(r: UnifiedRow, company: string, abilitato: boole
       const { data, error } = await db.from(c.tabella).select(conCosti ? c.colonne : c.colonne.replace(/,(costo_totale_netto|margine_eur|margine_pct)\b/g, "")).eq("company_id", company).eq("id", r.id).maybeSingle();
       if (error) throw error;
       const p = (data ?? {}) as Record<string, unknown>;
-      const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
       let costo = num(p.costo_totale_netto) || null;
       if (conCosti && c.voci) {
         const { data: voci, error: errVoci } = await db
@@ -142,18 +142,61 @@ export function costoDalleRighe(righe: RigaCosto[], imponibile: number | null) {
   return { costo, vociSenzaCosto, marginePct: imponibile && !vociSenzaCosto ? Math.round(((imponibile - costo) / imponibile) * 1000) / 10 : null };
 }
 
-export function useCostoDelComputo(company: string, quote: { id: string; subtotal: number | null } | null | undefined, abilitato: boolean) {
+type CostoVoci = ReturnType<typeof costoDalleRighe>;
+
+/** Preventivo classico: lo stesso conto dell'editor, con sconto, prezzo a mano e spese generali. */
+async function costoDelClassico(company: string, quoteId: string): Promise<CostoVoci> {
+  const [{ calcolaTotaliPreventivo }, { leggiProgressione }, testata, righe, impostazioni] = await Promise.all([
+    import("@/hooks/usePreventivoCosti"), import("@/lib/preventivi/progressioneVoce"),
+    db.from("quotes").select("discount_percent,prezzo_manuale").eq("company_id", company).eq("id", quoteId).maybeSingle(),
+    db.from("quote_items").select("id,quantity,unit_price,discount_percent,vat_rate,prezzo_acquisto,is_optional,item_category,progressione_dati")
+      .eq("company_id", company).eq("quote_id", quoteId),
+    db.from("preventivo_impostazioni").select("overhead_percentuale").eq("company_id", company).maybeSingle(),
+  ]);
+  const errore = testata.error ?? righe.error ?? impostazioni.error;
+  if (errore) throw errore;
+  const voci = ((righe.data ?? []) as unknown as Array<Parameters<typeof calcolaTotaliPreventivo>[0][number] & { progressione_dati?: unknown }>)
+    .map((v) => ({ ...v, progressione_dati: leggiProgressione(v.progressione_dati) ?? null }));
+  const tot = calcolaTotaliPreventivo(voci, num(impostazioni.data?.overhead_percentuale) ?? 0, num(testata.data?.discount_percent) ?? 0, num(testata.data?.prezzo_manuale));
+  return {
+    costo: tot.costo_totale || null, vociSenzaCosto: tot.righe_senza_costo,
+    marginePct: tot.costi_completi && tot.subtotale_netto > 0 ? Math.round(tot.margine_totale_pct * 10) / 10 : null,
+  };
+}
+
+/** Un computo mai inviato non ha ancora righe: i costi stanno nella sua bozza, nel gestionale o solo su questo computer. */
+async function costoDellaBozza(company: string, id: string, utente: string | undefined): Promise<CostoVoci> {
+  const [{ leggiComputoCloud }, { elencaComputiPreventivo }, { economiaAnalisiComputo }, { moltiplicatoreProgressivo }, costi] = await Promise.all([
+    import("@/lib/computo/cloudComputo"), import("@/lib/computo/editorNativo"), import("@/lib/preventivi/analisiCostiEditor"), import("@/lib/preventivi/progressioneVoce"),
+    // `leggiComputoCloud` non dice se i costi non si sono letti: qui una lettura fallita non deve sembrare «non scritti».
+    db.from("computo_preventivo_costi").select("draft_id").eq("company_id", company).eq("draft_id", id).maybeSingle(),
+  ]);
+  if (costi.error) throw costi.error;
+  const cloud = await leggiComputoCloud(company, id);
+  const bozza = cloud?.bozza ?? (utente ? elencaComputiPreventivo(localStorage, company, utente).find((c) => c.id === id)?.bozza : undefined);
+  if (!bozza) return { costo: null, vociSenzaCosto: 0, marginePct: null };
+  const { voci, imponibile } = economiaAnalisiComputo(bozza);
+  return costoDalleRighe(voci.filter((v) => v.inclusa).map((v) => ({
+    // A corpo il costo vale una volta sola, qualunque sia la quantità.
+    quantity: moltiplicatoreProgressivo(v.quantita, v.basePrezzo, v.detrazione), prezzo_acquisto: v.costoUnitario, is_optional: false, description: null as null,
+  })), imponibile);
+}
+
+/** Il costo dalle voci, quando la testata del preventivo non ce l'ha: classici e computi, anche mai inviati. */
+export function useCostoDalleVoci(company: string, r: Pick<UnifiedRow, "id" | "tipo">, quote: { id: string; subtotal: number | null } | null | undefined, utente: string | undefined, abilitato: boolean) {
   return useQuery({
-    queryKey: ["hub-costo-computo", company, quote?.id, quote?.subtotal],
-    enabled: !!abilitato && !!company && !!quote,
+    queryKey: ["hub-costo-voci", company, r.tipo, r.id, quote?.id, quote?.subtotal, utente],
+    enabled: !!abilitato && !!company && (r.tipo === "computo" || (r.tipo === "classico" && !!quote)),
     // Si possono cambiare i soli costi: l'imponibile, che è nella chiave, resta lo stesso.
     staleTime: 0,
     retry: false,
-    queryFn: async () => {
+    queryFn: async (): Promise<CostoVoci> => {
+      if (r.tipo === "classico") return costoDelClassico(company, r.id);
+      if (!quote) return costoDellaBozza(company, r.id, utente);
       const { data, error } = await db.from("quote_items").select("quantity,prezzo_acquisto,is_optional,description")
-        .eq("company_id", company).eq("quote_id", quote!.id);
+        .eq("company_id", company).eq("quote_id", quote.id);
       if (error) throw error;
-      return costoDalleRighe((data ?? []) as unknown as RigaCosto[], quote!.subtotal);
+      return costoDalleRighe((data ?? []) as unknown as RigaCosto[], quote.subtotal);
     },
   });
 }

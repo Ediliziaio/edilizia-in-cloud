@@ -16,6 +16,8 @@ export function useQuotePrefill(quoteId: string | null | undefined) {
   return useQuery<QuotePrefill | null>({
     queryKey: ["quote-prefill", quoteId],
     enabled: !!quoteId,
+    // Chiusa la pagina non resta in memoria: riaprendola dopo aver cambiato il preventivo si riportava la copia vecchia.
+    gcTime: 0,
     // Non ancora vinto: si rilegge sempre, chi l'ha appena segnato vinto non deve restare fermo per un minuto.
     staleTime: (q) => (q.state.data && preventivoNonVinto(q.state.data.stato) ? 0 : 60_000),
     queryFn: async () => {

@@ -8,6 +8,10 @@ import type { FaseModello } from "@/lib/orders/modelliFasi";
 export interface OrderDraftData {
   /** Il preventivo da cui nasce la commessa: la sua bozza non si riprende aprendone un altro. */
   quoteId?: string | null;
+  /** L'impronta del preventivo già riportato qui (`improntaPreventivo`): se è la stessa, valgono le modifiche a mano. */
+  preventivoApplicato?: string | null;
+  /** Tolti a mano i materiali da ordinare dal computo del preventivo. */
+  materialiDalComputoTolti?: boolean;
   officeAssignments?: Record<string,string>;
   contractSource?: import("@/lib/orders/contractPreparation").StoredContractFile | null;
   contractExtract?: import("@/lib/orders/contractExtract").ContractExtract | null;
