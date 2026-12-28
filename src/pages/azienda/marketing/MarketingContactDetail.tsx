@@ -47,7 +47,6 @@ import { Label } from "@/components/ui/label";
 import { NotaModificabile } from "@/components/marketing/NotaModificabile";
 import { puoModificareNota } from "@/lib/marketing/modificaNota";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -1655,12 +1654,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               {/* Notes panel */}
               {rightTab === "notes" && (
                 <div className="space-y-2.5">
-                  <Textarea
+                  <TestoCheCresce
                     placeholder={tr("Scrivi una nota...")}
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    rows={3}
-                    className="text-[11px] min-h-[60px]"
+                    minRighe={3} maxAltezza={280}
+                    className="text-[11px]"
                   />
                   <Button
                     size="sm"

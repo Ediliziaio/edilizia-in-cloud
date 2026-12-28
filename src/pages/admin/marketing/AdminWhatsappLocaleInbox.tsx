@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -884,12 +884,12 @@ export default function AdminWhatsappLocaleInbox() {
                 >
                   {uploadingMedia ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </Button>
-                <Textarea
+                <TestoCheCresce
                   placeholder="Scrivi una risposta…"
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
-                  rows={1}
-                  className="max-h-32 min-h-9 flex-1 resize-none px-3 py-2 text-sm"
+                  minRighe={1} maxAltezza={200}
+                  className="min-h-9 flex-1 px-3 py-2 text-sm"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -945,9 +945,9 @@ export default function AdminWhatsappLocaleInbox() {
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="new-text">Messaggio</label>
-              <Textarea
+              <TestoCheCresce
                 id="new-text"
-                rows={4}
+                minRighe={4} maxAltezza={320}
                 value={newText}
                 onChange={(e) => setNewText(e.target.value)}
               />

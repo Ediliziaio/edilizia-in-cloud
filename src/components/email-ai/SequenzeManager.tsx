@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -465,7 +465,7 @@ function SequenzaEditor({
                 </div>
                 <Input className="mb-2 h-8" placeholder={tr("Oggetto")} value={s.oggetto}
                   onChange={(e) => setStep(i, { oggetto: e.target.value })} />
-                <Textarea rows={3} placeholder={tr("Testo del messaggio…")} value={s.corpo_template}
+                <TestoCheCresce minRighe={3} maxAltezza={360} placeholder={tr("Testo del messaggio…")} value={s.corpo_template}
                   onChange={(e) => setStep(i, { corpo_template: e.target.value })} />
               </div>
             ))}

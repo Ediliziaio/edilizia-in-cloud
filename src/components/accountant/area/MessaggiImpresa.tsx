@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { StatoLettura } from "@/components/accountant/area/comuni";
 import { useAzioneStudio, useMessaggiCliente } from "@/hooks/accountant/useAreaStudio";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ export function MessaggiImpresa({ azienda, nomeAzienda, puoScrivere }: { azienda
       )}
       {puoScrivere && (
         <form className="mt-2 space-y-2 print:hidden" onSubmit={(e) => { e.preventDefault(); if (testo.trim()) manda(); }}>
-          <Textarea aria-label={`Messaggio per ${nomeAzienda}`} rows={2} maxLength={2000} value={testo} onChange={(e) => setTesto(e.target.value)}
+          <TestoCheCresce aria-label={`Messaggio per ${nomeAzienda}`} minRighe={2} maxAltezza={280} maxLength={2000} value={testo} onChange={(e) => setTesto(e.target.value)}
             placeholder={`Lo leggono il titolare e gli amministratori di ${nomeAzienda}`} />
           <Button size="sm" disabled={!testo.trim() || scrivi.isPending}>Manda all’impresa</Button>
         </form>

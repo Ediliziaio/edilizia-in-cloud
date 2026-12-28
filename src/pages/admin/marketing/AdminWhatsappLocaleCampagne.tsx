@@ -23,6 +23,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -696,7 +697,7 @@ export default function AdminWhatsappLocaleCampagne() {
                 <RisposteRapide categoria="campagna" etichetta="Template"
                   onScegli={(t) => setMessaggio((m) => (m ? `${m}\n${t}` : t))} />
               </div>
-              <Textarea id="msg" rows={4} value={messaggio} onFocus={() => { campoAttivoRef.current = "msg"; }} onChange={(e) => setMessaggio(e.target.value)}
+              <TestoCheCresce id="msg" minRighe={4} maxAltezza={360} value={messaggio} onFocus={() => { campoAttivoRef.current = "msg"; }} onChange={(e) => setMessaggio(e.target.value)}
                 placeholder="{Ciao|Salve} {{nome}}, ..." />
               <div className="mt-2">
                 <Label htmlFor="msgB" className="text-xs text-muted-foreground">

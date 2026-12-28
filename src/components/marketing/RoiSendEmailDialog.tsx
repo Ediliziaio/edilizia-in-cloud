@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { Mail, Send, Loader2, FileText } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -281,12 +281,11 @@ export function RoiSendEmailDialog({
             <Label htmlFor="roi-email-message" className="text-xs text-muted-foreground">
               {t("Messaggio")}
             </Label>
-            <Textarea
+            <TestoCheCresce
               id="roi-email-message"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              rows={6}
-              className="resize-none"
+              minRighe={6} maxAltezza={420}
             />
           </div>
 

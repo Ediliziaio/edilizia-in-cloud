@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -590,12 +590,12 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequest
                 <Label htmlFor="ticket-descr" className="text-sm font-medium">
                   {t("Descrizione *")}
                 </Label>
-                <Textarea
+                <TestoCheCresce
                   id="ticket-descr"
                   value={ticketDescrizione}
                   onChange={(e) => setTicketDescrizione(e.target.value)}
                   placeholder={t("Spiega il problema con dettagli (modulo, schermata, errore visto...)")}
-                  rows={4}
+                  minRighe={4} maxAltezza={320}
                   maxLength={2000}
                 />
                 <p className="text-xs text-muted-foreground">
