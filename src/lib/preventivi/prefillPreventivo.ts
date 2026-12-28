@@ -52,13 +52,23 @@ export function preventivoAperto(stato: string): boolean {
   return ["bozza", "in_corso"].includes(mapClassicoStato(stato)) || normalizzaStatoPreventivo(stato) === "scaduta";
 }
 
-/** Aperto e convertibile da «Nuova commessa»: gli altri preventivatori hanno la loro strada. */
+/** La frase per chi prova da una bozza, da un inviato o da un perso: la stessa nel computo e in «Nuova commessa». */
+export const SOLO_DA_UN_VINTO = "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.";
+
+/** Bozza, inviato, scaduto, perso o annullato: da qui la commessa non nasce (28/12/2026). */
+export function preventivoNonVinto(stato: unknown): boolean {
+  return !["accettata", "convertita"].includes(normalizzaStatoPreventivo(String(stato ?? "bozza")));
+}
+
+/**
+ * Vinto, ma scritto nella forma vecchia «accettato»: il database vuole «accettata», e riscriverlo lo sistema.
+ * Gli altri preventivatori hanno la loro strada.
+ */
 export function diventaVintoConLaCommessa(stato: unknown, source: unknown): boolean {
   const origine = String(source ?? "");
   if (origine.startsWith("modulo:") && !origine.startsWith("modulo:computo:")) return false;
   const s = String(stato ?? "");
-  // «accettato», la forma vecchia: il database vuole «accettata», e riscriverlo lo sistema.
-  return preventivoAperto(s) || (normalizzaStatoPreventivo(s) === "accettata" && s !== "accettata");
+  return normalizzaStatoPreventivo(s) === "accettata" && s !== "accettata";
 }
 
 export interface QuotePrefillClient {
@@ -79,7 +89,7 @@ export interface QuotePrefill {
   totalAmount: number;
   vatRate: number;
   version: number;
-  /** Ancora aperto: salvando la commessa passa a «Vinto» (`segnaVintoConLaCommessa`). */
+  /** Vinto nella forma vecchia: salvando la commessa si riscrive «accettata» (`segnaVintoConLaCommessa`). */
   diventaVinto: boolean;
   /** Lo stato letto: si rimette se la commessa non nasce. */
   stato: string;

@@ -1,7 +1,7 @@
 /**
- * Chi crea la commessa ha preso il lavoro: il preventivo ancora aperto passa a «Vinto» da solo, anche senza
- * firma (22/12/2026). Succede al salvataggio della commessa, non quando si apre il modulo: chi torna
- * indietro non lascia un vinto falso. Il database la fa nascere solo da un preventivo «accettata».
+ * Il database fa nascere la commessa solo da un preventivo «accettata». Un vinto scritto nella forma vecchia
+ * («accettato») si riscrive al salvataggio della commessa. Fino al 28/12/2026 succedeva anche alle bozze: ora un
+ * preventivo va prima segnato come vinto (`preventivoNonVinto`).
  */
 import { supabase } from "@/integrations/supabase/client";
 

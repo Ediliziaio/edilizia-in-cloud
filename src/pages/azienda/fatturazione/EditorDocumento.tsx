@@ -1,4 +1,5 @@
 import {OriginaleEstero} from "@/components/fatturazione/OriginaleEstero";
+import { MOTIVI_STORNO } from "@/lib/fatturazione/motivoStorno";
 import { formatCurrency } from "@/lib/formatters";
 import { EditorFatturaRiferimento } from "./editor/EditorFatturaRiferimento";
 import { useDeferredValue, useEffect, useRef, useMemo, useState, useCallback } from "react";
@@ -752,19 +753,15 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                     <p className="text-orange-700 dark:text-orange-300 text-xs mt-0.5">{state.note_documento}</p>
                     <div className="mt-2">
                       <Select
-                        value={(state as any)._motivo_nc ?? ""}
-                        onValueChange={(v) => dispatch({ type: "SET_FIELD", field: "_motivo_nc" as any, value: v })}
+                        value={state.motivo_storno ?? ""}
+                        onValueChange={(v) => dispatch({ type: "SET_FIELD", field: "motivo_storno", value: v })}
                         disabled={!isBozza}
                       >
                         <SelectTrigger className="h-8 w-48">
                           <SelectValue placeholder={t("Motivo storno")} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="reso">{t("Reso")}</SelectItem>
-                          <SelectItem value="annullamento">{t("Annullamento")}</SelectItem>
-                          <SelectItem value="errore">{t("Errore")}</SelectItem>
-                          <SelectItem value="sconto_postvendita">{t("Sconto post-vendita")}</SelectItem>
-                          <SelectItem value="altro">{t("Altro")}</SelectItem>
+                          {MOTIVI_STORNO.map((m) => <SelectItem key={m.valore} value={m.valore}>{t(m.nome)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>

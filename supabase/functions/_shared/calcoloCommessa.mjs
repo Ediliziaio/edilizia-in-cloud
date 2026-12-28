@@ -106,34 +106,6 @@ function normalizzaStatoPreventivo(stato) {
   return MAPPA[chiave] ?? chiave;
 }
 
-// src/lib/preventivi/statoUnificato.ts
-function mapClassicoStato(s) {
-  switch (s) {
-    case "bozza":
-    case "draft":
-      return "bozza";
-    case "inviata":
-    case "sent":
-    case "viewed":
-    case "visualizzata":
-    case "pending":
-      return "in_corso";
-    case "accettata":
-    case "accepted":
-    case "firmata":
-    case "signed":
-    case "convertita":
-      return "vinto";
-    case "rifiutata":
-    case "rejected":
-    case "scaduta":
-    case "expired":
-      return "perso";
-    default:
-      return "altro";
-  }
-}
-
 // src/lib/orders/rateEventi.ts
 var EVENTI_RATA = [
   { value: "data_fissa", gruppo: "contratto", label: "A una data precisa", descrizione: "La data la scegli tu e resta quella." },
@@ -401,14 +373,11 @@ function righePreventivoPerCommessa(rows) {
     measure_status: r.measure_status
   }));
 }
-function preventivoAperto(stato) {
-  return ["bozza", "in_corso"].includes(mapClassicoStato(stato)) || normalizzaStatoPreventivo(stato) === "scaduta";
-}
 function diventaVintoConLaCommessa(stato, source) {
   const origine = String(source ?? "");
   if (origine.startsWith("modulo:") && !origine.startsWith("modulo:computo:")) return false;
   const s = String(stato ?? "");
-  return preventivoAperto(s) || normalizzaStatoPreventivo(s) === "accettata" && s !== "accettata";
+  return normalizzaStatoPreventivo(s) === "accettata" && s !== "accettata";
 }
 function prefillDaPreventivo(quote, rows) {
   const orderItems = righePreventivoPerCommessa(rows);

@@ -24,6 +24,7 @@ import { rigaConQuantitaIntera } from "@/lib/orders/quantitaIntera";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuotePrefill } from "@/hooks/useQuotePrefill";
+import { preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 import { annullaVintoConLaCommessa, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
 import { ImportFromQuotePicker } from "@/components/orders/ImportFromQuotePicker";
 import { codiceNormalizzato, indirizzoCantiereDalContratto, trovaClienteDaContratto, type ClienteAnagrafica } from "@/lib/clienti/clienteDaContratto";
@@ -171,6 +172,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     searchParams.get("quote_id"),
   );
   const { data: quotePrefill } = useQuotePrefill(selectedQuoteId);
+  // Un indirizzo con una bozza (?quote_id=…): niente precompilato e niente commessa finché non è vinto.
+  const preventivoDaVincere = !!quotePrefill && preventivoNonVinto(quotePrefill.stato);
   // Il link della chat di Silvio e di WhatsApp (?silvio=1&fonte=…): il popup si apre già con le fonti.
   const fontiSilvio = useMemo(() => fontiDalLink(searchParams), [searchParams]);
   const appliedQuoteRef = useRef<string | null>(null);
@@ -487,7 +490,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   // (chi arriva da un preventivo vuole quei dati). Se non c'è ?quote_id,
   // quotePrefill è undefined e questo effetto è un no-op.
   useEffect(() => {
-    if (!quotePrefill || !selectedQuoteId) return;
+    if (!quotePrefill || !selectedQuoteId || preventivoDaVincere) return;
     if (appliedQuoteRef.current === selectedQuoteId) return; // una volta per preventivo scelto
     appliedQuoteRef.current = selectedQuoteId;
     setContrattoImportato(null);
@@ -518,7 +521,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     if (quotePrefill.computoDraftId && !materialiAITolti.current) {
       setComputoDaCollegare({ id: null, nome: quotePrefill.quoteNumber ? t("computo del preventivo {numero}", { numero: quotePrefill.quoteNumber }) : t("computo del preventivo"), dalPreventivo: true });
     }
-  }, [quotePrefill, selectedQuoteId, setValue]);
+  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere]);
 
   // Import da preventivo via selettore: se ci sono già righe, chiede conferma
   // (la sostituzione è esplicita e voluta dall'utente).
@@ -1382,8 +1385,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         termine_fine_mese: i.termine_fine_mese ?? false,
       }));
 
-      // Il preventivo ancora aperto passa a «Vinto» adesso che la commessa nasce. Se poi la creazione
-      // viene rifiutata, qui sotto torna com'era.
+      // Solo da un vinto. Un vinto nella forma vecchia si riscrive adesso; se poi la creazione viene rifiutata,
+      // qui sotto torna com'era.
+      if (selectedQuoteId && preventivoDaVincere) throw new Error(t(SOLO_DA_UN_VINTO));
       let versionePreventivo = quotePrefill?.version;
       if (selectedQuoteId && quotePrefill?.diventaVinto) {
         versionePreventivo = await segnaVintoConLaCommessa(effectiveCompany.id, selectedQuoteId, quotePrefill.version);
@@ -1927,11 +1931,15 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     <div className="space-y-6">
       {generaleDaUrl && generaleDaUrlNome && <GeneraleNellaNuovaCommessa generaleId={generaleDaUrl} importo={totalAmount ? parseDecimalIT(totalAmount) : null} />}
       {invoiceId && <Alert><AlertDescription>{t("Lavoro da fattura importata {numero}. Conferma indirizzo cantiere e importo del contratto: il documento può essere un acconto. Nessun incasso o avanzamento viene presunto.", { numero: invoiceSource.data?.invoice_number ?? "" })}</AlertDescription></Alert>}
+      {preventivoDaVincere && !createdOrderId && <Alert><AlertDescription className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1 basis-64"><strong>{t("Preventivo non ancora vinto")}.</strong> {t(SOLO_DA_UN_VINTO)}</span>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-9" onClick={() => navigate("/azienda/marketing/preventivi")}>{t("Torna ai preventivi")}</Button>
+      </AlertDescription></Alert>}
       {/* Header */}
       <QuotePageHeader
         icon={<ClipboardList className="h-5 w-5" />}
         title={t("Nuova Commessa")}
-        subtitle={!selectedQuoteId ? undefined : quotePrefill?.diventaVinto && !createdOrderId ? t("Quando salvi, il preventivo passa a Vinto.") : t("Dal preventivo: rivedi righe e misure qui sotto.")}
+        subtitle={!selectedQuoteId ? undefined : preventivoDaVincere && !createdOrderId ? undefined : t("Dal preventivo: rivedi righe e misure qui sotto.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {/* Le due partenze più usate stanno in testa, non in un riquadro con la spiegazione (14/11/2026). */}
@@ -2386,7 +2394,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
         {/* Actions */}
         <CreateOrderActions
-          canCreate={orderAccess.create}
+          canCreate={orderAccess.create && !preventivoDaVincere}
           canOpenCreated={orderAccess.read}
           pending={createOrderMutation.isPending}
           created={!!createdOrderId}

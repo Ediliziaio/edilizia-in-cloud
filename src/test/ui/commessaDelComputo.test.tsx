@@ -5,10 +5,11 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommessaDelComputo } from "@/components/computo/CommessaDelComputo";
 import { annullaVintoConLaCommessa, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
-import { diventaVintoConLaCommessa } from "@/lib/preventivi/prefillPreventivo";
+import { diventaVintoConLaCommessa, preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 
 const finti = vi.hoisted(() => ({ quote: null as Record<string, unknown> | null, ordine: null as { id: string } | null, totale: 100, righe: [{ version: 5 }] as { version: number }[],
-  conferma: vi.fn(() => Promise.resolve(false)), update: vi.fn(), eq: vi.fn(), ordini: true }));
+  conferma: vi.fn(() => Promise.resolve(false)), update: vi.fn(), eq: vi.fn(), info: vi.fn(), ordini: true }));
+vi.mock("sonner", () => ({ toast: { info: finti.info, error: vi.fn() } }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, v?: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v?.[k] ?? "") }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPreventivi: true, solaLettura: false, canEditOrders: finti.ordini, canViewOrders: true }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => finti.conferma }));
@@ -28,10 +29,20 @@ beforeEach(() => { vi.clearAllMocks(); Object.assign(finti, { quote: null, ordin
 afterEach(cleanup);
 
 describe("Crea commessa nella testata del computo", () => {
-  it("un preventivo in bozza apre subito la commessa: nessuna firma, e non lo segna ancora vinto", async () => {
+  it("da una bozza, un inviato o uno scaduto non parte: dice di segnarlo prima come vinto", async () => {
+    for (const quote of [null, { id: "q", status: "bozza" }, { id: "q", status: "inviata" }, { id: "q", status: "scaduta" }]) {
+      finti.quote = quote; finti.info.mockClear();
+      monta(); await premi();
+      await waitFor(() => expect(finti.info).toHaveBeenCalledWith("Preventivo non ancora vinto", { description: SOLO_DA_UN_VINTO }));
+      expect(prepara).not.toHaveBeenCalled(); expect(apri).not.toHaveBeenCalled(); expect(finti.update).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+  it("un vinto apre subito la commessa, anche senza firma", async () => {
+    finti.quote = { id: "q", status: "accettata" };
     monta(); await premi();
     await waitFor(() => expect(apri).toHaveBeenCalledWith("q"));
-    expect(finti.update).not.toHaveBeenCalled(); expect(finti.conferma).not.toHaveBeenCalled();
+    expect(finti.conferma).not.toHaveBeenCalled(); expect(finti.info).not.toHaveBeenCalled();
   });
   it("se la commessa c'è già, la apre invece di farne un'altra", async () => {
     finti.quote = { id: "q", status: "convertita" }; finti.ordine = { id: "o" };
@@ -55,12 +66,15 @@ describe("Crea commessa nella testata del computo", () => {
     cleanup(); finti.ordini = false; monta(); await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
   });
 });
-describe("il preventivo passa a Vinto con la commessa", () => {
-  it("solo se è ancora aperto e nasce da «Nuova commessa»", () => {
-    for (const s of ["bozza", "inviata", "scaduta"]) expect(diventaVintoConLaCommessa(s, "modulo:computo:x")).toBe(true);
-    expect(diventaVintoConLaCommessa("bozza", null)).toBe(true);
-    for (const s of ["accettata", "convertita", "rifiutata", "annullata"]) expect(diventaVintoConLaCommessa(s, null)).toBe(false);
-    expect(diventaVintoConLaCommessa("bozza", "modulo:rst:x")).toBe(false);
+describe("quale preventivo diventa commessa", () => {
+  it("la commessa nasce solo da un vinto: bozza, inviato, scaduto, perso e annullato no", () => {
+    for (const s of ["bozza", "inviata", "scaduta", "rifiutata", "annullata", "", null]) expect(preventivoNonVinto(s)).toBe(true);
+    for (const s of ["accettata", "accettato", "convertita"]) expect(preventivoNonVinto(s)).toBe(false);
+  });
+  it("al salvataggio si riscrive solo il vinto nella forma vecchia, mai una bozza", () => {
+    expect(diventaVintoConLaCommessa("accettato", null)).toBe(true); expect(diventaVintoConLaCommessa("accettato", "modulo:computo:x")).toBe(true);
+    for (const s of ["bozza", "inviata", "scaduta", "accettata", "convertita", "rifiutata", "annullata"]) expect(diventaVintoConLaCommessa(s, null)).toBe(false);
+    expect(diventaVintoConLaCommessa("accettato", "modulo:rst:x")).toBe(false);
   });
   it("segna quello che si è letto; se nel frattempo è cambiato si ferma", async () => {
     await expect(segnaVintoConLaCommessa("a", "q", 4)).resolves.toBe(5);

@@ -35,6 +35,7 @@ import { useRateDellaFattura } from "@/hooks/useRataDellaFattura";
 import { CommessaRateFattura } from "@/components/fatturazione/CommessaRateFattura";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { nomeMotivoStorno } from "@/lib/fatturazione/motivoStorno";
 import { NoteInterneFattura } from "@/components/fatturazione/NoteInterneFattura";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { Badge } from "@/components/ui/badge";
@@ -145,6 +146,7 @@ export default function DocumentoDetail() {
   const modificabile = (doc.stato === "bozza" || fase === "scartata" || maiUscita) && (!billing.scoped||doc.tipo==="ddt"||billing.edit);
   const isProforma = doc.tipo === "proforma";
   const isPreventivo = doc.tipo === "preventivo";
+  const motivoStorno = doc.tipo === "nota_credito" ? nomeMotivoStorno(doc.motivo_storno) : null;
   // Una bozza fiscale si emette direttamente dal dettaglio: assegna il numero
   // definitivo e la porta a «Da inviare allo SDI». Proforma e preventivo hanno
   // il loro flusso («Converti in Fattura»), quindi niente Emetti per loro.
@@ -609,7 +611,8 @@ export default function DocumentoDetail() {
           {doc.documento_correlato_id && (
             <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
               <CardHeader className="pb-3 max-sm:hidden"><CardTitle className="text-sm">{t("Documenti collegati")}</CardTitle></CardHeader>
-              <CardContent className="max-sm:p-0">
+              <CardContent className="space-y-2 max-sm:p-0">
+                {motivoStorno && <p className="text-sm"><span className="text-muted-foreground">{t("Motivo storno")}:</span> {t(motivoStorno)}</p>}
                 <Button variant="outline" size="sm" asChild className="w-full max-sm:h-8 max-sm:text-xs">
                   <Link to={`/azienda/documenti/${doc.documento_correlato_id}/dettaglio`}>
                     <ExternalLink className="h-4 w-4 mr-1" /> {t("Visualizza documento originale")}
