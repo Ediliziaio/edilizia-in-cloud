@@ -25721,6 +25721,7 @@ const dizionario: Dizionario = {
   "Scaduta il {scadenza}": "Fällig seit {scadenza}",
   "Entro il {scadenza}": "Bis {scadenza}",
   "restano {residuo}": "noch offen {residuo}",
+  "comprende {importo} non divisi in rate": "enthält {importo}, die nicht auf Raten verteilt sind",
   "Nessuna email cliente disponibile": "Keine Kunden-E-Mail vorhanden",
   "Quando l'anagrafica avrà un indirizzo email reale, qui vedrai le conversazioni collegate.": "Sobald die Stammdaten eine echte E-Mail-Adresse haben, siehst du hier die verknüpften Unterhaltungen.",
   "Conversazioni email non caricate": "E-Mail-Unterhaltungen nicht geladen",

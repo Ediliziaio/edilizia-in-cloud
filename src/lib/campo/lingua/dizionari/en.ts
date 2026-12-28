@@ -25721,6 +25721,7 @@ const dizionario: Dizionario = {
   "Scaduta il {scadenza}": "Overdue since {scadenza}",
   "Entro il {scadenza}": "Due by {scadenza}",
   "restano {residuo}": "{residuo} remaining",
+  "comprende {importo} non divisi in rate": "includes {importo} not split into instalments",
   "Nessuna email cliente disponibile": "No customer email available",
   "Quando l'anagrafica avrà un indirizzo email reale, qui vedrai le conversazioni collegate.": "When the record has a real email address, you will see the linked conversations here.",
   "Conversazioni email non caricate": "Email conversations not loaded",

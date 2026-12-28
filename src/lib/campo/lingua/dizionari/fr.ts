@@ -25721,6 +25721,7 @@ const dizionario: Dizionario = {
   "Scaduta il {scadenza}": "Échue le {scadenza}",
   "Entro il {scadenza}": "Avant le {scadenza}",
   "restano {residuo}": "reste {residuo}",
+  "comprende {importo} non divisi in rate": "comprend {importo} non répartis en échéances",
   "Nessuna email cliente disponibile": "Aucun e-mail client disponible",
   "Quando l'anagrafica avrà un indirizzo email reale, qui vedrai le conversazioni collegate.": "Quand la fiche aura une vraie adresse e-mail, tu verras ici les conversations liées.",
   "Conversazioni email non caricate": "Conversations e-mail non chargées",
