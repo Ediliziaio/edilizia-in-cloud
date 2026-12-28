@@ -407,7 +407,7 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
   const larghezzaAzioni = (permessi.canViewCosts ? 1.75 : 0) + (puoModificare ? 1.75 : 0) + 1;
   const conAzioni = permessi.canViewCosts || puoModificare;
   // Minimo in rem e quota dello spazio che avanza: sul grande i nomi si allungano, sul piccolo non si taglia una colonna.
-  const larghezze: Array<[number, number]> = [[larga ? 16 : 9.5,8],[4.5,2],[7,1],[5.5,1],[5.25,0],[6,0],[6.5,0],[8,0],[5,0],[5.5,0],[10,0],[9,0],[8,0],[6,0],[6,0],[6,0],[7,0],[7.5,0],[7,0],[7,0],[7,0],[5,0],[8,0],[4,0]];
+  const larghezze: Array<[number, number]> = [[larga ? 16 : 9.5,8],[4.5,2],[7,1],[5.5,1],[5.25,0],[6,0],[6.5,0],[8,0],[5,0],[5.5,0],[10,0],[9,0],[8,0],[6,0],[6,0],[6,0],[7,0],[9,0],[7,0],[7,0],[7,0],[5,0],[8,0],[4,0]];
   const griglia = { gridTemplateColumns: attive.map(i => larghezze[i][1] ? `minmax(${larghezze[i][0]}rem,${larghezze[i][1]}fr)` : larghezze[i][0] + "rem").join(" ") };
   const minimo = { minWidth: (attive.reduce((n,i) => n + larghezze[i][0] + 0.5, 0) + (puoModificare ? 2 : 0) + larghezzaAzioni) + "rem" };
   // Le intestazioni che ordinano: un clic il verso naturale, il secondo quello opposto.
