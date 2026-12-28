@@ -331,16 +331,40 @@ test("native automation service path remains independent of a user marketing lea
   assert.equal(t.providers(), 1);
   assert(!t.calls.some((c) => c.path.endsWith("authorization_sms_send_check")));
 });
-test("contact SMS retains the user JWT across the real provider handler, never a body actor or service secret", async () => {
+// Dal 28/12/2026 la scheda contatto invia da sé (inviaSmsSingolo), senza passare da telnyx-proxy.
+test("contact SMS persists the verified actor, rechecks the message before the provider and debits once", async () => {
   const t = transport({ positive: true });
   const response = await handlers.contact(
-    request({ contact_id: R, channel: "sms", content: "Contact source body" }),
+    request({ contact_id: R, channel: "sms", content: "Contact source body", user_id: M, created_by: M }),
   );
   assert.equal(response.status, 200, await response.text());
   assert.equal(t.providers(), 1);
-  const relay = t.calls.find((c) => c.path === "/functions/v1/telnyx-proxy");
-  assert.equal(relay?.authorization, "Bearer synthetic-user-jwt");
-  assert.equal(relay?.secret, null);
+  assert(!t.calls.some((c) => c.path === "/functions/v1/telnyx-proxy"));
+  const insert = t.calls.find((c) =>
+    c.path.endsWith("/sms_messages") && c.method === "POST"
+  );
+  assert.equal(insert?.body?.created_by, U);
+  const guard = t.calls.findIndex((c) =>
+      c.path.endsWith("authorization_sms_message_check")
+    ),
+    provider = t.calls.findIndex((c) => c.host === "api.telnyx.com");
+  assert(guard >= 0 && guard < provider);
+  assert.equal(t.calls[guard].body?._actor, U);
+  assert.equal(
+    t.calls.filter((c) => c.path.endsWith("addebita_sms_wallet")).length,
+    1,
+  );
+});
+test("contact SMS message revocation returns 403 with zero provider/debit", async () => {
+  const t = transport({ messageDeny: true });
+  assert.equal(
+    (await handlers.contact(
+      request({ contact_id: R, channel: "sms", content: "Revoked body" }),
+    )).status,
+    403,
+  );
+  assert.equal(t.providers(), 0);
+  assert(!t.calls.some((c) => c.path.endsWith("addebita_sms_wallet")));
 });
 test("contact SMS deny2 stops the relay and real provider", async () => {
   const t = transport({ deny: true });
