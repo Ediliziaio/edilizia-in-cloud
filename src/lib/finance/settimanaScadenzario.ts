@@ -4,7 +4,7 @@
  * di fornitore/cantiere/modalità/ricerca: i numeri tornano con riquadri ed elenco.
  * NON includono le rate di commessa non ancora fatturate, che stanno solo nel Previsionale.
  */
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData, type QueryClient } from "@tanstack/react-query";
 import { calcolaRiepilogo, chiaveRiepilogo, filtriPeriodo, leggi } from "./riepilogoPeriodoScadenzario";
 import { domenicaDi } from "./incassiSettimanali";
 import { oggiIso } from "./collegamentiFinanza";
@@ -25,8 +25,8 @@ export function filtriSettimana(f: ScadenzarioFilters, oggi = oggiIso()): Scaden
   return { ...filtriPeriodo(f), dateFrom: oggi, dateTo: domenicaDi(oggi), includiSenzaData: false, soloAperte: true, annoGrafico: null };
 }
 
-export async function caricaSettimana(companyId: string, filtri: ScadenzarioFilters, oggi = oggiIso()): Promise<SettimanaScadenzario> {
-  const { righe, troncato } = await leggi(companyId, filtriSettimana(filtri, oggi));
+export async function caricaSettimana(companyId: string, filtri: ScadenzarioFilters, oggi = oggiIso(), client?: QueryClient): Promise<SettimanaScadenzario> {
+  const { righe, troncato } = await leggi(companyId, filtriSettimana(filtri, oggi), client);
   const r = calcolaRiepilogo(righe, { oggi });
   const diOggi = calcolaRiepilogo(righe.filter((x) => x.due_date?.slice(0, 10) === oggi), { oggi });
   return { incassare: r.entrate.aperto, pagare: r.uscite.aperto, troncato, oggi: diOggi.entrate.aperto.n + diOggi.uscite.aperto.n };
@@ -34,9 +34,10 @@ export async function caricaSettimana(companyId: string, filtri: ScadenzarioFilt
 
 export function useSettimanaScadenzario(companyId: string | undefined, filtri: ScadenzarioFilters, abilitato: boolean) {
   const oggi = oggiIso();
+  const client = useQueryClient();
   return useQuery<SettimanaScadenzario>({
     queryKey: [...chiaveRiepilogo(companyId, filtriSettimana(filtri, oggi)), "settimana", oggi],
-    queryFn: () => caricaSettimana(companyId!, filtri, oggi),
+    queryFn: () => caricaSettimana(companyId!, filtri, oggi, client),
     enabled: !!companyId && abilitato && !filtri.attendi,
     placeholderData: keepPreviousData,
     staleTime: 30_000,

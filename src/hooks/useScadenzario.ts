@@ -13,6 +13,8 @@ import { queryKeys } from "@/lib/queryKeys";
 import { percheScadenzaNonModificabile, type ModificaScadenza } from "@/lib/finance/modificaScadenza";
 import { eseguiPerRiga, messaggioErroreOperazione } from "@/lib/operazioniPerRiga";
 import { completaCommesseScadenze } from "@/lib/finance/commesseScadenza";
+import { filtraRigheScadenzario, leggiRicerca } from "@/lib/finance/ricercaScadenzario";
+import { segnaPagataInCache, type EsitoPagamento } from "@/lib/finance/pagamentoSubito";
 
 export interface Scadenza {
   id: string;
@@ -157,6 +159,13 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
   const scadenzeQuery = useQuery({
     queryKey: [...queryKeys.scadenzario.list(companyId), page, pageSize, direction, status, dateFrom, dateTo, search, soloScadute ?? false, escludiIds?.join(",") ?? null, tipo ?? null, soloAperte ?? false, metodo ?? null, includiSenzaData ?? false, soloSenzaData ?? false, supplierId ?? null, filters.cartella ?? null, orderId ?? null, orderCostIds?.join(",") ?? null, importoMin ?? null, importoMax ?? null, soloConNote ?? false, soloConDocumento ?? false],
     queryFn: async ({ signal }) => {
+      // Con un testo cercato si legge la ricerca una volta e si filtra qui: vedi `ricercaScadenzario.ts`.
+      if (search?.trim()) {
+        const trovate = filtraRigheScadenzario(await leggiRicerca(queryClient, companyId!, search, filters.cartella), filters);
+        signal.throwIfAborted();
+        const pagina = trovate.slice((page - 1) * pageSize, page * pageSize);
+        return { data: await completaCommesseScadenze(companyId!, pagina, signal), totalCount: trovate.length };
+      }
       const query = filtraScadenzario(queryFontiScadenzario(companyId!, {periodo: filters, cartella: filters.cartella, search})
         .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
           orders(order_code, description, indirizzo_lavori, client_name, client_company), company_costs(name, order_id, allocations, notes),
@@ -230,8 +239,10 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
       if (result?.error) throw new Error(String(result.error));
       return result;
     },
-    onSuccess: () => {
+    onSuccess: async (esito, params) => {
       paymentRequest.current = {signature:"",id:""};
+      // La riga cambia subito: la rilettura dello scadenzario richiede secondi.
+      await segnaPagataInCache(queryClient, params.scadenzaId, params.amount, esito as EsitoPagamento);
       refreshFinancialQueries(queryClient);
       toast.success("Pagamento registrato");
       queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
@@ -375,6 +386,8 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
       updateNotesMutation.mutateAsync({ id, notes }),
     scadenze: scadenzeQuery.data?.data || [],
     isLoading: scadenzeQuery.isLoading,
+    /** Elenco in rilettura: le righe a schermo possono essere vecchie, non si paga da lì. */
+    isFetching: scadenzeQuery.isFetching,
     isError: scadenzeQuery.isError,
     refetch: scadenzeQuery.refetch,
     totalCount,
