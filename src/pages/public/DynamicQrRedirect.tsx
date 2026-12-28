@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { scordaQrDopoAccesso, segnaQrDopoAccesso } from "@/lib/qr/dopoAccesso";
 import { resolvePublicQr, type PublicQrResolution } from "@/lib/qr/publicQr";
 import { AlertCircle, Loader2, QrCode, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ function buildRedirectUrl(destination: string) {
 
 export default function DynamicQrRedirect() {
   const { token } = useParams();
+  const navigate = useNavigate();
   const [state, setState] = useState<
     "loading" | "redirecting" | "not-found" | "blocked"
   >("loading");
@@ -49,6 +51,7 @@ export default function DynamicQrRedirect() {
         return;
       }
 
+      scordaQrDopoAccesso();
       let result: PublicQrResolution | null = null;
       try {
         result = await resolvePublicQr(
@@ -65,6 +68,11 @@ export default function DynamicQrRedirect() {
         /* A missing/network response is unavailable, never a permissive fallback. */
       }
       if (cancelled) return;
+      if (result && !result.available && result.login_required) {
+        segnaQrDopoAccesso(token);
+        navigate("/login", { replace: true });
+        return;
+      }
       if (
         !result?.available ||
         typeof result.name !== "string" ||
@@ -93,7 +101,7 @@ export default function DynamicQrRedirect() {
       cancelled = true;
       controller.abort();
     };
-  }, [token]);
+  }, [token, navigate]);
 
   return (
     <main className="min-h-screen bg-background flex items-center justify-center p-6">

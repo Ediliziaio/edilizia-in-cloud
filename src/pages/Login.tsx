@@ -9,6 +9,7 @@ import { logger } from "@/utils/logger";
 import { ADMIN_PLATFORM_ROLES, type AppRole } from "@/types/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
+import { percorsoQrDopoAccesso } from "@/lib/qr/dopoAccesso";
 
 const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
   const { user, role, isLoading } = useAuth();
@@ -103,6 +104,10 @@ const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
       }
     }
     
+    // Arrivato qui da un QR «solo con accesso»: si torna al QR.
+    const qr = percorsoQrDopoAccesso();
+    if (qr) return <Navigate to={qr} replace />;
+
     // Redirect based on role
     if (ADMIN_PLATFORM_ROLES.includes(role as AppRole)) {
       return <Navigate to="/admin" replace />;

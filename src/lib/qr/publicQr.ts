@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type PublicQrResolution =
-  | { available: false }
+  | { available: false; login_required?: true }
   | { available: true; name: string; destination_url: string };
 const client = supabase as unknown as {
   rpc(
@@ -47,6 +47,8 @@ export async function resolvePublicQr(
   const row = data as Record<string, unknown>;
   if (row.available === false && Object.keys(row).length === 1)
     return { available: false };
+  if (row.available === false && row.login_required === true && Object.keys(row).length === 2)
+    return { available: false, login_required: true };
   if (
     row.available !== true ||
     typeof row.name !== "string" ||
