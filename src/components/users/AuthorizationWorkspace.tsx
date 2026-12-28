@@ -160,7 +160,7 @@ export function AuthorizationWorkspace({
   const cache = useQueryClient();
   const [fieldModel, setFieldModel] = useState("");
   const [previewFor, setPreviewFor] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Panel>("activities");
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedGroup = searchParams.get("gruppo");
   const group: ActionGroupId = ACTION_GROUPS.some(
@@ -295,9 +295,11 @@ export function AuthorizationWorkspace({
         id !== "baseline" ||
         (management?.mode === "administrator" && !targetIsAdministrator),
     );
-  const activePanel = availablePanels.some(([id]) => id === panel)
-    ? panel
-    : "activities";
+  // Finché nessuna azione ha il suo collegamento al database le scelte singole sono tutte spente: lo si dice,
+  // e si apre la scheda che funziona.
+  const nothingReady = !!bindings.data && !Object.values(bindings.data).some((b) => b.ready);
+  const fallback: Panel = nothingReady && availablePanels.some(([id]) => id === "baseline") ? "baseline" : "activities";
+  const activePanel = availablePanels.some(([id]) => id === panel) ? panel! : fallback;
 
   const positiveScopes = (id: string) =>
     management
@@ -830,6 +832,15 @@ export function AuthorizationWorkspace({
             {t(
               "Questo tipo di accesso mantiene pieni poteri nell’azienda. Per configurare attività limitate, scegli un tipo di accesso diverso.",
             )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {nothingReady && !targetIsAdministrator && (
+        <Alert>
+          <AlertDescription>
+            {availablePanels.some(([id]) => id === "baseline")
+              ? t("Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».")
+              : t("Le scelte per singola attività non sono ancora attive.")}
           </AlertDescription>
         </Alert>
       )}

@@ -25,6 +25,8 @@ it("legge la stessa data da una cella Excel nativa e da una cella testuale e seg
 
   const importa = await screen.findByRole("button", { name: "Importa 2 movimenti" });
   expect(screen.getByText(/1 riga esclusa/)).toBeInTheDocument();
+  // Due righe, nessuna uscita: lo dice, ma non ferma.
+  expect(screen.getByText("Tutti i 2 movimenti risultano entrate.")).toBeInTheDocument();
   fireEvent.click(importa);
   await waitFor(() => expect(mock.importRows).toHaveBeenCalledTimes(1));
   expect(mock.importRows).toHaveBeenCalledWith({
@@ -35,4 +37,16 @@ it("legge la stessa data da una cella Excel nativa e da una cella testuale e seg
       expect.objectContaining({ booking_date: "2026-11-20", amount: 20, external_transaction_id: "csv:2026-11-20:20:Data testuale:0" }),
     ],
   });
+});
+
+it("non avvisa se nell'estratto c'è almeno un'uscita", async () => {
+  const file = new File([], "estratto.csv", { type: "text/csv" });
+  Object.defineProperty(file, "text", { value: async () => "Data;Descrizione;Importo\n20/11/2026;Incasso;100\n21/11/2026;Bonifico;-20" });
+  const { baseElement } = render(<BankStatementImportDialog
+    account={{ id: "conto", display_name: "Conto test", account_name: null, currency: "EUR", iban: null, opening_balance: 0, current_balance: 0, is_active: true }}
+    open onOpenChange={() => undefined} onImported={() => undefined}
+  />);
+  fireEvent.change(baseElement.querySelector('input[accept^=".csv"]')!, { target: { files: [file] } });
+  await screen.findByRole("button", { name: "Importa 2 movimenti" });
+  expect(screen.queryByText(/risultano entrate/)).toBeNull();
 });

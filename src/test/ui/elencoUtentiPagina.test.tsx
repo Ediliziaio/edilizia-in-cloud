@@ -214,7 +214,7 @@ describe("Elenco utenti: chi può fare cosa", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Azioni per Paolo Gialli" }), { key: "Enter" });
     expect(await screen.findByRole("menuitem", { name: /Blocca accesso/ })).toBeVisible();
     expect(screen.getByRole("menuitem", { name: /Elimina/ })).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: /Aggiungi ruolo Venditore/ })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /Diventa Venditore/ })).toBeVisible();
   });
 
   it("«Blocca accesso» dal menu chiede conferma prima di chiudere fuori la persona", async () => {

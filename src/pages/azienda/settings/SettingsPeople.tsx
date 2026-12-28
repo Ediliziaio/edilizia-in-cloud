@@ -196,7 +196,7 @@ export default function SettingsPeople() {
               <summary className="cursor-pointer font-medium">{t("Una persona può avere più ruoli")}</summary>
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {t("Un impiegato che fa anche il venditore? Apri il menu")} <strong>⋮</strong> {t("sulla sua riga e scegli")}{" "}
-                <em>{t("«Aggiungi ruolo Venditore»")}</em>{t(": comparirà nel calendario, negli elenchi dei venditori e nelle provvigioni.")}
+                <em>{t("«Diventa Venditore»")}</em>{t(": comparirà nel calendario, negli elenchi dei venditori e nelle provvigioni.")}
               </p>
             </details>
           )}

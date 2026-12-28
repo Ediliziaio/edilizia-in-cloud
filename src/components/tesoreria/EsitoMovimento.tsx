@@ -9,6 +9,7 @@ import { bankRpc, type BankMovement } from "@/lib/finance/bankWorkspace";
 import { syncBankExternalPayments } from "@/lib/finance/bankExternalPayments";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
 import { formatDateIt } from "@/lib/formatters";
+import { ElencoAvvisi, useAvvisiAbbinamento } from "@/components/tesoreria/AvvisiAbbinamento";
 import { FormPagante } from "@/components/tesoreria/RiferimentiVerificati";
 import { codiceDaRicordare } from "@/lib/orders/codiciCommittente";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -324,6 +325,9 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
   const t = useT();
   const [inCorso, setInCorso] = useState<string | null>(null);
   const candidati = esito.scartato_at || esito.natura === "gia_riconciliato" ? [] : esito.candidati ?? [];
+  const controlli = useAvvisiAbbinamento(company, m, candidati.flatMap((c) => c.righe.map((r) => ({
+    key: `${c.chiave}|${r.tipo}:${r.id}`, tipo: r.tipo, id: r.id, titolo: r.titolo, controparte: r.controparte ?? "", motivi: c.motivi,
+  }))));
   if (!candidati.length) return null;
   async function conferma(c: CandidatoEsito) {
     if (inCorso) return;
@@ -359,7 +363,7 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
           const totale = c.righe.reduce((s, r) => s + Number(r.quota), 0);
           const ok = puoAbbinare && confermabile(c) && totale <= m.links.remaining + 0.004;
           return (
-            <li key={c.chiave} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 sm:flex-nowrap">
+            <li key={c.chiave} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
               <div className="min-w-0 flex-1 max-sm:order-first max-sm:basis-full">
                 <p className="truncate font-medium" title={c.righe.map((r) => r.titolo).join(" · ")}>
                   {c.righe.map((r) => r.titolo).join(" + ")}
@@ -381,6 +385,7 @@ export function AlternativeEsito({ company, movement: m, esito, puoAbbinare, onA
               ) : (
                 <span className="shrink-0 text-xs text-muted-foreground" title={t("Questa alternativa si collega da «Collega»")}>{t("a mano")}</span>
               )}
+              {ok && <ElencoAvvisi avvisi={controlli.avvisi.filter((a) => a.key.startsWith(`${c.chiave}|`))} />}
             </li>
           );
         })}

@@ -1,3 +1,4 @@
+import { AvvisiAbbinamento } from "@/components/tesoreria/AvvisiAbbinamento";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -849,6 +850,9 @@ export function BankReconciliationWorkspace({
                           </p>
                         )}
                     </div>
+                    {Object.keys(draft.rows).length > 0 && (
+                      <AvvisiAbbinamento company={company} movimento={focused} documenti={Object.values(draft.rows).map((r) => r.candidate)} />
+                    )}
                     {draft.mode === "documents" &&
                       Object.keys(draft.rows).length > 0 && (
                         <div className="rounded-lg border bg-background p-3 text-sm">
