@@ -46,10 +46,11 @@ export function SoloDaControllare({ etichetta, attivo, onCambia }: { etichetta: 
   );
 }
 
-/** Non resta niente: se si lavorava su un cantiere si propone il prossimo. */
-export function ControlloFinito({ frase, prossimo, onProssimo, onMostraTutti, mesePrima }: {
+/** Non resta niente: se si lavorava su un cantiere o su un committente si propone il prossimo. */
+export function ControlloFinito({ frase, prossimo, onProssimo, onMostraTutti, arretrati }: {
   frase: string; prossimo: OpzioneControllo | null; onProssimo: (prossimo: OpzioneControllo) => void; onMostraTutti: () => void;
-  mesePrima?: { etichetta: string; vai: () => void } | null;
+  /** Restano documenti prima del periodo: si apre il riquadro coi mesi. «Vai al mese prima» finiva anche su un mese vuoto. */
+  arretrati?: { etichetta: string; apri: () => void } | null;
 }) {
   const t = useT();
   return (
@@ -59,7 +60,7 @@ export function ControlloFinito({ frase, prossimo, onProssimo, onMostraTutti, me
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         {prossimo && <Button size="sm" onClick={() => onProssimo(prossimo)}>{t("Passa a {nome}", { nome: prossimo.label })}</Button>}
         <Button variant="outline" size="sm" onClick={onMostraTutti}>{t("Mostra anche i già controllati")}</Button>
-        {!prossimo && mesePrima && <Button variant="outline" size="sm" onClick={mesePrima.vai}>{mesePrima.etichetta}</Button>}
+        {!prossimo && arretrati && <Button variant="outline" size="sm" onClick={arretrati.apri}>{arretrati.etichetta}</Button>}
       </div>
     </div>
   );

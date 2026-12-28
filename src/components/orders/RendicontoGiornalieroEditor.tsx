@@ -328,7 +328,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   /** Quello che si salva, da qualunque pulsante: con un numero che non si legge non si salva niente. */
   const bozza = () => {
     if (rigaIllegibile) throw new Error(`${rigaIllegibile.descrizione || tr("senza nome")} · ${tr("Numero non valido")}`);
-    return { id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe };
+    return { id, righe_viste: viste.current, versione_vista: versione, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe };
   };
   const [daRileggere, setDaRileggere] = useState<string | null>(null);
   const dopo = async (idSalvato: string) => {
@@ -351,8 +351,16 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       setDaRileggere(salvato);
     }
   };
-  const errore = (e: unknown) => toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
-  const cambiaIva = useMutation({
+  // Un altro ha salvato mentre la scheda era aperta: non si sovrascrive, e quello che si è scritto resta a schermo.
+  const [superato, setSuperato] = useState(false);
+  // Ogni errore ha già qui il suo avviso (`avvisoProprio`): quello generico dell'app sarebbe un secondo messaggio.
+  const errore = (e: unknown) => (e as { code?: string } | null)?.code === "PT409" ? setSuperato(true) : toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
+  const caricaAggiornato = useMutation({ meta: { avvisoProprio: true },
+    mutationFn: () => dopo(id!),
+    onSuccess: () => setSuperato(false),
+    onError: errore,
+  });
+  const cambiaIva = useMutation({ meta: { avvisoProprio: true },
     mutationFn: ({ pct, compresa }: { pct: number | null; compresa: boolean }) => salvaIvaRendiconto(orderId, pct, compresa),
     onMutate: setIvaScelta,
     onSettled: () => setIvaScelta(null),
@@ -381,12 +389,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       if (voceMuta) throw new Error(tr("La riga «{nome}»: di' se è una voce del computo o un lavoro extra", { nome: voceMuta.descrizione || tr("senza nome") }));
       return salvaRendiconto(daSalvare);
   };
-  const salva = useMutation({
+  const salva = useMutation({ meta: { avvisoProprio: true },
     mutationFn: salvaBozza,
     onSuccess: (nuovo) => rileggiSalvato(nuovo, tr("Rendiconto salvato")),
     onError: errore,
   });
-  const conferma = useMutation({
+  const conferma = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async () => {
       const nuovo = await salvaBozza();
       setId(nuovo);
@@ -427,7 +435,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     setPrezzateOra((x) => (x.includes(r.chiave) ? x : [...x, r.chiave]));
   };
   // Le ore della commessa: la voce si sceglie una volta e vale per ogni rendiconto e rapportino.
-  const voceManodoperaCommessa = useMutation({
+  const voceManodoperaCommessa = useMutation({ meta: { avvisoProprio: true },
     mutationFn: (voce: string) => commessaVoceManodopera(orderId, voce),
     onSuccess: (esito) => { setVoceOreCommessa(esito.tariffa_manodopera_id); void qc.invalidateQueries({ queryKey: ["rendiconto-giornaliero-predefinite", orderId] }); toast.success(esito.descrizione
       ? tr("Le ore di questa commessa si prezzano con «{nome}»", { nome: esito.descrizione })
@@ -440,7 +448,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     enabled: !!mezzoDaCollegare,
     queryFn: () => vociSuggeriteMezzo(orderId, mezzoDaCollegare!),
   });
-  const collegaMezzo = useMutation({
+  const collegaMezzo = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async ({ mezzo, voce }: { mezzo: string; voce: string }) => {
       const daSalvare = id ? bozza() : null; // prima di collegare: se si ferma, si ferma tutto
       await mezzoCollegaVoce(mezzo, voce);
@@ -454,7 +462,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     },
     onError: errore,
   });
-  const salvaPrezzoCommittente = useMutation({
+  const salvaPrezzoCommittente = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (r: RigaRendiconto) => ({
       r, esito: await salvaPrezzoPerCommittente(orderId, r.listino_voce_id!, r.prezzo_unitario ?? 0, r.unita, r.descrizione),
     }),
@@ -468,7 +476,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     },
     onError: errore,
   });
-  const copiaGiorno = useMutation({
+  const copiaGiorno = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async () => {
       // Con un rendiconto già salvato si salva prima, così la data scelta qui è quella a cui si copia.
       const destinazione = await salvaRendiconto(bozza());
@@ -482,7 +490,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     },
     onError: errore,
   });
-  const cambiaStato = useMutation({
+  const cambiaStato = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (azione: "riapri" | "annulla") => {
       if (!id) return null;
       await (azione === "riapri" ? riapriRendiconto(id) : annullaRendiconto(id));
@@ -520,7 +528,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     aggiorna(r.chiave, { viaggio: { ...(r.viaggio ?? {}), [campo]: valore } });
 
   // Rapportini scritti dopo: si salva quello che c'è, poi il database aggiunge le loro voci e si rilegge.
-  const prendiNuovi = useMutation({
+  const prendiNuovi = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async () => {
       const idSalvato = await salvaBozza();
       setId(idSalvato);
@@ -534,7 +542,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onError: errore,
   });
 
-  const occupato = salva.isPending || conferma.isPending || cambiaStato.isPending || copiaGiorno.isPending || prendiNuovi.isPending;
+  const occupato = salva.isPending || conferma.isPending || cambiaStato.isPending || copiaGiorno.isPending || prendiNuovi.isPending || caricaAggiornato.isPending;
 
   const fonteRiga = (r: RigaRendiconto) => {
     if (senzaPrezzo(r)) return <span className="text-amber-700">{tr("prezzo da definire")}</span>;
@@ -938,6 +946,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
           </section>
         )}
         {!lettura.isLoading && <DialogFooter className="max-sm:!mx-0 max-sm:!mb-0 max-sm:!bottom-0 shrink-0 flex-wrap items-center gap-2 max-sm:justify-between max-sm:[&_button]:px-3 border-t bg-background px-4 py-3 max-md:sticky max-md:bottom-0 max-md:z-10 max-sm:flex-row sm:px-6">
+          {superato && id && (
+            <div role="alert" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900">
+              <span className="min-w-0 flex-1 basis-60">{tr("Non salvato: qualcuno ha cambiato questo rendiconto dopo che l'hai aperto. Annota le tue modifiche, poi carica la versione aggiornata.")}</span>
+              <Button type="button" size="sm" disabled={occupato} onClick={() => caricaAggiornato.mutate()}>{tr("Carica la versione aggiornata")}</Button>
+            </div>
+          )}
           <p className="mr-auto min-w-0 text-sm max-sm:!flex-none max-sm:w-full">
             <span className="font-semibold">{tr("Totale")} <span className="tabular-nums">{formatCurrency(conIva.totale)}</span></span>
             {senza > 0 && <span className="ml-3 text-[13px] font-medium text-orange-700 dark:text-orange-300">{tr("{n} senza prezzo", { n: senza })}</span>}

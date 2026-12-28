@@ -416,6 +416,23 @@ it("non perde i dati se la conferma si ferma già al salvataggio della bozza", a
   expect(m.rpc).not.toHaveBeenCalledWith("rendiconto_giornaliero_conferma",expect.anything());
 });
 
+it("se un altro ha salvato intanto non sovrascrive: tiene ciò che è scritto e carica la versione nuova a richiesta", async () => {
+  m.tabelle.v_rendiconti_giornalieri = [testata({ updated_at: "2026-12-28T10:00:00.123456+00:00" })];
+  draw();
+  fireEvent.click(await screen.findByText(/Massetto piano terra/));
+  fireEvent.change(await screen.findByDisplayValue("Massetto piano terra"), { target: { value: "Il mio testo" } });
+  m.rpc.mockImplementation(async (nome: string) => nome === "rendiconto_giornaliero_salva"
+    ? { error: { code: "PT409", message: "cambiato" }, data: null } : { data: "g1", error: null });
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  expect(await screen.findByText(/qualcuno ha cambiato questo rendiconto/)).toBeInTheDocument();
+  expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", { p: expect.objectContaining({ id: "g1", versione_vista: "2026-12-28T10:00:00.123456+00:00" }) });
+  expect(screen.getByLabelText("Lavori del giorno")).toHaveValue("Il mio testo");
+  m.tabelle.v_rendiconti_giornalieri = [testata({ descrizione_lavori: "Testo del collega", updated_at: "2026-12-28T11:00:00+00:00" })];
+  fireEvent.click(screen.getByRole("button", { name: "Carica la versione aggiornata" }));
+  await waitFor(() => expect(screen.getByLabelText("Lavori del giorno")).toHaveValue("Testo del collega"));
+  expect(screen.queryByText(/qualcuno ha cambiato questo rendiconto/)).not.toBeInTheDocument();
+});
+
 it("blocca il secondo salvataggio durante l'importazione dei rapportini", async () => {
   m.tabelle.v_rendiconti_giornalieri = [testata({rapportini_nuovi:1})];
   draw();

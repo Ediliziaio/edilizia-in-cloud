@@ -278,7 +278,7 @@ export async function leggiRendiconto(id: string): Promise<DettaglioRendiconto> 
   };
 }
 
-export interface BozzaRendiconto { righe_viste?: string[]; id?: string | null; richiesta_id?: string; order_id: string; data: string; descrizione_lavori: string; note: string; righe: RigaRendiconto[] }
+export interface BozzaRendiconto { righe_viste?: string[]; /** `updated_at` letto all'apertura: se intanto un altro ha salvato, il database rifiuta. */ versione_vista?: string | null; id?: string | null; richiesta_id?: string; order_id: string; data: string; descrizione_lavori: string; note: string; righe: RigaRendiconto[] }
 
 /**
  * Il payload di `rendiconto_giornaliero_salva`. Una riga col listino e senza prezzo a mano NON manda il
@@ -288,6 +288,7 @@ export function payloadSalva(b: BozzaRendiconto) {
   return {
     ...(b.righe_viste?.length ? { righe_viste: b.righe_viste } : {}),
     ...(b.id ? { id: b.id } : {}),
+    ...(b.id && b.versione_vista ? { versione_vista: b.versione_vista } : {}),
     ...(b.richiesta_id ? { richiesta_id: b.richiesta_id } : {}),
     order_id: b.order_id,
     data: b.data,

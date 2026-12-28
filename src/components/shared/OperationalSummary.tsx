@@ -35,9 +35,11 @@ interface MetricProps {
   isLoading?: boolean;
   active?: boolean;
   onClick?: () => void;
+  /** Una riga piccola sotto la cifra: non allarga la voce. */
+  nota?: ReactNode;
   className?: string;
 }
-export function OperationalSummaryMetric({ label, value, hint, tone, icon, isLoading, active, onClick, className }: MetricProps) {
+export function OperationalSummaryMetric({ label, value, hint, tone, icon, isLoading, active, onClick, nota, className }: MetricProps) {
   return <Dato nome={label} valore={value} spiega={hint} tono={["red", "amber", "orange"].includes(tone ?? "") ? "fare" : undefined} icona={icon}
-    inAttesa={isLoading} attivo={onClick ? !!active : undefined} onClick={onClick} className={className} />;
+    inAttesa={isLoading} attivo={onClick ? !!active : undefined} onClick={onClick} nota={nota} className={className} />;
 }

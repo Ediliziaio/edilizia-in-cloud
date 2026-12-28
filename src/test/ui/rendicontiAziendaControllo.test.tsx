@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -22,8 +22,10 @@ const r = (id: string, o: Partial<RendicontoAzienda>): RendicontoAzienda => ({
 });
 const Indirizzo = () => <output data-testid="indirizzo">{useLocation().search}</output>;
 const indirizzo = () => screen.getByTestId("indirizzo").textContent ?? "";
+let cache: QueryClient;
 const apri = async (search = "?rap_sezione=rendiconti") => {
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/ordini" + search]}><RendicontiAzienda /><Indirizzo /></MemoryRouter></QueryClientProvider>);
+  cache = new QueryClient();
+  render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={["/azienda/ordini" + search]}><RendicontiAzienda /><Indirizzo /></MemoryRouter></QueryClientProvider>);
   await screen.findByRole("progressbar");
 };
 const menu = (nome: string) => {
@@ -84,6 +86,11 @@ it("conferma più bozze insieme: chiede col totale, non tocca le altre e dice ch
   expect(await screen.findByText("1 confermati")).toBeInTheDocument();
   expect(within(screen.getByRole("list", { name: "Rendiconti lasciati in bozza" })).getByText("3 senza prezzo")).toBeInTheDocument();
   expect(stato.conferma.mock.calls.map(([x]) => x.id).sort()).toEqual(["1", "2"]);
+  // Un collega sistema e conferma quello rimasto: esce anche dal riepilogo.
+  stato.righe = [r("1", { stato: "confermato" }), r("2", { numero: 2, stato: "confermato" })];
+  await act(async () => { await cache.invalidateQueries({ queryKey: ["rendiconti-azienda"] }); });
+  await waitFor(() => expect(screen.queryByText("1 lasciati in attesa")).not.toBeInTheDocument());
+  expect(screen.getByText("1 confermati")).toBeInTheDocument();
 });
 
 it("chi non può modificare non vede caselle", async () => {
@@ -99,4 +106,30 @@ it("un mese con rapportini fermi si apre nella scheda dei Rapportini", async () 
   expect(indirizzo()).toContain("rap_stato=inviato");
   expect(indirizzo()).toContain("rap_mese=2026-10");
   expect(indirizzo()).not.toContain("rap_sezione");
+});
+
+it("finito un committente lo dice e propone il committente dopo", async () => {
+  await apri("?rap_r_stato=bozza&rap_r_committente=k2");
+  expect(screen.getByText("Committente completato. Confermati: 1 di 1.")).toBeInTheDocument();
+  expect(screen.queryByText("Niente da confermare in questo periodo."), "gli altri committenti hanno ancora lavoro").not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Passa a Alfa (2)" }));
+  expect(indirizzo()).toContain("rap_r_committente=k1");
+});
+
+it("finito il periodo si apre l'elenco dei mesi che hanno arretrati, non il mese prima a vuoto", async () => {
+  stato.righe = [r("1", { stato: "confermato" })];
+  await apri("?rap_r_stato=bozza");
+  expect(screen.queryByRole("button", { name: /Vai a|Mesi precedenti/ })).not.toBeInTheDocument();
+  cleanup();
+  stato.arretrati = { quanti: 5, dal: "2026-10-03", al: "2026-11-30" };
+  await apri("?rap_r_stato=bozza");
+  fireEvent.click(screen.getByRole("button", { name: "Mesi precedenti (5)" }));
+  expect(screen.getByRole("button", { name: "Rapportini, Ottobre 2026: 3" })).toBeInTheDocument();
+});
+
+it("le righe senza prezzo stanno sotto il totale, non in una voce in più", async () => {
+  stato.righe = [r("1", { senza_prezzo: 2 })];
+  await apri();
+  expect(within(screen.getByRole("region", { name: "Rendiconti" })).getByText("2 senza prezzo")).toBeInTheDocument();
+  expect(screen.queryByText("Righe senza prezzo")).not.toBeInTheDocument();
 });
