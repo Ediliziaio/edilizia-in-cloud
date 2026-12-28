@@ -31,7 +31,3 @@ export const selezioneValida = (scelti: ReadonlySet<string>, selezionabili: read
   const ammessi = new Set(selezionabili.map((r) => r.id));
   return new Set([...scelti].filter((id) => ammessi.has(id)));
 };
-
-/** «Seleziona tutti»: se sono già tutti scelti toglie la selezione, altrimenti li sceglie tutti. */
-export const alternaTutti = (scelti: ReadonlySet<string>, selezionabili: readonly { id: string }[]) =>
-  selezionabili.length > 0 && selezionabili.every((r) => scelti.has(r.id)) ? new Set<string>() : new Set(selezionabili.map((r) => r.id));

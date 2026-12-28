@@ -984,6 +984,7 @@ function ScopedFeed({
           </FasciaNumeri>
         );
       })}
+      <AvvisoImportBanca companyId={companyId} soloGuasti />
       {!validation && !data.isFetching && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
       {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && analisi.isError &&
         <button className="text-sm underline" onClick={() => void analisi.refetch()}>{tr("Analisi non disponibile · Riprova")}</button>}
