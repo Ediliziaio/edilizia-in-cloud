@@ -67092,6 +67092,7 @@ const dizionario: Dizionario = {
   "Vai ai documenti": "Go to the documents",
   "Crea un altro template": "Create another template",
   "Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.": "Assigned courses, procedures and materials. Your progress is saved automatically.",
+  "Guide e video del gestionale": "Software guides and videos",
   "Cerca corso o procedura": "Search course or procedure",
   "Caricamento corsi…": "Loading courses…",
   "Impossibile caricare i corsi": "The courses can't be loaded",
