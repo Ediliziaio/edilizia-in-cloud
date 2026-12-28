@@ -4,13 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import GuideContenuto from "@/components/guide/GuideContenuto";
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true }) }));
-vi.mock("@/hooks/useVociImpostazioni", () => ({ useVociImpostazioni: () => ({ voci: [], isMobile: false }) }));
+vi.mock("@/hooks/useVociImpostazioni", () => ({ useVociImpostazioni: () => ({ voci: [] as never[], isMobile: false }) }));
 vi.mock("@/lib/guide/archivio", async originale => ({
   ...(await originale<typeof import("@/lib/guide/archivio")>()),
   filtroPermessi: () => () => true,
   caricaArchivio: async () => ({
-    guide: [{ id: "fatt-registra-incasso", titolo: "Come registro un incasso?", percorso: "/azienda/documenti", domande: [], faq: [], testo: "incasso", verificata: true, blocco: 0, video: true }],
-    dettaglio: async () => ({ passi: ["Apri la fattura."], errori: [], faq: [], correlate: [] }),
+    guide: [{ id: "fatt-registra-incasso", titolo: "Come registro un incasso?", percorso: "/azienda/documenti", domande: [] as string[], faq: [] as never[], testo: "incasso", verificata: true, blocco: 0, video: true }],
+    dettaglio: async () => ({ passi: ["Apri la fattura."], errori: [] as never[], faq: [] as never[], correlate: [] as never[] }),
   }),
 }));
 
