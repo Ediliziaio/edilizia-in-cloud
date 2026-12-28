@@ -834,7 +834,10 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
               variant={state.bollo_virtuale ? "scelta" : "outline"}
               size="sm"
               className="h-8 text-xs"
-              onClick={() => dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: !state.bollo_virtuale })}
+              onClick={() => {
+                dispatch({ type: "SET_FIELD", field: "_bolloToltoAMano", value: !!state.bollo_virtuale });
+                dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: !state.bollo_virtuale });
+              }}
             >
               {state.bollo_virtuale ? t("✓ Bollo a carico del cliente") : t("+ Bollo a carico del cliente")}
             </Button>
