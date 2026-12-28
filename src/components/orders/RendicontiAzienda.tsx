@@ -188,7 +188,7 @@ export default function RendicontiAzienda() {
     { chiave: "fatturazione", titolo: tr("Fatturazione"), classe: "w-40 max-lg:hidden" },
     { chiave: "totale", titolo: tr("Totale"), valore: (r) => r.totale, destra: true, classe: "w-24" },
     { chiave: "stato", titolo: tr("Stato"), valore: (r) => r.stato, classe: "w-20" },
-    { chiave: "pdf", titolo: tr("Azioni"), ultima: true, destra: true, classe: "w-32" },
+    { chiave: "pdf", titolo: tr("Azioni"), ultima: true, destra: true, classe: "w-44" },
   ]);
 
   if (!canViewOrderAmounts) {
@@ -253,7 +253,7 @@ export default function RendicontiAzienda() {
               : filtrati.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun rendiconto con questi filtri.")}</DocumentiVuoti>
               : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full table-fixed border-collapse text-xs max-sm:min-w-[38rem]">
+                  <table className="w-full table-fixed border-collapse text-xs max-sm:min-w-[41rem]">
                     <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                     <thead>
                       <tr className="border-b bg-slate-50 text-left text-[11px] text-slate-500">
@@ -396,7 +396,7 @@ export default function RendicontiAzienda() {
               <OfficeSelect label={tr("Fatturazione")} value={filtri.fatturazione} onValueChange={(v) => setFiltri({ fatturazione: v as FiltriRendicontiAzienda["fatturazione"] })} className="h-8 w-40 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Fatturazione") }, ...(Object.entries(nomeFatturazione) as Array<[FiltroFatturazione, string]>).map(([value, label]) => ({ value, label }))]} />
               </OperationalExtraFilters>
-              {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
+              {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs sm:w-8 sm:px-0" title={tr("Togli i filtri")} aria-label={tr("Togli i filtri")} onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="h-3.5 w-3.5 max-sm:mr-1" /><span className="sm:hidden">{tr("Togli i filtri")}</span></Button>}
             </>}>
             {elencoRendiconti}
           </CorniceRendiconti>
