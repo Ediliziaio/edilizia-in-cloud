@@ -2086,6 +2086,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ddt/ArrivoPosizioniPanel.tsx",
     "src/components/ddt/ArrivoProblemi.tsx",
     "src/components/ddt/AvvisoPossibileDuplicatoDDT.tsx",
+    "src/components/ddt/AvvisoRicezioniPrecedenti.tsx",
     "src/components/ddt/AzioniBolle.tsx",
     "src/components/ddt/BollaTelefono.tsx",
     "src/components/ddt/BolleInBloccoDialog.tsx",
