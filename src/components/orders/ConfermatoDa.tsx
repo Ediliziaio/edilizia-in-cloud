@@ -17,13 +17,15 @@ const db = supabase as unknown as {
   rpc: (f: string, a: Record<string, string>) => PromiseLike<{ error: unknown }>;
 };
 
-export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare }: { rendicontoId: string; orderId: string; companyId: string | null | undefined; puoModificare?: boolean }) {
+export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, versioneVista }: { rendicontoId: string; orderId: string; companyId: string | null | undefined; puoModificare?: boolean; /** `updated_at` delle righe a schermo. */ versioneVista?: string | null }) {
   const t = useT();
   const qc = useQueryClient();
   const { data } = useQuery({
     // Stessa testa di chiave del documento: confermando o riaprendo si rilegge anche questo.
     queryKey: ["rendiconto-giornaliero", rendicontoId, orderId, companyId, "confermato-da"],
     retry: false,
+    gcTime: 0,
+    staleTime: 0,
     queryFn: async () => {
       const { data: riga, error } = await db.from("rendiconti_giornalieri").select("confermato_da, confermato_at, updated_at, corretto_da, corretto_il").eq("id", rendicontoId).maybeSingle();
       if (error) throw error;
@@ -31,7 +33,7 @@ export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare }
       const chi = [...new Set([riga.confermato_da, riga.corretto_da].filter((x): x is string => !!x))];
       const profili = chi.length ? (await supabase.from("profiles").select("id, first_name, last_name").in("id", chi)).data ?? [] : [];
       const nome = (id: string | null) => { const p = profili.find((x) => x.id === id); return [p?.first_name, p?.last_name].filter(Boolean).join(" "); };
-      return { nome: nome(riga.confermato_da), il: riga.confermato_at, correttoDa: nome(riga.corretto_da), correttoIl: riga.corretto_il,
+      return { nome: nome(riga.confermato_da), il: riga.confermato_at, correttoDa: nome(riga.corretto_da), correttoIl: riga.corretto_il, versione: riga.updated_at,
         modificato: !riga.corretto_il && riga.updated_at && Date.parse(riga.updated_at) - Date.parse(riga.confermato_at) > 60_000 ? riga.updated_at : null };
     },
   });
@@ -47,6 +49,8 @@ export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare }
   if (!data) return null;
   const quando = (d: string) => fmtSafeDate(d, "dd/MM/yyyy HH:mm");
   const visto = data.correttoIl;
+  // Cambiato mentre la scheda è aperta: quello che si legge non è l'ultima versione, e non si può dire ricontrollato.
+  const aggiornato = data.versione === versioneVista;
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
@@ -56,8 +60,9 @@ export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare }
       {visto && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900">
           <span className="flex min-w-0 items-center gap-2"><RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {data.correttoDa ? t("Corretto da {nome} dopo la conferma, il {data}: riguardalo.", { nome: data.correttoDa, data: quando(visto) }) : t("Corretto dopo la conferma, il {data}: riguardalo.", { data: quando(visto) })}</span>
-          {puoModificare && <Button type="button" size="sm" disabled={segna.isPending} onClick={() => segna.mutate(visto)}>
+            {data.correttoDa ? t("Corretto da {nome} dopo la conferma, il {data}: riguardalo.", { nome: data.correttoDa, data: quando(visto) }) : t("Corretto dopo la conferma, il {data}: riguardalo.", { data: quando(visto) })}
+            {!aggiornato && ` ${t("Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.")}`}</span>
+          {puoModificare && aggiornato && <Button type="button" size="sm" disabled={segna.isPending} onClick={() => segna.mutate(visto)}>
             {segna.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}{t("Ricontrollato")}</Button>}
         </div>
       )}

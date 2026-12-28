@@ -84423,6 +84423,7 @@ const dizionario: Dizionario = {
   "Corretto dopo l'approvazione, il {data}: riguardalo.": "Corregido después de la aprobación, el {data}: revísalo.",
   "Corretto da {nome} dopo la conferma, il {data}: riguardalo.": "Corregido por {nome} después de la confirmación, el {data}: revísalo.",
   "Corretto dopo la conferma, il {data}: riguardalo.": "Corregido después de la confirmación, el {data}: revísalo.",
+  "Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.": "El informe ha vuelto a cambiar: ábrelo de nuevo y revísalo.",
   "Rendiconto ricontrollato": "Informe revisado de nuevo",
   "Da controllare nei mesi precedenti": "Por revisar en los meses anteriores",
   "Il rapportino è cambiato di nuovo: riaprilo e ricontrollalo.": "El parte ha vuelto a cambiar: ábrelo de nuevo y revísalo.",

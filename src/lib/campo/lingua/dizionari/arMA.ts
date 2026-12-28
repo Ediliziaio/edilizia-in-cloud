@@ -84423,6 +84423,7 @@ const dizionario: Dizionario = {
   "Corretto dopo l'approvazione, il {data}: riguardalo.": "تم تصحيحه بعد الموافقة في {data}: راجعه من جديد.",
   "Corretto da {nome} dopo la conferma, il {data}: riguardalo.": "صححه {nome} بعد التأكيد في {data}: راجعه من جديد.",
   "Corretto dopo la conferma, il {data}: riguardalo.": "تم تصحيحه بعد التأكيد في {data}: راجعه من جديد.",
+  "Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.": "تغير كشف الحساب من جديد: افتحه مرة أخرى وراجعه.",
   "Rendiconto ricontrollato": "تمت مراجعة كشف الحساب من جديد",
   "Da controllare nei mesi precedenti": "ما يجب مراجعته في الأشهر السابقة",
   "Il rapportino è cambiato di nuovo: riaprilo e ricontrollalo.": "تغير التقرير من جديد: افتحه مرة أخرى وراجعه.",

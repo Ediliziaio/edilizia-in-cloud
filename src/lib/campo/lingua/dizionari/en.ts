@@ -84423,6 +84423,7 @@ const dizionario: Dizionario = {
   "Corretto dopo l'approvazione, il {data}: riguardalo.": "Corrected after approval, on {data}: check it again.",
   "Corretto da {nome} dopo la conferma, il {data}: riguardalo.": "Corrected by {nome} after confirmation, on {data}: check it again.",
   "Corretto dopo la conferma, il {data}: riguardalo.": "Corrected after confirmation, on {data}: check it again.",
+  "Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.": "The statement has changed again: reopen it and check it again.",
   "Rendiconto ricontrollato": "Statement checked again",
   "Da controllare nei mesi precedenti": "To check in previous months",
   "Il rapportino è cambiato di nuovo: riaprilo e ricontrollalo.": "The report has changed again: reopen it and check it again.",

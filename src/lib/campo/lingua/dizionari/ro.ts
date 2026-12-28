@@ -84705,6 +84705,7 @@ const dizionario: Dizionario = {
   "Corretto dopo l'approvazione, il {data}: riguardalo.": "Corectat după aprobare, pe {data}: verifică-l din nou.",
   "Corretto da {nome} dopo la conferma, il {data}: riguardalo.": "Corectat de {nome} după confirmare, pe {data}: verifică-l din nou.",
   "Corretto dopo la conferma, il {data}: riguardalo.": "Corectat după confirmare, pe {data}: verifică-l din nou.",
+  "Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.": "Decontul s-a schimbat din nou: redeschide-l și verifică-l.",
   "Rendiconto ricontrollato": "Decont reverificat",
   "Da controllare nei mesi precedenti": "De verificat în lunile anterioare",
   "Il rapportino è cambiato di nuovo: riaprilo e ricontrollalo.": "Raportul s-a schimbat din nou: redeschide-l și verifică-l.",

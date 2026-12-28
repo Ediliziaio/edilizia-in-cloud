@@ -84685,6 +84685,7 @@ const dizionario: Dizionario = {
   "Corretto dopo l'approvazione, il {data}: riguardalo.": "Korrigjuar pas miratimit, më {data}: rishikoje.",
   "Corretto da {nome} dopo la conferma, il {data}: riguardalo.": "Korrigjuar nga {nome} pas konfirmimit, më {data}: rishikoje.",
   "Corretto dopo la conferma, il {data}: riguardalo.": "Korrigjuar pas konfirmimit, më {data}: rishikoje.",
+  "Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.": "Pasqyra ka ndryshuar përsëri: rihape dhe rikontrolloje.",
   "Rendiconto ricontrollato": "Pasqyra u rikontrollua",
   "Da controllare nei mesi precedenti": "Për t'u kontrolluar në muajt e mëparshëm",
   "Il rapportino è cambiato di nuovo: riaprilo e ricontrollalo.": "Raporti ka ndryshuar përsëri: rihape dhe rikontrolloje.",

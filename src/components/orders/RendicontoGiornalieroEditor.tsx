@@ -214,11 +214,13 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const tariffa = ore?.listino_voce_id || ore?.appalto_tariffa_id ? ore : alternativa.data;
   const inCaricamento = predefinite.isLoading || alternativa.isLoading;
   const viste = useRef<string[]>([]);
+  const [versione, setVersione] = useState<string | null>(null);
   const conPrelievi = useRef(false);
   const caricato = useRef<string | null>(null);
   const applica = (d: Awaited<ReturnType<typeof leggiRendiconto>>, conViaggio = false) => {
     viste.current = d.righe.flatMap(r => r.id_riga ? [r.id_riga] : []);
     conPrelievi.current = d.righe.some(r => r.consumo_id);
+    setVersione(d.testata.updated_at ?? null);
     setId(d.testata.id); setStato(d.testata.stato); setNumero(d.testata.numero); setData(d.testata.data);
     setLavori(d.testata.descrizione_lavori ?? ""); setNote(d.testata.note ?? "");
     // «Rendiconto trasporti» su un foglio ancora vuoto: il primo viaggio è già lì da compilare,
@@ -231,6 +233,9 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const lettura = useQuery({
     queryKey: ["rendiconto-giornaliero", rendicontoId, orderId, companyId],
     enabled: !!rendicontoId,
+    // Sempre fresco: dalla copia in memoria si vedeva la versione di prima della correzione di un collega (28/12/2026).
+    gcTime: 0,
+    staleTime: 0,
     queryFn: () => leggiRendiconto(rendicontoId!),
   });
   useEffect(() => {
@@ -584,7 +589,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {tr("Confermato, ma si corregge ancora: quello che salvi resta confermato, finché il giorno non entra nel rendiconto del periodo.")}
           </p>
         )}
-        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} puoModificare={puoModificare} />}
+        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} puoModificare={puoModificare} versioneVista={versione} />}
         {rapportiniNuovi > 0 && !salSigillato && stato !== "annullato" && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
             <span>

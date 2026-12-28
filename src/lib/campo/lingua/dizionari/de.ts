@@ -84423,6 +84423,7 @@ const dizionario: Dizionario = {
   "Corretto dopo l'approvazione, il {data}: riguardalo.": "Nach der Genehmigung am {data} korrigiert: bitte erneut prüfen.",
   "Corretto da {nome} dopo la conferma, il {data}: riguardalo.": "Von {nome} nach der Bestätigung am {data} korrigiert: bitte erneut prüfen.",
   "Corretto dopo la conferma, il {data}: riguardalo.": "Nach der Bestätigung am {data} korrigiert: bitte erneut prüfen.",
+  "Il rendiconto è cambiato di nuovo: riaprilo e ricontrollalo.": "Die Abrechnung wurde wieder geändert: erneut öffnen und prüfen.",
   "Rendiconto ricontrollato": "Abrechnung erneut geprüft",
   "Da controllare nei mesi precedenti": "In den Vormonaten zu prüfen",
   "Il rapportino è cambiato di nuovo: riaprilo e ricontrollalo.": "Der Tagesbericht wurde wieder geändert: erneut öffnen und prüfen.",
