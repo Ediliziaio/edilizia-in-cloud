@@ -84394,5 +84394,6 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "You need the permission to edit jobs to assign one to the order.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinations are set on the order lines.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "The invoice leaves {ordini} and its shares on the orders are removed. Then you choose the jobs.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "The amount already paid is not visible with your permissions.",
 };
 export default dizionario;

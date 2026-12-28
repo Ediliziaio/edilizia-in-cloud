@@ -84394,5 +84394,6 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pour donner une affaire à la commande, il faut l’autorisation de modifier les affaires.",
   "Le destinazioni sono sulle righe dell’ordine.": "Les destinations sont sur les lignes de la commande.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La facture sort de {ordini} et ses parts sur les commandes sont supprimées. Ensuite, vous choisissez les affaires.",
+  "Quanto è già stato pagato non è visibile con i tuoi permessi.": "Le montant déjà payé n'est pas visible avec vos autorisations.",
 };
 export default dizionario;
