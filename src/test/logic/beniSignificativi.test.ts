@@ -2,7 +2,7 @@
 // 10% sui beni solo fino al valore del resto della prestazione, e la fattura
 // che lo dice. Stesso conto dei preventivi serramenti (calcolaIvaMista).
 import { describe, it, expect } from "vitest";
-import { contoDalValoreBeni, ripartoBeniSignificativi, righeBeniSignificativi, righeConBeniSignificativi } from "@/lib/fatturazione/beniSignificativi";
+import { ripartoBeniSignificativi, righeBeniSignificativi } from "@/lib/fatturazione/beniSignificativi";
 
 describe("beni significativi", () => {
   it("caldaia 2.000 € con 800 € di manodopera: 1.600 al 10%, 1.200 al 22%", () => {
