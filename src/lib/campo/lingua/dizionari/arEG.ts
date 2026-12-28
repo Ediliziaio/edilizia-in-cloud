@@ -84418,5 +84418,8 @@ const dizionario: Dizionario = {
   "quanto lo paghi (va in «Costo»)": "ما تدفعه (يذهب إلى «التكلفة»)",
   "il tuo prezzo di vendita (va in «Base»)": "سعر البيع الخاص بك (يذهب إلى «الأساس»)",
   "Apri «Materiali e servizi»": "افتح «المواد والخدمات»",
+  "Si trova a {mese}: vai al mese": "موجودة في {mese}: روح للشهر",
+  "{n} risultati a {mese}: vai al mese": "{n} نتايج في {mese}: روح للشهر",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "نتايج برا الفترة دي ({n}): شوفهم كلهم",
 };
 export default dizionario;

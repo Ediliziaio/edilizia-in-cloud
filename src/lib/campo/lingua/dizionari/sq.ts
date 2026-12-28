@@ -84680,5 +84680,8 @@ const dizionario: Dizionario = {
   "quanto lo paghi (va in «Costo»)": "sa paguan ti (shkon te «Kosto»)",
   "il tuo prezzo di vendita (va in «Base»)": "çmimi yt i shitjes (shkon te «Bazë»)",
   "Apri «Materiali e servizi»": "Hap «Materiale dhe shërbime»",
+  "Si trova a {mese}: vai al mese": "Gjendet në {mese}: shko te muaji",
+  "{n} risultati a {mese}: vai al mese": "{n} rezultate në {mese}: shko te muaji",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Rezultate jashtë kësaj periudhe ({n}): shihi të gjitha",
 };
 export default dizionario;

@@ -84700,5 +84700,8 @@ const dizionario: Dizionario = {
   "quanto lo paghi (va in «Costo»)": "cât plătești (merge în «Cost»)",
   "il tuo prezzo di vendita (va in «Base»)": "prețul tău de vânzare (merge în «Bază»)",
   "Apri «Materiali e servizi»": "Deschide «Materiale și servicii»",
+  "Si trova a {mese}: vai al mese": "Se află în {mese}: mergi la lună",
+  "{n} risultati a {mese}: vai al mese": "{n} rezultate în {mese}: mergi la lună",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Rezultate în afara acestei perioade ({n}): vezi-le pe toate",
 };
 export default dizionario;

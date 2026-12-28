@@ -22,7 +22,7 @@ vi.mock("@/components/scadenzario/IncassiPerSettimana", () => ({ IncassiPerSetti
 vi.mock("@/components/scadenzario/NewScadenzaDialog", () => ({ default: (): null => null }));
 vi.mock("@/components/scadenzario/MarkPaidDialog", () => ({ default: (): null => null }));
 vi.mock("@/components/scadenzario/AnnullaIncassoDialog", () => ({ AnnullaIncassoDialog: (): null => null }));
-vi.mock("@/components/scadenzario/ScadenzarioTable", () => ({ default: ({ scadenze, onRowClick }: { scadenze: { id: string; description: string }[]; onRowClick: (s: never) => void }) => <ul aria-label="Risultati scadenze">{scadenze.map(s => <li key={s.id}>{s.description}<button aria-label={`Apri ${s.id}`} onClick={() => onRowClick(s as never)}>Apri</button></li>)}</ul> }));
+vi.mock("@/components/scadenzario/ScadenzarioTable", () => ({ default: ({ scadenze, onRowClick, rimandoVuoto }: { scadenze: { id: string; description: string }[]; onRowClick: (s: never) => void; rimandoVuoto?: { testo: string; onClick: () => void } }) => <ul aria-label="Risultati scadenze">{scadenze.map(s => <li key={s.id}>{s.description}<button aria-label={`Apri ${s.id}`} onClick={() => onRowClick(s as never)}>Apri</button></li>)}{!scadenze.length && rimandoVuoto && <li><button onClick={rimandoVuoto.onClick}>{rimandoVuoto.testo}</button></li>}</ul> }));
 vi.mock("@/components/fatturazione/FatturaRicevutaOperativa", () => ({ FatturaRicevutaOperativa: ({fatturaId, companyId, onClose}: {fatturaId:string;companyId:string;onClose:()=>void}) => <div role="dialog" aria-label="Fattura ricevuta completa"><p>{companyId}:{fatturaId}</p><button onClick={onClose}>Chiudi fattura</button></div> }));
 vi.mock("@/components/scadenzario/ScadenzeDocumentoConcordate", () => ({ScadenzeDocumentoConcordate:():null=>null}));
 vi.mock("@/pages/azienda/fatturazione/DocumentoDetail", async()=>{const {useIdDocumento}=await import("@/lib/orders/documentoPopup");return {default:function FatturaNativa(){const id=useIdDocumento(undefined);return <div>Fattura nativa completa {id}<button>Apri PDF</button></div>}};});
@@ -210,6 +210,13 @@ describe("Scadenzario: viste aperte e recupero errori", () => {
     expect(screen.getByText("Incasso parziale")).toBeInTheDocument();
     await esportaCsv();
     await waitFor(() => expect(state.exportCsv.mock.calls[0][0]).toEqual([expect.objectContaining({ lavorazione: "Incasso parziale" })]));
+  });
+  it("una ricerca vuota nel mese dice in quale mese si trova e ci porta", async () => {
+    const anno = new Date().getFullYear() - 1;
+    // Un mese prima dei dati finti (1° gennaio di quest'anno): lì la ricerca non trova niente.
+    setup(`/?periodo=mese%3A${anno}-12&anno=${anno}&cerca=Incasso+parziale`);
+    fireEvent.click(await screen.findByRole("button", { name: `Si trova a gennaio ${anno + 1}: vai al mese` }));
+    expect(await screen.findByText("Incasso parziale")).toBeInTheDocument();
   });
   it("segnala l’intervallo invertito prima dell’esportazione", async () => {
     setup();

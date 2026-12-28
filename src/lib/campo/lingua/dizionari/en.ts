@@ -84418,5 +84418,8 @@ const dizionario: Dizionario = {
   "quanto lo paghi (va in «Costo»)": "what you pay (goes into “Cost”)",
   "il tuo prezzo di vendita (va in «Base»)": "your selling price (goes into “Base”)",
   "Apri «Materiali e servizi»": "Open “Materials and services”",
+  "Si trova a {mese}: vai al mese": "Found in {mese}: go to that month",
+  "{n} risultati a {mese}: vai al mese": "{n} results in {mese}: go to that month",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Results outside this period ({n}): see them all",
 };
 export default dizionario;

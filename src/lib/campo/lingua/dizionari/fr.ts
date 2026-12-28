@@ -84418,5 +84418,8 @@ const dizionario: Dizionario = {
   "quanto lo paghi (va in «Costo»)": "ce que vous payez (va dans « Coût »)",
   "il tuo prezzo di vendita (va in «Base»)": "votre prix de vente (va dans « Base »)",
   "Apri «Materiali e servizi»": "Ouvrir « Matériaux et services »",
+  "Si trova a {mese}: vai al mese": "Se trouve en {mese} : aller au mois",
+  "{n} risultati a {mese}: vai al mese": "{n} résultats en {mese} : aller au mois",
+  "Risultati fuori da questo periodo ({n}): vedili tutti": "Résultats hors de cette période ({n}) : tout voir",
 };
 export default dizionario;
