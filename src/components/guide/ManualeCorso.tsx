@@ -106,7 +106,7 @@ export default function ManualeCorso({ chiudi }: { chiudi: () => void }) {
           </div>
           {prossima && (
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="secondary" onClick={() => vai(prossima.id)}>{fatte ? "Continua" : "Comincia"}<ArrowRight aria-hidden className="ml-1.5 h-4 w-4" /></Button>
+              <Button type="button" className="bg-white text-primary hover:bg-white/90" onClick={() => vai(prossima.id)}>{fatte ? "Continua" : "Comincia"}<ArrowRight aria-hidden className="ml-1.5 h-4 w-4" /></Button>
               <span className="text-sm">Prossima: {prossima.titolo}</span>
             </div>
           )}
