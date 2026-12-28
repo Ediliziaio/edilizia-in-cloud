@@ -6,7 +6,7 @@ export interface FatturaCommessa {
   id: string; origine?: 'nativa' | 'importata'; numero: string; data_emissione: string; stato: string; tipo: string;
   sdi_stato?: string | null;
   /** L'invio allo SDI, letto a parte (`useTrasmissioneFatture`): solo con `trasmissione_letta` si può dire «da inviare». */
-  sdi_id_trasmissione?: string | null; trasmissione?: string | null; updated_at?: string | null; trasmissione_letta?: boolean;
+  sdi_id_trasmissione?: string | null; trasmissione?: string | null; updated_at?: string | null; trasmissione_letta?: boolean; storno_sdi?: "non_inviata" | "manca_fattura" | null;
   totale_da_pagare: number | null; totale_documento: number | null; importo_pagato?: number | null; importo_associato: number | null; stornato?: number;
   cliente_snapshot?: { codice_fiscale?: string | null; partita_iva?: string | null; tipo_cliente?: string | null } | null;
   imponibile_totale?: number | null; iva_totale?: number | null;

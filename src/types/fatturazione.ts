@@ -408,6 +408,8 @@ export interface DocumentoFiscale {
   fattura_ricevuta_id?: string;
   /** Quanto hanno già stornato le note di credito emesse: si legge a parte, non è una colonna. */
   stornato?: number;
+  /** Stornata per intero e mai inviata allo SDI (`storniSdi`): si legge a parte, non è una colonna. */
+  storno_sdi?: "non_inviata" | "manca_fattura";
   ddt_fattura_id?: string;
 
   // Allegati & note

@@ -84358,5 +84358,12 @@ const dizionario: Dizionario = {
   "Messaggi allegati ({n})": "Attached messages ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "The team has received the ticket. Follow the reply in the support chat.",
   "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "This quote's number was already in use: it is now {numero}. Try again.",
+  "Non inviata": "Not sent",
+  "Stornata, non inviata": "Reversed, not sent",
+  "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata.": "It fully reverses an invoice that was not sent to SDI. This credit note was not sent either.",
+  "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Fully reversed with a credit note. Neither the invoice nor the credit note has been sent to SDI.",
+  "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "The credit note reversing it has already been sent to SDI: the invoice is missing. It must be transmitted within 12 days of the invoice date.",
+  "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "The invoice is fully reversed and neither document has been sent to SDI.",
+  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "If you want to send them, you can do it here. To find out whether it is needed, ask your accountant.",
 };
 export default dizionario;

@@ -84358,5 +84358,12 @@ const dizionario: Dizionario = {
   "Messaggi allegati ({n})": "الرسايل المرفقة ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "الفريق استلم التذكرة. تابع الرد في شات الدعم.",
   "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "رقم عرض السعر ده كان مستخدم قبل كده: دلوقتي بقى {numero}. جرّب تاني.",
+  "Non inviata": "ما اتبعتتش",
+  "Stornata, non inviata": "متعكسة، ما اتبعتتش",
+  "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata.": "بتعكس بالكامل فاتورة ما اتبعتتش لـ SDI. إشعار الدائن ده كمان ما اتبعتش.",
+  "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "متعكسة بالكامل بإشعار دائن. لا الفاتورة ولا إشعار الدائن اتبعتوا لـ SDI.",
+  "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "إشعار الدائن اللي بيعكسها اتبعت خلاص لـ SDI: ناقص الفاتورة. لازم تتبعت خلال 12 يوم من تاريخ الفاتورة.",
+  "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "الفاتورة متعكسة بالكامل ومفيش ولا مستند من الاتنين اتبعت لـ SDI.",
+  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "لو عايز تبعتهم تقدر من هنا. عشان تعرف لو ده مطلوب، اسأل المحاسب بتاعك.",
 };
 export default dizionario;

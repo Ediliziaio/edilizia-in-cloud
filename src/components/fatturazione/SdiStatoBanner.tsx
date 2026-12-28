@@ -4,7 +4,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { CheckCircle2, Clock, FileDown, Loader2, RefreshCw, Send, XCircle } from "lucide-react";
+import { CheckCircle2, CircleSlash, Clock, FileDown, Loader2, RefreshCw, Send, XCircle } from "lucide-react";
 import { faseSdi, motivoSdi, puoInviare, type DocFaseSdi, type StatoSdiVisibile } from "@/lib/fatturazione/sdiCassetto";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -30,10 +30,12 @@ const STILI: Record<StatoSdiVisibile["tono"], string> = {
   lavoro: "bg-sky-50 border-sky-200 text-sky-900 dark:bg-sky-950/30 dark:border-sky-900 dark:text-sky-200",
   ok: "bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-900 dark:text-emerald-200",
   errore: "bg-red-50 border-red-200 text-red-900 dark:bg-red-950/30 dark:border-red-900 dark:text-red-200",
+  neutro: "bg-slate-50 border-slate-200 text-slate-900 dark:bg-slate-900/40 dark:border-slate-800 dark:text-slate-200",
 };
 
 const TITOLI: Record<StatoSdiVisibile["fase"], string> = {
   da_inviare: "Da inviare allo SDI",
+  stornata_non_inviata: "Stornata, non inviata",
   invio_in_corso: "Invio in corso…",
   in_elaborazione: "In elaborazione allo SDI",
   inviata: "Inviata allo SDI",
@@ -61,11 +63,11 @@ export function SdiStatoBanner({
   const motivo = scartata ? motivoSdi(doc.sdi_errori) : null;
   // Un invio fallito prima di arrivare allo SDI (dati mancanti, canale non
   // attivo): il motivo resta sulla fattura finché non riparte.
-  const erroreInvio = f.fase === "da_inviare" ? motivoSdi(doc.sdi_errori) : null;
+  const erroreInvio = f.fase === "da_inviare" || f.fase === "stornata_non_inviata" ? motivoSdi(doc.sdi_errori) : null;
   const consegna = f.fase === "inviata" || f.fase === "accettata" ? quando(doc.sdi_data_consegna) : null;
 
   const Icona =
-    f.tono === "ok" ? CheckCircle2 : f.tono === "errore" ? XCircle : f.fase === "invio_in_corso" ? Loader2 : f.tono === "lavoro" ? Clock : Send;
+    f.tono === "ok" ? CheckCircle2 : f.tono === "errore" ? XCircle : f.fase === "invio_in_corso" ? Loader2 : f.tono === "lavoro" ? Clock : f.tono === "neutro" ? CircleSlash : Send;
 
   return (
     <div
@@ -81,11 +83,11 @@ export function SdiStatoBanner({
       <div className="flex items-start gap-2 flex-1 min-w-0">
         <Icona className={cn("h-4 w-4 mt-0.5 shrink-0", f.fase === "invio_in_corso" && "animate-spin")} />
         <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-medium">{t(f.fase === "invio_in_corso" ? f.etichetta : TITOLI[f.fase])}</p>
+          <p className="text-sm font-medium">{t(f.fase === "invio_in_corso" || f.fase === "stornata_non_inviata" ? f.etichetta : TITOLI[f.fase])}</p>
           {motivo && <p className="text-sm">{t("Motivo: {motivo}", { motivo: String(motivo ?? "") })}</p>}
           {erroreInvio && <p className="text-sm">{t("Ultimo tentativo non riuscito: {errore}", { errore: String(erroreInvio ?? "") })}</p>}
           <p className="text-xs opacity-80 max-sm:hidden">
-            {f.spiegazione}
+            {t(f.spiegazione)}
             {consegna && ` ${t("Esito arrivato il {data}.", { data: String(consegna ?? "") })}`}
             {scartata && ` ${t("I campi qui sotto sono di nuovo modificabili, tranne numero e data.")}`}
           </p>
@@ -93,7 +95,7 @@ export function SdiStatoBanner({
       </div>
 
       <div className="flex gap-2 flex-wrap shrink-0">
-        {onScaricaXml && (f.fase === "da_inviare" || f.fase === "manuale" || f.fase === "inviata" || f.fase === "accettata") && (
+        {onScaricaXml && (f.fase === "da_inviare" || f.fase === "stornata_non_inviata" || f.fase === "manuale" || f.fase === "inviata" || f.fase === "accettata") && (
           <Button variant="outline" size="sm" className="h-8 text-xs bg-background max-sm:hidden" onClick={onScaricaXml}>
             <FileDown className="h-3.5 w-3.5 mr-1" /> {t("Scarica XML")}
           </Button>

@@ -12,7 +12,7 @@
  * dover prima aprire la modifica (12/10/2026).
  */
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, FileDown, FileSearch, HelpCircle, Info, Loader2, Printer, RefreshCw, Send, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleSlash, ClipboardCheck, Clock, FileDown, FileSearch, HelpCircle, Info, Loader2, Printer, RefreshCw, Send, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,10 @@ const PASSI: Record<FaseSdi | "bozza", string[]> = {
     "Premi «Invia allo SDI»: la firma e la trasmette openapi.it.",
     "Dopo l'invio non si modifica più. Se lo SDI la scarta potrai correggerla e rimandarla con lo stesso numero.",
   ],
+  stornata_non_inviata: [
+    "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.",
+    "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.",
+  ],
   invio_in_corso: ["Non c'è niente da fare: la fattura sta partendo. Non chiudere e non rimandarla."],
   in_elaborazione: [
     "Aspetta: lo SDI controlla la fattura e di solito risponde in pochi minuti (a volte qualche ora).",
@@ -111,14 +115,14 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
 
   const fase: FaseSdi | "bozza" = f?.fase ?? "bozza";
   const tono = TONI[f ? f.tono : "neutro"];
-  const Icona = !f ? Info : f.tono === "ok" ? CheckCircle2 : f.tono === "errore" ? XCircle : f.fase === "invio_in_corso" ? Loader2 : f.tono === "lavoro" ? Clock : Send;
+  const Icona = !f ? Info : f.tono === "ok" ? CheckCircle2 : f.tono === "errore" ? XCircle : f.fase === "invio_in_corso" ? Loader2 : f.tono === "lavoro" ? Clock : f.tono === "neutro" ? CircleSlash : Send;
   const titolo = t(!f ? "Bozza" : ({
-    da_inviare: "Da inviare allo SDI", invio_in_corso: "Invio in corso…", in_elaborazione: "In elaborazione allo SDI",
+    da_inviare: "Da inviare allo SDI", stornata_non_inviata: f.etichetta, invio_in_corso: "Invio in corso…", in_elaborazione: "In elaborazione allo SDI",
     inviata: "Inviata", accettata: "Accettata", scartata: "Scartata dallo SDI", rifiutata_ente: "Rifiutata dall'ente", manuale: "XML da caricare a mano",
   } as Record<FaseSdi, string>)[f.fase]);
   const sottotitolo = !f ? t("Non è ancora stata emessa né inviata: è modificabile.") : t(f.spiegazione);
   const motivo = f?.fase === "scartata" ? motivoSdi(doc.sdi_errori) : null;
-  const erroreInvio = f?.fase === "da_inviare" ? motivoSdi(doc.sdi_errori) : null;
+  const erroreInvio = f?.fase === "da_inviare" || f?.fase === "stornata_non_inviata" ? motivoSdi(doc.sdi_errori) : null;
   // Emessa ma non ancora partita: quanti giorni restano dei 12 dalla data del
   // documento. Una fattura datata 30/11 e mandata il 5/12 è in tempo; dopo si
   // manda lo stesso, e il riquadro lo dice senza aggiungere altro.

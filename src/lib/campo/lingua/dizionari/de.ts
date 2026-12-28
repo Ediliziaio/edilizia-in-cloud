@@ -84358,5 +84358,12 @@ const dizionario: Dizionario = {
   "Messaggi allegati ({n})": "Angehängte Nachrichten ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "Das Team hat das Ticket erhalten. Die Antwort finden Sie im Support-Chat.",
   "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "Die Nummer dieses Angebots war schon vergeben: Sie lautet jetzt {numero}. Versuche es noch einmal.",
+  "Non inviata": "Nicht gesendet",
+  "Stornata, non inviata": "Storniert, nicht gesendet",
+  "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata.": "Storniert vollständig eine Rechnung, die nicht an das SDI gesendet wurde. Auch diese Gutschrift wurde nicht gesendet.",
+  "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Vollständig mit einer Gutschrift storniert. Weder die Rechnung noch die Gutschrift wurden an das SDI gesendet.",
+  "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "Die Gutschrift, die sie storniert, wurde bereits an das SDI gesendet: Es fehlt die Rechnung. Sie muss innerhalb von 12 Tagen ab Rechnungsdatum übermittelt werden.",
+  "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "Die Rechnung ist vollständig storniert und keines der beiden Dokumente wurde an das SDI gesendet.",
+  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Wenn du sie senden möchtest, kannst du das hier tun. Ob es nötig ist, fragst du am besten deinen Steuerberater.",
 };
 export default dizionario;

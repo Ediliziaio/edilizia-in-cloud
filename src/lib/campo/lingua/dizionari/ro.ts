@@ -84640,5 +84640,12 @@ const dizionario: Dizionario = {
   "Messaggi allegati ({n})": "Mesaje atașate ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "Echipa a primit tichetul. Urmărește răspunsul în chatul de asistență.",
   "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "Numărul acestei oferte era deja folosit: acum este {numero}. Încearcă din nou.",
+  "Non inviata": "Netrimisă",
+  "Stornata, non inviata": "Stornată, netrimisă",
+  "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata.": "Stornează integral o factură care nu a fost trimisă la SDI. Nici această notă de credit nu a fost trimisă.",
+  "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Stornată integral cu o notă de credit. Nici factura, nici nota de credit nu au fost trimise la SDI.",
+  "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "Nota de credit care o stornează a fost deja trimisă la SDI: lipsește factura. Trebuie transmisă în 12 zile de la data facturii.",
+  "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "Factura este stornată integral și niciunul dintre cele două documente nu a fost trimis la SDI.",
+  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Dacă vrei să le trimiți, o poți face de aici. Ca să afli dacă este nevoie, întreabă contabilul.",
 };
 export default dizionario;

@@ -84358,5 +84358,12 @@ const dizionario: Dizionario = {
   "Messaggi allegati ({n})": "Messages joints ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "L’équipe a reçu le ticket. Suivez la réponse dans le chat d’assistance.",
   "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "Le numéro de ce devis était déjà utilisé : il est maintenant {numero}. Réessaie.",
+  "Non inviata": "Non envoyée",
+  "Stornata, non inviata": "Annulée, non envoyée",
+  "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata.": "Annule en totalité une facture qui n'a pas été envoyée au SDI. Cet avoir n'a pas été envoyé non plus.",
+  "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Annulée en totalité par un avoir. Ni la facture ni l'avoir n'ont été envoyés au SDI.",
+  "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "L'avoir qui l'annule a déjà été envoyé au SDI : il manque la facture. Elle doit être transmise dans les 12 jours suivant la date de la facture.",
+  "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "La facture est annulée en totalité et aucun des deux documents n'a été envoyé au SDI.",
+  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Si vous voulez les envoyer, vous pouvez le faire ici. Pour savoir si c'est nécessaire, demandez à votre comptable.",
 };
 export default dizionario;

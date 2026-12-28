@@ -84358,5 +84358,12 @@ const dizionario: Dizionario = {
   "Messaggi allegati ({n})": "Mensajes adjuntos ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "El equipo ha recibido el ticket. Sigue la respuesta en el chat de asistencia.",
   "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "El número de este presupuesto ya estaba en uso: ahora es {numero}. Inténtalo de nuevo.",
+  "Non inviata": "No enviada",
+  "Stornata, non inviata": "Anulada, no enviada",
+  "Storna per intero una fattura che non è stata inviata allo SDI. Neanche questa nota di credito è stata inviata.": "Anula por completo una factura que no se envió al SDI. Esta nota de crédito tampoco se ha enviado.",
+  "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Anulada por completo con una nota de crédito. Ni la factura ni la nota de crédito se han enviado al SDI.",
+  "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "La nota de crédito que la anula ya se envió al SDI: falta la factura. Debe transmitirse en un plazo de 12 días desde la fecha de la factura.",
+  "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "La factura está anulada por completo y ninguno de los dos documentos se ha enviado al SDI.",
+  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Si quieres enviarlos, puedes hacerlo desde aquí. Para saber si hace falta, pregunta a tu asesor fiscal.",
 };
 export default dizionario;

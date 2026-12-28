@@ -468,7 +468,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_sdi_overview",
-        description: "Stato SDI fatturazione elettronica attiva: ripartizione per stato di trasmissione (scartata/consegnata/mancata consegna/trasmessa/non inviata) con totali €, elenco fatture e note di credito SCARTATE da correggere (con errori SDI), conteggio documenti da inviare, note di credito recenti. Usa per 'fatture scartate', 'stato SDI', 'cosa devo trasmettere allo SDI', 'note di credito', 'fatture consegnate/non inviate'.",
+        description: "Stato SDI fatturazione elettronica attiva: ripartizione per stato di trasmissione (scartata/consegnata/mancata consegna/trasmessa/non inviata) con totali €, elenco fatture e note di credito SCARTATE da correggere (con errori SDI), conteggio documenti da inviare, note di credito recenti. In 'stornate_mai_inviate' ci sono le fatture stornate per intero e mai inviate: riporta la nota com'è, senza sollecitare l'invio e senza dire se è dovuto. Usa per 'fatture scartate', 'stato SDI', 'cosa devo trasmettere allo SDI', 'note di credito', 'fatture consegnate/non inviate'.",
         parameters: { type: "object", properties: {}, required: [] },
       },
     },
