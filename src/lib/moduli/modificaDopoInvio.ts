@@ -56,11 +56,14 @@ export function cambianoVoci(prima: Record<string, unknown>[], dopo: Record<stri
 /** `cambiato` si valuta solo se c'è davvero un'offerta in mano al cliente. Restituisce true se è tornata in bozza. */
 export async function ritiraOffertaSeCambia(
   companyId: string, moduleKey: string, progettoId: string, cambiato: () => boolean | Promise<boolean>,
+  /** Cosa dire se il preventivo è già vinto: senza, un vinto si lascia modificare (chi salva ha già i suoi controlli). */
+  seVinto?: string,
 ): Promise<boolean> {
   const { data, error } = await supabase.from("quotes").select("id, status")
     .eq("company_id", companyId).eq("source", `modulo:${moduleKey}:${progettoId}`).maybeSingle();
   if (error) throw new Error("Non riesco a controllare se il cliente ha già il preventivo: riprova.");
   const stato = normalizzaStatoPreventivo(data?.status);
+  if (data && seVinto && (stato === "accettata" || stato === "convertita") && (await cambiato())) throw new Error(seVinto);
   if (!data || (stato !== "inviata" && stato !== "scaduta")) return false;
   if (!(await cambiato())) return false;
   const { data: ritirata, error: errore } = await supabase.from("quotes").update({ status: "bozza" })
