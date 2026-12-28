@@ -86,6 +86,7 @@ const controllati = new Set(JSON.parse(readFileSync(new URL("./video-controllati
 const approvati = new Map(vid.filter(v => v.esito === true || controllati.has(v.base)).map(v => [v.key, v.base]));
 
 // Riprese più recenti e già approvate: prendono il posto del video della guida con lo stesso codice.
+// Un valore vuoto sospende il video (numeri sbagliati, da registrare di nuovo).
 const sostituti = JSON.parse(readFileSync(new URL("./video-sostituti.json", import.meta.url), "utf8"));
 
 const esiti = new Map();
@@ -121,7 +122,7 @@ for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.end
   for (const g of perUtente(JSON.parse(readFileSync(join(operativo, f), "utf8")).guide)) {
     guide.push({
       indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: [...g.domande, ...(modi[g.chiave] ?? [])], faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
-      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...((sostituti[g.chiave] || g.video) && g.provata === true ? { video: video("operative", sostituti[g.chiave] ?? g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
+      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...((sostituti[g.chiave] ?? g.video) && g.provata === true ? { video: video("operative", sostituti[g.chiave] ?? g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
     });
   }
 }
