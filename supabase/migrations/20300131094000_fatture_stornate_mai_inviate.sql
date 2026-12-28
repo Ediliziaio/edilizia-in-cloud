@@ -44,7 +44,7 @@ grant execute on function public.fatture_stornate_non_inviate(uuid, uuid[]) to a
 comment on function public.fatture_stornate_non_inviate(uuid, uuid[]) is
   'Fatture mai inviate allo SDI e stornate per intero, con le loro note: non_inviata (nessuna delle due) o manca_fattura (la nota è partita). Solo avvisi e testi.';
 
--- Silvio: «da inviare» non le conta più e le dice a parte. Le due copie (con e senza permessi per riga) restano uguali, col
+-- Silvio: «da inviare» non le conta più e le dice a parte. Le sue copie (con e senza permessi per riga) restano uguali, col
 -- resto del testo com'è in produzione: si cambia solo il pezzo che serve, e se non c'è più com'era ci si ferma.
 do $m$
 declare
@@ -63,14 +63,20 @@ declare
     ), '[]'::jsonb),$q$;
   v_leg_prima constant text := 'non_inviata=da trasmettere';
   v_leg_dopo constant text := 'non_inviata=non ancora inviata (se è in stornate_mai_inviate non va sollecitata: riporta la sua nota)';
+  v_trovate integer := 0;
 begin
-  foreach v_nome in array array['commercial_raw_rpc_164177', 'commercial_rls_rpc_164177'] loop
-    select pg_get_functiondef(p.oid) into v_def from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'private' and p.proname = v_nome;
-    if v_def is null then raise exception '% non trovata', v_nome; end if;
+  -- Per contenuto, non per nome: il numero in coda alle copie cambia in un database ricostruito.
+  for v_nome, v_def in
+    select n.nspname || '.' || p.proname, pg_get_functiondef(p.oid)
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'private') and p.prokind = 'f'
+       and position('note_credito_recenti' in p.prosrc) > 0 and position('per_stato_sdi' in p.prosrc) > 0
+  loop
+    v_trovate := v_trovate + 1;
     if position('fatture_stornate_non_inviate' in v_def) > 0 then continue; end if;
     v_nuovo := replace(v_def, v_prima, v_dopo);
     if v_nuovo = v_def or position(v_leg_prima in v_def) = 0 then raise exception '% è cambiata: rileggerla prima di correggerla', v_nome; end if;
     execute replace(v_nuovo, v_leg_prima, v_leg_dopo);
   end loop;
+  if v_trovate = 0 then raise exception 'riepilogo SDI di Silvio non trovato'; end if;
 end $m$;
