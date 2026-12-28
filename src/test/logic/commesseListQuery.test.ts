@@ -4,7 +4,7 @@ vi.mock("@/integrations/supabase/client",()=>({supabase:{from:mock.from,rpc:mock
 import {readOrderCustomers,readOrdersPage,readOrdersPreview,type OrdersReaderFilters} from "@/lib/orders/listQuery";
 const filters:OrdersReaderFilters={companyId:"company-a",focusIds:null,paymentIds:null,salespersonFilter:"all",laborFilter:"all",supplierFilter:"all",sidebarFilters:{dateFrom:"",dateTo:"",createdFrom:"",createdTo:"",orderSearch:"",includeStatuses:[],excludeStatuses:[],paymentStatus:"all",amountMin:"",amountMax:"",salespersonId:"",laborIds:[]},customerFilter:"all",debouncedSearch:"",statusFilter:"all",supportStatusId:"support",lastStatusId:"done",hideCompleted:false,amountMin:"",amountMax:"",isYearCorrente:false,monthFilter:"all",currentYear:2026,hasSelectedYear:false,selectedYear:null,contractDateRange:{from:undefined,to:undefined},warehouseDateRange:{from:undefined,to:undefined},expectedDateRange:{from:undefined,to:undefined},sortField:"id",sortDir:"asc"};
 beforeEach(()=>{
-  mock.rpc.mockReset().mockImplementation(async (_name:string,args:{p_company_id:string;p_ids:string[]})=>({data:args.p_ids.map(id=>({id})),error:null as null}));
+  mock.rpc.mockReset().mockImplementation(async (name:string,args:{p_company_id:string;p_ids:string[]})=>({data:name==="commesse_incassi_senza_rata"?[]:args.p_ids.map(id=>({id})),error:null as null}));
   mock.calls=[];mock.error=null;mock.reverseDetails=false;mock.hiddenDetails=[];mock.detailsError=null;mock.links={};mock.rows=Array.from({length:65},(_,i)=>({id:String(i).padStart(3,"0"),current_status_id:i<30?"open":"risk",company_id:"company-a"}));
   mock.from.mockImplementation((table:string)=>{
     let rows:Array<Record<string,string>>=table==="orders"?[...mock.rows]:[...(mock.links[table]??[])],start=0,end=1000,projection="";
@@ -199,8 +199,8 @@ it("mantiene fatturato, incassato e residuo della commessa a misura anche nell'e
     current_status_id: "open",
     company_id: "company-a",
   }));
-  mock.rpc.mockImplementation(async (_nome, { p_ids }: { p_ids: string[] }) => ({
-    data: p_ids.map((id) => id === "120" ? {
+  mock.rpc.mockImplementation(async (nome, { p_ids }: { p_ids: string[] }) => ({
+    data: nome === "commesse_incassi_senza_rata" ? [] : p_ids.map((id) => id === "120" ? {
       id, order_type: "appaltatore_lavoro", valorizzazione: "a_misura", crediti_misura: creditiMisura,
     } : { id }),
     error: null as null,

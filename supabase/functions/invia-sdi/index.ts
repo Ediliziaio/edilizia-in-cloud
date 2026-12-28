@@ -356,7 +356,8 @@ Deno.serve(async (req) => {
     riscontroInvioXml(xml, docXml);
 
     // Save XML to storage
-    const xmlPath = `${doc.company_id}/IT${azienda.partita_iva}_${(doc.numero || "").replace(/[^a-zA-Z0-9-]/g, "_")}.xml`;
+    // Con l'id: due numeri come «1/A» e «1-A», o una nota con lo stesso numero, non si sovrascrivono l'XML.
+    const xmlPath = `${doc.company_id}/IT${azienda.partita_iva}_${(doc.numero || "").replace(/[^a-zA-Z0-9-]/g, "_")}_${String(doc.id).slice(0, 8)}.xml`;
     const { error: uploadErr } = await supabase.storage
       .from("fatture-xml")
       .upload(xmlPath, new Blob([xml], { type: "application/xml" }), { upsert: true });

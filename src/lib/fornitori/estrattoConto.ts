@@ -39,6 +39,11 @@ export interface RataFornitore {
 
 /** Quanto resta di una rata aperta; senza il dato del server vale l'importo intero. */
 export const restoRata = (r: RataFornitore) => cent(r.residuo ?? r.importo) / 100;
+/**
+ * `null` è il server che dice «non te lo posso calcolare» (manca il permesso sulla prima nota):
+ * l'importo intero sembrerebbe un debito vero, quindi il totale si mostra «—».
+ */
+export const restoIgnoto = (r: RataFornitore) => r.residuo === null && r.importo != null && r.stato !== "pagata" && r.stato !== "stornata";
 const aperta = (r: RataFornitore) => r.stato !== "pagata" && r.stato !== "stornata" && !(r.residuo != null && cent(r.residuo) <= 0);
 
 export type StatoPagamento = "pagata" | "parziale" | "scaduta" | "da_pagare" | "da_registrare" | "nota_credito" | "stornata";
