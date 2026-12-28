@@ -2300,6 +2300,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/SimulazioniRiconciliazioneAI.tsx",
     "src/components/fatturazione/StatoBadge.tsx",
     "src/components/fatturazione/UsciteSenzaFattura.tsx",
+    "src/components/fatturazione/ProtocolloUscita.tsx",
     "src/components/fatturazione/VerificaFatturaPill.tsx",
     "src/components/scadenzario/AdempimentiFiscali.tsx",
     "src/components/scadenzario/AnnullaIncassoDialog.tsx",

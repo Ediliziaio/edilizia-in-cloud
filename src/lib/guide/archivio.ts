@@ -4,7 +4,7 @@
  */
 import { creaRicerca, type GuidaIndicizzata } from "./ricerca";
 
-export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number }
+export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number; video?: boolean }
 export interface DettaglioGuida {
   passi: string[]; attenzione?: string; verifica?: string; risposta?: string; requisiti?: string;
   percorsoMenu?: string; video?: string; campi?: string; esempio?: string; effetti?: string; correzione?: string; dopo?: string;
