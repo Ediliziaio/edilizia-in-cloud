@@ -26,7 +26,7 @@ describe("manuale come corso", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Comincia/ }));
     expect(await screen.findByText("Apri la fattura.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Fatta, finisci/ }));
-    expect(screen.getByText("1 lezioni viste su 1")).toBeTruthy();
+    expect(screen.getByText(/1 lezione fatta su 1/)).toBeTruthy();
     expect(localStorage.getItem("eic-manuale-viste:u1")).toContain("fatt-registra-incasso");
   });
 });
