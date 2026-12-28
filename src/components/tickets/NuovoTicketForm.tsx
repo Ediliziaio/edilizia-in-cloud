@@ -84,6 +84,8 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
   const [message, setMessage] = useState("");
   const [priority, setPriority] = useState<TicketPriority>("normale");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  // Finché le foto si alleggeriscono il ticket non parte: partiva senza allegati, senza dirlo.
+  const [preparandoFile, setPreparandoFile] = useState(false);
   const [aPagamento, setAPagamento] = useState(false);
   const [serveMerce, setServeMerce] = useState(false);
   const [merceStato, setMerceStato] = useState<TicketMerceStato>("da_ordinare");
@@ -124,7 +126,8 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const scelti = Array.from(e.target.files || []);
     // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
-    const selected = await alleggerisciFoto(scelti);
+    setPreparandoFile(true);
+    const selected = await alleggerisciFoto(scelti).finally(() => setPreparandoFile(false));
     const valid: File[] = [];
     for (const file of selected) {
       if (pendingFiles.length + valid.length >= MAX_FILES) { toast({ title: tr("Limite file"), description: tr("Massimo {MAX_FILES} file.", { MAX_FILES: String(MAX_FILES ?? "") }), variant: "destructive" }); break; }
@@ -292,7 +295,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
     },
   });
 
-  const canSubmit = customerId && subject.trim() && azioniTicket.apri
+  const canSubmit = !preparandoFile && customerId && subject.trim() && azioniTicket.apri
     && (!["intervento", "emergenza"].includes(tipo) || azioniIntervento.programma);
   const submitLabel = createMutation.isPending
     ? undefined

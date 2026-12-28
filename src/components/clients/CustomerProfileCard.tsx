@@ -46,11 +46,12 @@ import { InlineField } from "@/components/marketing/contacts/InlineField";
 import type { IndirizzoTrovato } from "@/lib/indirizzi/ricercaIndirizzi";
 import { validatePartitaIva, validateCodiceFiscale } from "@/lib/italianFiscalValidation";
 import { queryKeys } from "@/lib/queryKeys";
+import { logger } from "@/utils/logger";
 import { geocodeBestEffort } from "@/lib/geo/geocodeBestEffort";
 import { campiDaCompletare, sembraAzienda } from "@/lib/clienti/anagraficaCliente";
 import { DatiFatturaCliente } from "@/components/clients/DatiFatturaCliente";
 import { useAnagraficaFiscaleCliente } from "@/hooks/useAnagraficaFiscaleCliente";
-import { etichettaTipoCliente, formDaAnagrafica, problemiClienteFiscale, type ClienteFiscaleForm } from "@/lib/clienti/clienteFiscale";
+import { etichettaTipoCliente, formDaAnagrafica, problemiClienteFiscale, pulisciClienteFiscale, type ClienteFiscaleForm } from "@/lib/clienti/clienteFiscale";
 import { salvaClienteFiscale } from "@/lib/clienti/salvaClienteFiscale";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -171,7 +172,13 @@ export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSav
       const form: ClienteFiscaleForm = { ...formDaAnagrafica(anaFiscale as unknown as Record<string, unknown>), [campo]: valore };
       const problema = problemiClienteFiscale(form)[campo];
       if (problema) throw new Error(problema);
-      await salvaClienteFiscale({ clienteId: customer.id, anagraficaId: anaFiscale.id, form, aggiornaProfilo: true });
+      await salvaClienteFiscale({ clienteId: customer.id, anagraficaId: anaFiscale.id, form });
+      // Sul profilo va SOLO il campo corretto: riscriverlo tutto dall'anagrafica cancellava quello
+      // che lì mancava e nel profilo c'era (28/12/2026).
+      const pulito = pulisciClienteFiscale(form)[campo] || null;
+      const { error } = await supabase.from("profiles")
+        .update(campo === "codiceFiscale" ? { fiscal_code: pulito } : { vat_number: pulito }).eq("id", customer.id);
+      if (error) logger.warn("Profilo cliente non allineato:", error.message);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["anagrafica-cliente", customer.id] });

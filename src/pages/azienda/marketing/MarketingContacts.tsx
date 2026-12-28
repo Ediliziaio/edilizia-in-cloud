@@ -1087,7 +1087,7 @@ export default function MarketingContacts() {
         // tsc: prima di toccare l'elenco, validare contro information_schema.
         // L'elenco copre l'interfaccia MarketingContact (ContactsTable) incl.
         // opt_out/optout_*/unsubscribed usati da badge consensi e KPI qualità.
-        "id, first_name, last_name, email, phone, company_name, fiscal_code, vat_number, address, city, province, postal_code, country, website, date_of_birth, notes, contact_type, source, tags, assigned_to, company_id, created_at, updated_at, last_activity_at, call_center_id, attr_source, attr_campaign, lead_score, icp_score, score, ai_score, ai_score_tier, ai_score_reasoning, ai_next_action, preferred_channel, opt_out, optout_email, optout_sms, optout_whatsapp, optout_call, unsubscribed, unsubscribed_at",
+        "id, first_name, last_name, email, phone, company_name, fiscal_code, vat_number, address, city, province, postal_code, country, website, date_of_birth, notes, contact_type, source, tags, assigned_to, sede_id, company_id, created_at, updated_at, last_activity_at, call_center_id, attr_source, attr_campaign, lead_score, icp_score, score, ai_score, ai_score_tier, ai_score_reasoning, ai_next_action, preferred_channel, opt_out, optout_email, optout_sms, optout_whatsapp, optout_call, unsubscribed, unsubscribed_at",
         true,
       )
         // Chi non ha il dato va in fondo: in discesa Postgres mette i vuoti in
@@ -1329,6 +1329,7 @@ export default function MarketingContacts() {
       if (editingContact) {
         // Un contatto letto senza codice fiscale e partita IVA (vecchia cache) non li azzera salvando.
         if (!("fiscal_code" in editingContact)) { delete (cleanFormData as Partial<typeof cleanFormData>).fiscal_code; delete (cleanFormData as Partial<typeof cleanFormData>).vat_number; }
+        if (!("sede_id" in editingContact)) delete (cleanFormData as Partial<typeof cleanFormData>).sede_id;
         await crmCommand(supabase as never, "authorization_crm_modify", { _company: companyId, _resource: "contacts", _id: editingContact.id, _patch: cleanFormData }, async () => {
         const { data, error } = await supabase
           .from("marketing_contacts")
@@ -1340,7 +1341,7 @@ export default function MarketingContacts() {
           return {};
         });
       } else {
-        await crmCommand(supabase as never, "authorization_crm_contact_create", { _company: companyId, _patch: cleanFormData }, async () => {
+        await crmCommand(supabase as never, "authorization_crm_contact_create", { _company: companyId, _patch: { ...cleanFormData, valori_extra: valoriExtra ?? {} } }, async () => {
         const { data, error } = await supabase.rpc("crea_contatto_con_campi",
           { azienda: companyId, scheda: cleanFormData, valori: valoriExtra ?? {} });
         if (error) throw error;
@@ -1978,6 +1979,7 @@ export default function MarketingContacts() {
           company_name: editingContact.company_name || "",
           fiscal_code: editingContact.fiscal_code || "",
           vat_number: editingContact.vat_number || "",
+          sede_id: editingContact.sede_id ?? null,
           city: editingContact.city || "",
           province: editingContact.province || "",
           tags: editingContact.tags,

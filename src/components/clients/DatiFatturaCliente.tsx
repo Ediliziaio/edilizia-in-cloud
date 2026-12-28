@@ -17,12 +17,27 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function DatiFatturaCliente({ customer, puoModificare }: { customer: ClienteBase; puoModificare: boolean }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
-  const { data: ana, isLoading } = useAnagraficaFiscaleCliente(customer.id);
+  const { data: ana, isLoading, isError, refetch } = useAnagraficaFiscaleCliente(customer.id);
   const pa = ana?.tipo_cliente === "PA";
   const { tutti: uffici } = useUfficiPa(pa ? ana?.id : null);
 
   if (isLoading) return null;
-  const iniziale = ana ? formDaAnagrafica(ana as unknown as Record<string, unknown>) : formDaProfilo(customer);
+  // Lettura fallita ≠ dati mancanti: «Completa» salverebbe la scheda cliente sopra i dati fiscali buoni.
+  if (isError && !ana) {
+    return (
+      <div role="alert" className="flex items-center gap-2 px-1">
+        <p className="text-[11px] text-destructive">{t("Dati fiscali non disponibili: riprova prima di proseguire.")}</p>
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] ml-auto" onClick={() => void refetch()}>
+          {t("Riprova")}
+        </Button>
+      </div>
+    );
+  }
+  const fiscale = ana ? formDaAnagrafica(ana as unknown as Record<string, unknown>) : null;
+  // I codici che mancano qui ma ci sono nella scheda si propongono: salvando vuoto sparivano anche da lì.
+  const iniziale = fiscale
+    ? { ...fiscale, codiceFiscale: fiscale.codiceFiscale || customer.fiscal_code || "", partitaIva: fiscale.partitaIva || customer.vat_number || "" }
+    : formDaProfilo(customer);
   // Profilo e anagrafica che dicono cose diverse: lo si fa vedere, non si sceglie da soli.
   const disallineato = ana && (ana.tipo_cliente === "B2C") === !!customer.is_business;
 

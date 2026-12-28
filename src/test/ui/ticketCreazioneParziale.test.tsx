@@ -79,6 +79,9 @@ it("riprende gli allegati senza duplicare testo, file completati o upload già r
     new File(["fixture uno"], "uno.pdf", { type: "application/pdf" }),
     new File(["fixture due"], "due.pdf", { type: "application/pdf" }),
   ] } });
+  // Mentre i file si preparano il ticket non può partire: partirebbe senza allegati.
+  expect(screen.getByRole("button", { name: "Crea ticket" })).toBeDisabled();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Crea ticket" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Crea ticket" }));
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Il ticket è già stato creato"));
   expect(api.upload).toHaveBeenCalledTimes(2);

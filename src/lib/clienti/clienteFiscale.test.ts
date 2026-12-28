@@ -107,6 +107,21 @@ describe("payloadSalvaAnagrafica", () => {
     expect(conUfficio).toMatchObject({ ufficio_codice: "UF1234", ufficio_descrizione: "Ufficio di fatturazione" });
   });
 
+  it("creazione: i campi vuoti non partono, così non cancellano un'anagrafica già esistente", () => {
+    const p = payloadSalvaAnagrafica(azienda, { soloCompilati: true });
+    expect(p).toEqual({ tipo_cliente: "B2B", ragione_sociale: "Rossi Costruzioni S.r.l.", partita_iva: PIVA });
+  });
+
+  it("creazione: l'indirizzo parte intero, anche la parte non scritta", () => {
+    const p = payloadSalvaAnagrafica({ ...azienda, indirizzoVia: "Via Roma 1", indirizzoComune: "Milano" }, { soloCompilati: true });
+    expect(p).toMatchObject({ indirizzo_via: "Via Roma 1", indirizzo_comune: "Milano", indirizzo_cap: "", indirizzo_nazione: "IT" });
+    expect(p).not.toHaveProperty("pec");
+  });
+
+  it("modifica: un campo svuotato apposta parte vuoto", () => {
+    expect(payloadSalvaAnagrafica(azienda)).toMatchObject({ pec: "", codice_sdi: "", indirizzo_via: "" });
+  });
+
   it("split payment: sì / no / come l'azienda (null)", () => {
     expect(splitDaScelta("si")).toBe(true);
     expect(splitDaScelta("no")).toBe(false);

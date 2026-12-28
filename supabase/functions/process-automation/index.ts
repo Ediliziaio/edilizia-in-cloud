@@ -956,9 +956,12 @@ async function processQueue(supabase: any) {
       }
       if (!enrollment || !["active", "waiting"].includes(enrollment.status)) {
         const paused = enrollment?.status === "paused";
+        // Il motivo per cui il passo si è fermato resta leggibile anche durante la pausa.
+        const prima = String(item.last_error ?? "").trim();
+        const motivoPausa = !prima || prima.startsWith("iscrizione in pausa") ? prima || "iscrizione in pausa" : `iscrizione in pausa · ${prima}`;
         const { error: stateWriteError } = await supabase.from("automation_queue")
           .update(paused
-            ? { execute_at: new Date(Date.now() + 5 * 60000).toISOString(), last_error: "iscrizione in pausa", updated_at: now }
+            ? { execute_at: new Date(Date.now() + 5 * 60000).toISOString(), last_error: motivoPausa, updated_at: now }
             : { status: "cancelled", last_error: "iscrizione non attiva", updated_at: now })
           .eq("id", item.id).eq("status", "pending");
         if (stateWriteError) console.error(`Queue item ${item.id}: aggiornamento stato fallito`, stateWriteError);
@@ -4924,6 +4927,14 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     }
 
     if (!result.ok && (!result.status || result.status >= 500 || result.status === 408 || result.status === 409)) {
+      // Fermo in attesa di una persona: nel registro deve esserci, il messaggio manda lì a guardare.
+      await logEmailDelivery(supabase, {
+        company_id: companyId, recipient: toAddress, subject, template_name: "automation_send", status: "failed",
+        provider: result.providerUsed ?? settings.provider, stream, provider_id: result.providerMessageId ?? null,
+        error_message: `Consegna non confermata dal provider (${result.status || "nessuna risposta"}): potrebbe essere partita`,
+        cost_eur: 0, charged_eur: 0, from_email: soloIndirizzo(mittenteDiRipiego ?? fromAddress),
+        metadata: { _commercial_scope: queueItem?.context_json?._commercial_scope, contact_id: contact.id, automation: true, esito_incerto: true },
+      });
       return uncertain();
     }
     providerMayHaveAccepted = result.ok;

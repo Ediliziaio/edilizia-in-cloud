@@ -7,7 +7,7 @@ import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
 import {
   RefreshCw, Users, Search, ChevronDown, ChevronRight,
   CheckCircle, XCircle, Clock, Play, User, Activity,
-  UserPlus, Trash2, PauseCircle, Loader2,
+  UserPlus, Trash2, PauseCircle, PlayCircle, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -437,7 +437,8 @@ export function WorkflowCronologia({ flowId }: Props) {
         all.filter((r: any) => stati.includes(r.status)).length;
       return {
         total: all.length,
-        active: conta("active", "waiting", "paused"),
+        active: conta("active", "waiting"),
+        paused: conta("paused"),
         completed: conta("completed"),
         error: conta("failed"),
       };
@@ -482,6 +483,27 @@ export function WorkflowCronologia({ flowId }: Props) {
     onError: (e: any) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 
+  // Chi è in pausa (a mano, o fermato da un guasto del provider) riparte dal passo in coda.
+  const bulkResumeMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { data: riprese, error } = await (supabase as any)
+        .from("automation_enrollments")
+        .update({ status: "active" })
+        .in("id", ids)
+        .eq("status", "paused")
+        .select("id");
+      if (error) throw error;
+      return (riprese ?? []).length as number;
+    },
+    onSuccess: (n) => {
+      toast.success(t("{n} iscrizioni in corso", { n }));
+      setSelectedIds(new Set());
+      queryClient.invalidateQueries({ queryKey: ["flow-enrollments", flowId] });
+      queryClient.invalidateQueries({ queryKey: ["flow-enrollments-stats", flowId] });
+    },
+    onError: (e: any) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
+  });
+
   const rows = data?.rows ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PAGE_SIZE);
@@ -519,7 +541,8 @@ export function WorkflowCronologia({ flowId }: Props) {
     );
   }
 
-  const isBulkBusy = bulkRemoveMutation.isPending || bulkPauseMutation.isPending;
+  const isBulkBusy = bulkRemoveMutation.isPending || bulkPauseMutation.isPending || bulkResumeMutation.isPending;
+  const inPausaScelte = rows.filter((r: any) => r.status === "paused" && selectedIds.has(r.id)).map((r: any) => r.id as string);
 
   return (
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
@@ -541,6 +564,7 @@ export function WorkflowCronologia({ flowId }: Props) {
         <FasciaNumeri>
           <Dato nome={t("Totale iscritti")} valore={statsData.total} />
           <Dato nome={t("Attivi")} valore={statsData.active} />
+          {statsData.paused > 0 && <Dato nome={t("In pausa")} valore={statsData.paused} />}
           <Dato nome={t("Completati")} valore={statsData.completed} nota={statsData.total > 0 ? `${Math.round((statsData.completed / statsData.total) * 100)}%` : undefined} />
           <Dato nome={t("Errori")} valore={statsData.error} />
         </FasciaNumeri>
@@ -551,6 +575,18 @@ export function WorkflowCronologia({ flowId }: Props) {
         <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
           <span className="text-xs font-medium text-muted-foreground">{t("{size} selezionati", { size: String(selectedIds.size ?? "") })}</span>
           <div className="flex-1" />
+          {inPausaScelte.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs gap-1.5"
+              disabled={isBulkBusy}
+              onClick={() => bulkResumeMutation.mutate(inPausaScelte)}
+            >
+              {bulkResumeMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <PlayCircle className="h-3 w-3" />}
+              {t("Riprendi")}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

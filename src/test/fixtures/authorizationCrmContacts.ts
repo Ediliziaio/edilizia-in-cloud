@@ -132,5 +132,9 @@ export async function authorizationCrmContactsDatabase(database?: PGlite) {
   await db.exec(migration("20300131021200_action_permissions_crm_contacts_readers"));
   await db.exec(migration("20300131021300_action_permissions_crm_contacts_import"));
   await db.exec(migration("20300131021400_action_permissions_crm_contacts_registration"));
+  await db.exec(`ALTER TABLE public.marketing_contacts ADD COLUMN IF NOT EXISTS optout_at timestamptz,ADD COLUMN IF NOT EXISTS optout_reason text,ADD COLUMN IF NOT EXISTS optout_email boolean,ADD COLUMN IF NOT EXISTS marketing_consent boolean,ADD COLUMN IF NOT EXISTS marketing_consent_at timestamptz,ADD COLUMN IF NOT EXISTS marketing_consent_source text,ADD COLUMN IF NOT EXISTS preferred_language text;
+ CREATE TABLE IF NOT EXISTS public.marketing_custom_fields(id uuid PRIMARY KEY,company_id uuid,name text,object_type text,is_required boolean DEFAULT false,deleted_at timestamptz);
+ CREATE TABLE IF NOT EXISTS public.marketing_contact_field_values(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),contact_id uuid,field_id uuid,value text);`);
+  await db.exec(migration("20300131095000_crm_contatti_campi_mancanti"));
   return db;
 }
