@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         neq: (c: string, v: string) => { stato.filtri.push(`${c}!=${v}`); return q; },
         order: () => q,
         limit: () => q,
-        then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: righe(), error: null }).then(ok),
+        then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: righe() as unknown, error: null as unknown }).then(ok),
       };
       return q;
     },
