@@ -228,6 +228,13 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  // La versione veloce dell'elenco cantieri deve passare le stesse prove.
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20300131143190_app_operaio_elenco_cantieri_veloce.sql",
+      "utf8",
+    ),
+  );
 }, 30000);
 afterAll(async () => {
   await db?.close();

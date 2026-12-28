@@ -40,9 +40,9 @@ describe("Production Fish voice transport and generated audio", () => {
     expect(allowed("media-src", "https://example.invalid/audio.mp3")).toBe(false);
   });
 
-  it("does not enable blob scripts or change the microphone and camera policy", () => {
+  it("does not enable blob scripts and keeps camera, microphone and position to our own pages", () => {
     expect(directives.get("script-src")).not.toContain("blob:");
     expect(directives.get("worker-src")).toContain("blob:");
-    expect(headers).toContain("Permissions-Policy: camera=(), microphone=(self), geolocation=()");
+    expect(headers).toContain("Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)");
   });
 });
