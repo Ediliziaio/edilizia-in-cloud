@@ -1,5 +1,5 @@
 -- Personal mailbox schemas, before ACL1 so their normal RLS/source guards are installed.
-create table email_oauth_connections(id uuid primary key,company_id uuid,user_id uuid,status text default 'active',provider text default 'gmail',email_address text);
+create table email_oauth_connections(id uuid primary key,company_id uuid,user_id uuid,status text default 'active',provider text default 'gmail',email_address text,signature_text text,signature_html text);
 create table email_threads(id uuid primary key default gen_random_uuid(),company_id uuid,user_id uuid,participants text[],preview text);
 create table email_outbox(id uuid primary key default gen_random_uuid(),company_id uuid,user_id uuid,oauth_connection_id uuid,thread_id uuid,in_reply_to_id uuid,to_emails text[] default '{}',cc_emails text[] default '{}',bcc_emails text[] default '{}',subject text,body_text text,body_html text,status text default 'draft',attempts int default 0,max_attempts int default 3,sent_at timestamptz,last_error text,updated_at timestamptz default now(),provider_message_id text,rfc_message_id text,provider_response jsonb);
 create table email_logs(id uuid primary key default gen_random_uuid(),company_id uuid,contact_id uuid,metadata jsonb,body text);

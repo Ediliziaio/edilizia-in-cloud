@@ -5,7 +5,7 @@ import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 const m=vi.hoisted(()=>({insert:vi.fn(),upload:vi.fn(),remove:vi.fn(),invoke:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'user'},effectiveCompany:{id:'company'}})}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({eq:()=>({eq:async()=>({data:[{id:'account',provider:'imap',email_address:'azienda@demo.invalid'}],error:null as null})})})}),insert:m.insert}),storage:{from:()=>({upload:m.upload,remove:m.remove})},functions:{invoke:m.invoke}}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({eq:()=>({eq:async()=>({data:[{id:'account',provider:'imap',email_address:'azienda@demo.invalid',signature_text:'Mario Rossi',signature_html:'<p>Mario Rossi</p>'}],error:null as null})})})}),insert:m.insert}),storage:{from:()=>({upload:m.upload,remove:m.remove})},functions:{invoke:m.invoke}}}));
 vi.mock('@/pages/azienda/email/components/RichTextEditor',()=>({RichTextEditor:({value,onChange}:{value:string;onChange:(html:string,text:string)=>void})=><textarea aria-label="Editor messaggio" value={value} onChange={e=>onChange(e.target.value,e.target.value.replace(/<[^>]*>/g,''))}/>}));
 vi.mock('@/pages/azienda/email/components/RecipientField',()=>({RecipientField:({value,onChange,ariaLabel}:{value:string;onChange:(v:string)=>void;ariaLabel:string})=><input aria-label={ariaLabel} value={value} onChange={e=>onChange(e.target.value)}/>}));
 vi.mock('@/components/email/EmailTemplatePicker',()=>({EmailTemplatePicker:():null=>null}));
@@ -30,3 +30,14 @@ it('usa la stessa bozza e conserva oggetto corpo destinatari e file senza upload
  vi.useFakeTimers();await act(async()=>{vi.advanceTimersByTime(6000);});expect(m.insert).not.toHaveBeenCalled();expect(m.upload).not.toHaveBeenCalled();expect(m.invoke).not.toHaveBeenCalled();
 });
 it('non aggiunge ripetutamente il testo originale quando si riapre una risposta',()=>{const c=contestoBozza({subject:'Re: Ordine',body:'Risposta modificata',bodyHtml:'<p>Risposta modificata</p>'},{mode:'reply',source:{id:'email',thread_id:'thread',from_email:'fornitore@demo.invalid',from_name:'Fornitore',to_email:'azienda@demo.invalid',subject:'Ordine',received_at:'2026-12-01',raw_text:'Testo originale',raw_html:null}},[],'reply-key');mount(c,snapshot);expect(screen.getByLabelText('Editor messaggio')).toHaveValue('<p>Risposta modificata</p>');expect(screen.getByLabelText('Editor messaggio')).not.toHaveValue(expect.stringContaining('Testo originale'));});
+it('mostra la firma della casella e la mette nell’email inviata, ma non nella bozza',async()=>{
+ m.insert.mockReturnValue({select:()=>({single:async()=>({data:{id:'out'},error:null as null})})});m.invoke.mockResolvedValue({data:{ok:true},error:null});
+ mount();expect(await screen.findByText('Mario Rossi')).toBeVisible();expect(screen.getByLabelText('Editor messaggio')).toHaveValue('<p>Testo già scritto</p>');
+ fireEvent.click(screen.getByRole('button',{name:'Invia'}));await waitFor(()=>expect(m.insert).toHaveBeenCalledTimes(1));
+ expect(m.insert.mock.calls[0][0].body_text).toBe('Testo già scritto\n\n-- \nMario Rossi');expect(m.insert.mock.calls[0][0].body_html).toContain('Mario Rossi');
+});
+it('«Togli firma» vale per questa email',async()=>{
+ m.insert.mockReturnValue({select:()=>({single:async()=>({data:{id:'out'},error:null as null})})});m.invoke.mockResolvedValue({data:{ok:true},error:null});
+ mount();fireEvent.click(await screen.findByRole('button',{name:'Togli firma'}));fireEvent.click(screen.getByRole('button',{name:'Invia'}));
+ await waitFor(()=>expect(m.insert).toHaveBeenCalledTimes(1));expect(m.insert.mock.calls[0][0].body_text).toBe('Testo già scritto');
+});

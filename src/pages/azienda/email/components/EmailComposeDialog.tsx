@@ -2,6 +2,8 @@ import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useEmailActions } from "@/contexts/EmailActionsContext";
 import { selezionaAllegati } from "@/lib/email/uploadAllegati";
 import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
+import { conFirma, senzaFirma } from "@/lib/email/firma";
+import { FirmaInFondo } from "@/components/email/FirmaInFondo";
 import { AnteprimaAllegatoBozza } from '@/components/conversazioni/AnteprimaAllegatoBozza';
 import { htmlDaTestoEmail,haFormattazioneEmail } from '@/lib/conversazioni/testoEmail';
 import { htmlToPlainText } from "@/lib/emailTemplates";
@@ -209,6 +211,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   const [subject, setSubject] = useState(initial.subject);
   const [beforeTemplate,setBeforeTemplate]=useState<{subject:string;bodyHtml:string;bodyText:string}|null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [firmaAttiva, setFirmaAttiva] = useState(true);
   // bodyHtml: contenuto rich (con tag), bodyText: derivato per fallback plain
   const [bodyHtml, setBodyHtml] = useState(() =>
     context.initialBodyHtml
@@ -253,6 +256,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
     if (initKeyRef.current === key) return; // già inizializzato per questo context
     initKeyRef.current = key;
     setSendError(null);
+    setFirmaAttiva(true);
     setBeforeTemplate(null);
     setTo(initial.to);
     setCc(initial.cc);
@@ -320,23 +324,24 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
   // Carica connessioni per account selector (default: prima active)
   const { data: connections, isError: senderError, refetch: reloadSenders } = useQuery({
-    queryKey: ["email-compose-accounts", userId, companyId],
+    queryKey: ["email-compose-accounts", userId, companyId, "firma"],
     enabled: !!userId && !!companyId && open,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from("v_email_oauth_connections_meta")
-        .select("id, provider, email_address, status")
+        .select("id, provider, email_address, status, signature_html, signature_text")
         .eq("company_id", companyId!)
         .eq("user_id", userId!)
         .eq("status", "active");
       if(error) throw error;
-      return (data ?? []) as Array<{ id: string; provider: string; email_address: string; status: string }>;
+      return (data ?? []) as Array<{ id: string; provider: string; email_address: string; status: string; signature_html?: string | null; signature_text?: string | null }>;
     },
   });
 
   const accountId = connections?.some(connection=>connection.id === selectedAccountId)
     ? selectedAccountId : connections?.[0]?.id || "";
+  const firma = connections?.find((c) => c.id === accountId);
 
   // Parse comma/semicolon separated emails
   const parseEmails = (raw: string): string[] =>
@@ -466,6 +471,12 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         allegatiDaInviare.push(caricato);
       }
 
+      // La firma entra solo all'invio: la bozza resta il testo scritto, e cambiando casella cambia la firma.
+      const scritto = {
+        text: bodyText || (bodyHtml ? htmlToPlainText(bodyHtml) : ""),
+        html: bodyHtml || bodyText.split("\n").map((l) => `<p>${escapeHtml(l) || "<br/>"}</p>`).join(""),
+      };
+      const messaggio = firmaAttiva ? conFirma(scritto, firma) : senzaFirma(scritto);
       const payload = {
         ...(context.interlocutore ? {interlocutore_context:context.interlocutore} : {}),
         ...(context.procurement ? {procurement_context:serializeProcurement(context.procurement)} : {}),
@@ -478,8 +489,8 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         cc_emails: ccRecipients,
         bcc_emails: bccRecipients,
         subject: subject.trim(),
-        body_text: bodyText || (bodyHtml ? htmlToPlainText(bodyHtml) : ""),
-        body_html: bodyHtml || bodyText.split("\n").map((l) => `<p>${escapeHtml(l) || "<br/>"}</p>`).join(""),
+        body_text: messaggio.text,
+        body_html: messaggio.html,
         attachments: allegatiDaInviare.map((a) => ({
           filename: a.name, size: a.size, mime: a.mime, storage_path: a.storage_path,
           ...(a.bucket ? { bucket: a.bucket } : {}),
@@ -698,6 +709,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               rows={12}
             />
           </div>
+          {firma && <FirmaInFondo firma={firma} attiva={firmaAttiva} onAttiva={setFirmaAttiva} onVaiAlProfilo={() => onOpenChange(false)} />}
 
           {documentiGenerati.map((d,i) => <p key={`${d.name}:${i}`} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs text-muted-foreground"><span className="flex min-w-0 gap-1"><span>{tr("Allegato")} · </span><AnteprimaAllegatoBozza file={d}/></span>{onDraftChange&&<button type="button" aria-label={`${tr("Rimuovi")} ${d.name}`} onClick={()=>setFileLocali(files=>files.filter((_,index)=>index!==i))} disabled={isSending}><X className="size-3.5"/></button>}</p>)}
           {attachments.length > 0 && (

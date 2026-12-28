@@ -1,3 +1,4 @@
+import { conFirma, pulisciFirma, senzaFirma } from "@/lib/email/firma";
 import { selezionaAllegati } from "@/lib/email/uploadAllegati";
 import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { useCompanyWhatsappContextPermission } from "@/hooks/useCompanyWhatsappContextPermission";
@@ -262,7 +263,7 @@ function QuickContactEditor({
   });
   const selectedAccount = emailAccounts.find(a => a.id === sceltaMittente) ?? emailAccounts[0];
   const emailFrom = selectedAccount?.id ?? "";
-  const sigText = firmaPersonale ?? (selectedAccount?.signature_text ?? "").trim();
+  const sigText = firmaPersonale ?? pulisciFirma(selectedAccount?.signature_text ?? "");
   const sigEnabled = firmaAttiva ?? !!sigText;
   const cambiaMittente = (id: string) => {
     setEmailFrom(id);
@@ -348,10 +349,12 @@ function QuickContactEditor({
       if (!body) throw new Error(tr("Scrivi un messaggio"));
 
       const sig = sigEnabled ? sigText.trim() : "";
-      const finalText = sig ? `${body}\n\n-- \n${sig}` : body;
       const bodyHtml = body.split("\n").map((l) => `<p>${escapeHtml(l) || "<br/>"}</p>`).join("");
-      const sigHtml = sig ? `<br/><div style="border-top:1px solid #e5e7eb;margin-top:16px;padding-top:8px;color:#6b7280;font-size:13px">${sig.split("\n").map((l) => `<p>${escapeHtml(l) || "<br/>"}</p>`).join("")}</div>` : "";
-      const finalHtml = `${bodyHtml}${sigHtml}`;
+      const scritto = { text: body, html: bodyHtml };
+      // Firma ritoccata qui: vale il testo scritto, il logo resta quello del profilo.
+      const { text: finalText, html: finalHtml } = sig
+        ? conFirma(scritto, { signature_text: sig, signature_html: selectedAccount?.signature_html })
+        : senzaFirma(scritto);
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: outboxRow, error: insErr } = await (supabase as any)

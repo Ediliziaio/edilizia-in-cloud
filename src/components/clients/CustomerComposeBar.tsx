@@ -1,3 +1,4 @@
+import { conFirma } from "@/lib/email/firma";
 import { linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 /**
@@ -292,28 +293,10 @@ export function CustomerComposeBar({
       // Pattern Gmail: la firma NON è visibile nel form composer (per
       // pulizia) ma viene aggiunta automaticamente in invio.
       const selectedAccount = emailAccounts.find((a) => a.id === emailFrom);
-      const sigText = (selectedAccount?.signature_text ?? "").trim();
-      const sigHtml = (selectedAccount?.signature_html ?? "").trim();
-
-      const finalBodyText = sigText
-        ? `${body}\n\n-- \n${sigText}`
-        : body;
-
-      const finalBodyHtml = (() => {
-        const userHtml = body
-          .split("\n")
-          .map((line) => `<p>${escapeHtml(line) || "<br/>"}</p>`)
-          .join("");
-        if (!sigHtml && !sigText) return userHtml;
-        // Se ho solo signature_text, lo converto in HTML semplice
-        const sigFinalHtml = sigHtml || sigText
-          .split("\n")
-          .map((line) => `<p>${escapeHtml(line) || "<br/>"}</p>`)
-          .join("");
-        return `${userHtml}<br/><div style="border-top:1px solid #e5e7eb;margin-top:16px;padding-top:8px;color:#6b7280;font-size:13px">${sigFinalHtml}</div>`;
-      })();
-
-      const bodyHtml = finalBodyHtml;
+      const { text: finalBodyText, html: bodyHtml } = conFirma({
+        text: body,
+        html: body.split("\n").map((line) => `<p>${escapeHtml(line) || "<br/>"}</p>`).join(""),
+      }, selectedAccount);
 
       // 1) Insert outbox row
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

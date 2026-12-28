@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 const m=vi.hoisted(()=>({insert:vi.fn(),update:vi.fn(),invoke:vi.fn(),accounts:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'user'}})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:(table:string)=>table==='email_outbox'?{insert:(payload:unknown)=>{m.insert(payload);return {select:()=>({single:async()=>({data:{id:'local-outbox'},error:null as null})})};},update:(payload:unknown)=>{m.update(payload);return {eq:()=>({eq:()=>({in:()=>({lt:()=>({select:()=>({maybeSingle:async()=>({data:{id:"local-outbox"},error:null as null})})})})})})};}}:{select:()=>({eq:()=>({eq:()=>({eq:m.accounts})})})},functions:{invoke:m.invoke}}}));
@@ -9,7 +10,7 @@ import { PartnerComposer } from '@/components/conversazioni/PartnerComposer';
 const persona={tipo:'fornitore' as const,id:'supplier',nome:'Ferramenta Demo',email:'vendite@demo.invalid'};
 beforeEach(()=>{sessionStorage.clear();m.insert.mockClear();m.update.mockClear();m.invoke.mockReset().mockResolvedValue({data:{ok:true},error:null as null});m.accounts.mockReset().mockResolvedValue({data:[{id:'account',email_address:'azienda@demo.invalid'}],error:null as null});});
 afterEach(cleanup);
-function mount(onSent=vi.fn(),onAvanzato=vi.fn()){render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PartnerComposer companyId="company" persona={persona} onSent={onSent} onAvanzato={onAvanzato} onAnnullaRisposta={vi.fn()}/></QueryClientProvider>);return {onSent,onAvanzato};}
+function mount(onSent=vi.fn(),onAvanzato=vi.fn()){render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter><PartnerComposer companyId="company" persona={persona} onSent={onSent} onAvanzato={onAvanzato} onAnnullaRisposta={vi.fn()}/></MemoryRouter></QueryClientProvider>);return {onSent,onAvanzato};}
 async function scrivi(){await screen.findByRole('combobox',{name:'Account email mittente'});await waitFor(()=>expect(screen.getByRole('button',{name:'Allega file'})).toBeEnabled());fireEvent.change(screen.getByLabelText('Oggetto del messaggio'),{target:{value:'Conferma ordine'}});fireEvent.change(screen.getByLabelText('Messaggio al fornitore'),{target:{value:'Consegna martedì'}});}
 it('invia dalla barra inferiore mantenendo il riferimento al fornitore',async()=>{const {onSent}=mount();await scrivi();fireEvent.click(screen.getByRole('button',{name:'Invia email'}));await waitFor(()=>expect(onSent).toHaveBeenCalled());expect(m.insert).toHaveBeenCalledWith(expect.objectContaining({company_id:'company',to_emails:['vendite@demo.invalid'],interlocutore_context:{tipo:'fornitore',id:'supplier'}}));expect(screen.getByLabelText('Messaggio al fornitore')).toHaveValue('');});
 it('mantiene testo e bozza quando l’invio fallisce e riusa lo stesso outbox',async()=>{m.invoke.mockResolvedValueOnce({data:null as null,error:new Error('Rete non disponibile')});mount();await scrivi();fireEvent.click(screen.getByRole('button',{name:'Invia email'}));expect(await screen.findByRole('alert')).toHaveTextContent('Invio da verificare');expect(screen.getByLabelText('Messaggio al fornitore')).toHaveValue('Consegna martedì');fireEvent.click(screen.getByRole('button',{name:'Invia email'}));await waitFor(()=>expect(m.invoke).toHaveBeenCalledTimes(2));expect(m.insert).toHaveBeenCalledTimes(1);expect(m.update).toHaveBeenCalledTimes(1);});
@@ -17,7 +18,7 @@ it('apre allegati e formattazione senza perdere il testo già scritto',async()=>
 it('separa bozze tra fornitore e subappaltatore anche con lo stesso id e le ripristina tornando indietro',async()=>{
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  const sub={...persona,tipo:'subappaltatore' as const,nome:'Montaggi Demo',email:'montaggi@demo.invalid'};
- const tree=(p:typeof persona|typeof sub,companyId='company')=><QueryClientProvider client={client}><PartnerComposer key={`${companyId}:${p.tipo}:${p.id}`} companyId={companyId} persona={p} onSent={vi.fn()} onAvanzato={vi.fn()} onAnnullaRisposta={vi.fn()}/></QueryClientProvider>;
+ const tree=(p:typeof persona|typeof sub,companyId='company')=><QueryClientProvider client={client}><MemoryRouter><PartnerComposer key={`${companyId}:${p.tipo}:${p.id}`} companyId={companyId} persona={p} onSent={vi.fn()} onAvanzato={vi.fn()} onAnnullaRisposta={vi.fn()}/></MemoryRouter></QueryClientProvider>;
  const view=render(tree(persona));await scrivi();
  view.rerender(tree(sub));expect(screen.getByLabelText('Messaggio al fornitore')).toHaveValue('');
  fireEvent.change(screen.getByLabelText('Messaggio al fornitore'),{target:{value:'Solo subappaltatore'}});
