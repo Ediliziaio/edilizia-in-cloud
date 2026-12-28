@@ -131,7 +131,16 @@ for (const { indice, dettaglio } of guide) {
   if (!indice.titolo || !indice.percorso?.startsWith("/") || !dettaglio.passi?.length) throw new Error(`Guida incompleta: ${indice.id}`);
 }
 
-const scelte = guide.filter(g => prova || g.indice.verificata);
+// Due guide per lo stesso lavoro: resta una sola, e chi rimandava alla vecchia arriva a quella.
+const doppioni = JSON.parse(readFileSync(new URL("./doppioni.json", import.meta.url), "utf8"));
+const rimaste = new Set(guide.filter(g => prova || g.indice.verificata).map(g => g.indice.id));
+const tolte = new Map(Object.entries(doppioni).filter(([, nuova]) => rimaste.has(nuova)));
+const scelte = guide.filter(g => rimaste.has(g.indice.id) && !tolte.has(g.indice.id));
+for (const [vecchia, nuova] of tolte) {
+  const da = guide.find(g => g.indice.id === vecchia), a = scelte.find(g => g.indice.id === nuova);
+  if (da) a.indice.domande = [...new Set([...a.indice.domande, da.indice.titolo, ...da.indice.domande])];
+}
+for (const g of scelte) g.dettaglio.correlate = [...new Set(g.dettaglio.correlate.map(x => tolte.get(x) ?? x))].filter(x => x !== g.indice.id);
 for (const g of scelte) if (g.dettaglio.video) g.indice.video = true;
 const presenti = new Set(scelte.map(g => g.indice.id));
 const blocchi = [];
