@@ -336,3 +336,41 @@ it("rilegge il prospetto sintetico e il file Excel con due giorni da consolidare
   expect(cella("cantiere").result).toBe(8);
   expect(cella("cantiereAttesa").result).toBe(8);
 });
+
+it("raggruppa le ore per commessa e conta una volta giorni e cantieri approvati nella settimana", async () => {
+  const righe = [
+    report({ hours: 2.5 }), report({ key: "b", hours: 1.5 }),
+    report({ key: "c", orderId: "altro", hours: 4 }),
+    report({ key: "d", orderId: "in-attesa", hours: 3, pending: true }),
+    report({ key: "e", hours: 5, day: "2026-09-13" }),
+    report({ key: "f", hours: 7, day: "2026-09-14" }),
+    report({ key: "g", hours: 0, day: "2026-09-30" }),
+  ];
+  const p = profile();
+  const rows = creaGrigliaMensile({ mese: MONTH, persone: [p], giornate: [], oreCantiere: righe, timbrature: [], richieste: [] });
+  const pack = preparaPacchettoHr(input({ recipient: "commercialista", rows, siteLines: [...righe,
+    report({ key: "orfana", employeeId: "sconosciuto", hours: 10 })], unassigned: [unassigned()],
+    dettagliCommesse: new Map([["commessa-a", { id: "commessa-a", code: "001", name: "001 · Scuola", description: "Scuola", address: "Via Verdi 5" }]]) }));
+  expect(table(pack, "Settimane").rows).toMatchObject([
+    { periodo: "07/09 – 13/09", giorni: 2, cantieri: 2, approvate: 13, attesa: 3 },
+    { periodo: "14/09 – 20/09", giorni: 1, cantieri: 1, approvate: 7, attesa: 0 },
+    { periodo: "28/09 – 30/09", giorni: 0, cantieri: 0, approvate: 0, attesa: 0 },
+  ]);
+  const giornaliere = table(pack, "Giorni per commessa");
+  expect(giornaliere.rows).toHaveLength(6);
+  expect(giornaliere.rows[0]).toMatchObject({ persona: "Anna Rossi", data: DAY, codice: "001", commessa: "Scuola", indirizzo: "Via Verdi 5", approvate: 4 });
+  const libro = new Workbook();
+  await libro.xlsx.load(await creaHrXlsx(pack));
+  const foglio = libro.getWorksheet("Giorni per commessa")!;
+  expect(foglio.getCell("C3").value).toBe("001");
+  expect(foglio.getCell("E3").value).toBe("Via Verdi 5");
+  expect(foglio.getCell("F3").value).toBe(4);
+  const { preparaSintesiHr } = await import("@/lib/personale/hrExportSummary");
+  const { creaHrPdf } = await import("@/lib/personale/hrExportDocuments");
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdf = await getDocument({ data: new Uint8Array(await creaHrPdf(preparaSintesiHr(pack, true))), useSystemFonts: true }).promise;
+  try {
+    const testo = (await (await pdf.getPage(1)).getTextContent()).items.map(i => "str" in i ? i.str : "").join(" ").replace(/\s+/g, " ");
+    for (const parola of ["Cantieri distinti", "Via Verdi 5", "Scuola", "001", "10/09/2026"]) expect(testo).toContain(parola);
+  } finally { await pdf.cleanup(); }
+}, 30000);

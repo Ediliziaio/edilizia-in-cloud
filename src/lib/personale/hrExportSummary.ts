@@ -109,13 +109,19 @@ function cantieri(fonte: HrExportTable, riferimenti: Map<string, string>, quote?
   return tables;
 }
 
-export function preparaSintesiHr(pack: HrExportPackage): HrExportPackage {
+export function preparaSintesiHr(pack: HrExportPackage, perCommessa = false): HrExportPackage {
   const sorgenti = new Map(pack.tables.map(t => [t.name, t]));
   const riferimenti = riferimentiOmonimi(sorgenti);
   const hr = sorgenti.get("Riepilogo");
   const ore = sorgenti.get("Ore cantieri");
   const verifiche = sorgenti.get("Verifiche");
   const tables: HrExportTable[] = [];
+  if (perCommessa) {
+    for (const nome of ["Settimane", "Giorni per commessa"]) {
+      const tabella = sorgenti.get(nome);
+      if (tabella) tables.push(copiaTabella(tabella, riferimenti));
+    }
+  }
   if (hr) tables.push(copiaTabella(hr, riferimenti));
   if (ore) tables.push(...cantieri(ore, riferimenti, sorgenti.get("Da attribuire")));
   if (!hr && !ore) {
@@ -134,5 +140,5 @@ export function preparaSintesiHr(pack: HrExportPackage): HrExportPackage {
       columns: [campo("tipo", "Tipo di verifica", 50, "text"), campo("conteggio", "Occorrenze", 18)],
       rows: [...conteggi].map(([tipo, conteggio]) => ({ tipo, conteggio })), totalKeys: ["conteggio"] });
   }
-  return { ...pack, title: "Sintesi mensile del personale", compactPdf: true, notes: [...pack.notes], tables };
+  return { ...pack, title: perCommessa ? "Ore per commessa" : "Sintesi mensile del personale", compactPdf: true, notes: [...pack.notes], tables };
 }

@@ -307,3 +307,13 @@ it.each(["revision", "preview"])("annulla il PDF in corso al cambio di %s anche 
   expect(app.save).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Scarica PDF" })).toBeEnabled();
 });
+
+it("propone le commesse al commercialista e scarica il PDF dedicato", async () => {
+  render(dialog());
+  fireEvent.click(screen.getByRole("radio", { name: "Commercialista" }));
+  expect(screen.getByRole("radio", { name: "Ore per commessa" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Scarica PDF" }));
+  await waitFor(() => expect(app.save).toHaveBeenCalledOnce());
+  expect(app.summary).toHaveBeenCalledWith({}, true);
+  expect(app.save.mock.calls[0][1]).toBe("personale-2026-09-commercialista-commesse.pdf");
+});

@@ -91,7 +91,7 @@ export function useDailyHours(orderId?: string, periodo?: { da: string; a: strin
       // The legacy read has a 1,000-row cap. Split full date windows rather than showing a clipped total.
       const reports = Promise.all((windows.length ? windows : [{ da: start, a: stop }])
         .map(w => readReports(companyId!, orderId, w.da, w.a))).then(pages => pages.flat());
-      let jobsQuery = supabase.from("orders").select("id,order_code,description").eq("company_id", companyId!)
+      let jobsQuery = supabase.from("orders").select("id,order_code,description,work_address,indirizzo_lavori").eq("company_id", companyId!)
         .is("deleted_at", null).order("created_at", { ascending: false }).limit(1000);
       if (orderId) jobsQuery = jobsQuery.eq("id", orderId);
       const [people, jobs, rows] = await Promise.all([
@@ -105,7 +105,11 @@ export function useDailyHours(orderId?: string, periodo?: { da: string; a: strin
         id: e.id, userId: e.user_id, name: [e.first_name, e.last_name].filter(Boolean).join(" "),
         active: e.is_active, weeklyHours: e.ore_settimana,
       }));
-      const orders: DailyHoursOrder[] = (jobs.data ?? []).map(o => ({ id: o.id, name: [o.order_code, o.description].filter(Boolean).join(" · ") }));
+      const orders: DailyHoursOrder[] = (jobs.data ?? []).map(o => ({
+        id: o.id, code: o.order_code?.trim() || null, description: o.description?.trim(),
+        address: o.work_address?.trim() || o.indirizzo_lavori?.trim() || null,
+        name: [o.order_code, o.description].filter(Boolean).join(" · "),
+      }));
       return { people: employees, activePeople: employees.filter(e => e.active), orders, ...dailyHoursRegister(rows, employees, showCosts) };
     },
   });

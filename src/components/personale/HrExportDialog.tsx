@@ -30,7 +30,7 @@ const DESTINATARI = {
   },
   commercialista: {
     nome: "Commercialista",
-    contenuto: "Anagrafica, giornate HR, ore di cantiere e costi disponibili.",
+    contenuto: "Ore per giorno e commessa, cantieri per settimana, presenze e costi disponibili.",
   },
   anagrafica: {
     nome: "Anagrafica del personale",
@@ -65,7 +65,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   const griglia = useGrigliaMensile(mese, dati, { includeHr, includeCantiere: caricaRapportini });
   const [persona, setPersona] = useState("");
   const [inattivi, setInattivi] = useState(false);
-  const [tipoPdf, setTipoPdf] = useState<"sintesi" | "completo">("sintesi");
+  const [sceltaPdf, setTipoPdf] = useState<"commesse" | "sintesi" | "completo">("sintesi");
   const [inCorso, setInCorso] = useState<{ contesto: object; chiave: string; formato: Formato } | null>(null);
   const [esito, setEsito] = useState<{ chiave: string; testo: string; errore: boolean } | null>(null);
   const operazione = useRef<AbortController | null>(null);
@@ -80,6 +80,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   if (permessoCantiere) destinatari.splice(1, 0, "cantiere");
   if (permessoCosti) destinatari.splice(destinatari.length - 1, 0, "commercialista");
   const destinatario = destinatari.includes(richiestaEffettiva) ? richiestaEffettiva : "consulente";
+  const tipoPdf = sceltaPdf === "commesse" && destinatario !== "commercialista" ? "sintesi" : sceltaPdf;
   const chiave = JSON.stringify([user?.id, companyId, role, viewAsUserId, viewAsRole, selectedMultiCompanyId, p.actionPermissionsRevision, mese, autorizzato, permessoCantiere, permessoCosti, !!datiCantiere, destinatario, persona, inattivi, tipoPdf]);
   const identitaContesto = useMemo(() => ({ chiave }), [chiave]);
   useLayoutEffect(() => {
@@ -123,6 +124,14 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   const descrizioneSintesi = destinatario === "anagrafica" ? "Identificativi, contratto e organizzazione essenziale." :
     destinatario === "cantiere" ? "Ore per profilo, quote da attribuire e verifiche." :
       destinatario === "commercialista" ? "Totali HR, ore dei cantieri e costi disponibili." : "Foglio presenze, totali per persona e verifiche.";
+
+  const opzioniPdf = [
+    ...(destinatario === "commercialista" ? [
+      ["commesse", "Ore per commessa", "Cantieri per settimana e ore giornaliere con codice, nome e indirizzo."],
+    ] as const : []),
+    ["sintesi", "Sintesi del mese", descrizioneSintesi],
+    ["completo", "Fascicolo completo", "Tutti i dettagli previsti per il destinatario."],
+  ] as const;
 
   function chiudi() {
     operazione.current?.abort();
@@ -177,6 +186,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
         siteLines: dettaglioCantiere
           ? (persona ? lineePersona : datiCantiere?.lines ?? []).map(r => puoIncludereCosti ? r : { ...r, cost: null }) : [],
         unassigned: dettaglioCantiere && !persona ? datiCantiere?.unassigned ?? [] : [],
+        dettagliCommesse: puoIncludereCosti ? new Map(datiCantiere?.orders.map(o => [o.id, o])) : undefined,
         orders: new Map(dettaglioCantiere ? datiCantiere?.orders.map(o => [o.id, o.name]) : []),
         sites: new Map((dati.sedi.data ?? []).map(s => [s.id, s.nome])),
         canReadSites: includeCantiere, canReadCosts: puoIncludereCosti,
@@ -184,11 +194,11 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
       });
       const { creaHrPdf, creaHrXlsx } = await import("@/lib/personale/hrExportDocuments");
       controllaContesto();
-      const { preparaSintesiHr } = formato === "pdf" && tipoPdf === "sintesi" ? await import("@/lib/personale/hrExportSummary") : { preparaSintesiHr: undefined };
+      const { preparaSintesiHr } = formato === "pdf" && tipoPdf !== "completo" ? await import("@/lib/personale/hrExportSummary") : { preparaSintesiHr: undefined };
       controllaContesto();
-      const bytes = formato === "xlsx" ? await creaHrXlsx(pacchetto) : new Uint8Array(await creaHrPdf(preparaSintesiHr ? preparaSintesiHr(pacchetto) : pacchetto));
+      const bytes = formato === "xlsx" ? await creaHrXlsx(pacchetto) : new Uint8Array(await creaHrPdf(preparaSintesiHr ? preparaSintesiHr(pacchetto, tipoPdf === "commesse") : pacchetto));
       controllaContesto();
-      scaricaBlob(new Blob([bytes], { type: FORMATI[formato].mime }), `personale-${mese}-${destinatario}${formato === "pdf" && tipoPdf === "sintesi" ? "-sintesi" : ""}.${formato}`);
+      scaricaBlob(new Blob([bytes], { type: FORMATI[formato].mime }), `personale-${mese}-${destinatario}${formato === "pdf" && tipoPdf !== "completo" ? `-${tipoPdf}` : ""}.${formato}`);
       setEsito({ chiave, testo: t("Download avviato."), errore: false });
     } catch (error) {
       if (!controller.signal.aborted && accesso.current === chiave) {
@@ -212,7 +222,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
         <fieldset><legend className="mb-2 text-sm font-semibold">{t("1. Per chi prepari il file?")}</legend>
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("Destinatario")}>
             {destinatari.map(id => { const Icona = ICONE_DESTINATARI[id]; return <label key={id} className={cn("relative flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary", destinatario === id ? "border-blue-700 bg-blue-50/60" : "border-slate-200 hover:bg-slate-50")}>
-              <input type="radio" name="destinatario-export-hr" className="sr-only" aria-label={t(DESTINATARI[id].nome)} value={id} checked={destinatario === id} onChange={() => { setRichiesta(id); setEsito(null); }} />
+              <input type="radio" name="destinatario-export-hr" className="sr-only" aria-label={t(DESTINATARI[id].nome)} value={id} checked={destinatario === id} onChange={() => { setRichiesta(id); setTipoPdf(id === "commercialista" ? "commesse" : "sintesi"); setEsito(null); }} />
               <Icona aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-slate-600" />
               <span className="min-w-0 flex-1"><span className="block pr-4 text-sm font-semibold">{t(DESTINATARI[id].nome)}</span><span className="mt-1 block text-xs leading-relaxed text-slate-600">{t(DESTINATARI[id].contenuto)}</span></span>
               {destinatario === id && <Check aria-hidden="true" className="absolute right-2 top-3 size-4 text-blue-700" />}
@@ -238,14 +248,14 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
           </div>}
         </div>
         <fieldset><legend className="mb-2 text-sm font-semibold">{t("3. Contenuto del PDF")}</legend>
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Contenuto PDF")}>
-            {([["sintesi", "Sintesi del mese", descrizioneSintesi], ["completo", "Fascicolo completo", "Tutti i dettagli previsti per il destinatario."]] as const).map(([id, label, descrizione]) =>
+          <div className={cn("grid gap-2", destinatario === "commercialista" ? "sm:grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label={t("Contenuto PDF")}>
+            {opzioniPdf.map(([id, label, descrizione]) =>
               <label key={id} className={cn("min-h-20 cursor-pointer rounded-xl border p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary", tipoPdf === id ? "border-blue-700 bg-blue-50/60" : "border-slate-200 hover:bg-slate-50")}>
                 <input type="radio" className="sr-only" name="contenuto-pdf-hr" checked={tipoPdf === id} aria-label={t(label)} onChange={() => setTipoPdf(id)} />
                 <span className="block text-sm font-semibold">{t(label)}</span><span className="mt-1 block text-xs text-slate-600">{t(descrizione)}</span>
               </label>)}
           </div>
-          <p className="mt-2 text-xs text-slate-500">{t(destinatario === "consulente" ? "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio." : "L’Excel contiene sempre tutti i fogli di dettaglio per il destinatario scelto.")}</p>
+          <p className="mt-2 text-xs text-slate-500">{t(destinatario === "consulente" ? "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio." : destinatario === "commercialista" ? "In Excel trovi subito i fogli Settimane e Giorni per commessa, seguiti dai dettagli del mese." : "L’Excel contiene sempre tutti i fogli di dettaglio per il destinatario scelto.")}</p>
         </fieldset>
         {!caricaFonti && !erroreHR && <section aria-label={t("Contenuto dell’esportazione")} className="rounded-xl bg-slate-100 p-3 text-xs text-slate-700" aria-live="polite">
           <p className="font-semibold">{t("Nel documento")}: {t(selezionate.length === 1 ? "1 profilo" : "{n} profili", { n: selezionate.length })}{includeHr ? ` · ${t(giornateIncluse === 1 ? "1 giornata HR" : "{n} giornate HR", { n: giornateIncluse })}` : ""}</p>

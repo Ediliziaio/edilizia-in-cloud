@@ -20,7 +20,7 @@ export function assertDailyHoursCompany(data: { company_id?: unknown } | null | 
   if (data?.company_id !== companyId) throw new Error("L’azienda attiva è cambiata. Ricarica la pagina prima di consultare le ore.");
 }
 
-export interface DailyHoursOrder { id: string; name: string }
+export interface DailyHoursOrder { id: string; name: string; code?: string | null; description?: string; address?: string | null }
 export interface DailyHoursRecord {
   id: string;
   order_id: string;
