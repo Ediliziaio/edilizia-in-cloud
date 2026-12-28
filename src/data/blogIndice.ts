@@ -49,6 +49,28 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261228-redditivita-oraria-commesse",
+    "slug": "redditivita-oraria-commessa-edile-confrontare-cantieri",
+    "title": "Quanto rende un’ora di cantiere? Confrontare lavori piccoli e grandi senza farsi ingannare dal fatturato",
+    "excerpt": "Confronta due commesse edili per ore-persona e margine residuo, non solo fatturato. Esempi ipotetici e verifiche da fare prima di scegliere un gestionale.",
+    "category": "Finanza",
+    "tags": [
+      "guida generale",
+      "redditività oraria commessa edile",
+      "margine per ora lavorata",
+      "costo orario cantiere",
+      "controllo costi commessa"
+    ],
+    "publishedAt": "2026-12-28",
+    "readTime": 13,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/redditivita-oraria-commessa-edile-confrontare-cantieri.jpg"
+  },
+  {
     "id": "eic-20261224-acconto-lavori-incassi-materiali",
     "slug": "acconto-lavori-edili-incassi-prima-ordine-materiali",
     "title": "Acconto nei lavori edili: come organizzare gli incassi prima di ordinare i materiali",
