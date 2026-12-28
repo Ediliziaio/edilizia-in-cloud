@@ -807,7 +807,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           const signed = await result<any>(
             admin.storage.from("company-openwa-media").createSignedUrl(
               message.media_path,
-              60,
+              600,
             ),
           );
           return reply({ url: signed.signedUrl });

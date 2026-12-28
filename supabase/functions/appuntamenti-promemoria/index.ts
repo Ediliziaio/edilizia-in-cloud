@@ -40,6 +40,8 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const CRON_SECRET = Deno.env.get("PROACTIVE_CRON_SECRET") || "";
 const APP_ORIGIN = "https://app.ediliziaincloud.com";
 
+const COLONNE = "id, calendar_id, company_id, contact_id, appointment_date, appointment_time, title, booking_email, manage_token, meeting_url, created_at, conferma_inviata_at, riprogrammato_at, reminder_24h_at, reminder_1h_at, reminder_5m_at, status";
+
 const TIMBRO: Record<MomentoPromemoria, string> = {
   conferma: "conferma_inviata_at",
   // Lo «spostato» timbra la stessa colonna della conferma: dice «al cliente
@@ -78,7 +80,7 @@ serveConMetricheRapida("appuntamenti-promemoria", async (req) => {
 
     const { data: righe, error } = await admin
       .from("appointments")
-      .select("id, calendar_id, company_id, contact_id, appointment_date, appointment_time, title, booking_email, manage_token, meeting_url, created_at, conferma_inviata_at, riprogrammato_at, reminder_24h_at, reminder_1h_at, reminder_5m_at, status")
+      .select(COLONNE)
       .eq("status", "confermato")
       .not("is_completed", "is", true)
       .not("calendar_id", "is", null)
@@ -88,8 +90,33 @@ serveConMetricheRapida("appuntamenti-promemoria", async (req) => {
       .limit(300);
     if (error) throw error;
 
+    // Conferma e «spostato» partono subito anche per un appuntamento lontano: fino al 28/12/2026 aspettavano gli
+    // ultimi due giorni, e chi aveva ricevuto una data poi corretta restava con quella sbagliata per settimane.
+    // Solo quelli creati o spostati nelle ultime 24 ore: un'email che non parte non si ritenta per settimane, e
+    // gli altri ricevono la conferma due giorni prima, come sempre.
+    const ieri = new Date(adesso - 86_400_000).toISOString();
+    const { data: accesi, error: erroreAccesi } = await admin
+      .from("marketing_calendars").select("id").not("messaggi_crm_dal", "is", null).lte("messaggi_crm_dal", new Date(adesso).toISOString()).limit(1000);
+    if (erroreAccesi) throw erroreAccesi;
+    const lontani = () => admin.from("appointments").select(COLONNE)
+      .eq("status", "confermato").not("is_completed", "is", true).not("calendar_id", "is", null)
+      .gt("appointment_date", fra2giorni);
+    const idAccesi = (accesi ?? []).map((c: { id: string }) => c.id);
+    const [nuovi, spostati] = await Promise.all([
+      idAccesi.length
+        ? lontani().in("calendar_id", idAccesi).not("contact_id", "is", null).is("conferma_inviata_at", null)
+          .gte("created_at", ieri).order("created_at", { ascending: false }).limit(300)
+        : Promise.resolve({ data: [], error: null }),
+      lontani().or("booking_email.not.is.null,contact_id.not.is.null")
+        .gte("riprogrammato_at", ieri).order("riprogrammato_at", { ascending: false }).limit(300),
+    ]);
+    if (nuovi.error) throw nuovi.error;
+    if (spostati.error) throw spostati.error;
+    const daEsaminare = new Map<string, any>();
+    for (const a of [...(righe ?? []), ...(nuovi.data ?? []), ...(spostati.data ?? [])] as any[]) daEsaminare.set(a.id, a);
+
     const calendari = new Map<string, any>();
-    for (const a of (righe ?? []) as any[]) {
+    for (const a of daEsaminare.values()) {
       esito.esaminati++;
       try {
         const ora = String(a.appointment_time ?? "00:00").slice(0, 5);

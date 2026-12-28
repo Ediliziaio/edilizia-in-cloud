@@ -109,7 +109,7 @@ function cantieri(fonte: HrExportTable, riferimenti: Map<string, string>, quote?
   return tables;
 }
 
-export function preparaSintesiHr(pack: HrExportPackage): HrExportPackage {
+export function preparaSintesiHr(pack: HrExportPackage, perCommessa = false): HrExportPackage {
   const sorgenti = new Map(pack.tables.map(t => [t.name, t]));
   const riferimenti = riferimentiOmonimi(sorgenti);
   const hr = sorgenti.get("Riepilogo");
@@ -134,5 +134,57 @@ export function preparaSintesiHr(pack: HrExportPackage): HrExportPackage {
       columns: [campo("tipo", "Tipo di verifica", 50, "text"), campo("conteggio", "Occorrenze", 18)],
       rows: [...conteggi].map(([tipo, conteggio]) => ({ tipo, conteggio })), totalKeys: ["conteggio"] });
   }
+  const mese = sorgenti.get("Mese");
+  if (perCommessa && mese && ore && sorgenti.has("Totali commesse")) {
+    const commesse = sorgenti.get("Totali commesse")!;
+    const apertura = [copiaTabella(mese, riferimenti), copiaTabella(commesse, riferimenti)];
+    const altre = tables.filter(t => t.name === "Da attribuire" || t.name === "Verifiche");
+    const costi = tables.find(t => t.name === "Ore cantieri");
+    if (costi?.columns.some(c => c.key === "costo") && costi.rows.length) apertura.push(costi);
+    const schede = schedeDipendenti(mese, sorgenti);
+    const notes = [
+      "Le ore di cantiere non si sommano alle presenze. Ogni giorno lavorato conta una volta anche se diviso tra più cantieri.",
+      "Le ore di presenza comprendono i dati disponibili. Giorni di cantiere e cantieri distinti contano solo le ore approvate e attribuite.",
+      ...pack.notes.filter(n => /controllo completo|costi storici mancanti|Codice fiscale|non disponibile/i.test(n)),
+    ];
+    return { ...pack, title: "Ore e presenze per commessa", compactPdf: true, notes, tables: [...apertura, ...altre, ...schede] };
+  }
   return { ...pack, title: "Sintesi mensile del personale", compactPdf: true, notes: [...pack.notes], tables };
+}
+
+export function schedeDipendenti(mese: HrExportTable, sorgenti: Map<string, HrExportTable>): HrExportTable[] {
+  const sezioni = ["Commesse per persona", "Settimane", "Giorni per commessa", "Assenze e controlli"];
+  const gruppi = sezioni.map(nome => {
+    const fonte = sorgenti.get(nome);
+    if (!fonte) throw new Error(`Dati mancanti per la scheda individuale · ${nome}`);
+    const perId = new Map<string, Riga[]>();
+    for (const r of fonte.rows) {
+      const id = String(r.profiloId);
+      const righe = perId.get(id) ?? [];
+      righe.push(r);
+      perId.set(id, righe);
+    }
+    return { fonte, perId };
+  });
+  const schede: HrExportTable[] = [];
+  for (const [indice, r] of mese.rows.entries()) {
+    const persona = String(r.persona);
+    const intestazione = [persona, "Matricola " + (r.matricola || "—"), r.mansione || "Mansione non indicata"].join("   ·   ");
+    const aggiungi = (fonte: HrExportTable, righe: Riga[], titolo: string, apertura = false) => {
+      const columns = fonte.columns.filter(c => !c.hidden && !["persona", "matricola", "mansione"].includes(c.key));
+      schede.push({ name: fonte.name + " " + (indice + 1), title: titolo, nuovaPagina: apertura, columns,
+        rows: righe.map(r => Object.fromEntries(columns.map(c => [c.key, r[c.key] ?? null]))),
+        totalKeys: !apertura && righe.length > 1 ? fonte.totalKeys : undefined });
+    };
+    aggiungi(mese, [r], intestazione, true);
+    for (const { fonte, perId } of gruppi) {
+      const righe = perId.get(String(r.profiloId));
+      if (!righe?.length) continue;
+      const titolo = fonte.name === "Commesse per persona" ? "Totali per commessa" :
+        fonte.name === "Settimane" ? "Settimane · Giorni e cantieri con ore approvate" :
+        fonte.name === "Giorni per commessa" ? "Dettaglio giornaliero" : fonte.title;
+      aggiungi(fonte, righe, persona + "   /   " + titolo);
+    }
+  }
+  return schede;
 }

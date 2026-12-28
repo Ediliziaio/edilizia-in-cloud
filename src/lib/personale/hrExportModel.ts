@@ -1,5 +1,6 @@
 import { anomalieCella, causaleGiornata, periodoMensile, type RigaMensile } from "./hrMensile";
-import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
+import { prospettoCommesse } from "./hrCommesse";
+import type { DailyHoursOrder, DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import type { OstacoloHrMensile } from "@/hooks/useHrMensile";
 import type { HrExportPackage, HrExportColumn, HrExportTable } from "./hrExportDocuments";
 import type { Holiday } from "./calendarioLavorativo";
@@ -19,6 +20,7 @@ export interface InputPacchettoHr {
   recipient: DestinatarioHrExport; generatedAt: string;
   people: AnagraficaHrExport[]; rows: RigaMensile[]; siteLines: DailyHoursLine[];
   unassigned: DailyHoursUnassigned[]; orders: Map<string, string>; sites: Map<string, string>;
+  dettagliCommesse?: ReadonlyMap<string, DailyHoursOrder>;
   canReadSites: boolean; canReadCosts: boolean; obstacles: OstacoloHrMensile[];
   preflightComplete: boolean;
   /** Calendario dell'azienda: patrono e chiusure in grigio sul foglio presenze. */
@@ -91,7 +93,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     "I campi mancanti restano vuoti. Le causali e i dati segnalati richiedono verifica.",
   ];
   const cfMancanti = people.filter(p => !p.codice_fiscale?.trim()).length;
-  if (cfMancanti && recipient !== "cantiere") notes.push(`Codice fiscale non presente per ${cfMancanti} persone del prospetto.`);
+  if (cfMancanti && recipient !== "cantiere") notes.push(`Codice fiscale mancante · ${cfMancanti} ${cfMancanti === 1 ? "profilo" : "profili"}.`);
   const giornate: Record<string, string | number | null>[] = [];
   const dataGenerazione = new Date(input.generatedAt);
   if (!Number.isFinite(dataGenerazione.getTime())) throw new Error("Data di generazione non valida.");
@@ -119,6 +121,10 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     giornate.push({ profiloId: r.persona.id, cognome: r.persona.cognome, nome: r.persona.nome,
       data, ordinarie: valido ? Math.round((totale - extra) * 100) / 100 : null,
       straordinarie: extra, totale, causale: g ? statoPresenzaHr(causaleGiornata(cella) ?? g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
+      ...(recipient === "commercialista" ? {
+        mancanti: numero(g?.ore_mancanti),
+        assenze: [...new Set(richieste.map(x => statoPresenzaHr(x.tipo).label))].join(", "),
+      } : {}),
       oreCausale: richiestaSingola.length === 1 ? numero(richiestaSingola[0].ore_richieste) : null,
       cantiere: cella.oreCantiere.length ? cantiereApprovate : null,
       cantiereAttesa: cella.oreCantiere.length ? cantiereAttesa : null,
@@ -183,6 +189,11 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     if (recipient === "commercialista") columns.push(col("costo", "Costo storico approvato", "number", 25));
     tables.push({ name: "Ore cantieri", title: "Ore attribuite ai cantieri", columns, rows: cantiere, totalKeys: ["ore"] });
     if (recipient === "commercialista" && cantiere.some(r => r.stato === "Approvato" && r.costo == null)) notes.push("Sono presenti costi storici mancanti: il prospetto non costituisce un totale completo del costo della manodopera.");
+    if (recipient === "commercialista") {
+      tables.unshift(...prospettoCommesse(input, attribuite, giornate));
+      notes.push("I giorni lavorati comprendono le date con ore di presenza o di cantiere approvate, una sola volta. Le ore di presenza includono solo le registrazioni disponibili.");
+      notes.push("Le settimane vanno da lunedì a domenica, limitatamente al mese scelto. Ogni commessa conta una volta per dipendente e settimana. I conteggi settimanali e giornalieri per commessa escludono le ore senza profilo.");
+    }
     input.unassigned.forEach(r => controllaData(r.day));
     if (input.unassigned.length) tables.push({ name: "Da attribuire", title: "Ore senza attribuzione personale", columns: [
       col("data", "Data", "date", 16), col("commessa", "Commessa", "text", 45), col("ore", "Ore complessive", "number", 20),

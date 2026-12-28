@@ -336,3 +336,79 @@ it("rilegge il prospetto sintetico e il file Excel con due giorni da consolidare
   expect(cella("cantiere").result).toBe(8);
   expect(cella("cantiereAttesa").result).toBe(8);
 });
+
+it("raggruppa le ore per commessa e conta una volta giorni e cantieri approvati nella settimana", async () => {
+  const righe = [
+    report({ hours: 2.5 }), report({ key: "b", hours: 1.5 }),
+    report({ key: "c", orderId: "altro", hours: 4 }),
+    report({ key: "d", orderId: "in-attesa", hours: 3, pending: true }),
+    report({ key: "e", hours: 5, day: "2026-09-13" }),
+    report({ key: "f", hours: 7, day: "2026-09-14" }),
+    report({ key: "g", hours: 0, day: "2026-09-30" }),
+  ];
+  const p = profile();
+  const rows = creaGrigliaMensile({ mese: MONTH, persone: [p], giornate: [], oreCantiere: righe, timbrature: [], richieste: [] });
+  const pack = preparaPacchettoHr(input({ recipient: "commercialista", rows, siteLines: [...righe,
+    report({ key: "orfana", employeeId: "sconosciuto", hours: 10 })], unassigned: [unassigned()],
+    dettagliCommesse: new Map([["commessa-a", { id: "commessa-a", code: "001", name: "001 · Scuola", description: "Scuola", address: "Via Verdi 5" }]]) }));
+  expect(table(pack, "Settimane").rows).toMatchObject([
+    { periodo: "07/09 – 13/09", giorni: 2, cantieri: 2, approvate: 13, attesa: 3 },
+    { periodo: "14/09 – 20/09", giorni: 1, cantieri: 1, approvate: 7, attesa: 0 },
+    { periodo: "28/09 – 30/09", giorni: 0, cantieri: 0, approvate: 0, attesa: 0 },
+  ]);
+  const giornaliere = table(pack, "Giorni per commessa");
+  expect(giornaliere.rows).toHaveLength(6);
+  expect(giornaliere.rows[0]).toMatchObject({ persona: "Anna Rossi", data: DAY, codice: "001", commessa: "Scuola", indirizzo: "Via Verdi 5", approvate: 4 });
+  const libro = new Workbook();
+  await libro.xlsx.load(await creaHrXlsx(pack));
+  expect(libro.worksheets[0].name).toBe("Mese");
+  expect(libro.worksheets[0].getCell("A3").hyperlink).toBe("#'Scheda 1'!A1");
+  expect(libro.getWorksheet("Scheda 1")!.getCell("A1").value).toContain("Matricola 001");
+  expect(libro.getWorksheet("Totali commesse")!.getCell("D3").value).toBe(3);
+  const foglio = libro.getWorksheet("Giorni per commessa")!;
+  expect(foglio.getCell("C3").value).toBe("001");
+  expect(foglio.getCell("E3").value).toBe("Via Verdi 5");
+  expect(foglio.getCell("F3").value).toBe(4);
+  const { preparaSintesiHr } = await import("@/lib/personale/hrExportSummary");
+  const { creaHrPdf } = await import("@/lib/personale/hrExportDocuments");
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdf = await getDocument({ data: new Uint8Array(await creaHrPdf(preparaSintesiHr(pack, true))), useSystemFonts: true }).promise;
+  try {
+    const pagina = async (n: number) => (await (await pdf.getPage(n)).getTextContent()).items.map(i => "str" in i ? i.str : "").join(" ").replace(/\s+/g, " ");
+    expect(await pagina(1)).toContain("Riepilogo mensile");
+    expect(await pagina(1)).toContain("Totali per commessa");
+    const testo = await pagina(2);
+    expect(testo).toContain("Matricola 001");
+    for (const parola of ["Cantieri distinti", "Via Verdi 5", "Scuola", "001", "10/09/2026"]) expect(testo).toContain(parola);
+  } finally { await pdf.cleanup(); }
+}, 30000);
+
+it("distingue gli omonimi e non duplica i giorni di una commessa condivisa", async () => {
+  const a = profile(), b = profile({ id: "profilo-b", employee_id: "dip-b", matricola: "002" });
+  const righe = [report(), report({ key: "secondo", reportId: "due", employeeId: "dip-b", hours: 8 })];
+  const rows = creaGrigliaMensile({ mese: MONTH, persone: [a,b], giornate: [day(a),day(b)], oreCantiere: righe, timbrature: [], richieste: [] });
+  const pack = preparaPacchettoHr(input({ recipient: "commercialista", rows, people: [a,b], siteLines: righe }));
+  expect(table(pack, "Totali commesse").rows).toMatchObject([{ giorni: 1, approvate: 14 }]);
+  expect(table(pack, "Commesse per persona").rows).toMatchObject([{ approvate: 6 }, { approvate: 8 }]);
+  expect(table(pack, "Mese").rows).toMatchObject([{ giorni: 1, totale: 8, extra: 1, verifiche: 1 }, { giorni: 1, verifiche: 0 }]);
+  expect(table(pack, "Assenze e controlli").rows).toMatchObject([{ differenza: 2 }]);
+  const { preparaSintesiHr } = await import("@/lib/personale/hrExportSummary");
+  const sintesi = preparaSintesiHr(pack, true);
+  expect(sintesi.tables.filter(t => t.nuovaPagina).map(t => t.title)).toEqual([expect.stringContaining("Matricola 001"), expect.stringContaining("Matricola 002")]);
+  expect(JSON.stringify(sintesi)).not.toContain("profilo-a");
+  expect(table(sintesi, "Giorni per commessa 2").rows).toMatchObject([{ approvate: 8 }]);
+});
+
+it("separa ferie, malattia, permessi, giorni mancanti e lavoro senza cantiere", () => {
+  const p = profile();
+  const giornate = (["ferie","malattia","permesso","presente"] as const).map((stato,i) => day(p, {
+    id: String(i), data: "2026-09-1" + i, stato, ore_lavorate: i === 3 ? 6 : 0, ore_straordinario: 0, ore_mancanti: i === 3 ? 2 : 0,
+  }));
+  const rows = creaGrigliaMensile({ mese: MONTH, persone: [p], giornate, oreCantiere: [], timbrature: [], richieste: [] });
+  const pack = preparaPacchettoHr(input({ recipient: "commercialista", rows, siteLines: [],
+    obstacles: [{ tipo: "giornata_mancante", data: "2026-09-14", profilo_id: p.id, record_id: null }] }));
+  expect(table(pack, "Mese").rows).toMatchObject([{ giorni: 1, cantieri: 0, totale: 6 }]);
+  expect(table(pack, "Assenze e controlli").rows).toMatchObject([{ causale: "Ferie" }, { causale: "Malattia" },
+    { causale: "Permesso" }, { mancanti: 2, differenza: 6, motivo: expect.stringContaining("Senza cantiere") },
+    { data: "2026-09-14", motivo: "Giornata senza registrazione" }]);
+});
