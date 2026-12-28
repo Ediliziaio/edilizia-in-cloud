@@ -10,13 +10,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 
-type Riga = { confermato_da: string | null; confermato_at: string | null; updated_at: string | null; corretto_da: string | null; corretto_il: string | null };
-/** Le colonne e la funzione nuove non sono ancora nei tipi generati. */
-const db = supabase as unknown as {
-  from: (t: string) => { select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: Riga | null; error: unknown }> } } };
-  rpc: (f: string, a: Record<string, string>) => PromiseLike<{ error: unknown }>;
-};
-
 export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, versioneVista }: { rendicontoId: string; orderId: string; companyId: string | null | undefined; puoModificare?: boolean; /** `updated_at` delle righe a schermo. */ versioneVista?: string | null }) {
   const t = useT();
   const qc = useQueryClient();
@@ -27,7 +20,7 @@ export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, 
     gcTime: 0,
     staleTime: 0,
     queryFn: async () => {
-      const { data: riga, error } = await db.from("rendiconti_giornalieri").select("confermato_da, confermato_at, updated_at, corretto_da, corretto_il").eq("id", rendicontoId).maybeSingle();
+      const { data: riga, error } = await supabase.from("rendiconti_giornalieri").select("confermato_da, confermato_at, updated_at, corretto_da, corretto_il").eq("id", rendicontoId).maybeSingle();
       if (error) throw error;
       if (!riga?.confermato_at) return null;
       const chi = [...new Set([riga.confermato_da, riga.corretto_da].filter((x): x is string => !!x))];
@@ -39,7 +32,7 @@ export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, 
   });
   const segna = useMutation({
     mutationFn: async (vistoIl: string) => {
-      const { error } = await db.rpc("rendiconto_giornaliero_ricontrolla", { p_id: rendicontoId, p_corretto_il: vistoIl });
+      const { error } = await supabase.rpc("rendiconto_giornaliero_ricontrolla", { p_id: rendicontoId, p_corretto_il: vistoIl });
       if (error) throw error;
     },
     onSuccess: () => toast.success(t("Rendiconto ricontrollato")),
