@@ -7411,6 +7411,7 @@ const dizionario: Dizionario = {
   "Aggiungi e manda in firma": "Adaugă și trimite spre semnare",
   "Crea e manda in firma": "Creează și trimite spre semnare",
   "Non riesco a leggere fasi e voci della commessa.": "Nu pot citi fazele și articolele lucrării.",
+  "Non riesco a leggere gli articoli della commessa: chiudi e riapri la finestra.": "Nu pot citi articolele comenzii: închide și redeschide fereastra.",
   "Carico il computo della commessa…": "Încarc antemăsurătoarea lucrării…",
   "Affida e manda il contratto": "Încredințează și trimite contractul",
   "Carico fasi e voci della commessa…": "Încarc fazele și articolele lucrării…",

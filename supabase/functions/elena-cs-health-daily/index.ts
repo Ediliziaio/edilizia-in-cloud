@@ -14,6 +14,7 @@ import {
   createAdminClient,
   callLLM,
   completeWorkflowRun,
+  avvisaStaff,
   jsonResponse,
   errorResponse,
   corsResponse,
@@ -218,18 +219,11 @@ Risposta SOLO JSON.
           alerts.push({ ...change, analysis: parsed });
 
           // Notifica Florin
-          await supabase.from("notifications").insert({
-            recipient_role: "super_admin",
-            type: "cs_at_risk",
-            title: `⚠️ ${change.name} → ${change.to}`,
-            body: `${parsed.root_cause}\n\nAzione: ${parsed.suggested_action} — ${parsed.action_draft ?? ""}`,
-            metadata: {
-              company_id: change.company_id,
-              urgency: parsed.urgency,
-              score: change.score,
-              from: change.from,
-              to: change.to,
-            },
+          await avvisaStaff(supabase, {
+            tipo: "cs_at_risk",
+            titolo: `${change.name}: da ${change.from} a ${change.to}`,
+            testo: `${parsed.root_cause}\n\nAzione: ${parsed.suggested_action}${parsed.action_draft ? ` — ${parsed.action_draft}` : ""}`,
+            companyId: change.company_id,
           });
         }
       } catch {

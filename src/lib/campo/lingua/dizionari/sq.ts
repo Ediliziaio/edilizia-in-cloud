@@ -7411,6 +7411,7 @@ const dizionario: Dizionario = {
   "Aggiungi e manda in firma": "Shto dhe dërgo për nënshkrim",
   "Crea e manda in firma": "Krijo dhe dërgo për nënshkrim",
   "Non riesco a leggere fasi e voci della commessa.": "Nuk arrij të lexoj fazat dhe zërat e porosisë së punës.",
+  "Non riesco a leggere gli articoli della commessa: chiudi e riapri la finestra.": "Nuk arrij të lexoj artikujt e punës: mbylle dhe rihape dritaren.",
   "Carico il computo della commessa…": "Po ngarkoj preventivin metrik të porosisë së punës…",
   "Affida e manda il contratto": "Jep me kontratë dhe dërgo kontratën",
   "Carico fasi e voci della commessa…": "Po ngarkoj fazat dhe zërat e porosisë së punës…",

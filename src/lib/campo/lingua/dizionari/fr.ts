@@ -6509,6 +6509,7 @@ const dizionario: Dizionario = {
   "Aggiungi e manda in firma": "Ajouter et envoyer pour signature",
   "Crea e manda in firma": "Créer et envoyer pour signature",
   "Non riesco a leggere fasi e voci della commessa.": "Je n’arrive pas à lire les phases et les postes de l’affaire.",
+  "Non riesco a leggere gli articoli della commessa: chiudi e riapri la finestra.": "Impossible de lire les articles du chantier : fermez puis rouvrez la fenêtre.",
   "Carico il computo della commessa…": "Je charge le métré de l’affaire…",
   "Affida e manda il contratto": "Confier et envoyer le contrat",
   "Carico fasi e voci della commessa…": "Je charge les phases et les postes de l’affaire…",

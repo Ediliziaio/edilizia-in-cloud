@@ -6509,6 +6509,7 @@ const dizionario: Dizionario = {
   "Aggiungi e manda in firma": "زيد وصيفط للتوقيع",
   "Crea e manda in firma": "صايب وصيفط للتوقيع",
   "Non riesco a leggere fasi e voci della commessa.": "ماقدرتش نقرا المراحل والبنود ديال الكوميسا.",
+  "Non riesco a leggere gli articoli della commessa: chiudi e riapri la finestra.": "ما قدرتش نقرا سلع الطلبية: سد النافذة وعاود حلها.",
   "Carico il computo della commessa…": "كنشارجي الميتري ديال الكوميسا…",
   "Affida e manda il contratto": "كلّف وصيفط الكونطرا",
   "Carico fasi e voci della commessa…": "كنشارجي المراحل والبنود ديال الكوميسا…",
