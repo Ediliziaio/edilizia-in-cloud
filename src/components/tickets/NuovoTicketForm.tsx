@@ -32,6 +32,7 @@ import type { TicketPriority } from "@/types/tickets";
 import { queryKeys } from "@/lib/queryKeys";
 import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { OrdinaMerceDialog } from "@/components/tickets/OrdinaMerceDialog";
+import { ClienteCombobox } from "@/components/orders/ClienteCombobox";
 import { AvvisoCommessaInAssistenza } from "@/components/tickets/AvvisoCommessaInAssistenza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
@@ -315,16 +316,8 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
       <div className="space-y-2">
         <Label htmlFor={`${fieldId}-customerId`}>{tr("Cliente *")}</Label>
         <div className="flex gap-2">
-          <Select value={customerId} onValueChange={(v) => { setCustomerId(v); setOrderId(""); }}>
-            <SelectTrigger id={`${fieldId}-customerId`} className="flex-1"><SelectValue placeholder={tr("Seleziona cliente...")} /></SelectTrigger>
-            <SelectContent>
-              {customers.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.first_name} {c.last_name}{c.email ? ` — ${c.email}` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* Si cerca scrivendo, col cursore già nel campo; le email tecniche non si mostrano. */}
+          <ClienteCombobox id={`${fieldId}-customerId`} clienti={customers} value={customerId} onChange={(v) => { setCustomerId(v); setOrderId(""); }} />
           <Button type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
             <UserPlus className="h-4 w-4" /><span className="max-sm:hidden">{tr("Nuovo cliente")}</span>
           </Button>
