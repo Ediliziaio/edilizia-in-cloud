@@ -267,7 +267,9 @@ export default function RendicontiAzienda() {
     }} /></div>;
   // Facendo il controllo, dal rendiconto appena confermato si passa al prossimo senza tornare all'elenco.
   const daFare = soloAttesa && aperto ? tab.ordina(filtrati).filter((r) => r.id !== aperto.id && r.stato === "bozza") : [];
-  const dopoAperto = daFare.find((r) => r.order_id === aperto?.orderId) ?? daFare[0];
+  const cliente = righe.find((r) => r.id === aperto?.id);
+  const dopoAperto = daFare.find((r) => r.order_id === aperto?.orderId)
+    ?? daFare.find((r) => cliente && chiaveCommittente(r) === chiaveCommittente(cliente)) ?? daFare[0];
 
   const viste = <VisteElenco valore={vista} onCambia={setVista} label={tr("Dividi i rendiconti")}
     viste={[{ id: "elenco", nome: tr("Elenco") }, { id: "committenti", nome: tr("Per committente") }, { id: "dafatturare", nome: tr("Da fatturare") }, { id: "storico", nome: tr("Storico mensili") }]} />;
