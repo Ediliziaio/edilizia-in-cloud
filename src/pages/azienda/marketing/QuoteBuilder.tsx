@@ -46,6 +46,7 @@ import {
   useQuoteFormHydration,
   type ExistingQuoteForHydration,
 } from "@/hooks/useQuoteFormHydration";
+import { emailClientePreventivo } from "@/lib/quotes/emailClientePreventivo";
 import { PdfVeroPreventivoClassico, type BozzaPerIlPdf } from "@/components/quotes/PdfVeroPreventivoClassico";
 import { PannelloAnteprima } from "@/components/preventivatore/PannelloAnteprima";
 import { useColonnaAnteprimaVisibile, useModalitaAnteprima } from "@/components/preventivatore/useModalitaAnteprima";
@@ -819,6 +820,19 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     setPaymentPhases,
     setBonusLines,
   });
+
+  // Una bozza senza email la prende dalla scheda del cliente, dove può essere stata aggiunta dopo.
+  const legamiSenzaEmail = isEdit && existingQuote && !existingQuote.client_email && ["bozza", "draft"].includes(existingQuote.status || "")
+    ? existingQuote as { customer_id?: string | null; contact_id?: string | null }
+    : null;
+  const { data: emailDallaScheda } = useQuery({
+    queryKey: ["quote-email-scheda", companyId, legamiSenzaEmail?.customer_id ?? null, legamiSenzaEmail?.contact_id ?? null],
+    enabled: !!companyId && !!(legamiSenzaEmail?.customer_id || legamiSenzaEmail?.contact_id),
+    queryFn: () => emailClientePreventivo(companyId!, legamiSenzaEmail!),
+  });
+  useEffect(() => {
+    if (emailDallaScheda) setClientEmail((scritta) => scritta || emailDallaScheda);
+  }, [emailDallaScheda]);
 
   /**
    * La versione del preventivo che questa pagina ha davanti.
