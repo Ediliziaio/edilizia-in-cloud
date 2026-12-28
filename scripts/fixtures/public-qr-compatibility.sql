@@ -22,8 +22,11 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.company_qr_codes WHERE public_token='qr-compatibility-ci') THEN
    RAISE EXCEPTION 'Compatibility bridge blocked the old public reader';END IF;
  END IF;
- IF public.authorization_resolve_public_qr('qr-compatibility-private-ci') IS DISTINCT FROM '{"available":false}'::jsonb
-  OR public.authorization_resolve_public_qr('unknown-ci-token') IS DISTINCT FROM '{"available":false}'::jsonb
+ -- Dal 20300131162000 un QR riservato dice a chi non è collegato che serve l'accesso, e nient'altro:
+ -- né nome né destinazione. Un codice sconosciuto resta indistinguibile da uno spento.
+ IF public.authorization_resolve_public_qr('qr-compatibility-private-ci') IS DISTINCT FROM '{"available":false,"login_required":true}'::jsonb THEN
+  RAISE EXCEPTION 'Reserved QR response exposes more than the login request';END IF;
+ IF public.authorization_resolve_public_qr('unknown-ci-token') IS DISTINCT FROM '{"available":false}'::jsonb
   OR public.authorization_resolve_public_qr('') IS DISTINCT FROM '{"available":false}'::jsonb THEN
   RAISE EXCEPTION 'Unavailable public QR response leaks existence';END IF;
 END $$;
