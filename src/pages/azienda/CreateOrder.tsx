@@ -183,7 +183,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const fontiSilvio = useMemo(() => fontiDalLink(searchParams), [searchParams]);
   const appliedQuoteRef = useRef<string | null>(null);
   // La bozza ripresa era già nata da questo preventivo: con quale impronta, se era già stato riportato.
-  const bozzaDelPreventivoRef = useRef<{ id: string; impronta: string | null } | null>(null);
+  const bozzaDelPreventivoRef = useRef<{ id: string; impronta: string | null; contratto: boolean } | null>(null);
   const [preventivoApplicato, setPreventivoApplicato] = useState<string | null>(null);
   // «Cancella bozza» fa ripartire dal preventivo, anche se è lo stesso di prima.
   const [ripartenze, setRipartenze] = useState(0);
@@ -428,13 +428,13 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     cantiereTouchedRef.current = false;
     indirizzoContrattoRef.current = null;
     lastCantiereCustomerRef.current = null;
-    // Un ordine creato da una commessa generale parte pulito: la bozza è di un'altra commessa nuova.
-    const draft = searchParams.get("generale") || searchParams.get("gara") ? null : loadDraft();
+    // Da una commessa generale o da una gara si riprende solo la loro bozza (`origineBozza`), mai quella di un'altra commessa.
+    const draft = loadDraft();
     if (!draft || !bozzaHaContenuto(draft)) return;
     if (draft.quoteId) {
       // Scelto dal selettore: senza questo tornavano le righe ma non il collegamento, e la commessa nasceva sciolta.
       setSelectedQuoteId(draft.quoteId);
-      bozzaDelPreventivoRef.current = { id: draft.quoteId, impronta: draft.preventivoApplicato ?? null };
+      bozzaDelPreventivoRef.current = { id: draft.quoteId, impronta: draft.preventivoApplicato ?? null, contratto: !!draft.contractExtract };
       setPreventivoApplicato(draft.preventivoApplicato ?? null);
       materialiAITolti.current = draft.materialiDalComputoTolti === true;
     }
@@ -536,7 +536,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     if (ripresa === impronta) { setOrderItems((righe) => riagganciaRighe(righe, quotePrefill.orderItems)); return; }
     if (ripresa) toast.info(t("Il preventivo è cambiato"), { description: [
       t("Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati."),
-      contrattoImportato && t("I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo."),
+      bozzaDelPreventivoRef.current?.contratto && t("I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo."),
     ].filter(Boolean).join(" "), duration: 10000 });
     setContrattoImportato(null);
     setOfficeAssignments({});
@@ -558,7 +558,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       setBonusLines(quotePrefill.bonusLines);
       setValue("has_building_bonus", true);
     }
-  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, preventivoDaUrl, ripartenze, contrattoImportato, t]);
+  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, preventivoDaUrl, ripartenze, t]);
 
   // Il preventivo della bozza ripresa non c'è più (o non lo si può più vedere): si dice, e la commessa si può creare lo stesso.
   useEffect(() => {

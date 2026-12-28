@@ -99,9 +99,9 @@ function getDraftKey(companyId: string, orderId?: string) {
     : `${DRAFT_KEY_PREFIX}${companyId}`;
 }
 
-const BOZZE_TENUTE = 10;
+const BOZZE_TENUTE = 30;
 
-/** Le bozze per origine non si accumulano: restano le ultime dieci. Mai toccate quelle con la commessa già creata a metà. */
+/** Le bozze per origine non si accumulano: restano le ultime trenta (si salvano anche quelle solo guardate). Mai toccate quelle con la commessa già creata a metà. */
 function togliBozzeVecchie(companyId: string, corrente: string) {
   const prefissi = ["preventivo-", "generale-", "gara-"].map((p) => `${DRAFT_KEY_PREFIX}${companyId}-${p}`);
   const altre = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "")

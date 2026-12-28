@@ -41,7 +41,7 @@ beforeEach(() => {
   finti.lette = [];
   finti.permessi = { canEditPreventivi: true, canViewMarketingContacts: true, canViewMarketingOpportunities: true, canViewCustomers: true, canViewOrders: true };
   finti.righe = {
-    computo_preventivo_drafts: { contatto: "c1", cliente: "", opportunita: "o1", indirizzo: "Via Roma 1" },
+    computo_preventivo_drafts: { contatto: "c1", cliente: "", opportunita: "o1", indirizzo: "Via Roma 1", voci: [] },
     marketing_contacts: { id: "c1", first_name: "Mario", last_name: "Rossi", company_name: "Rossi Srl", phone: "333", email: null },
     marketing_opportunities: { id: "o1", name: "Tetto Rossi", value: 5000, contact_id: "c1", stage: { name: "Trattativa" } },
   };

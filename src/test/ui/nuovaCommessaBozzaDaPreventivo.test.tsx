@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { riagganciaRighe, type QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
 
@@ -115,13 +116,17 @@ describe("nuova commessa da un preventivo: la bozza ripresa", () => {
     apri(`/azienda/ordini/nuovo?${origine}=${id}`);
     await salvata(`order-draft-az-${origine}-${id}`, (b) => expect(b.description).toBe(""));
     expect(bozza(LIBERA)?.description).toBe("Lavoro lasciato a metà");
+    cleanup();
+    scrivi(`order-draft-az-${origine}-${id}`, { description: "Compilata da qui" });
+    apri(`/azienda/ordini/nuovo?${origine}=${id}`);
+    await pagina(`order-draft-az-${origine}-${id}`, (b) => expect(b.description).toBe("Compilata da qui"));
   });
-  it("restano le ultime dieci, e mai si butta quella con la commessa già creata", async () => {
-    for (let i = 0; i < 12; i++) localStorage.setItem(`order-draft-az-preventivo-v${i}`, JSON.stringify({ version: 2, savedAt: `2026-12-01T00:00:${10 + i}Z`, quoteId: `v${i}`, ...(i === 0 ? { commessaCreataId: "x" } : {}) }));
+  it("restano le ultime trenta, e mai si butta quella con la commessa già creata", async () => {
+    for (let i = 0; i < 32; i++) localStorage.setItem(`order-draft-az-preventivo-v${i}`, JSON.stringify({ version: 2, savedAt: `2026-12-01T00:00:${10 + i}.000Z`, quoteId: `v${i}`, ...(i === 0 ? { commessaCreataId: "x" } : {}) }));
     apri("/azienda/ordini/nuovo?quote_id=A");
     await salvata(DA_A, () => {});
     const chiavi = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter((k) => k.startsWith("order-draft-az-preventivo-"));
-    expect(chiavi).toHaveLength(11);
+    expect(chiavi).toHaveLength(31);
     expect(chiavi).toContain("order-draft-az-preventivo-v0");
     expect(chiavi).not.toContain("order-draft-az-preventivo-v1");
   });
@@ -136,6 +141,14 @@ describe("nuova commessa da un preventivo: la bozza ripresa", () => {
     localStorage.setItem(LIBERA, JSON.stringify({ version: 2, savedAt: new Date().toISOString(), description: "Dal contratto", officeAssignments: { contabilita: "u2" }, contractExtract: { cliente: { nome_completo: "Mario" } } }));
     apri();
     await pagina(LIBERA, (b) => expect(b.officeAssignments).toEqual({ contabilita: "u2" }));
+  });
+  it("preventivo cambiato con un contratto importato: l'avviso dice che i dati letti dal contratto sono stati tolti", async () => {
+    await apriEModifica();
+    scrivi(DA_A, { contractExtract: { cliente: { nome_completo: "Mario" } } });
+    finti.preventivi.A = preventivo({ totalAmount: 5000 });
+    const avviso = vi.spyOn(toast, "info");
+    apri("/azienda/ordini/nuovo?quote_id=A");
+    await waitFor(() => expect(avviso).toHaveBeenCalledWith("Il preventivo è cambiato", expect.objectContaining({ description: expect.stringContaining("importalo di nuovo") })), { timeout: 15000 });
   });
   it("risalvato identico, con le righe ricreate: niente si perde e le righe puntano a quelle nuove", async () => {
     const conId = (id: string) => preventivo({ orderItems: [{ ...preventivo().orderItems[0], origine_preventivo_id: id }] });

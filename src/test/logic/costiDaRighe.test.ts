@@ -83,9 +83,17 @@ describe("voce a corpo di un computo", () => {
     const [q] = await conCostiDalleRighe(db, "az", [testata({ source: "modulo:computo:b", subtotal: 1000, prezzo_manuale: 1000 })]);
     expect(q).toMatchObject({ totale_costo_interno: 600, margine_totale_percentuale: 40 });
   });
-  it("stesso nome, una a corpo e una a misura: la riga resta com'è", () => {
+  it("bozza del computo non leggibile: il costo resta non noto, non moltiplicato", async () => {
+    const { db } = finto({
+      quote_items: [{ ...riga({ name: "Impianto", quantity: 50, unit_price: 1000, unit_of_measure: "mq", prezzo_acquisto: 600 }), company_id: "az" }],
+      preventivo_impostazioni: [], computo_preventivo_drafts: [],
+    });
+    const [q] = await conCostiDalleRighe(db, "az", [testata({ source: "modulo:computo:b", subtotal: 1000, prezzo_manuale: 1000 })]);
+    expect(q).toMatchObject({ totale_costo_interno: null, margine_totale_percentuale: null });
+  });
+  it("stesso nome, una a corpo e una a misura: il costo non si sa", () => {
     const righe = [riga({ name: "Impianto", quantity: 5 })];
-    expect(righeACorpo(righe, [voce, { ...voce, progressione_dati: undefined }])[0].quantity).toBe(5);
+    expect(righeACorpo(righe, [voce, { ...voce, progressione_dati: undefined }])[0]).toMatchObject({ quantity: 5, prezzo_acquisto: null });
     expect(righeACorpo(righe, [voce])[0].quantity).toBe(1);
     expect(righeACorpo([riga({ name: "Impianto", quantity: null })], [{ ...voce, detrazione: true }])[0].quantity).toBe(-1);
   });

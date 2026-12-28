@@ -67,8 +67,10 @@ export function righeACorpo<T extends { name?: string | null; quantity: number |
   return righe.map((r) => {
     if (r.unit_of_measure === "a corpo") return r;
     const stesse = perNome.get(nomeRiga(r.name)) ?? [];
-    // Due voci con lo stesso nome, una a corpo e una a misura: non si sa quale sia, la riga resta com'è.
-    if (!stesse.length || stesse.some((v) => leggiProgressione(v.progressione_dati)?.basePrezzo !== "corpo")) return r;
+    const aCorpo = stesse.filter((v) => leggiProgressione(v.progressione_dati)?.basePrezzo === "corpo").length;
+    if (!aCorpo) return r;
+    // Due voci con lo stesso nome, una a corpo e una a misura: non si sa quale sia, e un costo tirato a indovinare non si dice.
+    if (aCorpo < stesse.length) return Math.abs(Number(r.quantity)) === 1 ? r : { ...r, prezzo_acquisto: null };
     return { ...r, quantity: moltiplicatoreProgressivo(r.quantity, "corpo", stesse.every((v) => v.detrazione === true)) };
   });
 }
@@ -137,5 +139,7 @@ export async function righeDelComputo<T extends { name?: string | null; quantity
   if (!righe.some((r) => r.unit_of_measure !== "a corpo" && Math.abs(Number(r.quantity)) !== 1)) return righe;
   const { data, error } = await db.from("computo_preventivo_drafts").select("voci:payload->voci").eq("company_id", azienda).eq("id", bozza).maybeSingle();
   if (error) throw error;
-  return righeACorpo(righe, data?.voci);
+  // Bozza cancellata, o di un collega e quindi non leggibile: se una voce è a corpo non si può sapere, e il costo si dice «non noto».
+  if (!Array.isArray(data?.voci)) return righe.map((r) => (r.unit_of_measure === "a corpo" || Math.abs(Number(r.quantity)) === 1 ? r : { ...r, prezzo_acquisto: null }));
+  return righeACorpo(righe, data.voci);
 }
