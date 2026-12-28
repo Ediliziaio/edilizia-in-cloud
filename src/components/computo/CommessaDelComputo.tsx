@@ -50,9 +50,19 @@ export function CommessaDelComputo({ companyId, draftId, disabilitato, vuoto, to
   const stato = mapClassicoStato(documento.data?.status ?? "bozza");
   // Perso o annullato: la commessa non si può fare finché non si riapre.
   const chiuso = stato !== "vinto" && !preventivoAperto(documento.data?.status ?? "bozza");
+  // Non spegne il pulsante: dal telefono il motivo di un pulsante spento non si legge.
   const daVincere = stato !== "vinto" && !chiuso;
   const crea = useMutation({
     mutationFn: async () => {
+      // Lo stato in memoria può essere di qualche minuto fa: il cliente ha firmato, o è stato segnato vinto altrove.
+      if (daVincere) {
+        const { data, error } = await documento.refetch();
+        if (error) throw new Error("Non riesco a leggere il preventivo: riprova.");
+        if (mapClassicoStato(data?.status ?? "bozza") !== "vinto") {
+          toast.info(t("Preventivo non ancora vinto"), { description: t(SOLO_DA_UN_VINTO) });
+          return null;
+        }
+      }
       const quoteId = await prepara();
       // Un vinto non si riscrive: la commessa nasce coi suoi importi, non con quelli cambiati dopo.
       if (totale !== null) {
@@ -86,10 +96,6 @@ export function CommessaDelComputo({ companyId, draftId, disabilitato, vuoto, to
   const perche = stato === "altro" ? t("Il preventivo è annullato: la commessa non si può creare.") : chiuso ? t("Il preventivo è perso: riaprilo dallo stato per creare la commessa.") : vuoto ? t("Aggiungi almeno una lavorazione per creare la commessa.")
     : daVincere ? t(SOLO_DA_UN_VINTO) : t("Porta cliente, voci e rate nella commessa.");
   return <Button type="button" variant="outline" size="sm" title={perche} disabled={disabilitato || vuoto || chiuso || crea.isPending || documento.isLoading || commessa.isLoading}
-    className={stato === "vinto" ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white" : undefined} onClick={() => {
-      // Non spento: dal telefono il motivo di un pulsante spento non si legge.
-      if (daVincere) toast.info(t("Preventivo non ancora vinto"), { description: t(SOLO_DA_UN_VINTO) });
-      else crea.mutate();
-    }}>
+    className={stato === "vinto" ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white" : undefined} onClick={() => crea.mutate()}>
     {crea.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Briefcase className="mr-1.5 h-4 w-4" />}{t("Crea commessa")}</Button>;
 }

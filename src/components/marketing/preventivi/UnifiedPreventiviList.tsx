@@ -1039,7 +1039,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
       void queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
       throw error;
     }
-    await queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
+    await queryClient.invalidateQueries({ predicate: q => q.queryKey[0] === "module-quote" || String(q.queryKey[0]).startsWith("unified-prev") });
     toast.success(tr("Preventivo spostato in {fase}", { fase: tr(STATO_UNIF_LABEL[destinazione].label) }));
   };
   const perNominativo = useMemo(() => {

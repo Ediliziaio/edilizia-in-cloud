@@ -38,6 +38,13 @@ describe("Crea commessa nella testata del computo", () => {
       cleanup();
     }
   });
+  it("segnato vinto altrove a pagina aperta: al clic lo rilegge e va avanti", async () => {
+    finti.quote = { id: "q", status: "inviata" };
+    monta(); const b = await screen.findByRole("button", { name: "Crea commessa" });
+    await waitFor(() => expect(b).toHaveAttribute("title", SOLO_DA_UN_VINTO));
+    finti.quote = { id: "q", status: "accettata" }; fireEvent.click(b);
+    await waitFor(() => expect(apri).toHaveBeenCalledWith("q")); expect(finti.info).not.toHaveBeenCalled();
+  });
   it("un vinto apre subito la commessa, anche senza firma", async () => {
     finti.quote = { id: "q", status: "accettata" };
     monta(); await premi();
