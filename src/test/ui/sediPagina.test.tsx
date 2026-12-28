@@ -26,6 +26,8 @@ const sede = (n: number, extra: Record<string, unknown> = {}) => ({
 const stato = vi.hoisted(() => ({
   sedi: [] as Record<string, unknown>[],
   puoModificare: true,
+  letturaFallita: false,
+  riletture: vi.fn(),
   chiamate: [] as { nome: string; body: Record<string, unknown> }[],
   rispostaFunzione: null as null | { error: unknown },
   errore: vi.fn(),
@@ -35,7 +37,7 @@ const stato = vi.hoisted(() => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az-1" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: stato.puoModificare, canEditSettingsOrders: stato.puoModificare }) }));
 vi.mock("@/hooks/useSediAnalytics", () => ({
-  useSediList: () => ({ data: stato.sedi, isLoading: false }),
+  useSediList: () => ({ data: stato.letturaFallita ? undefined : stato.sedi, isLoading: false, isError: stato.letturaFallita, refetch: stato.riletture }),
   useSediAnalytics: () => ({ data: undefined as unknown }),
 }));
 vi.mock("sonner", () => ({ toast: { success: stato.successo, error: stato.errore } }));
@@ -61,12 +63,25 @@ function apri() {
 beforeEach(() => {
   stato.sedi = [sede(1), sede(2)];
   stato.puoModificare = true;
+  stato.letturaFallita = false;
+  stato.riletture.mockClear();
   stato.chiamate.length = 0;
   stato.rispostaFunzione = null;
   stato.errore.mockClear();
   stato.successo.mockClear();
 });
 afterEach(cleanup);
+
+describe("Sedi: la lettura fallita", () => {
+  it("non dice «Nessuna sede configurata»: dice che non le ha lette e fa riprovare", () => {
+    stato.letturaFallita = true;
+    apri();
+    expect(screen.queryByText("Nessuna sede configurata")).toBeNull();
+    expect(screen.getByText("Non riesco a caricare le sedi")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(stato.riletture).toHaveBeenCalled();
+  });
+});
 
 describe("Sedi: la testata", () => {
   it("non ha nessun titolo di primo livello: lo mette il layout", () => {

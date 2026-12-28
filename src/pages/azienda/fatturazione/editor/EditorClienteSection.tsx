@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useFornitoriPerDocumento, snapshotDaFornitore } from "@/hooks/useFornitoriPerDocumento";
 import { useAnagraficheNative } from "@/hooks/useAnagraficheNative";
 import { validaPartitaIva, validaCodiceFiscale } from "@/lib/fatturazione/validazioniAnagrafiche";
 import {
@@ -85,6 +86,10 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   const { data: anagrafiche } = useAnagraficheNative(search);
 
   const snapshot = state.cliente_snapshot;
+  // Nelle integrazioni (TD16-TD19) l'altra parte è chi ci ha venduto: si cerca fra i fornitori.
+  const estero = ["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo);
+  const eFornitore = estero || state.tipo === "reverse_charge_interno";
+  const fornitori = useFornitoriPerDocumento(search, eFornitore && isOpen);
   // Il cliente com'era quando si è aperta la modifica: «Fine modifica» confronta con questo.
   const primaDellaModifica = useRef<{ anagraficaId: string; snapshot: ClienteSnapshot } | null>(null);
   useEffect(() => {
@@ -116,6 +121,20 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
     setDetailsOpen(true); // Auto-open details when selecting a client
     // Anagrafica senza nome (o con dati mancanti): si apre già in modifica.
     if (datiClienteMancanti(snap).length > 0) setEditingSnapshot(true);
+  }
+
+  // Un fornitore non è un cliente: sul documento restano i suoi dati, senza collegarlo all'anagrafica clienti.
+  function usaFornitore(snap: ClienteSnapshot) {
+    dispatch({ type: "SET_CLIENTE", anagrafica_id: "", snapshot: snap });
+    setSearch("");
+    setIsOpen(false);
+    setDetailsOpen(true);
+    if (!snap.ragione_sociale || (estero && !snap.indirizzo_nazione)) setEditingSnapshot(true);
+  }
+
+  function fornitoreAMano() {
+    usaFornitore({ ragione_sociale: search.trim(), tipo_cliente: "B2B", indirizzo_nazione: estero ? "" : "IT" });
+    setEditingSnapshot(true);
   }
 
   // Update a field on the existing snapshot
@@ -256,7 +275,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
             : tr("Cliente / Committente")}
         </Label>
         {hasCliente && !disabled && (
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
             {state.anagrafica_id && snapshot && (
               <Button variant="ghost" size="sm" className="h-7 text-xs px-2 text-muted-foreground" onClick={passaAManuale}>
                 {tr("Inserisci a mano")}
@@ -308,7 +327,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
             })()}
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-sm leading-tight truncate">
-                {nomeCliente(snapshot) || <span className="text-orange-700 dark:text-orange-300">{tr("Cliente senza nome")}</span>}
+                {nomeCliente(snapshot) || <span className="text-orange-700 dark:text-orange-300">{eFornitore ? tr("Fornitore senza nome") : tr("Cliente senza nome")}</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                 {snapshot!.partita_iva ? (
@@ -352,6 +371,10 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                 )}
               </span>
             </div>
+          )}
+
+          {estero && !snapshot!.indirizzo_nazione && (
+            <p role="status" className="text-xs text-orange-700 dark:text-orange-300">{tr("Scrivi la nazione del fornitore (due lettere, per esempio DE).")}</p>
           )}
 
           {/* ─── Expandable Full Detail Panel ─── */}
@@ -464,7 +487,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                     {!snapshot!.partita_iva && !snapshot!.codice_fiscale && (
                       <div className="flex items-start gap-1.5 p-2 rounded bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/40 text-[11px] text-orange-700 dark:text-orange-300">
                         <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
-                        <span>{tr("Per la fatturazione elettronica serve almeno P.IVA o Codice Fiscale. Clicca \"Modifica dati cliente\" per inserirli.")}</span>
+                        <span>{eFornitore ? tr("Serve almeno la partita IVA o il codice fiscale del fornitore.") : tr("Per la fatturazione elettronica serve almeno P.IVA o Codice Fiscale. Clicca \"Modifica dati cliente\" per inserirli.")}</span>
                       </div>
                     )}
                   </div>
@@ -496,7 +519,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Comune")}</Label>
-                      {["IT","ITALIA",""].includes((snapshot!.indirizzo_nazione || "").toUpperCase()) ?
+                      {["IT","ITALIA", ...(estero ? [] : [""])].includes((snapshot!.indirizzo_nazione || "").toUpperCase()) ?
                         <ComuneAutocomplete selezioneCompleta value={snapshot!.indirizzo_comune ?? ""} placeholder={tr("Roma")} className="h-6 text-[11px]"
                           onValueChange={v => updateSnapshotField("indirizzo_comune",v)}
                           onSelect={c => updateSnapshotFields({indirizzo_comune:c.comune, indirizzo_cap:c.cap, indirizzo_provincia:c.provinciaSigla})} />
@@ -509,7 +532,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Nazione")}</Label>
-                      <Input value={snapshot!.indirizzo_nazione ?? "IT"} onChange={(e) => updateSnapshotField("indirizzo_nazione", e.target.value)} className="h-6 text-[11px] uppercase" maxLength={2} placeholder="IT" />
+                      <Input value={snapshot!.indirizzo_nazione ?? (estero ? "" : "IT")} onChange={(e) => updateSnapshotField("indirizzo_nazione", e.target.value)} className="h-6 text-[11px] uppercase" maxLength={2} placeholder={estero ? "DE" : "IT"} />
                     </div>
                   </div>
                 ) : (
@@ -538,7 +561,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                   onClick={() => (editingSnapshot ? void fineModifica() : setEditingSnapshot(true))}
                 >
                   <Pencil className="h-2.5 w-2.5" />
-                  {editingSnapshot ? tr("Fine modifica") : tr("Modifica dati cliente")}
+                  {editingSnapshot ? tr("Fine modifica") : eFornitore ? tr("Modifica dati fornitore") : tr("Modifica dati cliente")}
                 </Button>
               )}
             </CollapsibleContent>
@@ -553,14 +576,20 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
               <div className="relative min-w-[min(100%,15rem)] flex-1">
                 <Search className="pointer-events-none absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder={tr("Cerca cliente per nome, P.IVA o CF...")}
+                  placeholder={eFornitore ? tr("Cerca fornitore per nome o P.IVA...") : tr("Cerca cliente per nome, P.IVA o CF...")}
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setIsOpen(true); }}
                   onFocus={() => setIsOpen(true)}
                   className="pl-7 h-9 text-sm"
                 />
               </div>
-              {!showNewForm && (
+              {eFornitore && (
+                <Button variant="outline" size="sm" className="h-9 px-3 text-xs max-sm:w-full" onClick={fornitoreAMano}>
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  {tr("Inserisci a mano")}
+                </Button>
+              )}
+              {!eFornitore && !showNewForm && (
                 <div className="flex gap-1.5 max-sm:w-full">
                   <Button
                     variant="outline"
@@ -587,8 +616,25 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
               )}
             </div>
 
+            {isOpen && eFornitore && (
+              <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg max-h-56 overflow-auto">
+                {fornitori.isError ? (
+                  <div className="px-3 py-2 text-[11px] text-destructive">{tr("Non riesco a leggere i fornitori.")}</div>
+                ) : fornitori.data?.length ? (
+                  fornitori.data.map((f) => (
+                    <button key={f.id} type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-muted" onClick={() => usaFornitore(snapshotDaFornitore(f))}>
+                      <span className="truncate font-medium">{f.name}</span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{[f.vat_number, f.city].filter(Boolean).join(" · ")}</span>
+                    </button>
+                  ))
+                ) : fornitori.data ? (
+                  <div className="px-3 py-2 text-[11px] text-muted-foreground">{tr("Nessun fornitore trovato")}</div>
+                ) : null}
+              </div>
+            )}
+
             {/* Dropdown list */}
-            {isOpen && (
+            {isOpen && !eFornitore && (
               <div className="absolute z-50 w-full mt-1 border rounded-md bg-popover shadow-lg max-h-56 overflow-auto">
                 {filtered.length > 0 ? (
                   filtered.map((a) => {

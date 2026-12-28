@@ -35,6 +35,7 @@ import {
   MessageSquare, Send, Mail, Smartphone, ArrowUp, ArrowDown, Plus, Pause, Play, Trash2,
 } from "lucide-react";
 import { BulkScheduleWizard } from "@/components/automazioni/BulkScheduleWizard";
+import { rigaProgrammata } from "@/lib/automations/fraseAutomazione";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { Tabs } from "@/components/ui/tabs";
@@ -520,13 +521,7 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
                               <Badge variant="outline" className="border-violet-200 bg-violet-50 text-[10px] text-violet-700">AI</Badge>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-                            <code className="font-mono text-[10px]">{cfg.cron}</code>
-                            <span>·</span>
-                            <span>{cfg.target.type === "role" ? `${cfg.target.value}` : cfg.target.type}</span>
-                            <span>·</span>
-                            <span>{cfg.channels.map((c) => c.type).join(", ") || "—"}</span>
-                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">{rigaProgrammata(cfg, t)}</p>
                           {cfg.next_run_at && isActive && (
                             <p className="mt-0.5 text-[11px] text-muted-foreground">{t("Prossimo invio: {valore}", { valore: new Date(cfg.next_run_at).toLocaleString(intlCampo()) })}</p>
                           )}

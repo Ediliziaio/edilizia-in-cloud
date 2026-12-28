@@ -1,3 +1,4 @@
+import { AvvisoRicezioniPrecedenti, bloccataDaRicezioni } from "@/components/ddt/AvvisoRicezioniPrecedenti";
 import { MaterialeRicevutoListino } from "@/components/listino/MaterialeRicevutoListino";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
@@ -560,6 +561,9 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
   ].filter((x): x is string => !!x);
   return (
     <Card>
+      {salva.error && bloccataDaRicezioni(salva.error.message) && (
+        <div className="m-4"><AvvisoRicezioniPrecedenti companyId={ddt.company_id} supplierId={ddt.supplier_id ?? null} ddtId={ddt.id} /></div>
+      )}
       {(pendente || erroreArchivio) && <div role="alert" className="m-4 space-y-2 rounded-md border border-orange-200 bg-card p-3 text-sm">
         <p>{erroreArchivio ? t("Non riesco a leggere la conferma precedente. Verifica la consegna prima di procedere.") : t("Una conferma precedente potrebbe essere stata registrata. Verifica il suo esito prima di registrare altre quantità.")}</p>
         {pendente && <Button type="button" size="sm" variant="outline" disabled={!puoConfermare || riprendi.isPending || salva.isPending} onClick={() => riprendi.mutate()}>{t("Verifica conferma precedente")}</Button>}

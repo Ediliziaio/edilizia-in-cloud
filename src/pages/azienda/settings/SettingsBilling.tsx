@@ -688,7 +688,7 @@ export default function SettingsBilling() {
               ) : registroNonLetto ? (
                 <p className="text-center py-8 text-muted-foreground">{t("Non sono riuscito a leggere il registro. Riprova tra poco.")}</p>
               ) : syncLogs.length === 0 ? (
-                <p className="text-center py-8 text-muted-foreground">{t("Nessun log di sincronizzazione.")}</p>
+                <p className="text-center py-8 text-muted-foreground">{t("Nessuna sincronizzazione.")}</p>
               ) : (
                 <div data-guide-id="fatt-operazioni" className="space-y-2 max-h-[500px] overflow-y-auto">
                   {syncLogs.map((log: any) => (

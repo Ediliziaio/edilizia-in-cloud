@@ -166,3 +166,11 @@ it('la ricerca senza risultati resta scrivibile e dice che i totali sono dell’
  expect(screen.getByRole('searchbox',{name:'Cerca rata o fattura'})).toHaveValue('zzz');
  expect(screen.getByText(/I totali restano riferiti/)).toBeInTheDocument();
 });
+it('un piano senza saldo scritto senza IVA dice quanto non è diviso in rate',()=>{
+ const aperta={is_paid:false,documento_fiscale_id:null as string | null,fattura:null as null};
+ show({rates:[rate({...aperta,amount:100})],documents:[]});
+ expect(screen.getByText(/22,00.*del totale con IVA non sono divisi in rate/)).toBeInTheDocument();
+ cleanup();
+ show({rates:[rate({...aperta,amount:30}),rate({...aperta,id:'r2',position:1,type:'balance',label:'Saldo',amount:70})],documents:[]});
+ expect(screen.queryByText(/non sono divisi in rate/)).toBeNull();
+});
