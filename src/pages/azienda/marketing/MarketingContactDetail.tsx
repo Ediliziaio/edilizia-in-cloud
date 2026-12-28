@@ -538,7 +538,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       const channelLabel = vars.channel === "whatsapp" ? "WhatsApp" : vars.channel === "email" ? "Email" : "SMS";
       toast.success(vars.channel === "whatsapp" ? tr("Messaggio accettato da WhatsApp") : tr("Messaggio {channelLabel} inviato", { channelLabel: String(channelLabel ?? "") }));
     },
-    onError: (e: any) => toast.error(e.message || tr("Errore invio messaggio")),
+    onError: (e: any) => {
+      // Un invio rifiutato dal fornitore resta in cronologia come «Non inviato»: si vede subito.
+      queryClient.invalidateQueries({ queryKey: ["unified_messages", id] });
+      toast.error(e.message || tr("Errore invio messaggio"));
+    },
   });
 
   // Invio WhatsApp Locale (OpenWA, solo contesto piattaforma): passa dal

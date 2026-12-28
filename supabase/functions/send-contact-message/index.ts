@@ -8,6 +8,8 @@ import { erroreInvioWhatsApp, richiestaWhatsAppSend } from "./invioWhatsApp.ts";
 import type { EsitoWhatsAppSend } from "./invioWhatsApp.ts";
 import { isWhatsAppReceipt } from "../_shared/whatsappReceipt.ts";
 import { numeroMittente } from "./numeroMittente.ts";
+import { inviaSmsContatto } from "./invioSms.ts";
+import { CommercialMessageDenied } from "../_shared/commercialMessaging.ts";
 
 import { getCorsHeaders } from "../_shared/headers.ts";
 
@@ -336,35 +338,26 @@ Deno.serve(async (req) => {
       }
 
       await assertSmsSend(adminClient, contact.company_id, userId);
-      // Preserve the verified user JWT through the provider boundary.
-      // Send SMS via Telnyx proxy
-      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-      try {
-        const smsRes = await fetch(`${supabaseUrl}/functions/v1/telnyx-proxy`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": authHeader,
-          },
-          body: JSON.stringify({
-            action: "send_sms",
-            company_id: contact.company_id,
-            payload: {
-              to: contact.phone,
-              body: content,
-              contact_id: contact_id,
-            },
-          }),
-        });
-        const smsResult = await smsRes.json();
-        if (smsRes.status === 403 || smsRes.status === 503) return new Response(JSON.stringify({ error: smsResult?.error }), { status: smsRes.status, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
-        if (!smsRes.ok || smsResult?.error) {
-          status = "failed";
-          errorDetail = smsResult?.error || `HTTP ${smsRes.status}`;
-        }
-      } catch (smsErr: unknown) {
+      const smsBilling = await getCompanyBillingConfig(adminClient, contact.company_id, "sms");
+      if (!smsBilling.isEnabled) {
+        return new Response(
+          JSON.stringify({ error: "Servizio SMS disabilitato per questa azienda" }),
+          { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
+        );
+      }
+      const esito = await inviaSmsContatto(adminClient, {
+        companyId: contact.company_id, userId, contactId: contact.id, telefono: contact.phone, testo: content,
+      });
+      // Fermato prima di partire (credito, configurazione): come per il WhatsApp non lascia una bolla in chat.
+      if (!esito.tentato) {
+        return new Response(
+          JSON.stringify({ success: false, status: "failed", error: esito.error, code: esito.code }),
+          { status: esito.status, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
+        );
+      }
+      if (!esito.ok) {
         status = "failed";
-        errorDetail = getErrorMessage(smsErr);
+        errorDetail = esito.error;
       }
     }
 
@@ -404,6 +397,7 @@ Deno.serve(async (req) => {
     );
   } catch (err: unknown) {
     if (err instanceof SmsActionDenied || err instanceof SmsAuthorizationUnavailable) return new Response(JSON.stringify({ error: err.message }), { status: err instanceof SmsActionDenied ? 403 : 503, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
+    if (err instanceof CommercialMessageDenied) return new Response(JSON.stringify({ error: err.message }), { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
     return new Response(
       JSON.stringify({ error: getErrorMessage(err) }),
       { status: 500, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
