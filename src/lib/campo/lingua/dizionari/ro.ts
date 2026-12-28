@@ -84703,5 +84703,8 @@ const dizionario: Dizionario = {
   "Si trova a {mese}: vai al mese": "Se află în {mese}: mergi la lună",
   "{n} risultati a {mese}: vai al mese": "{n} rezultate în {mese}: mergi la lună",
   "Risultati fuori da questo periodo ({n}): vedili tutti": "Rezultate în afara acestei perioade ({n}): vezi-le pe toate",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Lista nu e filtrată: sediile comenzilor nu s-au încărcat.",
+  "Filtro per sede in corso…": "Se filtrează după sediu…",
+  "Solo le commesse della sede «{sede}».": "Doar comenzile sediului «{sede}».",
 };
 export default dizionario;

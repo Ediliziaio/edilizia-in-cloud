@@ -84421,5 +84421,8 @@ const dizionario: Dizionario = {
   "Si trova a {mese}: vai al mese": "Found in {mese}: go to that month",
   "{n} risultati a {mese}: vai al mese": "{n} results in {mese}: go to that month",
   "Risultati fuori da questo periodo ({n}): vedili tutti": "Results outside this period ({n}): see them all",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "List not filtered: the branches of the jobs did not load.",
+  "Filtro per sede in corso…": "Filtering by branch…",
+  "Solo le commesse della sede «{sede}».": "Only the jobs of branch «{sede}».",
 };
 export default dizionario;

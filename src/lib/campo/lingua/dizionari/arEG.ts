@@ -84421,5 +84421,8 @@ const dizionario: Dizionario = {
   "Si trova a {mese}: vai al mese": "موجودة في {mese}: روح للشهر",
   "{n} risultati a {mese}: vai al mese": "{n} نتايج في {mese}: روح للشهر",
   "Risultati fuori da questo periodo ({n}): vedili tutti": "نتايج برا الفترة دي ({n}): شوفهم كلهم",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "القائمة مش متفلترة: فروع الأوامر ما اتحمّلتش.",
+  "Filtro per sede in corso…": "بنفلتر حسب الفرع…",
+  "Solo le commesse della sede «{sede}».": "أوامر فرع «{sede}» بس.",
 };
 export default dizionario;

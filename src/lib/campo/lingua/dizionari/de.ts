@@ -84421,5 +84421,8 @@ const dizionario: Dizionario = {
   "Si trova a {mese}: vai al mese": "Gefunden im {mese}: zum Monat",
   "{n} risultati a {mese}: vai al mese": "{n} Treffer im {mese}: zum Monat",
   "Risultati fuori da questo periodo ({n}): vedili tutti": "Treffer außerhalb dieses Zeitraums ({n}): alle anzeigen",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Liste nicht gefiltert: Die Standorte der Aufträge wurden nicht geladen.",
+  "Filtro per sede in corso…": "Nach Standort wird gefiltert…",
+  "Solo le commesse della sede «{sede}».": "Nur die Aufträge des Standorts «{sede}».",
 };
 export default dizionario;

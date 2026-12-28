@@ -84421,5 +84421,8 @@ const dizionario: Dizionario = {
   "Si trova a {mese}: vai al mese": "Está en {mese}: ir al mes",
   "{n} risultati a {mese}: vai al mese": "{n} resultados en {mese}: ir al mes",
   "Risultati fuori da questo periodo ({n}): vedili tutti": "Resultados fuera de este periodo ({n}): verlos todos",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Lista sin filtrar: no se cargaron las sedes de las obras.",
+  "Filtro per sede in corso…": "Filtrando por sede…",
+  "Solo le commesse della sede «{sede}».": "Solo las obras de la sede «{sede}».",
 };
 export default dizionario;

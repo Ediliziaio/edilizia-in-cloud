@@ -84683,5 +84683,8 @@ const dizionario: Dizionario = {
   "Si trova a {mese}: vai al mese": "Gjendet në {mese}: shko te muaji",
   "{n} risultati a {mese}: vai al mese": "{n} rezultate në {mese}: shko te muaji",
   "Risultati fuori da questo periodo ({n}): vedili tutti": "Rezultate jashtë kësaj periudhe ({n}): shihi të gjitha",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "Lista nuk është filtruar: selitë e porosive nuk u ngarkuan.",
+  "Filtro per sede in corso…": "Po filtrohet sipas selisë…",
+  "Solo le commesse della sede «{sede}».": "Vetëm porositë e selisë «{sede}».",
 };
 export default dizionario;
