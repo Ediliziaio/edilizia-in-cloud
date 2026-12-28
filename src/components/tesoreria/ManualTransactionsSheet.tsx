@@ -142,7 +142,7 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
                 onClick={async () => {
                   if (await confirm({ title: t("Eliminare il movimento?"), description: t("L'operazione non può essere annullata."), confirmLabel: t("Elimina"), variant: "destructive" })) {
                     // Il motivo del rifiuto (movimento abbinato) lo dice già l'avviso della mutazione.
-                    await deleteTx.mutateAsync(r.id).catch(() => undefined); void txQuery.refetch();
+                    await deleteTx.mutateAsync(r.id).catch((): undefined => undefined); void txQuery.refetch();
                   }
                 }}
               ><Trash2 className="h-4 w-4" /></button>

@@ -141,7 +141,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
           .eq("company_id", companyId)
           .gte("booking_date", sinceStr);
         return (conto ? q.eq("account_id", conto) : q).order("booking_date", { ascending: true }).order("id").range(da, a);
-      }).then((data) => ({ data, error: null as { message: string } | null }), (error) => ({ data: null, error: error as { message: string } }));
+      }).then((data) => ({ data, error: null as { message: string } | null }), (error) => ({ data: null as null, error: error as { message: string } }));
 
       const [summaryRes, cashFlowRes, catRes, txRes, trendRes, accountsRes] = await Promise.all([
         supabase.rpc("get_treasury_summary", { p_company_id: companyId, p_account_id: conto } as never),

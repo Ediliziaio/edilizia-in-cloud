@@ -32,6 +32,8 @@ begin
     select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'private' and p.proname ~ '^commercial_(raw|rls)_rpc_[0-9]+$'
        and p.prosrc like '%PERFORM pg_advisory_xact_lock(hashtextextended(''contabilita-genera:''%'
+       -- Lo stesso lucchetto lo prendono anche storni, chiusure e protocolli: il generatore è quello che paga i fornitori.
+       and strpos(p.prosrc, 'THEN rit := 0; netto := coalesce(r.imponibile_totale, 0); END IF;') > 0
   loop
     v_def := pg_get_functiondef(v_oid);
     if v_def like '%contabilita_pagato_dopo_storni%' then continue; end if;

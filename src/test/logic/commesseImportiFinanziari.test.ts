@@ -60,7 +60,7 @@ it('con tutti gli importi già letti evita la richiesta e rispetta la cancellazi
 it('le fatture incassate senza rata contano, ma mai oltre il totale della commessa', () => {
   const conRata = { ...base, installments: [
     { type: 'deposit', amount: 220, is_paid: true, label: 'Acconto' }, { type: 'balance', amount: 1000, is_paid: false, label: 'Saldo lavori' },
-  ] } as OrderWithDetails;
+  ] } as unknown as OrderWithDetails;
   expect(getAmountCollected(conRata)).toBe(220);
   expect(getPendingPayments(conRata)).toEqual(['Saldo lavori']);
   const parziale = { ...conRata, incasso_senza_rata: 500 } as OrderWithDetails;
