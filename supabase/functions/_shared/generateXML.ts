@@ -387,8 +387,10 @@ export function generateXML(
     // unitario, che ammette otto decimali: PrezzoTotale resta quello di riga.
     const scontoPerUnita = sc.importo ? sc.importo / q : 0;
     const scontoInCentesimi = !sc.importo || Math.abs(scontoPerUnita * 100 - Math.round(scontoPerUnita * 100)) < 1e-6;
-    const assorbiSconto = !!sc.importo && !scontoInCentesimi;
-    const scontoXml = sc.percentuale
+    // Stessa cosa per la percentuale: «33,333%» uscirebbe 33.33 e lo SDI ricalcolerebbe un altro totale.
+    const percentualeInDueDecimali = !sc.percentuale || Math.abs(sc.percentuale * 100 - Math.round(sc.percentuale * 100)) < 1e-6;
+    const assorbiSconto = (!!sc.importo && !scontoInCentesimi) || !percentualeInDueDecimali;
+    const scontoXml = sc.percentuale && !assorbiSconto
       ? `<ScontoMaggiorazione><Tipo>SC</Tipo><Percentuale>${fmtNum(sc.percentuale)}</Percentuale></ScontoMaggiorazione>`
       : sc.importo && !assorbiSconto
         ? `<ScontoMaggiorazione><Tipo>SC</Tipo><Importo>${fmtNum(scontoPerUnita)}</Importo></ScontoMaggiorazione>`

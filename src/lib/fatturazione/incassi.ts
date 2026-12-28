@@ -1,3 +1,6 @@
+import { giorniDaOggi, oggiIso } from "@/lib/finance/collegamentiFinanza";
+import { ripartoIncassiScadenze } from "./scadenzeFattura";
+import type { ScadenzaPagamento } from "@/types/fatturazione";
 import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 // Incassi delle fatture (25/09/2026).
 //
@@ -58,6 +61,20 @@ export function metodoIncassoDaCodice(codice: string | null | undefined): string
  */
 export function residuoDaIncassare(doc: { totale_da_pagare?: number | null; importo_pagato?: number | null; stornato?: number | null }): number {
   return Math.round(((doc.totale_da_pagare ?? 0) - (doc.importo_pagato ?? 0) - (doc.stornato ?? 0)) * 100) / 100;
+}
+
+/** Quanto del residuo è già scaduto: con un piano a rate contano solo le rate passate, non tutta la fattura. */
+export function residuoScaduto(
+  doc: { totale_da_pagare?: number | null; importo_pagato?: number | null; stornato?: number | null; data_scadenza?: string | null; scadenze_pagamento?: unknown },
+  oggi = oggiIso(),
+): number {
+  const residuo = Math.max(0, residuoDaIncassare(doc));
+  const rate = Array.isArray(doc.scadenze_pagamento) ? (doc.scadenze_pagamento as ScadenzaPagamento[]) : [];
+  const riparto = ripartoIncassiScadenze(rate, { incassato: Math.max(0, doc.importo_pagato ?? 0), residuo });
+  if (!riparto.size) return doc.data_scadenza && giorniDaOggi(doc.data_scadenza, oggi) < 0 ? residuo : 0;
+  let cent = 0;
+  for (const [i, r] of riparto) if (giorniDaOggi(rate[i].data_scadenza, oggi) < 0) cent += r.esigibile - r.incassato;
+  return cent / 100;
 }
 
 /**
