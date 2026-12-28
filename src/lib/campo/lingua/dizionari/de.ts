@@ -84475,5 +84475,6 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Prüfen Sie, ob die Datei von dieser Bank stammt. Wenn nicht, schließen Sie das Fenster und öffnen Sie das richtige Konto oder legen Sie es an.",
   "Ultimo aggiornamento riuscito: {valore}": "Letzte erfolgreiche Aktualisierung: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Es fehlen nur die neuen Bewegungen dieser Bank: Die bereits aufgeführten bleiben. Versuchen Sie es erneut mit „Umsätze aktualisieren“ im Reiter „Konten und Banken“.",
+  "Rata di {importo}": "Rate über {importo}",
 };
 export default dizionario;

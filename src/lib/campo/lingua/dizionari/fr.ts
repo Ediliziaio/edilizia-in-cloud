@@ -84475,5 +84475,6 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "Vérifiez que le fichier vient bien de cette banque. S’il vient d’une autre, fermez et ouvrez le bon compte, ou créez-le.",
   "Ultimo aggiornamento riuscito: {valore}": "Dernière mise à jour réussie : {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "Il ne manque que les nouveaux mouvements de cette banque : ceux déjà dans la liste restent. Réessayez avec « Actualiser les mouvements » dans l’onglet « Comptes et banques ».",
+  "Rata di {importo}": "Échéance de {importo}",
 };
 export default dizionario;

@@ -84475,5 +84475,6 @@ const dizionario: Dizionario = {
   "Controlla che il file sia di questa banca. Se è di un’altra, chiudi e apri il conto giusto, oppure crealo.": "اتأكد إن الملف بتاع البنك ده. لو بتاع بنك تاني، اقفل وافتح الحساب الصح أو اعمله.",
   "Ultimo aggiornamento riuscito: {valore}": "آخر تحديث ناجح: {valore}",
   "Mancano solo i movimenti nuovi di questa banca: quelli già in elenco restano. Riprova da «Aggiorna movimenti» nella scheda «Conti e banche».": "الناقص بس الحركات الجديدة من البنك ده، واللي في القايمة فاضلة زي ما هي. جرّب تاني من «حدّث الحركات» في صفحة «الحسابات والبنوك».",
+  "Rata di {importo}": "قسط بقيمة {importo}",
 };
 export default dizionario;
