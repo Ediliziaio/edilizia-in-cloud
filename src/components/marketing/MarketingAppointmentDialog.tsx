@@ -205,7 +205,11 @@ function SchedaAppuntamento({
   const [appointmentDate, setAppointmentDate] = useState<Date | undefined>(() => {
     if (proposta) return parseISO(proposta.giorno);
     if (appointment) return appointment.appointment_date ? parseISO(appointment.appointment_date) : undefined;
-    return defaultDate ? new Date(defaultDate + "T12:00:00") : new Date();
+    // Senza un giorno scelto il campo resta vuoto: proponeva oggi, e chi cambiava solo l'ora salvava (e mandava al
+    // cliente) la data di oggi.
+    if (defaultDate) return new Date(defaultDate + "T12:00:00");
+    // La schermata del telefono parte da oggi: lì il giorno è scritto in grande sopra le ore.
+    return telefono && schermateTelefono ? new Date() : undefined;
   });
   const [startTime, setStartTime] = useState(proposta?.inizio || appointment?.appointment_time?.slice(0,5) || defaultTime || "09:00");
   const [endTime, setEndTime] = useState(() => proposta?.fine || appointment?.appointment_end_time?.slice(0,5) ||

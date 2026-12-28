@@ -1,6 +1,7 @@
 // 22/12/2026: i testi passano da _shared/testoDocumento.ts (pallini, «≥» ed emoji non escono più come «?»), vedi printable in genera-pdf-rapportino/render.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { conArchivioDelServer } from "../_shared/archivioDelServer.ts";
 import {
   getCorsHeaders,
   errorResponse,
@@ -25,7 +26,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST")
     return errorResponse("Metodo non consentito", 405, cors);
   try {
-    const { userId, supabaseAdmin: admin } = await requireAuth(req, cors);
+    const { userId, supabaseAdmin } = await requireAuth(req, cors);
+    // I verbali li legge solo il server, dopo i controlli su commessa e permessi qui sotto.
+    const admin = conArchivioDelServer(supabaseAdmin, createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    ), bucket);
     const body = await req.json();
     if (
       !uuid(body.order_id) ||

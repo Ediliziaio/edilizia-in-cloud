@@ -16,6 +16,7 @@
  */
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { conArchivioDelServer } from "../_shared/archivioDelServer.ts";
 import { ruoliNellAzienda } from "../_shared/amministraAzienda.ts";
 import { TIPI_DOCUMENTO_IDENTITA } from "../_shared/firmaAvanzata.ts";
 
@@ -35,7 +36,13 @@ Deno.serve(async (req: Request) => {
     new Response(JSON.stringify(body), { status, headers: { ...corsH, "Content-Type": "application/json" } });
 
   try {
-    const { userId, supabaseAdmin } = await requireAuth(req, corsH);
+    const { userId, supabaseAdmin: conUtente } = await requireAuth(req, corsH);
+    // I documenti d'identità li legge solo il server, dopo i controlli su azienda e permessi qui sotto.
+    const supabaseAdmin = conArchivioDelServer(conUtente, createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    ), "fea-identita");
     let fd: FormData;
     try { fd = await req.formData(); } catch { return risposta(400, { error: "Dati non validi" }); }
     const companyId = testoCampo(fd, "company_id", 40);

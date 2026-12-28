@@ -50,6 +50,7 @@ function condizioneDaTesto(pezzo: string): Condizione {
   const [colonna, operatore, ...resto] = pezzo.split(".");
   const valore = resto.join(".");
   switch (operatore) {
+    case "not": { const nega = condizioneDaTesto(`${colonna}.${valore}`); return (r) => !nega(r); }
     case "is": return (r) => (valore === "null" ? (r[colonna] ?? null) === null : String(r[colonna]) === valore);
     case "eq": return (r) => String(r[colonna]) === valore;
     // Come in Postgres: un valore nullo non è né uguale né diverso.
@@ -284,6 +285,10 @@ export class QueryFinta {
 
   /** not("status", "in", '("annullato","cancelled")'): come in SQL, una colonna null non passa. */
   not(colonna: string, operatore: string, valore: unknown): this {
+    if (operatore === "is" && typeof valore === "boolean") {
+      this.condizioni.push((r) => r[colonna] !== valore);
+      return this;
+    }
     if (operatore === "in") {
       const esclusi = String(valore).replace(/^\(|\)$/g, "").split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
       this.condizioni.push((r) => (r[colonna] ?? null) !== null && !esclusi.includes(String(r[colonna])));
