@@ -196,3 +196,14 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
     },
   };
 }
+
+/**
+ * L'impronta di quello che il preventivo porta nella commessa. Ripresa la bozza, se è la stessa di quando era stato
+ * riportato le righe corrette a mano restano; se il preventivo nel frattempo è cambiato, si riporta di nuovo.
+ */
+export function improntaPreventivo(p: QuotePrefill): string {
+  const testo = JSON.stringify([p.description, p.totalAmount, p.vatRate, p.orderItems, p.installments, p.hasFinancing, p.bonusLines]);
+  let h = 5381;
+  for (let i = 0; i < testo.length; i++) h = (Math.imul(h, 33) ^ testo.charCodeAt(i)) >>> 0;
+  return `${testo.length}-${h.toString(36)}`;
+}

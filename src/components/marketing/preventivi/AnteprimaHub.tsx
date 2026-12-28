@@ -41,7 +41,7 @@ import { statoDocumentoFv } from "@/hooks/useFirmeFvRichieste";
 import { conFirmaDigitale, documentoFirmato, modoFirma, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import type { PreventivoTipo, UnifiedRow, UnifiedStato } from "./UnifiedPreventiviList";
 import { pianoRiaperturaComputo, pianoSpostamentoPreventivo, type SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
-import { salvaNotaInterna, useCollegamentiComputo, useCommessaDelPreventivo, useCostoDelComputo, useDatiProgetto, useSchedeCollegate } from "./datiAnteprimaHub";
+import { salvaNotaInterna, useCollegamentiComputo, useCommessaDelPreventivo, useCostoDalleVoci, useDatiProgetto, useSchedeCollegate } from "./datiAnteprimaHub";
 
 function Pdf({ path }: { path: string }) {
   const [url, set] = useState<string>();
@@ -395,15 +395,16 @@ export function AnteprimaHub({
   const totale = q?.total ?? r.totale;
   // Costo e margine: dalla riga ombra se c'è e li sa, altrimenti dal progetto.
   // Per un preventivatore conta il progetto: la riga ombra ha il costo a 0 di partenza, non scritto.
+  // Uno 0 in testata vuol dire «non scritto» anche per un classico: si sommano le sue righe.
   const costoQuote = q?.totale_costo_interno || null;
-  const costoComputo = useCostoDelComputo(company, q, r.tipo === "computo" && vedeCosti && !costoQuote);
-  const costo = r.tipo === "classico" ? (q?.totale_costo_interno ?? null) : r.tipo === "computo" ? (costoQuote ?? costoComputo.data?.costo ?? null) : (p?.costo ?? costoQuote);
-  const vociSenzaCosto = p?.vociSenzaCosto || (costoComputo.data?.costo != null ? costoComputo.data.vociSenzaCosto : 0);
+  const costoVoci = useCostoDalleVoci(company, r, q, user?.id, vedeCosti && !caricaQuote && !isError && !costoQuote);
+  const costo = r.tipo === "classico" || r.tipo === "computo" ? (costoQuote ?? costoVoci.data?.costo ?? null) : (p?.costo ?? costoQuote);
+  const vociSenzaCosto = p?.vociSenzaCosto || (costoVoci.data?.costo != null ? costoVoci.data.vociSenzaCosto : 0);
   const marginePct =
     r.tipo === "classico" || r.tipo === "computo" || p?.costo == null
-      ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? costoComputo.data?.marginePct ?? null))
+      ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? costoVoci.data?.marginePct ?? null))
       : (p?.marginePct ?? null);
-  const caricaCosti = caricaQuote || progetto.isLoading || costoComputo.isLoading;
+  const caricaCosti = caricaQuote || progetto.isLoading || costoVoci.isLoading;
   const telefonino = useIsMobile(640);
   // L'ora di apertura del popup, letta una volta: il calcolo dei giorni resta stabile fra un disegno e l'altro.
   const [aperturaMs] = useState(() => Date.now());
@@ -588,7 +589,7 @@ export function AnteprimaHub({
             : caricaCosti
               ? t("Caricamento…")
               : costo == null
-                ? t(costoComputo.isError ? "Lettura non disponibile" : "Costi delle voci non scritti")
+                ? t(costoVoci.isError ? "Lettura non disponibile" : "Costi delle voci non scritti")
                 : costo === 0
                   ? t("Da verificare")
                   : vociSenzaCosto
@@ -600,7 +601,7 @@ export function AnteprimaHub({
       <Numero
         label={t("Margine")}
         valore={!perm.canViewMargins || marginePct == null ? "—" : marginePct.toLocaleString("it-IT") + "%"}
-        nota={(p?.imponibile != null || costoComputo.data?.marginePct != null) && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
+        nota={(p?.imponibile != null || (r.tipo === "computo" && costoVoci.data?.marginePct != null)) && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
       />
     </>
   );

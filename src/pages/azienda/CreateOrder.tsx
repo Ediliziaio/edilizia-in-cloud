@@ -24,7 +24,7 @@ import { rigaConQuantitaIntera } from "@/lib/orders/quantitaIntera";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuotePrefill } from "@/hooks/useQuotePrefill";
-import { preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
+import { improntaPreventivo, preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 import { annullaVintoConLaCommessa, clienteDelPreventivo, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
 import { ImportFromQuotePicker } from "@/components/orders/ImportFromQuotePicker";
 import { codiceNormalizzato, indirizzoCantiereDalContratto, trovaClienteDaContratto, type ClienteAnagrafica } from "@/lib/clienti/clienteDaContratto";
@@ -40,6 +40,8 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { Banknote, ChevronRight, ArrowLeft, ArrowRight, CalendarIcon, Plus, Trash2, AlertTriangle, ClipboardList, CheckCircle2, Sparkles } from "lucide-react";
+import { AvvisoPipelineDaAssegnare } from "@/components/orders/AvvisoPipelineDaAssegnare";
+import { dimenticaPipelineDaAssegnare, ricordaPipelineDaAssegnare } from "@/lib/orders/pipelineDaAssegnare";
 import { useOrderDraft, bozzaHaContenuto, type OrderDraftData } from "@/hooks/useOrderDraft";
 import { useBonusFiscaliFlags } from "@/hooks/useBonusFiscaliFlags";
 import { type BonusLine, serializeBonusLines } from "@/lib/orders/bonusFiscali";
@@ -173,12 +175,17 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(
     searchParams.get("quote_id"),
   );
-  const { data: quotePrefill } = useQuotePrefill(selectedQuoteId);
+  const { data: quotePrefill, error: errorePreventivo } = useQuotePrefill(selectedQuoteId);
   // Un indirizzo con una bozza (?quote_id=…): niente precompilato e niente commessa finché non è vinto.
   const preventivoDaVincere = !!quotePrefill && preventivoNonVinto(quotePrefill.stato);
   // Il link della chat di Silvio e di WhatsApp (?silvio=1&fonte=…): il popup si apre già con le fonti.
   const fontiSilvio = useMemo(() => fontiDalLink(searchParams), [searchParams]);
   const appliedQuoteRef = useRef<string | null>(null);
+  // La bozza ripresa era già nata da questo preventivo: con quale impronta, se era già stato riportato.
+  const bozzaDelPreventivoRef = useRef<{ id: string; impronta: string | null } | null>(null);
+  const [preventivoApplicato, setPreventivoApplicato] = useState<string | null>(null);
+  // «Cancella bozza» fa ripartire dal preventivo, anche se è lo stesso di prima.
+  const [ripartenze, setRipartenze] = useState(0);
 
   // Dati iniziali per il dialog "Nuovo cliente" quando si arriva da un preventivo
   // (il preventivo ha un unico campo "cliente" → split in nome/cognome).
@@ -277,6 +284,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const principale = mostraPipelinePrincipale(effectiveCompany?.id);
   const [pipelineDaCompletare,setPipelineDaCompletare]=useState(false);
   const [assegnazioneInCorso,setAssegnazioneInCorso]=useState(false);
+  /** Finché la pipeline non è assegnata la commessa resta in un elenco: si ritrova comunque si riapra «Nuova commessa». */
+  const ricordaPipeline=(commessa:string,values:{pipeline_id:string;pipeline_stage_id?:string;order_code?:string;description?:string})=>{
+    if(!effectiveCompany?.id||values.pipeline_id===PIPELINE_PRINCIPALE||!values.pipeline_stage_id)return;
+    ricordaPipelineDaAssegnare(effectiveCompany.id,{commessa,nome:[values.order_code,values.description].map(v=>v?.trim()).filter(Boolean).join(" · "),pipelineId:values.pipeline_id,faseId:values.pipeline_stage_id});
+  };
 
   // Calculate balance (deduct financing_cost for financing payment type)
   const total = parseDecimalIT(totalAmount);
@@ -383,6 +395,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   // Load draft on mount
   useEffect(() => {
     createdOrderIdRef.current = null;
+    appliedQuoteRef.current = null;
+    bozzaDelPreventivoRef.current = null;
+    setPreventivoApplicato(null);
     setPipelineDaCompletare(false);
     setCreatedOrderId(null);
     reset({ ...orderDefaultValues,pipeline_id:pipelineDaPercorso, assigned_to: onlyAssigned ? user?.id ?? "" : "" });
@@ -410,6 +425,13 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     // Un ordine creato da una commessa generale parte pulito: la bozza è di un'altra commessa nuova.
     const draft = searchParams.get("generale") || searchParams.get("gara") ? null : loadDraft();
     if (!draft || !bozzaHaContenuto(draft)) return;
+    if (draft.quoteId) {
+      // Scelto dal selettore: senza questo tornavano le righe ma non il collegamento, e la commessa nasceva sciolta.
+      setSelectedQuoteId(draft.quoteId);
+      bozzaDelPreventivoRef.current = { id: draft.quoteId, impronta: draft.preventivoApplicato ?? null };
+      setPreventivoApplicato(draft.preventivoApplicato ?? null);
+      materialiAITolti.current = draft.materialiDalComputoTolti === true;
+    }
     reset({
       customer_id: draft.customerId || "",
       order_code: draft.orderCode || "",
@@ -495,6 +517,16 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     if (!quotePrefill || !selectedQuoteId || preventivoDaVincere) return;
     if (appliedQuoteRef.current === selectedQuoteId) return; // una volta per preventivo scelto
     appliedQuoteRef.current = selectedQuoteId;
+    // Preventivo con computo: le voci ci sono già, i materiali da ordinare li propone l'AI appena creata.
+    if (quotePrefill.computoDraftId && !materialiAITolti.current) {
+      setComputoDaCollegare({ id: null, nome: quotePrefill.quoteNumber ? t("computo del preventivo {numero}", { numero: quotePrefill.quoteNumber }) : t("computo del preventivo"), dalPreventivo: true });
+    }
+    const impronta = improntaPreventivo(quotePrefill);
+    setPreventivoApplicato(impronta);
+    // Bozza ripresa: il preventivo era già qui dentro, e quello che è stato cambiato a mano non si tocca.
+    const ripresa = bozzaDelPreventivoRef.current?.id === selectedQuoteId ? bozzaDelPreventivoRef.current.impronta : null;
+    if (ripresa === impronta || createdOrderIdRef.current) return;
+    if (ripresa) toast.info(t("Il preventivo è cambiato"), { description: t("Righe, importo e pagamenti della bozza sono stati aggiornati."), duration: 10000 });
     setContrattoImportato(null);
     setOfficeAssignments({});
     setContractSource(null);
@@ -515,11 +547,17 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       setBonusLines(quotePrefill.bonusLines);
       setValue("has_building_bonus", true);
     }
-    // Preventivo con computo: le voci ci sono già, i materiali da ordinare li propone l'AI appena creata.
-    if (quotePrefill.computoDraftId && !materialiAITolti.current) {
-      setComputoDaCollegare({ id: null, nome: quotePrefill.quoteNumber ? t("computo del preventivo {numero}", { numero: quotePrefill.quoteNumber }) : t("computo del preventivo"), dalPreventivo: true });
-    }
-  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere]);
+  }, [quotePrefill, selectedQuoteId, setValue, preventivoDaVincere, ripartenze]);
+
+  // Il preventivo della bozza ripresa non c'è più (o non lo si può più vedere): si dice, e la commessa si può creare lo stesso.
+  useEffect(() => {
+    if (preventivoDaUrl || !selectedQuoteId || bozzaDelPreventivoRef.current?.id !== selectedQuoteId || createdOrderIdRef.current) return;
+    if ((errorePreventivo as { code?: string } | null)?.code !== "PGRST116") return;
+    bozzaDelPreventivoRef.current = null;
+    setPreventivoApplicato(null);
+    setSelectedQuoteId(null);
+    toast.warning(t("Il preventivo della bozza non è più disponibile"), { description: t("I dati restano qui, ma la commessa non sarà collegata a un preventivo."), duration: 10000 });
+  }, [errorePreventivo, preventivoDaUrl, selectedQuoteId, t]);
 
   // Import da preventivo via selettore: se ci sono già righe, chiede conferma
   // (la sostituzione è esplicita e voluta dall'utente).
@@ -530,7 +568,12 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     ) {
       return;
     }
+    // Scelto adesso: si riporta tutto, anche se è lo stesso della bozza ripresa.
+    bozzaDelPreventivoRef.current = null;
+    appliedQuoteRef.current = null;
+    clienteDelPreventivoRef.current = null;
     setSelectedQuoteId(qid);
+    setRipartenze((n) => n + 1);
   };
 
   // Famiglie del listino prodotti con prezzo al mq: servono all'import
@@ -780,8 +823,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     }
   };
 
+  const materialiTolti = materialiAITolti.current && !computoDaCollegare;
   const datiBozza = useMemo<Omit<OrderDraftData, "savedAt">>(() => ({
         quoteId: selectedQuoteId,
+        preventivoApplicato: selectedQuoteId ? preventivoApplicato : null,
+        materialiDalComputoTolti: materialiTolti,
         contractExtract: contrattoImportato,
       officeAssignments,
         contractSource,
@@ -830,7 +876,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       hasBuildingBonus, bonusLines,
       orderItems, dateToIso, cantiereAddress, cantiereAddressData,
       fasiDiPartenza.scelto, fasiDiPartenza.modello, fasiPersonalizzate, fasiDaCreare, fasiDalContrattoAttive,
-      durataLavori, settimanaLavorativa, contrattoImportato, contractSource, officeAssignments, selectedQuoteId]);
+      durataLavori, settimanaLavorativa, contrattoImportato, contractSource, officeAssignments, selectedQuoteId, preventivoApplicato, materialiTolti]);
 
   // Anche il completamento usa questa fotografia: dopo la RPC la bozza conserva l'id già creato.
   useEffect(() => {
@@ -840,6 +886,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     return () => { if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current); };
   }, [createdOrderId, saveDraft, datiBozza]);
 
+  const clienteDelPreventivoRef = useRef<string | null>(null);
   const { data: customers = [], isFetched: clientiLetti } = useCompanyCustomers(effectiveCompany?.id);
 
   const handleClearDraft = useCallback(() => {
@@ -870,7 +917,16 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     setSettimanaLavorativa(5);
     setBonusLines([]);
     setPendingFiles([]);
-  }, [clearDraft, reset, modelloIniziale, scegliModelloFasi, customers, customerIdDaUrl, onlyAssigned, user?.id]);
+    // Resta il preventivo da cui si è partiti, riportato da capo; uno scelto dopo se ne va con la bozza.
+    appliedQuoteRef.current = null;
+    clienteDelPreventivoRef.current = null;
+    bozzaDelPreventivoRef.current = null;
+    materialiAITolti.current = false;
+    setComputoDaCollegare(null);
+    setPreventivoApplicato(null);
+    setSelectedQuoteId(preventivoDaUrl);
+    setRipartenze((n) => n + 1);
+  }, [preventivoDaUrl, clearDraft, reset, modelloIniziale, scegliModelloFasi, customers, customerIdDaUrl, onlyAssigned, user?.id]);
 
 
 
@@ -909,17 +965,18 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   }, [garaVinta, getValues, setValue]);
   // Il cliente del preventivo: quello scelto per lui, se è fra i clienti dell'azienda. Solo se manca si apre
   // «Nuovo cliente» già compilato: fino al 28/12/2026 si apriva sempre, e nasceva un doppione.
-  const clienteDelPreventivoRef = useRef<string | null>(null);
   useEffect(() => {
     if (!quotePrefill || !selectedQuoteId || preventivoDaVincere || !clientiLetti) return;
     if (clienteDelPreventivoRef.current === selectedQuoteId) return;
     clienteDelPreventivoRef.current = selectedQuoteId;
+    // Bozza ripresa: il cliente scelto a mano resta quello.
+    if (bozzaDelPreventivoRef.current?.id === selectedQuoteId && getValues("customer_id")) return;
     const scelta = clienteDelPreventivo(quotePrefill.client, customers, clienteSceltoPerLaCommessa(selectedQuoteId));
     if (scelta === "nuovo") {
       // Quello dell'indirizzo lo mette l'effetto qui sotto.
       if (!customers.some((c) => c.id === customerIdDaUrl)) setShowCreateCustomer(true);
     } else if (scelta) setValue("customer_id", scelta.id, { shouldValidate: true });
-  }, [quotePrefill, selectedQuoteId, preventivoDaVincere, clientiLetti, customers, customerIdDaUrl, setValue]);
+  }, [quotePrefill, selectedQuoteId, preventivoDaVincere, clientiLetti, customers, customerIdDaUrl, getValues, setValue, ripartenze]);
   const customerDaUrlApplicatoRef = useRef(false);
   useEffect(() => {
     if (!customerIdDaUrl || customerDaUrlApplicatoRef.current) return;
@@ -1221,6 +1278,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           if(check.error || !check.data) throw error;
         }
         createdOrderIdRef.current=draftId; setCreatedOrderId(draftId);
+        ricordaPipeline(draftId,values);
         setPipelineDaCompletare(values.pipeline_id!==PIPELINE_PRINCIPALE);
         saveDraft({...datiBozza,commessaCreataId:draftId,pipelineDaCompletare:values.pipeline_id!==PIPELINE_PRINCIPALE});
         if (contractSource) await collegaAnalisiAllaCommessa(effectiveCompany.id, draftId, contractSource);
@@ -1435,6 +1493,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       }
       // La commessa esiste già: un errore nelle operazioni successive non deve abilitarne una seconda.
       createdOrderIdRef.current = result.id;
+      ricordaPipeline(result.id,values);
       setCreatedOrderId(result.id);
       if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
       setPipelineDaCompletare(values.pipeline_id!==PIPELINE_PRINCIPALE);
@@ -1660,7 +1719,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       let pipelineNonAssegnata=false;
       const sceltaPipeline={pipelineId:getValues("pipeline_id"),faseId:getValues("pipeline_stage_id")};
       if(sceltaPipeline.pipelineId!==PIPELINE_PRINCIPALE){
-        try {await assegnaPipelineNuovaCommessa(sceltaPipeline,order.id,pipelineCommessa.assegnaFase);setPipelineDaCompletare(false);}
+        try {await assegnaPipelineNuovaCommessa(sceltaPipeline,order.id,pipelineCommessa.assegnaFase);setPipelineDaCompletare(false);if(effectiveCompany?.id)dimenticaPipelineDaAssegnare(effectiveCompany.id,order.id);}
         catch(error){pipelineNonAssegnata=true;setPipelineDaCompletare(true);saveDraft({...datiBozza,commessaCreataId:order.id,pipelineDaCompletare:true});toast.error(t("Commessa creata, assegnazione alla pipeline da completare"),{description:t("La commessa esiste già: usa Riprova assegnazione, senza crearne un’altra. {errore}",{errore:error instanceof Error?error.message:""}),duration:15000});}
       }
       if (!pipelineNonAssegnata) {
@@ -1993,13 +2052,14 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-blue-900">{t("Questa commessa è già stata creata. Aprila per verificare o completare i dettagli.")}</span>
           <div className="flex flex-wrap gap-2">
-          {pipelineDaCompletare && <Button type="button" size="sm" disabled={assegnazioneInCorso} onClick={async()=>{
+          {pipelineDaCompletare && !pipelineCommessa.fasiPerCommessa[createdOrderId] && <Button type="button" size="sm" disabled={assegnazioneInCorso} onClick={async()=>{
             if(assegnazioneInCorso||!createdOrderId)return;
             setAssegnazioneInCorso(true);
             try {
               const scelta={pipelineId:getValues("pipeline_id"),faseId:getValues("pipeline_stage_id")};
               await assegnaPipelineNuovaCommessa(scelta,createdOrderId,pipelineCommessa.assegnaFase);
               setPipelineDaCompletare(false);
+              if(effectiveCompany?.id)dimenticaPipelineDaAssegnare(effectiveCompany.id,createdOrderId);
               // Conserva il recupero della commessa e delle eventuali altre operazioni già in bozza.
               saveDraft({...datiBozza,commessaCreataId:createdOrderId,pipelineDaCompletare:false});
               toast.success(t("Pipeline assegnata alla commessa esistente"));
@@ -2012,6 +2072,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
         </AlertDescription>
       </Alert>}
+
+      {effectiveCompany?.id && !createOrderMutation.isPending && <AvvisoPipelineDaAssegnare azienda={effectiveCompany.id} esclusa={createdOrderId} assegnate={pipelineCommessa.fasiPerCommessa} assegna={pipelineCommessa.assegnaFase} />}
 
       {/* Draft restored banner */}
       {draftRestored && !createdOrderId && (
