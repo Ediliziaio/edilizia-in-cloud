@@ -84395,5 +84395,18 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Um der Bestellung einen Auftrag zuzuweisen, ist die Berechtigung zum Bearbeiten der Aufträge nötig.",
   "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Die Liste konnte nicht gelesen werden. Versuche es gleich noch einmal.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Lade eine Kopie deiner Daten herunter oder beantrage die Löschung deines Kontos.",
+  "Apri «I miei dati»": "„Meine Daten“ öffnen",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} wird zur Hauptrolle anstelle von {prima}.",
+  "Tiene i permessi d'ufficio.": "Die Büroberechtigungen bleiben erhalten.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "Zurück: im Profil unter „Berechtigungen“ bei „Hauptrolle“ „{prima}“ wählen und dann mit den aktuellen Berechtigungen bestätigen.",
+  "Diventa {ruolo}?": "Zu {ruolo} machen?",
+  "Diventa {ruolo}": "Wird {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "„Wird …“ ändert die Hauptrolle; „Auch …“ behält sie und zeigt die Person zusätzlich an. Gilt sofort.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Bleibt auf „Nur Lesen“: ansehen ja, ändern nein. Nach der Bestätigung unten abschaltbar.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Die Einstellungen je Tätigkeit sind noch nicht aktiv: nutze „Daten, Grenzen und Vorlagen“.",
+  "Le scelte per singola attività non sono ancora attive.": "Die Einstellungen je Tätigkeit sind noch nicht aktiv.",
+  "«Diventa Venditore»": "„Wird Verkäufer“",
 };
 export default dizionario;

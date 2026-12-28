@@ -1,4 +1,5 @@
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useMemo, useState } from "react";
@@ -49,7 +50,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { withClientTimeout } from "@/lib/query-timeout";
 import { isNetworkError, sembraErrorePostgresGrezzo, userErrorMessage } from "@/lib/userErrorMessage";
 import { salvaPermessiUtente } from "@/lib/permessi/salvaPermessiUtente";
-import { aggiuntiviDisponibili, NOME_RUOLO, ruoliAggiuntivi, ruoloPrincipale, TESTI_RUOLO_AGGIUNTIVO, type RuoloAggiuntivo } from "@/lib/permessi/ruoliUtente";
+import { aggiuntiviDisponibili, confermaDiventa, diventaPrincipale, NOME_RUOLO, ruoliAggiuntivi, ruoloPrincipale, TESTI_RUOLO_AGGIUNTIVO, type RuoloAggiuntivo } from "@/lib/permessi/ruoliUtente";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import { personeCollegate, ultimoSegnoDiVita } from "@/lib/users/collegamento";
@@ -367,6 +368,7 @@ function DeleteUserDialog({
 export function UsersConfig() {
   const tr = useT();
   const isMobile = useIsMobile();
+  const confirm = useConfirm();
   const { user, effectiveCompany, profile, role } = useAuth();
   const permissions = usePermissions();
   // Creare, importare, bloccare, cambiare i ruoli ed eliminare le persone lo fa
@@ -1528,13 +1530,17 @@ export function UsersConfig() {
                                   const attivo = ruoliAggiuntivi(u.allRoles, u.effectiveRole).includes(r);
                                   const { icon: Icona } = ROLE_CONFIG[r];
                                   const nome = tr(TESTI_RUOLO_AGGIUNTIVO[r].nome);
+                                  const diventa = !attivo && diventaPrincipale(u.effectiveRole, r);
                                   return (
                                     <DropdownMenuItem
                                       key={r}
-                                      onClick={() => toggleSecondaryRoleMutation.mutate({ userId: u.id, role: r, add: !attivo })}
+                                      onClick={async () => {
+                                        if (diventa && !(await confirm(confermaDiventa(u.effectiveRole!, r, tr)))) return;
+                                        toggleSecondaryRoleMutation.mutate({ userId: u.id, role: r, add: !attivo });
+                                      }}
                                     >
                                       <Icona className={`h-4 w-4 mr-2 ${attivo ? "text-emerald-600" : ""}`} />
-                                      {attivo ? tr("Rimuovi ruolo {nome}", { nome: String(nome ?? "") }) : tr("Aggiungi ruolo {nome}", { nome: String(nome ?? "") })}
+                                      {attivo ? tr("Rimuovi ruolo {nome}", { nome: String(nome ?? "") }) : diventa ? tr("Diventa {ruolo}", { ruolo: tr(NOME_RUOLO[r]) }) : tr("Aggiungi ruolo {nome}", { nome: String(nome ?? "") })}
                                     </DropdownMenuItem>
                                   );
                                 })}

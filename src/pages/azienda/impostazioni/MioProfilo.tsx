@@ -12,6 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { motivoPasswordRifiutata } from "@/lib/auth/cambioPassword";
 import { MessaggioPerUtente, motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
+import { usePermissions } from "@/hooks/usePermissions";
 import { EMAIL_PRIVACY } from "@/lib/impostazioni/contattiEdiliziaInCloud";
 import { logger } from "@/utils/logger";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -74,6 +75,8 @@ function isProfileTab(tab: string | null): tab is ProfileTab {
 
 export default function MioProfilo({ schedeInTestata }: { /** Le schede le disegna la pagina sopra (area superadmin): qui restano solo i contenuti. */ schedeInTestata?: boolean } = {}) {
   const t = useT();
+  // La pagina «Sicurezza & Privacy» non è aperta a tutti: chi non la vede continua a scrivere.
+  const puoAprirePrivacy = !!usePermissions().canViewSettingsSecurity && !schedeInTestata;
   const { user, role, refreshAuth, effectiveCompany, profile: authProfile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -789,9 +792,13 @@ export default function MioProfilo({ schedeInTestata }: { /** Le schede le diseg
           <Card className="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:hidden lg:col-span-2">
             <div className="min-w-0 flex-1 basis-72 space-y-1">
               <CardTitle className="text-base">{t("Privacy e dati personali")}</CardTitle>
-              <CardDescription>{t("Puoi chiedere una copia dei tuoi dati o la cancellazione del tuo account: scrivici a {email}.", { email: EMAIL_PRIVACY })}</CardDescription>
+              <CardDescription>{puoAprirePrivacy
+                ? t("Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.")
+                : t("Puoi chiedere una copia dei tuoi dati o la cancellazione del tuo account: scrivici a {email}.", { email: EMAIL_PRIVACY })}</CardDescription>
             </div>
-            <Button asChild variant="outline"><a href={`mailto:${EMAIL_PRIVACY}`}>{t("Scrivi una email")}</a></Button>
+            <Button asChild variant="outline">{puoAprirePrivacy
+              ? <Link to="/azienda/impostazioni/sicurezza-privacy?tab=privacy&sezione=dati">{t("Apri «I miei dati»")}</Link>
+              : <a href={`mailto:${EMAIL_PRIVACY}`}>{t("Scrivi una email")}</a>}</Button>
           </Card>
           </div>
         </TabsContent>

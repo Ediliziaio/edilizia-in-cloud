@@ -84657,5 +84657,18 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "Nuk arrita ta lexoj listën. Provo përsëri pas pak.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Shkarko një kopje të të dhënave ose kërko fshirjen e llogarisë.",
+  "Apri «I miei dati»": "Hap «Të dhënat e mia»",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} bëhet roli kryesor, në vend të {prima}.",
+  "Tiene i permessi d'ufficio.": "Ruan lejet e zyrës.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "Për t'u kthyer: te skeda e tij, te «Lejet», zgjidh «{prima}» si rol kryesor dhe konfirmo duke mbajtur lejet aktuale.",
+  "Diventa {ruolo}?": "Të bëhet {ruolo}?",
+  "Diventa {ruolo}": "Bëhet {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "«Bëhet…» ndryshon rolin kryesor; «Edhe…» e mban dhe shton ku shfaqet. Zbatohen menjëherë.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Mbetet «Vetëm lexim»: mund të shohë por jo të ndryshojë. Pas konfirmimit mund ta heqësh më poshtë.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Zgjedhjet për çdo veprimtari nuk janë ende aktive: përdor «Të dhënat, kufijtë dhe modelet».",
+  "Le scelte per singola attività non sono ancora attive.": "Zgjedhjet për çdo veprimtari nuk janë ende aktive.",
+  "«Diventa Venditore»": "«Bëhet Shitës»",
 };
 export default dizionario;

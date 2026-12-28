@@ -188,6 +188,10 @@ export function PipelinesConfig() {
   const advanced = accessiAvanzati&&permissions.isAdmin;
   const staff = useCompanyStaffUsers(companyId);
   const [createPolicy,setCreatePolicy] = useState<CommercialPolicy>(PER_TUTTI);
+  // Nelle aziende Demo l'interfaccia dà per accese tutte le funzioni, il server no: per creare decide il server,
+  // altrimenti la richiesta degli accessi avanzati viene respinta («Non hai i permessi»).
+  const sulServer = {queryKey:["commercial-feature",companyId,"crm_advanced_access"],queryFn:()=>commercialRpc<boolean>("commercial_feature_enabled",{p_company_id:companyId,p_feature_key:"crm_advanced_access"})};
+  const {data: accesaSulServer} = useQuery({...sulServer,enabled:!!companyId&&advanced});
   const {data: accessTeams=[]} = useQuery({queryKey:["commercial-teams",companyId],enabled:!!companyId&&advanced,queryFn:async()=>{const {data,error}=await supabase.from("teams").select("id,name").eq("company_id",companyId!);if(error)throw error;return data??[];}});
   const queryClient = useQueryClient();
   const motivo = (e: unknown) => tr(motivoDelRifiuto(e, tr("Operazione non riuscita. Riprova.")));
@@ -255,6 +259,8 @@ export function PipelinesConfig() {
     queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
     queryClient.invalidateQueries({ queryKey: ["bulk-opp-pipelines", companyId] });
     queryClient.invalidateQueries({ queryKey: ["bulk-opp-stages"] });
+    // Il riquadro «Chi può vedere e fare cosa» ha il suo elenco.
+    queryClient.invalidateQueries({ queryKey: ["commercial-inventory", companyId] });
   };
 
   function openCreateDialog() {
@@ -326,7 +332,7 @@ export function PipelinesConfig() {
         throw new MessaggioPerUtente(tr("Esiste già una pipeline con questo nome."));
       }
 
-      if(advanced){await commercialRpc("commercial_create_pipeline",{p_company_id:companyId,p_name:cleanName,p_stages:cleanStages.map(({name,auto_status})=>({name,auto_status})),p_config:createPolicy});return;}
+      if(advanced&&await queryClient.fetchQuery(sulServer)){await commercialRpc("commercial_create_pipeline",{p_company_id:companyId,p_name:cleanName,p_stages:cleanStages.map(({name,auto_status})=>({name,auto_status})),p_config:createPolicy});return;}
 
       const { data: pipeline, error: pipelineError } = await supabase
         .from("marketing_pipelines")
@@ -724,7 +730,7 @@ export function PipelinesConfig() {
               </p>
             </div>
           </fieldset>
-          {advanced&&<CommercialPolicyForm value={createPolicy} onChange={setCreatePolicy} disabled={busy} users={(staff.data??[]).map(u=>({id:u.id,name:[u.first_name,u.last_name].filter(Boolean).join(" ")||u.email||u.id}))} teams={accessTeams}/>}
+          {advanced&&accesaSulServer&&<CommercialPolicyForm value={createPolicy} onChange={setCreatePolicy} disabled={busy} users={(staff.data??[]).map(u=>({id:u.id,name:[u.first_name,u.last_name].filter(Boolean).join(" ")||u.email||u.id}))} teams={accessTeams}/>}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => chiudiCreate(false)} className="max-md:h-11">{tr("Annulla")}</Button>
             <Button
