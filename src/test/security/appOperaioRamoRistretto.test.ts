@@ -71,8 +71,20 @@ describe("le letture di tutta l'azienda restano ristrette", () => {
     for (const file of dopo) {
       const testo = readFileSync(`supabase/migrations/${file}`, "utf8");
       if (!testo.includes("commercial_raw_rpc_") || !testo.includes("commercial_rpc_entita_visibili")) continue;
+      // Si riaprono solo a chi non ha nessuna commessa vietata.
+      if (testo.includes("OR private.commercial_commesse_tutte_visibili(")) continue;
       expect(elenco.filter((nome) => new RegExp(`\\b${nome}\\b`).test(testo)), file).toEqual([]);
     }
+  });
+
+  it("la versione completa spetta solo a chi vede ogni commessa, e nel dubbio no", () => {
+    const veloce = readFileSync("supabase/migrations/20300131170100_letture_ufficio_veloci_con_aree_riservate.sql", "utf8");
+    expect(veloce).toContain("d.allowed is not true or d.values_allowed is not true");
+    expect(veloce).toContain("if not coalesce(private.commercial_member(v_io,v_az),false) then return false");
+    expect(veloce).toContain("if v_io is null then return false");
+    const lista = (veloce.match(/\$elenco\$([\s\S]*?)\$elenco\$/)?.[1] ?? "").trim().split(/\s+/);
+    expect(lista).not.toContain("fattura_ricezioni_autonome_candidati");
+    expect(elenco.filter((nome) => !lista.includes(nome))).toEqual(["fattura_ricezioni_autonome_candidati"]);
   });
 
   it("le ricezioni si riconoscono anche con le scritture al corpo ufficiale", () => {
