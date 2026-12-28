@@ -1,4 +1,5 @@
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { MagazzinoCampoPermission } from "./MagazzinoCampoPermission";
 import { OrderDataPermissions } from "./OrderDataPermissions";
@@ -58,7 +59,7 @@ import {
 import { SolaLetturaToggle } from "@/components/users/SolaLetturaToggle";
 import { PermessiDistintiToggle } from "@/components/users/PermessiDistintiToggle";
 import { usePipelines } from "@/hooks/useOpportunitiesData";
-import { aggiuntiviDisponibili, NOME_RUOLO, TESTI_RUOLO_AGGIUNTIVO, type RuoloAggiuntivo } from "@/lib/permessi/ruoliUtente";
+import { aggiuntiviDisponibili, confermaDiventa, diventaPrincipale, NOME_RUOLO, TESTI_RUOLO_AGGIUNTIVO, type RuoloAggiuntivo } from "@/lib/permessi/ruoliUtente";
 
 /**
  * Each PermissionModule maps 1:1 to a unique DB column.
@@ -270,6 +271,7 @@ export function UserRolesPermissionsTab({
   const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
   const [avanzateAperte, setAvanzateAperte] = useState(false);
   const [selectedRole, setSelectedRole] = useState<CompanyRole>(user.role || "company_staff");
+  const confirm = useConfirm();
   const [pendingRoleChange, setPendingRoleChange] = useState<CompanyRole | null>(null);
 
   const additionalRoles = Array.isArray(user.additionalRoles) ? user.additionalRoles : [];
@@ -547,6 +549,7 @@ export function UserRolesPermissionsTab({
                       ? t("{nome} diventa {ruolo}: vede tutti i moduli e può gestire gli utenti.", { nome: `${user.first_name} ${user.last_name}`.trim() || t("L'utente"), ruolo: t(ROLE_CONFIG[pendingRoleChange].label) })
                       : t("{nome} diventa {ruolo}.", { nome: `${user.first_name} ${user.last_name}`.trim() || t("L'utente"), ruolo: t(ROLE_CONFIG[pendingRoleChange].label) })}{" "}
                     {notaAggiuntivi(pendingRoleChange, additionalRoles, t)}
+                    {permissions.sola_lettura && pendingRoleChange !== "company_admin" && `${t("Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.")} `}
                     {t("Non è ancora salvato: conferma per applicarlo.")}
                   </span>
                 </p>
@@ -572,13 +575,16 @@ export function UserRolesPermissionsTab({
                   <p className="text-sm font-medium">{t("Funzioni aggiuntive")} <span className="font-normal text-muted-foreground">{t("· {n} attive", { n: additionalRoles.length })}</span></p>
                   <p className="mt-3 text-xs text-muted-foreground mb-3 flex items-start gap-1.5">
                     <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-blue-500" />
-                    {t("Se questa persona fa anche altro, attivalo qui: tiene il suo ruolo e in più compare dove serve. Le funzioni aggiuntive si applicano subito.")}
+                    {aggiuntiviDisponibili(selectedRole).some((r) => diventaPrincipale(selectedRole, r))
+                      ? t("Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.")
+                      : t("Se questa persona fa anche altro, attivalo qui: tiene il suo ruolo e in più compare dove serve. Le funzioni aggiuntive si applicano subito.")}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {aggiuntiviDisponibili(selectedRole).map((r) => {
                       const cfg = ROLE_CONFIG[r];
                       const Icon = cfg.icon;
                       const active = additionalRoles.includes(r);
+                      const diventa = !active && diventaPrincipale(selectedRole, r);
                       return (
                         <label
                           key={r}
@@ -593,15 +599,16 @@ export function UserRolesPermissionsTab({
                           <Checkbox
                             id={`add-role-${r}`}
                             checked={active}
-                            onCheckedChange={(checked) =>
-                              onToggleAdditionalRole?.(r, checked === true)
-                            }
+                            onCheckedChange={async (checked) => {
+                              if (checked === true && diventa && !(await confirm(confermaDiventa(selectedRole, r, t)))) return;
+                              onToggleAdditionalRole?.(r, checked === true);
+                            }}
                             disabled={readOnly || isChangingRole || isDirty || externalDirty}
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
                               <Icon className={cn("h-3.5 w-3.5", cfg.color)} aria-hidden="true" />
-                              <span className="text-sm font-medium">{t("Anche {label}", { label: t(cfg.label) })}</span>
+                              <span className="text-sm font-medium">{diventa ? t("Diventa {ruolo}", { ruolo: t(cfg.label) }) : t("Anche {label}", { label: t(cfg.label) })}</span>
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-0.5 max-sm:hidden">
                               {t(TESTI_RUOLO_AGGIUNTIVO[r].cosaFa)}

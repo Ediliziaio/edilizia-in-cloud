@@ -406,6 +406,8 @@ export default function SettingsSecurityDashboard() {
                 <div className="space-y-2">
                   {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}
                 </div>
+              ) : erroreSessioni ? (
+                <p role="alert" className="text-center text-destructive py-8">{t("Non sono riuscito a leggere l'elenco. Riprova tra poco.")}</p>
               ) : sessions.length === 0 ? (
                 <p className="text-center text-muted-foreground py-8">{t("Nessuna sessione registrata.")}</p>
               ) : (
@@ -550,6 +552,8 @@ export default function SettingsSecurityDashboard() {
             <CardContent>
               {loadingAudit ? (
                 <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+              ) : erroreAudit ? (
+                <p role="alert" className="text-center text-destructive py-8">{t("Non sono riuscito a leggere l'elenco. Riprova tra poco.")}</p>
               ) : auditLog.length === 0 ? (
                 <p className="text-center text-muted-foreground py-8">{t("Nessuna azione registrata.")}</p>
               ) : (

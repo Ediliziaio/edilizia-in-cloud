@@ -2,6 +2,39 @@ import { requireAuth, requireRole } from "../_shared/auth.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { conMetriche } from "../_shared/withMetrics.ts";
 
+/** Una lettura fallita non è un elenco vuoto: la pagina deve dirlo. */
+function letto<T>(risposta: { data: T; error: { message: string } | null }, cosa: string): T {
+  if (risposta.error) {
+    console.error(`get-security-report: ${cosa}`, risposta.error.message);
+    throw new Error(`Lettura non riuscita: ${cosa}`);
+  }
+  return risposta.data;
+}
+
+/**
+ * Nomi delle persone di un'azienda. Le sessioni e le azioni puntano ad auth.users, non a profiles: i nomi si
+ * leggono a parte, solo per chi è dell'azienda (anche con accesso da un'altra).
+ */
+async function nomiPersone(db: any, companyId: string, ids: (string | null)[]) {
+  const cercati = [...new Set(ids.filter((id): id is string => !!id))];
+  const nomi = new Map<string, { first_name: string | null; last_name: string | null; email: string | null }>();
+  if (!cercati.length) return nomi;
+  const campi = "id, first_name, last_name, email";
+  const righe: any[] = letto(await db.from("profiles").select(campi).eq("company_id", companyId).in("id", cercati), "nomi") ?? [];
+  const mancanti = cercati.filter((id) => !righe.some((r) => r.id === id));
+  if (mancanti.length) {
+    const ospiti: any[] = letto(
+      await db.from("multi_company_access").select("user_id").eq("company_id", companyId).in("user_id", mancanti),
+      "accessi",
+    ) ?? [];
+    if (ospiti.length) {
+      righe.push(...(letto(await db.from("profiles").select(campi).in("id", ospiti.map((o) => o.user_id)), "nomi") as any[] ?? []));
+    }
+  }
+  for (const { id, ...persona } of righe) nomi.set(id, persona);
+  return nomi;
+}
+
 Deno.serve(conMetriche("get-security-report", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
@@ -102,59 +135,58 @@ Deno.serve(conMetriche("get-security-report", async (req) => {
 
     // --- SESSIONS ---
     if (!section || section === "sessions") {
-      const { data: sessions } = await supabaseAdmin
+      const sessions: any[] = letto(await supabaseAdmin
         .from("user_sessions")
-        .select("*, profiles:user_id(first_name, last_name, email)")
+        .select("*")
         .eq("company_id", companyId)
         .order("started_at", { ascending: false })
-        .limit(100);
+        .limit(100), "sessioni") ?? [];
 
-      result.sessions = sessions || [];
+      const nomi = await nomiPersone(supabaseAdmin, companyId, sessions.map((s) => s.user_id));
+      result.sessions = sessions.map((s) => ({ ...s, profiles: nomi.get(s.user_id) ?? null }));
     }
 
     // --- LOGIN ATTEMPTS ---
     if (section === "login_attempts") {
-      const { data: companyUsers } = await supabaseAdmin
+      const companyUsers = letto(await supabaseAdmin
         .from("profiles")
         .select("id")
-        .eq("company_id", companyId);
+        .eq("company_id", companyId), "persone");
 
       const userIds = companyUsers?.map((u: any) => u.id) || [];
 
-      const { data: attempts } = await supabaseAdmin
+      const attempts = letto(await supabaseAdmin
         .from("login_attempts")
         .select("*")
         .in("user_id", userIds)
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(200), "tentativi");
 
       result.login_attempts = attempts || [];
     }
 
     // --- AUDIT LOG ---
     if (section === "audit_log") {
-      const { data: logs } = await supabaseAdmin
+      const logs: any[] = letto(await supabaseAdmin
         .from("user_audit_log")
-        .select(`
-          *,
-          actor:actor_id(first_name, last_name, email),
-          target:target_user_id(first_name, last_name, email)
-        `)
+        .select("*")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(200), "azioni") ?? [];
 
-      result.audit_log = logs || [];
+      const nomi = await nomiPersone(supabaseAdmin, companyId, logs.flatMap((l) => [l.actor_id, l.target_user_id]));
+      result.audit_log = logs.map((l) => ({ ...l, actor: nomi.get(l.actor_id) ?? null, target: nomi.get(l.target_user_id) ?? null }));
     }
 
     // --- USERS SECURITY STATUS ---
     if (section === "users_security") {
-      const { data: users } = await supabaseAdmin
+      const { data: users, error: erroreUtenti } = await supabaseAdmin
         .from("profiles")
         .select("id, first_name, last_name, email, last_login_at, last_login_ip, failed_login_count, locked_until, require_2fa, password_changed_at")
         .eq("company_id", companyId)
         .order("last_login_at", { ascending: false, nullsFirst: false });
 
+      letto({ data: users, error: erroreUtenti }, "persone");
       result.users_security = users || [];
     }
 

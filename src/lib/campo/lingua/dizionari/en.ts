@@ -84395,5 +84395,18 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "You need the permission to edit jobs to assign one to the order.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinations are set on the order lines.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "The invoice leaves {ordini} and its shares on the orders are removed. Then you choose the jobs.",
+  "Non sono riuscito a leggere l'elenco. Riprova tra poco.": "I couldn't read the list. Try again shortly.",
+  "Scarica una copia dei tuoi dati o chiedi la cancellazione del tuo account.": "Download a copy of your data or ask to have your account deleted.",
+  "Apri «I miei dati»": "Open “My data”",
+  "{ruolo} diventa il suo ruolo principale, al posto di {prima}.": "{ruolo} becomes the main role, replacing {prima}.",
+  "Tiene i permessi d'ufficio.": "Office permissions are kept.",
+  "Per tornare indietro: nella sua scheda, in «Permessi», scegli «{prima}» in «Ruolo principale» e poi «Conferma, tieni i permessi attuali».": "To undo: on their page, under Permissions, choose “{prima}” as main role, then confirm keeping the current permissions.",
+  "Diventa {ruolo}?": "Change to {ruolo}?",
+  "Diventa {ruolo}": "Becomes {ruolo}",
+  "Le scelte «Diventa…» cambiano il ruolo principale; le scelte «Anche…» lo tengono e aggiungono dove compare. Si applicano subito.": "“Becomes…” changes the main role; “Also…” keeps it and adds where the person appears. Applied immediately.",
+  "Resta in «Sola lettura»: potrà consultare ma non modificare. Dopo la conferma puoi toglierla qui sotto.": "Stays “Read only”: can view but not edit. After confirming you can turn it off below.",
+  "Le scelte per singola attività non sono ancora attive: usa «Dati, limiti e modelli».": "Per-activity choices are not active yet: use “Data, limits and templates”.",
+  "Le scelte per singola attività non sono ancora attive.": "Per-activity choices are not active yet.",
+  "«Diventa Venditore»": "“Becomes Salesperson”",
 };
 export default dizionario;
