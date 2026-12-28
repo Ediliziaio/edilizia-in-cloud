@@ -26,6 +26,7 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLeggiAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { mesiVuoti, useMonthlyTimeline } from "@/hooks/billing/useMonthlyTimeline";
+import { TIPI_FATTURATO } from "@/lib/fatturazione/registroVendite";
 import { useDocumentCounts } from "@/hooks/billing/useDocumentCounts";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
@@ -460,7 +461,12 @@ function DocumentiFiscaliListInner() {
   const loadingKey = JSON.stringify([activeTab, page, search, selectedMonth, statoFilter]);
   const showSlowLoading = isLoading && slowLoadingKey === loadingKey;
   const { data: counts } = useDocumentCounts(!isMobile);
-  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(currentTab.tipos, timelineYear, {
+  // Nella scheda «Fatture» i numeri sono il fatturato, come nel Report: solo i documenti di
+  // vendita, al netto delle note di credito (28/12/2026). L'elenco sotto resta com'è.
+  const numeriDiFatturato = currentTab.id === "fattura";
+  const tipiNumeri = numeriDiFatturato ? TIPI_FATTURATO : currentTab.tipos;
+  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(tipiNumeri, timelineYear, {
+    alNettoDelleNote: numeriDiFatturato,
     enabled: !isTrash && !soloBozzeFatture && (!isMobile || elencoEmesse),
   });
   // La striscia dei mesi e i sei numeri si disegnano subito, coi dodici mesi
@@ -469,7 +475,8 @@ function DocumentiFiscaliListInner() {
   const mesiStriscia = useMemo(() => timelineMonths ?? mesiVuoti(timelineYear), [timelineMonths, timelineYear]);
   const strisciaVisibile = !isMobile && !isTrash && !soloBozzeFatture;
   // L'anno prima serve solo alla variazione dei numeri veloci, e solo da tablet in su.
-  const { data: timelineMonthsPrima } = useMonthlyTimeline(currentTab.tipos, timelineYear - 1, {
+  const { data: timelineMonthsPrima } = useMonthlyTimeline(tipiNumeri, timelineYear - 1, {
+    alNettoDelleNote: numeriDiFatturato,
     enabled: !isTrash && !soloBozzeFatture && activeTab === "fattura" && !isMobile,
   });
 

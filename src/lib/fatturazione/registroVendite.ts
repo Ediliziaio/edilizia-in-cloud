@@ -17,7 +17,9 @@ export interface RigaVendite {
 }
 
 const CREDITI = new Set(["TD04", "TD08", "nota_credito", "credit_note"]);
-const VENDITE = new Set(["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "acconto_fattura", "acconto_parcella", "fattura_riepilogativa", "fattura_differita_b", "nota_debito", "invoice", "debit_note", "TD01", "TD02", "TD03", "TD05", "TD06", "TD07", "TD09", "TD24", "TD25"]);
+/** I tipi di documento nativo che fanno fatturato. Autofatture, integrazioni e reverse charge no: non sono ricavi. */
+export const TIPI_FATTURATO = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "acconto_fattura", "acconto_parcella", "fattura_riepilogativa", "fattura_differita_b", "nota_debito"] as const;
+const VENDITE = new Set<string>([...TIPI_FATTURATO, "invoice", "debit_note", "TD01", "TD02", "TD03", "TD05", "TD06", "TD07", "TD09", "TD24", "TD25"]);
 const TIPI_EQUIVALENTI: Record<string, string> = {
   fattura: 'TD01', fattura_pa: 'TD01', invoice: 'TD01',
   acconto_fattura: 'TD02', acconto_parcella: 'TD03',
