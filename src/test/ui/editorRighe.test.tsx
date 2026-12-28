@@ -59,7 +59,7 @@ describe("riga dell'editor come in Fatture in Cloud", () => {
     expect(screen.queryByText(/non torna esatto/)).toBeNull();
     fireEvent.click(screen.getByText("Aggiungi le righe"));
     const righe = JSON.parse(screen.getByTestId("righe").textContent ?? "[]") as unknown[][];
-    expect(righe.map((r) => r[0])).toContain("valore bene significativo (dm 29/12/1999) 13608.52");
+    expect(righe.map((r) => r[0])).toContain("valore bene significativo (dm 29/12/1999) 13.608,52");
     expect(righe.map((r) => r[0])).toContain("16 infissi + 1 portoncino — quota residua beni significativi");
   });
 });
