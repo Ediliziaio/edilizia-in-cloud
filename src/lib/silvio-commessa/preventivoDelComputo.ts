@@ -16,6 +16,7 @@ export interface PreventivoDelComputo {
 
 export const COMPUTO_GIA_USATO = "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.";
 export const COMPUTO_DA_COLLEGARE = "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.";
+export const COMPUTO_DI_UN_ALTRO = "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.";
 
 export async function leggiPreventivoDelComputo(companyId: string, draftId: string): Promise<PreventivoDelComputo | null> {
   const { data, error } = await supabase.from("quotes").select("id, status")

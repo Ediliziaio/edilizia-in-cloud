@@ -33,7 +33,7 @@ vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ 
 
 import { useBozzaSilvio } from "@/components/silvio-commessa/useBozzaSilvio";
 import {
-  COMPUTO_DA_COLLEGARE, COMPUTO_GIA_USATO, leggiPreventivoDelComputo, motivoFermoDelComputo,
+  COMPUTO_DA_COLLEGARE, COMPUTO_DI_UN_ALTRO, COMPUTO_GIA_USATO, leggiPreventivoDelComputo, motivoFermoDelComputo,
 } from "@/lib/silvio-commessa/preventivoDelComputo";
 import { SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 
@@ -118,6 +118,14 @@ describe("Silvio: commessa da un computo", () => {
     await waitFor(() => expect(result.current.scrittura.preventivo_id).toBe(QUOTE));
     await act(async () => { await result.current.crea(); });
     expect(rpc).toHaveBeenCalledWith("commessa_crea_con_silvio", expect.anything());
+  });
+
+  it("due computi di due preventivi vinti: la commessa non ne lascia uno libero di farne un'altra", async () => {
+    const { s, rpc, result } = prepara({ id: QUOTE, status: "accettata", usato: false });
+    await waitFor(() => expect(result.current.fonti[0].stato).toBe("fatta"));
+    s.preventivoDelComputo.mockResolvedValue({ id: "f2000000-0000-4000-a000-000000000002", status: "accettata", usato: false });
+    expect(await errore(result.current.crea())).toBe(COMPUTO_DI_UN_ALTRO);
+    expect(rpc).not.toHaveBeenCalledWith("commessa_crea_con_silvio", expect.anything());
   });
 
   it("dentro una commessa che c'è già il computo si legge come prima", async () => {

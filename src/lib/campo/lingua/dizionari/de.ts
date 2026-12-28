@@ -68424,6 +68424,7 @@ const dizionario: Dizionario = {
   "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.": "Aus diesem Leistungsverzeichnis ist bereits ein Auftrag entstanden: Öffne ihn über die Auftragsliste, ein zweiter wird nicht erstellt.",
   "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.": "Das Leistungsverzeichnis hat ein gewonnenes Angebot, aber dieser Entwurf ist älter: Füge das Leistungsverzeichnis unter Quellen erneut hinzu, damit der Auftrag mit dem Angebot verknüpft bleibt.",
   "Non riesco a leggere il preventivo di questo computo: riprova.": "Das Angebot zu diesem Leistungsverzeichnis lässt sich nicht lesen: Versuche es erneut.",
+  "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.": "Im selben Auftrag sind zwei gewonnene Angebote: Behalte eines und entferne das andere aus den Quellen. Jedes gewonnene Angebot ergibt einen eigenen Auftrag.",
   "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.": "Markiere es zuerst als gewonnen, über den Status oder die Angebotsliste: Ein Auftrag entsteht nur aus einem gewonnenen Angebot.",
   "Firmato su carta: carica il contratto": "Auf Papier unterschrieben: Vertrag hochladen",
   "Non riesco a leggere il preventivo: riprova.": "Ich kann das Angebot nicht lesen: bitte erneut versuchen.",

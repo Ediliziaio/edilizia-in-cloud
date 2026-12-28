@@ -49,7 +49,7 @@ import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { dateDelleFasi } from "../../../shared/silvio-commessa/modelliLavoro.ts";
 import type { FaseDelPiano } from "../../../shared/silvio-commessa/piano.ts";
-import { COMPUTO_DA_COLLEGARE, motivoFermoDelComputo } from "@/lib/silvio-commessa/preventivoDelComputo";
+import { COMPUTO_DA_COLLEGARE, COMPUTO_DI_UN_ALTRO, motivoFermoDelComputo } from "@/lib/silvio-commessa/preventivoDelComputo";
 import { scritturaDalPiano } from "@/lib/silvio-commessa/scrittura";
 import { IMPOSTAZIONI_PREDEFINITE, type ImpostazioniSilvio } from "@/lib/silvio-commessa/autonomia";
 import { calendarioAzienda, inizioUtile, lavorativiTra, type CalendarioCantiere } from "../../../shared/silvio-commessa/calendario.ts";
@@ -971,11 +971,11 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
     const { piano, storia, caricate } = ultimo.current;
     // La bozza può essere di ieri, o il preventivo cambiato da quando si è letto il computo: si riguarda adesso.
     if (!orderId && !giaScritta) {
-      const collegata = !!scritturaDalPiano(piano, adesso.autonomia).preventivo_id;
+      const collegata = scritturaDalPiano(piano, adesso.autonomia).preventivo_id;
       for (const fonte of piano.fonti) {
         if (fonte.tipo !== "computo" || !fonte.id) continue;
         const preventivo = await servizi.preventivoDelComputo(companyId, fonte.id);
-        const fermo = motivoFermoDelComputo(preventivo) ?? (preventivo && !collegata ? COMPUTO_DA_COLLEGARE : null);
+        const fermo = motivoFermoDelComputo(preventivo) ?? (!preventivo || preventivo.id === collegata ? null : collegata ? COMPUTO_DI_UN_ALTRO : COMPUTO_DA_COLLEGARE);
         if (fermo) throw new ErroreBozza(fermo);
       }
     }

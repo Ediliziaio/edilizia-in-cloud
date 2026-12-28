@@ -68518,6 +68518,7 @@ const dizionario: Dizionario = {
   "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.": "Nga ky preventiv sasish është krijuar tashmë një punë: hape nga lista e punëve, nuk krijohet një e dytë.",
   "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.": "Preventivi i sasive ka një ofertë të fituar, por ky draft është më i vjetër: shtoje përsëri nga Burimet, kështu puna mbetet e lidhur me ofertën.",
   "Non riesco a leggere il preventivo di questo computo: riprova.": "Nuk arrij ta lexoj ofertën e këtij preventivi sasish: provo përsëri.",
+  "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.": "Ka dy oferta të fituara në të njëjtën punë: mbaje njërën dhe hiqe tjetrën nga Burimet. Çdo ofertë e fituar krijon punën e vet.",
   "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.": "Shënoje më parë si të fituar, nga gjendja ose nga lista e ofertave: puna krijohet vetëm nga një ofertë e fituar.",
   "Firmato su carta: carica il contratto": "Firmosur në letër: ngarko kontratën",
   "Non riesco a leggere il preventivo: riprova.": "Nuk arrij të lexoj ofertën: provo përsëri.",

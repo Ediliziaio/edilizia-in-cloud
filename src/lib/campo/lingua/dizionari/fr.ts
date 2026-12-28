@@ -68424,6 +68424,7 @@ const dizionario: Dizionario = {
   "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.": "Un chantier est déjà né de ce métré : ouvrez-le depuis la liste des chantiers, on n'en crée pas un second.",
   "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.": "Le métré a un devis gagné, mais ce brouillon est antérieur : ajoutez de nouveau le métré depuis les Sources, ainsi le chantier reste lié au devis.",
   "Non riesco a leggere il preventivo di questo computo: riprova.": "Impossible de lire le devis de ce métré : réessayez.",
+  "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.": "Il y a deux devis gagnés dans le même chantier : gardez-en un et retirez l'autre des Sources. Chaque devis gagné crée son propre chantier.",
   "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.": "Marquez-le d'abord comme gagné, depuis le statut ou la liste des devis : un chantier ne peut naître que d'un devis gagné.",
   "Firmato su carta: carica il contratto": "Signé sur papier : charger le contrat",
   "Non riesco a leggere il preventivo: riprova.": "Impossible de lire le devis : réessayez.",

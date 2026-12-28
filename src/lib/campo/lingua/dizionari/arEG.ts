@@ -68424,6 +68424,7 @@ const dizionario: Dizionario = {
   "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.": "جدول الكميات ده اتعمل منه مشروع قبل كده: افتحه من قائمة المشاريع، مش هيتعمل واحد تاني.",
   "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.": "جدول الكميات ليه عرض سعر مكسوب، بس المسودة دي أقدم: ضيف جدول الكميات تاني من المصادر، عشان المشروع يفضل مربوط بعرض السعر.",
   "Non riesco a leggere il preventivo di questo computo: riprova.": "مش قادر أقرا عرض سعر جدول الكميات ده: جرّب تاني.",
+  "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.": "فيه عرضين سعر مكسوبين في نفس المشروع: سيب واحد وشيل التاني من المصادر. كل عرض سعر مكسوب بيعمل المشروع بتاعه.",
   "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.": "علّمه مكسوب الأول، من الحالة أو من قائمة عروض الأسعار: المشروع بيتعمل بس من عرض سعر مكسوب.",
   "Firmato su carta: carica il contratto": "متوقع على ورق: ارفع العقد",
   "Non riesco a leggere il preventivo: riprova.": "مش قادر أقرأ عرض السعر: حاول تاني.",

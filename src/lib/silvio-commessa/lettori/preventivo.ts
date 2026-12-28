@@ -36,6 +36,7 @@ import {
   avvisa, colonne, fasiDaCapitoli, giorniDalValore, indirizzoDaParti, metti, nuovoFrammento, numero, testo, tondo,
   type FaseConDurata, type VoceDiCapitolo,
 } from "./comuni";
+import { SOGLIA_GIORNI_STIMATI } from "./computo";
 
 /** I preventivatori edili: la chiave in `quotes.source` («modulo:<chiave>:<progetto>»), le tabelle, il lavoro. */
 export const MODULI_EDILI: Readonly<Record<string, { prefisso: string; nome: string; modello: TipoLavoro }>> = {
@@ -64,6 +65,8 @@ export interface DatiPreventivo {
   modulo?: { chiave: string; progetto: Record<string, unknown>; voci?: ReadonlyArray<Record<string, unknown>> } | null;
   /** Il cronoprogramma del modello dell'azienda, per il preventivo che non ha il suo. */
   cronoprogrammaModello?: unknown;
+  /** I tempi del cronoprogramma del computo da cui è nato: il preventivo non se li porta dietro. */
+  tempiComputo?: readonly FaseConDurata[];
   /** Inizio dei lavori, se già deciso (AAAA-MM-GG): con questo le fasi hanno le date. */
   inizio?: string | null;
   /** Il calendario dell'azienda per le date (revisione 1/11, L10): senza, le sole feste nazionali. */
@@ -174,6 +177,32 @@ function cronoDelPreventivo(raw: unknown): { fasi: FaseConDurata[]; senzaDurata:
   return piano.length ? { fasi: piano, senzaDurata } : null;
 }
 
+/**
+ * Come il preventivo chiama i capitoli del suo computo: «ECO · Impianti» lì è «Impianti» (`nomiFase`), e un capitolo
+ * vuoto è «Lavorazioni». La commessa nasce coi nomi del preventivo: con due nomi diversi la stessa fase entrava
+ * due volte, coi costi doppi (28/12/2026). Null se le righe non dicono il capitolo.
+ */
+export function nomiDelPreventivo(righe: ReadonlyArray<Record<string, unknown>>): ((capitolo: string) => string) | null {
+  const suoi = new Set(vociDelComputoNelPreventivo(righe).map((v) => v.capitolo));
+  if (!suoi.size) return null;
+  return (capitolo) => {
+    const c = capitolo.trim() || "Lavorazioni";
+    if (suoi.has(c)) return c;
+    const i = c.indexOf(" · ");
+    const corto = i > 0 ? c.slice(i + 3) : c;
+    return suoi.has(corto) ? corto : c;
+  };
+}
+
+/**
+ * Preventivo e computo dello stesso lavoro: fasi e fine lavori le dice il preventivo, che è quello vinto e ha già i
+ * tempi del computo. Dette da tutti e due, bastava una voce cambiata dopo perché «non andassero d'accordo».
+ */
+export function computoSenzaFasi(computo: Frammento): Frammento {
+  const { ["fasi.order_work_phases"]: _f, ["fasi.work_end_date"]: _e, ["fasi.expected_date"]: _x, ...resto } = computo.aree.fasi ?? {};
+  return { ...computo, aree: { ...computo.aree, fasi: resto } };
+}
+
 export function frammentoDaPreventivo(dati: DatiPreventivo): Frammento {
   const q = dati.quote;
   const righe = [...dati.righe] as Array<Record<string, unknown>>;
@@ -271,11 +300,15 @@ export function frammentoDaPreventivo(dati: DatiPreventivo): Frammento {
   let fasi: FaseDelPiano[] = [];
   let stimate: string[] = [];
   let doveFasi = "cronoprogramma";
+  let inFila = 0;
   let durateModello: { tipo: TipoLavoro; completate: string[] } | null = null;
   if (vociComputo.length) {
     // Preventivo con computo: un capitolo per fase, come la creazione della commessa.
-    ({ fasi, stimate } = fasiDaCapitoli(vociComputo, crono?.fasi ?? [], giorniDalValore));
+    ({ fasi, stimate } = fasiDaCapitoli(vociComputo, dati.tempiComputo?.length ? dati.tempiComputo : crono?.fasi ?? [], giorniDalValore));
     doveFasi = "capitoli del computo";
+    // Come nel lettore del computo: mesi di giornate in fila, ricavate dal valore, non sono un tempo.
+    inFila = stimate.length ? fasi.reduce((max, f) => Math.max(max, (f.giorno_inizio ?? 1) + (f.giorni ?? 1) - 1), 0) : 0;
+    if (inFila > SOGLIA_GIORNI_STIMATI) fasi = fasi.map(({ giorni: _g, giorno_inizio: _i, ...f }) => f);
   } else if (crono) {
     // Preventivatore o classico col cronoprogramma: le sue fasi; le voci dei capitoli con lo stesso nome ne sono le sottofasi.
     const conVoci = fasiDaCapitoli(vociModulo, crono.fasi, giorniDalValore).fasi;
@@ -301,12 +334,14 @@ export function frammentoDaPreventivo(dati: DatiPreventivo): Frammento {
   }
   if (crono?.senzaDurata.length) avvisa(fr, `fasi senza durata leggibile, contate un giorno: ${crono.senzaDurata.join(", ")}`);
   if (fasi.length) {
-    const conDate = dati.inizio ? dateDelleFasi(fasi, dati.inizio, dati.calendario) : fasi;
+    const conDate = dati.inizio && inFila <= SOGLIA_GIORNI_STIMATI ? dateDelleFasi(fasi, dati.inizio, dati.calendario) : fasi;
     metti(fr, "fasi.order_work_phases", conDate, durateModello?.completate.length
       ? {
         fiducia: Math.min(fiducia, 0.5), stato: "proposta", dove: doveFasi,
         nota: `Le fasi sono del preventivo, le durate del modello del ${MODELLI_LAVORO[durateModello.tipo].etichetta} (${durateModello.completate.join(", ")}): correggile coi tempi delle tue squadre.`,
       }
+      : inFila > SOGLIA_GIORNI_STIMATI
+      ? { fiducia: 0.6, stato: "proposta", dove: doveFasi, nota: `Dal valore dei capitoli verrebbero ${inFila} giornate di lavoro in fila: non è un tempo credibile, e le date non le invento. Dimmi quando inizia e quando finisce il lavoro.` }
       : stimate.length
       ? { fiducia: Math.min(fiducia, 0.7), stato: "proposta", dove: doveFasi, nota: `Durate stimate dal valore dei capitoli (${stimate.join(", ")}): correggile.` }
       : { fiducia, dove: doveFasi });

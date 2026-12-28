@@ -68518,6 +68518,7 @@ const dizionario: Dizionario = {
   "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.": "Din acest deviz s-a creat deja o lucrare: deschide-o din lista de lucrări, nu se creează a doua.",
   "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.": "Devizul are o ofertă câștigată, dar această ciornă e mai veche: adaugă din nou devizul din Surse, astfel lucrarea rămâne legată de ofertă.",
   "Non riesco a leggere il preventivo di questo computo: riprova.": "Nu reușesc să citesc oferta acestui deviz: încearcă din nou.",
+  "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.": "Sunt două oferte câștigate în aceeași lucrare: păstreaz-o pe una și scoate-o pe cealaltă din Surse. Fiecare ofertă câștigată are lucrarea ei.",
   "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.": "Marcheaz-o mai întâi ca fiind câștigată, din stare sau din lista de oferte: lucrarea se creează doar dintr-o ofertă câștigată.",
   "Firmato su carta: carica il contratto": "Semnat pe hârtie: încarcă contractul",
   "Non riesco a leggere il preventivo: riprova.": "Nu pot citi oferta: încearcă din nou.",

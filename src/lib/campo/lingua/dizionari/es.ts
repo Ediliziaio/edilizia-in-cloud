@@ -68424,6 +68424,7 @@ const dizionario: Dizionario = {
   "Da questo computo è già nata una commessa: aprila dall'elenco delle commesse, non se ne crea una seconda.": "De este cómputo ya ha nacido una obra: ábrela desde la lista de obras, no se crea una segunda.",
   "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.": "El cómputo tiene un presupuesto ganado, pero este borrador es anterior: añade de nuevo el cómputo desde Fuentes, así la obra queda vinculada al presupuesto.",
   "Non riesco a leggere il preventivo di questo computo: riprova.": "No consigo leer el presupuesto de este cómputo: inténtalo de nuevo.",
+  "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.": "Hay dos presupuestos ganados en la misma obra: deja uno y quita el otro de Fuentes. Cada presupuesto ganado crea su propia obra.",
   "Segnalo prima come vinto, dallo stato o dall'elenco dei preventivi: la commessa nasce solo da un preventivo vinto.": "Márcalo primero como ganado, desde el estado o desde la lista de presupuestos: la obra solo nace de un presupuesto ganado.",
   "Firmato su carta: carica il contratto": "Firmado en papel: sube el contrato",
   "Non riesco a leggere il preventivo: riprova.": "No puedo leer el presupuesto: inténtalo de nuevo.",
