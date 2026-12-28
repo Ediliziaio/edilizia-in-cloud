@@ -34,6 +34,7 @@ import { PeriodiOperaio } from "@/components/manodopera/PeriodiOperaio";
 import { Cantieri, Documenti, Mezzi, SquadraOperaio } from "@/components/manodopera/RiquadriOperaio";
 import { AvatarOperaio } from "@/components/manodopera/AvatarOperaio";
 import { CalendarioPresenze } from "@/components/manodopera/CalendarioPresenze";
+import { periodoRapporto } from "@/lib/personale/periodoRapporto";
 import { LinkAccessoDialog } from "@/components/manodopera/LinkAccessoDialog";
 import { OperaioDialog, type ValoriOperaio } from "@/components/manodopera/OperaioDialog";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -233,7 +234,7 @@ function Scheda({ s }: { s: SchedaOperaio }) {
       )}
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        {impiego && <CalendarioPresenze profiloId={p.id} />}
+        {impiego && <CalendarioPresenze profiloId={p.id} rapporto={periodoRapporto(p)} />}
         <div className="min-w-0 space-y-3">
           {impiego && <Cantieri cantieri={s.cantieri} linkCommesse={perms.canViewOrders === true || perms.isAdmin}>
             {p.employee_id && <PeriodiOperaio key={p.id} companyId={p.company_id} employeeId={p.employee_id} modificabile={pianificabile} linkCommesse={perms.canViewOrders === true || perms.isAdmin} />}

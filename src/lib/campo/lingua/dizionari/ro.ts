@@ -83991,6 +83991,8 @@ const dizionario: Dizionario = {
   "Scheda non creata. Riprova.": "Fișa nu a fost creată. Încearcă din nou.",
   "Scheda PDF": "Fișă PDF",
   "Carica: {nome}": "Încarcă: {nome}",
+  "Deve ridare: {nome}": "Trebuie să predea: {nome}",
+  "{nome} dopo la fine del rapporto: dal {data}": "{nome} după încetarea raportului de muncă: de la {data}",
   "Storia non disponibile": "Istoric indisponibil",
   "Vedi tutta ({n})": "Vezi tot ({n})",
   "Assunzione": "Angajare",

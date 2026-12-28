@@ -83709,6 +83709,8 @@ const dizionario: Dizionario = {
   "Scheda non creata. Riprova.": "Fiche non créée. Réessayez.",
   "Scheda PDF": "Fiche PDF",
   "Carica: {nome}": "Envoyer : {nome}",
+  "Deve ridare: {nome}": "Doit rendre : {nome}",
+  "{nome} dopo la fine del rapporto: dal {data}": "{nome} après la fin du contrat : à partir du {data}",
   "Storia non disponibile": "Historique non disponible",
   "Vedi tutta ({n})": "Tout voir ({n})",
   "Assunzione": "Embauche",
