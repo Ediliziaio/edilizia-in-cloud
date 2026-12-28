@@ -1,4 +1,5 @@
 import { PassoGuida } from "@/components/guide/Guide";
+import GuideContenuto from "@/components/guide/GuideContenuto";
 /**
  * «La mia formazione»: i corsi da seguire, per chiunque in azienda (anche chi li crea).
  *
@@ -13,7 +14,7 @@ import { PassoGuida } from "@/components/guide/Guide";
  * - createPortalMaterialSignedUrl(path)     → apre materiali su storage
  */
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { parseISO } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -144,6 +145,8 @@ function ctaLabel(progress: number): string {
 export default function FormazioneDipendente() {
   const t = useT();
   const telefono = useIsMobile();
+  const [parametri, setParametri] = useSearchParams();
+  const vista = parametri.get("vista") === "guide" ? "guide" : "corsi";
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
   const userId = user?.id ?? null;
@@ -300,6 +303,13 @@ export default function FormazioneDipendente() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
       {telefono && <TestataScheda titolo={t("La mia formazione")} icona={BookOpen} />}
+      <div role="tablist" aria-label={t("La mia formazione")} className="flex gap-1 rounded-xl border bg-card p-1">
+        {([["corsi", t("I miei corsi")], ["guide", t("Guide e video del gestionale")]] as const).map(([v, nome]) => (
+          <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setParametri(v === "guide" ? { vista: v } : {}, { replace: true })}
+            className={cn("min-h-10 flex-1 rounded-lg px-3 text-sm font-medium", vista === v ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>{nome}</button>
+        ))}
+      </div>
+      {vista === "guide" ? <GuideContenuto /> : <>
       <header className="flex flex-wrap items-center gap-2">
         {!telefono && <h1 className="mr-auto text-xl font-bold">{t("La mia formazione")}</h1>}
         <Button asChild variant="outline" size="sm" className="h-8 text-xs">
@@ -406,6 +416,7 @@ export default function FormazioneDipendente() {
           )}
         </div>
       )}
+      </>}
     </div>
   );
 }

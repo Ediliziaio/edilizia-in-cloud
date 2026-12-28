@@ -129,6 +129,7 @@ for (const { indice, dettaglio } of guide) {
 }
 
 const scelte = guide.filter(g => prova || g.indice.verificata);
+for (const g of scelte) if (g.dettaglio.video) g.indice.video = true;
 const presenti = new Set(scelte.map(g => g.indice.id));
 const blocchi = [];
 const indice = scelte.map(({ indice: i, dettaglio }, n) => {

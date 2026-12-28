@@ -67185,6 +67185,7 @@ const dizionario: Dizionario = {
   "Crea un altro template": "Krijo një template tjetër",
   "Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.": "Kurse, procedura dhe materiale të caktuara. Progresi yt ruhet automatikisht.",
   "Guide e video del gestionale": "Udhëzues dhe video të programit",
+  "I miei corsi": "Kurset e mia",
   "Cerca corso o procedura": "Kërko kurs ose procedurë",
   "Caricamento corsi…": "Duke ngarkuar kurset…",
   "Impossibile caricare i corsi": "Kurset nuk mund të ngarkohen",
