@@ -84675,5 +84675,10 @@ const dizionario: Dizionario = {
   "Annullamento di un incasso": "Anulimi i një arkëtimi",
   "Operazione con il programma": "Veprim me programin",
   "Non sono riuscito a leggere il registro. Riprova tra poco.": "Nuk arrita ta lexoj regjistrin. Provo përsëri pas pak.",
+  "Fatto a mano": "Bërë me dorë",
+  "Il prezzo letto nel PDF è:": "Çmimi i lexuar në PDF është:",
+  "quanto lo paghi (va in «Costo»)": "sa paguan ti (shkon te «Kosto»)",
+  "il tuo prezzo di vendita (va in «Base»)": "çmimi yt i shitjes (shkon te «Bazë»)",
+  "Apri «Materiali e servizi»": "Hap «Materiale dhe shërbime»",
 };
 export default dizionario;

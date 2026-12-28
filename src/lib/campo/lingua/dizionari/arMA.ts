@@ -84413,5 +84413,10 @@ const dizionario: Dizionario = {
   "Annullamento di un incasso": "إلغاء تحصيل",
   "Operazione con il programma": "عملية مع البرنامج",
   "Non sono riuscito a leggere il registro. Riprova tra poco.": "ما قدرتش نقرا السجل. عاود حاول من بعد شوية.",
+  "Fatto a mano": "تدار باليد",
+  "Il prezzo letto nel PDF è:": "الثمن اللي تقرا فالـPDF هو:",
+  "quanto lo paghi (va in «Costo»)": "اللي كتخلص (كيمشي لـ«التكلفة»)",
+  "il tuo prezzo di vendita (va in «Base»)": "ثمن البيع ديالك (كيمشي لـ«الأساس»)",
+  "Apri «Materiali e servizi»": "حل «المواد والخدمات»",
 };
 export default dizionario;

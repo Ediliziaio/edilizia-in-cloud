@@ -84413,5 +84413,10 @@ const dizionario: Dizionario = {
   "Annullamento di un incasso": "Stornierung eines Zahlungseingangs",
   "Operazione con il programma": "Vorgang mit dem Programm",
   "Non sono riuscito a leggere il registro. Riprova tra poco.": "Das Protokoll konnte nicht gelesen werden. Versuche es gleich noch einmal.",
+  "Fatto a mano": "Manuell erfasst",
+  "Il prezzo letto nel PDF è:": "Der im PDF gelesene Preis ist:",
+  "quanto lo paghi (va in «Costo»)": "dein Einkaufspreis (geht in „Kosten“)",
+  "il tuo prezzo di vendita (va in «Base»)": "dein Verkaufspreis (geht in „Basis“)",
+  "Apri «Materiali e servizi»": "„Materialien und Leistungen“ öffnen",
 };
 export default dizionario;

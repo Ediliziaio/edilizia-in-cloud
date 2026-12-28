@@ -84413,5 +84413,10 @@ const dizionario: Dizionario = {
   "Annullamento di un incasso": "Payment cancellation",
   "Operazione con il programma": "Operation with the program",
   "Non sono riuscito a leggere il registro. Riprova tra poco.": "I couldn't read the log. Try again shortly.",
+  "Fatto a mano": "Done by hand",
+  "Il prezzo letto nel PDF è:": "The price read in the PDF is:",
+  "quanto lo paghi (va in «Costo»)": "what you pay (goes into “Cost”)",
+  "il tuo prezzo di vendita (va in «Base»)": "your selling price (goes into “Base”)",
+  "Apri «Materiali e servizi»": "Open “Materials and services”",
 };
 export default dizionario;

@@ -41,7 +41,7 @@ describe("Importa listino: dove vanno i dati", () => {
     expect(importatori.family).toContain('.from("article_families")');
     expect(importatori.tariffa).toContain('.from("tariffe_aziendali")');
     expect(DESTINAZIONI_IMPORT.product.dove).toContain("catalogo articoli");
-    expect(DESTINAZIONI_IMPORT.product.dove).toContain("Non compare nel Listino");
+    expect(DESTINAZIONI_IMPORT.product.dove).toContain("Materiali e servizi");
     expect(DESTINAZIONI_IMPORT.family.dove).toContain("Va nel Listino");
     expect(DESTINAZIONI_IMPORT.tariffa.dove).toContain("Manodopera e servizi");
   });
@@ -103,7 +103,7 @@ describe("Importa listino: la conferma dice cosa stai per fare", () => {
     expect(fraseConferma("tariffa", 2)).toBe("Stai per importare 2 voci in Manodopera e servizi.");
   });
 
-  it("dice come si annulla: per gli articoli non si può, e il motivo è vero (nessuna pagina li cancella)", () => {
+  it("dice come si annulla: gli articoli si correggono o disattivano, non si cancellano", () => {
     expect(DESTINAZIONI_IMPORT.product.annullare).toContain("non si annulla");
     expect(DESTINAZIONI_IMPORT.family.annullare).toContain("15 giorni nel cestino");
     expect(DESTINAZIONI_IMPORT.tariffa.annullare).toContain("eliminarle a mano");

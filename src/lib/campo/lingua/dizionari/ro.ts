@@ -84695,5 +84695,10 @@ const dizionario: Dizionario = {
   "Annullamento di un incasso": "Anularea unei încasări",
   "Operazione con il programma": "Operațiune cu programul",
   "Non sono riuscito a leggere il registro. Riprova tra poco.": "Nu am reușit să citesc registrul. Încearcă din nou în scurt timp.",
+  "Fatto a mano": "Făcut manual",
+  "Il prezzo letto nel PDF è:": "Prețul citit în PDF este:",
+  "quanto lo paghi (va in «Costo»)": "cât plătești (merge în «Cost»)",
+  "il tuo prezzo di vendita (va in «Base»)": "prețul tău de vânzare (merge în «Bază»)",
+  "Apri «Materiali e servizi»": "Deschide «Materiale și servicii»",
 };
 export default dizionario;
