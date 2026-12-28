@@ -137,6 +137,9 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
       const salvata = await salvaComputoCloud(companyId, draftId, storageKey, bozza, revision.current);
       revision.current = salvata.revision;
       void queryClient?.invalidateQueries({ queryKey: ["unified-prev-computi", companyId] });
+      void queryClient?.invalidateQueries({ queryKey: ["scheda-cliente"] });
+      void queryClient?.invalidateQueries({ queryKey: ["preventivi-committente"] });
+      void queryClient?.invalidateQueries({ queryKey: ["contact_quotes"] });
       // Il salvataggio remoto è già riuscito: un problema della cache non lo annulla.
       try { await marca(salvata.bozza, salvata.revision); } catch { /* Al prossimo accesso sarà richiesto un confronto prudente delle copie. */ }
       setStato(s => ({ ...s, serverJson: JSON.stringify(salvata.bozza), errore: "", conflitto: false }));

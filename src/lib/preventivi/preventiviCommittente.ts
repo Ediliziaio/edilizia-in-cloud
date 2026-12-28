@@ -155,7 +155,7 @@ export function righeDaContratto(scelte: SceltaVoce[], opts: { iva: number; ordi
 
 /* ─── Stati come li legge la scheda ───────────────────────────────── */
 
-export type StatoCommittente = "bozza" | "inviato" | "accettato" | "rifiutato" | "scaduto";
+export type StatoCommittente = "bozza" | "inviato" | "accettato" | "rifiutato" | "scaduto" | "perso" | "annullato";
 
 export const STATI_COMMITTENTE: Record<StatoCommittente, { label: string; className: string }> = {
   bozza: { label: "Bozza", className: "border-slate-300 bg-slate-100 text-slate-700" },
@@ -163,6 +163,9 @@ export const STATI_COMMITTENTE: Record<StatoCommittente, { label: string; classN
   accettato: { label: "Accettato", className: "border-emerald-300 bg-emerald-100 text-emerald-800" },
   rifiutato: { label: "Rifiutato", className: "border-red-300 bg-red-100 text-red-800" },
   scaduto: { label: "Scaduto", className: "border-amber-300 bg-amber-100 text-amber-800" },
+  // I moduli dicono solo «perso»: rifiutato o scaduto non si sa.
+  perso: { label: "Perso", className: "border-red-300 bg-red-100 text-red-800" },
+  annullato: { label: "Annullato", className: "border-slate-300 bg-slate-100 text-slate-700" },
 };
 
 export interface PreventivoCommittente {
@@ -183,13 +186,18 @@ export interface PreventivoCommittente {
   version: number | null;
 }
 
-/** Lo stato del preventivo nella scheda. Un inviato oltre la validità è scaduto anche prima del cron delle 4:15. */
-export function statoCommittente(q: Pick<PreventivoCommittente, "status" | "expires_at">, oggi: string): StatoCommittente {
-  const s = (q.status ?? "").trim().toLowerCase();
-  if (["accettata", "accettato", "firmata", "firmato", "convertita", "convertito"].includes(s)) return "accettato";
-  if (["rifiutata", "rifiutato"].includes(s)) return "rifiutato";
-  if (["scaduta", "scaduto"].includes(s)) return "scaduto";
-  if (["inviata", "inviato", "visualizzata", "visualizzato", "sent", "viewed"].includes(s)) {
+/**
+ * Lo stato del preventivo nella scheda, da `quotes` o da quello unificato dei moduli (bozza, in_corso, vinto, perso).
+ * Fino al 28/12/2026 un annullato risultava «Bozza», e quelli dei moduli uscivano grezzi («in_corso»). Un inviato oltre la validità è scaduto anche prima del cron delle 4:15.
+ */
+export function statoCommittente(q: { status: string | null; expires_at?: string | null }, oggi: string): StatoCommittente {
+  if ((q.status ?? "").trim().toLowerCase() === "perso") return "perso";
+  const s = normalizzaStatoPreventivo(q.status);
+  if (s === "accettata" || s === "convertita") return "accettato";
+  if (s === "rifiutata") return "rifiutato";
+  if (s === "scaduta") return "scaduto";
+  if (s === "annullata") return "annullato";
+  if (s === "inviata" || s === "in_corso") {
     return q.expires_at && q.expires_at.slice(0, 10) < oggi ? "scaduto" : "inviato";
   }
   return "bozza";
