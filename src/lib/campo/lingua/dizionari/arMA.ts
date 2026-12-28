@@ -84350,5 +84350,6 @@ const dizionario: Dizionario = {
   "Nessun messaggio della chat allegato.": "ما تزاد حتى ميساج من الشات.",
   "Messaggi allegati ({n})": "الميساجات المزيودة ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "الفريق توصل بالتيكي. تبع الجواب ف الشات ديال المساعدة.",
+  "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "رقم هاد الدوفي كان مستعمل من قبل: دابا ولا {numero}. عاود جرّب.",
 };
 export default dizionario;

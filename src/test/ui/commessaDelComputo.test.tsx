@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommessaDelComputo } from "@/components/computo/CommessaDelComputo";
-import { annullaVintoConLaCommessa, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
-import { diventaVintoConLaCommessa, preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
+import { annullaVintoConLaCommessa, clienteDelPreventivo, clienteSceltoPerLaCommessa, ricordaClientePerLaCommessa, segnaVintoConLaCommessa } from "@/lib/orders/vintoConLaCommessa";
+import { diventaVintoConLaCommessa, prefillDaPreventivo, preventivoNonVinto, SOLO_DA_UN_VINTO } from "@/lib/preventivi/prefillPreventivo";
 
 const finti = vi.hoisted(() => ({ quote: null as Record<string, unknown> | null, ordine: null as { id: string } | null, totale: 100, righe: [{ version: 5 }] as { version: number }[],
   conferma: vi.fn(() => Promise.resolve(false)), update: vi.fn(), eq: vi.fn(), info: vi.fn(), ordini: true }));
@@ -98,5 +98,23 @@ describe("quale preventivo diventa commessa", () => {
     ricordaClientePerLaCommessa("q", "c1");
     expect(clienteSceltoPerLaCommessa("q")).toBe("c1"); expect(clienteSceltoPerLaCommessa("altro")).toBeNull();
     ricordaClientePerLaCommessa("q", null); expect(clienteSceltoPerLaCommessa("q")).toBeNull();
+  });
+  it("usa il cliente del preventivo se è dell'azienda; «Nuovo cliente» solo se manca", () => {
+    const clienti = [
+      { id: "c1", first_name: "Mario", last_name: "Rossi", fiscal_code: "RSSMRA80A01F205X" },
+      { id: "c2", first_name: null as string | null, last_name: null as string | null, business_name: "Verdi S.r.l.", vat_number: "IT01234567890" },
+    ];
+    const sul = (x: Partial<Parameters<typeof clienteDelPreventivo>[0]>) => ({ name: "Rossi Mario", company: "", fiscalCode: "", vatNumber: "", customerId: "c1" as string | null, ...x });
+    expect(clienteDelPreventivo(sul({}), clienti, null)).toEqual({ id: "c1" });
+    expect(clienteDelPreventivo(sul({}), clienti, "c2")).toEqual({ id: "c2" });
+    expect(clienteDelPreventivo(sul({ name: "Luca Verdi", company: "Verdi srl", customerId: "c2" }), clienti, null)).toEqual({ id: "c2" });
+    expect(clienteDelPreventivo(sul({ name: "Altro nome", vatNumber: "01234567890", customerId: "c2" }), clienti, null)).toEqual({ id: "c2" });
+    expect(clienteDelPreventivo(sul({ customerId: "di-un-altra-azienda" }), clienti, null)).toBe("nuovo");
+    expect(clienteDelPreventivo(sul({ customerId: null }), clienti, null)).toBe("nuovo");
+    expect(clienteDelPreventivo(sul({ name: " ", customerId: null }), clienti, null)).toBeNull();
+    // Cliente cambiato nel computo dopo l'invio: il preventivo tiene il collegamento vecchio, la commessa no.
+    expect(clienteDelPreventivo(sul({ name: "Anna Bianchi" }), clienti, null)).toBe("nuovo");
+    expect(clienteDelPreventivo(sul({ fiscalCode: "BNCNNA80A41F205X" }), clienti, null)).toBe("nuovo");
+    expect(prefillDaPreventivo({ client_name: "Rossi", customer_id: "c1" }, []).client.customerId).toBe("c1");
   });
 });

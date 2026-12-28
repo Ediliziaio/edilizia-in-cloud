@@ -14,7 +14,7 @@ import { leggiComputoCloud } from "@/lib/computo/cloudComputo";
 import { codiciSenzaCosto, type CostoListino } from "@/lib/computo/costiDalListino";
 import type { BozzaComputo } from "@/lib/computo/editorNativo";
 import {
-  computoSenzaFasi, frammentoDaPreventivo, modelloDelPreventivo, moduloDelPreventivo, MODULI_EDILI, nomiDelPreventivo,
+  computoSenzaFasi, conCostiDelPreventivo, frammentoDaPreventivo, modelloDelPreventivo, moduloDelPreventivo, MODULI_EDILI, nomiDelPreventivo,
 } from "./preventivo";
 import { frammentoDaComputo, tempiDelComputo } from "./computo";
 import { frammentiPerCompletare, type DatiCommessaEsistente } from "./commessa";
@@ -113,6 +113,7 @@ export async function leggiFrammentiPreventivo(quoteId: string, inizio?: string 
 
   const preventivo = frammentoDaPreventivo({ quote, righe: (righe ?? []) as Riga[], modulo, cronoprogrammaModello, calendario,
     tempiComputo: tempi?.piano, inizio: inizio || tempi?.inizioSuggerito });
+  if (tempi) frammenti[0] = conCostiDelPreventivo(frammenti[0], preventivo);
   frammenti.unshift(preventivo);
   const conFasi = frammenti.some((f) => f.aree.fasi?.["fasi.order_work_phases"]);
   const tipo = modelloDelPreventivo({ quote, modulo });

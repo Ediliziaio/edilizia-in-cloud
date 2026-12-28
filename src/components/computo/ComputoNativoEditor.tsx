@@ -379,7 +379,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     const draftId = invio?.progettoId ?? firmaOnline?.draftId;
     if (!companyId || !userId || !draftId) throw new Error("Dati del preventivo non disponibili.");
     if (pianoErrore) throw new Error(`Sistema il piano dei pagamenti nel passo Economia. ${pianoErrore}`);
-    const { preparaCommessaDaComputo } = await import("@/lib/computo/commessaDaComputo");
+    const { NumeroOccupatoError, preparaCommessaDaComputo } = await import("@/lib/computo/commessaDaComputo");
     const aliquota = bozza.ivaModalita === "applicata" ? numeroEditor(bozza.ivaAliquota) : bozza.ivaModalita === "non-applicabile" ? 0 : null;
     let bozzaPerCommessa = bozzaPdf;
     if (puoUsareAnalisi) {
@@ -392,8 +392,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         bozzaPerCommessa = { ...bozzaPdf, voci: bozzaPdf.voci.map(r => costi[r.id] == null ? r : { ...r, costo: String(costi[r.id]) }) };
       }
     }
-    return preparaCommessaDaComputo({
-      companyId, userId, draftId, bozza: bozzaPerCommessa,
+    const prepara = () => preparaCommessaDaComputo({
+      companyId, userId, draftId, bozza: { ...bozzaPerCommessa, numero: corrente.current.numero },
       subtotal: fiscaleDocumento.imponibile ?? 0, vatAmount: fiscaleDocumento.iva ?? 0, total: fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0, aliquotaIva: aliquota, righeIva: fiscaleDocumento.righeIva,
       rate: rateCommessa, validityDays: modello?.giorniValidita ?? 30,
       conCosti: vediMargini,
@@ -403,6 +403,18 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         clientCompany: invio.clientCompany, clientVat: invio.clientVat,
       } : undefined,
     });
+    for (let tentativo = 1; ; tentativo++) {
+      try { return await prepara(); }
+      catch (e) {
+        if (!(e instanceof NumeroOccupatoError)) throw e;
+        // Il computo, e con lui il PDF, prende il numero nuovo: così il documento e l'elenco dicono lo stesso.
+        cambiaParte({ numero: e.numero });
+        // «Annulla» non deve rimettere il numero di un altro.
+        setStorico(h => h.map(b => ({ ...b, numero: e.numero })));
+        // Chi invia ha già in mano il PDF col numero vecchio: lo si rifà col prossimo clic.
+        if (invio || tentativo === 3) throw new Error(tr("Il numero di questo preventivo era già usato: ora è {numero}. Riprova.", { numero: e.numero }), { cause: e });
+      }
+    }
   };
   /** I costi delle voci senza costo dal listino aziendale, col codice della voce (31/10/2026). */
   const costiDalListino = async (): Promise<number> => {
@@ -422,7 +434,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const generaPdfDefinitivo = async () => {
     if (erroreIva || sconto.errore) throw new Error(erroreIva || sconto.errore);
     const { generaDocumentoComputo } = await import("@/lib/computo/esportaComputo");
-    return generaDocumentoComputo(vociDaBozza(bozzaPdf, senzaPrezzi), { ...await intestazionePdf(), stato: "" }, await allegatiDocumento());
+    return generaDocumentoComputo(vociDaBozza(bozzaPdf, senzaPrezzi), { ...await intestazionePdf(), stato: "", numero: corrente.current.numero }, await allegatiDocumento());
   };
   const rivalutaErroreLavorazioni = (nuova: BozzaComputo) => {
     if (nuova.voci.some(r => !r.opzionale && !nuova.capitoliEsclusiPdf.includes(r.capitolo.trim() || "Opere edili"))) {
@@ -961,7 +973,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           titolo={bozza.titolo.trim() || tr("Preventivo con computo")} clientName={bozza.committente.trim() || "Cliente"} clientEmail={bozza.clienteEmail || null} clientPhone={bozza.clienteTelefono || null}
           cointestatario={nomeCointestatario(bozza) ? { nome: nomeCointestatario(bozza)!, email: bozza.cointestatario_email || null, telefono: bozza.cointestatario_telefono || null } : null}
           subtotal={fiscaleDocumento.imponibile ?? 0} vatAmount={fiscaleDocumento.iva ?? 0} total={fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0}
-          numeroDocumento={personalizzazioneDocumento(firmaOnline.companyId).numeroAutomaticoComputo ? bozza.numero : null}
+          numeroDocumento={bozza.numero}
           validityDays={modello?.giorniValidita} pdfDisponibile={!!bozza.voci.length}
           disabled={!bozza.voci.length || importiParziali || !!erroreIva || !!sconto.errore || !!pianoErrore || !bozza.titolo.trim()}
           disabledReason={tr("Completa il preventivo (voci, IVA, sconto e rate) prima di mandarlo in firma.")}

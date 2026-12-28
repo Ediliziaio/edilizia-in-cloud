@@ -80,6 +80,8 @@ export interface QuotePrefillClient {
   fiscalCode: string;
   vatNumber: string;
   contactId: string | null;
+  /** Il cliente in anagrafica, quando il preventivo ce l'ha: va verificato fra i clienti dell'azienda. */
+  customerId: string | null;
   /** «privato», «azienda» o «pa», come scelto nel preventivo (17/11/2026); vuoto se non detto. */
   tipo: "privato" | "azienda" | "pa" | null;
 }
@@ -160,6 +162,7 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
     client_fiscal_code?: string | null;
     client_vat_number?: string | null;
     contact_id?: string | null;
+    customer_id?: string | null;
   };
 
   return {
@@ -188,6 +191,7 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
       fiscalCode: quoteTyped.client_fiscal_code ?? "",
       vatNumber: quoteTyped.client_vat_number ?? "",
       contactId: quoteTyped.contact_id ?? null,
+      customerId: quoteTyped.customer_id ?? null,
       tipo: (["privato", "azienda", "pa"] as const).find((t) => t === (quoteTyped as { client_tipo?: string | null }).client_tipo) ?? null,
     },
   };

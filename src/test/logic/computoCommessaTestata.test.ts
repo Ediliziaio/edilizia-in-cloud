@@ -22,12 +22,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/lib/moduli/quoteBridge", () => ({
   // `Promise<null>` scritto: il progetto ha strictNullChecks spento, e lì `null` da solo vale `any` (TS7011).
   getModuleQuote: async (): Promise<null> => null,
+  NumeroOccupatoError: class extends Error {}, nuovoNumeroPreventivo: async () => "PR-2",
   preparaDatiModuleQuote: async () => ({ quoteNumber: "PR-1", patch: { title: "Preventivo", client_name: "Rossi" } }),
 }));
 vi.mock("@/lib/moduli/esitoOffertaModulo", () => ({ esitoOffertaModulo: () => false }));
-vi.mock("../../../supabase/functions/_shared/personalizzazioneDocumenti", () => ({
-  personalizzazioneDocumento: () => ({ numeroAutomaticoComputo: false }),
-}));
 
 import { preparaCommessaDaComputo, type DatiCommessaComputo } from "@/lib/computo/commessaDaComputo";
 

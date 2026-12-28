@@ -38,7 +38,7 @@ export interface ModuleQuoteInput {
   total: number;
   validityDays: number;
   pdfBlob: Blob;
-  /** Il numero già scritto sul documento: il preventivo prende quello, se è libero, invece di consumarne un altro. */
+  /** Il numero già scritto sul documento: il preventivo prende quello. Se è occupato: `NumeroOccupatoError`. */
   numeroDocumento?: string | null;
 }
 
@@ -162,23 +162,34 @@ async function togliVociSuperate(companyId: string, quoteId: string) {
   if (count) throw new Error("Non hai i permessi per aggiornare le voci di questo preventivo: chiedi a un amministratore di inviarlo.");
 }
 
+/** Il numero scritto sul documento è già di un altro preventivo: `numero` è quello nuovo, da scrivere prima sul documento. */
+export class NumeroOccupatoError extends Error {
+  constructor(readonly numero: string) {
+    super("Il numero del preventivo era già usato da un altro.");
+    this.name = "NumeroOccupatoError";
+  }
+}
+
+export async function nuovoNumeroPreventivo(companyId: string): Promise<string> {
+  const { data: numero, error: numberError } = await supabase.rpc("generate_quote_number", { p_company_id: companyId } as never);
+  if (numberError) throw new Error(`Numerazione del preventivo non disponibile: ${numberError.message}`);
+  if (typeof numero !== "string" || !numero.trim()) throw new Error("Il numero del preventivo non è stato generato. Riprova prima dell'invio.");
+  return numero;
+}
+
 /** Prepara numerazione e PDF prima del salvataggio, anche quando il computo salva testata e righe in una sola transazione. */
 export async function preparaDatiModuleQuote(input: ModuleQuoteInput, existing: ModuleQuoteRow | null, versionePdf?: string) {
   let quoteNumber = existing?.quote_number ?? "";
   const numeroScelto = input.numeroDocumento?.trim();
   if (!existing && numeroScelto) {
-    const { data: gia } = await supabase.from("quotes").select("id")
+    const { data: gia, error: erroreGia } = await supabase.from("quotes").select("id")
       .eq("company_id", input.companyId).eq("quote_number", numeroScelto).limit(1);
-    if (gia && gia.length === 0) quoteNumber = numeroScelto;
+    if (erroreGia) throw new Error(`Numerazione del preventivo non disponibile: ${erroreGia.message}`);
+    // Il PDF porta già quel numero: con uno diverso il cliente leggerebbe due numeri. Decide chi scrive il documento.
+    if (gia?.length) throw new NumeroOccupatoError(await nuovoNumeroPreventivo(input.companyId));
+    quoteNumber = numeroScelto;
   }
-  if (!existing && !quoteNumber) {
-    const { data: numero, error: numberError } = await supabase.rpc("generate_quote_number", {
-      p_company_id: input.companyId,
-    } as never);
-    if (numberError) throw new Error(`Numerazione del preventivo non disponibile: ${numberError.message}`);
-    if (typeof numero !== "string" || !numero.trim()) throw new Error("Il numero del preventivo non è stato generato. Riprova prima dell'invio.");
-    quoteNumber = numero;
-  }
+  if (!existing && !quoteNumber) quoteNumber = await nuovoNumeroPreventivo(input.companyId);
 
   // Per il computo il PDF precedente resta valido finché la transazione non punta alla nuova versione.
   const suffisso = versionePdf ? `-${versionePdf}` : "";

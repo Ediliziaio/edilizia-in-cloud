@@ -1,7 +1,8 @@
 /**
  * Il preventivo di un computo scelto come fonte (28/12/2026). Silvio leggeva solo le voci: la commessa nasceva
  * anche da un computo mai vinto e senza legame col preventivo, così se ne poteva creare una seconda.
- * Un computo senza preventivo resta una fonte come le altre.
+ * Un computo senza preventivo è ancora una bozza: si ferma anche lui, come «Crea commessa» nel computo. Vale per
+ * le commesse nuove: in «Completa con Silvio» il computo resta una fonte come le altre.
  */
 import { supabase } from "@/integrations/supabase/client";
 import { moduleSourceTag } from "@/lib/moduli/quoteBridge";
@@ -18,6 +19,10 @@ export const COMPUTO_GIA_USATO = "Da questo computo è già nata una commessa: a
 export const COMPUTO_DA_COLLEGARE = "Il computo ha un preventivo vinto, ma questa bozza è di prima: aggiungi di nuovo il computo dalle Fonti, così la commessa resta collegata al preventivo.";
 export const COMPUTO_DI_UN_ALTRO = "Ci sono due preventivi vinti nella stessa commessa: tienine uno e togli l'altro dalle Fonti. Ogni preventivo vinto fa la sua commessa.";
 
+/** Un computo fatto nel programma. Un file caricato (XPWE, Excel) ha per id il suo percorso: non ha un preventivo, e non si ferma. */
+export const eComputoDelProgramma = (id: string | null | undefined): id is string =>
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? "");
+
 export async function leggiPreventivoDelComputo(companyId: string, draftId: string): Promise<PreventivoDelComputo | null> {
   const { data, error } = await supabase.from("quotes").select("id, status")
     .eq("company_id", companyId).eq("source", moduleSourceTag("computo", draftId)).is("deleted_at", null)
@@ -33,7 +38,7 @@ export async function leggiPreventivoDelComputo(companyId: string, draftId: stri
 
 /** Perché da questo computo la commessa nuova non può nascere; null se può. */
 export function motivoFermoDelComputo(p: PreventivoDelComputo | null): string | null {
-  if (!p) return null;
+  if (!p) return SOLO_DA_UN_VINTO;
   if (p.usato) return COMPUTO_GIA_USATO;
   return preventivoNonVinto(p.status) ? SOLO_DA_UN_VINTO : null;
 }

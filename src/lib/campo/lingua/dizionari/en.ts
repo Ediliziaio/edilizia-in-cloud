@@ -84350,5 +84350,6 @@ const dizionario: Dizionario = {
   "Nessun messaggio della chat allegato.": "No chat messages attached.",
   "Messaggi allegati ({n})": "Attached messages ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "The team has received the ticket. Follow the reply in the support chat.",
+  "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "This quote's number was already in use: it is now {numero}. Try again.",
 };
 export default dizionario;

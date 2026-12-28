@@ -84632,5 +84632,6 @@ const dizionario: Dizionario = {
   "Nessun messaggio della chat allegato.": "Niciun mesaj din chat atașat.",
   "Messaggi allegati ({n})": "Mesaje atașate ({n})",
   "Il team ha ricevuto il ticket. Segui la risposta nella chat di supporto.": "Echipa a primit tichetul. Urmărește răspunsul în chatul de asistență.",
+  "Il numero di questo preventivo era già usato: ora è {numero}. Riprova.": "Numărul acestei oferte era deja folosit: acum este {numero}. Încearcă din nou.",
 };
 export default dizionario;
