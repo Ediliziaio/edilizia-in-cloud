@@ -84663,5 +84663,8 @@ const dizionario: Dizionario = {
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
   "La commessa passerà allo stato «{stato}».": "Puna do të kalojë në gjendjen «{stato}».",
+  "L'importo comprende già l'IVA": "Shuma e përfshin tashmë TVSH-në",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Asnjë punë e kryer: procesverbali vlen 0 € dhe nuk mund të lëshohet. Shkruani sasitë ose përqindjet.",
+  "È un reso a un fornitore? Sceglilo qui": "Është kthim te një furnitor? Zgjidheni këtu",
 };
 export default dizionario;

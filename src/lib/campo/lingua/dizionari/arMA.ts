@@ -84401,5 +84401,8 @@ const dizionario: Dizionario = {
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات كاينين فسطورة الكوموند.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة غادي تخرج من {ordini} والحصص ديالها فالكوموندات غادي يتحيدو. من بعد ختار نتا الكوميسات.",
   "La commessa passerà allo stato «{stato}».": "الورش غادي يدوز للحالة «{stato}».",
+  "L'importo comprende già l'IVA": "المبلغ فيه الضريبة على القيمة المضافة",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "حتى خدمة ما تدارت: المحضر قيمتو 0 € وما يمكنش يتخرج. كتب الكميات ولا النسب.",
+  "È un reso a un fornitore? Sceglilo qui": "واش هادي رجوع للمورد؟ ختارو هنا",
 };
 export default dizionario;

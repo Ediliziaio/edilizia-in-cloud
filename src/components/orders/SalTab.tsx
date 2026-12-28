@@ -582,6 +582,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
   const listIssues=salListIssues(salList);
   const ratePronte=statoRate==="pronto";
   const blocked=isLoading || isError || isFetching || listIssues.length>0 || !ratePronte;
+  // Con nessun lavoro segnato il verbale varrebbe 0 €: si può tenere in bozza, non emettere.
+  const nullaEseguito=voci.reduce((somma,v)=>somma+computedImporto(v),0)<0.005;
   const refreshSal=()=>{
     void queryClient.invalidateQueries({queryKey:["sal-records",orderId]});
     void queryClient.invalidateQueries({queryKey:["sal-presenza",orderId]});
@@ -1335,6 +1337,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
               })}</tbody>
             </table></div>
             <p className="text-xs text-muted-foreground">{tr("Salva una bozza per il controllo interno, oppure emetti il verbale per fissare il contratto e i lavori extra approvati a oggi.")}</p>
+            {nullaEseguito && <p role="alert" className="text-xs text-destructive">{tr("Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.")}</p>}
           </section>}
           </div>
           </div>
@@ -1363,7 +1366,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                   if (!ok || saving.current) return;
                   saving.current = true; createSalMutation.mutate({ emetti: true });
                 }}
-                disabled={createSalMutation.isPending || blocked || saveBlocked || !puoFareSal || !salMatura || (vociInDiscesa.length > 0 && !rettifica) || (conCertificato && !certificatoNuovo) || !!salEmissionIssue({ id: inModifica?.id ?? "nuovo", numero_sal: numeroNuovo, stato: "bozza" }, salList)}
+                disabled={createSalMutation.isPending || blocked || saveBlocked || !puoFareSal || !salMatura || (vociInDiscesa.length > 0 && !rettifica) || (conCertificato && !certificatoNuovo) || nullaEseguito || !!salEmissionIssue({ id: inModifica?.id ?? "nuovo", numero_sal: numeroNuovo, stato: "bozza" }, salList)}
               >
                 {tr("Salva ed emetti")}
               </Button>

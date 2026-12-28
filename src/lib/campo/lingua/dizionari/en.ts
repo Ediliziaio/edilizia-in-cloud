@@ -84401,5 +84401,8 @@ const dizionario: Dizionario = {
   "Le destinazioni sono sulle righe dell’ordine.": "Destinations are set on the order lines.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "The invoice leaves {ordini} and its shares on the orders are removed. Then you choose the jobs.",
   "La commessa passerà allo stato «{stato}».": "The job will move to the “{stato}” status.",
+  "L'importo comprende già l'IVA": "The amount already includes VAT",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "No work done: the report is worth €0 and cannot be issued. Enter the quantities or percentages.",
+  "È un reso a un fornitore? Sceglilo qui": "Is this a return to a supplier? Choose it here",
 };
 export default dizionario;

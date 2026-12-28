@@ -84401,5 +84401,8 @@ const dizionario: Dizionario = {
   "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
   "La commessa passerà allo stato «{stato}».": "Der Auftrag wechselt in den Status „{stato}“.",
+  "L'importo comprende già l'IVA": "Der Betrag enthält bereits die MwSt.",
+  "Nessun lavoro eseguito: il verbale vale 0 € e non si può emettere. Scrivi le quantità o le percentuali.": "Keine ausgeführten Arbeiten: Das Protokoll ist 0 € wert und kann nicht ausgestellt werden. Geben Sie Mengen oder Prozentsätze ein.",
+  "È un reso a un fornitore? Sceglilo qui": "Rücksendung an einen Lieferanten? Hier auswählen",
 };
 export default dizionario;
