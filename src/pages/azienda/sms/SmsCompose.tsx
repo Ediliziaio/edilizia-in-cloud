@@ -12,7 +12,7 @@ import { Send, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { useSendSms } from "@/hooks/useSendSms";
 import { calcolaPartiSms } from "@/lib/sms-utils";
@@ -87,10 +87,11 @@ export function SmsCompose() {
           {/* Messaggio */}
           <div className="space-y-1.5">
             <Label htmlFor="body">{t("Messaggio")}</Label>
-            <Textarea
+            <TestoCheCresce
               id="body"
               placeholder={t("Scrivi il testo del messaggio SMS...")}
-              rows={4}
+              minRighe={4} maxAltezza={320}
+              value={bodyValue ?? ""}
               {...register("body", {
                 onChange: (e) => setCharCount(e.target.value.length),
               })}

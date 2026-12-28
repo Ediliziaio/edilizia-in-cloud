@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
@@ -241,13 +241,13 @@ export function OutreachNewMailDialog({
                     </button>
                   ))}
                 </div>
-                <Textarea
+                <TestoCheCresce
                   ref={bodyRef}
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  rows={9}
+                  minRighe={9} maxAltezza={480}
                   placeholder="Ciao {{first_name}}, …"
-                  className="resize-none rounded-lg text-sm"
+                  className="rounded-lg text-sm"
                   disabled={busy}
                 />
               </div>

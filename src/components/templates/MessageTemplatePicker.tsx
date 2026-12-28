@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -226,7 +226,7 @@ function ManageTemplatesDialog({
             )}
             <div className="space-y-1">
               <Label className="text-xs">{tr("Messaggio")}</Label>
-              <Textarea ref={bodyRef} value={body} onChange={(e) => setBody(e.target.value)} placeholder={tr("Scrivi il testo… usa i campi qui sotto")} rows={6} className="text-sm resize-y" />
+              <TestoCheCresce ref={bodyRef} value={body} onChange={(e) => setBody(e.target.value)} placeholder={tr("Scrivi il testo… usa i campi qui sotto")} minRighe={6} maxAltezza={420} className="text-sm" />
             </div>
             <div className="flex flex-wrap gap-1">
               {TEMPLATE_FIELDS.map((f) => (

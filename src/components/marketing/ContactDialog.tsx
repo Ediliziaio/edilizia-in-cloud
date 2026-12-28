@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { TagSelector } from "@/components/marketing/TagSelector";
 import { SedeSelect } from "@/components/sedi/SedeSelect";
 import { supabase } from "@/integrations/supabase/client";
@@ -301,7 +301,7 @@ export function ContactDialog({ campi = [], caricamento, riprova, open, onOpenCh
           />
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-notes`}>{t("Note")}</Label>
-            <Textarea id={`${formId}-notes`} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} rows={3} className="max-sm:min-h-[60px]" />
+            <TestoCheCresce id={`${formId}-notes`} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} minRighe={3} maxAltezza={280} className="max-sm:min-h-[60px]" />
           </div>
           </>}
           {!isEditing && riprova && <div role="alert">Campi non disponibili <Button type="button" onClick={riprova}>Riprova</Button></div>}

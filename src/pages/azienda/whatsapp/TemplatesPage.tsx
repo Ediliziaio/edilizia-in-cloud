@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
@@ -787,8 +787,8 @@ function TemplateEditorDialog({
                 </Button>
               </div>
             </div>
-            <Textarea
-              rows={5}
+            <TestoCheCresce
+              minRighe={5} maxAltezza={360}
               placeholder={"Ciao {{1}}, ti ricordiamo l'appuntamento del {{2}}. *Grassetto*, _corsivo_."}
               value={form.bodyText}
               onChange={(e) => set({ bodyText: e.target.value })}

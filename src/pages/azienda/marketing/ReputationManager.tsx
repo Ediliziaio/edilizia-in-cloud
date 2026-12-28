@@ -45,7 +45,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReputazioneAuthorization } from "@/hooks/useReputazioneAuthorization";
 import { supabase } from "@/integrations/supabase/client";
@@ -1538,7 +1538,7 @@ export default function ReputationManager() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="message-template">{tr("Messaggio")}</Label>
-                  <Textarea id="message-template" rows={5} value={messageTemplate} onChange={(event) => setMessageTemplate(event.target.value)} />
+                  <TestoCheCresce id="message-template" minRighe={5} maxAltezza={360} value={messageTemplate} onChange={(event) => setMessageTemplate(event.target.value)} />
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>{tr("Placeholder disponibili:")}</span>
                     <button

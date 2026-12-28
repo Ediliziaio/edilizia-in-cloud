@@ -21,6 +21,7 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -528,7 +529,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
       {/* Messaggio */}
       <div className="space-y-2">
         <Label htmlFor={`${fieldId}-message`}>{tr("Messaggio iniziale (opzionale)")}</Label>
-        <Textarea id={`${fieldId}-message`} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tr("Descrivi il problema o la richiesta...")} rows={3} />
+        <TestoCheCresce id={`${fieldId}-message`} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tr("Descrivi il problema o la richiesta...")} minRighe={3} maxAltezza={320} />
       </div>
 
       {/* Allegati */}

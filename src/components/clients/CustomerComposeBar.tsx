@@ -27,7 +27,7 @@ import { buildTemplateVars } from "@/lib/messageTemplateVars";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -529,12 +529,13 @@ export function CustomerComposeBar({
             {/* Body */}
             <div className="space-y-0.5">
               <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("Messaggio *")}</Label>
-              <Textarea
+              <TestoCheCresce
                 placeholder={t("Scrivi il contenuto dell'email…")}
                 value={emailBody}
                 onChange={(e) => setEmailBody(e.target.value.slice(0, 50_000))}
-                rows={4}
-                className="text-sm resize-y min-h-[100px]"
+                minRighe={4}
+                maxAltezza={360}
+                className="text-sm"
               />
               <p className="text-[10px] text-muted-foreground flex items-center gap-2 flex-wrap">
                 <span>{t("{n}/50000 caratteri.", { n: emailBody.length })}</span>
@@ -690,12 +691,13 @@ export function CustomerComposeBar({
           </div>
           {hasPhone ? (
             <>
-              <Textarea
+              <TestoCheCresce
                 placeholder={t("Scrivi l'SMS…")}
                 value={smsText}
                 onChange={(e) => setSmsText(e.target.value.slice(0, 459))}
-                rows={3}
-                className="text-sm resize-y"
+                minRighe={3}
+                maxAltezza={280}
+                className="text-sm"
               />
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-muted-foreground">{t("{n}/459 · {segmenti} segmento/i", { n: smsText.length, segmenti: Math.max(1, Math.ceil(smsText.length / 153)) })}</span>
@@ -717,12 +719,13 @@ export function CustomerComposeBar({
     <div className="border-t shrink-0 bg-card">
       <div className="px-3 py-2 flex items-end gap-2">
         <ChannelDropdown channel={channel} onChange={setChannel} hasEmail={!!customerEmail} hasPhone={!!waHref} />
-        <Textarea
+        <TestoCheCresce
           placeholder={t("Scrivi una nota interna…")}
           value={noteText}
           onChange={(e) => setNoteText(e.target.value.slice(0, 5000))}
-          rows={1}
-          className="min-h-[40px] max-h-32 text-sm resize-none"
+          minRighe={1}
+          maxAltezza={200}
+          className="min-h-[40px] text-sm"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { logger } from "@/utils/logger";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
@@ -236,14 +236,14 @@ export default function CreateTicket() {
           {/* Message */}
           <div className="space-y-2">
             <Label htmlFor="message">Messaggio *</Label>
-            <Textarea
+            <TestoCheCresce
               id="message"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Descrivi in dettaglio il problema o la tua richiesta..."
-              rows={6}
+              minRighe={6} maxAltezza={420}
               required
-              className="rounded-xl min-h-[140px]"
+              className="rounded-xl"
             />
           </div>
 

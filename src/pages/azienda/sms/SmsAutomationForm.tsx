@@ -11,7 +11,7 @@ import { z } from "zod";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -212,10 +212,11 @@ export function SmsAutomationForm({
           {/* Template body */}
           <div className="space-y-1.5">
             <Label htmlFor="template_body">{t("Testo messaggio")}</Label>
-            <Textarea
+            <TestoCheCresce
               id="template_body"
-              rows={4}
+              minRighe={4} maxAltezza={320}
               placeholder="Salve {{nome}}, il suo preventivo di €{{importo}} è stato firmato. Grazie per aver scelto la nostra azienda."
+              value={watch("template_body") ?? ""}
               {...register("template_body")}
               className={errors.template_body ? "border-destructive" : ""}
             />

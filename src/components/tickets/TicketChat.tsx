@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { useToast } from "@/hooks/use-toast";
 import { Send, Loader2, User, Paperclip, X, FileText, Image as ImageIcon, MessageSquare, Upload, Sparkles, BookOpen } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
@@ -498,14 +498,14 @@ export function TicketChat({
                 className="text-sky-600 hover:text-sky-700 dark:text-sky-400"
               />
             )}
-            <Textarea
+            <TestoCheCresce
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={isMobile ? t("Scrivi un messaggio") : t("Scrivi un messaggio... (Enter per inviare, Shift+Enter per a capo)")}
-              rows={isMobile ? 1 : 2}
+              minRighe={isMobile ? 1 : 2} maxAltezza={200}
               maxLength={2000}
-              className="resize-none max-sm:min-h-[36px] max-sm:border-0 max-sm:px-2 max-sm:py-2 max-sm:shadow-none max-sm:focus-visible:ring-0 max-sm:focus-visible:ring-offset-0"
+              className="max-sm:min-h-[36px] max-sm:border-0 max-sm:px-2 max-sm:py-2 max-sm:shadow-none max-sm:focus-visible:ring-0 max-sm:focus-visible:ring-offset-0"
             />
             <Button
               type="submit"

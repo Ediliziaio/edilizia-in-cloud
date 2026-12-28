@@ -1,3 +1,4 @@
+import { TestoCheCresce } from "@/components/ui/testo-che-cresce";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Segnalare un problema dal cantiere (02/11/2026): una frase, scritta o detta, e una foto.
@@ -208,13 +209,13 @@ export default function CampoTicketNuovo() {
         ))}
       </div>
 
-      <textarea
+      <TestoCheCresce
         aria-label={materiale ? t("Cosa manca") : t("Cosa succede")}
         value={testo}
         onChange={(e) => setTesto(e.target.value)}
         placeholder={materiale ? t("Cosa manca e quanto? Es: 20 sacchi di collante, 2 rotoli di rete") : t("Cosa succede? Es: mancano i tasselli per il secondo piano")}
-        rows={4}
-        className="w-full resize-none rounded-2xl border bg-muted/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+        minRighe={4} maxAltezza={320}
+        className="w-full rounded-2xl border bg-muted/60 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
 
       <div className="grid grid-cols-2 gap-2">
