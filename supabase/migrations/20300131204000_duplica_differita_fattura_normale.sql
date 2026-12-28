@@ -2,7 +2,6 @@
 -- Il sito passa già tipo «fattura», ma il corpo di documento_duplica_bozza rimetteva il tipo dell'originale.
 -- Le funzioni si cercano per contenuto: in produzione sono tre (le due copie commerciali e quella dei permessi),
 -- ricostruendo il database da zero è la funzione pubblica.
--- NON APPLICATA: serve il sì di Florin. Provata in produzione in una transazione annullata sulla Demo 2 il 28/12.
 do $$
 declare f record; fatte int := 0;
 begin
