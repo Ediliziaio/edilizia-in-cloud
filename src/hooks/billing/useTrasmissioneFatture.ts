@@ -16,7 +16,7 @@ const LOTTO = 100;
  */
 export function useTrasmissioneFatture(companyId: string | undefined, ordineId: string | undefined, documenti: FatturaCommessa[], attivo: boolean): FatturaCommessa[] {
   const ids = documenti.filter((d) => d.origine !== "importata").map((d) => d.id).sort();
-  const conNote = documenti.some((d) => d.tipo === "nota_credito" || d.stato === "stornata");
+  const conNote = documenti.some((d) => d.tipo === "nota_credito" || d.stato === "stornata" || (d.stornato ?? 0) > 0);
   const { data } = useQuery({
     queryKey: ["ordine-fatture", ordineId, companyId, "trasmissione", ids, conNote],
     enabled: attivo && !!companyId && !!ordineId && ids.length > 0,

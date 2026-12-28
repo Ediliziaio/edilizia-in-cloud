@@ -84646,6 +84646,8 @@ const dizionario: Dizionario = {
   "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Stornată integral cu o notă de credit. Nici factura, nici nota de credit nu au fost trimise la SDI.",
   "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "Nota de credit care o stornează a fost deja trimisă la SDI: lipsește factura. Trebuie transmisă în 12 zile de la data facturii.",
   "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "Factura este stornată integral și niciunul dintre cele două documente nu a fost trimis la SDI.",
-  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Dacă vrei să le trimiți, o poți face de aici. Ca să afli dacă este nevoie, întreabă contabilul.",
+  "Per sapere se vanno inviati, chiedi al tuo commercialista.": "Ca să afli dacă trebuie trimise, întreabă contabilul.",
+  "La nota di credito è già allo SDI, la fattura no.": "Nota de credit este deja la SDI, factura nu.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.": "O factură stornată nu se poate trimite de aici: întreabă contabilul cum se transmite.",
 };
 export default dizionario;

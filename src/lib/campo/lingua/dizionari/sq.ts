@@ -84626,6 +84626,8 @@ const dizionario: Dizionario = {
   "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "E stornuar plotësisht me një notë krediti. As fatura, as nota e kreditit nuk janë dërguar në SDI.",
   "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "Nota e kreditit që e stornon është dërguar tashmë në SDI: mungon fatura. Duhet transmetuar brenda 12 ditëve nga data e faturës.",
   "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "Fatura është stornuar plotësisht dhe asnjë nga dy dokumentet nuk është dërguar në SDI.",
-  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Nëse do t'i dërgosh, mund ta bësh nga këtu. Për të ditur nëse duhet, pyet kontabilistin tënd.",
+  "Per sapere se vanno inviati, chiedi al tuo commercialista.": "Për të ditur nëse duhen dërguar, pyet kontabilistin tënd.",
+  "La nota di credito è già allo SDI, la fattura no.": "Nota e kreditit është tashmë në SDI, fatura jo.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.": "Një faturë e stornuar nuk mund të dërgohet nga këtu: pyet kontabilistin tënd si ta transmetosh.",
 };
 export default dizionario;

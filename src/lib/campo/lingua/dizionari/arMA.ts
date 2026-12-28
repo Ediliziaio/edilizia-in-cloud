@@ -84364,6 +84364,8 @@ const dizionario: Dizionario = {
   "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "ملغية بالكامل بإشعار دائن. لا الفاتورة لا إشعار الدائن ما تصيفطو لـ SDI.",
   "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "إشعار الدائن اللي كيلغيها تصيفط ديجا لـ SDI: ناقصة الفاتورة. خاصها تتصيفط فـ 12 يوم من تاريخ الفاتورة.",
   "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "الفاتورة ملغية بالكامل وحتى وثيقة من الجوج ما تصيفطات لـ SDI.",
-  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "إلا بغيتي تصيفطهم تقدر من هنا. باش تعرف واش خاص، سول المحاسب ديالك.",
+  "Per sapere se vanno inviati, chiedi al tuo commercialista.": "باش تعرف واش خاصهم يتصيفطو، سول المحاسب ديالك.",
+  "La nota di credito è già allo SDI, la fattura no.": "إشعار الدائن راه ديجا عند SDI، الفاتورة لا.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.": "الفاتورة الملغية ما يمكنش تتصيفط من هنا: سول المحاسب ديالك كيفاش تصيفطها.",
 };
 export default dizionario;

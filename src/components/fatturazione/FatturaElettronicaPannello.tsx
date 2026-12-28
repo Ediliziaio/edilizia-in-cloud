@@ -70,7 +70,7 @@ const PASSI: Record<FaseSdi | "bozza", string[]> = {
   ],
   stornata_non_inviata: [
     "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.",
-    "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.",
+    "Per sapere se vanno inviati, chiedi al tuo commercialista.",
   ],
   invio_in_corso: ["Non c'è niente da fare: la fattura sta partendo. Non chiudere e non rimandarla."],
   in_elaborazione: [
@@ -99,6 +99,12 @@ const PASSI: Record<FaseSdi | "bozza", string[]> = {
     "Finché non lo carichi, la fattura non è stata trasmessa.",
   ],
 };
+
+/** Nota di credito partita e fattura stornata rimasta qui: il server non invia una «stornata», e non si promette il contrario. */
+const PASSI_MANCA_FATTURA = [
+  "La nota di credito è già allo SDI, la fattura no.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.",
+];
 
 export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, isInvio, onAggiorna, isAggiorna, onEsportaXml, onEmetti, isEmitting, authorization }: Props) {
   const t = useT();
@@ -285,7 +291,7 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
             <DialogDescription>{titolo}</DialogDescription>
           </DialogHeader>
           <ol className="list-decimal space-y-2 pl-5 text-sm marker:font-semibold">
-            {PASSI[fase].map((p) => <li key={p}>{t(p)}</li>)}
+            {(doc.storno_sdi === "manca_fattura" && fase === "da_inviare" && !puoInviare(doc as never) ? PASSI_MANCA_FATTURA : PASSI[fase]).map((p) => <li key={p}>{t(p)}</li>)}
           </ol>
         </DialogContent>
       </Dialog>

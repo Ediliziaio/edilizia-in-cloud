@@ -84364,6 +84364,8 @@ const dizionario: Dizionario = {
   "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Fully reversed with a credit note. Neither the invoice nor the credit note has been sent to SDI.",
   "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "The credit note reversing it has already been sent to SDI: the invoice is missing. It must be transmitted within 12 days of the invoice date.",
   "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "The invoice is fully reversed and neither document has been sent to SDI.",
-  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "If you want to send them, you can do it here. To find out whether it is needed, ask your accountant.",
+  "Per sapere se vanno inviati, chiedi al tuo commercialista.": "To find out whether they need to be sent, ask your accountant.",
+  "La nota di credito è già allo SDI, la fattura no.": "The credit note is already with SDI, the invoice is not.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.": "A reversed invoice cannot be sent from here: ask your accountant how to transmit it.",
 };
 export default dizionario;

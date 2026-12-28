@@ -84364,6 +84364,8 @@ const dizionario: Dizionario = {
   "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Anulada por completo con una nota de crédito. Ni la factura ni la nota de crédito se han enviado al SDI.",
   "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "La nota de crédito que la anula ya se envió al SDI: falta la factura. Debe transmitirse en un plazo de 12 días desde la fecha de la factura.",
   "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "La factura está anulada por completo y ninguno de los dos documentos se ha enviado al SDI.",
-  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Si quieres enviarlos, puedes hacerlo desde aquí. Para saber si hace falta, pregunta a tu asesor fiscal.",
+  "Per sapere se vanno inviati, chiedi al tuo commercialista.": "Para saber si hay que enviarlos, pregunta a tu asesor fiscal.",
+  "La nota di credito è già allo SDI, la fattura no.": "La nota de crédito ya está en el SDI, la factura no.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.": "Una factura anulada no se puede enviar desde aquí: pregunta a tu asesor fiscal cómo transmitirla.",
 };
 export default dizionario;

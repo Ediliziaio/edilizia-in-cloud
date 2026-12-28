@@ -61,6 +61,8 @@ declare
          ORDER BY b.data_emissione DESC LIMIT 15
       ) x
     ), '[]'::jsonb),$q$;
+  v_leg_prima constant text := 'non_inviata=da trasmettere';
+  v_leg_dopo constant text := 'non_inviata=non ancora inviata (se è in stornate_mai_inviate non va sollecitata: riporta la sua nota)';
 begin
   foreach v_nome in array array['commercial_raw_rpc_164177', 'commercial_rls_rpc_164177'] loop
     select pg_get_functiondef(p.oid) into v_def from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -68,7 +70,7 @@ begin
     if v_def is null then raise exception '% non trovata', v_nome; end if;
     if position('fatture_stornate_non_inviate' in v_def) > 0 then continue; end if;
     v_nuovo := replace(v_def, v_prima, v_dopo);
-    if v_nuovo = v_def then raise exception '% è cambiata: rileggerla prima di correggerla', v_nome; end if;
-    execute v_nuovo;
+    if v_nuovo = v_def or position(v_leg_prima in v_def) = 0 then raise exception '% è cambiata: rileggerla prima di correggerla', v_nome; end if;
+    execute replace(v_nuovo, v_leg_prima, v_leg_dopo);
   end loop;
 end $m$;

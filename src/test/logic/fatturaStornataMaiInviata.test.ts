@@ -16,14 +16,16 @@ const SOLLECITO = /12 giorni|va trasmessa|da inviare|non ha valore/i;
 describe("fattura stornata per intero e mai inviata allo SDI", () => {
   beforeEach(() => rpc.mockReset());
 
-  it("nessuna delle due è partita: si dice com'è, senza giorni né solleciti, e l'invio resta possibile", () => {
+  it("nessuna delle due è partita: si dice com'è, senza giorni né solleciti", () => {
     for (const d of [doc({ storno_sdi: "non_inviata" }), doc({ tipo: "nota_credito", stato: "emessa", storno_sdi: "non_inviata" })]) {
       const f = faseSdi(d)!;
       expect(f.fase).toBe("stornata_non_inviata");
       expect(`${f.etichetta} ${f.spiegazione}`).not.toMatch(SOLLECITO);
       expect(f.spiegazione).not.toMatch(/non (serve|è dovut|occorre|devi)/i);
-      expect(puoInviare({ ...d, stato: "emessa" })).toBe(true);
     }
+    // Le regole d'invio sono quelle di prima: la nota parte, una fattura «stornata» il server non la prende.
+    expect(puoInviare(doc({ tipo: "nota_credito", stato: "emessa", storno_sdi: "non_inviata" }))).toBe(true);
+    expect(puoInviare(doc({ storno_sdi: "non_inviata" }))).toBe(puoInviare(doc({})));
     expect(faseSdi(doc({ storno_sdi: "non_inviata" }))!.etichetta).toBe("Stornata, non inviata");
   });
 
@@ -31,6 +33,13 @@ describe("fattura stornata per intero e mai inviata allo SDI", () => {
     const f = faseSdi(doc({ storno_sdi: "manca_fattura" }))!;
     expect(f.fase).toBe("da_inviare");
     expect(f.spiegazione).toMatch(/manca la fattura.*12 giorni/);
+  });
+
+  it("il pannello non promette un invio che il server rifiuta", () => {
+    const pannello = readFileSync(path.resolve(__dirname, "../../components/fatturazione/FatturaElettronicaPannello.tsx"), "utf8");
+    expect(puoInviare(doc({ storno_sdi: "manca_fattura" }))).toBe(false);
+    expect(pannello).not.toContain("puoi farlo da qui");
+    expect(pannello).toContain("PASSI_MANCA_FATTURA : PASSI[fase]");
   });
 
   it("senza storno, e dopo l'invio, tutto come prima", () => {

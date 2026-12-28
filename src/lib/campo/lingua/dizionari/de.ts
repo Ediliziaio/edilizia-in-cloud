@@ -84364,6 +84364,8 @@ const dizionario: Dizionario = {
   "Stornata per intero con una nota di credito. Né la fattura né la nota di credito sono state inviate allo SDI.": "Vollständig mit einer Gutschrift storniert. Weder die Rechnung noch die Gutschrift wurden an das SDI gesendet.",
   "La nota di credito che la storna è già stata inviata allo SDI: manca la fattura. Va trasmessa entro 12 giorni dalla data della fattura.": "Die Gutschrift, die sie storniert, wurde bereits an das SDI gesendet: Es fehlt die Rechnung. Sie muss innerhalb von 12 Tagen ab Rechnungsdatum übermittelt werden.",
   "La fattura è stornata per intero e nessuno dei due documenti è stato inviato allo SDI.": "Die Rechnung ist vollständig storniert und keines der beiden Dokumente wurde an das SDI gesendet.",
-  "Se vuoi inviarli puoi farlo da qui. Per sapere se serve, chiedi al tuo commercialista.": "Wenn du sie senden möchtest, kannst du das hier tun. Ob es nötig ist, fragst du am besten deinen Steuerberater.",
+  "Per sapere se vanno inviati, chiedi al tuo commercialista.": "Ob sie gesendet werden müssen, fragst du am besten deinen Steuerberater.",
+  "La nota di credito è già allo SDI, la fattura no.": "Die Gutschrift ist bereits beim SDI, die Rechnung nicht.",
+  "Una fattura stornata non si può inviare da qui: chiedi al tuo commercialista come trasmetterla.": "Eine stornierte Rechnung kann von hier nicht gesendet werden: Frag deinen Steuerberater, wie sie zu übermitteln ist.",
 };
 export default dizionario;

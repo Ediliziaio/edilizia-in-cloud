@@ -1,6 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
+import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 import { faseSdi, type StornoSdi } from "./sdiCassetto";
+
+/** L'elenco la aspetta: se tarda si va avanti con gli avvisi di sempre. */
+const ATTESA_MS = 6_000;
 
 /**
  * Le fatture mai inviate allo SDI e stornate per intero (28/12/2026). Decide il database
@@ -9,7 +13,9 @@ import { faseSdi, type StornoSdi } from "./sdiCassetto";
  */
 export async function storniSdi(companyId: string, documenti?: string[]): Promise<Map<string, StornoSdi>> {
   try {
-    const { data, error } = await supabase.rpc("fatture_stornate_non_inviate" as never, { p_company_id: companyId, p_documenti: documenti ?? null } as never);
+    const { data, error } = await withAbortableClientTimeout(
+      () => supabase.rpc("fatture_stornate_non_inviate" as never, { p_company_id: companyId, p_documenti: documenti ?? null } as never),
+      "Lettura degli storni", ATTESA_MS);
     if (error) throw error;
     return new Map(((data ?? []) as unknown as { documento_id: string; esito: StornoSdi }[]).map((r) => [r.documento_id, r.esito]));
   } catch (e) {

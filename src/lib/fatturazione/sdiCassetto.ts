@@ -172,7 +172,7 @@ export function faseSdi(doc: DocFaseSdi): StatoSdiVisibile | null {
   }
 
   // Stornata per intero prima di partire (28/12/2026): si dice com'è, senza giorni che scadono. Se inviarle o no è una
-  // scelta fiscale di chi la guarda: il pulsante resta (`puoInviare`) e qui non si consiglia niente.
+  // scelta fiscale di chi la guarda: qui non si consiglia niente e le regole d'invio (`puoInviare`) restano quelle di prima.
   if (doc.storno_sdi === "non_inviata") {
     return doc.tipo === "nota_credito"
       ? { fase: "stornata_non_inviata", etichetta: "Non inviata", tono: "neutro",
