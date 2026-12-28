@@ -25011,6 +25011,8 @@ const dizionario: Dizionario = {
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "«{nome}» اتعملت، بس الـPipeline بتاعها لسه متحددش.",
   "Il preventivo è cambiato": "عرض السعر اتغيّر",
   "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "وصف المسودة وبنودها والمبلغ والدفعات اتحدّثوا.",
+  "I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo.": "البيانات اللي اتقرت من العقد المستورد اتشالت: لو لسه محتاجها، استورده تاني.",
+  "I costi di questo computo non si leggono. Non è stato modificato niente: riprova fra poco.": "تكاليف الكشف ده مش بتتقري. مفيش حاجة اتغيرت: جرّب تاني بعد شوية.",
   "Il preventivo della bozza non è più disponibile": "عرض السعر بتاع المسودة مبقاش متاح",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "البيانات هتفضل هنا، بس الشغلانة مش هتبقى مربوطة بعرض سعر.",
   "La copia parte in bozza, senza l'analisi costi.": "النسخة بتبدأ كمسودة، من غير تحليل التكاليف.",

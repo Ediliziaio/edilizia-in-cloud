@@ -25011,6 +25011,8 @@ const dizionario: Dizionario = {
   "«{nome}» è stata creata, ma la sua pipeline non è assegnata.": "“{nome}” was created, but its pipeline is not assigned.",
   "Il preventivo è cambiato": "The quote has changed",
   "Descrizione, righe, importo e pagamenti della bozza sono stati aggiornati.": "Description, lines, amount and payments of the draft have been updated.",
+  "I dati letti dal contratto importato sono stati tolti: se servono ancora, importalo di nuovo.": "The data read from the imported contract has been removed: if you still need it, import it again.",
+  "I costi di questo computo non si leggono. Non è stato modificato niente: riprova fra poco.": "The costs of this bill of quantities can't be read. Nothing has been changed: try again shortly.",
   "Il preventivo della bozza non è più disponibile": "The draft's quote is no longer available",
   "I dati restano qui, ma la commessa non sarà collegata a un preventivo.": "The data stays here, but the job will not be linked to a quote.",
   "La copia parte in bozza, senza l'analisi costi.": "The copy starts as a draft, without the cost analysis.",

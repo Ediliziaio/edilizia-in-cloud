@@ -51,13 +51,18 @@ export function righeDaComputo(d: Pick<DatiCommessaComputo, "bozza" | "aliquotaI
     // preventivo moltiplica e basta: a Genzano 6.352,39 € diventavano 635.238,90 € (17/11/2026).
     // Si scrive a corpo, con l'importo giusto, e la base resta nella descrizione.
     const percento = ePercentuale(v.unita) && c.importo !== null;
+    // A corpo il prezzo vale una volta sola: la quantità dichiarata resta nella descrizione. Prima finiva nella riga e
+    // moltiplicava importo e costo; una voce a corpo senza quantità valeva zero (28/12/2026).
+    const corpo = !percento && v.progressione_dati?.basePrezzo === "corpo";
+    const notaCorpo = corpo && c.quantita !== null && Math.abs(c.quantita) !== 1
+      ? `A corpo, per ${Math.abs(c.quantita).toLocaleString("it-IT", { maximumFractionDigits: 3 })} ${v.unita}`.trim() : null;
     const notaPercento = percento ? `${c.prezzo ?? 0}% di ${(Math.abs(c.quantita ?? 0)).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : null;
     return {
       quote_id: quoteId, company_id: d.companyId, item_type: "service", item_category: "posa",
-      name: (nome || "Lavorazione").slice(0, 500), description: [resto.join("\n").trim(), notaPercento].filter(Boolean).join("\n") || null,
-      quantity: percento ? (c.importo! < 0 ? -1 : 1) : (c.quantita ?? 0),
+      name: (nome || "Lavorazione").slice(0, 500), description: [resto.join("\n").trim(), notaPercento, notaCorpo].filter(Boolean).join("\n") || null,
+      quantity: percento ? (c.importo! < 0 ? -1 : 1) : corpo ? (v.detrazione || (c.quantita ?? 0) < 0 ? -1 : 1) : (c.quantita ?? 0),
       unit_price: percento ? Math.abs(c.importo!) : (c.prezzo ?? 0),
-      unit_of_measure: percento ? "a corpo" : (v.unita || null), vat_rate: aliquotaVoce(v, d.aliquotaIva),
+      unit_of_measure: percento || corpo ? "a corpo" : (v.unita || null), vat_rate: aliquotaVoce(v, d.aliquotaIva),
       discount_percent: 0, sort_order: k, is_optional: false, mostra_nel_pdf: true,
       codice_prezzario: v.tariffa.trim() || null,
       // Anche il costo di una percentuale è una percentuale della stessa base, e la riga è diventata «1 a corpo».

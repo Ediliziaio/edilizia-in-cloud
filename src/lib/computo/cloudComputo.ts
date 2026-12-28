@@ -71,7 +71,9 @@ export async function leggiComputoCloud(companyId: string, id: string, { includi
   catch (e) { console.error("Bozza computo non leggibile", id, e); throw new Error("Questo preventivo ha dati che non si riescono a leggere. Non è stato modificato: riprova o contatta l’assistenza.", { cause: e }); }
   if (!includiCosti) {costiPresenti.delete(id);return { id: data.id, revision: data.revision, updatedAt: data.updated_at, bozza };}
   // Chi non ha il permesso riceve zero righe: la bozza resta senza costi, come deve.
-  const { data: riga } = await db.from("computo_preventivo_costi").select("costi").eq("company_id", companyId).eq("draft_id", id).maybeSingle();
+  const { data: riga, error: erroreCosti } = await db.from("computo_preventivo_costi").select("costi").eq("company_id", companyId).eq("draft_id", id).maybeSingle();
+  // Una lettura fallita non è «senza costi»: il primo salvataggio scriverebbe la bozza così, e i costi si perderebbero (28/12/2026).
+  if (erroreCosti) throw new Error("I costi di questo computo non si leggono. Non è stato modificato niente: riprova fra poco.");
   const costi = riga?.costi && typeof riga.costi === "object" && !Array.isArray(riga.costi) ? riga.costi as Record<string, unknown> : null;
   if (costi) costiPresenti.add(id);else costiPresenti.delete(id);
   return { id: data.id, revision: data.revision, updatedAt: data.updated_at,

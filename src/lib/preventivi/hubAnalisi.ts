@@ -18,6 +18,9 @@ export type RigaAnalisi = {
   refused_reason: string | null;
   ai_close_probability_pct: number | null;
   discount_percent: number | null;
+  subtotal?: number | null;
+  discount_amount?: number | null;
+  prezzo_manuale?: number | null;
   commission_amount_snapshot: number | null;
   totale_costo_interno: number | null;
   margine_totale_percentuale: number | null;
@@ -45,11 +48,8 @@ export function mediana(values: number[]) {
 }
 
 export function margine(r: RigaAnalisi) {
-  // Zero senza costi è anche il valore iniziale sui dati storici.
-  return r.totale_costo_interno == null ||
-    (r.totale_costo_interno === 0 && r.margine_totale_percentuale === 0)
-    ? null
-    : r.margine_totale_percentuale;
+  // Zero è il valore di partenza della colonna: senza un costo scritto il margine non si sa, nemmeno se dice 100%.
+  return Number(r.totale_costo_interno) > 0 ? r.margine_totale_percentuale : null;
 }
 export function filtroRighe(rows: RigaAnalisi[], sp: string, stato: string) {
   return rows.filter(

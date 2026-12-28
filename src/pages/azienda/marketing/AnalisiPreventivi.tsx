@@ -1,3 +1,4 @@
+import { conCostiDalleRighe } from "@/lib/preventivi/costiDaRighe";
 import { preventivoDelModulo } from "@/lib/moduli/quoteBridge";
 import { euroTot } from "@/lib/preventivi/hubAnalisi";
 import { useState, useMemo, type ReactNode } from "react";
@@ -105,7 +106,7 @@ function Report({ company, user }: { company: string; user?: string }) {
           supabase
             .from("quotes")
             .select(
-              "id,source,quote_number,status,created_at,total,approval_status,salesperson_id,tipo_lavoro,template_id,viewed_at,sent_at,signed_at,refused_motivo,refused_reason,ai_close_probability_pct,discount_percent,commission_amount_snapshot,totale_costo_interno,margine_totale_percentuale",
+              "id,source,quote_number,status,created_at,total,approval_status,salesperson_id,tipo_lavoro,template_id,viewed_at,sent_at,signed_at,refused_motivo,refused_reason,ai_close_probability_pct,discount_percent,subtotal,discount_amount,prezzo_manuale,commission_amount_snapshot,totale_costo_interno,margine_totale_percentuale",
             )
             .eq("company_id", company)
             .is("deleted_at", null)
@@ -123,8 +124,10 @@ function Report({ company, user }: { company: string; user?: string }) {
         supabase.from("quote_templates").select("id,name").eq("company_id", company),
       ]);
       if (people.error) throw people.error;
+      // La pagina la apre solo chi vede costi o margini. Il costo che manca in testata si somma dalle righe.
+      const completi = await conCostiDalleRighe(supabase, company, rows);
       return {
-        rows: rows.map((r) =>
+        rows: completi.map((r) =>
           canViewMargins ? r : { ...r, margine_totale_percentuale: null, commission_amount_snapshot: null },
         ),
         people: people.data ?? [],
