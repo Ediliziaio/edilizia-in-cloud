@@ -45,3 +45,23 @@ describe('anteprima PDF multicanale',()=>{
    expect(file.name).toBe('Prova.pdf');
  });
 });
+
+describe('collegamento scaduto',()=>{
+ const wa=[{id:'wa',nome:'Contratto.pdf',mime:'application/pdf',companyWaMessageId:'message-id'}];
+ it('dopo nove minuti «Apri o scarica» chiede un collegamento nuovo prima di aprire il file',async()=>{
+   m.company.mockResolvedValueOnce({url:'https://files.demo.invalid/vecchio.pdf'}).mockResolvedValueOnce({url:'https://files.demo.invalid/nuovo.pdf'});
+   const scheda={opener:window as unknown,location:{href:''},close:vi.fn()};
+   const apri=vi.spyOn(window,'open').mockReturnValue(scheda as unknown as Window);
+   mount(wa);const link=await screen.findByRole('link',{name:'Apri o scarica Contratto.pdf'});
+   const dopo=Date.now()+600000;vi.spyOn(Date,'now').mockReturnValue(dopo);
+   expect(fireEvent.click(link)).toBe(false);
+   await vi.waitFor(()=>expect(scheda.location.href).toBe('https://files.demo.invalid/nuovo.pdf'));
+   expect(apri).toHaveBeenCalledTimes(1);expect(scheda.opener).toBeNull();
+ });
+ it('un collegamento ancora buono si apre direttamente',async()=>{
+   const apri=vi.spyOn(window,'open').mockReturnValue(null);
+   mount(wa);const link=await screen.findByRole('link',{name:'Apri o scarica Contratto.pdf'});
+   link.addEventListener('click',e=>{expect(e.defaultPrevented).toBe(false);});
+   fireEvent.click(link);expect(apri).not.toHaveBeenCalled();expect(m.company).toHaveBeenCalledTimes(1);
+ });
+});

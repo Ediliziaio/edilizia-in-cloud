@@ -138,3 +138,14 @@ it("dentro la scheda di una trattativa, anche dal telefono, resta il modulo", as
   apri(salvato, { schermateTelefono: false });
   expect(await screen.findByRole("button", { name: "Salva modifiche" })).toBeTruthy();
 });
+
+it("dal computer un appuntamento nuovo non propone oggi: senza un giorno scelto non si salva", async () => {
+  w.mobile = false;
+  apri(null, { defaultDate: undefined, defaultContactId: "c1", defaultTitle: "Presentazione offerta" });
+  // Cambiare solo l'ora era il modo in cui partiva al cliente la data di oggi.
+  fireEvent.change(await screen.findByLabelText("Ora inizio *"), { target: { value: "17:10" } });
+  expect(screen.getByRole("button", { name: "Seleziona data" })).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: "Prenota appuntamento" }).at(-1)!);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(w.scritte.filter((s) => s.tabella === "appointments")).toEqual([]);
+});
