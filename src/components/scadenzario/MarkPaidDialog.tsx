@@ -104,7 +104,7 @@ function ModuloPagamento({ scadenza, open, onOpenChange, onConfirm, isPending }:
             </div>
           </div>
 
-          {pagamentoFuturo && <p role="alert" className="text-sm text-destructive max-sm:col-span-2">{t("La data non può essere futura.")}</p>}
+          {pagamentoFuturo && <p role="alert" className="text-sm text-destructive max-sm:col-span-2">{t("Scegli una data non futura.")}</p>}
           {conEffetto && (
             <div className="grid grid-cols-2 gap-3 max-sm:col-span-2 max-sm:gap-2">
               <div className="space-y-2">
