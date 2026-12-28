@@ -14,6 +14,8 @@ export interface UscitaPerDdt {
   destinatario: string;
   /** Righe dell'uscita: proposte come numero di colli. */
   righe: number;
+  /** Nel prelievo è stato scelto un fornitore: la bolla parte come «Reso», non come vendita. */
+  reso_fornitore?: boolean;
 }
 
 /** Il nome del destinatario di un'uscita, come si legge nell'elenco. */

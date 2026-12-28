@@ -31,6 +31,9 @@ import {
   YAxis,
 } from "recharts";
 
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { useAuth } from "@/contexts/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -247,15 +250,25 @@ export function dividiPerNatura(costs: UnifiedCost[], month: Date, mode: PeriodM
 }
 
 /** Cosa c'è da pagare: le stime del personale restano fuori, non sono un debito con una data. */
-export function costiDaPagare(costs: UnifiedCost[], oggi: Date) {
-  const scaduti: UnifiedCost[] = [], prossimi: UnifiedCost[] = [];
+/** Rata ancora aperta di un costo: `residuo` è quanto manca (IVA compresa), vuoto se non si può leggere. */
+export interface RataAperta { id: string; scadenza: string; residuo: number | null }
+/** Una riga di «Cosa devi pagare»: il costo, o una sua rata con quello che ne resta. */
+export type DaPagare = UnifiedCost & { chiave?: string; daPagare?: number | null };
+
+export function costiDaPagare(costs: UnifiedCost[], oggi: Date, rate?: Map<string, RataAperta[]>) {
+  const scaduti: DaPagare[] = [], prossimi: DaPagare[] = [];
   for (const c of costs) {
     if (c.annullato_il || c.is_paid || c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) continue;
-    const due = parseDue(c.due_date);
-    if (!due) continue;
-    (due < oggi ? scaduti : prossimi).push(c);
+    // Con le rate contano loro: la data e quello che resta, tolti acconti e banca.
+    const voci: DaPagare[] = rate?.get(c.id)
+      ?.filter((r) => r.residuo === null || r.residuo > 0)
+      .map((r) => ({ ...c, chiave: r.id, due_date: r.scadenza, daPagare: r.residuo })) ?? [c];
+    for (const v of voci) {
+      const due = parseDue(v.due_date);
+      if (due) (due < oggi ? scaduti : prossimi).push(v);
+    }
   }
-  prossimi.sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : Number(b.amount) - Number(a.amount)));
+  prossimi.sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : Number(b.daPagare ?? b.amount) - Number(a.daPagare ?? a.amount)));
   return { scaduti, prossimi };
 }
 
@@ -290,7 +303,15 @@ export function CostsOverviewTab({
     [allCosts, month, mode],
   );
   const nature = useMemo(() => dividiPerNatura(allCosts, month, mode), [allCosts, month, mode]);
-  const daPagare = useMemo(() => costiDaPagare(allCosts, startOfDay(new Date())), [allCosts]);
+  const rate = useRateAperte(companyId);
+  const daPagare = useMemo(() => {
+    const oggi = startOfDay(new Date());
+    if (rate.data) return costiDaPagare(allCosts, oggi, rate.data);
+    // Finché le rate non sono lette (o non si leggono) l'elenco c'è, gli importi no: l'intero sarebbe sbagliato.
+    const { scaduti, prossimi } = costiDaPagare(allCosts, oggi);
+    const senzaImporto = (c: DaPagare): DaPagare => ({ ...c, daPagare: null });
+    return { scaduti: scaduti.map(senzaImporto), prossimi: prossimi.map(senzaImporto) };
+  }, [allCosts, rate.data]);
   const idTrend = idSvg(useId());
   const fermoTrend = usePreferisceMenoMovimento();
   // Riga sopra il grafico: mese più caro, media dei 12 mesi, ultimo mese contro la media.
@@ -663,8 +684,38 @@ function NaturaCosti({ nature, totale, onApri }: {
   );
 }
 
-const lordo = (c: UnifiedCost) =>
-  calculateGrossFromNet(Number(c.amount) || 0, Number(c.vat_rate ?? (c as { supplier?: { vat_rate?: number | null } | null }).supplier?.vat_rate ?? 0) || 0).grossAmount;
+/** Le rate aperte per costo, con lo stesso residuo dello Scadenzario e della scheda fornitore. */
+function useRateAperte(companyId?: string) {
+  return useQuery({
+    queryKey: ["costi-rate-aperte", companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const [rate, residui] = await Promise.all([
+        loadCatalogPages<{ id: string; company_cost_id: string; scadenza: string; importo: number | null }>((from, to) =>
+          supabase.from("rate_fornitori").select("id, company_cost_id, scadenza, importo").eq("company_id", companyId!)
+            .not("stato", "in", "(pagata,stornata)").order("id").range(from, to)),
+        loadCatalogPages<{ id: string; residuo: number | null }>((from, to) =>
+          supabase.rpc("scadenzario_rate_fornitori", { p_company_id: companyId! }).select("id, residuo").order("id").range(from, to)),
+      ]);
+      const resto = new Map(residui.map((r) => [r.id, r.residuo]));
+      const perCosto = new Map<string, RataAperta[]>();
+      for (const r of rate) {
+        const residuo = resto.get(r.id);
+        const lista = perCosto.get(r.company_cost_id) ?? [];
+        lista.push({ id: r.id, scadenza: r.scadenza, residuo: residuo == null ? null : Number(residuo) });
+        perCosto.set(r.company_cost_id, lista);
+      }
+      return perCosto;
+    },
+  });
+}
+
+const lordo = (c: DaPagare): number | null =>
+  c.daPagare !== undefined ? c.daPagare
+    : calculateGrossFromNet(Number(c.amount) || 0, Number(c.vat_rate ?? (c as { supplier?: { vat_rate?: number | null } | null }).supplier?.vat_rate ?? 0) || 0).grossAmount;
+/** Un importo che non si può leggere è «—», e la somma a cui manca una parte pure. */
+const euro = (n: number | null) => (n === null ? "—" : formatCurrency(n));
+const somma = (lista: DaPagare[]) => lista.reduce<number | null>((n, c) => { const v = lordo(c); return n === null || v === null ? null : n + v; }, 0);
 
 /** Cosa c'è da pagare: prima quanto è già scaduto, poi le prossime scadenze in ordine di data. */
 function ProssimiPagamenti({ daPagare, onScaduti, onCosto }: {
@@ -689,7 +740,7 @@ function ProssimiPagamenti({ daPagare, onScaduti, onCosto }: {
               <span className="min-w-0 flex-1 truncate font-medium">
                 {tipo === "fixed" ? t("Spese fisse scadute") : t("Spese variabili scadute")} · {lista.length}
               </span>
-              <strong className="shrink-0 tabular-nums">{formatCurrency(lista.reduce((n, c) => n + lordo(c), 0))}</strong>
+              <strong className="shrink-0 tabular-nums">{euro(somma(lista))}</strong>
               <ArrowRight aria-hidden className="size-3.5 shrink-0" />
             </button>
           );
@@ -706,13 +757,13 @@ function ProssimiPagamenti({ daPagare, onScaduti, onCosto }: {
                     {c.name}
                     {(c.supplierName || c.order?.order_code) && <span className="text-muted-foreground"> · {c.supplierName || c.order?.order_code}</span>}
                   </span>
-                  <strong className="shrink-0 font-semibold tabular-nums">{formatCurrency(lordo(c))}</strong>
+                  <strong className="shrink-0 font-semibold tabular-nums">{euro(lordo(c))}</strong>
                 </>
               );
               const riga = "tap-compact flex w-full items-center gap-2 py-2 text-left text-sm";
               // Un costo che nasce in commessa si apre là; uno registrato a mano apre la sua scheda.
               return (
-                <li key={c.id}>
+                <li key={c.chiave ?? c.id}>
                   {!c.isFromOrder ? <button type="button" onClick={() => onCosto(c)} className={cn(riga, "hover:text-primary")}>{dentro}</button>
                     : c.order ? <Link to={`/azienda/ordini/${c.order.id}`} className={cn(riga, "hover:text-primary")}>{dentro}</Link>
                     : <div className={riga}>{dentro}</div>}
