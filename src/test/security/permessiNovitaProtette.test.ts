@@ -29,6 +29,8 @@ const ROTTE_PER_TUTTI = new Set([
   // un ruolo gare dal database (useGarePilot → gare_pilot_role, altrimenti torna alla home);
   // Centralino con withCompanyPermission dentro CentralinoRouter, scheda per scheda.
   "gare/*", "centralino",
+  // Guide e video: aperta a tutti di proposito, ognuno vede quelle delle pagine che può usare.
+  "guide",
   // Il centro attività del proprio assistente, come «silvio-ai»: cosa legge lo decidono i suoi strumenti.
   "silvio-ai/attivita",
   // Solo rimandi: la pagina di arrivo ha il suo permesso.
