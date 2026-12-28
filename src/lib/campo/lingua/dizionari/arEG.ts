@@ -71659,6 +71659,8 @@ const dizionario: Dizionario = {
   "IVA, liquidazioni e F24 → Contabilità generale": "IVA والتسويات وF24 → المحاسبة العامة",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "بروتوكول الموقع: رقم متسلسل لكل شغلانة، مش بيبدأ من الأول في يناير",
   "Prot. cantiere": "بروتوكول الموقع",
+  "Protocollo aggiornato": "تم تحديث رقم البروتوكول",
+  "Vuoto: il prossimo numero": "فارغ: الرقم التالي",
   "Protocollo cantiere:": "بروتوكول الموقع:",
   "Ricezione e detraibilità degli acquisti": "استلام المشتريات وقابليتها للخصم",
   "{collegate} collegate al listino generale: il prezzo di questo committente vale anche nei rapportini.": "{collegate} مربوطة بقايمة الأسعار العامة: سعر صاحب الشغل ده بيسري كمان في التقارير.",

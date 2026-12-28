@@ -71659,6 +71659,8 @@ const dizionario: Dizionario = {
   "IVA, liquidazioni e F24 → Contabilità generale": "IVA, Abrechnungen und F24 → Hauptbuchhaltung",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "Protokoll der Baustelle: eine laufende Nummer pro Auftrag, die im Januar nicht neu anfängt",
   "Prot. cantiere": "Prot. Baustelle",
+  "Protocollo aggiornato": "Protokollnummer aktualisiert",
+  "Vuoto: il prossimo numero": "Leer: die nächste Nummer",
   "Protocollo cantiere:": "Protokoll Baustelle:",
   "Ricezione e detraibilità degli acquisti": "Eingang und Abzugsfähigkeit der Einkäufe",
   "{collegate} collegate al listino generale: il prezzo di questo committente vale anche nei rapportini.": "{collegate} mit der allgemeinen Preisliste verknüpft: der Preis dieses Auftraggebers gilt auch in den Tagesberichten.",

@@ -71659,6 +71659,8 @@ const dizionario: Dizionario = {
   "IVA, liquidazioni e F24 → Contabilità generale": "IVA، التصفيات وF24 → المحاسبة العامة",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "البروتوكول ديال الشانطي: رقم متسلسل لكل كوميسا، ما كيبداش من جديد فيناير",
   "Prot. cantiere": "بروتوكول الشانطي",
+  "Protocollo aggiornato": "تبدل رقم البروتوكول",
+  "Vuoto: il prossimo numero": "خاوي: الرقم اللي جاي",
   "Protocollo cantiere:": "بروتوكول الشانطي:",
   "Ricezione e detraibilità degli acquisti": "الاستلام وقابلية الخصم ديال الشرا",
   "{collegate} collegate al listino generale: il prezzo di questo committente vale anche nei rapportini.": "{collegate} مربوطين بالليستينو العام: الثمن ديال هاد مول المشروع كيصلح حتى فالرابورتينوات.",

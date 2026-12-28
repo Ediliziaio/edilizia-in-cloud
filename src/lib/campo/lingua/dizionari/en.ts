@@ -71659,6 +71659,8 @@ const dizionario: Dizionario = {
   "IVA, liquidazioni e F24 → Contabilità generale": "VAT, settlements and F24 → General ledger",
   "Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio": "Job site protocol number: one running number per job, which doesn't start again in January",
   "Prot. cantiere": "Site prot.",
+  "Protocollo aggiornato": "Protocol number updated",
+  "Vuoto: il prossimo numero": "Empty: the next number",
   "Protocollo cantiere:": "Site protocol number:",
   "Ricezione e detraibilità degli acquisti": "Receiving and deductibility of purchases",
   "{collegate} collegate al listino generale: il prezzo di questo committente vale anche nei rapportini.": "{collegate} linked to the general price list: this client's price also applies in the daily reports.",
