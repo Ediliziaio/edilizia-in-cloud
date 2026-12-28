@@ -188,6 +188,15 @@ export function calcolaTotaliDocumento(
     esigibilitaDefault: options.esigibilitaDefault,
   });
 
+  // Con più aliquote ogni riepilogo si arrotonda per conto suo e la somma può scostarsi di un centesimo
+  // dall'imponibile: il controllo prima dell'invio blocca la fattura. Lo scarto va sulla base più grande.
+  const scarto = round2(imponibile_totale - riepilogo_iva.reduce((s, r) => s + r.imponibile, 0));
+  if (scontoGlobaleValore && scarto !== 0 && riepilogo_iva.length > 1) {
+    const grande = riepilogo_iva.reduce((a, b) => (Math.abs(b.imponibile) > Math.abs(a.imponibile) ? b : a));
+    grande.imponibile = round2(grande.imponibile + scarto);
+    grande.imposta = grande.natura ? 0 : impostaSuImponibile(grande.imponibile, parseFloat(grande.aliquota) || 0);
+  }
+
   const rivalsa_importo = options.rivalsaInps && options.rivalsaAliquota ? round2(imponibile_totale * (options.rivalsaAliquota / 100)) : 0;
   const ivaDellaRivalsa = ivaRivalsa(computed);
   if (rivalsa_importo > 0 && ivaDellaRivalsa) {
@@ -375,10 +384,11 @@ export function validateDocumento(
       });
     }
     // Una voce senza importo (riga descrittiva: quantità 0, prezzo 0) è ammessa; con un prezzo serve la quantità.
-    if (!isNC && r.quantita <= 0 && (Number(r.prezzo_unitario) || 0) !== 0) {
+    // Nelle note la quantità può essere negativa, mai zero: l'XML scriverebbe 1 × prezzo con totale 0.
+    if ((isNC ? Number(r.quantita) === 0 : r.quantita <= 0) && (Number(r.prezzo_unitario) || 0) !== 0) {
       errors.push({
         field: `righe[${i}].quantita`,
-        message: `Riga ${i + 1}: quantità deve essere > 0`,
+        message: isNC ? `Riga ${i + 1}: quantità 0 con un prezzo. Togli la riga o azzera il prezzo` : `Riga ${i + 1}: quantità deve essere > 0`,
         severity: "error",
       });
     }

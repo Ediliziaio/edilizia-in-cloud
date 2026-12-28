@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Trash2, Upload, ArrowDownLeft, ArrowUpRight } from "lucide-react";
@@ -55,7 +57,7 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
 
   async function handleAdd() {
     setErroreSalvataggio(null);
-    const raw = Number(String(form.amount).replace(",", "."));
+    const raw = numeroScritto(form.amount) ?? NaN;
     if (!account?.id || !form.date || !isFinite(raw) || raw === 0) {
       setErroreSalvataggio(t("Indica una data e un importo diverso da zero."));
       return;
@@ -103,7 +105,7 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
               </div>
             </div>
             <div><Label className="text-xs">{t("Descrizione")}</Label><Input value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder={t("Es. Pagamento fornitore X")} /></div>
-            <div><Label className="text-xs">{t("Importo €")}</Label><Input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0,00" /></div>
+            <div><Label className="text-xs">{t("Importo €")}</Label><CampoNumeroIT aria-label={t("Importo €")} testo={form.amount} onTesto={(testo) => setForm((f) => ({ ...f, amount: testo }))} placeholder="0,00" /></div>
             {erroreSalvataggio && <p role="alert" className="text-sm text-destructive">{erroreSalvataggio}</p>}
             <div className="flex justify-end gap-2">
               <Button size="sm" variant="ghost" disabled={!canReconcileBankTransactions} onClick={() => setAdding(false)}>{t("Annulla")}</Button>
@@ -139,7 +141,8 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
                 aria-label={t("Elimina movimento")}
                 onClick={async () => {
                   if (await confirm({ title: t("Eliminare il movimento?"), description: t("L'operazione non può essere annullata."), confirmLabel: t("Elimina"), variant: "destructive" })) {
-                    await deleteTx.mutateAsync(r.id); txQuery.refetch();
+                    // Il motivo del rifiuto (movimento abbinato) lo dice già l'avviso della mutazione.
+                    await deleteTx.mutateAsync(r.id).catch((): undefined => undefined); void txQuery.refetch();
                   }
                 }}
               ><Trash2 className="h-4 w-4" /></button>

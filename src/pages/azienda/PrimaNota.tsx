@@ -197,7 +197,7 @@ function PrimaNotaInner() {
   // Chi cerca un nome non sa in che mese sta: la ricerca guarda tutte le date, non il periodo aperto.
   const cercaSuTutteLeDate = search.trim() !== "";
 
-  const { entries, isLoading, erroreElenco, ricaricaElenco, totalCount, totalPages, saldo, isSaldoLoading, saldoError, ricaricaSaldo, monthlyChart, create, remove, removeMany, update, updateNotes, fetchAllForExport } = usePrimaNota({
+  const { entries, isLoading, erroreElenco, ricaricaElenco, totalCount, totalPages, saldo, isSaldoLoading, saldoError, ricaricaSaldo, monthlyChart, create, remove, removeMany, update, updateNotes, fetchAllForExport, saldoPrimaDelPeriodo } = usePrimaNota({
     fromDate: cercaSuTutteLeDate ? undefined : fromDate,
     toDate: cercaSuTutteLeDate ? undefined : toDate,
     direction: direction || undefined,
@@ -287,6 +287,11 @@ function PrimaNotaInner() {
   }, [monthlyChart]);
   const conGrafico = !vistaCompatta && chartData.some((d) => d.entrate > 0 || d.uscite > 0);
 
+  // Con una ricerca l'elenco va su tutte le date: il documento lo dice, invece di scrivere il mese scelto.
+  const dalStampa = cercaSuTutteLeDate ? "" : fromDate;
+  const alStampa = cercaSuTutteLeDate ? "" : toDate;
+  const nomeFile = `prima-nota-${dalStampa || alStampa ? [dalStampa, alStampa].filter(Boolean).join("-") : "tutto"}`;
+
   // Esporta TUTTE le righe filtrate (non solo la pagina visibile): prima il CSV
   // conteneva solo i 50 movimenti della pagina corrente → export incompleto.
   const exportCSV = async () => {
@@ -312,7 +317,7 @@ function PrimaNotaInner() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `prima-nota-${fromDate}-${toDate}.csv`;
+      a.download = `${nomeFile}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -350,7 +355,7 @@ function PrimaNotaInner() {
     setPreparo(true);
     try {
       const movimenti = await preparaRegistro();
-      if (movimenti) setStampa(htmlRegistroPrimaNota({ azienda: intestazione, movimenti, dal: fromDate, al: toDate }));
+      if (movimenti) setStampa(htmlRegistroPrimaNota({ azienda: intestazione, movimenti, saldoIniziale: await saldoPrimaDelPeriodo(), dal: dalStampa, al: alStampa }));
     } catch { toast.error(t("Non riesco a preparare la stampa: riprova.")); }
     finally { setPreparo(false); }
   };
@@ -360,13 +365,13 @@ function PrimaNotaInner() {
     try {
       const movimenti = await preparaRegistro();
       if (!movimenti) return;
-      const registro = costruisciRegistro(movimenti);
+      const registro = costruisciRegistro(movimenti, await saldoPrimaDelPeriodo());
       await exportXlsx({
-        filename: `prima-nota-${fromDate}-${toDate}.xlsx`,
+        filename: `${nomeFile}.xlsx`,
         brand: {
           company_name: intestazione.ragione_sociale || undefined,
           title: "Prima nota",
-          subtitle: periodoInLettere(fromDate, toDate),
+          subtitle: periodoInLettere(dalStampa, alStampa),
         },
         sheets: [{
           name: "Prima nota",
