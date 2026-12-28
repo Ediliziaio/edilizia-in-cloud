@@ -84512,5 +84512,7 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Cobro anulado",
   "Aggiornamento dal programma": "Actualización del programa",
   "Aggiornamento rifiutato": "Actualización rechazada",
+  "Non riesco a caricare le sedi": "No consigo cargar las sedes",
+  "Nessuna sincronizzazione.": "Ninguna sincronización.",
 };
 export default dizionario;

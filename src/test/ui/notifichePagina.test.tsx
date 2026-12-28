@@ -86,6 +86,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("Messaggi programmati: la riga", () => {
+  it("si legge in italiano, senza sigle tecniche", async () => {
+    stato.admin = true;
+    const base = flusso("f1", "Primo del mese", "published");
+    stato.flussi = [{ ...base, bulk_trigger_config: { ...base.bulk_trigger_config, cron: "0 9 1 * *", target: { type: "all_company_admins", value: "" } } }];
+    apri();
+    await espandiMessaggi();
+    expect(screen.getByText("È il giorno 1 del mese, alle 09:00 · tutti gli amministratori · nella chat")).toBeInTheDocument();
+    expect(screen.queryByText(/silvio_chat|all_company_admins|0 9 1/)).toBeNull();
+  });
+});
+
 describe("Notifiche: l'ordine nuovo", () => {
   it("Avvisi, poi Orari di silenzio, poi i messaggi automatici; niente titolo di primo livello", async () => {
     apri(); await caricata();

@@ -84794,5 +84794,7 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Încasare anulată",
   "Aggiornamento dal programma": "Actualizare din program",
   "Aggiornamento rifiutato": "Actualizare respinsă",
+  "Non riesco a caricare le sedi": "Nu reușesc să încarc sediile",
+  "Nessuna sincronizzazione.": "Nicio sincronizare.",
 };
 export default dizionario;

@@ -46,6 +46,8 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
   const [iniziale, setIniziale] = useState<Snapshot | null>(null);
   const [errore, setErrore] = useState(false);
   const [confermaVuota, setConfermaVuota] = useState(false);
+  // Il nome della commessa scelta: la ricerca si svuota subito dopo, e con lei i suoi risultati.
+  const [scelti, setScelti] = useState<Record<string, string>>({});
   const inSalvataggio = useRef(false);
   const { data: riferimenti = [], isLoading: riferimentiInCaricamento, isError: riferimentiFalliti, refetch: rileggiRiferimenti } = useOrdiniByFattura(fatturaId);
   const { data: risultati = [], isLoading: cercaInCorso, isError: ricercaFallita } = useSearchOrders(companyId, ricerca);
@@ -92,19 +94,35 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
     onError: () => setErrore(true),
     onSettled: () => { inSalvataggio.current = false; },
   });
+  // Le quote già salvate su commesse che non sono tra i riferimenti né nell'ultima ricerca: il nome si rilegge per id.
+  const daNominare = righe.map(r => r.ordine_id).filter(id => !scelti[id] && !riferimenti.some(l => l.ordine_id === id && l.ordine) && !risultati.some(o => o.id === id)).sort();
+  const { data: riletti = [] } = useQuery({
+    queryKey: ["fattura-quote-nomi", companyId, daNominare],
+    enabled: aperto && !!companyId && daNominare.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("orders").select("id, order_code, description").in("id", daNominare).eq("company_id", companyId!);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   if (!fatturaId) return null;
   const riferimentiDiversi = new Set([ordineId, ...riferimenti.map(r => r.ordine_id)].filter(Boolean)).size;
   const nomi = new Map<string, string>();
   for (const link of riferimenti) if (link.ordine) nomi.set(link.ordine_id, [link.ordine.order_code, link.ordine.description].filter(Boolean).join(" · "));
   for (const ordine of risultati) nomi.set(ordine.id, [ordine.order_code, ordine.description].filter(Boolean).join(" · "));
   if (ordineId && !nomi.has(ordineId)) nomi.set(ordineId, t("Commessa principale"));
+  const nomeRiga = (id: string) => {
+    const letta = riletti.find(o => o.id === id);
+    return scelti[id] || (letta ? [letta.order_code, letta.description].filter(Boolean).join(" · ") : "") || nomi.get(id) || `${t("Commessa collegata")} · ${id.slice(0, 8)}`;
+  };
   const candidati = [...nomi.entries()].filter(([id, nome]) => !righe.some(r => r.ordine_id === id) && (!ricerca || nome.toLocaleLowerCase().includes(ricerca.toLocaleLowerCase())));
   const importi = righe.map(r => leggiQuota(r.importo));
   const somma = importi.reduce<number>((s, n) => s + (n ?? 0), 0);
   const totale = Math.round((iniziale?.totale ?? 0) * 100);
   const valida = !sospesa && !!iniziale && (righe.length > 0 || confermaVuota) && righe.every((r, i) => !!r.ordine_id && importi[i] != null) && new Set(righe.map(r => r.ordine_id)).size === righe.length && somma <= totale;
-  const scegli = (id: string) => {
+  const scegli = (id: string, nome: string) => {
     if (!id || righe.some(r => r.ordine_id === id)) return;
+    setScelti(s => ({ ...s, [id]: nome }));
     setRighe(r => [...r, { ordine_id: id, importo: "" }]); setConfermaVuota(false); setRicerca("");
   };
   const apri = () => {
@@ -136,7 +154,7 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
         <p className="text-sm">{t("Totale fattura")}: <strong>{formatCurrency(iniziale?.totale ?? 0)}</strong></p>
         {righe.length === 0 && <p className="text-sm text-muted-foreground">{t("Aggiungi una commessa e inserisci la sua quota.")}</p>}
         <div className="space-y-2">{righe.map((r, i) => <div key={r.ordine_id} className="flex items-center gap-2 rounded-md border p-2">
-          <span className="min-w-0 flex-1 truncate text-sm">{nomi.get(r.ordine_id) || `${t("Commessa collegata")} · ${r.ordine_id.slice(0, 8)}`}</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{nomeRiga(r.ordine_id)}</span>
           <Input className="w-32 text-right" inputMode="decimal" aria-label={t("Quota commessa {n}", { n: i + 1 })} value={r.importo} onChange={e => setRighe(rs => rs.map((x, k) => k === i ? { ...x, importo: e.target.value } : x))} />
           <Button type="button" variant="ghost" size="sm" aria-label={t("Rimuovi commessa {n}", { n: i + 1 })} onClick={() => { setRighe(rs => rs.filter((_, k) => k !== i)); setConfermaVuota(false); }}>×</Button>
         </div>)}</div>
@@ -144,7 +162,7 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
         {cercaInCorso && <p role="status" className="text-xs text-muted-foreground">{t("Ricerca commesse in corso...")}</p>}
         {ricercaFallita && <p role="alert" className="text-xs text-destructive">{t("Ricerca delle commesse non disponibile. Riprova.")}</p>}
         {!cercaInCorso && !ricercaFallita && candidati.length === 0 && <p className="text-xs text-muted-foreground">{t("Nessuna commessa trovata.")}</p>}
-        <div className="max-h-36 overflow-y-auto space-y-1">{candidati.map(([id, nome]) => <button key={id} type="button" onClick={() => scegli(id)} className="w-full rounded-md p-2 text-left text-sm hover:bg-muted">{nome || t("Commessa senza nome")}</button>)}</div>
+        <div className="max-h-36 overflow-y-auto space-y-1">{candidati.map(([id, nome]) => <button key={id} type="button" onClick={() => scegli(id, nome)} className="w-full rounded-md p-2 text-left text-sm hover:bg-muted">{nome || t("Commessa senza nome")}</button>)}</div>
         <p className={somma > totale ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{t("Attribuito {attribuito} · Da attribuire {residuo}", { attribuito: formatCurrency(somma / 100), residuo: formatCurrency(Math.max(0, totale - somma) / 100) })}</p>
         {righe.length === 0 && <label className="flex items-start gap-2 rounded-md border segno-avviso border-orange-300 bg-orange-50 p-3 text-sm text-orange-800"><input type="checkbox" checked={confermaVuota} onChange={e => setConfermaVuota(e.target.checked)} /><span>{t("Confermo che nessun importo della fattura sarà attribuito alle commesse. I riferimenti fiscali non cambiano.")}</span></label>}
         {sospesa && <p role="status" className="text-sm text-destructive">{t("Salva prima le modifiche alla fattura.")}</p>}

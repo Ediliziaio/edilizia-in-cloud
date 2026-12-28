@@ -84512,5 +84512,7 @@ const dizionario: Dizionario = {
   "Incasso annullato": "تلغى الخلاص",
   "Aggiornamento dal programma": "تحيين من البرنامج",
   "Aggiornamento rifiutato": "التحيين ترفض",
+  "Non riesco a caricare le sedi": "ما قدرتش نحمّل الفروع",
+  "Nessuna sincronizzazione.": "ما كايناش أي مزامنة.",
 };
 export default dizionario;

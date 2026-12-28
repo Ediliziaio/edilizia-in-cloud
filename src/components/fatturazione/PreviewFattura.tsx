@@ -21,6 +21,7 @@ import {
   nomeDestinatario,
   nomeModalitaPagamento,
   quantitaLeggibile,
+  rigaSoloTesto,
   temaFattura,
   type MarchioFattura,
   vociRiferimenti,
@@ -189,7 +190,9 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
               </tr>
             </thead>
             <tbody>
-              {righe.map((r, i) => (
+              {righe.map((r, i) => {
+                const soloTesto = rigaSoloTesto(r);
+                return (
                 <tr key={r.id ?? i}>
                   <td className="fd-n">{i + 1}</td>
                   <td className="fd-descrizione">
@@ -197,16 +200,17 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
                     {r.codice_articolo && <div className="fd-sotto">Cod. {r.codice_articolo}</div>}
                     {r.note_riga && <div className="fd-sotto fd-sotto-nota">{r.note_riga}</div>}
                   </td>
-                  <td className="fd-d">{quantitaLeggibile(r.quantita)}</td>
-                  <td className="fd-c">{r.unita_misura}</td>
-                  {!isDdt && <><td className="fd-d">{euro(r.prezzo_unitario)}</td>
+                  <td className="fd-d">{soloTesto ? "" : quantitaLeggibile(r.quantita)}</td>
+                  <td className="fd-c">{soloTesto ? "" : r.unita_misura}</td>
+                  {!isDdt && <><td className="fd-d">{soloTesto ? "" : euro(r.prezzo_unitario)}</td>
                   {conSconto && (
-                    <td className="fd-d">{Number(r.sconto_percentuale) > 0 ? `${quantitaLeggibile(r.sconto_percentuale)}%` : ""}</td>
+                    <td className="fd-d">{!soloTesto && Number(r.sconto_percentuale) > 0 ? `${quantitaLeggibile(r.sconto_percentuale)}%` : ""}</td>
                   )}
-                  <td className="fd-c">{aliquota(r.aliquota_iva, r.natura_iva)}</td>
-                  <td className="fd-d fd-importo">{euro(importoRiga(r))}</td></>}
+                  <td className="fd-c">{soloTesto ? "" : aliquota(r.aliquota_iva, r.natura_iva)}</td>
+                  <td className="fd-d fd-importo">{soloTesto ? "" : euro(importoRiga(r))}</td></>}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

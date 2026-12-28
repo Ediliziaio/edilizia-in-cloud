@@ -256,7 +256,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
             : tr("Cliente / Committente")}
         </Label>
         {hasCliente && !disabled && (
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
             {state.anagrafica_id && snapshot && (
               <Button variant="ghost" size="sm" className="h-7 text-xs px-2 text-muted-foreground" onClick={passaAManuale}>
                 {tr("Inserisci a mano")}

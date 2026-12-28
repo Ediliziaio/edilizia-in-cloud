@@ -84774,5 +84774,7 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Arkëtimi u anulua",
   "Aggiornamento dal programma": "Përditësim nga programi",
   "Aggiornamento rifiutato": "Përditësimi u refuzua",
+  "Non riesco a caricare le sedi": "Nuk arrij të ngarkoj selitë",
+  "Nessuna sincronizzazione.": "Asnjë sinkronizim.",
 };
 export default dizionario;
