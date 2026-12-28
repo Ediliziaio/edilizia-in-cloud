@@ -50,7 +50,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("il bonifico parlante di una fattura di commessa parte solo con le quote, e le manda", async () => {
+it("il bonifico parlante di una fattura divisa fra commesse parte solo con le quote, e le manda", async () => {
+  m.quote.mockResolvedValue({ data: { richiede_quote: true, da_verificare: false, quote: [{ ordine_id: "o1", nome: "COM-1", totale: 1220, incassato: 0 }, { ordine_id: "o2", nome: "COM-2", totale: 500, incassato: 0 }] }, error: null });
   monta();
   await apri();
   await scegli(1, /Bonifico parlante/);
@@ -67,11 +68,11 @@ it("il bonifico parlante di una fattura di commessa parte solo con le quote, e l
   })));
 });
 
-it("anche l'incasso normale di una fattura di commessa manda le quote", async () => {
+it("con una commessa sola l'incasso normale parte subito, senza riscrivere la quota, e la manda", async () => {
   monta();
   await apri();
-  await screen.findByText("Ripartisci l'incasso tra le commesse");
-  scrivi("incasso-commessa-0", "1220");
+  await screen.findByText(/L'incasso va sulla commessa COM-1/);
+  expect(document.getElementById("incasso-commessa-0")).toBeNull();
   await waitFor(() => expect(invia()).toBeEnabled());
   fireEvent.click(invia());
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("registra_incasso_quote_commesse", expect.objectContaining({ p_amount: 1220, p_quote: [{ ordine_id: "o1", centesimi: 122000 }] })));

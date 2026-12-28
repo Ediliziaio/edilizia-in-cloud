@@ -134,7 +134,7 @@ const ritiraComputoSeCambia = (companyId: string, id: string, payload: unknown) 
     const { data, error } = await db.from("computo_preventivo_drafts").select("payload").eq("company_id", companyId).eq("id", id).maybeSingle();
     if (error) throw new Error("Non riesco a confrontare le modifiche con il preventivo inviato: riprova.");
     return !!data && !stessaOfferta(offertaDelComputo(data.payload), offertaDelComputo(payload));
-  });
+  }, "Questo preventivo è già vinto e resta com'era: per cambiarlo crea una nuova versione");
 
 export async function salvaComputoCloud(companyId: string, id: string, scope: string, bozza: BozzaComputo, revision: number): Promise<ComputoCloud> {
   verifica(companyId, id);

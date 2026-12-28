@@ -222,7 +222,7 @@ it("un link del popup con un appunto non salvato chiede conferma prima di uscire
   const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
   monta();
   await scrivi("Da salvare");
-  const apri = screen.getByRole("link", { name: "Apri preventivo" });
+  const apri = screen.getByRole("link", { name: "Modifica preventivo" });
   expect(fireEvent.click(apri)).toBe(false);
   expect(conferma).toHaveBeenCalledTimes(1);
   expect(await campo()).toHaveValue("Da salvare");

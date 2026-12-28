@@ -6,6 +6,8 @@ export type TipoCopiaPreventivo = 'classico'|'computo'|'ristrutturazione'|'bagni
 export interface RichiestaCopiaAtomica {
  companyId:string;tipo:TipoCopiaPreventivo;sourceId:string;requestId?:string;
  opzioni?:{comeRevisione?:boolean;conAnalisiCosti?:boolean;mantieniCliente?:boolean;conAllegati?:boolean};
+ /** La copia è la versione dopo della stessa serie: il legame lo scrive il database insieme alla copia. */
+ nuovaVersione?:boolean;
 }
 export interface CopiaAtomica {id:string;numero:string|null;righe:number;nonAllegate:SchedaNonAllegata[];riusata:boolean}
 const pending=new Map<string,Promise<CopiaAtomica>>();
@@ -31,12 +33,12 @@ export async function copiaPreventivoAtomica(input:RichiestaCopiaAtomica):Promis
  const {data:session,error:authError}=await supabase.auth.getUser();
  if(authError||!session?.user?.id)throw new Error('Sessione scaduta: accedi di nuovo.');
  const opzioni={comeRevisione:!!input.opzioni?.comeRevisione,conAnalisiCosti:!!input.opzioni?.conAnalisiCosti,mantieniCliente:input.opzioni?.mantieniCliente??input.tipo==='classico',conAllegati:input.opzioni?.conAllegati??input.tipo==='classico'};
- const key=JSON.stringify([input.companyId,session.user.id,input.tipo,input.sourceId,opzioni,input.requestId??null]);
+ const key=JSON.stringify([input.companyId,session.user.id,input.tipo,input.sourceId,opzioni,input.requestId??null,...(input.nuovaVersione?['versione']:[])]);
  const current=pending.get(key);if(current)return current;
  const nonce=nonceFor(key,input.requestId);
  const task=(async()=>{
   const rpc=supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,Json>)=>PromiseLike<{data:unknown;error:{message?:string;code?:string}|null}>;
-  const {data,error}=await rpc('duplica_preventivo_atomic',{p_company_id:input.companyId,p_tipo:input.tipo,p_source_id:input.sourceId,p_request_id:nonce,p_opzioni:opzioni});
+  const {data,error}=await rpc(input.nuovaVersione?'nuova_versione_preventivo':'duplica_preventivo_atomic',{p_company_id:input.companyId,p_tipo:input.tipo,p_source_id:input.sourceId,p_request_id:nonce,p_opzioni:opzioni});
   if(error)throw new Error(error.message||'Duplicazione non riuscita. Riprova la stessa operazione.');
   if(!data||typeof data!=='object'||!('id'in data)||typeof data.id!=='string'||!('nonAllegate'in data)||!Array.isArray(data.nonAllegate)||!('riusata'in data)||typeof data.riusata!=='boolean'||!('righe'in data)||typeof data.righe!=='number'||!Number.isSafeInteger(data.righe)||data.righe<0)throw new Error('Risposta della duplicazione non valida. Riprova la stessa operazione.');
   completed(key,nonce);
