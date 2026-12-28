@@ -22,7 +22,10 @@ do $migra$
 declare f record; corpo text; nuovo text; fatte int := 0;
 begin
  for f in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-           where n.nspname='private' and p.proname in ('commercial_raw_rpc_983292','commercial_rls_rpc_983292') loop
+           -- per contenuto: le copie commerciali hanno il numero della produzione, e ricostruendo
+           -- il database da zero la lettura sta nella funzione pubblica
+           where n.nspname in ('public','private') and p.proname ~ '^(cruscotto_indicatori|commercial_(raw|rls|guard)_rpc_[0-9]+)$'
+             and p.prosrc like '%primo_cliente%' and p.prosrc like '%importate as (%' loop
   corpo := pg_get_functiondef(f.oid);
   nuovo := replace(corpo, $v$d.tipo in ('fattura', 'fattura_pa', 'nota_credito')$v$,
     $n$d.tipo in ('fattura', 'fattura_pa', 'parcella', 'fattura_accompagnatoria', 'acconto_fattura', 'acconto_parcella', 'fattura_riepilogativa', 'fattura_differita_b', 'nota_debito', 'nota_credito')$n$);
@@ -36,6 +39,6 @@ begin
   execute nuovo;
   fatte := fatte + 1;
  end loop;
- if fatte <> 2 then raise exception 'cruscotto_indicatori: attese 2 copie, trovate %', fatte; end if;
+ if fatte = 0 then raise exception 'cruscotto_indicatori: nessuna funzione da aggiornare'; end if;
 end
 $migra$;

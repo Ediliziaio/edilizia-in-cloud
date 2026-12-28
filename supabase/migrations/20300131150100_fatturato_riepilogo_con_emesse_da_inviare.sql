@@ -12,7 +12,8 @@ do $migra$
 declare f record; corpo text; nuovo text; fatte int := 0;
 begin
  for f in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-           where n.nspname='private' and p.proname in ('commercial_raw_rpc_1218622','commercial_rls_rpc_1218622') loop
+           where n.nspname in ('public','private') and p.proname ~ '^(get_documenti_monthly_timeline|commercial_(raw|rls|guard)_rpc_[0-9]+)$'
+             and p.prosrc like '%documenti_fiscali_elenco_con_importate%' and p.prosrc like '%elenco_fase_sdi%' loop
   corpo := pg_get_functiondef(f.oid);
   if position($n$'in_invio'$n$ in corpo) > 0 then fatte := fatte + 1; continue; end if;
   nuovo := replace(corpo, $v$not in ('da_inviare', 'scartata')$v$, $n$not in ('scartata')$n$);
@@ -23,6 +24,6 @@ begin
   execute nuovo;
   fatte := fatte + 1;
  end loop;
- if fatte <> 2 then raise exception 'get_documenti_monthly_timeline: attese 2 copie, trovate %', fatte; end if;
+ if fatte = 0 then raise exception 'get_documenti_monthly_timeline: nessuna funzione da aggiornare'; end if;
 end
 $migra$;
