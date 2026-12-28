@@ -1,6 +1,6 @@
 -- Difetto 102 (28/12): un servizio o un noleggio senza riga d'ordine non è quella merce, quindi non
--- aspetta che le ricezioni senza bolla dello stesso fornitore siano collegate. NON APPLICATA: serve il sì
--- del titolare. Si applica con apply_migration e poi si sposta in supabase/migrations.
+-- aspetta che le ricezioni senza bolla dello stesso fornitore siano collegate. Applicata il 28/12.
+SET LOCAL lock_timeout = '3s';
 DO $patch$
 DECLARE def text;
   a text := 'IF EXISTS (SELECT 1 FROM public.warehouse_oda_scan_receipts_v3 s JOIN public.purchase_orders po_guardia';
