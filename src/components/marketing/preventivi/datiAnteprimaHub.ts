@@ -124,6 +124,37 @@ export function useDatiProgetto(r: UnifiedRow, company: string, abilitato: boole
   });
 }
 
+export type RigaCosto = { quantity: number | null; prezzo_acquisto: number | null; is_optional: boolean | null; description: string | null };
+
+/**
+ * Il costo di un preventivo nato da un computo, dalle sue righe (28/12/2026): la testata ha solo lo 0 di partenza e il
+ * popup scriveva «0,00 €» anche coi costi inseriti. Senza nessun costo scritto il costo non si sa; se ne manca
+ * qualcuno è parziale, e il margine non si dice.
+ */
+export function costoDalleRighe(righe: RigaCosto[], imponibile: number | null) {
+  // Sconto e arrotondamento per aliquota (`conguagliPerAliquota`) sono righe del prezzo: un costo non l'hanno.
+  const vere = righe.filter((v) => !v.is_optional && !v.description?.startsWith("Sulle voci con IVA "));
+  const conCosto = vere.filter((v) => Number(v.prezzo_acquisto) > 0);
+  if (!conCosto.length) return { costo: null, vociSenzaCosto: vere.length, marginePct: null };
+  const costo = Math.round(conCosto.reduce((s, v) => s + Number(v.prezzo_acquisto) * (Number(v.quantity) || 0), 0) * 100) / 100;
+  const vociSenzaCosto = vere.length - conCosto.length;
+  return { costo, vociSenzaCosto, marginePct: imponibile && !vociSenzaCosto ? Math.round(((imponibile - costo) / imponibile) * 1000) / 10 : null };
+}
+
+export function useCostoDelComputo(company: string, quote: { id: string; subtotal: number | null } | null | undefined, abilitato: boolean) {
+  return useQuery({
+    queryKey: ["hub-costo-computo", company, quote?.id, quote?.subtotal],
+    enabled: !!abilitato && !!company && !!quote,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await db.from("quote_items").select("quantity,prezzo_acquisto,is_optional,description")
+        .eq("company_id", company).eq("quote_id", quote!.id);
+      if (error) throw error;
+      return costoDalleRighe((data ?? []) as unknown as RigaCosto[], quote!.subtotal);
+    },
+  });
+}
+
 /** Il computo tiene cliente, opportunità e cantiere nella sua bozza. Una bozza solo su questo computer non ne ha qui. */
 export function useCollegamentiComputo(company: string, id: string, abilitato: boolean) {
   return useQuery({

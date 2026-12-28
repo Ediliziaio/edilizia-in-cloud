@@ -6,6 +6,8 @@ import type { BonusLine } from "@/lib/orders/bonusFiscali";
 import type { FaseModello } from "@/lib/orders/modelliFasi";
 
 export interface OrderDraftData {
+  /** Il preventivo da cui nasce la commessa: la sua bozza non si riprende aprendone un altro. */
+  quoteId?: string | null;
   officeAssignments?: Record<string,string>;
   contractSource?: import("@/lib/orders/contractPreparation").StoredContractFile | null;
   contractExtract?: import("@/lib/orders/contractExtract").ContractExtract | null;
@@ -102,7 +104,13 @@ function isoToDate(s: string | null | undefined): Date | undefined {
   return data && Number.isFinite(data.getTime()) ? data : undefined;
 }
 
-export function useOrderDraft(companyId: string | undefined, orderId?: string) {
+/**
+ * `quoteId` = «Nuova commessa» aperta da un preventivo. Ha una bozza a parte, che vale solo per quel preventivo
+ * (28/12/2026): prima riprendeva quella dell'ultima commessa lasciata a metà, e note, date, cantiere e fasi di un
+ * altro lavoro finivano insieme alle righe del preventivo.
+ */
+export function useOrderDraft(companyId: string | undefined, orderRecordId?: string, quoteId?: string | null) {
+  const orderId = orderRecordId ?? (quoteId ? "preventivo" : undefined);
   const [draftRestored, setDraftRestored] = useState(false);
 
   /**
@@ -131,6 +139,8 @@ export function useOrderDraft(companyId: string | undefined, orderId?: string) {
         return null;
       }
 
+      if (quoteId && draft.quoteId !== quoteId) return null;
+
       if (recordUpdatedAt && draft.savedAt) {
         const salvataBozza = new Date(draft.savedAt).getTime();
         const salvatoRecord = new Date(recordUpdatedAt).getTime();
@@ -145,7 +155,7 @@ export function useOrderDraft(companyId: string | undefined, orderId?: string) {
     } catch {
       return null;
     }
-  }, [companyId, orderId]);
+  }, [companyId, orderId, quoteId]);
 
   const saveDraft = useCallback((data: Omit<OrderDraftData, "savedAt">) => {
     if (!companyId) return;

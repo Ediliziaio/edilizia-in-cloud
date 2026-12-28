@@ -25008,6 +25008,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "I couldn't move it to the bin",
   "La revisione parte in bozza, agganciata a questo preventivo.": "The revision starts as a draft, linked to this quote.",
   "La copia parte in bozza: aprila e adattala.": "The copy starts as a draft: open it and adapt it.",
+  "La copia parte in bozza, senza l'analisi costi: con i tuoi permessi non si può copiare.": "The copy starts as a draft, without the cost analysis: your permissions don't allow copying it.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "The revision has been created. The cost analysis is available on the original.",
   "Preventivo non trovato": "Quote not found",
   "Preventivo nel cestino": "Quote in the bin",

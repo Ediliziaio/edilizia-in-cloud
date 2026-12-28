@@ -41,7 +41,7 @@ import { statoDocumentoFv } from "@/hooks/useFirmeFvRichieste";
 import { conFirmaDigitale, documentoFirmato, modoFirma, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import type { PreventivoTipo, UnifiedRow, UnifiedStato } from "./UnifiedPreventiviList";
 import { pianoRiaperturaComputo, pianoSpostamentoPreventivo, type SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
-import { salvaNotaInterna, useCollegamentiComputo, useCommessaDelPreventivo, useDatiProgetto, useSchedeCollegate } from "./datiAnteprimaHub";
+import { salvaNotaInterna, useCollegamentiComputo, useCommessaDelPreventivo, useCostoDelComputo, useDatiProgetto, useSchedeCollegate } from "./datiAnteprimaHub";
 
 function Pdf({ path }: { path: string }) {
   const [url, set] = useState<string>();
@@ -305,7 +305,7 @@ function SegnaVinto({
 }
 
 const COLONNE_DOCUMENTO =
-  "id,quote_number,status,created_at,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,signed_by_ip,contratto_firmato";
+  "id,quote_number,status,created_at,total,subtotal,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,signed_by_ip,contratto_firmato";
 /** Chi non vede costi né margini non li riceve nemmeno: nasconderli solo a schermo non basta. */
 const COLONNE_DOCUMENTO_SENZA_COSTI = COLONNE_DOCUMENTO.replace("totale_costo_interno,margine_totale_percentuale,", "") as typeof COLONNE_DOCUMENTO;
 
@@ -396,12 +396,14 @@ export function AnteprimaHub({
   // Costo e margine: dalla riga ombra se c'è e li sa, altrimenti dal progetto.
   // Per un preventivatore conta il progetto: la riga ombra ha il costo a 0 di partenza, non scritto.
   const costoQuote = q?.totale_costo_interno || null;
-  const costo = r.tipo === "classico" || r.tipo === "computo" ? (q?.totale_costo_interno ?? null) : (p?.costo ?? costoQuote);
+  const costoComputo = useCostoDelComputo(company, q, r.tipo === "computo" && vedeCosti && !costoQuote);
+  const costo = r.tipo === "classico" ? (q?.totale_costo_interno ?? null) : r.tipo === "computo" ? (costoQuote ?? costoComputo.data?.costo ?? null) : (p?.costo ?? costoQuote);
+  const vociSenzaCosto = p?.vociSenzaCosto || (costoComputo.data?.costo != null ? costoComputo.data.vociSenzaCosto : 0);
   const marginePct =
     r.tipo === "classico" || r.tipo === "computo" || p?.costo == null
-      ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? null))
+      ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? costoComputo.data?.marginePct ?? null))
       : (p?.marginePct ?? null);
-  const caricaCosti = caricaQuote || progetto.isLoading;
+  const caricaCosti = caricaQuote || progetto.isLoading || costoComputo.isLoading;
   const telefonino = useIsMobile(640);
   // L'ora di apertura del popup, letta una volta: il calcolo dei giorni resta stabile fra un disegno e l'altro.
   const [aperturaMs] = useState(() => Date.now());
@@ -586,19 +588,19 @@ export function AnteprimaHub({
             : caricaCosti
               ? t("Caricamento…")
               : costo == null
-                ? t("Costi delle voci non scritti")
+                ? t(costoComputo.isError ? "Lettura non disponibile" : "Costi delle voci non scritti")
                 : costo === 0
                   ? t("Da verificare")
-                  : p?.vociSenzaCosto
-                    ? t("Parziale: {n} voci senza costo", { n: p.vociSenzaCosto })
+                  : vociSenzaCosto
+                    ? t("Parziale: {n} voci senza costo", { n: vociSenzaCosto })
                     : undefined
         }
-        tono={costo === 0 || !!p?.vociSenzaCosto ? "attenzione" : undefined}
+        tono={costo === 0 || vociSenzaCosto > 0 ? "attenzione" : undefined}
       />
       <Numero
         label={t("Margine")}
         valore={!perm.canViewMargins || marginePct == null ? "—" : marginePct.toLocaleString("it-IT") + "%"}
-        nota={p?.imponibile != null && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
+        nota={(p?.imponibile != null || costoComputo.data?.marginePct != null) && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
       />
     </>
   );

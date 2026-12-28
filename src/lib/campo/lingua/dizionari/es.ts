@@ -25008,6 +25008,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "No he podido moverlo a la papelera",
   "La revisione parte in bozza, agganciata a questo preventivo.": "La revisión empieza como borrador, vinculada a este presupuesto.",
   "La copia parte in bozza: aprila e adattala.": "La copia empieza como borrador: ábrela y adáptala.",
+  "La copia parte in bozza, senza l'analisi costi: con i tuoi permessi non si può copiare.": "La copia empieza como borrador, sin el análisis de costes: tus permisos no permiten copiarlo.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "Se ha creado la revisión. El análisis de costes está disponible en el original.",
   "Preventivo non trovato": "Presupuesto no encontrado",
   "Preventivo nel cestino": "Presupuesto en la papelera",

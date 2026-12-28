@@ -352,6 +352,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
     setInDuplicazione(r.id);
     try {
       let vai: string;
+      let senzaCosti = false;
       if (r.tipo === "classico") {
         const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
         const percorso = await copiaInComputo(r.id, companyId);
@@ -372,9 +373,10 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
         const copia = await duplicaPreventivoDaElenco(r.tipo, r.id, companyId);
         if (copia.nonAllegate.length) toast.warning(tr("Preventivo duplicato"), { description: tr("La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.", { numero: copia.nonAllegate.length }), duration: 10000 });
         vai = copia.href;
+        senzaCosti = !copia.conAnalisiCosti;
       }
       void queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && String(q.queryKey[0]).startsWith("unified-prev") });
-      toast.success(tr("Preventivo duplicato"), { description: tr("La copia parte in bozza: aprila e adattala.") });
+      toast.success(tr("Preventivo duplicato"), { description: senzaCosti ? tr("La copia parte in bozza, senza l'analisi costi: con i tuoi permessi non si può copiare.") : tr("La copia parte in bozza: aprila e adattala.") });
       navigate(vai);
     } catch (e) {
       toast.error(tr("Duplicazione non riuscita"), { description: messaggioErrore(e) });

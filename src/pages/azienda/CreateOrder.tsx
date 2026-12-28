@@ -168,6 +168,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const invoiceAppliedRef = useRef<string | null>(null);
   // Preventivo da importare: parte da ?quote_id ma è scegliibile anche in pagina
   // tramite il selettore ImportFromQuotePicker.
+  // Fermo all'apertura, come la bozza che ne dipende.
+  const [preventivoDaUrl] = useState(() => searchParams.get("quote_id"));
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(
     searchParams.get("quote_id"),
   );
@@ -340,7 +342,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   };
 
   // ── Draft auto-save ─────────────────────────────────────────
-  const { loadDraft, saveDraft, clearDraft, draftRestored, setDraftRestored, dateToIso, isoToDate } = useOrderDraft(effectiveCompany?.id);
+  const { loadDraft, saveDraft, clearDraft, draftRestored, setDraftRestored, dateToIso, isoToDate } = useOrderDraft(effectiveCompany?.id, undefined, preventivoDaUrl);
   const { bonusMultipli: bonusMultipliEnabled } = useBonusFiscaliFlags();
   // Le fasi con cui parte la commessa: il modello di partenza dell'azienda, se ne ha scelto uno.
   const fasiDiPartenza = useFasiDiPartenza();
@@ -779,6 +781,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   };
 
   const datiBozza = useMemo<Omit<OrderDraftData, "savedAt">>(() => ({
+        quoteId: selectedQuoteId,
         contractExtract: contrattoImportato,
       officeAssignments,
         contractSource,
@@ -827,7 +830,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       hasBuildingBonus, bonusLines,
       orderItems, dateToIso, cantiereAddress, cantiereAddressData,
       fasiDiPartenza.scelto, fasiDiPartenza.modello, fasiPersonalizzate, fasiDaCreare, fasiDalContrattoAttive,
-      durataLavori, settimanaLavorativa, contrattoImportato, contractSource, officeAssignments]);
+      durataLavori, settimanaLavorativa, contrattoImportato, contractSource, officeAssignments, selectedQuoteId]);
 
   // Anche il completamento usa questa fotografia: dopo la RPC la bozza conserva l'id già creato.
   useEffect(() => {

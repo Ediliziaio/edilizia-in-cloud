@@ -46,4 +46,15 @@ describe("bozza completa della pianificazione", () => {
     act(() => result.current.saveDraft({ ...bozza, commessaCreataId: "d1d16e2e-437a-42eb-a7a0-60c38c22dfbe" }));
     expect(result.current.loadDraft()).toMatchObject({ commessaCreataId: "d1d16e2e-437a-42eb-a7a0-60c38c22dfbe", fasiLavoro: bozza.fasiLavoro });
   });
+  it("aperta da un preventivo non riprende, e non cancella, la bozza di un'altra commessa", () => {
+    const libera = renderHook(() => useOrderDraft("uno"));
+    act(() => libera.result.current.saveDraft({ ...bozza, commessaCreataId: "d1d16e2e-437a-42eb-a7a0-60c38c22dfbe" }));
+    const daA = renderHook(() => useOrderDraft("uno", undefined, "preventivo-a"));
+    expect(daA.result.current.loadDraft()).toBeNull();
+    act(() => daA.result.current.saveDraft({ ...bozza, quoteId: "preventivo-a", internalNotes: "Nota di A" }));
+    expect(daA.result.current.loadDraft()?.internalNotes).toBe("Nota di A");
+    expect(renderHook(() => useOrderDraft("uno", undefined, "preventivo-b")).result.current.loadDraft()).toBeNull();
+    act(() => daA.result.current.clearDraft());
+    expect(libera.result.current.loadDraft()).toMatchObject({ internalNotes: "", description: "Bagno" });
+  });
 });

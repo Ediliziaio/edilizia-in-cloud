@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AnteprimaHub } from "@/components/marketing/preventivi/AnteprimaHub";
+import { costoDalleRighe, type RigaCosto } from "@/components/marketing/preventivi/datiAnteprimaHub";
 import type { UnifiedRow } from "@/components/marketing/preventivi/UnifiedPreventiviList";
 
 const finti = vi.hoisted(() => ({ righe: {} as Record<string, unknown>, permessi: {} as Record<string, boolean>, genera: vi.fn(), apri: vi.fn(), lette: [] as string[] }));
@@ -58,6 +59,37 @@ it("chi non può aprire le schede vede il nome, senza un collegamento morto", as
   monta(computo);
   expect(await screen.findByText(/Mario Rossi · Rossi Srl/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Mario Rossi|Tetto Rossi/ })).toBeNull();
+});
+
+it("computo coi costi nelle righe: il popup li somma, con il margine sull'imponibile", async () => {
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  finti.righe.quotes = { id: "q1", status: "convertita", total: 2928, subtotal: 2400, totale_costo_interno: 0, margine_totale_percentuale: 0 };
+  finti.righe.quote_items = { quantity: 100, prezzo_acquisto: 12, is_optional: false, description: null };
+  monta(computo);
+  expect((await screen.findAllByText(/1\.?200,00/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Da verificare")).toBeNull();
+});
+
+it("computo senza costi: non dice «0,00 €»; chi non li può vedere non li chiede nemmeno", async () => {
+  finti.righe.quotes = { id: "q1", status: "bozza", total: 122, subtotal: 100, totale_costo_interno: 0 };
+  finti.righe.quote_items = { quantity: 1, prezzo_acquisto: 0, is_optional: false, description: null };
+  monta(computo);
+  expect(await screen.findByText(/Mario Rossi · Rossi Srl/)).toBeInTheDocument();
+  expect(finti.lette.join("\n")).not.toMatch(/prezzo_acquisto/);
+  cleanup();
+  finti.permessi = { ...finti.permessi, canViewCosts: true, canViewMargins: true };
+  monta(computo);
+  expect((await screen.findAllByText("Costi delle voci non scritti")).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Da verificare")).toBeNull();
+});
+
+it("costo dalle righe: parziale se ne manca uno, senza opzionali né righe di sconto", () => {
+  const riga = (x: Partial<RigaCosto>): RigaCosto => ({ quantity: 10, prezzo_acquisto: 5, is_optional: false, description: null, ...x });
+  expect(costoDalleRighe([riga({}), riga({ is_optional: true }), riga({ prezzo_acquisto: null, description: "Sulle voci con IVA 10%" })], 100))
+    .toEqual({ costo: 50, vociSenzaCosto: 0, marginePct: 50 });
+  expect(costoDalleRighe([riga({}), riga({ prezzo_acquisto: 0 })], 100)).toEqual({ costo: 50, vociSenzaCosto: 1, marginePct: null });
+  expect(costoDalleRighe([], 100)).toEqual({ costo: null, vociSenzaCosto: 0, marginePct: null });
 });
 
 it("venditore senza costi, margini e commesse: non li riceve e il popup non dice che non esistono", async () => {
