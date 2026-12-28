@@ -968,11 +968,11 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {stato === "confermato" && prossimo && <Button type="button" disabled={occupato} title={prossimo.etichetta} onClick={prossimo.vai}>{tr("Prossimo da confermare")}</Button>}
             {modificabile && (
               <>
-                <Button type="button" variant="outline" disabled={occupato} onClick={() => salva.mutate()}>
+                <Button type="button" variant="outline" disabled={occupato || commessa.isLoading} onClick={() => salva.mutate()}>
                   {salva.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Salva")}
                 </Button>
                 {stato === "bozza" && (
-                  <Button type="button" disabled={occupato || righe.length === 0} onClick={async () => {
+                  <Button type="button" disabled={occupato || commessa.isLoading || righe.length === 0} onClick={async () => {
                     const avvisi = [
                       duplicati.size ? tr("Possibile duplicato") + " (" + duplicati.size + ")" : "",
                       rapportiniNuovi > 0 ? tr("Aggiungi le voci dei rapportini nuovi") + " (" + rapportiniNuovi + ")" : "",
