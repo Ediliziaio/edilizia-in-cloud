@@ -76,3 +76,24 @@ it('collega una prova senza presentarla come un nuovo incasso e mantiene il limi
   fireEvent.click(conferma());
   expect(onConferma).toHaveBeenCalledWith([{ tipo: 'prova_fattura', id: 'pagata', importo: 62000 }], '');
 });
+
+describe("la tendina dei documenti", () => {
+  it("si apre da sola, tiene le scelte nella finestra e si chiude senza perderle", () => {
+    render(<RipartizioneMovimento resto={1000} candidati={Array.from({ length: 23 }, (_, i) => c(String(i), 10 + i))}
+      inCorso={false} etichettaDocumenti="scadenze" onConferma={vi.fn()} altre={<button>Pagina dopo</button>} />);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(23);
+    expect(screen.getByText("Pagina dopo")).toBeInTheDocument();
+    scegli("20");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Cerca documenti da collegare" }), { key: "Escape" });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(importo("20").value).toBe("30,00");
+    fireEvent.click(screen.getByRole("button", { name: "Rimuovi F-20 — Rossi" }));
+    expect(screen.queryByLabelText("Importo per F-20 — Rossi")).toBeNull();
+    expect(conferma().parentElement).toHaveClass("sticky", "bottom-0");
+  });
+
+  it("scrive la scadenza all'italiana", () => {
+    apri(100, [{ ...c("a", 80), sottotitolo: "Griesser Italia · 2026-12-19" }]);
+    expect(screen.getByText("Griesser Italia · 19/12/2026")).toBeInTheDocument();
+  });
+});

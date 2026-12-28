@@ -115,7 +115,7 @@ export function ChiudiSpeseBancarie({ companyId, accounts, contoIniziale, dalIni
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!inCorso) onOpenChange(v); }}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent struttura="contenuta" className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("Chiudi le spese bancarie")}</DialogTitle>
           <DialogDescription>
@@ -167,16 +167,17 @@ export function ChiudiSpeseBancarie({ companyId, accounts, contoIniziale, dalIni
                 {elenco.data!.da_controllare > 0 && ` ${t("{n} da controllare non sono selezionate.", { n: String(elenco.data!.da_controllare) })}`}
                 {elenco.data!.troppi && ` ${t("Ne mostro le prime 200: chiuse queste, riapri l'elenco.")}`}
               </p>
-              <div className="max-h-[50vh] overflow-auto rounded-md border">
+              {/* Scorre solo il corpo della finestra: la testata della tabella resta ferma, i pulsanti sono sempre in fondo. */}
+              <div className="rounded-md border">
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-muted/60 text-left text-xs text-muted-foreground">
+                  <thead className="sticky -top-0.5 z-10 bg-muted text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="w-8 p-2">
                         <Checkbox aria-label={t("Seleziona tutte")} checked={tutte} onCheckedChange={(v) => setScelte(v ? new Set(chiudibili.map((r) => r.id)) : new Set())} />
                       </th>
                       <th className="p-2">{t("Data")}</th>
                       <th className="p-2">{t("Causale")}</th>
-                      <th className="p-2">{t("Conto")}</th>
+                      <th className="p-2 max-sm:hidden">{t("Conto")}</th>
                       <th className="p-2 text-right">{t("Importo")}</th>
                     </tr>
                   </thead>
@@ -196,7 +197,7 @@ export function ChiudiSpeseBancarie({ companyId, accounts, contoIniziale, dalIni
                           )}
                           {r.gia_in_prima_nota && <Badge variant="outline" className="ml-1 mt-1">{t("Già nella prima nota: collegala dal dettaglio del movimento")}</Badge>}
                         </td>
-                        <td className="p-2 text-xs text-muted-foreground">{(r.conto_id && nomeConto.get(r.conto_id)) || "—"}</td>
+                        <td className="p-2 text-xs text-muted-foreground max-sm:hidden">{(r.conto_id && nomeConto.get(r.conto_id)) || "—"}</td>
                         <td className="whitespace-nowrap p-2 text-right tabular-nums">{money(r.importo)}</td>
                       </tr>
                     ))}

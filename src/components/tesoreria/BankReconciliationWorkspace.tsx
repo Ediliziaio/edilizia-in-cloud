@@ -55,6 +55,7 @@ import {
   type BankBatchResult,
 } from "@/lib/finance/bankExternalPayments";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { dateItaliane } from "./RipartizioneMovimento";
 
 type Account = {
   id: string;
@@ -792,7 +793,7 @@ export function BankReconciliationWorkspace({
                                   {c.titolo}
                                 </p>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                  {c.sottotitolo}
+                                  {dateItaliane(c.sottotitolo)}
                                 </p>
                                 <ul className="mt-2 space-y-1 text-xs">
                                   {c.motivi?.map((w) => (

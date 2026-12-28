@@ -6,6 +6,7 @@ import {commercialRenderFence} from '../../../supabase/functions/_shared/commerc
 import {assertCommercialEmailContext,commercialEmailCopyColumns,CommercialEmailDenied} from '../../../supabase/functions/_shared/commercialEmailContext';
 import {CommercialEmailRejected,commercialEmailDeliveryUnknown} from '../../../supabase/functions/_shared/commercialEmailDelivery';
 import {assertEmailDelivery,EmailActionDenied,EmailAuthorizationUnavailable} from '../../../supabase/functions/_shared/authorizationEmail';
+import {conFirma} from '../../../supabase/functions/_shared/firmaEmail';
 import {beforeAll,beforeEach,afterAll,it,expect} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
@@ -81,7 +82,7 @@ function edgeHandler(raw:ReturnType<typeof sdk>,send:()=>Promise<{messageId:stri
  const source=readFileSync('supabase/functions/email-send/index.ts','utf8');const ast=ts.createSourceFile('edge.ts',source,ts.ScriptTarget.Latest,true);const filtered=ts.factory.updateSourceFile(ast,ast.statements.filter(n=>!ts.isImportDeclaration(n)));const printed=ts.createPrinter().printFile(filtered);const code=ts.transpileModule(printed,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
  let handler:(req:Request)=>Promise<Response>;
  const context={TextEncoder,TextDecoder,btoa:(value:string)=>Buffer.from(value,'binary').toString('base64'),Request,Response,Blob,Error,Date,JSON,String,Number,Boolean,Math,crypto:webcrypto,console:{warn(){},error(){}},Deno:{env:{get:(key:string)=>key==='SUPABASE_URL'?'https://native.fixture':key==='SUPABASE_SERVICE_ROLE_KEY'?'fixture-service-key':undefined}},createClient:()=>raw,serveConMetriche:(_name:string,fn:(req:Request)=>Promise<Response>)=>{handler=fn},assertCommercialEmailContext,commercialEmailCopyColumns,CommercialEmailDenied,CommercialEmailRejected,commercialEmailDeliveryUnknown,smtpSend:send,buildRFC822:()=>'%fixture%',imapAppend:async()=>({ok:true}),fetch:httpSend??(async()=>{throw new Error('Unexpected real network boundary')})};
- vm.runInNewContext(code+';insertSentCopy=async()=>{};',{...context,assertEmailDelivery,EmailActionDenied,EmailAuthorizationUnavailable});return handler!;
+ vm.runInNewContext(code+';insertSentCopy=async()=>{};',{...context,conFirma,assertEmailDelivery,EmailActionDenied,EmailAuthorizationUnavailable});return handler!;
 }
 function worker(edge:(request:Request)=>Promise<Response>,calls:string[]){
  const source=readFileSync('supabase/functions/process-automation/index.ts','utf8');const ast=ts.createSourceFile('worker.ts',source,ts.ScriptTarget.Latest,true);const declaration=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='inviaDaCasellaAzienda')!;

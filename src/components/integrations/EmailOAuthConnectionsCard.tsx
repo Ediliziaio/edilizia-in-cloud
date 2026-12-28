@@ -426,7 +426,8 @@ export function EmailOAuthConnectionsCard() {
                     </div>
                   )}
 
-                  <Collapsible>
+                  {/* Ancora da scrivere: si apre da sola, o nessuno la trova. */}
+                  <Collapsible defaultOpen={!haFirma}>
                     <CollapsibleTrigger className="group flex min-h-9 items-center gap-1.5 rounded-md text-sm font-medium hover:underline">
                       <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90" />
                       {t("Firma in fondo alle email")}

@@ -76,7 +76,7 @@ export function ChiediFatturaDialog({ riga, onClose }: {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent struttura="contenuta" className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Chiedi la fattura al fornitore")}</DialogTitle>
           <DialogDescription>

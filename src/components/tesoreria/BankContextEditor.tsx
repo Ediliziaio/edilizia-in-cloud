@@ -1,10 +1,10 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Trash2, Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import {
   bankRpc,
@@ -16,9 +16,14 @@ import {
 } from "@/lib/finance/bankWorkspace";
 import { leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TendinaRicerca } from "./TendinaRicerca";
 
-type Draft = BankContext & { text: string };
+/** `auto`: la quota l'abbiamo proposta noi, e una seconda scelta dello stesso tipo la può ridividere. */
+type Draft = BankContext & { text: string; auto?: boolean };
+const inTesto = (n: number) => n.toFixed(2).replace(".", ",");
+
 export function BankContextEditor({
   company,
   movement,
@@ -27,7 +32,14 @@ export function BankContextEditor({
   canPersonnel,
   canMezzi,
   onDirty,
+  tipi,
+  tipoIniziale,
+  onAnnulla,
 }: {
+  /** I tipi che si modificano qui; le quote degli altri si salvano come stanno. */
+  tipi: ContextKind[];
+  tipoIniziale?: ContextKind;
+  onAnnulla: () => void;
   company: string;
   movement: BankMovement;
   revision: number;
@@ -38,9 +50,9 @@ export function BankContextEditor({
 }) {
   const tr = useT();
   const [rows, setRows] = useState<Draft[]>(() =>
-    movement.links.contexts.map((c) => ({ ...c, text: String(c.amount) })),
+    movement.links.contexts.map((c) => ({ ...c, text: inTesto(Number(c.amount)), auto: Math.abs(Number(c.amount) - Math.abs(movement.amount)) < 0.005 })),
   );
-  const [kind, setKind] = useState<ContextKind>("commessa");
+  const [kind, setKind] = useState<ContextKind>(tipoIniziale && tipi.includes(tipoIniziale) ? tipoIniziale : tipi[0]);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [saving, setSaving] = useState(false);
@@ -69,6 +81,24 @@ export function BankContextEditor({
     onDirty();
     setRows((rs) => rs.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   };
+  const totale = Math.abs(movement.amount);
+  // Finché nessuno ha scritto le quote di questo tipo, restano parti uguali: sia aggiungendo sia togliendo.
+  const inParti = (rs: Draft[], tipo: ContextKind): Draft[] => {
+    const pari = rs.filter((r) => r.kind === tipo);
+    if (!pari.length || !pari.every((r) => r.auto)) return rs;
+    const centesimi = Math.round(totale * 100), n = pari.length, base = Math.floor(centesimi / n);
+    let k = 0;
+    return rs.map((r) => r.kind === tipo ? { ...r, text: inTesto((base + (k++ < centesimi - base * n ? 1 : 0)) / 100) } : r);
+  };
+  const togli = (index: number) => { onDirty(); setRows((rs) => inParti(rs.filter((_, n) => n !== index), rs[index].kind)); };
+  // Si spunta: la prima prende tutto il movimento, dalla seconda in poi si divide in parti uguali finché nessuno ha scritto le quote.
+  const scegli = (c: BankTarget) => {
+    const gia = rows.findIndex((r) => r.kind === kind && r.id === c.id);
+    if (gia >= 0) return togli(gia);
+    onDirty();
+    setRows((rs) => inParti([...rs, { ...c, kind, amount: 0, note: "", auto: true, text: inTesto(Math.max(0, totale - (totals[kind] ?? 0))) }], kind));
+  };
+  const mostrate = rows.map((r, i) => ({ r, i })).filter(({ r }) => tipi.includes(r.kind));
   async function save() {
     setSaving(true);
     try {
@@ -86,172 +116,79 @@ export function BankContextEditor({
       onSaved(next);
       toast.success(tr("Collegamenti salvati"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : tr("Collegamenti non salvati"));
+      toast.error(messaggioErrore(e, tr("Collegamenti non salvati")));
     } finally {
       setSaving(false);
     }
   }
+  const etichette = Object.entries(CONTEXT_LABELS).filter(([k]) => tipi.includes(k as ContextKind)
+    && (canPersonnel || !["dipendente", "cedolino"].includes(k)) && (canMezzi || k !== "mezzo"));
+  const illeggibile = mostrate.some(({ r }) => r.text.trim() !== "" && leggiImporto(r.text) === null);
   return (
-    <section className="space-y-4 rounded-xl border p-4">
-      <div>
-        <h3 className="font-semibold">{tr("Commesse e altri riferimenti")}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {tr("Ripartisci le quote per commessa, mezzo, ordine d'acquisto, F24, cespite o destinatario. Questi riferimenti non registrano nuovi pagamenti o costi.")}
-        </p>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-[170px_1fr]">
-        <label className="text-sm">
-          {tr("Tipo")}
-          <UniformSelect
-            aria-label={tr("Tipo di collegamento")}
-            className="mt-1 h-10 w-full rounded-md border bg-background px-2"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value as ContextKind);
-              setSearch("");
-            }}
-          >
-            {Object.entries(CONTEXT_LABELS)
-              .filter(
-                ([k]) =>
-                  (canPersonnel || !["dipendente", "cedolino"].includes(k)) &&
-                  (canMezzi || k !== "mezzo"),
-              )
-              .map(([k, l]) => (
-                <option key={k} value={k}>
-                  {tr(l)}
-                </option>
-              ))}
+    <div className="space-y-3">
+      <div className={etichette.length > 1 ? "grid gap-2 sm:grid-cols-[170px_1fr]" : undefined}>
+        {etichette.length > 1 && (
+          <UniformSelect aria-label={tr("Tipo di collegamento")} className="h-10 w-full rounded-md border bg-background px-2" value={kind}
+            onChange={(e) => { setKind(e.target.value as ContextKind); setSearch(""); }}>
+            {etichette.map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}
           </UniformSelect>
-        </label>
-        <label className="text-sm">
-          {tr("Cerca un riferimento")}
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={tr("Nome, codice commessa o ODA, mese del cedolino o dell'F24…")}
-            className="mt-1"
-          />
-        </label>
+        )}
+        <TendinaRicerca key={kind} testo={kind === "commessa" ? tr("Cerca la commessa…") : tr("Cerca un riferimento")} etichettaCampo={tr("Cerca un riferimento")}
+          segnaposto={kind === "commessa" ? tr("Cerca la commessa…") : tr("Nome, codice commessa o ODA, mese del cedolino o dell'F24…")} cerca={search} onCerca={setSearch} caricando={choices.isFetching}>
+          {choices.isError ? (
+            <p role="alert" className="p-3 text-sm text-destructive">
+              {tr("Riferimenti non disponibili.")}{" "}
+              <button type="button" onClick={() => void choices.refetch()} className="underline">{tr("Riprova")}</button>
+            </p>
+          ) : <>
+            {!choices.isFetching && choices.data?.length === 0 && (
+              <p className="p-3 text-sm text-muted-foreground">{debounced ? tr("Nessun risultato.") : tr("Nessun riferimento disponibile con questi permessi.")}</p>
+            )}
+            {choices.data?.map((c) => (
+              <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted">
+                <Checkbox checked={rows.some((r) => r.kind === kind && r.id === c.id)} onCheckedChange={() => scegli(c)} aria-label={tr("Scegli {titolo}", { titolo: String(c.label ?? "") })} />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.label}</span>
+              </label>
+            ))}
+            {(choices.data?.length ?? 0) >= 30 && (
+              <p className="p-2 text-xs text-muted-foreground">{tr("Primi 30 risultati: precisa la ricerca per trovare gli altri.")}</p>
+            )}
+          </>}
+        </TendinaRicerca>
       </div>
-      {choices.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {tr("Riferimenti non disponibili.")}{" "}
-          <button onClick={() => void choices.refetch()} className="underline">
-            {tr("Riprova")}
-          </button>
-        </p>
-      ) : (
-        <div className="max-h-40 overflow-auto rounded-md border">
-          {choices.isFetching && (
-            <p className="p-2 text-sm text-muted-foreground" role="status">
-              {tr("Ricerca in corso…")}
-            </p>
-          )}
-          {!choices.isFetching && choices.data?.length === 0 && (
-            <p className="p-2 text-sm text-muted-foreground">
-              {tr("Nessun riferimento disponibile con questi permessi.")}
-            </p>
-          )}
-          {choices.data?.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              disabled={rows.some((r) => r.kind === c.kind && r.id === c.id)}
-              onClick={() => {
-                onDirty();
-                const residual = Math.max(
-                  0,
-                  Math.abs(movement.amount) - (totals[kind] ?? 0),
-                );
-                setRows((rs) => [
-                  ...rs,
-                  {
-                    ...c,
-                    amount: residual,
-                    text: residual.toFixed(2),
-                    note: "",
-                  },
-                ]);
-              }}
-              className="flex w-full items-center justify-between gap-3 border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-muted disabled:opacity-40"
-            >
-              <span>{c.label}</span>
-              <Plus className="h-4 w-4 shrink-0" />
-            </button>
-          ))}
-          {(choices.data?.length ?? 0) >= 30 && (
-            <p className="p-2 text-xs text-muted-foreground">
-              {tr("Primi 30 risultati: precisa la ricerca per trovare gli altri.")}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="space-y-3">
-        {rows.map((r, i) => (
-          <div
-            key={`${r.kind}:${r.id}`}
-            className="rounded-lg border bg-muted/20 p-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">
-                  {tr(CONTEXT_LABELS[r.kind])}
-                </p>
-                <p className="break-words text-sm font-medium">{r.label}</p>
+      {mostrate.length > 0 && (
+        <ul className="divide-y rounded-lg border bg-background">
+          {mostrate.map(({ r, i }) => (
+            <li key={`${r.kind}:${r.id}`} className="space-y-1.5 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="min-w-[10rem] flex-1">
+                  {tipi.length > 1 && <p className="text-xs text-muted-foreground">{tr(CONTEXT_LABELS[r.kind])}</p>}
+                  <p className="text-sm font-medium [overflow-wrap:anywhere]">{r.label}</p>
+                </div>
+                <div className="ml-auto flex items-center gap-1">
+                  <Input aria-label={tr("Quota {nome}", { nome: String(r.label ?? "") })} inputMode="decimal" value={r.text}
+                    onChange={(e) => change(i, { text: e.target.value, auto: false })} className="h-9 w-28 text-right tabular-nums" />
+                  <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground"
+                    aria-label={tr("Rimuovi {nome}", { nome: String(r.label ?? "") })} onClick={() => togli(i)}><X className="h-4 w-4" /></Button>
+                </div>
               </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={tr("Rimuovi {nome}", { nome: String(r.label ?? "") })}
-                onClick={() => {
-                  onDirty();
-                  setRows((rs) => rs.filter((_, n) => n !== i));
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-[150px_1fr]">
-              <Label className="text-xs">
-                {tr("Quota ({valuta})", { valuta: movement.currency ?? "" })}
-                <Input
-                  aria-label={tr("Quota {nome}", { nome: String(r.label ?? "") })}
-                  inputMode="decimal"
-                  value={r.text}
-                  onChange={(e) => change(i, { text: e.target.value })}
-                  className="mt-1"
-                />
-              </Label>
-              <Label className="text-xs">
-                {tr("Nota sul collegamento")}
-                <Input
-                  aria-label={tr("Nota {nome}", { nome: String(r.label ?? "") })}
-                  maxLength={1000}
-                  value={r.note ?? ""}
-                  onChange={(e) => change(i, { note: e.target.value })}
-                  className="mt-1"
-                />
-              </Label>
-            </div>
-          </div>
-        ))}
-      </div>
-      {Object.entries(totals).map(([k, n]) => (
-        <p
-          key={k}
-          className={`text-xs ${n > Math.abs(movement.amount) + 0.004 ? "text-destructive" : "text-muted-foreground"}`}
-        >{tr("{tipo}: {quota} su {totale}", { tipo: tr(CONTEXT_LABELS[k as ContextKind] ?? ""), quota: String(money(n, "—", movement.currency) ?? ""), totale: String(money(Math.abs(movement.amount), "—", movement.currency) ?? "") })}</p>
-      ))}
-      <p className="text-xs text-muted-foreground">
-        {tr("Le quote dello stesso tipo non possono superare il movimento. Una commessa e un dipendente possono descrivere lo stesso pagamento: le quote di tipi diversi non si sommano fra loro.")}
-      </p>
-      {rows.some((r) => r.text.trim() !== "" && leggiImporto(r.text) === null) && (
-        <p role="alert" className="text-xs text-destructive">{tr("Scrivi un importo valido, per esempio 1.234,50.")}</p>
+              <Input aria-label={tr("Nota {nome}", { nome: String(r.label ?? "") })} placeholder={tr("Nota sul collegamento")} maxLength={1000}
+                value={r.note ?? ""} onChange={(e) => change(i, { note: e.target.value })} className="h-9" />
+            </li>
+          ))}
+        </ul>
       )}
-      <Button onClick={() => void save()} disabled={saving || invalid}>
-        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{tr("Salva collegamenti")}
-      </Button>
-    </section>
+      {Object.entries(totals).filter(([k]) => tipi.includes(k as ContextKind)).map(([k, n]) => (
+        <p key={k} className={`text-xs tabular-nums ${n > totale + 0.004 ? "text-destructive" : "text-muted-foreground"}`}>{tr("{tipo}: {quota} su {totale}", { tipo: tr(CONTEXT_LABELS[k as ContextKind] ?? ""), quota: String(money(n, "—", movement.currency) ?? ""), totale: String(money(totale, "—", movement.currency) ?? "") })}</p>
+      ))}
+      {illeggibile && <p role="alert" className="text-xs text-destructive">{tr("Scrivi un importo valido, per esempio 1.234,50.")}</p>}
+      <p className="text-xs text-muted-foreground">{tr("Questi riferimenti non registrano nuovi pagamenti o costi.")}</p>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onAnnulla}>{tr("Annulla")}</Button>
+        <Button type="button" size="sm" onClick={() => void save()} disabled={saving || invalid}>
+          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{tr("Salva collegamenti")}
+        </Button>
+      </div>
+    </div>
   );
 }

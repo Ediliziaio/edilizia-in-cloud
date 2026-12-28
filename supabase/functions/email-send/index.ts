@@ -30,6 +30,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { smtpSend, buildRFC822, imapAppend, type SmtpAttachment } from "../_shared/imapSmtpClient.ts";
 import { getMsOAuthCredentials } from "../_shared/msOAuth.ts";
 import { messageIdGmail } from "../_shared/messageIdGmail.ts";
+import { conFirma } from "../_shared/firmaEmail.ts";
 
 import { serveConMetriche } from "../_shared/withMetrics.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -415,12 +416,16 @@ serveConMetriche("email-send", async (req) => {
     // 3) Carica info connessione (provider type)
     const { data: connRow } = await supabase
         .from("email_oauth_connections")
-        .select("provider, email_address, user_id,company_id")
+        .select("provider, email_address, user_id,company_id, signature_text, signature_html")
         .eq("id", outbox.oauth_connection_id)
         .maybeSingle();
     if (!connRow || connRow.user_id !== outbox.user_id || connRow.company_id!==outbox.company_id) {
       throw new Error("email_connection_not_found_or_not_owned");
     }
+    // Ogni email esce firmata, anche quelle di automazioni, sequenze e assistente: chi scrive dall'app
+    // la firma l'ha già messa (o tolta apposta) e qui non cambia niente.
+    const firmato = conFirma({ html: outbox.body_html, text: outbox.body_text }, connRow);
+    outbox = { ...outbox, body_html: firmato.html, body_text: firmato.text };
     const providerType = (connRow?.provider as "gmail" | "outlook" | "imap" | undefined) ?? null;
 
     // 4) Recupera info reply per threading

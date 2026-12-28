@@ -344,7 +344,7 @@ export default function CreateCustomer() {
       if (newCustomerId) {
         try {
           // aggiornaProfilo: il server sposta un CF di 11 cifre nella P.IVA (regola per le società): per un ente è sbagliato.
-          await salvaClienteFiscale({ clienteId: newCustomerId, form: formFiscale, conUfficio: isPa, aggiornaProfilo: true });
+          await salvaClienteFiscale({ clienteId: newCustomerId, form: formFiscale, conUfficio: isPa, aggiornaProfilo: true, soloCompilati: true });
         } catch (fiscErr) {
           logger.error("Anagrafica fiscale non creata:", fiscErr);
           toast({

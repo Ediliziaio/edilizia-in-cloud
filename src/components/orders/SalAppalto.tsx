@@ -357,6 +357,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
          la fattura: si va avanti senza, e il cliente si sceglie a mano. */
       const comm = (committenteRes.data ?? {}) as Record<string, string | null>;
       let anagraficaId: string | null = null;
+      let anagrafica: Record<string, unknown> | null = null;
       try {
         for (const [colonna, valore] of [
           ["partita_iva", comm.vat_number],
@@ -364,9 +365,10 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         ] as Array<[string, string | null | undefined]>) {
           if (!valore || anagraficaId || !s.company_id) continue;
           const { data } = await (supabase as any)
-            .from("anagrafiche_native").select("id")
+            .from("anagrafiche_native").select("*")
             .eq("company_id", s.company_id!).eq(colonna, valore).eq("attivo", true).limit(1);
-          anagraficaId = ((data ?? [])[0]?.id as string | undefined) ?? null;
+          anagrafica = ((data ?? [])[0] as Record<string, unknown> | undefined) ?? null;
+          anagraficaId = (anagrafica?.id as string | undefined) ?? null;
         }
         if (!anagraficaId && s.company_id) {
           const nome = (comm.business_name ?? "").trim()
@@ -397,6 +399,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
       const proposta = prefillFatturaDaRendiconto({
         anagraficaId,
+        anagrafica,
         numero: s.numero,
         periodoDal: s.periodo_dal,
         periodoAl: s.periodo_al,

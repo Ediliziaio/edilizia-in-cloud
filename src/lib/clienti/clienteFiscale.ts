@@ -162,8 +162,13 @@ export function problemiClienteFiscale(form: ClienteFiscaleForm, perFattura = fa
  * Il pacchetto per salva_anagrafica_cliente(): solo i campi che il tipo usa.
  * I campi che il tipo non usa si svuotano (un privato diventato azienda non si
  * porta dietro nome e cognome come intestatario).
+ *
+ * `soloCompilati` è per la CREAZIONE di un cliente (28/12/2026): il database aggancia
+ * l'anagrafica che ha già quella P.IVA o quel CF (nata da una fattura importata) e un campo
+ * mandato vuoto cancellerebbe quello buono. L'indirizzo viaggia intero o non viaggia: una via
+ * nuova col CAP di prima sarebbe un indirizzo inventato.
  */
-export function payloadSalvaAnagrafica(form: ClienteFiscaleForm, opzioni: { conUfficio?: boolean } = {}): Record<string, unknown> {
+export function payloadSalvaAnagrafica(form: ClienteFiscaleForm, opzioni: { conUfficio?: boolean; soloCompilati?: boolean } = {}): Record<string, unknown> {
   const f = pulisciClienteFiscale(form);
   const privato = f.tipo === "B2C";
   const pa = f.tipo === "PA";
@@ -192,6 +197,12 @@ export function payloadSalvaAnagrafica(form: ClienteFiscaleForm, opzioni: { conU
   if (pa && opzioni.conUfficio && f.ufficioCodice) {
     p.ufficio_codice = f.ufficioCodice;
     p.ufficio_descrizione = f.ufficioDescrizione || "Ufficio di fatturazione";
+  }
+  if (opzioni.soloCompilati) {
+    const conIndirizzo = !!(f.indirizzoVia || f.indirizzoComune || f.indirizzoCap);
+    for (const k of Object.keys(p)) {
+      if (k.startsWith("indirizzo_") ? !conIndirizzo : p[k] == null || p[k] === "") delete p[k];
+    }
   }
   return p;
 }

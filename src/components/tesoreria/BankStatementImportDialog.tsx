@@ -11,6 +11,7 @@ import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { formatCurrency } from "@/lib/formatters";
 import { useManualTreasury, type ManualAccount, type ManualTxInput } from "@/hooks/useManualTreasury";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { dateItaliane } from "./RipartizioneMovimento";
 import { AvvisiLettura, type QuadraturaLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
 
 // "1.234,56" (IT) o "1234.56" → number
@@ -277,11 +278,11 @@ function PreviewList({ rows }: { rows: ManualTxInput[] }) {
   const t = useT();
   if (!rows.length) return <p className="text-xs text-muted-foreground">{t("Nessuna riga valida con la mappatura attuale.")}</p>;
   return (
-    <div className="max-h-40 overflow-y-auto rounded border divide-y text-xs">
+    <div className="rounded border divide-y text-xs">
       {rows.slice(0, 8).map((r, i) => (
-        <div key={i} className="flex items-center justify-between px-2 py-1">
-          <span className="truncate">{r.booking_date} · {r.description}</span>
-          <span className={r.amount >= 0 ? "text-green-700" : "text-destructive"}>{r.amount >= 0 ? "+" : "−"}{formatCurrency(Math.abs(r.amount))}</span>
+        <div key={i} className="flex items-center justify-between gap-2 px-2 py-1">
+          <span className="min-w-0 truncate">{dateItaliane(r.booking_date)} · {r.description}</span>
+          <span className={`shrink-0 tabular-nums ${r.amount >= 0 ? "text-green-700" : "text-destructive"}`}>{r.amount >= 0 ? "+" : "−"}{formatCurrency(Math.abs(r.amount))}</span>
         </div>
       ))}
       {rows.length > 8 && <div className="px-2 py-1 text-muted-foreground">{t("… e altri {n}", { n: rows.length - 8 })}</div>}

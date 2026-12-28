@@ -1568,7 +1568,8 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {deferredRealtimeReady && <NotificationsRealtime />}
             <NotificationsBellPopover badgePronti={deferredRealtimeReady} />
             {/* Da telefono sta nelle Impostazioni (25/12/2026): qui restano timbratura, chat e notifiche. */}
-            {!isMobile && <PulsanteGuide />}
+            {/* Le guide stanno dentro «Assistenza»: il pulsante a sé resta solo a chi l’assistenza non l’ha. */}
+            {!isMobile && !showSupport && <PulsanteGuide />}
             {showSupport && !isMobile && (
               <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={apriAssistenza}>
                 <HeadphonesIcon className="h-4 w-4 lg:mr-2" />

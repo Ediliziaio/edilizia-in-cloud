@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
 import { authorizationCrmContactsDatabase } from "../fixtures/authorizationCrmContacts";
 let db: PGlite;
 const id = (n: number) =>
@@ -298,4 +299,34 @@ it('import5: the check is not callable anonymously and needs an identity',run(as
  await db.exec('RESET ROLE');await q("SELECT set_config('request.jwt.claim.sub','',true)");await db.exec('SET LOCAL ROLE authenticated');
  expect(await v('SELECT authorization_crm_import_check($1)',[C])).toBe(false);
  await db.exec('RESET ROLE;SET LOCAL ROLE anon');await db.exec('SAVEPOINT anon');await expect(q('SELECT authorization_crm_import_check($1)',[C])).rejects.toMatchObject({code:'42501'});await db.exec('ROLLBACK TO SAVEPOINT anon');
+}));
+
+it('modify3 salva «non contattare», consenso e lingua: gli stessi campi che manda la scheda',run(async()=>{
+ await rule(3);
+ for(const patch of [{optout_email:true,optout_at:'2026-12-28T08:00:00Z'},{optout_reason:'Ha chiesto di non essere chiamato'},{marketing_consent:true,marketing_consent_at:'2026-12-28T08:00:00Z',marketing_consent_source:'manuale'},{preferred_language:'romeno'}]){
+  const row=await v("SELECT authorization_crm_modify($1,'contacts',$2,$3::jsonb)",[C,PUBLIC,JSON.stringify(patch)]) as Record<string,unknown>;
+  for(const campo of Object.keys(patch))expect(row,campo).toHaveProperty(campo);
+ }
+}));
+it('ogni campo che la scheda del contatto scrive è fra quelli ammessi',run(async()=>{
+ await db.exec('RESET ROLE');
+ const ammessi=await v("SELECT edit_fields FROM private.authorization_crm_resources WHERE resource='contacts'") as string[];
+ const scheda=readFileSync('src/pages/azienda/marketing/MarketingContactDetail.tsx','utf8');
+ const dnd=readFileSync('src/components/marketing/ContactDndTab.tsx','utf8');
+ const campi=new Set([...scheda.matchAll(/updateField\.mutate\(\{ field: "([a-z_]+)"/g),...dnd.matchAll(/(?:onUpdate\("|field: "|\{ )([a-z]+_[a-z_]+)(?:"|:)/g),...dnd.matchAll(/^\s+(marketing_[a-z_]+):/gm)].map(m=>m[1]));
+ for(const assegnazione of ['assigned_to','call_center_id','follower_id'])campi.delete(assegnazione);
+ expect(campi.size).toBeGreaterThan(20);expect(campi).toContain('optout_at');expect(campi).toContain('marketing_consent_source');
+ expect([...campi].filter(c=>!ammessi.includes(c))).toEqual([]);
+}));
+it('creation2 salva i campi personalizzati nella stessa transazione, con i controlli della creazione normale',run(async()=>{
+ await db.exec('RESET ROLE');
+ await q("INSERT INTO marketing_custom_fields(id,company_id,name,object_type,is_required)VALUES($1,$2,'Origine','contact',true),($3,$4,'Altrui','contact',false)",[id(40),C,id(41),FOREIGN]);
+ await rule(2);
+ const crea=(extra?:object)=>v('SELECT authorization_crm_contact_create($1,$2::jsonb)',[C,JSON.stringify({first_name:'Con campi',...(extra?{valori_extra:extra}:{})})]);
+ for(const [extra,errore] of [[undefined,'Campo obbligatorio: Origine'],[{[id(40)]:'Fiera',[id(41)]:'x'},'Campo contatto non disponibile']] as const){
+  await db.exec('SAVEPOINT prova');await expect(crea(extra)).rejects.toThrow(errore);await db.exec('ROLLBACK TO SAVEPOINT prova');
+ }
+ const creato=await crea({[id(40)]:'Fiera'}) as {id:string};
+ await db.exec('RESET ROLE');
+ expect((await q('SELECT field_id,value FROM marketing_contact_field_values WHERE contact_id=$1',[creato.id])).rows).toEqual([{field_id:id(40),value:'Fiera'}]);
 }));

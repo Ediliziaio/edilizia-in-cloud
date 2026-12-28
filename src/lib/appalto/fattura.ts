@@ -9,6 +9,7 @@
  */
 import type { DocumentoFiscale, RigaDocumento, ClienteSnapshot, RiepilogoIVA } from "@/types/fatturazione";
 import { causaleReverseCharge } from "@/lib/orders/generali/fatture";
+import { snapshotDaAnagrafica } from "@/lib/fatturazione/clienteAnagrafica";
 
 /* ─── Raggruppare per cantiere ───────────────────────────────────────── */
 
@@ -123,6 +124,11 @@ export interface DatiFatturaDaRendiconto {
    * e, se non c'e', la crea — come fa l'editor quando scrivi un cliente nuovo.
    */
   anagraficaId?: string | null;
+  /**
+   * La stessa riga, intera: per la fattura fa fede lei. Dal solo profilo mancano codice
+   * destinatario e PEC, e spesso la via (28/12/2026: fatture nate senza).
+   */
+  anagrafica?: Record<string, unknown> | null;
   /** Oggi, per calcolare la scadenza. Si passa solo nelle prove. */
   oggi?: Date;
 }
@@ -151,6 +157,26 @@ export function scadenzaDaGiorni(giorni: number | null | undefined, oggi: Date =
   const d = new Date(Date.UTC(oggi.getFullYear(), oggi.getMonth(), oggi.getDate()));
   d.setUTCDate(d.getUTCDate() + Math.round(Number(giorni)));
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * L'anagrafica fiscale prima di tutto; il profilo completa solo quello che lì manca.
+ * L'indirizzo si prende tutto da una parte sola: via di una sede e CAP di un'altra no.
+ */
+function clienteDaAnagrafica(anagrafica: Record<string, unknown> | null | undefined, profilo: ClienteSnapshot): ClienteSnapshot {
+  if (!anagrafica) return profilo;
+  const a = snapshotDaAnagrafica(anagrafica);
+  const sede = a.indirizzo_via || !profilo.indirizzo_via ? a : profilo;
+  return {
+    ...a,
+    ragione_sociale: a.ragione_sociale || profilo.ragione_sociale,
+    partita_iva: a.partita_iva || profilo.partita_iva,
+    codice_fiscale: a.codice_fiscale || profilo.codice_fiscale,
+    indirizzo_via: sede.indirizzo_via,
+    indirizzo_cap: sede.indirizzo_cap,
+    indirizzo_comune: sede.indirizzo_comune,
+    indirizzo_provincia: sede.indirizzo_provincia,
+  };
 }
 
 /**
@@ -250,7 +276,7 @@ export function prefillFatturaDaRendiconto(d: DatiFatturaDaRendiconto): Partial<
     [d.committente.first_name, d.committente.last_name].filter(Boolean).join(" ").trim() ||
     "Committente";
 
-  const cliente: ClienteSnapshot = {
+  const daProfilo: ClienteSnapshot = {
     ragione_sociale: nome,
     partita_iva: d.committente.vat_number ?? undefined,
     codice_fiscale: d.committente.fiscal_code ?? undefined,
@@ -262,6 +288,7 @@ export function prefillFatturaDaRendiconto(d: DatiFatturaDaRendiconto): Partial<
     // un contratto d'appalto.
     tipo_cliente: "B2B",
   };
+  const cliente = clienteDaAnagrafica(d.anagrafica, daProfilo);
 
   const scadenza = scadenzaDaGiorni(d.giorniPagamento, d.oggi);
   const totaleDaPagare = arrotonda(imponibileTotale + ivaTotale);
