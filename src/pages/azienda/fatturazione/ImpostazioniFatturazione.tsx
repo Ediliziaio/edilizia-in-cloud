@@ -1,4 +1,5 @@
 import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { oggiInItalia } from "../../../../shared/silvio-commessa/date";
 import { COLORE_FATTURA_DI_SERIE, marchioScelto, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
 import { temaFattura } from "../../../../supabase/functions/_shared/documentoFiscaleVista";
 import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
@@ -209,12 +210,20 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
     return tpl.replaceAll("{prefisso}", prefisso).replaceAll("{yyyy}", String(anno)).replaceAll("{yy}", String(anno).slice(-2)).replaceAll("{nnnn}", String(n).padStart(4, "0")).replaceAll("{n}", String(n));
   };
 
+  // Le serie di fatture e note ripartono da 1 a gennaio (genera_numero_documento_native): un contatore di un
+  // anno passato non dice più niente, a meno che il numero non sia stato appena scritto qui.
+  const annoOggi = Number(oggiInItalia().slice(0, 4));
+  const ultimoNumero = (campo: "ultimo_numero_fattura" | "ultimo_numero_nc" | "ultimo_numero_ddt"): number => {
+    const annoSerie = campo === "ultimo_numero_fattura" ? current.anno_corrente_fattura : campo === "ultimo_numero_nc" ? current.anno_corrente_nc : annoOggi;
+    return !(campo in form) && (annoSerie ?? 0) < annoOggi ? 0 : current[campo] ?? 0;
+  };
+
   // Il numero dell'anteprima è quello vero: prefisso, formato e prossimo numero della Numerazione.
   const numeroDiProva = renderNumero(
     current.formato_numero,
     current.prefisso_fattura ?? "FT",
-    (current.ultimo_numero_fattura ?? 0) + 1,
-    current.anno_corrente_fattura ?? new Date().getFullYear(),
+    ultimoNumero("ultimo_numero_fattura") + 1,
+    annoOggi,
   );
   const numeriAnteprima: Record<TipoAnteprimaFiscale, string> = {
     fattura: numeroDiProva,
@@ -234,6 +243,10 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
     // Testo pulito: l'IBAN incollato dall'home banking porta spazi e tabulazioni, e il nome
     // della banca uno spazio in fondo (Renova: «IT39…6098<tab>», «BANCA DELLA MARCA »).
     const pulito: Record<string, unknown> = { ...form };
+    // «Prossimo numero» vale per quest'anno: senza l'anno della serie, alla prima emissione il database
+    // ripartiva da 1 e il numero scritto si perdeva (le note di credito nascono senza anno).
+    if ("ultimo_numero_fattura" in form) pulito.anno_corrente_fattura = annoOggi;
+    if ("ultimo_numero_nc" in form) pulito.anno_corrente_nc = annoOggi;
     const sede = sedeFiscale(current);
     if (sede.errore && (senzaScheda || Object.keys(form).some(k=>k.startsWith("indirizzo_")))) {
       toast.error(sede.errore);
@@ -868,20 +881,19 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
         {/* TAB: NUMERATORI                                       */}
         {/* ═══════════════════════════════════════════════════════ */}
         <TabsContent value="numeratori" className="data-[state=active]:grid items-start gap-3 lg:grid-cols-2 [&>p]:col-span-full lg:grid-rows-[auto_1fr] lg:[&>:nth-child(1)]:row-span-2 mt-3">
-          {[
+          {([
             { tipo: "Fattura", prefix: "prefisso_fattura", numero: "ultimo_numero_fattura", default: "FT", icon: "📄" },
             { tipo: "Nota di Credito", prefix: "prefisso_nc", numero: "ultimo_numero_nc", default: "NC", icon: "📋" },
             { tipo: "DDT", prefix: "prefisso_ddt", numero: "ultimo_numero_ddt", default: "DDT", icon: "🚚" },
-          ].map((item) => {
-            const anno = current.anno_corrente_fattura ?? new Date().getFullYear();
+          ] as const).map((item) => {
             const eFattura = item.prefix === "prefisso_fattura";
             const ncSegue = item.prefix === "prefisso_nc" && !!current.nc_serie_condivisa;
             // Il formato vale per le fatture e per le note di credito (anche su serie
             // propria: «1/217» le fatture, «2/15» le note). Il DDT resta al predefinito.
             const eNota = item.prefix === "prefisso_nc";
             const badge = eFattura || ncSegue
-              ? renderNumero(current.formato_numero, current.prefisso_fattura ?? "FT", (current.ultimo_numero_fattura ?? 0) + 1, anno)
-              : renderNumero(eNota ? current.formato_numero : null, current[item.prefix] ?? item.default, (current[item.numero] ?? 0) + 1, eNota ? (current.anno_corrente_nc ?? anno) : anno);
+              ? renderNumero(current.formato_numero, current.prefisso_fattura ?? "FT", ultimoNumero("ultimo_numero_fattura") + 1, annoOggi)
+              : renderNumero(eNota ? current.formato_numero : null, current[item.prefix] ?? item.default, ultimoNumero(item.numero) + 1, annoOggi);
             return (
             <Card key={item.tipo}>
               <CardContent className="pt-6">
@@ -907,7 +919,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
                     <Input
                       type="number"
                       min={1}
-                      value={(current[item.numero] ?? 0) + 1}
+                      value={ultimoNumero(item.numero) + 1}
                       onChange={(e) => updateField(item.numero, Math.max(0, parseInt(e.target.value) - 1))}
                     />
                   </div>
