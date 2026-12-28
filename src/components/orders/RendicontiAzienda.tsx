@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils";
 import { riassuntoTestata, type StatoRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
   chiaveCommittente, elencoRendicontiAzienda, righeSciolteAzienda, filtraRendicontiAzienda, FILTRI_AZIENDA_VUOTI,
-  type FiltriRendicontiAzienda, type RendicontoAzienda,
+  type FiltriRendicontiAzienda, type RendicontoAzienda, rendicontoDaControllare,
 } from "@/lib/rendiconti/rendicontiAzienda";
 import { situazioneFatturazione, type FiltroFatturazione, type Situazione } from "@/lib/rendiconti/riepilogoCommittenti";
 
@@ -72,7 +72,7 @@ const AMMESSI: Partial<Record<keyof FiltriRendicontiAzienda, readonly string[]>>
 const voceControllo = (r: RendicontoAzienda): VoceControllo => ({
   cantiere: r.order_id, nomeCantiere: r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome,
   committente: chiaveCommittente(r), nomeCommittente: r.committente_nome,
-  esito: r.stato === "confermato" ? "fatto" : r.stato === "bozza" ? "attesa" : null,
+  esito: rendicontoDaControllare(r) ? "attesa" : r.stato === "confermato" ? "fatto" : null,
 });
 const RendicontiPeriodoAzienda = lazy(() => import("@/components/orders/RendicontiPeriodoAzienda"));
 const StoricoRendicontiPeriodo = lazy(() => import("@/components/orders/StoricoRendicontiPeriodo"));
@@ -189,7 +189,7 @@ export default function RendicontiAzienda() {
     let euro = 0, bozze = 0, senzaPrezzo = 0, vivi = 0;
     for (const r of filtrati) {
       if (r.stato !== "annullato") { euro += r.totale; vivi += 1; }
-      if (r.stato === "bozza") bozze += 1;
+      if (rendicontoDaControllare(r)) bozze += 1;
       if (r.stato !== "annullato") senzaPrezzo += r.senza_prezzo;
     }
     return { euro, bozze, senzaPrezzo, vivi };
@@ -266,7 +266,7 @@ export default function RendicontiAzienda() {
       fermato: tr("Conferma fermata"),
     }} /></div>;
   // Facendo il controllo, dal rendiconto appena confermato si passa al prossimo senza tornare all'elenco.
-  const daFare = soloAttesa && aperto ? tab.ordina(filtrati).filter((r) => r.id !== aperto.id && r.stato === "bozza") : [];
+  const daFare = soloAttesa && aperto ? tab.ordina(filtrati).filter((r) => r.id !== aperto.id && rendicontoDaControllare(r)) : [];
   const cliente = righe.find((r) => r.id === aperto?.id);
   const dopoAperto = daFare.find((r) => r.order_id === aperto?.orderId)
     ?? daFare.find((r) => cliente && chiaveCommittente(r) === chiaveCommittente(cliente)) ?? daFare[0];
@@ -348,7 +348,9 @@ export default function RendicontiAzienda() {
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
                             ),
                             stato: (
-                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium", COLORE[r.stato])}><IconaStato stato={r.stato === "bozza" ? "attesa" : r.stato} />{nomeStato[r.stato]}</span></td>
+                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium", r.da_ricontrollare ? "bg-orange-100 text-orange-900" : COLORE[r.stato])}
+                            title={r.da_ricontrollare?.da ? tr("Corretto da {nome} dopo la conferma, il {data}: riguardalo.", { nome: r.da_ricontrollare.da, data: fmtSafeDate(r.da_ricontrollare.il, "dd/MM/yyyy HH:mm") }) : undefined}>
+                            <IconaStato stato={r.da_ricontrollare ? "ricontrollo" : r.stato === "bozza" ? "attesa" : r.stato} />{r.da_ricontrollare ? tr("Da ricontrollare") : nomeStato[r.stato]}</span></td>
                             ),
                             pdf: (
                           <td className="whitespace-nowrap px-2 py-1 text-right">

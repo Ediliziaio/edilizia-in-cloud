@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 const t = vi.hoisted(() => ({ tabelle: {} as Record<string, { data: unknown[] | null; count: number | null; error: unknown }> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => {
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is", "lt", "order", "limit", "range", "abortSignal"]) q[m] = () => q;
+  for (const m of ["select", "or", "eq", "is", "lt", "order", "limit", "range", "abortSignal"]) q[m] = () => q;
   q.then = (ok: (x: unknown) => unknown) => Promise.resolve(t.tabelle[tabella]).then(ok);
   return q;
 } } }));

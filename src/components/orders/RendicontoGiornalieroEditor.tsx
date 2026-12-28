@@ -584,7 +584,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {tr("Confermato, ma si corregge ancora: quello che salvi resta confermato, finché il giorno non entra nel rendiconto del periodo.")}
           </p>
         )}
-        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} />}
+        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} puoModificare={puoModificare} />}
         {rapportiniNuovi > 0 && !salSigillato && stato !== "annullato" && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
             <span>

@@ -12,8 +12,10 @@ export interface ArretratiControllo { quanti: number; dal: string; al: string }
 
 type Esito = PromiseLike<{ data: Record<string, unknown>[] | null; count: number | null; error: unknown }>;
 const PAGINA = 1000;
+/** In bozza, oppure confermato e poi corretto da un altro. */
+const DA_CONFERMARE = "stato.eq.bozza,corretto_il.not.is.null";
 interface Q {
-  select: (c: string, o?: { count: "exact" }) => Q; range: (da: number, a: number) => Q; eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q; lt: (c: string, v: string) => Q;
+  select: (c: string, o?: { count: "exact" }) => Q; range: (da: number, a: number) => Q; eq: (c: string, v: string) => Q; or: (f: string) => Q; is: (c: string, v: null) => Q; lt: (c: string, v: string) => Q;
   order: (c: string) => Q; limit: (n: number) => Q; abortSignal: (s: AbortSignal) => Q; then: Esito["then"];
 }
 const db = supabase as unknown as { from: (t: string) => Q };
@@ -53,7 +55,7 @@ export function useArretratiControllo(tipo: "rapportini" | "rendiconti", { compa
     queryFn: async ({ signal }): Promise<ArretratiControllo | null> => {
       // Le commesse nel cestino non si elencano: non si contano nemmeno.
       let q = db.from(rapportini ? "campo_rapportini" : "rendiconti_giornalieri").select(`${giorno}, order:orders!inner(deleted_at)`, { count: "exact" })
-        .eq("company_id", companyId!).eq("stato", rapportini ? "inviato" : "bozza").is("order.deleted_at", null).lt(giorno, primaDi!);
+        .eq("company_id", companyId!).or(rapportini ? "stato.eq.inviato" : DA_CONFERMARE).is("order.deleted_at", null).lt(giorno, primaDi!);
       if (rapportini) q = q.is("annullato_at", null);
       if (soloDi) q = q.eq("user_id", soloDi);
       const [{ data, count, error }, daRicontrollare] = await Promise.all([
@@ -77,7 +79,7 @@ async function giorniArretrati(tipo: "rapportini" | "rendiconti", companyId: str
   const giorni: string[] = [];
   for (;;) {
     let q = db.from(rapportini ? "campo_rapportini" : "rendiconti_giornalieri").select(`${giorno}, order:orders!inner(deleted_at)`)
-      .eq("company_id", companyId).eq("stato", rapportini ? "inviato" : "bozza").is("order.deleted_at", null).lt(giorno, primaDi);
+      .eq("company_id", companyId).or(rapportini ? "stato.eq.inviato" : DA_CONFERMARE).is("order.deleted_at", null).lt(giorno, primaDi);
     if (rapportini) q = q.is("annullato_at", null);
     if (rapportini && soloDi) q = q.eq("user_id", soloDi);
     const { data, error } = await q.order(giorno).order("id").range(giorni.length, giorni.length + PAGINA - 1).abortSignal(signal);
