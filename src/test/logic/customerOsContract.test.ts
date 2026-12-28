@@ -234,7 +234,7 @@ describe("Customer OS — contract tests", () => {
       // LLM solo per critical label change
       expect(elenaEdge).toContain('isCritical');
       // Notifica Florin per at_risk/churned
-      expect(elenaEdge).toContain('type: "cs_at_risk"');
+      expect(elenaEdge).toContain('tipo: "cs_at_risk"');
     });
 
     it("Tommaso insight aggrega events + upsell signal weekly", () => {

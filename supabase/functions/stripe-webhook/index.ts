@@ -1184,29 +1184,16 @@ async function handleInvoicePaymentFailed(
     );
   }
 
-  // ─── CUSTOMER OS — enqueue Beatrice CFO alert ────────────────────────────
-  // Fire-and-forget: Beatrice prepara una bozza interna a Florin con contesto
-  // cliente, urgenza (failure count), prossima azione consigliata.
-  // Skip silenzioso se la RPC enqueue_customer_workflow non è ancora deployata.
-  try {
-    await supabase.rpc("enqueue_customer_workflow", {
-      p_workflow_key: "cfo.payment_failed_alert",
-      p_company_id: company.id,
-      p_payload: {
-        invoice_id: invoice.id,
-        amount_due: invoice.amount_due ?? 0,
-        failure_count: failureCount,
-        dunning_status: dunningStatus,
-        triggered_at: new Date().toISOString(),
-      },
-    });
-  } catch (e) {
-    // RPC non esiste ancora oppure errore non bloccante
-    const msg = (e as Error).message ?? "";
-    if (!/function .* does not exist/i.test(msg)) {
-      console.warn("[stripe-webhook] enqueue cfo.payment_failed_alert failed:", msg);
-    }
-  }
+  // ─── CUSTOMER OS — avviso allo staff: chi, quanto e perché ───────────────
+  await avviaWorkflowInterno(supabase, "cfo.payment_failed_alert", "beatrice-cfo-daily", company.id, {
+    company_id: company.id,
+    invoice_id: invoice.id,
+    amount: (invoice.amount_due ?? 0) / 100,
+    reason: motivoRifiuto ?? `tentativo n. ${failureCount}`,
+    failure_count: failureCount,
+    dunning_status: dunningStatus,
+    triggered_at: new Date().toISOString(),
+  });
 }
 
 async function handleSubscriptionDeleted(
@@ -1405,22 +1392,52 @@ async function handleSubscriptionUpdated(
     stripeStatus === "active" &&
     (!previousStatus || previousStatus === "trialing" || previousStatus === "incomplete");
   if (isFirstActivation) {
-    try {
-      await supabase.rpc("enqueue_customer_workflow", {
-        p_workflow_key: "onboarding.kickoff_email",
-        p_company_id: company.id,
-        p_payload: {
-          stripe_subscription_id: subscription.id,
-          previous_status: previousStatus ?? null,
-          triggered_at: new Date().toISOString(),
-        },
-      });
-    } catch (e) {
-      const msg = (e as Error).message ?? "";
-      if (!/function .* does not exist/i.test(msg)) {
-        console.warn("[stripe-webhook] enqueue onboarding.kickoff_email failed:", msg);
-      }
+    // Sofia scrive una bozza che resta in attesa: al cliente non parte niente.
+    await avviaWorkflowInterno(supabase, "onboarding.kickoff_email", "sofia-onboarding", company.id, {
+      stripe_subscription_id: subscription.id,
+      previous_status: previousStatus ?? null,
+      triggered_at: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * Registra il lavoro di un assistente e lo fa partire. Non lancia e non aspetta la risposta: a Stripe
+ * si risponde comunque. Fino al 28/12/2026 il parametro aveva il nome sbagliato (`p_payload`) e
+ * l'errore non veniva letto: non partiva niente e nessuno lo sapeva.
+ */
+async function avviaWorkflowInterno(
+  supabase: SupabaseClient,
+  workflowKey: string,
+  funzione: string,
+  companyId: string,
+  payload: Record<string, unknown>,
+) {
+  try {
+    const { data: runId, error } = await supabase.rpc("enqueue_customer_workflow", {
+      p_workflow_key: workflowKey,
+      p_company_id: companyId,
+      p_trigger_payload: payload,
+      p_triggered_by: "event",
+    });
+    if (error) {
+      console.error(`[stripe-webhook] ${workflowKey} non registrato:`, error.message);
+      return;
     }
+    const cronSecret = Deno.env.get("INTERNAL_CRON_SECRET");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (!cronSecret || !supabaseUrl) return;
+    const giro = fetch(`${supabaseUrl}/functions/v1/${funzione}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-cron-secret": cronSecret },
+      body: JSON.stringify({ run_id: runId, workflow_key: workflowKey, company_id: companyId, payload }),
+    }).then((r) => {
+      if (!r.ok) console.error(`[stripe-webhook] ${workflowKey}: ${funzione} ha risposto ${r.status}`);
+    }).catch((e) => console.error(`[stripe-webhook] ${workflowKey}:`, (e as Error).message));
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil?.(giro);
+  } catch (e) {
+    console.error(`[stripe-webhook] ${workflowKey}:`, (e as Error).message);
   }
 }
 

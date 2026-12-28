@@ -128,6 +128,8 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
   const [textInput, setTextInput] = useState("");
   const [verticalKey, setVerticalKey] = useState("");
   const [pdfProcessing, setPdfProcessing] = useState(false);
+  // Mentre le foto si alleggeriscono non si invia: partirebbe la richiesta senza foto.
+  const [preparandoFoto, setPreparandoFoto] = useState(false);
   // Fix 3: progresso pagina corrente durante rendering PDF
   const [pdfProgress, setPdfProgress] = useState<{ current: number; total: number; fileName: string } | null>(null);
   // Fix 4: pagine scartate per limite superato — banner persistente
@@ -333,7 +335,8 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
 
     if (scelti.length === 0) return;
     // Le foto del telefono si alleggeriscono prima di controllare il peso.
-    const files = await alleggerisciFoto(scelti);
+    setPreparandoFoto(true);
+    const files = await alleggerisciFoto(scelti).finally(() => setPreparandoFoto(false));
 
     // Suddividi in immagini valide e PDF
     const isImage = (f: File) =>
@@ -610,7 +613,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
                   multiple
                   onChange={handleImageUpload}
                   className="hidden"
-                  disabled={pdfProcessing}
+                  disabled={pdfProcessing || preparandoFoto}
                 />
                 {/* Telefono: un'area grande «Scatta o scegli una foto» (il telefono
                     offre fotocamera, galleria o file); dopo la prima foto torna
@@ -817,7 +820,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
               </Button>
               <Button
                 onClick={submitCapture}
-                disabled={!companyId || phase !== "input" || pdfProcessing}
+                disabled={!companyId || phase !== "input" || pdfProcessing || preparandoFoto}
                 className="max-sm:w-full"
               >
                 <Sparkles className="h-4 w-4 mr-2" />

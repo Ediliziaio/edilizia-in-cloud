@@ -17,6 +17,8 @@ import {
   callLLM,
   getCustomerContext,
   completeWorkflowRun,
+  avvisaStaff,
+  mettiInBozza,
   jsonResponse,
   errorResponse,
   corsResponse,
@@ -157,42 +159,34 @@ TASK: Classifica + genera reply_draft seguendo il formato JSON.
       && !parsed.needs_florin_escalation;
 
     if (shouldAutoReply) {
-      await supabase.rpc("silvio_admin_enqueue_action", {
-        p_action_type: "ticket.auto_reply",
-        p_target_company_id: company_id,
-        p_payload: {
-          ticket_id: payload.ticket_id,
-          reply: parsed.reply_draft,
-          rationale: `FAQ match ${(parsed.faq_match_confidence * 100).toFixed(0)}%`,
-          from_persona: "giorgio_support",
-        },
+      await mettiInBozza(supabase, "ticket.auto_reply", company_id, {
+        ticket_id: payload.ticket_id,
+        reply: parsed.reply_draft,
+        rationale: `FAQ match ${(parsed.faq_match_confidence * 100).toFixed(0)}%`,
+        from_persona: "giorgio_support",
       });
     } else {
       // Bozza per Florin: enqueue con mode approval_required
-      await supabase.rpc("silvio_admin_enqueue_action", {
-        p_action_type: "ticket.reply_draft",
-        p_target_company_id: company_id,
-        p_payload: {
-          ticket_id: payload.ticket_id,
-          draft: parsed.reply_draft,
-          intent: parsed.intent,
-          severity: parsed.severity,
-          sentiment: parsed.sentiment,
-          needs_escalation: parsed.needs_florin_escalation,
-          escalation_reason: parsed.escalation_reason,
-          from_persona: "giorgio_support",
-        },
+      await mettiInBozza(supabase, "ticket.reply_draft", company_id, {
+        ticket_id: payload.ticket_id,
+        draft: parsed.reply_draft,
+        intent: parsed.intent,
+        severity: parsed.severity,
+        sentiment: parsed.sentiment,
+        needs_escalation: parsed.needs_florin_escalation,
+        escalation_reason: parsed.escalation_reason,
+        from_persona: "giorgio_support",
       });
     }
 
     // Se angry o critical → ping Florin immediato (notifica separata)
     if (parsed.sentiment === "angry" || parsed.severity === "critical") {
-      await supabase.from("notifications").insert({
-        recipient_role: "super_admin",
-        type: "ticket_critical",
-        title: `🚨 Ticket ${parsed.severity}: ${(context?.profile as Record<string, unknown>)?.name}`,
-        body: ticketMessage.slice(0, 300),
-        metadata: { company_id, ticket_id: payload.ticket_id, sentiment: parsed.sentiment },
+      await avvisaStaff(supabase, {
+        tipo: "ticket_critical",
+        titolo: `Ticket ${parsed.severity === "critical" ? "critico" : "di un cliente arrabbiato"}: ${(context?.profile as Record<string, unknown>)?.name ?? "?"}`,
+        testo: ticketMessage.slice(0, 300),
+        companyId: company_id,
+        push: true,
       });
     }
 

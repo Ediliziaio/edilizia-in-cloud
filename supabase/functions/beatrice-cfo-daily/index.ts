@@ -11,6 +11,7 @@ import {
   createAdminClient,
   callLLM,
   completeWorkflowRun,
+  avvisaStaff,
   jsonResponse,
   errorResponse,
   corsResponse,
@@ -65,12 +66,12 @@ Deno.serve(async (req: Request) => {
         .eq("id", company_id)
         .maybeSingle();
 
-      await supabase.from("notifications").insert({
-        recipient_role: "super_admin",
-        type: "payment_failed",
-        title: `💸 Pagamento fallito: ${company?.name ?? "?"}`,
-        body: `Importo: ${amount ?? "?"}€\nMotivo: ${reason ?? "?"}`,
-        metadata: { company_id, amount, reason },
+      await avvisaStaff(supabase, {
+        tipo: "payment_failed",
+        titolo: `Pagamento fallito: ${company?.name ?? "?"}`,
+        testo: `Importo: ${amount ?? "?"} €\nMotivo: ${reason ?? "non indicato"}`,
+        companyId: company_id,
+        push: true,
       });
 
       await completeWorkflowRun(supabase, run_id, "completed", {
@@ -104,9 +105,10 @@ Deno.serve(async (req: Request) => {
         .select("company_id", { count: "exact", head: true })
         .eq("health_label", "churned")
         .gte("snapshot_date", yesterdayStart.toISOString().slice(0, 10)),
-      supabase.from("notifications")
+      // Il registro degli abbonamenti, dove li scrive il webhook di Stripe: gli avvisi sono uno per persona.
+      supabase.from("subscription_logs")
         .select("id", { count: "exact", head: true })
-        .eq("type", "payment_failed")
+        .eq("event_type", "payment_failed")
         .gte("created_at", yesterdayStart.toISOString()),
       supabase.from("customer_health_history")
         .select("mrr_current")
@@ -160,12 +162,15 @@ Considera anomalo: > 2 churn/24h, > 1 payment failure/24h, delta 7gg < -5%, 0 nu
 
     // ─── 3) Notifica brief a Florin ────────────────────────────────────
     if (parsed) {
-      await supabase.from("notifications").insert({
-        recipient_role: "super_admin",
-        type: "daily_brief",
-        title: `📊 Brief CFO: ${(parsed as Record<string, unknown>).headline ?? "Daily KPI"}`,
-        body: JSON.stringify(parsed, null, 2),
-        metadata: { metrics, ai_brief: parsed, persona: "beatrice_cfo" },
+      const azioni = Array.isArray(parsed.actions_for_florin) ? parsed.actions_for_florin.map((a) => `→ ${a}`) : [];
+      await avvisaStaff(supabase, {
+        tipo: "daily_brief",
+        titolo: `Riepilogo del mattino: ${parsed.headline ?? "numeri del giorno"}`,
+        testo: [
+          `Canoni attivi: ${currentMrr} €/mese (${delta7dPct.toFixed(1)}% in 7 giorni)`,
+          `Nelle ultime 24 ore: ${metrics.new_customers_24h} clienti nuovi, ${metrics.churned_24h} persi, ${metrics.payment_failures_24h} pagamenti falliti`,
+          ...azioni,
+        ].join("\n"),
       });
     }
 
