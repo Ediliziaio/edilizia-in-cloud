@@ -84394,5 +84394,14 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "باش تعطي كوميسا للكوموند خاص الصلاحية ديال تبديل الكوميسات.",
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات كاينين فسطورة الكوموند.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة غادي تخرج من {ordini} والحصص ديالها فالكوموندات غادي يتحيدو. من بعد ختار نتا الكوميسات.",
+  "Importazione dei documenti": "استيراد الوثائق",
+  "Controllo dello stato di una fattura": "التحقق من حالة فاتورة",
+  "Avviso arrivato dal programma": "إشعار وصل من البرنامج",
+  "Avviso del programma rifiutato": "ترفض الإشعار ديال البرنامج",
+  "Invio del saldo di una fattura": "صيفط الأداء ديال فاتورة",
+  "Invio di un incasso parziale": "صيفط تحصيل جزئي",
+  "Annullamento di un incasso": "إلغاء تحصيل",
+  "Operazione con il programma": "عملية مع البرنامج",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "ما قدرتش نقرا السجل. عاود حاول من بعد شوية.",
 };
 export default dizionario;

@@ -84676,5 +84676,14 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
+  "Importazione dei documenti": "Importul documentelor",
+  "Controllo dello stato di una fattura": "Verificarea stării unei facturi",
+  "Avviso arrivato dal programma": "Notificare primită de la program",
+  "Avviso del programma rifiutato": "Notificarea programului respinsă",
+  "Invio del saldo di una fattura": "Trimiterea achitării unei facturi",
+  "Invio di un incasso parziale": "Trimiterea unei încasări parțiale",
+  "Annullamento di un incasso": "Anularea unei încasări",
+  "Operazione con il programma": "Operațiune cu programul",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Nu am reușit să citesc registrul. Încearcă din nou în scurt timp.",
 };
 export default dizionario;

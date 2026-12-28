@@ -84394,5 +84394,14 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Para asignar el encargo a la orden se necesita el permiso de modificar los encargos.",
   "Le destinazioni sono sulle righe dell’ordine.": "Los destinos están en las líneas de la orden.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La factura sale de {ordini} y se quitan sus cuotas en las órdenes. Después eliges tú los encargos.",
+  "Importazione dei documenti": "Importación de documentos",
+  "Controllo dello stato di una fattura": "Comprobación del estado de una factura",
+  "Avviso arrivato dal programma": "Aviso recibido del programa",
+  "Avviso del programma rifiutato": "Aviso del programa rechazado",
+  "Invio del saldo di una fattura": "Envío del saldo de una factura",
+  "Invio di un incasso parziale": "Envío de un cobro parcial",
+  "Annullamento di un incasso": "Anulación de un cobro",
+  "Operazione con il programma": "Operación con el programa",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "No he podido leer el registro. Inténtalo de nuevo en un momento.",
 };
 export default dizionario;

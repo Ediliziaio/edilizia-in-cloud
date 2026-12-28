@@ -84656,5 +84656,14 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
   "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
+  "Importazione dei documenti": "Importimi i dokumenteve",
+  "Controllo dello stato di una fattura": "Kontrolli i gjendjes së një fature",
+  "Avviso arrivato dal programma": "Njoftim i ardhur nga programi",
+  "Avviso del programma rifiutato": "Njoftimi i programit u refuzua",
+  "Invio del saldo di una fattura": "Dërgimi i shlyerjes së një fature",
+  "Invio di un incasso parziale": "Dërgimi i një arkëtimi të pjesshëm",
+  "Annullamento di un incasso": "Anulimi i një arkëtimi",
+  "Operazione con il programma": "Veprim me programin",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Nuk arrita ta lexoj regjistrin. Provo përsëri pas pak.",
 };
 export default dizionario;

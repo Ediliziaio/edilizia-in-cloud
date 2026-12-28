@@ -84394,5 +84394,14 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Um der Bestellung einen Auftrag zuzuweisen, ist die Berechtigung zum Bearbeiten der Aufträge nötig.",
   "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
+  "Importazione dei documenti": "Import der Dokumente",
+  "Controllo dello stato di una fattura": "Statusprüfung einer Rechnung",
+  "Avviso arrivato dal programma": "Meldung vom Programm erhalten",
+  "Avviso del programma rifiutato": "Meldung des Programms abgelehnt",
+  "Invio del saldo di una fattura": "Übermittlung der Zahlung einer Rechnung",
+  "Invio di un incasso parziale": "Übermittlung eines Teilzahlungseingangs",
+  "Annullamento di un incasso": "Stornierung eines Zahlungseingangs",
+  "Operazione con il programma": "Vorgang mit dem Programm",
+  "Non sono riuscito a leggere il registro. Riprova tra poco.": "Das Protokoll konnte nicht gelesen werden. Versuche es gleich noch einmal.",
 };
 export default dizionario;
