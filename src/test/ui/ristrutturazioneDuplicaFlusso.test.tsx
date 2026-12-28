@@ -19,7 +19,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     const rows = table === 'rst_progetti' || (table === 'bgn_progetti' && mocks.extra === 'bagni') ? [{ id: table === 'rst_progetti' ? 'p1' : 'b1', code: table === 'rst_progetti' ? 'RST-001' : 'BGN-001', stato: 'bozza', cliente_nome: 'Cliente prova', totale: 5286.87, created_by: 'u1', created_at: '2026-10-16T05:00:00Z', updated_at: '2026-10-16T05:00:00Z' }] : [];
     const b: Record<string, unknown> = {};
     for (const m of ['select','eq','neq','or','in','is','not','gte','gt','lte','lt','ilike','like','order','range','limit','filter','returns','maybeSingle','single']) b[m] = () => b;
-    b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null, count: rows.length }).then(ok);
+    b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === 'computo_preventivo_costi' ? null : rows, error: null, count: rows.length }).then(ok);
     return b;
   }, rpc: mocks.rpc,
 } }));
@@ -78,16 +78,16 @@ describe('duplicazione degli altri moduli nell’elenco realmente usato', () => 
     fireEvent.keyDown(await screen.findByRole('button',{name:'Altre azioni per Computo'},{timeout:8000}),{key:'Enter'});
     fireEvent.click(await screen.findByRole('menuitem',{name:'Duplica preventivo'}));
     await waitFor(()=>expect(screen.getByTestId('path')).toHaveTextContent('/azienda/marketing/preventivi/computo?bozza=nuova-bozza'));
-    expect(mocks.copia).toHaveBeenCalledWith({companyId:'c1',sourceId:'computo1',tipo:'computo',opzioni:{mantieniCliente:true,conAllegati:false}});
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.copia).toHaveBeenCalledWith({companyId:'c1',sourceId:'computo1',tipo:'computo',opzioni:{mantieniCliente:true,conAllegati:false,conAnalisiCosti:false}});
+    expect(mocks.rpc.mock.calls.map(c => c[0])).toEqual(['puo_leggere_analisi_preventivo']);
   });
   it('bagni presenta Duplica e non viene instradato al fotovoltaico', async () => {
     mocks.extra = 'bagni'; setup();
     fireEvent.keyDown(await screen.findByRole('button',{name:'Altre azioni per BGN-001'},{timeout:8000}),{key:'Enter'});
     fireEvent.click(await screen.findByRole('menuitem',{name:'Duplica preventivo'}));
     await waitFor(()=>expect(screen.getByTestId('path')).toHaveTextContent('/azienda/bagni/nuova-bozza/modifica'));
-    expect(mocks.copia).toHaveBeenCalledWith({companyId:'c1',sourceId:'b1',tipo:'bagni',opzioni:{mantieniCliente:false,conAllegati:false}});
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.copia).toHaveBeenCalledWith({companyId:'c1',sourceId:'b1',tipo:'bagni',opzioni:{mantieniCliente:false,conAllegati:false,conAnalisiCosti:false}});
+    expect(mocks.rpc.mock.calls.map(c => c[0])).toEqual(['puo_leggere_analisi_preventivo']);
   });
   it('senza modifica preventivi non offre la copia del computo', async () => {
     mocks.canEdit = false; mocks.extra = 'computo'; setup();

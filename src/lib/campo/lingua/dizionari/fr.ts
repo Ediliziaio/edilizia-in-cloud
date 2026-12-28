@@ -25008,6 +25008,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "Je n’ai pas pu le déplacer dans la corbeille",
   "La revisione parte in bozza, agganciata a questo preventivo.": "La révision démarre en brouillon, liée à ce devis.",
   "La copia parte in bozza: aprila e adattala.": "La copie démarre en brouillon : ouvre-la et adapte-la.",
+  "La copia parte in bozza, senza l'analisi costi.": "La copie démarre en brouillon, sans l'analyse des coûts.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "La révision a été créée. L’analyse des coûts est disponible sur l’original.",
   "Preventivo non trovato": "Devis introuvable",
   "Preventivo nel cestino": "Devis dans la corbeille",

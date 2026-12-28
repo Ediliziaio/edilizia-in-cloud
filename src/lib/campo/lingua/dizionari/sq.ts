@@ -25085,6 +25085,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "Nuk arrita ta zhvendos në kosh",
   "La revisione parte in bozza, agganciata a questo preventivo.": "Rishikimi nis si draft, i lidhur me këtë preventiv.",
   "La copia parte in bozza: aprila e adattala.": "Kopja nis si draft: hape dhe përshtate.",
+  "La copia parte in bozza, senza l'analisi costi.": "Kopja fillon si draft, pa analizën e kostove.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "Rishikimi u krijua. Analiza e kostove është e disponueshme në origjinal.",
   "Preventivo non trovato": "Preventivi nuk u gjet",
   "Preventivo nel cestino": "Preventiv në kosh",

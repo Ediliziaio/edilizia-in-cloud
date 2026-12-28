@@ -25008,6 +25008,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a spostarlo nel cestino": "معرفتش أنقله لسلة المهملات",
   "La revisione parte in bozza, agganciata a questo preventivo.": "المراجعة بتبدأ كمسودة، مربوطة بعرض السعر ده.",
   "La copia parte in bozza: aprila e adattala.": "النسخة بتبدأ كمسودة: افتحها وظبّطها.",
+  "La copia parte in bozza, senza l'analisi costi.": "النسخة بتبدأ كمسودة، من غير تحليل التكاليف.",
   "La revisione è stata creata. L’analisi costi è disponibile sull’originale.": "المراجعة اتعملت. تحليل التكاليف موجود على الأصلي.",
   "Preventivo non trovato": "عرض السعر مش موجود",
   "Preventivo nel cestino": "عرض السعر في سلة المهملات",

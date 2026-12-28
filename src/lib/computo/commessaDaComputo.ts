@@ -59,7 +59,9 @@ export function righeDaComputo(d: Pick<DatiCommessaComputo, "bozza" | "aliquotaI
       unit_price: percento ? Math.abs(c.importo!) : (c.prezzo ?? 0),
       unit_of_measure: percento ? "a corpo" : (v.unita || null), vat_rate: aliquotaVoce(v, d.aliquotaIva),
       discount_percent: 0, sort_order: k, is_optional: false, mostra_nel_pdf: true,
-      codice_prezzario: v.tariffa.trim() || null, prezzo_acquisto: costo,
+      codice_prezzario: v.tariffa.trim() || null,
+      // Anche il costo di una percentuale è una percentuale della stessa base, e la riga è diventata «1 a corpo».
+      prezzo_acquisto: percento && costo !== null ? arrotondaDecimale(Math.abs(c.quantita ?? 0) * costo / 100) : costo,
       // Il capitolo fa la fase della commessa, la voce la sua sottofase (crea_commessa_preventivo_atomic, 31/10/2026).
       custom_field_values: { computo: { capitolo: fase(v.capitolo.trim() || "Lavorazioni") } },
     };

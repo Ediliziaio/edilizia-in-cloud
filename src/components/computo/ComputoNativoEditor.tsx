@@ -59,7 +59,7 @@ import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/
 import {
   bozzaVuota, calcolaVoce, misuraSenzaCollegamento, numeroEditor, leggiBozzaComputo, salvaBozzaComputo, voceVuota, misuraVuota, vociDaBozza, vociPerAnteprima, ConflittoBozzaComputo,
   type BozzaComputo, type VoceEditor,
-  oggettoDopoMisure,
+  ePercentuale, oggettoDopoMisure,
 } from "@/lib/computo/editorNativo";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
@@ -389,7 +389,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         const { analizzaPreventivo, budgetAnalisi } = await import("@/lib/preventivi/analisiCosti");
         const { voci, imponibile } = economiaAnalisiComputo(bozza);
         const costi = budgetAnalisi(analizzaPreventivo(salvata.analisi, voci, imponibile));
-        bozzaPerCommessa = { ...bozzaPdf, voci: bozzaPdf.voci.map(r => costi[r.id] == null ? r : { ...r, costo: String(costi[r.id]) }) };
+        bozzaPerCommessa = { ...bozzaPdf, voci: bozzaPdf.voci.map(r => costi[r.id] == null ? r : { ...r, costo: String(costi[r.id] * (ePercentuale(r.unita) ? 100 : 1)) }) };
       }
     }
     const prepara = () => preparaCommessaDaComputo({
