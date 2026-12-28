@@ -419,7 +419,8 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
 
   // Contabilità generale: la colonna a destra sono importi e la riga dei totali sta ferma in fondo, proprio dove
   // starebbe Silvio. Anche sul computer diventa la linguetta attaccata al bordo, che sta nel margine.
-  const alBordo = mode === "azienda" && /^\/azienda\/contabilita-generale\/?$/.test(location.pathname);
+  // Lo stesso dentro una commessa: in «Margini e costi» copriva lo scarto dal budget, in «Rapportini» i pulsanti.
+  const alBordo = mode === "azienda" && /^\/azienda\/(contabilita-generale|ordini\/[0-9a-f-]{36})\/?$/.test(location.pathname);
 
   const fabButton = (
 	          <motion.button

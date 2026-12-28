@@ -19,7 +19,7 @@ beforeEach(() => {
     set src(_value: string) { Promise.resolve().then(() => this.onload?.()); }
   });
   toBlob = vi.fn(callback => callback(new Blob(["jpeg"], { type: "image/jpeg" })));
-  canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }), toBlob } as unknown as HTMLCanvasElement;
+  canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), fillRect: vi.fn() }), toBlob } as unknown as HTMLCanvasElement;
   const original = document.createElement.bind(document);
   vi.spyOn(document, "createElement").mockImplementation((tag, options) => tag === "canvas" ? canvas : original(tag, options));
 });

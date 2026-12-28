@@ -567,10 +567,10 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
       ) : (
         !disabled && (
           <div className="relative space-y-2">
-            {/* Una riga: cerca, oppure crea un cliente nuovo o occasionale. */}
-            <div className="flex flex-col gap-1.5 sm:flex-row">
-              <div className="relative min-w-0 flex-1">
-                <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            {/* Una riga dove c'è posto; nella colonna stretta i pulsanti vanno sotto, e la casella resta leggibile (era larga 41 px). */}
+            <div className="flex flex-wrap gap-1.5">
+              <div className="relative min-w-[min(100%,15rem)] flex-1">
+                <Search className="pointer-events-none absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder={tr("Cerca cliente per nome, P.IVA o CF...")}
                   value={search}
@@ -580,7 +580,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                 />
               </div>
               {!showNewForm && (
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5 max-sm:w-full">
                   <Button
                     variant="outline"
                     size="sm"

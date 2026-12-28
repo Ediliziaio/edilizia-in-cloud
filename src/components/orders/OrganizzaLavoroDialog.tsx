@@ -104,6 +104,8 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
       {scoperte?.has(r.id) && !filtraScoperte && <span className="shrink-0 text-[11px] font-medium text-orange-700 dark:text-orange-300" title={t("Nessuna persona, squadra o ditta assegnata.")}>{t("nessuno")}</span>}
     </div>
   );
+  const nFasi = albero.filter((r) => r.id === r.faseId).length;
+  const nVoci = albero.filter((r) => r.faseId && r.id !== r.faseId).length;
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !occupato) onChiudi(); }}>
       <DialogContent className={cn("finestra-lavoro flex w-full flex-col gap-0 overflow-hidden p-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none",
@@ -112,7 +114,7 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
         <DialogHeader className="shrink-0 border-b px-4 py-2 pr-14 text-left sm:flex-row sm:items-center sm:gap-2.5 sm:space-y-0">
           <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-800 max-sm:hidden dark:bg-orange-950/50 dark:text-orange-300"><HardHat className="size-4" /></span>
           <DialogTitle className="text-[15px] font-bold tracking-normal">{t("Organizza il lavoro")}</DialogTitle>
-          <DialogDescription className="text-xs">{t("{fasi} fasi · {voci} voci", { fasi: albero.filter((r) => r.id === r.faseId).length, voci: albero.filter((r) => r.faseId && r.id !== r.faseId).length })}</DialogDescription>
+          <DialogDescription className="text-xs">{`${t(nFasi === 1 ? "{n} fase" : "{n} fasi", { n: nFasi })} · ${t(nVoci === 1 ? "{n} voce" : "{n} voci", { n: nVoci })}`}</DialogDescription>
           <div className="ml-auto hidden gap-2 md:flex">
             {onCronoprogramma && <Button size="sm" variant="outline" className="h-8" disabled={occupato} onClick={onCronoprogramma}><CalendarRange aria-hidden="true" />{t("Cronoprogramma")}</Button>}
             <Button size="sm" variant="outline" className="h-8" aria-expanded={indice} onClick={() => mostraIndice(!indice)}><PanelLeft aria-hidden="true" />{indice ? t("Nascondi indice") : t("Mostra indice")}</Button>

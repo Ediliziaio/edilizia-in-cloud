@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { queryKeys } from "@/lib/queryKeys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
@@ -54,6 +55,8 @@ interface Props {
   companyId: string | undefined;
   /** Opportunità corrente — usato per linkare il preventivo Serramenti (sr_progetti.opportunita_id). */
   opportunityId?: string | null;
+  /** Il valore letto dal database: salvare un preventivo lo cambia, e la scheda aperta deve mostrarlo. */
+  onValore?: (valore: number) => void;
 }
 
 // Gli stati REALI di quotes.status sono italiani (src/lib/quoteStatus.ts:
@@ -122,7 +125,7 @@ const emptyItem = (vat_rate = 22): QuoteItemRow => ({
   prezzo_acquisto: 0,
 });
 
-export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Props) {
+export function OpportunityQuotesTab({ contactId, companyId, opportunityId, onValore }: Props) {
   const t = useT();
   const navigate = useNavigate();
   // Rotte relative al contesto: dall'hub admin si resta su /admin/marketing
@@ -171,16 +174,25 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
   });
 
   // Valore dell'opportunità: se è a zero e c'è un preventivo, si propone di allinearlo.
-  const { data: valoreOpp } = useQuery({
+  const { data: valoreOpp, isSuccess: valoreLetto, fetchStatus: letturaValore } = useQuery({
     queryKey: ["quotes_tab_opp_value", companyId, opportunityId],
     enabled: !!companyId && !!opportunityId,
-    staleTime: 30_000,
+    staleTime: 0,
     queryFn: async () => {
-      const { data } = await supabase.from("marketing_opportunities")
+      const { data, error } = await supabase.from("marketing_opportunities")
         .select("value").eq("company_id", companyId!).eq("id", opportunityId!).maybeSingle();
+      if (error) throw error;
       return Number(data?.value ?? 0);
     },
   });
+  const onValoreRef = useRef(onValore);
+  useEffect(() => { onValoreRef.current = onValore; });
+  useEffect(() => { if (valoreOpp !== undefined && valoreLetto && letturaValore === "idle") onValoreRef.current?.(valoreOpp); }, [valoreOpp, valoreLetto, letturaValore]);
+  /** Il database allinea il valore al preventivo salvato: si rileggono scheda e colonna. */
+  const rileggiValore = () => {
+    void queryClient.invalidateQueries({ queryKey: ["quotes_tab_opp_value", companyId, opportunityId] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
+  };
   const [salvandoValore, setSalvandoValore] = useState(false);
   const [filtroStato, setFiltroStato] = useState<"tutti" | "aperti" | "accettati" | "chiusi">("tutti");
   const riepilogo = useMemo(() => riepilogoPreventivi(quotes), [quotes]);
@@ -194,8 +206,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
     setSalvandoValore(false);
     if (error) { toast.error(t("Valore non aggiornato")); return; }
     toast.success(t("Valore dell'opportunità aggiornato"));
-    queryClient.invalidateQueries({ queryKey: ["quotes_tab_opp_value"] });
-    queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+    rileggiValore();
   };
 
   // Preventivi Serramenti: filtra prima per opportunità (se presente),
@@ -454,6 +465,7 @@ export function OpportunityQuotesTab({ contactId, companyId, opportunityId }: Pr
       );
 
       queryClient.invalidateQueries({ queryKey: ["quotes_by_contact", contactId, companyId] });
+      rileggiValore();
       // Nasce già nel preventivatore nuovo. Se non riesce resta la bozza, e ci passa al primo «Modifica».
       const percorso = await porta(quoteId).then((a) => a.percorso, () => `${routePrefix}/preventivi/${quoteId}`);
       const avviso = avvisoSchedeNonAllegate(nonAllegate);

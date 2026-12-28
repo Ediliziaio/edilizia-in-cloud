@@ -375,14 +375,26 @@ function conRiferimentiAnagrafica(state: EditorState, anagraficaId: string | und
 
 // ─── Reducer ─────────────────────────────────────────────────
 
+/**
+ * Una riga salvata senza `id` appariva sbiadita, come se la si stesse trascinando, e «Modifica la riga» le apriva
+ * tutte insieme: a chi manca se ne dà uno, che resta in pagina. Si dà una volta sola, all'apertura (vedi `dispatch`):
+ * dato di nuovo a ogni passaggio, il documento appena aperto risultava modificato e si salvava da solo.
+ */
+function conIdentitaRighe(doc: DocumentoFiscale): DocumentoFiscale {
+  if (!doc.righe?.some((r) => !r.id)) return doc;
+  return { ...doc, righe: doc.righe.map((r) => (r.id ? r : { ...r, id: crypto.randomUUID() })) };
+}
+
 export function editorReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
-    case "INIT":
+    case "INIT": {
+      const documento = action.payload;
       // Un documento emesso conserva i valori salvati. Aprire il calendario
       // non deve ricalcolare importi storici o cambiare i campi fiscali.
-      return action.payload.stato === "bozza"
-        ? recalculate({ ...action.payload, cliente_snapshot: action.payload.cliente_snapshot ? normalizzaSede(action.payload.cliente_snapshot) : action.payload.cliente_snapshot, _initialized: true })
-        : { ...action.payload, _initialized: true };
+      return documento.stato === "bozza"
+        ? recalculate({ ...documento, cliente_snapshot: documento.cliente_snapshot ? normalizzaSede(documento.cliente_snapshot) : documento.cliente_snapshot, _initialized: true })
+        : { ...documento, _initialized: true };
+    }
     case "VERSIONE_SALVATA":
       return { ...state, version: action.version };
 
@@ -577,7 +589,8 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAll
     }
   }, []);
 
-  const dispatch = useCallback((azione: Action) => {
+  const dispatch = useCallback((ricevuta: Action) => {
+    const azione: Action = ricevuta.type === "INIT" ? { ...ricevuta, payload: conIdentitaRighe(ricevuta.payload) } : ricevuta;
     if(azione.type==="VERSIONE_SALVATA")versioneRef.current=azione.version;
     if (azione.type === "INIT") {
       annullaAutosave();
@@ -585,7 +598,8 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAll
       // Il confronto deve partire dai valori letti, prima della normalizzazione in bozza.
       persistitoRef.current = buildSavePayload(azione.payload);
       if (azione.payload.cliente_snapshot) persistitoRef.current.cliente_snapshot = azione.payload.cliente_snapshot;
-      originaleRef.current = azione.payload;
+      // Com'è nel database, senza gli id dati qui: serve a capire se qualcun altro ha davvero cambiato il documento.
+      originaleRef.current = ricevuta.type === "INIT" ? ricevuta.payload : azione.payload;
       conflittoRef.current = false;
       setConflitto(false);
       letturaRef.current += 1;

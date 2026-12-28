@@ -280,7 +280,7 @@ function creazioneRapida(selectedMaterials = ["m-buona", "m-copiata"]) {
     materials: [{ id: "m-buona", name: "Scheda buona", category: null }, { id: "m-copiata", name: "Scheda copiata", category: null }],
     supabase, allegaSchedeTecniche, avvisoSchedeNonAllegate, porta,
     toast, resetForm, navigate, routePrefix: "/azienda/marketing",
-    setSaving: () => {}, queryClient: { invalidateQueries: () => {} },
+    setSaving: () => {}, rileggiValore: () => {}, queryClient: { invalidateQueries: () => {} },
     // I testi visibili passano dal sistema di traduzione: in italiano la chiave
     // è la frase stessa, quindi lo stub rende la chiave con i valori sostituiti.
     t: (testo: string, valori?: Record<string, unknown>) =>

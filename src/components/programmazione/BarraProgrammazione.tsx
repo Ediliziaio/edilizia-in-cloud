@@ -1,9 +1,10 @@
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { Tabs } from "@/components/ui/tabs";
-import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type ElementType, type ReactNode } from "react";
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ElementType, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { seguiLuce } from "@/lib/luceVetro";
 import { cn } from "@/lib/utils";
+import { dataScrittaPerIntero } from "@/lib/dataScritta";
 import { lunediDi } from "@/lib/programmazione/giornata";
 import "@/components/ui/fish-agent-pipeline.css";
 
@@ -117,6 +118,8 @@ export function SceltaGiorno({ giorno, etichetta, breve, prefisso, passo = "gior
   onPrima: () => void;
   onDopo: () => void;
 }) {
+  /** La data che si sta scrivendo, finché non è intera. */
+  const [bozza, setBozza] = useState<string | null>(null);
   // Su settimana e mese «Oggi» dice che il periodo aperto è quello di adesso; «Domani» lì non è un salto utile, ma tiene il suo posto.
   const periodo = (g: string) => passo === "mese" ? g.slice(0, 7) : lunediDi(g);
   return <>
@@ -126,7 +129,10 @@ export function SceltaGiorno({ giorno, etichetta, breve, prefisso, passo = "gior
       <CalendarDays className="h-4 w-4 shrink-0 text-orange-500 max-[359px]:hidden" aria-hidden="true" />
       <span className="truncate text-sm font-semibold text-slate-900 max-[1399px]:sr-only">{etichetta}</span>
       <span aria-hidden="true" className="min-w-0 truncate whitespace-nowrap text-sm font-semibold text-slate-900 min-[1400px]:hidden">{breve}</span>
-      <input type="date" aria-label="Scegli il giorno" value={giorno} onChange={(e) => e.target.value && onGiorno(e.target.value)}
+      <input type="date" aria-label="Scegli il giorno" value={bozza ?? giorno}
+        // Mentre si scrive l'anno il campo vale già una data («0002-01-11»): si va al giorno solo quando è intera.
+        onChange={(e) => { const v = e.target.value; const intera = dataScrittaPerIntero(v); setBozza(intera ? null : v); if (intera) onGiorno(v); }}
+        onBlur={() => setBozza(null)}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
     </label>
     <button type="button" aria-label={NOMI_FRECCE[passo][1]} className={FRECCIA} onClick={onDopo}><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>

@@ -33,6 +33,7 @@ import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
+import { useTestoNellIndirizzo } from "@/hooks/useTestoNellIndirizzo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
@@ -234,9 +235,8 @@ function OrdersListInner() {
     "nascondi_completati",
   ], { restoreView: false });
 
-  const searchQuery = urlFilters.searchQuery;
+  const [searchQuery, setSearchQuery] = useTestoNellIndirizzo(urlFilters.searchQuery, (v) => setURLParam("searchQuery", v));
   const debouncedSearch = useDebounce(searchQuery, 400);
-  const setSearchQuery = useCallback((v: string) => setURLParam("searchQuery", v), [setURLParam]);
   const statusFilter = urlFilters.statusFilter;
   const setStatusFilter = useCallback((v: string) => {
     if (v === "all") setURLParam("statusFilter", v);

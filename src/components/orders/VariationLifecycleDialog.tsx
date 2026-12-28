@@ -12,6 +12,7 @@ import { OfferteExtra } from "./OfferteExtra";
  * l'approvazione vuole il permesso e una conferma, e la firma online passa sempre dal token.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { emailVera } from "@/lib/preventivatore/selezionaCliente";
 import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { useQuery } from "@tanstack/react-query";
 import { useCondizioniDocumento } from "@/hooks/useCondizioniDocumento";
@@ -80,7 +81,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const [selectedEvidence, setSelectedEvidence] = useState("");
   const [signer, setSigner] = useState(context.customerName ?? "");
   const [signedOn, setSignedOn] = useState("");
-  const [emailCliente, setEmailCliente] = useState(context.customerEmail ?? "");
+  const [emailCliente, setEmailCliente] = useState(emailVera(context.customerEmail) ?? "");
   const [nomeCliente, setNomeCliente] = useState(context.customerName ?? "");
   /** Il campo che ha fermato la variante: bordo rosso e cursore lì, finché non lo si corregge. */
   const [campoErrato, setCampoErrato] = useState<string | null>(null);

@@ -1979,7 +1979,7 @@ function OrderDetailInner() {
           chiusa={commessaFinita}
           statoControllo={statoCommessa}
           // Il semaforo dei tempi non dice niente su una commessa già finita.
-          tempi={phaseProgress && phaseProgress.total > 0 && phaseProgress.done === phaseProgress.total ? null : <OrderScheduleBadge orderId={id!} className="-my-px block truncate whitespace-nowrap rounded px-1.5 py-0 text-[10px] leading-3" />}
+          tempi={phaseProgress && phaseProgress.total > 0 && phaseProgress.done === phaseProgress.total ? null : <OrderScheduleBadge orderId={id!} soloRitardo={!order.work_start_date && !order.work_end_date && !order.expected_date} className="-my-px block truncate whitespace-nowrap rounded px-1.5 py-0 text-[10px] leading-3" />}
         />}
         {contractLink.data?.workflow_kind === "contratto" && <ContractCosts key={id} contractId={id!} financeConfirmed={!contractFinancePending} />}
         {contractLink.data?.workflow_kind === "intervento" && <ContractInterventions key={id} orderId={id!} />}

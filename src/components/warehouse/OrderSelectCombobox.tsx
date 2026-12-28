@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
+import { CLIENTE_COLLEGATO, nomeClienteCollegato, ricercaCommesse, type ClienteCollegato } from "@/lib/orders/ricercaCommesse";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, differenceInDays } from "date-fns";
 import { BadgeGenerale, RigaAppartenenza } from "@/components/orders/generali/BadgeGerarchia";
@@ -139,14 +139,15 @@ export function OrderSelectCombobox({
     staleTime: 60_000,
     queryFn: async () => {
       if (!companyId) return [];
+      const ricerca = ricercaCommesse(debouncedSearch, ["order_code", "client_name", "client_company", "indirizzo_lavori", "work_address", "description"]);
       let q = supabase
         .from("orders")
         .select(`
-          id, order_code, client_name, client_company, customer:profiles!orders_customer_id_fkey(first_name,last_name),
+          id, order_code, client_name, client_company, ${CLIENTE_COLLEGATO},
           work_start_date, work_end_date, expected_date,
           indirizzo_lavori, work_address, status, description, ${COLONNE_GERARCHIA},
-          order_items ( destination_warehouse_id )
-        `)
+          order_items ( destination_warehouse_id )${ricerca.colonne}
+        ` as string)
         .eq("company_id", companyId)
         .is("deleted_at", null);
 
@@ -167,7 +168,7 @@ export function OrderSelectCombobox({
         q = q.or("workflow_kind.eq.generale,commessa_generale_id.not.is.null");
       }
 
-      for (const condition of filtriRicercaParole(debouncedSearch, ["order_code", "client_name", "client_company", "indirizzo_lavori", "work_address", "description"])) q = q.or(condition);
+      q = ricerca.applica(q);
 
       // Tra i prossimi lavori prima il più vicino; altrimenti prima la commessa più recente, non quelle di anni fa.
       q =
@@ -177,31 +178,31 @@ export function OrderSelectCombobox({
 
       const { data: trovate, error } = await q;
       if (error) throw error;
-      let data = trovate ?? [];
+      let data = (trovate ?? []) as unknown as Array<{ id: string }>;
       if (generaliSempre && !soloOperative && filtroAttivo !== "generali" && !debouncedSearch) {
         const { data: generali, error: eG } = await supabase
           .from("orders")
           .select(`
-          id, order_code, client_name, client_company, customer:profiles!orders_customer_id_fkey(first_name,last_name),
+          id, order_code, client_name, client_company, ${CLIENTE_COLLEGATO},
           work_start_date, work_end_date, expected_date,
           indirizzo_lavori, work_address, status, description, ${COLONNE_GERARCHIA},
           order_items ( destination_warehouse_id )
-        `)
+        ` as string)
           .eq("company_id", companyId)
           .is("deleted_at", null)
           .eq("workflow_kind", "generale")
           .order("order_code", { ascending: true })
           .limit(50);
         if (eG) throw eG;
-        const gia = new Set(data.map((o: { id: string }) => o.id));
-        data = [...(generali ?? []).filter((g: { id: string }) => !gia.has(g.id)), ...data];
+        const gia = new Set(data.map((o) => o.id));
+        data = [...((generali ?? []) as unknown as Array<{ id: string }>).filter((g) => !gia.has(g.id)), ...data];
       }
       type RawRow = {
         id: string;
         order_code: string | null;
         client_name: string | null;
         client_company: string | null;
-        customer?: { first_name: string | null; last_name: string | null } | null;
+        customer?: ClienteCollegato;
         work_start_date: string | null;
         work_end_date: string | null;
         expected_date: string | null;
@@ -216,7 +217,7 @@ export function OrderSelectCombobox({
       const righe: OrderOption[] = ((data ?? []) as unknown as RawRow[]).map((o) => ({
         id: o.id,
         order_code: o.order_code ?? "—",
-        customer_name: o.client_company || o.client_name || [o.customer?.first_name, o.customer?.last_name].filter(Boolean).join(" ") || null,
+        customer_name: o.client_company || o.client_name || nomeClienteCollegato(o.customer),
         default_warehouse_id:
           o.order_items?.find((i) => i.destination_warehouse_id)?.destination_warehouse_id ?? null,
         work_start_date: o.work_start_date,
@@ -246,7 +247,7 @@ export function OrderSelectCombobox({
       if (!value || !companyId) return null;
       const { data, error } = await supabase
         .from("orders")
-        .select(`id, order_code, client_name, client_company, customer:profiles!orders_customer_id_fkey(first_name,last_name), work_start_date, work_end_date, expected_date, indirizzo_lavori, work_address, status, description, ${COLONNE_GERARCHIA}, order_items ( destination_warehouse_id )`)
+        .select(`id, order_code, client_name, client_company, ${CLIENTE_COLLEGATO}, work_start_date, work_end_date, expected_date, indirizzo_lavori, work_address, status, description, ${COLONNE_GERARCHIA}, order_items ( destination_warehouse_id )`)
         .eq("id", value)
         .eq("company_id", companyId)
         .is("deleted_at", null)
@@ -255,7 +256,7 @@ export function OrderSelectCombobox({
       if (!data) return null;
       type RawRow = {
         id: string; order_code: string | null; client_name: string | null; client_company: string | null;
-        customer?: { first_name: string | null; last_name: string | null } | null;
+        customer?: ClienteCollegato;
         work_start_date: string | null; work_end_date: string | null; expected_date: string | null;
         indirizzo_lavori: string | null; work_address: string | null; status: string | null;
         description: string | null; workflow_kind: string | null; commessa_generale_id: string | null;
@@ -265,7 +266,7 @@ export function OrderSelectCombobox({
       const riga: OrderOption = {
         id: r.id,
         order_code: r.order_code ?? "—",
-        customer_name: r.client_company || r.client_name || [r.customer?.first_name, r.customer?.last_name].filter(Boolean).join(" ") || null,
+        customer_name: r.client_company || r.client_name || nomeClienteCollegato(r.customer),
         default_warehouse_id:
           r.order_items?.find((i) => i.destination_warehouse_id)?.destination_warehouse_id ?? null,
         work_start_date: r.work_start_date,

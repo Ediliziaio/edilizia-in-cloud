@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { luogoConsegnaDDT } from "@/lib/ddt/luogoConsegna";
+import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
 
 describe("luogo di consegna del DDT nel PDF", () => {
   it("stampa il luogo scritto a mano nell'editor (free_text)", () => {
@@ -28,4 +29,18 @@ describe("luogo di consegna del DDT nel PDF", () => {
     expect(luogoConsegnaDDT("  ")).toBeNull();
     expect(luogoConsegnaDDT("Via Roma 1, Milano")).toEqual({ address: "Via Roma 1, Milano" });
   });
+});
+
+describe("luogo di consegna nella stampa del documento", () => {
+  const consegna = (ic: unknown) => righeTrasportoDdt({ ddt_indirizzo_consegna: ic }).at(-1);
+  it.each([
+    [{ free_text: "Via Roma 1, Milano" }, "Consegna: Via Roma 1, Milano"],
+    [{ address: "Via Roma 1", postal_code: "20121", city: "Milano", province: "MI" }, "Consegna: Via Roma 1, 20121 Milano (MI)"],
+    [{ indirizzo: "Via Roma 1", cap: "20121", comune: "Milano", provincia: "MI" }, "Consegna: Via Roma 1, 20121 Milano (MI)"],
+    [{ indirizzo: "Via Roma 1" }, "Consegna: Via Roma 1"],
+    ["Via Roma 1", "Consegna: Via Roma 1"],
+    [{ riferimento: "Cantiere Rossi" }, "Consegna: Cantiere Rossi"],
+    [{}, "Consegna: —"],
+    [null, "Consegna: —"],
+  ])("%j", (ic, attesa) => { expect(consegna(ic)).toBe(attesa); });
 });

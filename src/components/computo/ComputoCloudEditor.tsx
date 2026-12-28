@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { CloudDownload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,8 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   const [corrente, setCorrente] = useState<BozzaComputo | null>(null);
   const [caricando, setCaricando] = useState(false);
   const [salvataggio, setSalvataggio] = useState<Salvataggio>({ stato: "fermo" });
+  // Solo per avvisare l'elenco dei preventivi: l'editor funziona anche senza.
+  const queryClient = useContext(QueryClientContext);
   const revision = useRef<number | null>(null);
   const inVolo = useRef(false);
   const inCoda = useRef<BozzaComputo | null>(null);
@@ -133,6 +136,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
     try {
       const salvata = await salvaComputoCloud(companyId, draftId, storageKey, bozza, revision.current);
       revision.current = salvata.revision;
+      void queryClient?.invalidateQueries({ queryKey: ["unified-prev-computi", companyId] });
       // Il salvataggio remoto è già riuscito: un problema della cache non lo annulla.
       try { await marca(salvata.bozza, salvata.revision); } catch { /* Al prossimo accesso sarà richiesto un confronto prudente delle copie. */ }
       setStato(s => ({ ...s, serverJson: JSON.stringify(salvata.bozza), errore: "", conflitto: false }));
@@ -148,7 +152,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
       const prossima = inCoda.current; inCoda.current = null;
       if (prossima && revision.current != null) void salvaOra(prossima);
     }
-  }, [companyId, draftId, storageKey, marca]);
+  }, [companyId, draftId, storageKey, marca, queryClient]);
 
   const json = corrente ? JSON.stringify(corrente) : null;
   // Una bozza locale già compilata può essere stata chiusa prima del debounce:

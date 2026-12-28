@@ -112,7 +112,7 @@ export function AppCantiere({
             {gestione ? t("Responsabile del cantiere") : compact ? (n === 0 ? t("Accesso all'app · nessuno abilitato") : t(n === 1 ? "Accesso all'app · {n} persona abilitata" : "Accesso all'app · {n} persone abilitate", { n })) : n === 0 ? t("Nell'app non la vede ancora nessuno") : t(n === 1 ? "Nell'app la vede 1 persona" : "Nell'app la vedono {n} persone", { n })}
           </h3>
           <p className={cn("text-xs", n === 0 ? "text-slate-600 dark:text-slate-300/80" : "text-emerald-800/90 dark:text-emerald-200/80")}>
-            {gestione ? n === 0 ? t("Assegna una persona con account Campo per scegliere il capocantiere. I capisquadra sono indicati nelle squadre.") : t("{n} accessi Campo · Il capocantiere coordina la commessa; ogni squadra mantiene il proprio caposquadra.", { n }) : compact ? n === 0 ? t("Verifica account Campo e periodi di assegnazione.") : t("Controlla chi è abilitato e per quali giorni.") : n === 0
+            {gestione ? n === 0 ? t("Assegna una persona con account Campo per scegliere il capocantiere. I capisquadra sono indicati nelle squadre.") : t(n === 1 ? "{n} accesso Campo · Il capocantiere coordina la commessa; ogni squadra mantiene il proprio caposquadra." : "{n} accessi Campo · Il capocantiere coordina la commessa; ogni squadra mantiene il proprio caposquadra.", { n }) : compact ? n === 0 ? t("Verifica account Campo e periodi di assegnazione.") : t("Controlla chi è abilitato e per quali giorni.") : n === 0
               ? t("Chi metti al lavoro su una fase la trova da solo sul telefono, nei giorni della fase.")
               : t("Ognuno nei giorni del suo lavoro. Cambi una fase o una squadra e si aggiorna da solo.")}
           </p>

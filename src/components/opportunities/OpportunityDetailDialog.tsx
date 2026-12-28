@@ -365,6 +365,16 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const [iniziale] = useState(opportunity);
   const versione = useRef({ statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id });
   const baseSalvataggio = useRef(iniziale);
+  // Il valore com'è nel database: un preventivo salvato da qui lo cambia mentre la scheda è aperta.
+  const valoreSalvato = useRef(Number(iniziale.value ?? 0));
+  const valoreDalDatabase = (nuovo: number) => {
+    if (nuovo === valoreSalvato.current) return;
+    // Una cifra che si sta scrivendo non si tocca, e resta il confronto col valore da cui si era partiti.
+    if (Number(value || 0) !== valoreSalvato.current) return;
+    valoreSalvato.current = nuovo;
+    baseSalvataggio.current = { ...baseSalvataggio.current, value: nuovo };
+    setValue(String(nuovo));
+  };
   const [faseInAttesa, setFaseInAttesa] = useState("");
 
   // Sales OS state
@@ -748,7 +758,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       // Spostamento in un'altra pipeline: senza questo la fase cambierebbe ma
       // l'opportunità resterebbe agganciata alla pipeline vecchia.
       ...(canMoveOpportunity && pipelineId && pipelineId !== opportunity.pipeline_id ? { pipeline_id: pipelineId } : {}),
-      ...(canSeeValue && numericValue !== Number(iniziale.value ?? 0) ? { value: numericValue } : {}),
+      ...(canSeeValue && numericValue !== valoreSalvato.current ? { value: numericValue } : {}),
       source: source || null,
       ...(canAssignOpportunity ? { assigned_to: assignedTo || null, follower_id: followerId || null, call_center_id: callCenterId || null } : {}),
       company_name: companyName || null,
@@ -764,7 +774,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     };
     // Non riscrivere valori rimasti invariati dopo un aggiornamento di un collega.
     const delta = Object.fromEntries(Object.entries(proposta).filter(([k,v]) =>
-      k !== "id" && JSON.stringify(v) !== JSON.stringify(iniziale[k] ?? (k === "tags" ? [] : null))));
+      k !== "id" && (k === "value" || JSON.stringify(v) !== JSON.stringify(iniziale[k] ?? (k === "tags" ? [] : null)))));
     if (testoBozza!==undefined || dataBozza!==undefined) {
       delta.next_action=azione || null;
       delta.next_action_date=dataAzione || null;
@@ -777,6 +787,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       const esito = await updateOpp.mutateAsync({ id: opportunity.id, ...delta, baseAttesa: baseSalvataggio.current, aggiornamentoAtteso: baseSalvataggio.current.updated_at, ...versione.current });
       // Se la sincronizzazione dei tag fallisce, un secondo tentativo parte dallo stato confermato.
       baseSalvataggio.current = { ...baseSalvataggio.current, ...delta, updated_at: esito?.updated_at };
+      if (typeof delta.value === "number") valoreSalvato.current = delta.value;
       versione.current = { statoAtteso: status, faseAttesa: stageId };
       void queryClient.invalidateQueries({queryKey:["sales-os"]});
     }
@@ -1857,6 +1868,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   contactId={opportunity.contact_id}
                   companyId={companyId}
                   opportunityId={opportunity.id}
+                  onValore={canSeeValue ? valoreDalDatabase : undefined}
                 />
               )}
             </div>

@@ -183,7 +183,7 @@ export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, eti
           })),
         } as never);
         if (error) throw new Error(t("Importi e rate salvati, ma le voci no: {errore}", { errore: error.message }));
-        fatti.push(t("{n} voci", { n: piano.voci.length }));
+        fatti.push(t(piano.voci.length === 1 ? "{n} voce" : "{n} voci", { n: piano.voci.length }));
       }
       // L'originale l'ha già messo nei documenti il lettore (serve per farlo leggere all'AI): qui niente doppione.
       if (scelte.documento && file && user && !lettura.giaNeiDocumenti) {

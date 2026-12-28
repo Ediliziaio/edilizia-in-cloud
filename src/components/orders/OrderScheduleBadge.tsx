@@ -13,15 +13,17 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * Tooltip con le fasi problematiche (reale sotto l'atteso a oggi).
  */
 interface OrderScheduleBadgeProps {
+  /** Senza date sulla commessa la testata dice «Da pianificare»: accanto, «In linea» o «In anticipo» la contraddicono. */
+  soloRitardo?: boolean;
   orderId: string;
   className?: string;
 }
 
-export function OrderScheduleBadge({ orderId, className }: OrderScheduleBadgeProps) {
+export function OrderScheduleBadge({ orderId, className, soloRitardo }: OrderScheduleBadgeProps) {
   const t = useT();
   const { data: health } = useOrderScheduleHealth(orderId);
 
-  if (!health || health.stato === "non_configurato") return null;
+  if (!health || health.stato === "non_configurato" || (soloRitardo && health.stato !== "in_ritardo")) return null;
 
   const giorni = Math.round(Math.abs(Number(health.giorni_scarto ?? 0)));
 

@@ -586,14 +586,14 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         <span className="text-muted-foreground">Impegni residui {eur(p.voci.reduce((s,v)=>s+v.coperto,0))} · Altre spese previste {p.voci.some(v=>v.libero==null)?"da stimare":eur(p.voci.reduce((s,v)=>s+(v.libero??0),0))}</span>
       </div>}
       <div className="ce-foglio mt-3 overflow-auto rounded-lg border" role="region" aria-labelledby="ce-fine-lavori" tabIndex={0}>
-        <table className="w-full table-fixed text-xs md:min-w-[860px] md:text-sm">
+        <table className="w-full table-fixed text-xs md:min-w-[940px] md:text-sm">
           <thead>
             <tr className="h-10 bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="pl-2 text-left font-medium">{t("Voce")}</th>
               <th scope="col" className={cn("w-[13%] whitespace-nowrap px-2 pb-1 text-right font-medium", nasc.budget)}>{t("Budget")}</th>
               <th scope="col" className={cn("w-[29%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[13%]", nasc.oggi)}>{t("Ad oggi")}</th>
               <th scope="col" className={cn("w-[13%] whitespace-nowrap px-2 pb-1 text-right font-medium", nasc.finire)}>{t("A finire")}</th>
-              <th scope="col" className={cn("w-[29%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[13%]", nasc.finale)}>{t("Finale")}</th>
+              <th scope="col" className={cn("w-[29%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[15%]", nasc.finale)}>{t("Finale")}</th>
               <th scope="col" className="w-[31%] whitespace-nowrap pb-1 px-2 text-right font-medium md:w-[14%]">{t("Δ budget")}</th>
             </tr>
           </thead>

@@ -611,7 +611,7 @@ export function DistintaLavorazioni({
           </div>}
         </div>
         {!telefono && <div className="flex min-w-0 items-center">{chiLaFa}</div>}
-        <div className="whitespace-nowrap text-right text-[11px] tabular-nums text-muted-foreground max-md:hidden">{tr("{n} voci", { n: dellaFase.length })}</div>
+        <div className="whitespace-nowrap text-right text-[11px] tabular-nums text-muted-foreground max-md:hidden">{tr(dellaFase.length === 1 ? "{n} voce" : "{n} voci", { n: dellaFase.length })}</div>
         <div className={cn("flex items-center gap-1.5 max-md:col-start-3 max-md:row-start-1 max-md:justify-end", telefono && !aperta && "col-span-2")} title={(sottofasiDi.get(f.id)?.length ?? 0) > 0 ? tr("Avanzamento {percentuale}%: dalle sottofasi, pesate sull'importo", { percentuale: pct }) : tr("Avanzamento {percentuale}%: scritto a mano o dai rapportini (la fase non ha sottofasi)", { percentuale: pct })}>
           <span className="h-1.5 w-9 overflow-hidden rounded-full bg-muted-foreground/20 max-md:hidden"><span className={cn("block h-full", finita ? "bg-emerald-600" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
           <span className="text-[11px] font-medium tabular-nums max-md:text-xs">{pct}%</span>

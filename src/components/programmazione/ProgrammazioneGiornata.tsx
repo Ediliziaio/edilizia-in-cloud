@@ -594,6 +594,12 @@ export default function ProgrammazioneGiornata() {
       toast.info("Il salvataggio nel database non è ancora attivo: per ora la giornata resta in questo browser.", { description: "Si attiva applicando la migrazione della programmazione." });
       return;
     }
+    // Il controllo prima di pubblicare dipende dalle impostazioni dell'azienda: finché non si leggono non si pubblica.
+    if (dati.caricamentoConfig || dati.configDaLeggere) { toast.info("Sto ancora leggendo le impostazioni della programmazione. Riprova tra un attimo."); return; }
+    if (dati.erroreConfig && !config) {
+      toast.error("Giornata non pubblicata", { description: "Non riesco a leggere le impostazioni della programmazione, quindi non posso fare il controllo. Le modifiche restano salvate: ricarica la pagina e riprova." });
+      return;
+    }
     try {
       if(config&&!confermata){
         if(!giornata||!giornataVerificabile){toast.info("Attendi il salvataggio o risolvi il conflitto prima di pubblicare.");return;}

@@ -4,6 +4,7 @@ import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { caricaIntestazioneAzienda } from "../_shared/datiSocietari.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
+// Il luogo di consegna del DDT nell'allegato: shared/ddtLuogoConsegna.ts (28/12/2026).
 import { allegatoFatturaPdf, datiPdfDaFatturaImportata, leggiLogoDocumento } from "../_shared/fatturaPdfAllegato.ts";
 import { emailDocumentoHtml } from "../_shared/emailDocumentoHtml.ts";
 import { messaggioEmail, oggettoEmail } from "../_shared/emailDocumentoTesto.ts";

@@ -1298,7 +1298,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             </div>
             </section>
           </fieldset>
-          {review && <section aria-label={tr("Controllo del verbale SAL")} className="space-y-3">
+          {review && <section aria-label={tr("Controllo del verbale SAL")} className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{tr("SAL n. {numero} · Verifica prima di salvare", { numero: numeroNuovo })}</h3>
               <Button type="button" variant="outline" size="sm" disabled={createSalMutation.isPending} onClick={()=>{setReview(false);setRettifica(false);inCima();}}>{tr("Modifica bozza")}</Button>

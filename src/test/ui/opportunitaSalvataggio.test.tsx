@@ -35,7 +35,7 @@ vi.mock('@/components/tasks/LinkedTasks',()=>({LinkedTasks:():null=>null}));
 vi.mock('@/components/render/LinkedRendersList',()=>({LinkedRendersList:():null=>null}));
 vi.mock('@/components/marketing/MarketingDocumentsPanel',()=>({MarketingDocumentsPanel:():null=>null}));
 vi.mock('@/components/opportunities/OpportunityAppointmentTab',()=>({OpportunityAppointmentTab:():null=>null}));
-vi.mock('@/components/opportunities/OpportunityQuotesTab',()=>({OpportunityQuotesTab:():null=>null}));
+vi.mock('@/components/opportunities/OpportunityQuotesTab',()=>({OpportunityQuotesTab:({onValore}:{onValore?:(v:number)=>void})=><button onClick={()=>onValore?.(188.1)}>Preventivo salvato</button>}));
 vi.mock('@/components/sopralluoghi/SopralluoghiVendita',()=>({SopralluoghiVendita:():null=>null}));
 vi.mock('@/components/contacts/ContactActivityRegister',()=>({ContactActivityRegister:():null=>null}));
 vi.mock('@/components/marketing/LogCallButton',()=>({LogCallButton:():null=>null}));
@@ -59,6 +59,20 @@ it("attende il contatto, blocca il doppio clic e mantiene la bozza se fallisce",
  expect(screen.getByDisplayValue("3337654321")).toBeTruthy();
  salva();
  await waitFor(()=>expect(x.close).toHaveBeenCalledOnce());
+});
+it("un preventivo salvato da qui aggiorna il valore, e la stima di prima si può rimettere",async()=>{
+ render(popup());
+ const apri=(nome:RegExp)=>fireEvent.mouseDown(screen.getAllByRole("tab",{name:nome})[0],{button:0});
+ const vai=(nome:RegExp)=>{const b=screen.queryAllByRole("tab",{name:nome});if(b.length)apri(nome);else fireEvent.click(screen.getAllByRole("button",{name:nome})[0]);};
+ vai(/^Preventivi/);
+ fireEvent.click(await screen.findByRole("button",{name:"Preventivo salvato"}));
+ vai(/^Dettagli dell'opportunità/);
+ const valore=document.getElementById("valore-opportunita") as HTMLInputElement;
+ expect(valore).toHaveValue(188.1);
+ fireEvent.change(valore,{target:{value:"1000"}});
+ salva();
+ await waitFor(()=>expect(x.opp).toHaveBeenCalledOnce());
+ expect(x.opp.mock.calls[0][0]).toMatchObject({value:1000,baseAttesa:{value:188.1}});
 });
 it("Annulla non salva la probabilità al blur",()=>{
  render(popup());

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { emailVera } from "@/lib/preventivatore/selezionaCliente";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
   const t = useT();
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [email, setEmail] = useState(customerEmail || "");
+  const [email, setEmail] = useState(emailVera(customerEmail) ?? "");
   const [name, setName] = useState(customerName || "");
 
   const { data: signatures = [], isLoading } = useQuery({
@@ -105,7 +106,7 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
           <PenTool className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
           <span className="truncate">{t("Firma Digitale")}</span>
         </CardTitle>
-        <Button size="sm" onClick={() => { setEmail(customerEmail || ""); setName(customerName || ""); setDialogOpen(true); }} className="shrink-0">
+        <Button size="sm" onClick={() => { setEmail(emailVera(customerEmail) ?? ""); setName(customerName || ""); setDialogOpen(true); }} className="shrink-0">
           <Send className="h-4 w-4" />
           <span className="hidden sm:inline ml-1">{t("Richiedi firma")}</span>
         </Button>

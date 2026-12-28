@@ -206,7 +206,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                   {!b.conPresenze && <p className="text-xs text-muted-foreground">{t("Aggiungendo operai, le ore saranno calcolate dalle presenze: inserisci anche l’autore se ha lavorato.")}</p>}
                 </div>
                 {b.fasi.length > 0 && <div><p className={titolo}>{t("Fasi")}</p><ul className="divide-y">
-                  {b.fasi.map((f, i) => <Riga key={i} nome={f.nome != null ? String(f.nome) : t("Fase {n}", { n: i + 1 })} valore={f.percentuale} unita="%" onValore={(v) => modifica("fasi", i, "percentuale", v)} />)}
+                  {b.fasi.map((f, i) => <Riga key={i} nome={(f.nome != null && String(f.nome)) || nomiFasi?.get(String(f.phase_id ?? "")) || t("Fase {n}", { n: i + 1 })} valore={f.percentuale} unita="%" onValore={(v) => modifica("fasi", i, "percentuale", v)} />)}
                 </ul></div>}
                 <div><p className={titolo}>{t("Materiali")}</p>{b.materiali.length > 0 && <ul className="divide-y">
                   {b.materiali.map((m, i) => <li key={i} className="grid grid-cols-[minmax(0,1fr)_5rem_4rem_auto] gap-1 py-1">

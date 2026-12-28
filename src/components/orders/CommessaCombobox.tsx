@@ -29,6 +29,7 @@ import { BadgeGenerale, RigaAppartenenza } from "@/components/orders/generali/Ba
 import { COLONNE_GERARCHIA, conGenerali, eGenerale, raggruppaPerGenerale, type RigaGerarchia } from "@/lib/orders/generali/gerarchiaScelta";
 import { PillolaStato } from "@/components/orders/PillolaStato";
 import { useDebounce } from "@/hooks/useDebounce";
+import { CLIENTE_COLLEGATO, nomeClienteCollegato, ricercaCommesse, type ClienteCollegato } from "@/lib/orders/ricercaCommesse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CommessaScelta extends RigaGerarchia {
@@ -41,7 +42,13 @@ export interface CommessaScelta extends RigaGerarchia {
 }
 
 const MASSIMO = 20;
-const COLONNE = `id, order_code, description, client_name, work_address, current_status_id, ${COLONNE_GERARCHIA}`;
+const COLONNE = `id, order_code, description, client_name, work_address, current_status_id, ${CLIENTE_COLLEGATO}, ${COLONNE_GERARCHIA}`;
+
+/** Il nome del cliente: quello scritto sulla commessa, altrimenti quello del cliente collegato. */
+const conCliente = (riga: unknown): CommessaScelta => {
+  const { customer, ...c } = riga as CommessaScelta & { customer?: ClienteCollegato };
+  return { ...c, client_name: c.client_name?.trim() || nomeClienteCollegato(customer) };
+};
 
 /** Cliente in evidenza; per una generale, che nasce senza cliente, il suo nome. */
 const titoloCommessa = (c: CommessaScelta) => (eGenerale(c) ? c.description || c.client_name : c.client_name || c.description)?.trim() || null;
@@ -74,7 +81,7 @@ async function leggiGenerali(ids: string[]) {
 async function leggiFiglie(companyId: string, generali: string[]) {
   const { data, error } = await supabase.from("orders").select(COLONNE).eq("company_id", companyId).in("commessa_generale_id", generali).is("deleted_at", null).order("order_code").limit(100);
   if (error) throw error;
-  return (data ?? []) as unknown as CommessaScelta[];
+  return (data ?? []).map(conCliente);
 }
 
 export function CommessaCombobox({
@@ -103,25 +110,17 @@ export function CommessaCombobox({
   } = useQuery({
     queryKey: ["commessa-combobox", effectiveCompany?.id, cercata],
     queryFn: async () => {
-      let q = supabase
+      const ricerca = ricercaCommesse(cercata, ["order_code", "description", "client_name", "work_address"]);
+      const q = supabase
         .from("orders")
-        .select(COLONNE)
+        .select(COLONNE + ricerca.colonne)
         .eq("company_id", effectiveCompany!.id)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(MASSIMO);
-      // Virgole e parentesi sono sintassi di .or() in PostgREST: lasciate nel
-      // testo di ricerca spaccano la query intera ("Manzoni, lotto 2" → 400).
-      const t = cercata
-        .replace(/[,()%_*\\"]/g, " ")
-        .trim();
-      if (t)
-        q = q.or(
-          `order_code.ilike.%${t}%,description.ilike.%${t}%,client_name.ilike.%${t}%,work_address.ilike.%${t}%`,
-        );
-      const { data, error } = await q;
+      const { data, error } = await ricerca.applica(q);
       if (error) throw error;
-      const trovate = (data ?? []) as unknown as CommessaScelta[];
+      const trovate = (data ?? []).map(conCliente);
       // Una generale arriva con tutte le sue commesse, anche quelle fuori dalle ultime venti.
       const generali = trovate.filter(eGenerale).map(c => c.id);
       const figlie = generali.length ? await leggiFiglie(effectiveCompany!.id, generali) : [];
@@ -171,7 +170,7 @@ export function CommessaCombobox({
         .is("deleted_at", null)
         .single();
       if (error) throw error;
-      const [conNome] = await conGenerali([data as unknown as CommessaScelta], leggiGenerali);
+      const [conNome] = await conGenerali([conCliente(data)], leggiGenerali);
       return conNome;
     },
     enabled: !!value && !!effectiveCompany?.id,

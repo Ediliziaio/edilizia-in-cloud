@@ -163,6 +163,7 @@ import {
 import { InternalTeamShifts, internalTeamShiftsEnabled } from "./InternalTeamShifts";
 import { AddAssignmentDialog } from "./AddAssignmentDialog";
 import { SquadreCommessa, SquadreFase } from "@/components/manodopera/SquadreCommessa";
+import { CampoDataSalvata } from "@/components/orders/CampoDataSalvata";
 import { NoteCantiere } from "@/components/manodopera/NoteCantiere";
 import { AggiornamentiFaseCampo } from "@/components/campo/AggiornamentiFaseCampo";
 import { useNoteCantiere, useSquadraSuCommessa, useSquadre, useSquadreCommessa, type NotaCantiere, type SquadraInCommessa } from "@/hooks/useOperai";
@@ -1075,7 +1076,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             : <div className="space-y-2 text-sm">
               {riepilogoSubappalto}
               {squadreGenerali.length > 0 && <p>{tr("Squadre della commessa · {squadre}", { squadre: squadreGenerali.map((s) => s.nome).join(", ") })}</p>}
-              {unassigned.length > 0 && <p>{tr("{n} assegnazioni generali", { n: unassigned.length })}</p>}
+              {unassigned.length > 0 && <p>{tr(unassigned.length === 1 ? "{n} assegnazione generale" : "{n} assegnazioni generali", { n: unassigned.length })}</p>}
               <Button size="sm" variant="outline" onClick={() => { chiudiOrganizza(); setResponsabiliAperti(true); setOrganizzazioneOrdine(orderId); organizationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{tr("Gestisci assegnazioni generali")}</Button>
             </div>
         )}
@@ -1295,14 +1296,14 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           <AppCantiere orderId={orderId} modificabile={puoSquadre} nomiSquadre={nomiSquadre} compact gestione
             gestisciAccessiTecnici={canEditOrders && !solaLettura} organizzazione={{
             aperta: organizzazioneAperta,
-            riepilogo: squadreQuery.isError ? tr("squadre non disponibili") : squadreQuery.isLoading ? tr("caricamento squadre…") : `${squadreGenerali.length ? tr("Squadra commessa: {squadre}", { squadre: `${squadreGenerali.slice(0, 2).map(s => `${s.nome}${!s.attiva || s.finita ? ` ${tr("(storico)")}` : ""}`).join(", ")}${squadreGenerali.length > 2 ? ` +${squadreGenerali.length - 2}` : ""}` }) : tr("nessuna squadra generale")}${unassigned.length ? ` · ${tr("{n} persone / ditte generali", { n: unassigned.length })}` : ""}`,
+            riepilogo: squadreQuery.isError ? tr("squadre non disponibili") : squadreQuery.isLoading ? tr("caricamento squadre…") : `${squadreGenerali.length ? tr("Squadra commessa: {squadre}", { squadre: `${squadreGenerali.slice(0, 2).map(s => `${s.nome}${!s.attiva || s.finita ? ` ${tr("(storico)")}` : ""}`).join(", ")}${squadreGenerali.length > 2 ? ` +${squadreGenerali.length - 2}` : ""}` }) : tr("nessuna squadra generale")}${unassigned.length ? ` · ${tr(unassigned.length === 1 ? "{n} persona o ditta generale" : "{n} persone / ditte generali", { n: unassigned.length })}` : ""}`,
             onGestione: () => setOrganizzazioneOrdine(organizzazioneAperta ? null : orderId),
             onTurni: canEditOrders && internalTeamShiftsEnabled ? () => setTurniOrdine(orderId) : undefined,
           }} />
           <div id={`organization-body-${orderId}`} hidden={!organizzazioneAperta} className="space-y-3">
           {squadreQuery.isError ? <div role="alert" className="rounded-lg border border-rose-200 p-3 text-sm">{tr("Squadre non disponibili.")} <Button variant="outline" size="sm" onClick={() => void squadreQuery.refetch()}>{tr("Riprova squadre")}</Button></div> : squadreQuery.isLoading ? <p role="status" className="text-xs text-muted-foreground">{tr("Caricamento squadre…")}</p> : squadreCoinvolte.length > 0 && <div className="flex flex-wrap gap-2" aria-label={tr("Capisquadra della commessa")}>{squadreCoinvolte.map(s => <span key={s.squadra_id} className="rounded-lg border bg-white px-3 py-2 text-sm"><b>{s.nome}</b><span className="ml-2 text-muted-foreground">{tr("Caposquadra: {nome}", { nome: s.responsabile ? `${s.responsabile.nome} ${s.responsabile.cognome}` : tr("da impostare") })}{!s.attiva || s.finita ? ` · ${tr("storico")}` : ""}</span></span>)}{puoSquadre && <a className="self-center text-xs font-medium underline" href="/azienda/manodopera?tab=operai&vista=squadre">{tr("Gestisci capisquadra")}</a>}</div>}
           {organizzazioneAperta && (squadreGenerali.length > 0 || unassigned.length > 0) && <section aria-label={tr("Assegnazioni per tutta la commessa")} className="rounded-lg border px-3 py-2 text-sm">
-            <h3 className="font-medium">{tr("Assegnazioni per tutta la commessa · {persone} persone / ditte · {squadre} squadre", { persone: unassigned.length, squadre: squadreGenerali.length })}</h3>
+            <h3 className="font-medium">{`${tr("Assegnazioni per tutta la commessa")} · ${tr(unassigned.length === 1 ? "{n} persona o ditta" : "{n} persone / ditte", { n: unassigned.length })} · ${tr(squadreGenerali.length === 1 ? "{n} squadra" : "{n} squadre", { n: squadreGenerali.length })}`}</h3>
             <div className="mt-3 space-y-3">
               {squadreGenerali.length > 0 && <SquadreCommessa orderId={orderId} modificabile={puoSquadre} aggiungiAperto={aggiungiSquadra} onAggiungiAperto={setAggiungiSquadra} />}
               {unassigned.length > 0 && <UnassignedCard hasPhases={phases.length > 0} assignments={unassigned} employees={employees} externalTeams={externalTeams} phases={phaseOptions} onUpdateAssignment={saveAssignment} onDeleteAssignment={(id, source) => deleteAssignment.mutateAsync({ id, source })} />}
@@ -2099,14 +2100,11 @@ function PhaseCard({
                 </span>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
                   <span className="max-sm:hidden">{tr("dal")}</span>
-                  <Input
-                    type="date"
+                  <CampoDataSalvata
                     disabled={!canEditOrders}
-                    key={`${phase.id}-start-${phase.start_date ?? ""}`}
-                    defaultValue={phase.start_date ?? ""}
-                    onChange={(e) => {
-                      const value = e.target.value || null;
-                      if (!validWorkDates(value, phase.end_date)) { toast.error(tr("Controlla le date: devono essere valide e la fine non può precedere l'inizio.")); e.target.value = phase.start_date ?? ""; return; }
+                    valore={phase.start_date}
+                    onSalva={(value) => {
+                      if (!validWorkDates(value, phase.end_date)) { toast.error(tr("Controlla le date: devono essere valide e la fine non può precedere l'inizio.")); return false; }
                       onUpdatePhase({ start_date: value });
                     }}
                     className="h-8 w-auto text-xs max-sm:h-9 max-sm:w-full max-sm:min-w-0 max-sm:px-2"
@@ -2116,14 +2114,11 @@ function PhaseCard({
                 <span aria-hidden="true" className="freccia-date text-xs text-muted-foreground sm:hidden">→</span>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
                   <span className="max-sm:hidden">{tr("al")}</span>
-                  <Input
-                    type="date"
+                  <CampoDataSalvata
                     disabled={!canEditOrders}
-                    key={`${phase.id}-end-${phase.end_date ?? ""}`}
-                    defaultValue={phase.end_date ?? ""}
-                    onChange={(e) => {
-                      const value = e.target.value || null;
-                      if (!validWorkDates(phase.start_date, value)) { toast.error(tr("Controlla le date: devono essere valide e la fine non può precedere l'inizio.")); e.target.value = phase.end_date ?? ""; return; }
+                    valore={phase.end_date}
+                    onSalva={(value) => {
+                      if (!validWorkDates(phase.start_date, value)) { toast.error(tr("Controlla le date: devono essere valide e la fine non può precedere l'inizio.")); return false; }
                       onUpdatePhase({ end_date: value });
                     }}
                     className="h-8 w-auto text-xs max-sm:h-9 max-sm:w-full max-sm:min-w-0 max-sm:px-2"
@@ -2137,19 +2132,15 @@ function PhaseCard({
                 </span>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
                   <span>{tr("iniziata il")}</span>
-                  <Input
-                    type="date"
+                  <CampoDataSalvata
                     ref={inizioRealeRef}
                     disabled={!canEditOrders}
                     max={oggi}
-                    key={`${phase.id}-begun-${phase.iniziata_il ?? ""}`}
-                    defaultValue={phase.iniziata_il ?? ""}
-                    onChange={(e) => {
-                      const value = e.target.value || null;
+                    valore={phase.iniziata_il}
+                    onSalva={(value) => {
                       if (value && (value > oggi || (phase.completata_il && value > phase.completata_il))) {
                         toast.error(tr("L'inizio reale non può essere nel futuro né dopo la fine reale."));
-                        e.target.value = phase.iniziata_il ?? "";
-                        return;
+                        return false;
                       }
                       onUpdatePhase({ iniziata_il: value });
                     }}
@@ -2161,19 +2152,15 @@ function PhaseCard({
                 </label>
                 {phase.status === "completata" && <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
                   <span>{tr("finita il")}</span>
-                  <Input
-                    type="date"
+                  <CampoDataSalvata
                     ref={fineRealeRef}
                     disabled={!canEditOrders}
                     max={oggi}
-                    key={`${phase.id}-done-${phase.completata_il ?? ""}`}
-                    defaultValue={phase.completata_il ?? ""}
-                    onChange={(e) => {
-                      const value = e.target.value || null;
+                    valore={phase.completata_il}
+                    onSalva={(value) => {
                       if (value && (value > oggi || (phase.iniziata_il && value < phase.iniziata_il) || (phase.start_date && value < phase.start_date))) {
                         toast.error(tr("La fine reale non può essere nel futuro né precedere l'inizio della fase."));
-                        e.target.value = phase.completata_il ?? "";
-                        return;
+                        return false;
                       }
                       onUpdatePhase({ completata_il: value });
                     }}

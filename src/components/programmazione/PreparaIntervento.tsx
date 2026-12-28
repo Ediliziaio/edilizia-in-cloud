@@ -87,6 +87,9 @@ export default function PreparaIntervento({ intervento, giorno, persone, mezzi, 
     {(personeDoppie.size > 0 || mezziDoppi.size > 0) && <p role="status" className="text-xs leading-relaxed text-orange-800">Possibili sovrapposizioni nel programma: {personeDoppie.size} {personeDoppie.size === 1 ? "persona" : "persone"}, {mezziDoppi.size} {mezziDoppi.size === 1 ? "mezzo" : "mezzi"}. Gli interventi senza orario richiedono una verifica.</p>}
     <p className="text-xs leading-relaxed text-slate-500">Puoi aggiungere anche senza risorse o orario e completare la bozza dopo. Le assegnazioni nel programma non certificano la disponibilità.</p>
     {erroreInvio && <p role="alert" className="text-xs text-rose-700">L’intervento non è stato aggiunto. Riprova.</p>}
-    <Button type="submit" disabled={!pronto || confermato} className="min-h-10 w-full">{confermato ? "Intervento aggiunto" : "Aggiungi alla giornata"}</Button>
+    {/* Resta in vista mentre il resto scorre: in fondo, sotto persone e mezzi, non si vedeva. */}
+    <div className="sticky bottom-0 -mx-3 -mb-3 border-t border-slate-100 bg-popover px-3 py-2.5">
+      <Button type="submit" disabled={!pronto || confermato} className="min-h-10 w-full">{confermato ? "Intervento aggiunto" : "Aggiungi alla giornata"}</Button>
+    </div>
   </form>;
 }
