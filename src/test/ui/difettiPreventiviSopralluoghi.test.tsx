@@ -32,7 +32,7 @@ vi.mock("@/components/billing/ItalaPlatformConnection", () => ({ ItalaPlatformCo
 vi.mock("@/components/billing/MassiveImportPanel", () => ({ MassiveImportPanel: (): null => null }));
 vi.mock("@/components/billing/StoricoGiaRegistrato", () => ({ StoricoGiaRegistrato: (): null => null }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "demo" }));
-vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] }) }));
+vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/useTecniciAzienda", () => ({ useTecniciAzienda: () => new Set() }));
 vi.mock("@/hooks/useGoogleCalendarSync", () => ({ useGoogleCalendarSync: () => ({}) }));
 vi.mock("@/hooks/useAppleCalendarSync", () => ({ useAppleCalendarSync: () => ({}) }));
