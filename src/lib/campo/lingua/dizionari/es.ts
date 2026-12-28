@@ -84395,5 +84395,6 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Para asignar el encargo a la orden se necesita el permiso de modificar los encargos.",
   "Le destinazioni sono sulle righe dell’ordine.": "Los destinos están en las líneas de la orden.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La factura sale de {ordini} y se quitan sus cuotas en las órdenes. Después eliges tú los encargos.",
+  "La commessa passerà allo stato «{stato}».": "La obra pasará al estado «{stato}».",
 };
 export default dizionario;

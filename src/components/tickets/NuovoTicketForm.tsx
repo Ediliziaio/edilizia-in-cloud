@@ -32,6 +32,7 @@ import type { TicketPriority } from "@/types/tickets";
 import { queryKeys } from "@/lib/queryKeys";
 import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { OrdinaMerceDialog } from "@/components/tickets/OrdinaMerceDialog";
+import { AvvisoCommessaInAssistenza } from "@/components/tickets/AvvisoCommessaInAssistenza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
 import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
@@ -345,6 +346,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
               ))}
             </SelectContent>
           </Select>
+          <AvvisoCommessaInAssistenza companyId={effectiveCompany?.id} orderId={orderId} />
         </div>
       )}
 
