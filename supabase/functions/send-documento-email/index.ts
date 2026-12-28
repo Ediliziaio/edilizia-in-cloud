@@ -28,6 +28,7 @@ const TIPO_LABELS: Record<string, string> = {
 };
 
 
+// La bolla stampa conducente, targa, P.IVA e indirizzo del vettore (shared/ddtTrasportoStampa.ts).
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
 

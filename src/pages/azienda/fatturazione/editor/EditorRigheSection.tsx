@@ -816,7 +816,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className={`h-8 text-xs ${Number.isNaN(state.sconto_globale_percentuale) ? "border-destructive text-destructive" : ""}`}>{t("+ Sconto sul totale{valore}", { valore: state.sconto_globale_percentuale ? ` (${testoDelNumero(state.sconto_globale_percentuale)}%)` : "" })}</Button>
               </PopoverTrigger>
-              <PopoverContent className="w-56 p-3" align="start">
+              <PopoverContent className="w-56 p-3 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto" align="start" collisionPadding={8}>
                 <label className="text-[11px] text-muted-foreground">{t("Sconto % sul totale")}</label>
                 <CampoDecimale
                   value={state.sconto_globale_percentuale}
@@ -861,7 +861,8 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                   {t("Beni significativi (IVA 10%)")}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-96 p-3" align="end">
+              {/* Col conto la finestrella è più alta di uno schermo da portatile: resta nello spazio libero e scorre. */}
+              <PopoverContent className="w-96 p-3 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto" align="end" collisionPadding={8}>
                 <p className="text-xs font-medium">{t("Manutenzione con beni significativi")}</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5 mb-2">
                   {t("Infissi, caldaie, condizionatori, sanitari…: al 10% solo fino al valore del resto dell'intervento, l'eccedenza al 22% (DM 29/12/1999). Inserisci prima le altre voci (manodopera, materiali…): il conto le legge dalle righe.")}
@@ -924,7 +925,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                   {t("Calcolo inverso")}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-64 p-3" align="end">
+              <PopoverContent className="w-64 p-3 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto" align="end" collisionPadding={8}>
                 <p className="text-xs font-medium mb-2">{t("Da prezzo lordo a netto")}</p>
                 <div className="space-y-2">
                   <div>

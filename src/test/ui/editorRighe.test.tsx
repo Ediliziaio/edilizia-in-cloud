@@ -75,3 +75,13 @@ describe("righe chiuse come riepilogo", () => {
     expect(screen.getByText("Nome prodotto")).toBeTruthy();
   });
 });
+
+describe("finestrelle sotto le righe su uno schermo basso", () => {
+  it.each([["Beni significativi (IVA 10%)", "Manutenzione con beni significativi"], ["Calcolo inverso", "Da prezzo lordo a netto"], ["+ Sconto sul totale", "Sconto % sul totale"]])(
+    "«%s» sta nello spazio libero e scorre al suo interno", (pulsante, titolo) => {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(pulsante.replace(/[+()%]/g, "\\$&")) }));
+      const riquadro = screen.getByText(titolo).closest("[data-radix-popper-content-wrapper]")!.querySelector('[role="dialog"]')!;
+      expect(riquadro).toHaveClass("max-h-[var(--radix-popover-content-available-height)]", "overflow-y-auto");
+    });
+});
