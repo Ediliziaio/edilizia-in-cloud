@@ -348,6 +348,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   }, [committentiMenu, committente, soloAttesa, t]);
   // Finito un cantiere: prima gli altri dello stesso committente, poi il committente dopo (il filtro lo segue).
   const prossimoCantiere = useMemo(() => soloAttesa && cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "cantiere", true, cantiere), cantiere) : null, [vociMenu, soloAttesa, cantiere]);
+  const prossimoCommittente = useMemo(() => soloAttesa && committente && !cantiere ? prossimoDaControllare(committentiMenu, committente) : null, [committentiMenu, soloAttesa, committente, cantiere]);
   const opzioniPersone = useMemo(() => {
     const voci = tuttePersone.map((p) => ({ value: p.chiave, label: p.ditta ? t("{nome} (ditta)", { nome: String(p.nome ?? "") }) : p.nome }))
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
@@ -590,11 +591,12 @@ function Pagina({ companyId }: { companyId?: string }) {
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
               onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} onInCorso={setLottoInCorso}
+              risolto={(id) => { const x = righe.find((r) => r.id === id); return !!x && voceControllo(x).esito !== "attesa"; }}
               tutti={{ quanti: selezionabili.length, onScegli: () => setScelta({ chiave: chiaveFiltri, ids: new Set(idSelezionabili) }) }} />}
             {filtrate.length === 0 && soloAttesa && avanzamento && !arretrato && !testo && !persona && !giorno ? (
-              <ControlloFinito prossimo={prossimoCantiere} onProssimo={(p) => imposta({ rap_cantiere: p.value, ...(committente ? { rap_committente: p.committente } : {}) })} onMostraTutti={() => imposta({ rap_stato: null })}
-                mesePrima={mesePrima}
-                frase={cantiere ? t("Cantiere completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : t("Niente da approvare in questo periodo.")} />
+              <ControlloFinito prossimo={prossimoCantiere ?? prossimoCommittente} onProssimo={(p) => imposta(prossimoCommittente ? { rap_committente: p.value } : { rap_cantiere: p.value, ...(committente ? { rap_committente: p.committente } : {}) })} onMostraTutti={() => imposta({ rap_stato: null })}
+                arretrati={arretratiPrima ? { etichetta: `${periodo === "mese" ? t("Mesi precedenti") : t("Periodi precedenti")} (${arretratiPrima.quanti.toLocaleString(intlCampo())})`, apri: () => setArretratiAperti(true) } : null}
+                frase={cantiere ? t("Cantiere completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : committente ? t("Committente completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : t("Niente da approvare in questo periodo.")} />
             ) : filtrate.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>
             ) : vista === "elenco" ? (

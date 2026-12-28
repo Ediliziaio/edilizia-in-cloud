@@ -13,13 +13,14 @@ import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type RapportinoScelto = DocumentoScelto;
 
-export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito, onInCorso, tutti, inFondo = false }: {
+export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito, onInCorso, risolto, tutti, inFondo = false }: {
   scelti: RapportinoScelto[];
   onSvuota: () => void;
   onApri: (id: string) => void;
   /** Dopo ogni lotto: rilegge l'elenco. */
   onFinito: () => void;
   onInCorso?: (inCorso: boolean) => void;
+  risolto?: (id: string) => boolean;
   tutti?: { quanti: number; onScegli: () => void };
   inFondo?: boolean;
 }) {
@@ -32,7 +33,7 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito, 
   const n = (v: number) => v.toLocaleString(intlCampo());
   if (!companyId || !user) return null;
   return (
-    <BarraControlloMultiplo scelti={scelti} onSvuota={onSvuota} onApri={(r) => onApri(r.id)} onInCorso={onInCorso} tutti={tutti} inFondo={inFondo}
+    <BarraControlloMultiplo scelti={scelti} onSvuota={onSvuota} onApri={(r) => onApri(r.id)} onInCorso={onInCorso} risolto={risolto} tutti={tutti} inFondo={inFondo}
       esegui={async (r) => {
         const [e] = await approvaRapportini({ companyId, userId: user.id, mostraCosti: canViewCosts, granular: authorization.explicit("approve") }, [{ id: r.id, orderId: r.orderId }]);
         return e.esito === "approvato" ? { id: r.id, fatto: true } : { id: r.id, fatto: false, motivo: e.motivo };

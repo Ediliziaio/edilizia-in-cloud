@@ -24,7 +24,7 @@ export interface TestiControllo {
   fermato: string;
 }
 
-export function BarraControlloMultiplo<T extends DocumentoScelto>({ scelti, testi, esegui, onFinito, onSvuota, onApri, onInCorso, tutti, inFondo = false }: {
+export function BarraControlloMultiplo<T extends DocumentoScelto>({ scelti, testi, esegui, onFinito, onSvuota, onApri, onInCorso, risolto, tutti, inFondo = false }: {
   scelti: T[];
   testi: TestiControllo;
   /** Controlla UN documento. Non lancia: il motivo sta nell'esito. */
@@ -35,6 +35,8 @@ export function BarraControlloMultiplo<T extends DocumentoScelto>({ scelti, test
   onApri: (r: T) => void;
   /** Chi la contiene non deve chiudersi, né lasciar cambiare le scelte, a metà lotto. */
   onInCorso?: (inCorso: boolean) => void;
+  /** Uno dei lasciati in attesa che intanto è stato sistemato, da chiunque: esce dal riepilogo. */
+  risolto?: (id: string) => boolean;
   /** Ce ne sono altri fuori da questa pagina dell'elenco: si scelgono solo con un clic in più. */
   tutti?: { quanti: number; onScegli: () => void };
   /** In fondo a un pop-up: il pulsante sta a destra e il bordo sopra. */
@@ -84,7 +86,7 @@ export function BarraControlloMultiplo<T extends DocumentoScelto>({ scelti, test
   }
 
   const riusciti = esiti?.esiti.filter((e) => e.fatto).length ?? 0;
-  const saltati = esiti?.esiti.filter((e): e is Extract<EsitoControllo, { fatto: false }> => !e.fatto) ?? [];
+  const saltati = esiti?.esiti.filter((e): e is Extract<EsitoControllo, { fatto: false }> => !e.fatto && !risolto?.(e.id)) ?? [];
   const domanda = scelti.length > 1 ? testi.domanda : undefined;
   return (
     <>

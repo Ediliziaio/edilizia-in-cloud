@@ -183,6 +183,8 @@ export default function RendicontiAzienda() {
     return [{ value: "", label: tr("Committenti") }, ...scelto, ...voci];
   }, [vociMenu, soloAttesa, filtri.committente, tr]);
   const prossimoCantiere = useMemo(() => soloAttesa && filtri.cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "cantiere", true, filtri.cantiere), filtri.cantiere) : null, [vociMenu, soloAttesa, filtri.cantiere]);
+  // Finito un committente senza passare dai cantieri: si propone il committente dopo.
+  const prossimoCommittente = useMemo(() => soloAttesa && filtri.committente && !filtri.cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "committente", true, filtri.committente), filtri.committente) : null, [vociMenu, soloAttesa, filtri.committente, filtri.cantiere]);
   const arretratiPrima = useArretratiControllo("rendiconti", { companyId: canViewOrderAmounts ? companyId : null, primaDi: vista === "elenco" ? intervallo?.da : null }).data;
 
   const tot = useMemo(() => {
@@ -252,8 +254,10 @@ export default function RendicontiAzienda() {
 
   const scelti = tab.ordina(confermabili).filter((r) => sceltiIds.has(r.id)).map((r) => ({ id: r.id, orderId: r.order_id, etichetta: `${r.commessa_nome} · ${fmtSafeDate(r.data, "dd/MM/yyyy")}`, r }));
   const n = (v: number) => v.toLocaleString(intlCampo());
+  const nomeArretrati = params.get("rap_periodo") && params.get("rap_periodo") !== "mese" ? tr("Periodi precedenti") : tr("Mesi precedenti");
   // Sta fuori dalla tabella: confermati tutti, l'elenco resta vuoto ma il riepilogo si deve leggere.
   const barraConferma = canEditOrders && caricato && <div className="overflow-hidden rounded-xl border border-b-0 border-slate-200 empty:hidden"><BarraControlloMultiplo key={chiaveScelta} scelti={scelti} onSvuota={() => scegli([])} onApri={(x) => apri(x.r)} onInCorso={setLottoInCorso}
+    risolto={(id) => { const x = righe.find((q) => q.id === id); return !!x && !rendicontoDaControllare(x); }}
     esegui={(x) => confermaScelto(x.r, tr)}
     onFinito={(lotto) => { for (const o of new Set(lotto.map((x) => x.orderId))) refreshRendicontoQueries(qc, o, companyId); }}
     testi={{
@@ -286,9 +290,9 @@ export default function RendicontiAzienda() {
               : <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
               : filtrati.length === 0 && soloAttesa && avanzamento && !filtri.cerca.trim() && !filtri.tipo && !filtri.fatturazione ? (
                 <div className="rounded-xl border border-slate-200 bg-white">
-                  <ControlloFinito prossimo={prossimoCantiere} onProssimo={(p) => setFiltri({ cantiere: p.value, ...(filtri.committente ? { committente: p.committente } : {}) })} onMostraTutti={() => setFiltri({ stato: "" })}
-                    mesePrima={mesePrima}
-                    frase={filtri.cantiere ? tr("Cantiere completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : tr("Niente da confermare in questo periodo.")} />
+                  <ControlloFinito prossimo={prossimoCantiere ?? prossimoCommittente} onProssimo={(p) => setFiltri(prossimoCommittente ? { committente: p.value } : { cantiere: p.value, ...(filtri.committente ? { committente: p.committente } : {}) })} onMostraTutti={() => setFiltri({ stato: "" })}
+                    arretrati={arretratiPrima ? { etichetta: `${nomeArretrati} (${n(arretratiPrima.quanti)})`, apri: () => setArretratiAperti(true) } : null}
+                    frase={filtri.cantiere ? tr("Cantiere completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : filtri.committente ? tr("Committente completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : tr("Niente da confermare in questo periodo.")} />
                 </div>
               )
               : filtrati.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun rendiconto con questi filtri.")}</DocumentiVuoti>
@@ -421,14 +425,13 @@ export default function RendicontiAzienda() {
               attivo={filtri.stato === "confermato"} onClick={() => setFiltri({ stato: filtri.stato === "confermato" ? "" : "confermato" })} /> : undefined}
             numeri={caricato ? [
               { etichetta: tr("Rendiconti"), valore: tot.vivi, attivo: false, onClick: filtri.stato ? () => setFiltri({ stato: "" }) : undefined },
-              { etichetta: tr("Totale"), valore: formatCurrency(tot.euro) },
+              { etichetta: tr("Totale"), valore: formatCurrency(tot.euro), nota: tot.senzaPrezzo > 0 ? tr("{n} senza prezzo", { n: tot.senzaPrezzo.toLocaleString(intlCampo()) }) : undefined },
               (tot.bozze > 0 || soloAttesa) && { etichetta: tr("Da confermare"), valore: tot.bozze, tono: "ambra", attivo: soloAttesa, onClick: () => setFiltri({ stato: soloAttesa ? "" : "bozza" }) },
               arretratiPrima && {
-                etichetta: params.get("rap_periodo") && params.get("rap_periodo") !== "mese" ? tr("Periodi precedenti") : tr("Mesi precedenti"), valore: arretratiPrima.quanti, tono: "ambra",
+                etichetta: nomeArretrati, valore: arretratiPrima.quanti, tono: "ambra",
                 spiega: tr("Ancora da confermare fino al {data}", { data: fmtSafeDate(arretratiPrima.al, "dd/MM/yyyy") }),
                 onClick: () => setArretratiAperti(true),
               },
-              tot.senzaPrezzo > 0 && { etichetta: tr("Righe senza prezzo"), valore: tot.senzaPrezzo, tono: "ambra" },
             ] : undefined}
             filtri={<>
               <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
