@@ -53,6 +53,173 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261228-redditivita-oraria-commesse",
+  "slug": "redditivita-oraria-commessa-edile-confrontare-cantieri",
+  "title": "Quanto rende un’ora di cantiere? Confrontare lavori piccoli e grandi senza farsi ingannare dal fatturato",
+  "excerpt": "Confronta due commesse edili per ore-persona e margine residuo, non solo fatturato. Esempi ipotetici e verifiche da fare prima di scegliere un gestionale.",
+  "category": "Finanza",
+  "tags": [
+    "guida generale",
+    "redditività oraria commessa edile",
+    "margine per ora lavorata",
+    "costo orario cantiere",
+    "controllo costi commessa"
+  ],
+  "publishedAt": "2026-12-28",
+  "readTime": 13,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/redditivita-oraria-commessa-edile-confrontare-cantieri.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo generato con IA. L’impresa e i numeri degli esempi sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Per capire quale cantiere rende di più, non basta confrontare gli importi dei preventivi. Calcola prima quanto resta del ricavo dopo aver sottratto materiali, subappalti, noli e altri costi specifici, poi dividi quel valore per le ore-persona necessarie a eseguire il lavoro. Confronta il risultato con il costo orario completo che l'impresa ha scelto di utilizzare per le proprie commesse. Il lavoro più grande può occupare molte più ore e lasciare meno margine, anche quando il cliente paga puntualmente e il fatturato cresce.\n\nQuesta guida propone un metodo di lettura per l'imprenditore edile, dalla stima prima della firma al controllo del lavoro aperto. Non stabilisce tariffe di mercato, non misura la qualità delle singole persone e non suggerisce di ridurre il tempo necessario alla sicurezza o alla corretta esecuzione. Serve a capire quali dati chiedere anche a un gestionale prima di considerare conveniente una commessa."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/redditivita-oraria-commessa-edile-confrontare-cantieri.jpg",
+      "alt": "Due fascicoli di preventivi e una planimetria su un tavolo di ufficio edile, con metro e caschetto.",
+      "caption": "Immagine illustrativa generata con IA: non documenta un’impresa o un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Il fatturato ti dice la dimensione del lavoro, non quanto produce il tuo tempo",
+      "body": "Una commessa residenziale di dimensioni contenute può richiedere molte decisioni e un periodo breve di esecuzione. Un intervento più esteso può avere un importo maggiore, ma impegnare diverse persone per mesi, con tempi di attesa, attività preparatorie e coordinamento. Giudicare i due lavori soltanto dall'importo firmato equivale a osservare quanta merce passa attraverso l'impresa senza chiedersi quanta capacità produttiva viene utilizzata.\n\nLa prima domanda riguarda il prezzo al netto dell'IVA, tenuto su una base coerente con i costi del confronto. La seconda riguarda i costi da destinare direttamente al lavoro: materiali effettivamente necessari, prestazioni esterne, noli dedicati e altre spese identificabili. La terza riguarda le ore che dovranno svolgere le persone dell'impresa. Soltanto insieme questi dati spiegano che cosa resta per pagare il tempo interno e contribuire alla struttura aziendale.\n\nDividere il ricavo per il numero di giorni di calendario non risolve il problema. Un cantiere che dura dieci giorni può impegnare una persona per una parte della giornata oppure quattro persone per giornate intere. La disponibilità degli ambienti, le consegne e la successione delle lavorazioni condizionano inoltre il tempo reale. Per questo la base di calcolo deve essere esplicita, anche se all'inizio disponi soltanto di una stima.\n\nLa [guida al controllo della contabilità di cantiere](/blog/contabilita-di-cantiere-guida/) aiuta a ricostruire le voci attribuite ai lavori. Qui ci concentriamo su una domanda più ristretta: confrontare la resa economica per ora-persona di lavori di dimensione diversa, prima di riempire il calendario."
+    },
+    {
+      "type": "section",
+      "heading": "Due indicatori da non chiamare con lo stesso nome",
+      "body": "Il primo indicatore è il valore disponibile per ogni ora di lavoro interno. Si parte dal ricavo netto e si sottraggono i costi non coperti dal costo orario che useremo dopo. Il risultato, diviso per le ore-persona, mostra quanti euro restano per sostenere il tempo e le componenti già comprese in quella tariffa. Non è ancora l'utile per ora, proprio perché mancano i costi associati alle ore.\n\nIl secondo indicatore è il margine residuo per ora sul criterio gestionale adottato. Se il costo orario comprende sia il personale sia una quota dei costi della struttura, basta sottrarre quel costo dal primo indicatore. Se comprende solo la manodopera, devi sottrarre l'eventuale quota di struttura a parte, senza confondere il risultato intermedio con il margine finale. Le due formule possono portare a valori diversi pur partendo dallo stesso preventivo.\n\nScrivi la definizione accanto al numero. Una colonna chiamata semplicemente 'margine orario' non chiarisce se considera il furgone, l'ufficio, la retribuzione del titolare o altri costi. Prima di usare un indicatore per giudicare i prezzi dell'impresa, verifica che tutte le commesse siano calcolate nello stesso modo e che le componenti non siano conteggiate due volte.\n\nLa distinzione tra costi attribuiti con criteri di riparto e costi che cambiano al variare delle decisioni è importante. Il capitolo di [OpenStax sull'attribuzione dei costi indiretti](https://openstax.org/books/principles-managerial-accounting/pages/6-1-calculate-predetermined-overhead-and-total-cost-under-the-traditional-allocation-method) offre un riferimento concettuale per distinguere una base di riparto dalle spese direttamente osservate. Non definisce quale tariffa applicare a un'azienda edile italiana. Quella scelta dipende dai tuoi dati e dal modello gestionale concordato."
+    },
+    {
+      "type": "section",
+      "heading": "Una squadra di due persone non lavora otto ore-persona in una giornata intera",
+      "body": "Se due persone lavorano otto ore ciascuna nella stessa giornata, il consumo di capacità interna è pari a sedici ore-persona. Se consideri solo otto ore, stai usando la durata della giornata della squadra e non la somma del tempo delle persone. Il denominatore risulta dimezzato e ogni euro disponibile per ora appare il doppio.\n\nLa stessa distinzione vale quando un tecnico si occupa di un rilievo prima che la squadra entri in cantiere. Le ore di preparazione, trasporto o controllo possono essere necessarie al lavoro anche se non sono visibili nelle immagini del cantiere. Decidi quali attività sono comprese nel perimetro del tuo costo orario. Se il costo del servizio esterno è già inserito fra i subappalti, non sommare come ore interne quelle del suo personale. Al contrario, non escludere un'ora interna solo perché il committente non vede quella lavorazione.\n\nPrima di confrontare due lavori, costruisci una scheda con fasi, persone e durata prevista per ciascuna attività. Indica se un tempo appartiene realmente al lavoro, se è già coperto in una spesa diversa o se deve essere ripartito secondo un criterio dichiarato. Le ore mancanti non vanno sostituite con zero per ottenere un margine più comodo. Se manca un dato necessario, il confronto deve segnalare l'incertezza e non produrre una classifica definitiva."
+    },
+    {
+      "type": "section",
+      "heading": "Un esempio: più del doppio di fatturato, ma meno margine",
+      "body": "Immagina due offerte completamente fittizie, già definite nel loro perimetro. Il lavoro A è un intervento di finitura da 18.000 euro netti. Materiali, prestazioni esterne e altre spese specifiche costano in totale 8.400 euro. Rimangono 9.600 euro da utilizzare per sostenere il lavoro interno e la struttura. Per eseguire il progetto occorrono 120 ore-persona. Il valore disponibile per ora è quindi di 80 euro.\n\nIl lavoro B è una ristrutturazione più ampia, proposta a 42.000 euro netti. Le spese specifiche non comprese nel costo orario ammontano a 21.000 euro. Restano 21.000 euro, un valore assoluto nettamente superiore a quello della prima commessa. Le ore-persona previste sono però 500. Il valore per ora disponibile è 42 euro.\n\nSupponiamo che l'impresa utilizzi, per questo esempio, un costo orario complessivo di 48 euro che comprende la manodopera interna e la quota di struttura attribuita con il proprio criterio. Non si tratta di una tariffa consigliata, né di una paga oraria. Le spese già sottratte restano fuori da questi 48 euro. Nel lavoro A il costo associato alle ore è di 5.760 euro e restano 3.840 euro. Nel lavoro B il costo delle ore arriva a 24.000 euro, per un risultato negativo di 3.000 euro. Lo stesso criterio applicato a due perimetri distinti rivela il problema prima di guardare quanto sono grandi i preventivi."
+    },
+    {
+      "type": "table",
+      "heading": "Il confronto delle due commesse ipotetiche",
+      "headers": [
+        "Voce",
+        "Lavoro A",
+        "Lavoro B"
+      ],
+      "rows": [
+        [
+          "Ricavo netto previsto",
+          "€ 18.000",
+          "€ 42.000"
+        ],
+        [
+          "Costi specifici non inclusi nella tariffa",
+          "€ 8.400",
+          "€ 21.000"
+        ],
+        [
+          "Valore disponibile per le ore",
+          "€ 9.600",
+          "€ 21.000"
+        ],
+        [
+          "Ore-persona previste",
+          "120",
+          "500"
+        ],
+        [
+          "Valore disponibile / ora",
+          "€ 80",
+          "€ 42"
+        ],
+        [
+          "Costo pieno ipotetico / ora",
+          "€ 48",
+          "€ 48"
+        ],
+        [
+          "Costo delle ore",
+          "€ 5.760",
+          "€ 24.000"
+        ],
+        [
+          "Margine residuo",
+          "€ 3.840",
+          "−€ 3.000"
+        ],
+        [
+          "Margine residuo / ora",
+          "€ 32",
+          "−€ 6"
+        ]
+      ]
+    },
+    {
+      "type": "section",
+      "body": "Il margine per ora è uno strumento di spiegazione, non un giudizio sul valore del cantiere. Il secondo progetto potrebbe avere condizioni diverse: un prezzo ancora da negoziare, una parte dell'attività da affidare a un subappaltatore oppure vantaggi commerciali documentabili. Ma nessuno di questi elementi può trasformare un numero negativo in un risultato positivo senza cambiare almeno una delle ipotesi dichiarate. Non basta dire che il lavoro tiene impegnata la squadra.\n\nSe per il lavoro B immagini un costo orario invariato di 48 euro, la soglia aritmetica di pareggio sarebbe 437,5 ore-persona con il valore disponibile di 21.000 euro. La previsione di 500 ore è oltre questa soglia. Il numero non è un ordine di accelerare, ridurre i riposi o tagliare le attività necessarie. È un motivo per verificare il preventivo, il perimetro e le condizioni del lavoro prima di impegnare le persone, e confrontare alternative realmente fattibili."
+    },
+    {
+      "type": "section",
+      "heading": "Da dove arriva il costo delle ore che inserisci nel foglio",
+      "body": "Un costo gestionale non si improvvisa prendendo la retribuzione mensile e dividendola per un numero standard di ore. Chiedi a chi gestisce i costi aziendali di ricostruire le componenti del personale, gli oneri e il criterio con cui viene definita la capacità produttiva. Alcune ore retribuite, infatti, non corrispondono necessariamente a ore attribuite a una commessa. La tariffa utile dipende dalla definizione scelta, non dal solo nome della voce in busta paga.\n\nSe utilizzi un costo pieno, chiarisci quali componenti della struttura vengono attribuite ai lavori e attraverso quale base. Un canone di noleggio dedicato al progetto può essere un costo diretto; un mezzo utilizzato in comune potrebbe invece essere ripartito in una diversa voce. Se il costo del mezzo è già incluso nella tariffa, sottrarlo anche come spesa specifica senza un motivo documentato produce un margine artificialmente basso. Lo stesso vale per il costo del titolare o dell'ufficio, se il modello li comprende già.\n\nPer rendere i dati confrontabili, indica la data dalla quale vale una certa tariffa, l'unità di misura e la persona che l'ha validata. Una modifica delle condizioni aziendali non deve riscrivere automaticamente un preventivo storico o far perdere il criterio utilizzato per interpretare un consuntivo. Se vuoi valutare il funzionamento di un programma, puoi approfondire la [verifica del cambio di costo orario nel gestionale edile](/blog/cambio-costo-orario-manodopera-gestionale-edile/): è un test operativo distinto dalla scelta economica qui descritta.\n\nNon serve trasformare questo foglio in una simulazione dei cedolini o degli imposti fiscali. Lo scopo è rendere esplicita una misura interna e confrontarla con la stessa definizione sulle diverse commesse. Per determinare le componenti e la contabilizzazione, fatti supportare dai professionisti che conoscono i dati della tua impresa."
+    },
+    {
+      "type": "section",
+      "heading": "Quando il lavoro è già aperto, confronta il preventivo con quanto resta da fare",
+      "body": "Nell'esempio del lavoro B, immagina un preventivo iniziale che preveda 400 ore-persona, con 21.000 euro di altri costi. Con la stessa tariffa ipotetica di 48 euro, il costo complessivo iniziale sarebbe 40.200 euro. Il margine preventivato sarebbe dunque positivo, pari a 1.800 euro. La difficoltà emerge quando, a lavoro iniziato, la stima delle ore da sostenere cambia.\n\nA una data di controllo sono registrate 200 ore-persona, per 9.600 euro, e 12.600 euro di altre spese attribuite. Il costo osservato è 22.200 euro. Per terminare il progetto il responsabile stima altre 300 ore e 8.400 euro di altre spese, dopo aver verificato quali ordini siano già inclusi. Il costo residuo è quindi pari a 22.800 euro. La previsione aggiornata di costo complessivo sale a 45.000 euro e il margine previsto diventa negativo di 3.000 euro, anche se il costo registrato finora è ancora lontano dal prezzo contrattuale.\n\nSottrarre soltanto il costo osservato dall'intero prezzo di vendita darebbe invece 19.800 euro. Non sono un utile maturato: non hai sottratto i costi necessari per finire, e non hai dimostrato che tutti i ricavi siano maturati o incassati. Tieni distinti il consuntivo alla data, la previsione a finire, l'avanzamento effettivo e la situazione finanziaria. In questo modo il confronto può cambiare quando emergono nuove informazioni, senza cancellare il budget di partenza.\n\nLa [guida metodologica del Government Accountability Office sulle stime dei costi](https://www.gao.gov/products/gao-20-195g) mette al centro la documentazione delle ipotesi e l'aggiornamento delle stime con costi effettivi. È un riferimento metodologico generale, non una norma contabile italiana. Applicato a un'impresa edile significa che devi poter spiegare perché una previsione è cambiata, distinguendo ore già svolte, ordini ancora da sostenere e costi stimati. Se una variante è soltanto richiesta ma non confermata, indicane lo stato invece di trattarla subito come ricavo acquisito."
+    },
+    {
+      "type": "section",
+      "heading": "Come leggere il risultato dell'insieme dei lavori senza fare una media ingannevole",
+      "body": "La media semplice dei margini per ora delle due commesse è 13 euro: si sommano 32 euro e meno 6 euro e si divide per due. Ma questa media dà lo stesso peso a un lavoro di 120 ore e a uno di 500. Se l'obiettivo è capire quanto rende l'ora effettivamente assorbita da quel portafoglio di lavori, il calcolo corretto sullo stesso criterio è la somma dei margini divisa per la somma delle ore.\n\nI due lavori insieme prevedono 840 euro di margine residuo, vale a dire 3.840 meno 3.000. Le ore-persona sono 620. Il risultato medio ponderato è circa 1,35 euro per ora, non 13 euro. Non significa che ogni ora abbia reso esattamente lo stesso valore. È il rapporto economico dell'insieme, utile per vedere il peso della seconda commessa sulla capacità impiegata.\n\nNeanche questo rapporto sostituisce il bilancio dell'impresa: se alcune ore pagate non sono attribuite ai lavori o i costi di struttura non risultano completamente coperti, il risultato complessivo richiede ulteriori verifiche. Definisci sempre quali cantieri, periodi e costi stai includendo. Se il denominatore è zero, o le ore non sono state ancora rilevate in modo attendibile, l'indicatore non è calcolabile. Lascia il campo da verificare, anziché farlo apparire come un dato economico favorevole."
+    },
+    {
+      "type": "section",
+      "heading": "Capire il margine non equivale a scegliere automaticamente il prossimo lavoro",
+      "body": "Il costo pieno aiuta a controllare la sostenibilità dei prezzi nel tempo. Quando devi scegliere fra due offerte con una risorsa limitata, però, serve anche una lettura breve della capacità realmente disponibile e dei costi che cambiano con la decisione. Una parte della struttura può essere già impegnata per quel periodo e non scomparire se rinunci a una commessa. Tieni comunque quei costi nel conto dell'impresa: non spariscono soltanto perché nell'analisi di una scelta usi un criterio diverso.\n\nL'approfondimento [ACCA sui costi rilevanti](https://www.accaglobal.com/gb/en/student/exam-support-resources/fundamentals-exams-study-resources/f5/technical-articles/relevant-costs.html) e il capitolo [OpenStax sulle risorse limitate](https://openstax.org/books/principles-managerial-accounting/pages/10-6-evaluate-and-determine-how-to-make-decisions-when-resources-are-constrained) spiegano perché i costi incrementali e la risorsa effettivamente scarsa contano nelle scelte fra alternative. Non assumere che tutte le ore liberate abbiano un cliente alternativo pronto. Alcune non sono intercambiabili fra cantieri, alcune richiedono competenze specifiche, altre cadono in giornate in cui l'accesso non è possibile.\n\nPrima di decidere, verifica le date già promesse, la disponibilità delle squadre e dei fornitori, la liquidità e il rischio. Un lavoro più piccolo potrebbe lasciare libero spazio realmente utilizzabile; un lavoro più grande potrebbe essere sostenibile con condizioni economiche diverse. Il calcolo della redditività oraria segnala dove approfondire, ma non autorizza da solo a rinunciare a obblighi già assunti o ad abbassare standard di lavoro e sicurezza. Per controllare la disponibilità pratica, leggi anche la guida sulla [capacità delle squadre prima di acquisire nuove commesse](/blog/capacita-squadre-nuove-commesse-budget-pubblicita/)."
+    },
+    {
+      "type": "section",
+      "heading": "Quali dati chiedere al gestionale edile per fare il confronto ogni settimana",
+      "body": "Un foglio ben preparato può essere il punto di partenza. Quando arrivano più cantieri contemporanei, la qualità del calcolo dipende soprattutto da come raggiungono il prospetto i dati reali: preventivo e revisioni, ore registrate e controllate, costi specifici attribuiti senza duplicazioni, lavori ancora da completare e criterio di riparto. La tecnologia serve a ridurre la ricostruzione manuale, non a rendere giusta qualsiasi formula.\n\nPrima di scegliere un gestionale, prova a ricostruire questo esempio con due commesse fittizie. Chiedi al fornitore dove si vedono il budget originale, i costi effettivi e l'ultima previsione. Verifica se è possibile collegare ogni spesa al lavoro e spiegare la tariffa usata per valorizzare le ore. Se un dato manca, controlla come il programma lo rappresenta. Non dare per scontato che una certa schermata calcoli già tutti gli indicatori qui illustrati: chiedi una dimostrazione con dati di prova e controlla che il risultato si riconcili con il calcolo indipendente.\n\nIl [calcolatore del margine di commessa di Edilizia in Cloud](/strumenti/calcolatore-margine-commessa/) può aiutarti a impostare un primo prospetto; la pagina [controllo dei margini di cantiere](/funzionalita/margini-cantiere/) descrive il percorso di prodotto. Definisci che cosa vuoi verificare nella demo prima di inserire dati aziendali. Il punto non è ottenere un grafico bello, ma sapere quale attività o ipotesi ha prodotto una differenza, chi può controllarla e quali dati non sono ancora disponibili.\n\nPrendi l'abitudine di confrontare sempre la stessa serie di elementi quando esamini i cantieri aperti: ricavi confermati, perimetro delle varianti, costi diretti, ore-persona previste ed effettive, tariffa con data di validità, costi residui da completare e margine risultante. Per ogni scostamento rilevante annota una causa da verificare e un responsabile. Riprendi la stima quando una causa viene confermata e conserva quella precedente, invece di cambiare il numero senza spiegazione.\n\nAlla fine, la domanda più importante non è quanto fatturato hai aggiunto nel mese. È se le ore che hai impegnato hanno sostenuto il prezzo promesso al cliente, remunerato i costi dell'impresa e lasciato un margine coerente con le ipotesi. Quando sai rispondere con numeri omogenei, anche la prossima offerta diventa più consapevole."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come si calcola il margine per ora di una commessa edile?",
+      "a": "Sottrai dal ricavo netto i costi specifici e la manodopera più la struttura se comprese nel criterio di costo. Dividi il margine risultante per le ore-persona attribuite al lavoro. Dichiara sempre quali costi sono inclusi e non usare il fatturato per ora come sinonimo di margine."
+    },
+    {
+      "q": "Perché un cantiere più grande può rendere meno?",
+      "a": "Può assorbire molte più ore o costi non previsti rispetto al maggiore ricavo. Il prezzo e il margine assoluto vanno letti insieme alle ore necessarie e ai costi a finire."
+    },
+    {
+      "q": "Come si confrontano ore squadra e ore-persona?",
+      "a": "Due operatori impiegati per otto ore ciascuno consumano sedici ore-persona. Per confrontare commesse con squadre diverse usa una base coerente con la tariffa di costo."
+    },
+    {
+      "q": "Si possono sommare i margini per ora dei cantieri?",
+      "a": "Per ottenere una media di portafoglio, somma i margini delle commesse e dividi per la somma delle ore-persona, con perimetro e criterio omogenei. Non fare una media semplice dei rapporti se le ore sono diverse."
+    },
+    {
+      "q": "Il costo orario pieno è uguale allo stipendio orario?",
+      "a": "No. Il costo gestionale può includere oneri aziendali e, a seconda del criterio, una quota della struttura. La formula deve essere definita e verificata sui dati dell'impresa, non dedotta dalla sola paga."
+    }
+  ]
+},
+{
   "id": "eic-20261224-acconto-lavori-incassi-materiali",
   "slug": "acconto-lavori-edili-incassi-prima-ordine-materiali",
   "title": "Acconto nei lavori edili: come organizzare gli incassi prima di ordinare i materiali",
