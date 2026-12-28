@@ -84380,5 +84380,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "El coste de esta factura es de una empresa externa: el encargo se cambia desde la ficha de la empresa en el encargo.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "El coste de esta factura viene de una orden de compra: el encargo se cambia desde la orden.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "Falta la base imponible: la factura llegó sin importes completos y el coste sería cero. Importa el archivo de la factura y luego vincúlala al encargo.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Para asignar el encargo a la orden se necesita el permiso de modificar los encargos.",
+  "Le destinazioni sono sulle righe dell’ordine.": "Los destinos están en las líneas de la orden.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La factura sale de {ordini} y se quitan sus cuotas en las órdenes. Después eliges tú los encargos.",
 };
 export default dizionario;

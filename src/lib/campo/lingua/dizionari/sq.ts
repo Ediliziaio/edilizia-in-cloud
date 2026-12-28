@@ -84642,5 +84642,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "Kostoja e kësaj fature është e një firme të jashtme: porosia e punës ndryshohet nga skeda e firmës te porosia.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "Kostoja e kësaj fature vjen nga një porosi blerjeje: porosia e punës ndryshohet nga porosia.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "Mungon baza e tatueshme: fatura erdhi pa shuma të plota dhe kostoja do të ishte zero. Importo skedarin e faturës, pastaj lidhe me porosinë e punës.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Për t’i dhënë porosisë së blerjes një porosi pune duhet leja për ndryshimin e porosive të punës.",
+  "Le destinazioni sono sulle righe dell’ordine.": "Destinacionet janë te rreshtat e porosisë.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Fatura del nga {ordini} dhe kuotat e saj te porositë hiqen. Pastaj zgjedh ti porositë e punës.",
 };
 export default dizionario;

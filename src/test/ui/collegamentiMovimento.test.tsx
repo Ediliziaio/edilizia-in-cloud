@@ -63,6 +63,18 @@ describe("commesse di un movimento", () => {
   });
 });
 
+describe("quote automatiche", () => {
+  it("togliendo una commessa l'altra torna a prendere tutto il movimento", async () => {
+    finto.rpc.mockImplementation(() => conSegnale({ error: null, data: [{ kind: "commessa", id: "c1", label: "C-1" }, { kind: "commessa", id: "c2", label: "C-2" }] }));
+    dentro(<BankContextEditor company="co" movement={{ id: "tx", amount: -1000, currency: "EUR", links: { contexts: [] } } as unknown as BankMovement} revision={1} tipi={["commessa"]} canPersonnel canMezzi onDirty={vi.fn()} onSaved={vi.fn()} onAnnulla={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Scegli C-1" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Scegli C-2" }));
+    expect(screen.getByLabelText("Quota C-1")).toHaveValue("500,00");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Scegli C-2" }));
+    expect(screen.getByLabelText("Quota C-1")).toHaveValue("1000,00");
+  });
+});
+
 describe("la commessa dell'ordine, scelta dalla fattura", () => {
   const ordini = [{ id: "po1", oda_number: "ODA-65", commessa: null as null }];
   beforeEach(() => { vi.clearAllMocks(); finto.filtri = []; finto.riga = { id: "po1" }; });
@@ -72,7 +84,7 @@ describe("la commessa dell'ordine, scelta dalla fattura", () => {
   };
   it("la scrive sull'ordine della propria azienda e solo se non ne ha già una", async () => {
     const fatto = vi.fn();
-    dentro(<CommessaDellOrdine companyId="co" fatturaId="f1" ordini={ordini} contabilizzata={false} onFatto={fatto} />);
+    dentro(<CommessaDellOrdine companyId="co" fatturaId="f1" ordini={ordini} contabilizzata={false} puoModificareOrdine onFatto={fatto} />);
     scegliESalva();
     await waitFor(() => expect(fatto).toHaveBeenCalled());
     expect(finto.aggiorna).toHaveBeenCalledWith("purchase_orders", { order_id: "c1" });
@@ -81,10 +93,19 @@ describe("la commessa dell'ordine, scelta dalla fattura", () => {
   it("se nessuna riga è stata aggiornata lo dice e non finge di aver salvato", async () => {
     finto.riga = null;
     const fatto = vi.fn();
-    dentro(<CommessaDellOrdine companyId="co" fatturaId="f1" ordini={ordini} contabilizzata onFatto={fatto} />);
+    dentro(<CommessaDellOrdine companyId="co" fatturaId="f1" ordini={ordini} contabilizzata puoModificareOrdine onFatto={fatto} />);
     expect(screen.queryByRole("button", { name: /Stacca/ })).toBeNull();
     scegliESalva();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(fatto).not.toHaveBeenCalled();
+  });
+  it("senza il permesso sulle commesse, o con le destinazioni sulle righe, non si sceglie e il motivo è scritto", () => {
+    dentro(<CommessaDellOrdine companyId="co" fatturaId="f1" ordini={ordini} contabilizzata puoModificareOrdine={false} onFatto={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Commessa di ODA-65" })).toBeNull();
+    expect(screen.getByText(/serve il permesso di modificare le commesse/)).toBeInTheDocument();
+    cleanup();
+    dentro(<CommessaDellOrdine companyId="co" fatturaId="f1" ordini={[{ ...ordini[0], destinazioni: true }]} contabilizzata puoModificareOrdine onFatto={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Commessa di ODA-65" })).toBeNull();
+    expect(screen.getByText("Le destinazioni sono sulle righe dell’ordine.")).toBeInTheDocument();
   });
 });

@@ -82,20 +82,21 @@ export function BankContextEditor({
     setRows((rs) => rs.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   };
   const totale = Math.abs(movement.amount);
-  const togli = (index: number) => { onDirty(); setRows((rs) => rs.filter((_, n) => n !== index)); };
+  // Finché nessuno ha scritto le quote di questo tipo, restano parti uguali: sia aggiungendo sia togliendo.
+  const inParti = (rs: Draft[], tipo: ContextKind): Draft[] => {
+    const pari = rs.filter((r) => r.kind === tipo);
+    if (!pari.length || !pari.every((r) => r.auto)) return rs;
+    const centesimi = Math.round(totale * 100), n = pari.length, base = Math.floor(centesimi / n);
+    let k = 0;
+    return rs.map((r) => r.kind === tipo ? { ...r, text: inTesto((base + (k++ < centesimi - base * n ? 1 : 0)) / 100) } : r);
+  };
+  const togli = (index: number) => { onDirty(); setRows((rs) => inParti(rs.filter((_, n) => n !== index), rs[index].kind)); };
   // Si spunta: la prima prende tutto il movimento, dalla seconda in poi si divide in parti uguali finché nessuno ha scritto le quote.
   const scegli = (c: BankTarget) => {
     const gia = rows.findIndex((r) => r.kind === kind && r.id === c.id);
     if (gia >= 0) return togli(gia);
     onDirty();
-    setRows((rs) => {
-      const pari = rs.filter((r) => r.kind === kind);
-      const nuova: Draft = { ...c, kind, amount: 0, note: "", auto: true, text: inTesto(Math.max(0, totale - (totals[kind] ?? 0))) };
-      if (!pari.length || !pari.every((r) => r.auto)) return [...rs, nuova];
-      const centesimi = Math.round(totale * 100), n = pari.length + 1, base = Math.floor(centesimi / n);
-      let k = 0;
-      return [...rs, nuova].map((r) => r.kind === kind ? { ...r, text: inTesto((base + (k++ < centesimi - base * n ? 1 : 0)) / 100) } : r);
-    });
+    setRows((rs) => inParti([...rs, { ...c, kind, amount: 0, note: "", auto: true, text: inTesto(Math.max(0, totale - (totals[kind] ?? 0))) }], kind));
   };
   const mostrate = rows.map((r, i) => ({ r, i })).filter(({ r }) => tipi.includes(r.kind));
   async function save() {

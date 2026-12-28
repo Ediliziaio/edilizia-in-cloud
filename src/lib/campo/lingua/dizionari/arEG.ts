@@ -84380,5 +84380,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "تكلفة الفاتورة دي تبع شركة خارجية: الشغلانة بتتغيّر من كارت الشركة جوه الشغلانة.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "تكلفة الفاتورة دي جاية من أمر شراء: الشغلانة بتتغيّر من الأمر.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "المبلغ الخاضع للضريبة ناقص: الفاتورة وصلت من غير مبالغ كاملة والتكلفة هتبقى صفر. استورد ملف الفاتورة وبعدين اربطها بالشغلانة.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "عشان تدي شغلانة لأمر الشراء لازم صلاحية تعديل الشغلانات.",
+  "Le destinazioni sono sulle righe dell’ordine.": "الوجهات محددة على سطور الأمر.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة هتخرج من {ordini} وحصصها على الأوامر هتتشال. بعدها اختار إنت الشغلانات.",
 };
 export default dizionario;

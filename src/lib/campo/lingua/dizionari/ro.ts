@@ -84662,5 +84662,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "Costul acestei facturi este al unei firme externe: lucrarea se schimbă din fișa firmei din lucrare.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "Costul acestei facturi vine dintr-o comandă de achiziție: lucrarea se schimbă din comandă.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "Lipsește baza impozabilă: factura a sosit fără sume complete, iar costul ar fi zero. Importă fișierul facturii, apoi leag-o de lucrare.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pentru a atribui lucrarea comenzii este nevoie de permisiunea de a modifica lucrările.",
+  "Le destinazioni sono sulle righe dell’ordine.": "Destinațiile sunt pe liniile comenzii.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Factura iese din {ordini}, iar cotele ei pe comenzi se elimină. Apoi alegi tu lucrările.",
 };
 export default dizionario;

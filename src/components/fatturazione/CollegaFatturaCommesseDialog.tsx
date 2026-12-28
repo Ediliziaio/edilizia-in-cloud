@@ -127,7 +127,8 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   const motivoBlocco = suOrdine || !data ? null
     : data.costo?.order_external_team_id ? t("Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.")
     : data.costo?.purchase_order_id ? t("Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.")
-    : fattura.imponibile === 0 || (fattura.imponibile == null && !fattura.companyCostId) ? t("Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.")
+    // La base è quella del server: imponibile, o il totale se manca. Con quote già salvate resta «Scollega».
+    : !imponibile && !data.soloNoteCollegate && !quoteDelCosto(data.costo).length && !quotaMagazzinoDelCosto(data.costo) ? t("Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.")
     : null;
   const voci = useMemo(() => vociFattura(data?.righe), [data?.righe]);
   const rigaUnica = voci.length === 1 && !data?.soloNoteCollegate && Math.abs(voci[0].imponibile) === baseQuote;
@@ -234,7 +235,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   const magazzinoSenzaBolla = nessunaBolla && vociMerceSenzaBolla.length > 0 && bolleDaRegistrare.length === 0 && (perVoci
     ? vociMerceSenzaBolla.some((v) => scelte[v.numero] === DESTINAZIONE_MAGAZZINO)
     : magazzinoLordo > 0);
-  const { canManagePurchasing, solaLettura } = usePermissions();
+  const { canEditOrders, canManagePurchasing, solaLettura } = usePermissions();
   const [creaBollaMagazzino, setCreaBollaMagazzino] = useState(false);
   const [ricezioni, setRicezioni] = useState<{ fattura: string; documenti: { id: string; numero: string }[] }>();
   const documentiPronti = ricezioni?.fattura === fattura.id ? ricezioni.documenti : [];
@@ -246,7 +247,8 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   const bozza = JSON.stringify([righe.map((r) => [r.order_id, r.importo]), magazzino, perVoci ? scelte : null]);
   const [bozzaIniziale, setBozzaIniziale] = useState<string | null>(null);
   if (letto && bozzaIniziale === null) setBozzaIniziale(bozza);
-  const modificata = bozzaIniziale !== null && bozza !== bozzaIniziale;
+  const [ordineScelto, segnaOrdine] = useState(false);
+  const modificata = ordineScelto || (bozzaIniziale !== null && bozza !== bozzaIniziale);
   useEffect(() => { onModificata?.(modificata); }, [modificata, onModificata]);
   useEffect(() => () => onModificata?.(false), [onModificata]);
   const linkConsegna = (id: string) => `/azienda/ddt/${encodeURIComponent(id)}?conferma=1`;
@@ -456,7 +458,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
           </p>
         )}
         {suOrdine && ordini?.length ? (
-          <CommessaDellOrdine companyId={companyId} fatturaId={fattura.id} ordini={ordini} contabilizzata={!!fattura.companyCostId} onFatto={onChiudi} />
+          <CommessaDellOrdine companyId={companyId} fatturaId={fattura.id} ordini={ordini} contabilizzata={!!fattura.companyCostId} puoModificareOrdine={!!canEditOrders && !solaLettura} onFatto={onChiudi} onModificata={segnaOrdine} />
         ) : suOrdine ? (
           <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             {t("È su un ordine d’acquisto: la commessa viene da lì. Per sceglierla qui, scollegala prima dall’ordine.")}
@@ -684,7 +686,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
             <h4 className="text-sm font-semibold">{t("A quale commessa va?")}</h4>
             {!suOrdine && !motivoBlocco && <p className="text-xs text-muted-foreground">{importoDaDividere}</p>}
           </div>
-          <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs" disabled={salvataggio} onClick={onChiudi}>{suOrdine || motivoBlocco ? t("Chiudi") : t("Annulla")}</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs" disabled={salvataggio} onClick={onChiudi}>{(suOrdine && !ordineScelto) || motivoBlocco ? t("Chiudi") : t("Annulla")}</Button>
         </div>
         {corpo}
         {!suOrdine && !motivoBlocco && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">{piede}</div>}

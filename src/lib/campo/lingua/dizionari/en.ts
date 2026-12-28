@@ -84380,5 +84380,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "This invoice’s cost belongs to an external company: change the job from the company’s card in the job.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "This invoice’s cost comes from a purchase order: change the job from the order.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "The taxable amount is missing: the invoice arrived without complete amounts and the cost would be zero. Import the invoice file, then link it to the job.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "You need the permission to edit jobs to assign one to the order.",
+  "Le destinazioni sono sulle righe dell’ordine.": "Destinations are set on the order lines.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "The invoice leaves {ordini} and its shares on the orders are removed. Then you choose the jobs.",
 };
 export default dizionario;

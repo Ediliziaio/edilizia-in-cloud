@@ -84380,5 +84380,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "Die Kosten dieser Rechnung gehören zu einer Fremdfirma: Der Auftrag wird in der Karte der Firma im Auftrag geändert.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "Die Kosten dieser Rechnung stammen aus einer Bestellung: Der Auftrag wird in der Bestellung geändert.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "Der Nettobetrag fehlt: Die Rechnung kam ohne vollständige Beträge an, die Kosten wären null. Die Rechnungsdatei importieren und dann mit dem Auftrag verknüpfen.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Um der Bestellung einen Auftrag zuzuweisen, ist die Berechtigung zum Bearbeiten der Aufträge nötig.",
+  "Le destinazioni sono sulle righe dell’ordine.": "Die Ziele stehen in den Zeilen der Bestellung.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "Die Rechnung wird aus {ordini} gelöst und ihre Anteile an den Bestellungen entfallen. Danach wählst du die Aufträge.",
 };
 export default dizionario;

@@ -42,7 +42,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("@/contexts/AuthContext",async importOriginal=>({...await importOriginal<typeof import("@/contexts/AuthContext")>(),useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"co"}})}));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: finto.canViewCosts, solaLettura: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: finto.canViewCosts, canEditOrders: true, solaLettura: false }) }));
 vi.mock("@/hooks/useFattureFornitoreContestuali", () => ({
   filtriFornitore: () => ["fornitore_id.eq.test"],
   useFattureFornitoreContestuali: () => ({ data: finto.contesto, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -152,6 +152,8 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(within(riquadro).getByRole('combobox',{name:'Commessa di ODA-65'})).toBeVisible();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     fireEvent.click(within(riquadro).getByRole('button',{name:'Stacca dall’ordine e dividi tra più commesse'}));
+    expect(finto.rpc).not.toHaveBeenCalledWith('collega_fattura_a_ordini',expect.anything());
+    fireEvent.click(within(riquadro).getByRole('button',{name:'Stacca'}));
     await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith('collega_fattura_a_ordini',{p_fattura_id:'f1',p_quote:[]}));
   });
   it("su una nota di credito dice perché la commessa non si sceglie",async()=>{
@@ -168,6 +170,11 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(await screen.findByRole('button',{name:'Dividi su un’altra commessa'})).toBeVisible();
     expect(screen.getByText('A cosa è collegata')).toBeVisible();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button',{name:'Dividi su un’altra commessa'}));
+    // Quote cominciate: né il confronto né la chiusura le buttano via.
+    fireEvent.click(screen.getByRole('button',{name:'Confronta con DDT e ordini'}));
+    fireEvent.click(screen.getByRole('button',{name:'Chiudi riepilogo'}));
+    expect(screen.getByRole('region',{name:'A quale commessa va?'})).toBeVisible();
   });
   it("mantiene i dati fiscali nella testata del fornitore e mostra più ordini con le loro quote",async()=>{
     finto.dati.fatture_ricevute={...conXml(),stato:'contabilizzata',cedente_indirizzo:'Via di prova 12',cedente_comune:'Milano',cedente_cap:'20100'};

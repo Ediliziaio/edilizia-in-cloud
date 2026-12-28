@@ -80,7 +80,7 @@ interface Dettaglio {
   fattura: Riga;
   riparto: { id?: string; codice?: string; nome: string; centesimi: number; percentuale: number | null }[];
   rateRegistrate: { id: string; numero: number; scadenza: string | null; metodo: string | null; importo: number | null; stato: string; pagata_il: string | null; updated_at: string }[];
-  ordini: Array<{ id: string; oda_number: string; importo: number | null; commessa: { id: string; order_code: string } | null }>;
+  ordini: Array<{ id: string; oda_number: string; importo: number | null; commessa: { id: string; order_code: string } | null; destinazioni?: boolean }>;
   costo: { id: string; amount: number | null; category: string | null; commessa: { id: string; order_code: string } | null; ripartito: boolean;
            registrata_dal_sistema: boolean; registrazione_motivo: string | null } | null;
   fornitore: { id: string; name: string; tipo?: string | null } | null;
@@ -204,6 +204,13 @@ export async function leggiDettaglio(fatturaId: string, companyId: string): Prom
   }
   const allocazioni = Array.isArray(costo.data?.allocations) ? costo.data.allocations : [];
   if (costo.error || quote.error || oda.error) throw costo.error || quote.error || oda.error;
+  // Un ordine senza commessa in testata può averla sulle righe: allora non gliene manca una (il server rifiuta entrambe).
+  const senzaTestata = ordini.filter((o) => !o.commessa).map((o) => o.id);
+  if (senzaTestata.length) {
+    const { data: voci } = await db.from("purchase_order_items").select("purchase_order_id, destinazioni_previste").eq("company_id", companyId).in("purchase_order_id", senzaTestata);
+    const conDestinazioni = new Set(((voci ?? []) as Riga[]).filter((v) => Array.isArray(v.destinazioni_previste) && v.destinazioni_previste.length).map((v) => v.purchase_order_id));
+    for (const o of ordini) if (conDestinazioni.has(o.id)) o.destinazioni = true;
+  }
   const sulCosto = quoteDelCosto(costo.data);
   const magazzino = quotaMagazzinoDelCosto(costo.data);
   const perCommessa = new Map<string, number>();
@@ -491,16 +498,18 @@ function ContenutoRiepilogo({
     fornitoreNome: f?.cedente_ragione_sociale ? String(f.cedente_ragione_sociale) : null });
   // Con il piano dei conti anche una fattura di una riga sola sceglie il conto della riga: è quello che va nel giornale.
   const contiPerRiga = !!f && permessi.canViewCosts && !permessi.solaLettura && f.stato !== "rifiutata" && (righe.length > 1 || (righe.length === 1 && contiRighe.modo === "piano"));
+  // Tutto ciò che smonta il riepilogo (chiudere, confronto, documento intero, pagamento, altra fattura) perderebbe le quote.
+  const fermoSulleQuote = () => {
+    if (quoteInSospeso) toast.info(t("La ripartizione tra le commesse non è salvata"), { description: t("Premi «Salva» oppure «Annulla» nel riquadro della commessa prima di chiudere.") });
+    return quoteInSospeso;
+  };
   const chiudiRiepilogo = () => {
     if (contiRighe.salvando) return;
     if (contiRighe.modificati) {
       toast.info(t("Ci sono conti non salvati"), { description: t("Usa «Salva conti della fattura» oppure «Annulla modifiche ai conti» prima di chiudere.") });
       return;
     }
-    if (quoteInSospeso) {
-      toast.info(t("La ripartizione tra le commesse non è salvata"), { description: t("Premi «Salva» oppure «Annulla» nel riquadro della commessa prima di chiudere.") });
-      return;
-    }
+    if (fermoSulleQuote()) return;
     onClose();
   };
   const nota = isNotaCreditoRicevuta(String(f?.tipo_documento ?? ""));
@@ -510,7 +519,7 @@ function ContenutoRiepilogo({
     : nota ? t("Una nota di credito segue la commessa della fattura che storna.")
     : permessi.solaLettura || !permessi.canViewCosts ? t("Per scegliere la commessa serve il permesso sui costi.")
     : null;
-  const ordiniSenzaCommessa = d?.ordini.filter(o => !o.commessa) ?? [];
+  const ordiniSenzaCommessa = d?.ordini.filter(o => !o.commessa && !o.destinazioni) ?? [];
   // Il pannello dei pagamenti vale per ogni fattura che si paga: contabilizzata (ha il costo)
   // o da contabilizzare al momento. Note di credito, rifiutate e documenti che non si pagano no.
   const siPagaNelPannello = !!d && !!f && !!permessi.canViewCosts && (!!d.costo ||
@@ -520,6 +529,7 @@ function ContenutoRiepilogo({
   const cespitiFattura = useCespitiDellaFattura(companyId ?? "", String(f?.id ?? ""), cespitiPerRiga);
   const haXml = !!f && (Number(f.xml_bytes) > 0 || !!f.xml_url || !!f.xml_raw);
   const apriCompleta = () => {
+    if (fermoSulleQuote()) return;
     const vista = typeof f?.xml_raw === "string" ? fatturaRicevutaHtml(f.xml_raw, new DOMParser(), { indiceCorpo: Number(f.indice_corpo ?? 0) }) : null;
     if (vista) setVistaCompleta(vista);
     else if (azioni.onVersioneCompleta) azioni.onVersioneCompleta();
@@ -596,7 +606,7 @@ function ContenutoRiepilogo({
               </>}
               {puoCollegareRicezioni && <Button variant="outline" size="sm" title={t("Collega una riga a merce già ricevuta senza DDT")} aria-label={t("Collega ricezione senza DDT")} aria-expanded={ricezioniAperte} onClick={() => setRicezioniAperte(v => !v)}><PackageCheck />{t("Ricezione senza DDT")}</Button>}
               <NuovaAttivitaCollegata kind="fatture_ricevute" id={fatturaId} />
-              {permessi.canViewCosts && <Button variant="outline" size="sm" title={t("Confronta con DDT e ordini")} aria-label={t("Confronta con DDT e ordini")} onClick={() => setConfronto(true)}><ArrowLeftRight />{t("DDT e ordini")}</Button>}
+              {permessi.canViewCosts && <Button variant="outline" size="sm" title={t("Confronta con DDT e ordini")} aria-label={t("Confronta con DDT e ordini")} onClick={() => { if (!fermoSulleQuote()) setConfronto(true); }}><ArrowLeftRight />{t("DDT e ordini")}</Button>}
             </div>}
           </div>
           <SheetDescription className="text-sm">
@@ -697,7 +707,7 @@ function ContenutoRiepilogo({
                     </Link>
                   ))}
                   {azioni.onCollegaOrdine && f.stato !== "contabilizzata" ? (
-                    <Button variant="link" size="sm" className="h-auto min-h-0 min-w-0 p-0 text-xs" onClick={azioni.onCollegaOrdine}>
+                    <Button variant="link" size="sm" className="h-auto min-h-0 min-w-0 p-0 text-xs" onClick={() => { if (!fermoSulleQuote()) azioni.onCollegaOrdine?.(); }}>
                       {d.ordini.length ? t("Cambia") : t("Collega")}
                     </Button>
                   ) : null}
@@ -870,7 +880,7 @@ function ContenutoRiepilogo({
                       {r.stato === "richiamata" && <span className="text-muted-foreground">{t("Richiamata")}</span>}
                       {!d.costo && !siPagaNelPannello && permessi.canViewCosts && !permessi.solaLettura && r.id && r.importo != null && r.updated_at && statoConsentePagamentoRata(r.stato) &&
                         <Button size="sm" variant="link" className="h-auto min-h-0 p-0 text-xs" aria-label={t("Segna pagata la rata {numero}", { numero: String(r.numero ?? "") })}
-                          onClick={() => setRataScelta({ id: r.id, stato: r.stato, importo: r.importo!, updated_at: r.updated_at,
+                          onClick={() => !fermoSulleQuote() && setRataScelta({ id: r.id, stato: r.stato, importo: r.importo!, updated_at: r.updated_at,
                             titolo: `Rata ${r.numero} · ${f.numero_fattura ?? ""} · ${formatCurrency(r.importo!)}` })}>{t("Segna pagata")}</Button>}
                     </div>)}
                   </div>}
@@ -937,6 +947,7 @@ function ContenutoRiepilogo({
                     toast.info(t("Prima chiudi il pagamento aperto"), { description: t("Torna a questa fattura e chiudi il pannello dei pagamenti prima di aprirne un'altra.") });
                     return;
                   }
+                  if (fermoSulleQuote()) return;
                   setMostraFornitore(false);
                   onApriAltraFattura(id);
                 }} /></div>}

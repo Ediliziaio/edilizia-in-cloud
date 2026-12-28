@@ -84380,5 +84380,8 @@ const dizionario: Dizionario = {
   "Il costo di questa fattura è di una ditta esterna: la commessa si cambia dalla scheda della ditta nella commessa.": "Le coût de cette facture est celui d’une entreprise externe : l’affaire se change depuis la fiche de l’entreprise dans l’affaire.",
   "Il costo di questa fattura viene da un ordine d’acquisto: la commessa si cambia dall’ordine.": "Le coût de cette facture vient d’un bon de commande : l’affaire se change depuis la commande.",
   "Manca l’imponibile: la fattura è arrivata senza importi completi e il costo sarebbe zero. Importa il file della fattura, poi collegala alla commessa.": "Le montant HT manque : la facture est arrivée sans montants complets et le coût serait nul. Importez le fichier de la facture, puis rattachez-la à l’affaire.",
+  "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "Pour donner une affaire à la commande, il faut l’autorisation de modifier les affaires.",
+  "Le destinazioni sono sulle righe dell’ordine.": "Les destinations sont sur les lignes de la commande.",
+  "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "La facture sort de {ordini} et ses parts sur les commandes sont supprimées. Ensuite, vous choisissez les affaires.",
 };
 export default dizionario;
