@@ -7,7 +7,7 @@ const dati = vi.hoisted(() => ({ righe: {} as Record<string, unknown> }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabella: string) => {
-      const catena = { select: () => catena, eq: () => catena, maybeSingle: async () => ({ data: dati.righe[tabella] ?? null, error: null }) };
+      const catena = { select: () => catena, eq: () => catena, maybeSingle: async () => ({ data: dati.righe[tabella] ?? null, error: null as unknown }) };
       return catena;
     },
   },
