@@ -84794,5 +84794,6 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Încasare anulată",
   "Aggiornamento dal programma": "Actualizare din program",
   "Aggiornamento rifiutato": "Actualizare respinsă",
+  "Rata di {importo}": "Rată de {importo}",
 };
 export default dizionario;

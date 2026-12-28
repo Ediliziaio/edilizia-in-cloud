@@ -84512,5 +84512,6 @@ const dizionario: Dizionario = {
   "Incasso annullato": "التحصيل اتلغى",
   "Aggiornamento dal programma": "تحديث من البرنامج",
   "Aggiornamento rifiutato": "التحديث اترفض",
+  "Rata di {importo}": "قسط بقيمة {importo}",
 };
 export default dizionario;

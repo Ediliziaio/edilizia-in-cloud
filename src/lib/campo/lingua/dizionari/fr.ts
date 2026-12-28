@@ -84512,5 +84512,6 @@ const dizionario: Dizionario = {
   "Incasso annullato": "Encaissement annulé",
   "Aggiornamento dal programma": "Mise à jour du logiciel",
   "Aggiornamento rifiutato": "Mise à jour refusée",
+  "Rata di {importo}": "Échéance de {importo}",
 };
 export default dizionario;

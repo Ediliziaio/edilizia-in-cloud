@@ -103,6 +103,16 @@ describe('Fatture e incassi in colonna', () => {
     expect(within(finestra).getByRole('radiogroup', { name: /Stato incasso Saldo/ })).toBeInTheDocument();
   });
 
+  it('una fattura più piccola della sua rata vale per quello che è: il totale è il fatturato, non la rata intera', () => {
+    const doc = (id: string, totale: number, pagato = 0) => fattura({ id, numero: id, stato: pagato ? 'parzialmente_pagata' : 'emessa', totale_documento: totale, totale_da_pagare: totale, importo_pagato: pagato });
+    mostra([rata({ label: 'Saldo', type: 'balance', amount: 1464, is_paid: false, paid_date: null, fattura: { id: 'f1', numero: 'f1', stato: 'emessa', importo_pagato: 0 } })],
+      [doc('f1', 400), doc('f2', 700), doc('f3', 500, 200)]);
+    const righe = within(screen.getByRole('table', { name: 'Rate e fatture del cliente' })).getAllByRole('row').slice(1);
+    const totale = righe.pop()!;
+    expect([...totale.querySelectorAll('td')].map((c) => c.textContent).filter(Boolean)).toEqual(['1.600,00\u00a0€', '200,00\u00a0€', '1.400,00\u00a0€']);
+    expect(righe.find((r) => r.textContent?.includes('Saldo'))).toHaveTextContent(/Rata di 1.000,00/);
+  });
+
   it('una fattura senza rata: importo, incassato e residuo dalla fattura', () => {
     const r = rigaIncasso({ key: 'd', documento: fattura({ stato: 'parzialmente_pagata', importo_pagato: 120, scadenze_pagamento: [{ data_scadenza: '2026-04-30', importo: 300 }] as FatturaCommessa['scadenze_pagamento'] }) }, () => 0, '2026-12-07');
     expect(r).toMatchObject({ dataFattura: '2026-03-10', importo: 300, incassato: 120, residuo: 180, stato: 'parziale', scadenza: '2026-04-30' });
