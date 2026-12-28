@@ -12,6 +12,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, FileSpreadsheet, FileText, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
 import { SpostaRendiconto } from "./SpostaRendiconto";
+import { IconaStato } from "@/components/orders/IconaStato";
 import { ArretratiPerMese } from "@/components/orders/ArretratiPerMese";
 import { BarraControlloMultiplo } from "@/components/orders/BarraControlloMultiplo";
 import { Button } from "@/components/ui/button";
@@ -345,7 +346,7 @@ export default function RendicontiAzienda() {
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
                             ),
                             stato: (
-                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", COLORE[r.stato])}>{nomeStato[r.stato]}</span></td>
+                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium", COLORE[r.stato])}><IconaStato stato={r.stato === "bozza" ? "attesa" : r.stato} />{nomeStato[r.stato]}</span></td>
                             ),
                             pdf: (
                           <td className="whitespace-nowrap px-2 py-1 text-right">

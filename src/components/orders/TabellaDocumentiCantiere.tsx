@@ -27,6 +27,7 @@ import { statoGiornale } from "@/lib/campo/statoGiornale";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { IconaStato } from "@/components/orders/IconaStato";
 import { ColonneInBarra } from "@/components/orders/BarraElenco";
 
 const STATI: Record<string, { label: string; classe: string }> = {
@@ -52,7 +53,7 @@ const STATI: Record<string, { label: string; classe: string }> = {
   },
   firmata: {
     label: "Firmata",
-    classe: "border-violet-200 bg-violet-50 text-violet-700",
+    classe: "border-blue-200 bg-blue-50 text-blue-700",
   },
 };
 
@@ -112,7 +113,7 @@ export function TabellaDocumentiCantiere({
   // tabelle»). Si ordina tutto l'elenco, poi si sfoglia a pagine di 50.
   const tab = useTabellaAScelta<DocumentoCantiere>("documenti_cantiere", [
     { chiave: "data", titolo: t("Data"), prima: true, valore: (d) => d.data, classe: "w-[6.5rem] px-3 py-2 font-medium" },
-    { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
+    { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[9.5rem] px-3 py-2 font-medium" },
     ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => commessaInColonna(d.riga.order), classe: "w-40 px-3 py-2 font-medium" },
     { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-48 px-3 py-2 font-medium" },
@@ -255,7 +256,7 @@ export function TabellaDocumentiCantiere({
                           variant="outline"
                           className={`whitespace-nowrap py-0 text-[11px] font-medium ${stato.classe}`}
                         >
-                          {t(stato.label)}
+                          <IconaStato stato={chiaveStato(d)} />{t(stato.label)}
                         </Badge>
                       </td>
                     ),

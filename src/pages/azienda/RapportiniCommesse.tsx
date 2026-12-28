@@ -16,6 +16,7 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { BarraElenco, ColonneInBarra, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { BarraAvanzamento, ControlloFinito, SoloDaControllare } from "@/components/orders/ControlloPeriodo";
+import { IconaStato } from "@/components/orders/IconaStato";
 import { ArretratiPerMese } from "@/components/orders/ArretratiPerMese";
 import { ChiHaApprovato } from "@/components/orders/ChiHaApprovato";
 import { useArretratiControllo } from "@/hooks/useArretratiControllo";
@@ -118,8 +119,8 @@ const etichettaMese = (m: string) => inizialeMaiuscola(format(parseISO(`${m}-01`
 
 function StatoBadge({ stato, ricontrollo }: { stato: StatoRapportino; ricontrollo?: boolean }) {
   const t = useT();
-  if (ricontrollo) return <Badge variant="outline" className="whitespace-nowrap border-orange-300 bg-orange-50 py-0 text-[11px] font-medium text-orange-800">{t("Da ricontrollare")}</Badge>;
-  return <Badge variant="outline" className={cn("whitespace-nowrap py-0 text-[11px] font-medium", STATI[stato].classe)}>{t(STATI[stato].label)}</Badge>;
+  if (ricontrollo) return <Badge variant="outline" className="whitespace-nowrap border-orange-300 bg-orange-50 py-0 text-[11px] font-medium text-orange-800"><IconaStato stato="ricontrollo" />{t("Da ricontrollare")}</Badge>;
+  return <Badge variant="outline" className={cn("whitespace-nowrap py-0 text-[11px] font-medium", STATI[stato].classe)}><IconaStato stato={stato} />{t(STATI[stato].label)}</Badge>;
 }
 
 const meseScelto = (richiesto: string | null, corrente: string): string =>
