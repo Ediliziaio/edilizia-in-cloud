@@ -35,6 +35,8 @@ export interface SchedaCliente {
   anagrafica: { id: string; ragione_sociale: string | null; partita_iva: string | null } | null;
   fatture: FatturaRow[];
   preventivi: PreventivoRow[];
+  /** I preventivi fatti col computo non si sono letti: l'elenco è incompleto, non vuoto. */
+  computiNonLetti?: boolean;
   ticket: TicketRow[];
   interventi: RapportinoRow[];
   appuntamenti: AppuntamentoRow[];
