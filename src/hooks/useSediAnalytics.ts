@@ -2,6 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { useActionPermissions } from '@/contexts/ActionPermissionsContext'
+import { leggiEconomiaAzienda } from '@/lib/economiaCommesse'
+import { margineRealeSedi, type CommessaPerSede } from '@/lib/marginalita/fasceMargine'
+import { leggiTutteLeRighe } from '@/lib/impostazioni/usoTag'
 
 export interface SedeAnalyticsData {
   sede_id:           string
@@ -37,14 +40,39 @@ interface Filters {
   tipo_sede?: string
 }
 
-export function useSediAnalytics(filters: Filters = {}) {
+/**
+ * Ricavi e margine di ogni sede dalle commesse, come in Marginalità. La funzione `get-sede-analytics`
+ * li fa dai preventivi (tutti, anche bozze e rifiutati): quei due numeri qui non si usano.
+ */
+async function conNumeriDalleCommesse(companyId: string, risposta: { sedi: SedeAnalyticsData[]; totali: SediAnalyticsTotali }, filtri: Filters) {
+  if (!risposta?.sedi?.length) return risposta
+  const [commesse, ordini] = await Promise.all([
+    leggiEconomiaAzienda<CommessaPerSede>(companyId, { interne: false, colonne: 'id, preventivo_totale, consuntivo, movimenti_magazzino_senza_costo, margine, created_at' }),
+    leggiTutteLeRighe<{ id: string; sede_id: string | null }>((da, a) =>
+      supabase.from('orders').select('id, sede_id').eq('company_id', companyId).order('id').range(da, a)),
+  ])
+  const reali = margineRealeSedi(commesse, new Map(ordini.map((o) => [o.id, o.sede_id])), filtri)
+  const vuoto = { ricavi: 0, costi: 0, margine: 0, margine_pct: 0, incidenza_ricavi: 0, incidenza_margine: 0, delta_incidenza: 0 }
+  const sedi = risposta.sedi.map((s) => ({ ...s, ...(reali.get(s.sede_id) ?? vuoto), trend: [] as SedeAnalyticsData['trend'] }))
+  return {
+    sedi,
+    totali: {
+      ...risposta.totali,
+      totRicavi: sedi.reduce((t, s) => t + s.ricavi, 0),
+      totMargine: sedi.reduce((t, s) => t + s.margine, 0),
+    },
+  }
+}
+
+/** `commesseGiaLette`: chi ha già le commesse (Marginalità) i conti se li fa da sé. */
+export function useSediAnalytics(filters: Filters = {}, { commesseGiaLette = false } = {}) {
   const { effectiveCompany } = useAuth()
   const company_id = effectiveCompany?.id
   const { decide } = useActionPermissions()
   const canRead = decide('trasversale.1.1', true).allowed
 
   return useQuery({
-    queryKey:  ['sedi-analytics', company_id, filters, canRead],
+    queryKey:  ['sedi-analytics', company_id, filters, canRead, commesseGiaLette],
     enabled:   !!company_id && canRead,
     staleTime: 15 * 60 * 1000,   // 15 min — allineato al refresh mv
     refetchOnWindowFocus: false,
@@ -53,7 +81,8 @@ export function useSediAnalytics(filters: Filters = {}) {
         body: { company_id, ...filters },
       })
       if (error) throw error
-      return data as { sedi: SedeAnalyticsData[]; totali: SediAnalyticsTotali }
+      const risposta = data as { sedi: SedeAnalyticsData[]; totali: SediAnalyticsTotali }
+      return commesseGiaLette ? risposta : conNumeriDalleCommesse(company_id!, risposta, filters)
     },
   })
 }

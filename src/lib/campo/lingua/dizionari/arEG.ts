@@ -84394,5 +84394,8 @@ const dizionario: Dizionario = {
   "Per dare la commessa all’ordine serve il permesso di modificare le commesse.": "عشان تدي شغلانة لأمر الشراء لازم صلاحية تعديل الشغلانات.",
   "Le destinazioni sono sulle righe dell’ordine.": "الوجهات محددة على سطور الأمر.",
   "La fattura esce da {ordini} e le sue quote sugli ordini si tolgono. Poi scegli tu le commesse.": "الفاتورة هتخرج من {ordini} وحصصها على الأوامر هتتشال. بعدها اختار إنت الشغلانات.",
+  "Elenco non filtrato: le sedi delle commesse non si sono caricate.": "القائمة مش متفلترة: فروع الأوامر ما اتحمّلتش.",
+  "Filtro per sede in corso…": "بنفلتر حسب الفرع…",
+  "Solo le commesse della sede «{sede}».": "أوامر فرع «{sede}» بس.",
 };
 export default dizionario;
