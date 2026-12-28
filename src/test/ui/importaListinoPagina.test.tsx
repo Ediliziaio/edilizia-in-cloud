@@ -125,7 +125,8 @@ describe("Importa: ogni voce dice dove vanno i dati", () => {
     expect(document.getElementById("listino-tipo-dove")!.textContent).toContain("Va nel Listino, tra i prodotti");
     await scegli("Catalogo articoli (ordini e preventivi edili)");
     expect(screen.getByRole("combobox", { name: "Cosa stai importando?" })).toHaveTextContent("Catalogo articoli (ordini e preventivi edili)");
-    expect(testo()).toContain("Non compare nel Listino.");
+    expect(testo()).toContain("Lo trovi in Listino → «Materiali e servizi»");
+    expect(screen.getByRole("link", { name: "Apri «Materiali e servizi»" })).toHaveAttribute("href", "/azienda/impostazioni/listino?tab=materiali");
   });
 
   it("«Prodotti del Listino» dice che entrano «a pezzo», senza tipologia e a 0 €", async () => {
@@ -171,12 +172,12 @@ describe("Importa: ogni voce dice dove vanno i dati", () => {
 });
 
 describe("Importa: la conferma", () => {
-  it("per il catalogo articoli dice cosa succede: nessuna pagina per cancellarli, quindi non si annulla da qui", async () => {
+  it("per il catalogo articoli dice cosa succede: si correggono o disattivano, e non si annulla da qui", async () => {
     open();
     await scegli("Catalogo articoli (ordini e preventivi edili)");
     await finoAllaConferma();
     expect(screen.getByText("Stai per importare 2 articoli nel catalogo articoli (ordini e preventivi edili).")).toBeInTheDocument();
-    expect(testo()).toContain("da qui l'importazione non si annulla");
+    expect(testo()).toContain("Da qui l'importazione non si annulla");
     expect(screen.getByRole("button", { name: "Importa 2 articoli" })).toBeEnabled();
   });
 
@@ -284,7 +285,7 @@ describe("Importa da PDF con l'AI", () => {
     await leggiPdf();
     expect(await screen.findByText(/Lettura completata — 2 righe · affidabilità 80%/)).toBeInTheDocument();
     expect(testo()).toContain("Fornitore rilevato: Rossi Serramenti");
-    expect(testo()).toContain("Costo stimato della lettura: €0.1200");
+    expect(testo()).toContain("Costo stimato della lettura: €0,1200");
     for (const vecchio of ["Token", "confidence", "Confidence", "Estrazione"]) expect(testo(), vecchio).not.toContain(vecchio);
     expect(state.success).toHaveBeenCalledWith("2 righe lette dal PDF (affidabilità 80%)");
   });
@@ -324,5 +325,23 @@ describe("Importa da PDF con l'AI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leggi il PDF con l'AI" }));
     await waitFor(() => expect(state.error).toHaveBeenCalledWith("Il file deve essere un PDF"));
     expect(state.invoke).not.toHaveBeenCalled();
+  });
+
+  it("il prezzo letto diventa il costo, e si può dire che è il prezzo di vendita", async () => {
+    const soloPrezzo = { ...estratte, rows: [{ code: "M1", name: "Malta", base_price: 8.5, cost: null as number | null }] };
+    state.invoke
+      .mockResolvedValueOnce({ data: soloPrezzo, error: null as unknown })
+      .mockResolvedValueOnce({ data: { inserted: 1, updated: 0, skipped: 0, errors: [] }, error: null as unknown });
+    await leggiPdf();
+    await screen.findByText(/Lettura completata/);
+    expect(screen.getByLabelText("Costo, riga 1")).toHaveValue(8.5);
+    expect(screen.getByLabelText("Prezzo base, riga 1")).toHaveValue(null);
+    fireEvent.click(screen.getByRole("radio", { name: /prezzo di vendita/ }));
+    expect(screen.getByLabelText("Prezzo base, riga 1")).toHaveValue(8.5);
+    fireEvent.click(screen.getByRole("radio", { name: /quanto lo paghi/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Importa 1 articolo" }));
+    await waitFor(() => expect(state.invoke.mock.calls.length).toBe(2));
+    const riga = (state.invoke.mock.calls[1][1] as { body: { rows: Record<string, unknown>[] } }).body.rows[0];
+    expect(riga).toMatchObject({ cost: 8.5, base_price: null });
   });
 });

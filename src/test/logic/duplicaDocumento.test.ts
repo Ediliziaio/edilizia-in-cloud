@@ -2,7 +2,7 @@
 // ridotta, senza righe né pagamento, e la copia nasceva da quella riga.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { datiCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
+import { datiCopiaDocumento, tipoDellaCopia } from "@/lib/fatturazione/duplicaDocumento";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 
 const sorgente = (p: string) => readFileSync(`src/pages/azienda/fatturazione/${p}`, "utf8");
@@ -103,5 +103,12 @@ describe("Duplica: da dove nasce la copia", () => {
 
   it("l'editor si rimonta per documento: dopo Duplica mostra la copia, non resta sull'originale", () => {
     expect(sorgente("EditorDocumento.tsx")).toMatch(/key=\{id \?\? "nuovo"\}/);
+  });
+});
+
+describe("la copia di una differita", () => {
+  it("diventa una fattura normale: le bolle non si copiano", () => {
+    expect(tipoDellaCopia("fattura_riepilogativa")).toBe("fattura");
+    expect(tipoDellaCopia("nota_credito")).toBe("nota_credito");
   });
 });

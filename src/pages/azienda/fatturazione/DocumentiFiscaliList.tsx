@@ -21,11 +21,12 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { documentoDaConservare } from "@/lib/fatturazione/conservazione";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useDocumentiFiscali, useDeleteDocumento, useUpdateDocumento, useRipristinaDocumento, rileggiDocumentoFiscale } from "@/hooks/useDocumentiFiscali";
-import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplicaDocumento";
+import { preparaCopiaDocumento, siPuoDuplicare, tipoDellaCopia } from "@/lib/fatturazione/duplicaDocumento";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLeggiAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { mesiVuoti, useMonthlyTimeline } from "@/hooks/billing/useMonthlyTimeline";
+import { TIPI_FATTURATO } from "@/lib/fatturazione/registroVendite";
 import { useDocumentCounts } from "@/hooks/billing/useDocumentCounts";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
@@ -460,7 +461,12 @@ function DocumentiFiscaliListInner() {
   const loadingKey = JSON.stringify([activeTab, page, search, selectedMonth, statoFilter]);
   const showSlowLoading = isLoading && slowLoadingKey === loadingKey;
   const { data: counts } = useDocumentCounts(!isMobile);
-  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(currentTab.tipos, timelineYear, {
+  // Nella scheda «Fatture» i numeri sono il fatturato, come nel Report: solo i documenti di
+  // vendita, al netto delle note di credito (28/12/2026). L'elenco sotto resta com'è.
+  const numeriDiFatturato = currentTab.id === "fattura";
+  const tipiNumeri = numeriDiFatturato ? TIPI_FATTURATO : currentTab.tipos;
+  const { data: timelineMonths, isPending: caricaTimeline } = useMonthlyTimeline(tipiNumeri, timelineYear, {
+    alNettoDelleNote: numeriDiFatturato,
     enabled: !isTrash && !soloBozzeFatture && (!isMobile || elencoEmesse),
   });
   // La striscia dei mesi e i sei numeri si disegnano subito, coi dodici mesi
@@ -469,7 +475,8 @@ function DocumentiFiscaliListInner() {
   const mesiStriscia = useMemo(() => timelineMonths ?? mesiVuoti(timelineYear), [timelineMonths, timelineYear]);
   const strisciaVisibile = !isMobile && !isTrash && !soloBozzeFatture;
   // L'anno prima serve solo alla variazione dei numeri veloci, e solo da tablet in su.
-  const { data: timelineMonthsPrima } = useMonthlyTimeline(currentTab.tipos, timelineYear - 1, {
+  const { data: timelineMonthsPrima } = useMonthlyTimeline(tipiNumeri, timelineYear - 1, {
+    alNettoDelleNote: numeriDiFatturato,
     enabled: !isTrash && !soloBozzeFatture && activeTab === "fattura" && !isMobile,
   });
 
@@ -624,7 +631,7 @@ function DocumentiFiscaliListInner() {
         // La riga dell'elenco è ridotta (niente righe né pagamento): la copia nasce dal documento intero.
         try {
           const completo = await rileggiDocumentoFiscale(doc.id);
-          navigate(`/azienda/documenti/nuovo?tipo=${doc.tipo}`, { state: preparaCopiaDocumento(completo) });
+          navigate(`/azienda/documenti/nuovo?tipo=${tipoDellaCopia(doc.tipo)}`, { state: preparaCopiaDocumento(completo) });
         } catch (e: unknown) {
           toast.error(tr("Documento non duplicato"), { description: getErrorMessage(e) });
         }

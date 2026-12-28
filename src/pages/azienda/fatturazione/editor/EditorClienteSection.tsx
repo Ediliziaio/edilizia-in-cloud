@@ -341,7 +341,8 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
               {sedeFiscale(snapshot!).errore}
             </p>
           )}
-          {mancanti.length > 0 && ePrivato(snapshot) && (
+          {/* Una bolla non è una fattura: i dati fiscali del destinatario non servono. */}
+          {state.tipo !== "ddt" && mancanti.length > 0 && ePrivato(snapshot) && (
             <div className="mt-2 flex items-start gap-1.5 rounded border border-orange-200 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/10 p-2 text-[11px] text-orange-800 dark:text-orange-300" role="alert">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>

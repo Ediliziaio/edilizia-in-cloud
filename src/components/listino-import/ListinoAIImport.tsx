@@ -12,6 +12,8 @@
  * importano da foglio Excel o CSV. Il tipo preselezionato resta «Catalogo articoli» (decisione D1 ancora aperta).
  */
 import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { disponiPrezzi, type PrezzoLetto } from "@/lib/catalogo/prezziListinoPdf";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -43,6 +45,8 @@ interface AiExtractedRow {
   cost?: number | null;
   vat_rate?: number | null;
   notes?: string | null;
+  /** Il prezzo è passato da «Base» a «Costo» (vedi `disponiPrezzi`). */
+  spostata?: boolean;
   // Per tariffe:
   nome?: string;
   categoria?: string;
@@ -78,7 +82,15 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  const totalCostEur = useMemo(() => (result ? (result.cost_cents / 100).toFixed(4) : "0.00"), [result]);
+  const [prezzoLetto, setPrezzoLetto] = useState<PrezzoLetto>("costo");
+  const totalCostEur = useMemo(
+    () => ((result?.cost_cents ?? 0) / 100).toLocaleString("it-IT", { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+    [result],
+  );
+  const cambiaPrezzoLetto = (come: PrezzoLetto) => {
+    setPrezzoLetto(come);
+    setRows((prima) => disponiPrezzi(prima, come));
+  };
   const destinazione = DESTINAZIONI_IMPORT[objectType];
 
   /* ────────────────── Upload + Extract ────────────────── */
@@ -132,7 +144,8 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
       }
       const res = data as ExtractResult;
       setResult(res);
-      setRows(res.rows ?? []);
+      setPrezzoLetto("costo");
+      setRows(objectType === "product" ? disponiPrezzi(res.rows ?? [], "costo") : res.rows ?? []);
       setProgress(100);
       toast.success(t("{n} righe lette dal PDF (affidabilità {valore}%)", { n: res.rows.length, valore: (res.confidence * 100).toFixed(0) }));
     } catch (e: unknown) {
@@ -271,6 +284,9 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
         <div id="ai-tipo-dove" className="space-y-1.5 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
           <p className="font-medium text-foreground">{destinazione.dove}</p>
           <p>{destinazione.seEsiste}</p>
+          {destinazione.pagina && (
+            <p><Link to={destinazione.pagina} className="underline">{t("Apri «Materiali e servizi»")}</Link></p>
+          )}
           <p>{t("Da PDF non si importano i prodotti del Listino: per quelli serve un foglio Excel o CSV.")}</p>
         </div>
 
@@ -318,6 +334,22 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
         )}
 
         <AvvisiLettura lettura={result?.lettura} />
+
+        {/* Un listino del fornitore porta costi: si chiede prima di importare dove va il prezzo letto. */}
+        {objectType === "product" && rows.some((r) => r.spostata || r.base_price != null) && (
+          <fieldset className="space-y-1.5 rounded-md border p-3 text-xs">
+            <legend className="px-1 font-medium">{t("Il prezzo letto nel PDF è:")}</legend>
+            {([
+              ["costo", t("quanto lo paghi (va in «Costo»)")],
+              ["base", t("il tuo prezzo di vendita (va in «Base»)")],
+            ] as const).map(([valore, etichetta]) => (
+              <label key={valore} className="flex items-center gap-2">
+                <input type="radio" name="prezzo-letto" checked={prezzoLetto === valore} onChange={() => cambiaPrezzoLetto(valore)} />
+                {etichetta}
+              </label>
+            ))}
+          </fieldset>
+        )}
 
         {/* Editable rows table */}
         {rows.length > 0 && (

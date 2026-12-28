@@ -33,7 +33,7 @@ import { PERCORSO_FATTURE_IN_BOZZA, TIPI_ELENCO_FATTURE } from "@/lib/fatturazio
 import { useInvioSdi, useAggiornaStatoSdi } from "@/hooks/useInvioSdi";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
-import { datiCopiaDocumento, siPuoDuplicare, type RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
+import { datiCopiaDocumento, siPuoDuplicare, tipoDellaCopia, type RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
 import { datiFatturaDaDdt } from "@/lib/fatturazione/fatturaDaDdt";
 import { toast } from "sonner";
 import { buildSavePayload, useEditorState } from "./editor/useEditorState";
@@ -396,7 +396,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
         }
       }
       const richiesta = richiestaCopiaDiretta.current ??= { origineId: state.id, id: crypto.randomUUID() };
-      const copia = await duplicaDocumentoAsync({ dati: { ...datiCopiaDocumento(state), tipo: state.tipo ?? "fattura" }, richiesta });
+      const copia = await duplicaDocumentoAsync({ dati: { ...datiCopiaDocumento(state), tipo: tipoDellaCopia(state.tipo ?? "fattura") }, richiesta });
       richiestaCopiaDiretta.current = null;
       navigate(`/azienda/documenti/${copia.id}`);
     } catch {

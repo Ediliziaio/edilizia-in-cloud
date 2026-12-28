@@ -4,7 +4,8 @@
  * se il periodo ha un inizio, una delle aperte arretrate. Da lì si calcolano totali, saldato,
  * aperto, scaduto, arretrato e i sei numeri delle linguette: niente più 6 conteggi separati.
  */
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData, type QueryClient } from "@tanstack/react-query";
+import { filtraRigheScadenzario, leggiRicerca } from "./ricercaScadenzario";
 import { filtraScadenzario, queryFontiScadenzario } from "./fontiScadenzario";
 import { oggiIso } from "./collegamentiFinanza";
 import type { ScadenzarioFilters } from "@/hooks/useScadenzario";
@@ -107,7 +108,12 @@ export function filtriPeriodo(f: ScadenzarioFilters): ScadenzarioFilters {
   return { ...f, direction: null, status: null, soloScadute: false, escludiIds: null, soloAperte: false, soloSenzaData: false };
 }
 
-export async function leggi(companyId: string, filtri: ScadenzarioFilters): Promise<{ righe: RigaRiepilogo[]; troncato: boolean }> {
+export async function leggi(companyId: string, filtri: ScadenzarioFilters, client?: QueryClient): Promise<{ righe: RigaRiepilogo[]; troncato: boolean }> {
+  // La ricerca è la stessa dell'elenco: non si rilancia per ogni riquadro.
+  if (client && filtri.search?.trim()) {
+    const trovate = filtraRigheScadenzario(await leggiRicerca(client, companyId, filtri.search, filtri.cartella), filtri);
+    return { righe: trovate.slice(0, TETTO_RIGHE_RIEPILOGO), troncato: trovate.length > TETTO_RIGHE_RIEPILOGO };
+  }
   // Prima verifica la seconda pagina. Poi al massimo due richieste insieme.
   const pagina = async (from: number) => {
     const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { periodo: filtri, conteggio: false, cartella: filtri.cartella, search: filtri.search }).select(COLONNE), filtri)
@@ -131,13 +137,13 @@ export async function leggi(companyId: string, filtri: ScadenzarioFilters): Prom
 }
 
 /** Al massimo 2 letture di `scadenzario_fonti` (la seconda solo se il periodo ha un inizio). */
-export async function caricaRiepilogoPeriodo(companyId: string, filtriBase: ScadenzarioFilters, effetti?: readonly Effetto[]): Promise<RiepilogoPeriodo> {
+export async function caricaRiepilogoPeriodo(companyId: string, filtriBase: ScadenzarioFilters, effetti?: readonly Effetto[], client?: QueryClient): Promise<RiepilogoPeriodo> {
   const periodo = filtriPeriodo(filtriBase);
   const inizio = periodo.dateFrom || null;
   const arretratoFiltri: ScadenzarioFilters = { ...periodo, dateFrom: null, dateTo: inizio ? giornoPrima(inizio) : null, includiSenzaData: false, soloAperte: true };
   const [lettura, arretrato] = await Promise.all([
-    leggi(companyId, periodo),
-    inizio ? leggi(companyId, arretratoFiltri) : Promise.resolve(null),
+    leggi(companyId, periodo, client),
+    inizio ? leggi(companyId, arretratoFiltri, client) : Promise.resolve(null),
   ]);
   return calcolaRiepilogo(lettura.righe, {
     inizioPeriodo: inizio,
@@ -155,9 +161,10 @@ export function chiaveRiepilogo(companyId: string | undefined, f: ScadenzarioFil
 }
 
 export function useRiepilogoPeriodo(companyId: string | undefined, filtri: ScadenzarioFilters, abilitato: boolean, effetti?: readonly Effetto[]) {
+  const client = useQueryClient();
   return useQuery<RiepilogoPeriodo>({
     queryKey: [...chiaveRiepilogo(companyId, filtri), firmaEffetti(effetti)],
-    queryFn: () => caricaRiepilogoPeriodo(companyId!, filtri, effetti),
+    queryFn: () => caricaRiepilogoPeriodo(companyId!, filtri, effetti, client),
     enabled: !!companyId && abilitato && !filtri.attendi,
     placeholderData: keepPreviousData,
     staleTime: 30_000,

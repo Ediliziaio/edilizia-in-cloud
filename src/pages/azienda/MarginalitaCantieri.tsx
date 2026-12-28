@@ -713,9 +713,41 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     return ["tutti", ...Array.from(anni).sort((a, b) => Number(b) - Number(a))];
   }, [rows]);
 
+  // La sede arriva dall'indirizzo («Apri la marginalità di questa sede») e filtra tutta la pagina.
+  const sedeScelta = parametri.get("sede");
+  const { sediSelezionate, periodo, tipoSede } = useSedeFilter();
+  const { data: sediData, error: sediError, refetch: refetchSediData } = useSediAnalytics({
+    da: periodo.da,
+    a:  periodo.a,
+  }, { commesseGiaLette: true });
+  // Con una sola sede il blocco ripeterebbe i totali della pagina: si vede solo con più sedi.
+  const piuSedi = (sediData?.sedi?.length ?? 0) > 1;
+  const { data: sedePerCommessa, error: sedePerCommessaError, refetch: refetchSedePerCommessa } = useQuery({
+    queryKey: ["marginalita-sede-commesse", companyId],
+    queryFn: async () => {
+      const mappa = new Map<string, string | null>();
+      const pagina = 1000;
+      for (let da = 0; ; da += pagina) {
+        const { data, error } = await supabase
+          .from("orders")
+          .select("id, sede_id")
+          .eq("company_id", companyId!)
+          .order("id")
+          .range(da, da + pagina - 1);
+        if (error) throw error;
+        (data ?? []).forEach((order) => mappa.set(order.id, order.sede_id));
+        if ((data?.length ?? 0) < pagina) return mappa;
+      }
+    },
+    enabled: !!companyId && (piuSedi || !!sedeScelta),
+    staleTime: 2 * 60 * 1000,
+  });
   // ── Filtro ───────────────────────────────────────────────────
   const filtered = useMemo(() => {
     let result = rows;
+    if (sedeScelta && sedePerCommessa) {
+      result = result.filter((r) => sedePerCommessa.get(r.id) === sedeScelta);
+    }
     if (annoFilter !== "tutti") {
       result = result.filter((r) => new Date(r.created_at).getFullYear().toString() === annoFilter);
     }
@@ -772,7 +804,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       const order = compareSortValues(getSortValue(a, sort.key), getSortValue(b, sort.key));
       return sort.direction === "asc" ? order : -order;
     });
-  }, [rows, annoFilter, search, healthFilter, sort, getAdjustedMargin, statoMargine]);
+  }, [rows, sedeScelta, sedePerCommessa, annoFilter, search, healthFilter, sort, getAdjustedMargin, statoMargine]);
 
   // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste che c'era già.
   // Materiali ed errori restano dietro «Dettagli costi», come prima.
@@ -969,33 +1001,6 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
     return { riskRows: riskRows.slice(0, 5), insight };
   }, [filtered, targetMarginPct, kpi.incompleteCount, kpi.reliableCount, kpi.provvisorie, kpi.targetRecovery, statoMargine, getMarginDecision, t]);
 
-  const { sediSelezionate, periodo, tipoSede } = useSedeFilter();
-  const { data: sediData, error: sediError, refetch: refetchSediData } = useSediAnalytics({
-    da: periodo.da,
-    a:  periodo.a,
-  });
-  // Con una sola sede il blocco ripeterebbe i totali della pagina: si vede solo con più sedi.
-  const piuSedi = (sediData?.sedi?.length ?? 0) > 1;
-  const { data: sedePerCommessa, error: sedePerCommessaError, refetch: refetchSedePerCommessa } = useQuery({
-    queryKey: ["marginalita-sede-commesse", companyId],
-    queryFn: async () => {
-      const mappa = new Map<string, string | null>();
-      const pagina = 1000;
-      for (let da = 0; ; da += pagina) {
-        const { data, error } = await supabase
-          .from("orders")
-          .select("id, sede_id")
-          .eq("company_id", companyId!)
-          .order("id")
-          .range(da, da + pagina - 1);
-        if (error) throw error;
-        (data ?? []).forEach((order) => mappa.set(order.id, order.sede_id));
-        if ((data?.length ?? 0) < pagina) return mappa;
-      }
-    },
-    enabled: !!companyId && piuSedi,
-    staleTime: 2 * 60 * 1000,
-  });
   // Ricavi e margine dalle commesse della tabella; preventivi e conversione restano quelli della sede.
   const sediVisibili = useMemo(() => {
     if (!piuSedi || !sedePerCommessa) return [];
@@ -1327,6 +1332,19 @@ const perdite = reliableRows.filter((r) => statoMargine(r).fascia === "perdita")
             ))}
           </div>
         </section>
+      )}
+
+      {sedeScelta && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-2 text-sm">
+          <p role="status">
+            {sedePerCommessaError ? t("Elenco non filtrato: le sedi delle commesse non si sono caricate.")
+              : !sedePerCommessa ? t("Filtro per sede in corso…")
+              : t("Solo le commesse della sede «{sede}».", { sede: sediData?.sedi?.find((x) => x.sede_id === sedeScelta)?.nome ?? "—" })}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setParametri((prima) => { const dopo = new URLSearchParams(prima); dopo.delete("sede"); return dopo; }, { replace: true })}>
+            {t("Mostra tutte le sedi")}
+          </Button>
+        </div>
       )}
 
       {hasMoreRows && (

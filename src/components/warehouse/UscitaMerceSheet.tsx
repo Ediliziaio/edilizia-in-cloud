@@ -67,6 +67,8 @@ import { AnagraficaSelectCombobox, type AnagraficaOption, anagraficaDisplayName 
 import { CreaDdtDaUscitaDialog } from "./CreaDdtDaUscitaDialog";
 import { cn } from "@/lib/utils";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { FornitoreCombobox } from "@/components/orders/FornitoreCombobox";
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { validaRigheUscita } from "@/lib/magazzino/validaRigheUscita";
 import type { UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -167,6 +169,26 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
   const [liberoRagione, setLiberoRagione] = useState("");
   const [liberoIndirizzo, setLiberoIndirizzo] = useState("");
   const [liberoPiva, setLiberoPiva] = useState("");
+
+  // Reso a un fornitore: i suoi dati si prendono dall'anagrafica invece di riscriverli.
+  const [fornitoreId, setFornitoreId] = useState("");
+  const fornitori = useQuery({
+    queryKey: ["uscita-fornitori", companyId],
+    enabled: !!companyId && destTipo === "libero",
+    staleTime: 5 * 60 * 1000,
+    queryFn: () => loadCatalogPages<{ id: string; name: string; email: string | null; vat_number: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; is_active: boolean }>((from, to) => supabase
+      .from("suppliers")
+      .select("id,name,email,vat_number,address,postal_code,city,province,is_active")
+      .eq("company_id", companyId!).order("name").order("id").range(from, to)),
+  });
+  const scegliFornitore = (id: string) => {
+    const f = fornitori.data?.find((x) => x.id === id);
+    if (!f) return;
+    setFornitoreId(id);
+    setLiberoRagione(f.name);
+    setLiberoIndirizzo([f.address, [f.postal_code, f.city].filter(Boolean).join(" "), f.province].filter(Boolean).join(", "));
+    setLiberoPiva(f.vat_number ?? "");
+  };
 
   // ── Magazzino + articoli ──────────────────────────────────────
   const [warehouseChoice, setWarehouseId] = useState<string | undefined>(initialWarehouseId ?? initialOrder?.default_warehouse_id ?? undefined);
@@ -607,6 +629,11 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
 
             {destTipo === "libero" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="sm:col-span-2 space-y-1">
+                  <Label className="text-xs">{tr("È un reso a un fornitore? Sceglilo qui")}</Label>
+                  <FornitoreCombobox fornitori={fornitori.data ?? []} value={fornitoreId} onChange={scegliFornitore}
+                    isLoading={fornitori.isLoading} isError={fornitori.isError} onRetry={() => void fornitori.refetch()} />
+                </div>
                 <div className="sm:col-span-2">
                   <Input
                     value={liberoRagione}

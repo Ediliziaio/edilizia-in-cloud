@@ -9,6 +9,7 @@
  *
  * Parte dai prodotti del Listino visibile; il catalogo legacy resta una scelta esplicita.
  */
+import { Link } from "react-router-dom";
 import { useMemo, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -270,6 +271,9 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
                   <summary className="cursor-pointer py-0.5">{t("Altri dettagli: se c'è già, colonne ignorate")}</summary>
                   <div className="mt-1 space-y-1">
                     <p>{destinazione.seEsiste}</p>
+                    {destinazione.pagina && (
+                      <p><Link to={destinazione.pagina} className="underline">{t("Apri «Materiali e servizi»")}</Link></p>
+                    )}
                     {nomiColonneNonLette(objectType).length > 0 && (
                       <p>{t("Le colonne del modello che l'importazione non legge: {valore}.", { valore: nomiColonneNonLette(objectType).join(", ") })}</p>
                     )}

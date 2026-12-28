@@ -2,7 +2,8 @@
 
 // src/lib/fatturazione/registroVendite.ts
 var CREDITI = /* @__PURE__ */ new Set(["TD04", "TD08", "nota_credito", "credit_note"]);
-var VENDITE = /* @__PURE__ */ new Set(["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "acconto_fattura", "acconto_parcella", "fattura_riepilogativa", "fattura_differita_b", "nota_debito", "invoice", "debit_note", "TD01", "TD02", "TD03", "TD05", "TD06", "TD07", "TD09", "TD24", "TD25"]);
+var TIPI_FATTURATO = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "acconto_fattura", "acconto_parcella", "fattura_riepilogativa", "fattura_differita_b", "nota_debito"];
+var VENDITE = /* @__PURE__ */ new Set([...TIPI_FATTURATO, "invoice", "debit_note", "TD01", "TD02", "TD03", "TD05", "TD06", "TD07", "TD09", "TD24", "TD25"]);
 var isNotaCredito = (tipo) => CREDITI.has(tipo ?? "");
 var isTipoVendita = (tipo) => VENDITE.has(tipo ?? "") || isNotaCredito(tipo);
 var STATI_NON_EMESSI = /* @__PURE__ */ new Set(["bozza", "draft", "annullata", "annullato", "cancelled", "canceled", "void", "deleted", "rifiutata", "in_invio", "errore"]);

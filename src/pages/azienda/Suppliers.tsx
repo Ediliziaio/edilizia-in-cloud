@@ -488,16 +488,13 @@ function SupplierDetail({
     isOdaLoading || isScadenzeLoading || isPrimaNotaLoading;
 
   // Stats computation
-  // Come nell'elenco: un ordine annullato si vede nella sua scheda, ma non fa somma.
-  const ordiniValidi = oda.filter((o) => o.status !== "annullato");
+  // Come nell'elenco: un ordine annullato o ancora in bozza si vede nella sua scheda, ma non fa somma.
+  const ordiniValidi = oda.filter((o) => o.status !== "annullato" && o.status !== "bozza");
   const totalOda = ordiniValidi.reduce((s, o) => s + Number(o.total || 0), 0);
   const totalPagato = primaNota
     .filter((e) => e.direction === "uscita")
     .reduce((s: number, e) => s + Number(e.amount), 0);
   const scaduteCount = scadenze.filter(scadenzaPassata).length;
-  const openScadenze = scadenze.filter(
-    (s) => s.status !== "pagata" && s.status !== "annullata",
-  );
 
   return (
     <div ref={dettaglioRef} className="scroll-mt-60 space-y-3">
@@ -564,15 +561,15 @@ function SupplierDetail({
         <FasciaNumeri>
           <Dato icona={Package} valore={euro(totalOda)} nome={t("Totale OdA")} spiega={ordiniValidi.length === 1 ? "1 ordine" : t("{n} ordini", { n: ordiniValidi.length })} />
           <Dato icona={CreditCard} valore={euro(totalPagato)} nome={t("Totale pagato")} />
-          <Dato icona={CalendarClock} valore={euro(supplier.scadenze_importo || 0)} nome="Da pagare" spiega={`${openScadenze.length} ${openScadenze.length === 1 ? "scadenza" : "scadenze"}`} />
+          <Dato icona={CalendarClock} valore={euro(supplier.scadenze_importo || 0)} nome="Da pagare" spiega={`${supplier.scadenze_aperte ?? 0} ${supplier.scadenze_aperte === 1 ? "scadenza" : "scadenze"}`} />
           <Dato icona={AlertTriangle} valore={scaduteCount} tono="urgente" nome={t("Scadute")} />
         </FasciaNumeri>
       )}
 
       {/* Serve solo quando lo scadenzario è vuoto: è lì che uno zero può trarre in inganno. */}
-      {!movimentiErrore && !movimentiCaricamento && openScadenze.length === 0 && (
+      {!movimentiErrore && !movimentiCaricamento && !supplier.scadenze_aperte && (
         <p className="text-xs text-muted-foreground">
-          Nessuna scadenza aperta nello scadenzario: le fatture ancora da pagare si vedono in «Fatture e debiti».
+          Nessuna scadenza aperta con questo fornitore: per le fatture non ancora registrate guarda «Fatture e debiti».
         </p>
       )}
 

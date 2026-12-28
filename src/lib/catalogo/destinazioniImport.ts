@@ -3,8 +3,8 @@
  *
  * I tre «tipi» scrivono in tre posti diversi (`supabase/functions/catalog-import-batch/index.ts`):
  *  - `product`  → `article_templates`, il catalogo articoli: lo usano gli ordini, il computo dei preventivi edili e le
- *                 voci dei kit. NON è il Listino (i prodotti del Listino stanno in `article_families`) e non c'è una
- *                 pagina in cui rivederli o cancellarli;
+ *                 voci dei kit. Non sono i prodotti del Listino (`article_families`): si rivedono in Listino →
+ *                 «Materiali e servizi», dove si correggono e si disattivano ma non si cancellano;
  *  - `family`   → `article_families`, cioè i prodotti del Listino, sempre «a pezzo» (`modalita_prezzo_base: "pz"`),
  *                 senza tipologia né linea se nuovi; conserva classificazione e prezzi non compilati se già presenti;
  *  - `tariffa`  → `tariffe_aziendali`, «Manodopera e servizi», voci a ore.
@@ -28,16 +28,19 @@ export interface DestinazioneImport {
   annullare: string;
   singolare: string;
   plurale: string;
+  /** La pagina in cui si ritrovano, se serve un collegamento. */
+  pagina?: string;
 }
 
 export const DESTINAZIONI_IMPORT: Record<CatalogObjectType, DestinazioneImport> = {
   product: {
     nome: "Catalogo articoli (ordini e preventivi edili)",
     dove:
-      "Va nel catalogo articoli, l'elenco che usano gli ordini, il computo dei preventivi edili e le voci dei kit. Non compare nel Listino.",
+      "Va nel catalogo articoli, l'elenco che usano gli ordini, il computo dei preventivi edili e le voci dei kit. Lo trovi in Listino → «Materiali e servizi», non tra i prodotti.",
     attenzione: [],
     seEsiste: "Un articolo con lo stesso codice o nome si aggiorna: cambiano solo i campi che il file compila.",
-    annullare: "Non c'è una pagina in cui rivedere o cancellare questi articoli: da qui l'importazione non si annulla.",
+    annullare: "Da qui l'importazione non si annulla: in Listino → «Materiali e servizi» puoi correggere o disattivare gli articoli, non cancellarli.",
+    pagina: "/azienda/impostazioni/listino?tab=materiali",
     singolare: "articolo",
     plurale: "articoli",
   },

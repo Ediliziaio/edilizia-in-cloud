@@ -287,7 +287,7 @@ export function CostFormDialog({
             <div className="flex items-center gap-3">
               <Switch checked={formData.is_gross} onCheckedChange={(v) => setFormData({ ...formData, is_gross: v })} />
               <Label className="text-sm cursor-pointer" onClick={() => setFormData({ ...formData, is_gross: !formData.is_gross })}>
-                {formData.is_gross ? t("Importo Ivato (lordo)") : t("Importo Imponibile (netto)")}
+                {t("L'importo comprende già l'IVA")}
               </Label>
             </div>
             {formData.amount && formVatPreview.grossAmount > 0 && (
