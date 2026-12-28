@@ -15,7 +15,7 @@ import { useArretratiControllo, useArretratiPerMese } from "./useArretratiContro
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 const correzione = (id: string, giorno: string, campo: string, da = "collega") => ({ rapportino_id: id, fatta_da: da, fatta_da_nome: "Anna", fatta_il: "2026-12-20T10:00:00Z", dopo: { [campo]: 1 },
   r: { id, data_lavoro: giorno, stato: "approvato", approvato_da: "io", approvato_at: "2026-12-01T10:00:00Z" } });
-const vuota = { data: [], count: 0, error: null };
+const vuota: { data: unknown[]; count: number; error: unknown } = { data: [], count: 0, error: null };
 
 it("un approvato corretto in un mese vecchio conta fra gli arretrati, una nota no", async () => {
   t.tabelle = { campo_rapportini: { data: [{ data_lavoro: "2026-10-05" }], count: 1, error: null }, rendiconti_giornalieri: vuota,
