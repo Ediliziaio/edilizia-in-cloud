@@ -72,8 +72,8 @@ describe("conto dal prezzo concordato", () => {
     expect(out.centesimiSpostati).toBe(1);
     const aliquote = out.righe.map((x) => [x.descrizione, x.aliquota_iva, x.prezzo_unitario]);
     expect(aliquote).toEqual([
-      ["corrispettivo imponibile pattuito 25000 euro", "10", 0],
-      ["valore bene significativo (dm 29/12/1999) 13608.52", "10", 0],
+      ["corrispettivo imponibile pattuito 25.000,00 euro", "10", 0],
+      ["valore bene significativo (dm 29/12/1999) 13.608,52", "10", 0],
       ["16 infissi + 1 portoncino bene significativo", "10", 11119.99],
       ["16 infissi + 1 portoncino — quota residua beni significativi", "22", 2488.53],
     ]);
@@ -131,5 +131,11 @@ describe("causale con il valore dei beni (arriva nell'XML)", () => {
     expect(b).toHaveLength(2);
     expect(b[1]).toContain("€ 9.000,00");
     expect(causaliConValoreBeni(undefined, 100)).toHaveLength(1);
+  });
+
+  it("col valore dei beni il corrispettivo è l'imponibile vero, anche con beni sotto il limite (difetto 95)", () => {
+    const altre = [{ numero_linea: 1, descrizione: "manodopera", quantita: 1, prezzo_unitario: 3000, aliquota_iva: "10" } as RigaDocumento];
+    const out = righeConBeniSignificativi({ beni: "caldaia", conto: contoDalValoreBeni(2000, altrePrestazioniDalleRighe(altre)), righeEsistenti: altre, primoNumero: 2, conRigaCorrispettivo: true });
+    expect(out.righe[0].descrizione).toBe("corrispettivo imponibile pattuito 5.000,00 euro");
   });
 });

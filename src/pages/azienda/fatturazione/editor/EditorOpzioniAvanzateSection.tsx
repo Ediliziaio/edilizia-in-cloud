@@ -44,7 +44,19 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
   const tipoConBollo = !["nota_credito", "preventivo", "proforma", "ddt"].includes(String(state.tipo ?? ""));
   const bolloMessoDaNoi = useRef(false);
   const bolloToltoAMano = useRef(false);
+  // Il bollo si toglie da due pulsanti (qui e sotto le righe): conta il cambio, non il pulsante.
+  const bolloPrima = useRef(state.bollo_virtuale);
+  const toltoDaNoi = useRef(false);
   useEffect(() => {
+    const prima = bolloPrima.current;
+    bolloPrima.current = state.bollo_virtuale;
+    if (prima && !state.bollo_virtuale) {
+      if (!toltoDaNoi.current) {
+        bolloToltoAMano.current = true;
+        bolloMessoDaNoi.current = false;
+      }
+      toltoDaNoi.current = false;
+    } else if (!prima && state.bollo_virtuale) bolloToltoAMano.current = false;
     if (disabled || !tipoConBollo || !azienda || azienda.bollo_virtuale_auto === false) return;
     if (bolloToltoAMano.current) return;
     if (bolloDovuto && !state.bollo_virtuale) {
@@ -52,6 +64,7 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
       dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: true });
     } else if (!bolloDovuto && state.bollo_virtuale && bolloMessoDaNoi.current) {
       bolloMessoDaNoi.current = false;
+      toltoDaNoi.current = true;
       dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: false });
     }
   }, [disabled, tipoConBollo, azienda, bolloDovuto, state.bollo_virtuale, dispatch]);
@@ -80,7 +93,6 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
                 <Switch
                   checked={state.bollo_virtuale ?? false}
                   onCheckedChange={(v) => {
-                    bolloToltoAMano.current = !v;
                     bolloMessoDaNoi.current = false;
                     setField("bollo_virtuale", v);
                   }}

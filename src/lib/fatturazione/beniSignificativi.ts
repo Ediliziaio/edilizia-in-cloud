@@ -168,7 +168,8 @@ export interface RigheBeniDaAggiungere {
   centesimiSpostati: number;
 }
 
-const numeroPuntato = (n: number) => String(due(n));
+const scritto = (n: number) =>
+  new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(due(n));
 
 /**
  * Le righe da aggiungere: informative a zero, beni al 10% e, se serve, la
@@ -203,10 +204,12 @@ export function righeConBeniSignificativi(p: {
     const out: RigaDocumento[] = [];
     let n = primoNumero;
     if (p.conRigaCorrispettivo) {
-      const pattuito = p.totaleConcordato ? due(p.totaleConcordato / 1.1) : due(conto.valoreBeni + (conto.quota10 + 0));
-      out.push(riga(n++, `corrispettivo imponibile pattuito ${numeroPuntato(pattuito)} euro`, 0, "10"));
+      // Senza prezzo concordato è l'imponibile vero: altre prestazioni (anche al 22%) più i beni.
+      const altre = altrePrestazioniDalleRighe(righeEsistenti);
+      const pattuito = p.totaleConcordato ? due(p.totaleConcordato / 1.1) : due(altre.al10 + altre.al22 + conto.valoreBeni);
+      out.push(riga(n++, `corrispettivo imponibile pattuito ${scritto(pattuito)} euro`, 0, "10"));
     }
-    out.push(riga(n++, `valore bene significativo (dm 29/12/1999) ${numeroPuntato(conto.valoreBeni)}`, 0, "10"));
+    out.push(riga(n++, `valore bene significativo (dm 29/12/1999) ${scritto(conto.valoreBeni)}`, 0, "10"));
     if (q10 > 0) out.push(riga(n++, `${beni} bene significativo`, q10, "10"));
     if (q22 > 0) out.push(riga(n++, `${beni} — quota residua beni significativi`, q22, "22"));
     return out;
