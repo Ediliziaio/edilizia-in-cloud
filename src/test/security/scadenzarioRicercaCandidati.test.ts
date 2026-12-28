@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { expect, it } from "vitest";
 
-/** In attesa del sì sta in migrations-pending; pubblicata, passa in migrations. */
+/** La migrazione, ovunque sia il file. */
 const file = ["supabase/migrations", "supabase/migrations-pending"].filter(existsSync)
   .flatMap((d) => readdirSync(d).filter((f) => f.endsWith("_scadenzario_ricerca_candidati.sql")).map((f) => `${d}/${f}`))[0];
 

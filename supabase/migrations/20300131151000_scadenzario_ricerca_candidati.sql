@@ -1,4 +1,4 @@
--- NON APPLICATA: aspetta il sì di Florin. Vedi il resoconto del difetto 51.
+-- Applicata in produzione il 28/12/2026 (difetto 51).
 --
 -- La ricerca dello Scadenzario cercava il testo nei costi e nelle fatture dopo le regole di accesso, riga per riga:
 -- in Demo Azienda 2 (regole commerciali attive) 1,1 s sui costi e 1,3 s sulle fatture, anche senza nessun risultato
