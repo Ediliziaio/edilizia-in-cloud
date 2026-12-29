@@ -26,6 +26,7 @@
  *   aspetta: confermata la prima, l'articolo esiste e la proposta la manda lì. Altrimenti in magazzino
  *   nascerebbero due articoli uguali (misurato il 07/12: 15 righe, 8 doppioni su un'azienda sola).
  */
+import { daCodiceFornitore, type CodiciRicezione } from "./codiciFornitore";
 import { articoloCerto } from "@/lib/ddt/importBolle";
 
 /** Lo stesso confronto di `public.ddt_unita`: «nr» e «pz» sono la stessa unità. */
@@ -75,7 +76,7 @@ export interface ArticoloProponibile {
   warehouse_id?: string | null;
 }
 
-export type MotivoProposta = "servizio" | "bancale" | "da_ordine" | "articolo_altrove" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto" | "simile";
+export type MotivoProposta = "manca_magazzino" | "codice_da_verificare" | "servizio" | "bancale" | "da_ordine" | "articolo_altrove" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto" | "simile";
 
 export interface Proposta {
   articolo?: string;
@@ -143,6 +144,7 @@ export function propostaConferma(p: {
   /** La commessa della riga (cantiere) o il magazzino (magazzino). */
   luogo: (rigaId: string) => string | null | undefined;
   articoliCommessa: ReadonlyArray<ArticoloProponibile>;
+  codici?: CodiciRicezione;
   articoliStock: ReadonlyArray<ArticoloProponibile>;
 }): Record<string, Proposta> {
   const out: Record<string, Proposta> = {};
@@ -154,15 +156,20 @@ export function propostaConferma(p: {
     if (nonMerce && !daOrdine) { out[r.id] = { tipo: "servizio", motivo: nonMerce }; continue; }
     const dest = p.destinazione(r.id);
     const luogo = p.luogo(r.id);
+    // La fattura può generare una bolla senza deposito. Il catalogo è ancora vuoto.
+    if (dest === "magazzino" && !luogo) { out[r.id] = { motivo: "manca_magazzino" }; continue; }
     const candidati = (dest === "cantiere" ? p.articoliCommessa : p.articoliStock).filter((a) =>
       dest === "cantiere" ? a.order_id === luogo : a.warehouse_id === luogo,
     );
-    const trovato = articoloCerto(r, candidati.map((a) => ({
+    const elenco = candidati.map((a) => ({
       id: a.id, name: a.name, internal_code: a.codice ?? null, barcode: a.barcode ?? null,
-    })));
+    }));
+    const esterno = dest === "magazzino" ? daCodiceFornitore(r, elenco, p.codici) : undefined;
+    if (esterno === "verifica") { out[r.id] = { motivo: "codice_da_verificare" }; continue; }
+    const trovato = esterno ?? articoloCerto(r, elenco);
     const articolo = trovato ? candidati.find((a) => a.id === trovato.id) ?? null : null;
     const codice = pulito(r.codice_articolo);
-    const stessoCodice = !codice || codice === pulito(articolo?.codice) || codice === pulito(articolo?.barcode);
+    const stessoCodice = !!esterno || !codice || codice === pulito(articolo?.codice) || codice === pulito(articolo?.barcode);
     if (!articolo) {
       const simile = articoloSimile(r, candidati);
       if (simile) { out[r.id] = { motivo: "simile", simile: simile.id }; continue; }
@@ -194,7 +201,7 @@ export function riepilogoProposta(proposte: Record<string, Proposta>): {
     abbinate: v.filter((x) => x.motivo === "articolo").length,
     nuove: v.filter((x) => x.motivo === "nuovo").length,
     servizi: v.filter((x) => x.motivo === "servizio" || x.motivo === "bancale").length,
-    daGuardare: v.filter((x) => x.motivo === "unita_diversa" || x.motivo === "unita_articolo").length,
+    daGuardare: v.filter((x) => x.motivo === "codice_da_verificare" || x.motivo === "unita_diversa" || x.motivo === "unita_articolo").length,
     simili: v.filter((x) => x.motivo === "simile").length,
     ripetute: v.filter((x) => x.motivo === "nuovo_ripetuto").length,
   };

@@ -1,3 +1,4 @@
+import { leggiCodiciRicezione, type CodiciRicezione } from "@/lib/ddt/codiciFornitore";
 import { AvvisoRicezioniPrecedenti, bloccataDaRicezioni } from "@/components/ddt/AvvisoRicezioniPrecedenti";
 import { MaterialeRicevutoListino } from "@/components/listino/MaterialeRicevutoListino";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -58,6 +59,7 @@ interface Articolo {
   warehouse_id?: string;
   product_code?: string | null;
   internal_code?: string | null;
+  barcode?: string | null;
 }
 const numero = (n: number) =>
   n.toLocaleString(intlCampo(), { maximumFractionDigits: 4, useGrouping: true });
@@ -122,6 +124,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     // guardavano ancora quelli del luogo vecchio: nel magazzino nuovo sembrava non esserci niente, e si
     // proponeva un doppione di un articolo che c'era (23/12/2026).
     if (patch.articolo === "" && ("destinazione" in patch || "orderId" in patch || "warehouseId" in patch) && selezione.has(id)) {
+      setProposta(null);
       daRiproporre.current.add(id);
     }
   };
@@ -171,10 +174,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
   const catalogo = useQuery<{
     commessa: Articolo[];
     stock: Articolo[];
+    codici: CodiciRicezione;
     poi: Record<string, { order_item_id: string | null; stock_item_id: string | null }>;
   }>({
     queryKey: [
-      "ddt-consegna-articoli",
+      "ddt-consegna-articoli", ddt.id, ddt.supplier_id, righe.data?.map(r => [r.id, r.codice_articolo]),
       ddt.company_id,
       ordini,
       magazzini,
@@ -184,7 +188,9 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     enabled: puoConfermare,
     queryFn: async () => {
       const ids = [...new Set([...(righe.data ?? []).map((r) => r.purchase_order_item_id), ...Object.values(scelte).map((s) => s.ordineAcquisto).filter((v) => v !== "__fuori__")].filter(Boolean))];
-      const [commessa, stock, poi] = await Promise.all([
+      const [codici, commessa, stock, poi] = await Promise.all([
+        magazzini.length && ddt.supplier_id && righe.data?.some(r => r.codice_articolo)
+          ? leggiCodiciRicezione(db, ddt.company_id, [ddt.id]) : [],
         ordini.length
           ? loadCatalogPages<Articolo>((a, b) =>
               db
@@ -202,7 +208,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
           ? loadCatalogPages<Articolo>((a, b) =>
               db
                 .from("warehouse_stock")
-                .select("id,name,warehouse_id,unita_misura,internal_code")
+                .select("id,name,warehouse_id,unita_misura,internal_code,barcode")
                 .eq("company_id", ddt.company_id)
                 .in("warehouse_id", magazzini)
                 .order("id")
@@ -221,6 +227,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       return {
         commessa,
         stock,
+        codici: new Map(codici.map(c => [c.id, c])),
         poi: Object.fromEntries(
           (poi.data ?? []).map(
             (p: { id: string; order_item_id: string | null; stock_item_id: string | null }) => [
@@ -313,10 +320,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     return prima + quantitaDi(r, s) > quantitaResiduaDDT(Number(ordine.quantity), Number(ordine.quantity_received ?? 0)) + 0.000001;
   };
   // «Crea nuovi articoli» serve se a una riga spuntata manca l'articolo: né l'ordine, né la proposta, né una scelta.
-  const articoloDaScegliere = aperte.some((r) => {
+  const mancaArticolo = (r: DDTRiga) => {
     const s = scelte[r.id] ?? {};
-    return selezione.has(r.id) && (s.tipo ?? "ingresso") === "ingresso" && !articoloDi(r, s) && !articoloAltrove(r, s);
-  });
+    return selezione.has(r.id) && (s.tipo ?? "ingresso") === "ingresso"
+      && (destinazioneDi(s) !== "magazzino" || (catalogo.isSuccess && !!(s.warehouseId ?? ddt.warehouse_id)))
+      && !articoloDi(r, s) && !articoloAltrove(r, s);
+  };
+  const articoloDaScegliere = aperte.some(mancaArticolo);
   /** Righe di un ordine che la proposta lascia alla persona: il perché è scritto sotto l'articolo. */
   const daScegliere = aperte.filter((r) => {
     const s = scelte[r.id] ?? {};
@@ -485,6 +495,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         return destinazioneDi(s) === "cantiere" ? s.orderId ?? commessaBolla : s.warehouseId ?? ddt.warehouse_id;
       },
       articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
+      codici: catalogo.data?.codici,
       articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
     })[id] ?? {};
     setScelte((p) => {
@@ -522,6 +533,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         return destinazioneDi(s) === "cantiere" ? s.orderId ?? commessaBolla : s.warehouseId ?? ddt.warehouse_id;
       },
       articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
+      codici: catalogo.data?.codici,
       articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
     });
     setScelte((p) => ({
@@ -623,7 +635,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
             {pezziProposta.length > 0 && t("Proposta: {elenco}.", { elenco: pezziProposta.join(", ") })}
             {proposta.daGuardare > 0 && (
               <span className="text-orange-800">
-                {" "}{t("{n} da guardare: l’unità non coincide con l’articolo trovato.", { n: proposta.daGuardare })}
+                {" "}{t("{n} da verificare per codice, deposito o unità di misura.", { n: proposta.daGuardare })}
               </span>
             )}
             {proposta.simili > 0 && (
@@ -926,14 +938,14 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                   <UniformSelect
                                     className={input}
                                     value={valore}
-                                    disabled={catalogo.isLoading || articoloFisso}
+                                    disabled={!catalogo.isSuccess || articoloFisso || (dest === "magazzino" && !wid)}
                                     title={articoloFisso ? t("È l'articolo della riga d'ordine") : undefined}
                                     onChange={(e) =>
                                       cambia(r.id, { articolo: e.target.value })
                                     }
                                   >
                                     <option value="">
-                                      {t("Scegli un articolo o creane uno nuovo")}
+                                      {dest === "magazzino" && !wid ? t("Scegli prima il magazzino") : t("Scegli un articolo o creane uno nuovo")}
                                     </option>
                                     {!articoloAltrove(r, s) && <option value="__nuovo__">
                                       {t("+ Crea nuovo articolo dalla bolla")}
@@ -1092,7 +1104,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                             ...p,
                             ...Object.fromEntries(
                               // Solo dove l'articolo manca: chi ne ha già uno non si duplica.
-                              aperte.filter((r) => selezione.has(r.id) && !articoloDi(r, scelte[r.id] ?? {}) && !articoloAltrove(r, scelte[r.id] ?? {}))
+                              aperte.filter(mancaArticolo)
                                 .map((r) => [r.id, { ...p[r.id], articolo: "__nuovo__" }]),
                             ),
                           }));

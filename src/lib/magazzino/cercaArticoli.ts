@@ -5,6 +5,7 @@
  */
 export interface ArticoloCercabile {
   name: string;
+  codiciFornitori?: readonly string[];
   description?: string | null;
   internal_code?: string | null;
   barcode?: string | null;
@@ -18,10 +19,10 @@ export function cercaArticoli<T extends ArticoloCercabile>(articoli: T[], testo:
   if (!cercato) return articoli;
   const parole = cercato.split(/\s+/);
   const trovati = articoli.filter((a) => {
-    const dove = semplice([a.name, a.description, a.internal_code, a.barcode].filter(Boolean).join(" "));
+    const dove = semplice([a.name, a.description, a.internal_code, a.barcode, ...(a.codiciFornitori ?? [])].filter(Boolean).join(" "));
     return parole.every((p) => dove.includes(p));
   });
-  const esatto = (a: T) => [a.internal_code, a.barcode].some((c) => !!c && semplice(c) === cercato);
+  const esatto = (a: T) => [a.internal_code, a.barcode, ...(a.codiciFornitori ?? [])].some((c) => !!c && semplice(c) === cercato);
   const primi = trovati.filter(esatto);
   return primi.length ? [...primi, ...trovati.filter((a) => !esatto(a))] : trovati;
 }

@@ -144544,6 +144544,16 @@ export type Database = {
           },
         ]
       }
+      warehouse_supplier_codes: {
+        Row: { id: string; company_id: string; supplier_id: string; stock_id: string; code: string }
+        Insert: { id?: string; company_id: string; supplier_id: string; stock_id: string; code: string }
+        Update: { id?: string; company_id?: string; supplier_id?: string; stock_id?: string; code?: string }
+        Relationships: [
+          { foreignKeyName: "warehouse_supplier_codes_supplier_id_fkey"; columns: ["supplier_id"]; isOneToOne: false; referencedRelation: "suppliers"; referencedColumns: ["id"] },
+          { foreignKeyName: "warehouse_supplier_codes_stock_id_fkey"; columns: ["stock_id"]; isOneToOne: false; referencedRelation: "warehouse_stock"; referencedColumns: ["id"] },
+          { foreignKeyName: "warehouse_supplier_codes_company_id_fkey"; columns: ["company_id"]; isOneToOne: false; referencedRelation: "companies"; referencedColumns: ["id"] },
+        ]
+      }
       warehouse_stock: {
         Row: {
           article_family_id: string | null
