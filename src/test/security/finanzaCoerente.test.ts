@@ -44,9 +44,9 @@ create view private.cg_fatture_emesse_fonti as select d.id, d.company_id, 'docum
 create function assert_company_access(uuid) returns void language sql as $$ select $$; create function ai_is_service_role() returns boolean language sql as $$ select false $$;
 create function puo_vedere_scadenze(uuid) returns boolean language sql as $$ select true $$; create function user_can_read_accountant_company(uuid) returns boolean language sql as $$ select false $$;
 create function has_permission_for_company(uuid,text,uuid) returns boolean language sql as $$ select true $$; create function user_can_access_company(p uuid) returns boolean language sql as $$ select p='${az}' $$;
-create function private.costi_azienda_tutti_visibili(uuid) returns boolean language sql as $$ select false $$; create function private.commercial_rpc_restricted(uuid,uuid[]) returns boolean language sql as $$ select false $$;
-create function private.scadenzario_costi_aperti(uuid,uuid[]) returns setof company_costs language sql as $$ select * from public.company_costs where false $$;
-create function private.scadenzario_rate_fornitori_aperte(uuid) returns setof rate_fornitori language sql as $$ select * from public.rate_fornitori where false $$;
+create function private.costi_azienda_tutti_visibili(uuid) returns boolean language sql stable as $$ select coalesce(current_setting('prova.tutti',true),'')='si' $$; create function private.commercial_rpc_restricted(uuid,uuid[]) returns boolean language sql as $$ select false $$;
+create function private.scadenzario_costi_aperti(uuid,uuid[]) returns setof company_costs language sql as $$ select * from public.company_costs c where private.costi_azienda_tutti_visibili($1) and c.company_id=$1 and c.annullato_il is null and c.amount>0 and c.id<>all($2) $$;
+create function private.scadenzario_rate_fornitori_aperte(uuid) returns setof rate_fornitori language sql as $$ select * from public.rate_fornitori r where private.costi_azienda_tutti_visibili($1) and r.company_id=$1 and r.stato<>'stornata' $$;
 create function previsionale_compensazioni_anticipi(uuid,date) returns table(cost_id uuid, amount numeric) language sql as $$ select null::uuid,0::numeric where false $$;
 create function fornitore_quote_per_scadenze(uuid) returns table(costo_id uuid, rata_id uuid, importo numeric, rettifica_totale numeric) language sql as $$ select null::uuid,null::uuid,0::numeric,0::numeric where false $$;
 create function e_autofattura_ricevuta(text) returns boolean language sql as $$ select false $$; create function e_nota_credito_ricevuta(t text) returns boolean language sql as $$ select coalesce(t,'') in ('TD04','TD08') $$;
@@ -87,7 +87,12 @@ const differenze = async () => (await q<{ dal: string; righe: number; completa: 
   f as materialized (select due_date,to_jsonb(s) j from scadenzario_fonti('${az}') s), v as materialized (select k.dal,to_jsonb(s) j from k cross join lateral scadenzario_periodo('${az}',k.dal,k.al) s)
   select k.dal::text,(select count(*)::int from v where v.dal=k.dal) righe,(select count(*)::int from f where f.due_date between k.dal and k.al) completa,
     (select count(*)::int from ((select j from f where f.due_date between k.dal and k.al except all select j from v where v.dal=k.dal) union all (select j from v where v.dal=k.dal except all select j from f where f.due_date between k.dal and k.al)) x) diverse from k`));
-afterEach(async () => { expect((await differenze()).filter((r) => r.diverse || r.righe !== r.completa)).toEqual([]); });
+// Due strade per i costi: riga per riga con le regole di accesso, o in blocco per chi li vede tutti.
+const tuttiICosti = (si: boolean) => db.exec(`set prova.tutti='${si ? "si" : "no"}'`);
+afterEach(async () => {
+  for (const si of [false, true]) { await tuttiICosti(si); expect((await differenze()).filter((r) => r.diverse || r.righe !== r.completa)).toEqual([]); }
+  await tuttiICosti(false);
+});
 const rata = (n: number, importo: number, r: Record<string, unknown> = {}) => metti("order_installments", { id: id(n), order_id: com, position: n, label: `Rata ${n}`, amount: importo, expected_date: `2027-0${n - 9}-01`, ...r });
 const doc = (n: number, totale: number, r: Record<string, unknown> = {}) => metti("documenti_fiscali", { id: id(n), company_id: az, numero: `F${n}`, data_emissione: "2026-12-01", totale_documento: totale, totale_da_pagare: totale, ordine_id: com, ...r });
 const scadenza = (n: number, importo: number, r: Record<string, unknown> = {}) => metti("scadenze", { company_id: az, order_id: com, amount: importo, due_date: "2027-01-01", notes: `[DOC:${id(n)}]`, ...r });
@@ -140,6 +145,7 @@ describe("scadenzario per periodo: la lettura veloce dice le stesse cose di quel
     const uno = <T,>(...v: T[]) => v[caso(v.length)];
     let righe = 0, ridotte = 0;
     for (let giro = 0; giro < 60; giro++) {
+      await tuttiICosti(giro % 2 === 1);
       await db.exec("truncate orders,order_installments,scadenze,documenti_fiscali,movimenti_cassa_native,company_costs,rate_fornitori,prima_nota_entries,scadenze_date_concordate");
       await db.exec(`set test.importi='${giro % 6 === 5 ? "no" : "si"}'`);
       const commesse = [100, 101, 102, 103].slice(0, 2 + caso(3)), importi = new Set<string>();

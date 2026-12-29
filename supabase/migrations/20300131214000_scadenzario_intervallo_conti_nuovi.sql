@@ -49,6 +49,8 @@ AS $function$
 declare
   -- Saldi letti una volta (20290822170600): la vista costa circa 6 s su mille scadenze e prima si leggeva tre volte.
   v_saldi public.scadenze_saldi_operativi[];
+  v_costi uuid[];
+  v_costi_tutti boolean;
 begin
   perform public.assert_company_access(p_company_id);
   if not public.ai_is_service_role() and not public.puo_vedere_scadenze(p_company_id) then
@@ -102,24 +104,39 @@ into v_saldi from visible v join economic e on e.id=(v.r).id;
     'due_date',null,'is_auto_generated',true,'auto_source','fonte_fattura_importata',
     'created_at',s.created_at,'updated_at',s.updated_at))built;
 
+  -- Solo gli identificativi: le regole di accesso, che costano millisecondi a riga, si applicano a ciò che entra nel periodo.
+  -- Stanno in una variabile perché così il piano sa quanti sono: senza, ne prevede uno solo e rifà somme e confronti per
+  -- ogni costo (sei mesi di un'azienda con 2.400 costi: 33 s).
+  -- A chi vede tutti i costi dell'azienda si leggono in blocco, come fa scadenzario_fonti.
+  v_costi_tutti:=coalesce(private.costi_azienda_tutti_visibili(p_company_id),false);
+  if v_costi_tutti then
+    v_costi:=array(select c.id from private.scadenzario_costi_aperti(p_company_id,'{}') c where c.due_date between p_dal and p_al
+        and c.due_date<>date '9999-12-31'
+      union select rf.company_cost_id from private.scadenzario_rate_fornitori_aperte(p_company_id) rf where rf.scadenza between p_dal and p_al
+        and rf.scadenza<>date '9999-12-31' and rf.company_cost_id is not null);
+  else
+    v_costi:=array(select c.id from public.company_costs c where c.company_id=p_company_id and c.due_date between p_dal and p_al
+        and c.due_date<>date '9999-12-31'
+      union select rf.company_cost_id from public.rate_fornitori rf where rf.company_id=p_company_id and rf.scadenza between p_dal and p_al
+        and rf.scadenza<>date '9999-12-31' and rf.stato<>'stornata' and rf.company_cost_id is not null);
+  end if;
+
   return query execute $costi$
   -- Il piano si prepara sull'azienda vera. Quello generico, che Postgres può scegliere dalla sesta chiamata sulla stessa
   -- connessione, si aspetta i costi di un'azienda media e può confrontare ogni costo con ogni quota.
   with permesso_fonti as materialized (
     select $1 company_id where not private.commercial_rpc_restricted($1,array[$1]::uuid[])
       or(coalesce(current_setting('role',true),'')='authenticated'and current_user='authenticated'and auth.uid()is not null)
-  ), costi_periodo as materialized (
-    -- Solo gli identificativi: le regole di accesso, che costano millisecondi a riga, si applicano a ciò che entra nel periodo.
-    select array(select c.id from public.company_costs c where c.company_id=$1 and c.due_date between $2 and $3 and c.due_date<>date '9999-12-31'
-      union select rf.company_cost_id from public.rate_fornitori rf where rf.company_id=$1 and rf.scadenza between $2 and $3
-        and rf.scadenza<>date '9999-12-31' and rf.stato<>'stornata' and rf.company_cost_id is not null) ids
   ), costi_base as materialized (
-    select c.*
-    from permesso_fonti permission join public.company_costs c on c.company_id=permission.company_id
-    where c.company_id=$1 and c.id=any((select p.ids from costi_periodo p)::uuid[]) and c.annullato_il is null and c.amount>0
-      and not exists(select 1 from public.scadenze s
-        where s.company_id=$1 and s.cost_id=c.id and s.cost_id=any((select p.ids from costi_periodo p)::uuid[]))
-  ), fatture as (
+    select c.* from (
+      select x.* from permesso_fonti permission join public.company_costs x on x.company_id=permission.company_id
+        where not $3 and x.company_id=$1 and x.id=any($2) and x.annullato_il is null and x.amount>0
+      union all
+      select x.* from permesso_fonti permission cross join lateral private.scadenzario_costi_aperti(permission.company_id,'{}') x
+        where $3 and x.id=any($2)) c
+    where not exists(select 1 from public.scadenze s
+        where s.company_id=$1 and s.cost_id=c.id and s.cost_id=any($2))
+  ), fatture as materialized (
     select f.company_cost_id, sum(case
       when f.tipo_documento in ('TD04','TD08','passive_credit_note')
         then -abs(f.totale_documento) else f.totale_documento end) as totale
@@ -128,13 +145,13 @@ into v_saldi from visible v join economic e on e.id=(v.r).id;
     where f.company_id=$1 and f.company_cost_id=any(array(select b.id from costi_base b))
       and coalesce(f.stato,'') not in ('annullata','scartata','rifiutata')
     group by f.company_cost_id
-  ), pagamenti as (
+  ), pagamenti as materialized (
     select p.cost_id, sum(case when p.direction='uscita' then p.amount else -p.amount end) as totale
     from public.prima_nota_entries p
     join costi_base c on c.id=p.cost_id
     where p.company_id=$1 and p.cost_id=any(array(select b.id from costi_base b))
     group by p.cost_id
-  ), storni as (
+  ), storni as materialized (
     select s.company_cost_id, sum(s.importo) as totale
     from public.note_credito_storni s
     join costi_base c on c.id=s.company_cost_id
@@ -160,10 +177,11 @@ into v_saldi from visible v join economic e on e.id=(v.r).id;
     cross join lateral public.fornitore_quote_per_scadenze(permission.company_id)quote
   ), rate as materialized (
     select r.*,coalesce(b.importo,0) quota_banca
-    from public.rate_fornitori r
+    from (select x.* from public.rate_fornitori x where not $3 and x.company_id=$1 and x.company_cost_id=any($2)
+          union all select x.* from private.scadenzario_rate_fornitori_aperte($1) x where $3 and x.company_cost_id=any($2)) r
     left join banca b on b.rata_id=r.id and b.costo_id=r.company_cost_id
     join costi_base c on c.id=r.company_cost_id
-    where r.company_id=$1 and r.company_cost_id=any(array(select b.id from costi_base b)) and r.stato<>'stornata'
+    where r.company_id=$1 and r.stato<>'stornata'
   ), quote as (
     select c.id as costo, r.id::text as chiave, r.importo as importo,
       nullif(r.scadenza,date '9999-12-31') as data, r.metodo as metodo,
@@ -191,7 +209,7 @@ into v_saldi from visible v join economic e on e.id=(v.r).id;
     'paid_date',c.paid_date,'payment_method',q.metodo,'cost_id',c.id,'order_id',c.order_id,
     'supplier_id',c.supplier_id,'is_auto_generated',true,'auto_source','fonte_costo',
     'created_at',c.created_at,'updated_at',c.updated_at)) costruita
-  where q.importo>0$costi$ using p_company_id,p_dal,p_al;
+  where q.importo>0$costi$ using p_company_id,v_costi,v_costi_tutti;
 
   -- Fatture ricevute non ancora registrate a costo: il pagamento lo dice già la
   -- fattura. Una riga per rata; se il piano non ha importi utili, una riga sola
