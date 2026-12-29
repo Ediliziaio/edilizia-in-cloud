@@ -17,6 +17,7 @@ vi.mock("@/hooks/useCruscottoGenerali", () => ({ useCruscottoGenerali: () => sta
 
 import { IndicatoriGuida } from "@/components/cruscotto/IndicatoriGuida";
 import { PuntoDiPareggio } from "@/components/cruscotto/PuntoDiPareggio";
+import { leggiCruscottoGenerali } from "@/lib/orders/generali/cruscottoGenerali";
 import { CommesseGeneraliCruscotto } from "@/components/cruscotto/generali/CommesseGeneraliCruscotto";
 
 afterEach(cleanup);
@@ -84,6 +85,41 @@ const generali = (appalti: ReturnType<typeof appalto>[]) => ({
 });
 
 describe("Portafoglio contratti", () => {
+  it("se nessuna commessa viene letta mostra l’avviso e permette di riprovare", () => {
+    const refetch = vi.fn();
+    const data = leggiCruscottoGenerali({ attiva: true, generali: [{ modello: "sviluppo", errore: "errore di prova" }] });
+    expect(data?.nonLette).toBe(1);
+    stato.generali = { attiva: true, data, refetch };
+    monta(<CommesseGeneraliCruscotto />);
+    const avviso = screen.getByRole("alert");
+    expect(avviso).toHaveTextContent("Le commesse generali non sono state lette.");
+    fireEvent.click(within(avviso).getByRole("button", { name: "Riprova" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("se la rilettura fallisce non presenta i vecchi valori come attuali", () => {
+    const refetch = vi.fn();
+    stato.generali = { ...generali([appalto("a", 100_000)]), error: new Error("errore di prova"), refetch };
+    monta(<CommesseGeneraliCruscotto />);
+    expect(screen.queryByRole("table")).toBeNull();
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Riprova" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("resta nascosto quando davvero non ci sono commesse in corso", () => {
+    stato.generali = generali([]);
+    expect(monta(<CommesseGeneraliCruscotto />).container).toBeEmptyDOMElement();
+  });
+
+  it("se manca solo una commessa mantiene le righe lette e avvisa dei totali parziali", () => {
+    const risultato = generali([appalto("a", 100_000)]);
+    risultato.data.nonLette = 1;
+    stato.generali = risultato;
+    monta(<CommesseGeneraliCruscotto />);
+    expect(screen.getByRole("table")).toBeVisible();
+    expect(screen.getByText(/i suoi numeri mancano dai totali/)).toBeVisible();
+  });
+
   it("con un appalto solo non ripete la sua riga come totale", () => {
     stato.generali = generali([appalto("a", 100_000)]);
     monta(<CommesseGeneraliCruscotto />);

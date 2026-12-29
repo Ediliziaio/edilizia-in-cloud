@@ -331,20 +331,18 @@ function SupplierTable({
   onDelete,
   onApri,
   productCounts = {},
-  puoModificare = true,
 }: {
   suppliers: Supplier[];
   /** Ordini e pagamenti per fornitore; vuoto finché non sono letti (si mostra «—», mai uno zero inventato). */
   movimenti: Map<string, SupplierWithStats>;
-  onEdit: (s: Supplier) => void;
-  onDelete: (s: Supplier) => void;
+  onEdit?: (s: Supplier) => void;
+  onDelete?: (s: Supplier) => void;
   onApri?: (id: string) => void;
   productCounts?: Record<string, number>;
-  /** Senza il permesso la tabella si legge soltanto: niente colonna «Azioni». */
-  puoModificare?: boolean;
 }) {
   const t = useT();
   const mobile = useIsMobile();
+  const haComandi = !!onEdit || !!onDelete;
 
   const nome = (s: Supplier, className = "") =>
     onApri ? (
@@ -361,24 +359,28 @@ function SupplierTable({
     );
   const comandi = (s: Supplier) => (
     <div className="flex items-center justify-end">
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8"
-        onClick={() => onEdit(s)}
-        aria-label={t("Modifica {name}", { name: String(s.name ?? "") })}
-      >
-        <Pencil className="h-4 w-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-        onClick={() => onDelete(s)}
-        aria-label={t("Elimina {name}", { name: String(s.name ?? "") })}
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
+      {onEdit && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => onEdit(s)}
+          aria-label={t("Modifica {name}", { name: String(s.name ?? "") })}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+      )}
+      {onDelete && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          onClick={() => onDelete(s)}
+          aria-label={t("Elimina {name}", { name: String(s.name ?? "") })}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   );
 
@@ -392,7 +394,7 @@ function SupplierTable({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">{nome(s, "block truncate")}</div>
                 {!s.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
-                {puoModificare && comandi(s)}
+                {haComandi && comandi(s)}
               </div>
               <p className="truncate text-xs text-muted-foreground">
                 {[s.contact_name, categorieFornitore(s).join(" · "), s.city].filter(Boolean).join(" · ") ||
@@ -430,7 +432,7 @@ function SupplierTable({
           <TableHead className="text-right">{t("Ordinato")}</TableHead>
           <TableHead className="text-right">{t("Da pagare")}</TableHead>
           <TableHead className="text-right">{t("Scaduto")}</TableHead>
-          {puoModificare && <TableHead className="text-right">{t("Azioni")}</TableHead>}
+          {haComandi && <TableHead className="text-right">{t("Azioni")}</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -480,7 +482,7 @@ function SupplierTable({
               <TableCell className="text-right tabular-nums">
                 {(m?.scaduto_importo ?? 0) > 0 ? <span className="text-red-700 dark:text-red-400">{euro(m?.scaduto_importo ?? 0)}</span> : <Vuoto />}
               </TableCell>
-              {puoModificare && <TableCell>{comandi(supplier)}</TableCell>}
+              {haComandi && <TableCell>{comandi(supplier)}</TableCell>}
             </TableRow>
           );
         })}
@@ -1318,10 +1320,9 @@ export function SuppliersConfig({
               onApri={onApriFornitore}
               suppliers={elenco}
               movimenti={movimenti}
-              onEdit={handleOpenEdit}
-              onDelete={handleOpenDelete}
+              onEdit={puoCambiare ? handleOpenEdit : undefined}
+              onDelete={puoArchiviare ? handleOpenDelete : undefined}
               productCounts={productCounts}
-              puoModificare={puoModificare}
             />
           )}
         </PannelloElenco>

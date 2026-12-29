@@ -290,6 +290,7 @@ type MovementView =
   | "incassi-scaduti"
   | "uscite-scadute"
   | "senza-data"
+  | "stime-incluse"
   | "stime"
   | "doppioni";
 const VIEWS: [MovementView, string][] = [
@@ -302,6 +303,7 @@ const VIEWS: [MovementView, string][] = [
   ["incassi-scaduti", "Incassi scaduti"],
   ["uscite-scadute", "Uscite scadute"],
   ["senza-data", "Senza data"],
+  ["stime-incluse", "Stime incluse"],
   ["stime", "Stime"],
   ["doppioni", "Possibili doppioni"],
 ];
@@ -551,7 +553,10 @@ export function ForecastWorkspace({
         m.date < data.today,
     ),
   ], [movements, data.today]);
-  const estimatesIncluded = projection.included.filter((m) => m.estimated);
+  const estimatesIncluded = useMemo(
+    () => projection.included.filter((m) => m.estimated),
+    [projection.included],
+  );
   // Vecchio = il conto aggiornato meno di recente, tra quelli che hanno una data, è fermo a
   // prima di ieri. I conti senza data si segnalano a parte: non spengono e non accendono l'avviso.
   const bankOld =
@@ -692,6 +697,8 @@ export function ForecastWorkspace({
         return overdueExpense;
       case "senza-data":
         return projection.undated;
+      case "stime-incluse":
+        return estimatesIncluded;
       case "stime":
         return movements.filter((m) => m.estimated);
       case "doppioni":
@@ -701,7 +708,7 @@ export function ForecastWorkspace({
         return movements.map((m) => planned.get(m.id) ?? m);
       }
     }
-  }, [period, view, projection, movements, overdueIncome, overdueExpense]);
+  }, [period, view, projection, movements, overdueIncome, overdueExpense, estimatesIncluded]);
   const todo: {
     key: MovementView;
     title: string;
@@ -738,7 +745,7 @@ export function ForecastWorkspace({
       fix: null,
     },
     {
-      key: "stime",
+      key: "stime-incluse",
       title: tr("Stime incluse"),
       rows: estimatesIncluded,
       hint: tr("Stipendi, ricorrenze, ODA, IVA: verifica importi e date.") + (estimatesIncluded.length ? " " + tr("Stime nel piano: entrate {in} · uscite {out}.", {

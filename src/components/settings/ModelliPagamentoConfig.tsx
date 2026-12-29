@@ -86,10 +86,6 @@ export default function ModelliPagamentoConfig({
   const [filtro, setFiltro] = useState("tutti");
   /** Sugli schermi stretti l'anteprima si apre sopra l'elenco: in fondo alla pagina non la vedeva nessuno. */
   const [anteprimaAperta, setAnteprimaAperta] = useState(false);
-  const modelloScelto =
-    offerti.find((m) => m.id === scelto) ??
-    offerti.find((m) => m.id === predefinito) ??
-    offerti[0];
   const visibili = offerti.filter(
     (m) =>
       (filtro === "tutti" ||
@@ -100,6 +96,11 @@ export default function ModelliPagamentoConfig({
         .toLocaleLowerCase("it")
         .includes(cerca.trim().toLocaleLowerCase("it")),
   );
+  // I filtri cambiano solo l’anteprima, senza riscrivere la scelta manuale o la stella.
+  const modelloScelto =
+    visibili.find((m) => m.id === scelto) ??
+    visibili.find((m) => m.id === predefinito) ??
+    visibili[0];
 
   // L'apertura della pagina non scrive dati (come i modelli di fasi, dall'08/10/2026): i modelli di partenza si offrono
   // comunque nel modulo di nuova commessa, e diventano dell'azienda solo quando si preme «Importa modelli standard».
