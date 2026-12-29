@@ -8,8 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { macroAreas, type NavItem } from "@/lib/sidebarConfig";
 import {
-  alternaPreferito, chiaveMenu, interpreta, MAX_PREFERITI, MENU_VUOTO, paginaDelMenu, recentiInVista, schedaDaIndirizzo,
-  segnaAperta, unisciServer, type MenuSalvato, type TipoScheda,
+  alternaPreferito, chiaveMenu, conOrdine, conPreferitiInOrdine, interpreta, MAX_PREFERITI, MENU_VUOTO, paginaDelMenu, recentiInVista, schedaDaIndirizzo,
+  segnaAperta, unisciServer, type MenuDelServer, type MenuSalvato, type TipoScheda,
 } from "@/lib/menu/menuPersonale";
 
 /** Le voci del gruppo in cima (Attività, Email, Chat…) sono già sempre in vista: qui non servono. */
@@ -62,7 +62,14 @@ export interface MenuPersonale {
   voce: (k: string) => NavItem | undefined;
   ePreferito: (k: string) => boolean;
   alterna: (k: string) => void;
+  /** Le chiavi spostate a mano: vedi `inOrdine`. */
+  ordine: string[];
+  /** Salva l'ordine nuovo di un elenco del menu, con tutte le sue voci. */
+  riordina: (chiavi: string[]) => void;
+  riordinaPreferiti: (inVista: string[]) => void;
+  ordineIniziale: () => void;
 }
+const SENZA_ORDINE: string[] = [];
 
 /**
  * `voci`: le pagine che l'utente può aprire adesso, già filtrate da chi monta il menu (permessi, piano, azienda).
@@ -97,7 +104,12 @@ export function useMenuPersonale(voci: NavItem[], pronto: boolean, quantiRecenti
     scrivi(chiave, alternaPreferito(ora, k));
   }, [chiave, voce, t]);
 
-  return { preferiti, recenti, accesa, voce, ePreferito, alterna };
+  const cambia = useCallback((f: (ora: MenuSalvato) => MenuSalvato) => { if (chiave) scrivi(chiave, f(leggi(chiave))); }, [chiave]);
+  const riordina = useCallback((chiavi: string[]) => cambia((ora) => conOrdine(ora, chiavi)), [cambia]);
+  const riordinaPreferiti = useCallback((inVista: string[]) => cambia((ora) => conPreferitiInOrdine(ora, inVista)), [cambia]);
+  const ordineIniziale = useCallback(() => cambia((ora) => ({ ...ora, ordine: [], daInviare: true })), [cambia]);
+
+  return { preferiti, recenti, accesa, voce, ePreferito, alterna, ordine: salvato.ordine ?? SENZA_ORDINE, riordina, riordinaPreferiti, ordineIniziale };
 }
 
 // La tabella non è ancora in types.ts: ci entra quando la migrazione `menu_preferiti` viene applicata.
@@ -107,7 +119,7 @@ const tabella = () => supabase.from("menu_preferiti" as never);
 let invio: Promise<void> = Promise.resolve();
 
 /**
- * Tiene i preferiti uguali su tutti i dispositivi della persona. Va montato una volta sola. Se il server non risponde (o
+ * Tiene preferiti e ordine del menu uguali su tutti i dispositivi della persona. Va montato una volta sola. Se il server non risponde (o
  * la tabella non c'è ancora) restano su questo dispositivo, e la modifica parte alla prossima lettura riuscita.
  */
 export function useAllineaPreferiti(attivo: boolean) {
@@ -122,36 +134,38 @@ export function useAllineaPreferiti(attivo: boolean) {
     refetchOnWindowFocus: true,
     retry: false,
     meta: { silent: true }, // se fallisce valgono quelli del dispositivo: niente avviso
-    queryFn: async (): Promise<{ voci: string[] | null }> => {
-      const { data, error } = await tabella().select("voci").eq("user_id", utente!).eq("company_id", azienda!).maybeSingle();
+    queryFn: async (): Promise<{ menu: MenuDelServer | null }> => {
+      const { data, error } = await tabella().select("voci, ordine").eq("user_id", utente!).eq("company_id", azienda!).maybeSingle();
       if (error) throw error;
-      return { voci: (data as { voci: string[] } | null)?.voci ?? null };
+      return { menu: data as MenuDelServer | null };
     },
   });
   useEffect(() => {
     if (!chiave || !server) return;
     const ora = leggi(chiave);
-    const dopo = unisciServer(ora, server.voci);
+    const dopo = unisciServer(ora, server.menu);
     if (dopo !== ora) scrivi(chiave, dopo);
   }, [chiave, server, dataUpdatedAt]);
 
   const qc = useQueryClient();
   const daInviare = !!server && !!salvato.daInviare;
-  const elenco = JSON.stringify(salvato.preferiti);
+  const elenco = JSON.stringify({ voci: salvato.preferiti, ordine: salvato.ordine ?? [] } satisfies MenuDelServer);
   useEffect(() => {
     if (!daInviare || !chiave || !utente || !azienda) return;
     // Mezzo secondo di attesa: più stelle toccate di fila sono un invio solo.
     const attesa = setTimeout(() => {
-      const voci = JSON.parse(elenco) as string[];
+      const menu = JSON.parse(elenco) as MenuDelServer;
       invio = invio.then(async (): Promise<void> => {
-        const { error } = await tabella().upsert({ user_id: utente, company_id: azienda, voci } as never, { onConflict: "user_id,company_id" });
+        const { error } = await tabella().upsert({ user_id: utente, company_id: azienda, ...menu } as never, { onConflict: "user_id,company_id" });
         if (error) return;
         // Una lettura partita prima dell'invio porterebbe indietro l'elenco vecchio.
         await qc.cancelQueries({ queryKey: ["menu-preferiti", utente, azienda] });
-        qc.setQueryData(["menu-preferiti", utente, azienda], { voci });
+        qc.setQueryData(["menu-preferiti", utente, azienda], { menu });
         const ora = leggi(chiave);
         // Se nel frattempo è cambiato ancora resta da inviare.
-        if (JSON.stringify(ora.preferiti) === elenco) scrivi(chiave, { preferiti: ora.preferiti, recenti: ora.recenti });
+        if (JSON.stringify({ voci: ora.preferiti, ordine: ora.ordine ?? [] }) === elenco) {
+          scrivi(chiave, { preferiti: ora.preferiti, recenti: ora.recenti, ordine: ora.ordine });
+        }
       }).catch(() => { });
     }, 500);
     return () => clearTimeout(attesa);

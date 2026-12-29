@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { macroAreas } from "@/lib/sidebarConfig";
 import {
   alternaPreferito, chiaveMenu, interpreta, MENU_VUOTO, paginaDelMenu, recentiInVista, schedaDaIndirizzo, segnaAperta,
-  unisciServer, type MenuSalvato,
+  conOrdine, conPreferitiInOrdine, gruppiSezione, inOrdine, unisciServer, type MenuSalvato,
 } from "@/lib/menu/menuPersonale";
 
 const A = "/azienda/ordini/11111111-1111-4111-8111-111111111111";
 const B = "/azienda/ordini/22222222-2222-4222-8222-222222222222";
+const srv = (voci: string[], ordine: string[] = []) => ({ voci, ordine });
 const apri = (...voci: string[]) => voci.reduce<MenuSalvato>((s, k, i) => segnaAperta(s, k, 1000 + i), MENU_VUOTO);
 const vista = (s: MenuSalvato, ammessa: (k: string) => boolean = () => true) => recentiInVista(s.recenti, ammessa);
 
@@ -30,14 +31,14 @@ describe("preferiti su più dispositivi", () => {
   const O = "/azienda/ordini", M = "/azienda/magazzino";
   const qui = (preferiti: string[], daInviare?: boolean): MenuSalvato => ({ ...apri(A), preferiti, ...(daInviare ? { daInviare } : {}) });
   it("vale l'elenco del server, e i recenti di questo dispositivo restano", () => {
-    expect(unisciServer(qui([O]), [M, O])).toEqual(qui([M, O]));
-    expect(unisciServer(qui([O]), [])).toEqual(qui([]));
+    expect(unisciServer(qui([O]), srv([M, O]))).toEqual(qui([M, O]));
+    expect(unisciServer(qui([O]), srv([]))).toEqual(qui([]));
     const uguale = qui([O]);
-    expect(unisciServer(uguale, [O])).toBe(uguale);
+    expect(unisciServer(uguale, srv([O]))).toBe(uguale);
   });
   it("una modifica non ancora inviata non viene sovrascritta, nemmeno dopo aver chiuso l'app", () => {
     const mia = interpreta(JSON.stringify(alternaPreferito(qui([O]), M)));
-    expect(unisciServer(mia, [O])).toBe(mia);
+    expect(unisciServer(mia, srv([O]))).toBe(mia);
     expect(mia).toMatchObject({ preferiti: [O, M], daInviare: true });
   });
   it("la prima volta manda al server quelli che ci sono già qui, e se non ce ne sono non scrive", () => {
@@ -77,5 +78,36 @@ describe("aperti di recente", () => {
   it("stessa pagina, niente da riscrivere", () => {
     const s = apri("/azienda/magazzino");
     expect(segnaAperta(s, "/azienda/magazzino", 9999)).toBe(s);
+  });
+});
+
+describe("ordine del menu scelto a mano", () => {
+  const io = (x: string) => x;
+  it("chi è stato spostato segue la scelta; una voce nuova sta accanto a quella che la precede di solito", () => {
+    expect(inOrdine(["a", "b", "c"], io, ["c", "a", "b"])).toEqual(["c", "a", "b"]);
+    expect(inOrdine(["a", "b", "nuova", "c"], io, ["c", "b", "a"])).toEqual(["c", "b", "nuova", "a"]);
+    expect(inOrdine(["nuova", "a", "b"], io, ["b", "a"])).toEqual(["nuova", "b", "a"]);
+    expect(inOrdine(["a", "b"], io, ["x"])).toEqual(["a", "b"]);
+  });
+  it("spostare le voci di una sezione non tocca le altre", () => {
+    const s = conOrdine(conOrdine(MENU_VUOTO, ["b", "a"]), ["z", "y"]);
+    expect(conOrdine(s, ["a", "b"]).ordine).toEqual(["z", "y", "a", "b"]);
+    expect(s.daInviare).toBe(true);
+  });
+  it("un preferito che adesso non si può aprire resta al suo posto", () => {
+    const s = { ...MENU_VUOTO, preferiti: ["a", "nascosto", "b", "c"] };
+    expect(conPreferitiInOrdine(s, ["c", "a", "b"]).preferiti).toEqual(["c", "nascosto", "a", "b"]);
+  });
+  it("senza spostamenti ogni sezione ha gli stessi gruppi e le stesse voci di prima", () => {
+    for (const a of macroAreas) expect(gruppiSezione(a.id, a.items).flatMap((g) => g.items)).toEqual(a.items);
+    const finanza = gruppiSezione("area_finanza", macroAreas.find((a) => a.id === "area_finanza")!.items);
+    expect(finanza.map((g) => g.label)).toEqual(["Fatturazione e Documenti", "Contabilità"]);
+  });
+  it("l'ordine del server arriva qui, ma non copre una modifica ancora da inviare", () => {
+    expect(unisciServer(MENU_VUOTO, srv([], ["b", "a"])).ordine).toEqual(["b", "a"]);
+    const mia = conOrdine(MENU_VUOTO, ["a", "b"]);
+    expect(unisciServer(mia, srv([], ["b", "a"]))).toBe(mia);
+    expect(interpreta(JSON.stringify(mia)).ordine).toEqual(["a", "b"]);
+    expect(interpreta('{"ordine":[1,null,"a","a"]}').ordine).toEqual(["a"]);
   });
 });
