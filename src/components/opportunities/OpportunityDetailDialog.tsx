@@ -503,7 +503,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       };
       const numeri = [...new Set([recapitoTel,recapitoTel.replace(/[ ()-]/g,"")])];
       const esiti = await Promise.all([
-        recapitoMail.includes("@") ? cerca().ilike("email",recapitoMail.replace(/[\\%_]/g,"\\$&")) : null,
+        recapitoMail.includes("@") ? supabase.rpc("contatti_con_email" as never,{
+          p_company_id:companyId!,p_email:recapitoMail,p_escludi:!showNewContactForm && opportunity.contact_id ? opportunity.contact_id : null,
+        } as never) as unknown as PromiseLike<{data:string[]|null;error:Error|null}> : null,
         recapitoTel.replace(/\D/g,"").length >= 7 ? cerca().in("phone",numeri) : null,
       ]);
       for (const r of esiti) if (r?.error) throw r.error;

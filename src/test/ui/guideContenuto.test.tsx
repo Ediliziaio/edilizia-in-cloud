@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import GuideContenuto from "@/components/guide/GuideContenuto";
@@ -30,5 +30,15 @@ describe("guide divise per argomento", () => {
     fireEvent.click(screen.getByRole("button", { name: /Riprendi il corso/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Fatta, finisci/ }));
     expect(screen.getByText("2 lezioni fatte su 2")).toBeTruthy();
+  });
+
+  it("la ricerca trova una frase scritta dentro la guida e la apre in quel punto", async () => {
+    render(<MemoryRouter><GuideContenuto /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("Cerca nelle guide"), { target: { value: "apri la fattura" } });
+    const trovate = await screen.findByRole("region", { name: "Trovato dentro le guide" }, { timeout: 20_000 });
+    fireEvent.click(within(trovate).getAllByRole("button")[0]);
+    await waitFor(() => expect(document.querySelector('[data-dove="passo-0"]')?.getAttribute("data-trovato")).toBe("si"));
+    fireEvent.click(screen.getByRole("button", { name: /Torna ai risultati/ }));
+    expect(screen.getByRole("region", { name: "Trovato dentro le guide" })).toBeTruthy();
   });
 });
