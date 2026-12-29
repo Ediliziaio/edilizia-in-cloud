@@ -461,7 +461,7 @@ function Pagina({ companyId }: { companyId?: string }) {
       {centro.ambito === "arretrati" && <CentroArretrati tipo="rapportini" voci={arretrati.voci} oggi={arretrati.oggi} isError={arretrati.isError} onRiprova={() => void arretrati.refetch()} filtri={centro.filtri} imposta={centro.imposta}
         puoControllare={puoControllare} giro={giro} conCosti={canViewCosts} onApri={(v) => imposta({ rap_id: v.id }, false)}
         barra={(scelti, svuota, tutti) => canApprove && <BarraApprovazioneMultipla scelti={scelti.map((v) => ({ id: v.id, orderId: v.orderId, etichetta: `${v.cantiere} · ${format(parseISO(v.data), "dd/MM/yyyy")}` }))} onSvuota={svuota} tutti={tutti}
-          onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void arretrati.refetch()} onInCorso={setLottoInCorso} risolto={(id) => !!arretrati.voci && !arretrati.voci.some((v) => v.id === id)} />} />}
+          onApri={(id) => imposta({ rap_id: id }, false)} onFinito={(fatti) => { arretrati.togli(fatti); void arretrati.refetch(); }} onInCorso={setLottoInCorso} risolto={(id) => !!arretrati.voci && !arretrati.voci.some((v) => v.id === id)} />} />}
       {centro.ambito === "mesi" && <RiepilogoMensile tipo="rapportini" companyId={companyId} oggi={oggi} soloDi={soloDi} onMese={(m, x) => (x.resta && x.passato
         ? centro.vai("arretrati", { periodo: `m:${m}`, cantiere: x.cantiere, committente: x.committente })
         : centro.vai("periodo", {}, { ...SENZA_FILTRI, rap_mese: m, rap_cantiere: x.cantiere ?? null, rap_committente: x.committente ?? null, rap_stato: x.resta ? "inviato" : null }))} />}

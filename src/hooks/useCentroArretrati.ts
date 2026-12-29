@@ -3,7 +3,7 @@
  * e ogni approvazione le rileggono da sole, quindi un documento controllato sparisce ovunque nello stesso momento.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { leggiArretrati, type Arretrato, type ConteggioMese, type RispostaArretrati, type TipoControllo } from "@/lib/orders/centroArretrati";
@@ -13,8 +13,10 @@ const radice = (tipo: TipoControllo) => (tipo === "rapportini" ? "commesse-rappo
 /** `soloDi`: chi non può vedere i documenti degli altri conta solo i suoi. */
 export function useCentroArretrati(tipo: TipoControllo, companyId: string | null | undefined, soloDi: string | null = null) {
   const oggi = campoWorkDay();
+  const qc = useQueryClient();
+  const chiave = [radice(tipo), companyId, "arretrati", soloDi, oggi];
   const lettura = useQuery({
-    queryKey: [radice(tipo), companyId, "arretrati", soloDi, oggi],
+    queryKey: chiave,
     enabled: !!companyId,
     staleTime: 30_000,
     queryFn: async ({ signal }): Promise<RispostaArretrati> => {
@@ -24,7 +26,12 @@ export function useCentroArretrati(tipo: TipoControllo, companyId: string | null
     },
   });
   const voci = useMemo(() => (lettura.data ? leggiArretrati(lettura.data, oggi) : undefined), [lettura.data, oggi]);
-  return { voci, oggi, isLoading: lettura.isLoading, isError: lettura.isError && !lettura.data, isFetching: lettura.isFetching, refetch: lettura.refetch };
+  /** Controllati adesso: escono subito dall'elenco, senza aspettare che si rilegga (con poca linea ci mette). */
+  const togli = (ids: readonly string[]) => {
+    const via = new Set(ids);
+    if (via.size) qc.setQueryData<RispostaArretrati>(chiave, (prima) => prima && { ...prima, voci: prima.voci.filter((v) => !via.has(v.id)) });
+  };
+  return { voci, oggi, togli, isLoading: lettura.isLoading, isError: lettura.isError && !lettura.data, isFetching: lettura.isFetching, refetch: lettura.refetch };
 }
 
 export interface ConteggioCommessa extends ConteggioMese {

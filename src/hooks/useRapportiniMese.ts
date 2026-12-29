@@ -171,7 +171,7 @@ export function useRapportino(companyId: string | null | undefined, id: string |
     queryKey: ["commesse-rapportini", companyId, "uno", id, conCosti],
     enabled: !!companyId && !!id,
     staleTime: 30_000,
-    retry: false,
+    retry: 1, // con poca linea il primo giro può scadere: si riprova da soli, prima di dire che non si apre
     queryFn: async ({ signal }) => (await withAbortableClientTimeout(s => leggiRapportiniMese(companyId!, {}, conCosti, s, id!), "Caricamento rapportino", 20_000, signal))[0] ?? null,
   });
 }

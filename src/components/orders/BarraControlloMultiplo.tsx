@@ -29,8 +29,8 @@ export function BarraControlloMultiplo<T extends DocumentoScelto>({ scelti, test
   testi: TestiControllo;
   /** Controlla UN documento. Non lancia: il motivo sta nell'esito. */
   esegui: (r: T) => Promise<EsitoControllo>;
-  /** Dopo ogni lotto, con quello che era stato scelto. */
-  onFinito: (lotto: T[]) => void;
+  /** Dopo ogni lotto, con quello che era stato scelto e gli id controllati davvero. */
+  onFinito: (lotto: T[], fatti: string[]) => void;
   onSvuota: () => void;
   onApri: (r: T) => void;
   /** Chi la contiene non deve chiudersi, né lasciar cambiare le scelte, a metà lotto. */
@@ -69,7 +69,7 @@ export function BarraControlloMultiplo<T extends DocumentoScelto>({ scelti, test
     setAvanzamento(null);
     setEsiti({ esiti: fatti, fermato: fermo.current && fatti.length < lotto.length, lotto: new Map(lotto.map((r) => [r.id, r])) });
     onSvuota();
-    onFinito(lotto);
+    onFinito(lotto, fatti.filter((e) => e.fatto).map((e) => e.id));
     onInCorso?.(false);
   };
   const bordo = inFondo ? "rounded-lg border" : "border-b";
