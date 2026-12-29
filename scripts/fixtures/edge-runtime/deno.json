@@ -2,6 +2,7 @@
   "nodeModulesDir": "none",
   "imports": {
     "https://esm.sh/@supabase/supabase-js@2": "https://esm.sh/@supabase/supabase-js@2.105.3",
+    "https://esm.sh/pako@1.0.11/denonext/pako.mjs": "npm:pako@1.0.11",
     "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "npm:tslib@2.8.1"
   }
 }
