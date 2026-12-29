@@ -19,6 +19,7 @@ import { decrypt, getEncryptionKey } from "../_shared/encryption.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { sincronizzaStatisticheSocial, type EsitoStatisticheSocial } from "../_shared/statisticheSocialMeta.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 
 const apiVersion = Deno.env.get("META_API_VERSION") || "v21.0";
 
@@ -637,7 +638,7 @@ serveConMetricheRapida("meta-ads-sync-insights", async (req) => {
 
     return json(result, 200, corsHeaders);
   } catch (e) {
-    console.error("[meta-ads-sync-insights] uncaught", e);
+    console.error("[meta-ads-sync-insights] uncaught", senzaToken(e));
     return json({ error: "internal_error", detail: String(e) }, 500, corsHeaders);
   }
 });

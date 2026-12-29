@@ -31,7 +31,7 @@ import { turniPerLlm, type RigaMessaggio } from "../_shared/storiaWhatsApp.ts";
 import { promptAgenteLead } from "../_shared/promptAgenteLead.ts";
 import { messaggiRiepilogo, notaRiepilogo } from "../_shared/riepilogoChatLead.ts";
 import { avvisaUtenti, specificheStrumenti, trovaStrumento, type CtxAgente } from "./strumenti.ts";
-import { rispostaDelModello } from "./giroStrumenti.ts";
+import { conDateGiuste, richiestaDiCorrezione, rispostaDelModello } from "./giroStrumenti.ts";
 import { adessoRoma, appuntamentoDaFare, dataRomaOggi } from "./appuntamentoCorrente.ts";
 import { controllaDateRisposta } from "../_shared/controlloDateRisposta.ts";
 
@@ -317,8 +317,8 @@ async function unGiro(admin: Admin, g: {
   // dentro gli orari — finiva nel cestino, mentre al lead non arrivava niente.
   // Qui, se ripulire non lascia niente, vale il testo com'era (10/11/2026).
   const pulito = sanitizeAnswer(testoFinale ?? "");
-  const risposta = (pulito.cleaned || testoFinale || "").trim();
-  if (!risposta) {
+  const bozza = (pulito.cleaned || testoFinale || "").trim();
+  if (!bozza) {
     await avvisaUtenti(ctx, "Assistente WhatsApp: risposta vuota", "Un lead ha scritto ma l'assistente non ha prodotto una risposta. Rispondi tu da Conversazioni.");
     return "fermo";
   }
@@ -335,15 +335,31 @@ async function unGiro(admin: Admin, g: {
     .not("status", "in", '("annullato","cancelled")')
     .order("appointment_date").order("appointment_time").limit(1);
   const riga = appuntamentoOra?.[0];
-  const controllo = controllaDateRisposta(risposta, dataRomaOggi(), riga
+  const vero = riga
     ? { data: String(riga.appointment_date), ora: String(riga.appointment_time).slice(0, 5) }
-    : null);
-  if (!controllo.ok) {
-    console.error(JSON.stringify({ level: "error", fn: "lead-agente-whatsapp", msg: "risposta non inviata: data sbagliata", contatto: g.contatto.id, motivo: controllo.motivo }));
+    : null;
+  const { testo: risposta, motivo: dataSbagliata, riscritto } = await conDateGiuste({
+    testo: bozza,
+    controlla: (t) => controllaDateRisposta(t, dataRomaOggi(), vero),
+    riscrivi: async (t, motivo) => {
+      const primaIn = tokIn, primaOut = tokOut;
+      conv.push({ role: "assistant", content: t }, { role: "user", content: richiestaDiCorrezione(motivo) });
+      try {
+        const nuovo = (await chiedi("none", 400)).content ?? "";
+        return sanitizeAnswer(nuovo).cleaned || nuovo;
+      } finally {
+        await consumeBudget(admin, g.companyId, estimateCostEur(modello, tokIn - primaIn, tokOut - primaOut));
+      }
+    },
+  });
+  // La riscrittura prende qualche secondo: se intanto il cliente ha scritto, si rifà il giro.
+  if (riscritto && await entrataPiuRecente(admin, g.companyId, g.numeroId, g.contatto.id, ultimoEntrata.created_at)) return "rifare";
+  if (dataSbagliata) {
+    console.error(JSON.stringify({ level: "error", fn: "lead-agente-whatsapp", msg: "risposta non inviata: data sbagliata", contatto: g.contatto.id, motivo: dataSbagliata }));
     await avvisaUtenti(
       ctx,
       "Assistente WhatsApp: data sbagliata, messaggio non inviato",
-      `L'assistente stava per scrivere una data che non torna: ${controllo.motivo}. Il messaggio NON è partito.${ctx.riepilogo ? ` In questo giro però ha fatto: ${ctx.riepilogo.esito}.` : ""} Scrivi tu al cliente da Conversazioni.`,
+      `L'assistente stava per scrivere una data che non torna: ${dataSbagliata}. Il messaggio NON è partito.${ctx.riepilogo ? ` In questo giro però ha fatto: ${ctx.riepilogo.esito}.` : ""} Scrivi tu al cliente da Conversazioni.`,
     );
     return "fermo";
   }
