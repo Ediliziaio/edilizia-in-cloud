@@ -42941,6 +42941,7 @@ const dizionario: Dizionario = {
   "Modifica il modulo «{name}»": "Ndrysho formularin «{name}»",
   "Guarda il modulo «{name}»": "Shiko formularin «{name}»",
   "Elimina il modulo «{name}»": "Fshi formularin «{name}»",
+  "Eliminare il modulo «{name}»?": "Ta fshish formularin «{name}»?",
   "Eliminare il modulo?": "Ta fshish formularin?",
   "Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».": "Zhduken edhe kërkesat e marra me këtë formular ({richieste}). Kontaktet e krijuara më parë mbeten. Për ta ndalur pa e fshirë, hiq shenjën te «I publikuar».",
   "Bozza locale scartata": "Drafti lokal u hodh poshtë",

@@ -42941,6 +42941,7 @@ const dizionario: Dizionario = {
   "Modifica il modulo «{name}»": "Modifică formularul „{name}”",
   "Guarda il modulo «{name}»": "Vezi formularul „{name}”",
   "Elimina il modulo «{name}»": "Șterge formularul „{name}”",
+  "Eliminare il modulo «{name}»?": "Ștergi formularul „{name}”?",
   "Eliminare il modulo?": "Ștergi formularul?",
   "Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».": "Dispar și cererile primite prin acest formular ({richieste}). Contactele deja create rămân. Ca să-l oprești fără să-l ștergi, debifează „Publicat”.",
   "Bozza locale scartata": "S-a renunțat la ciorna locală",

@@ -42846,6 +42846,7 @@ const dizionario: Dizionario = {
   "Modifica il modulo «{name}»": "Modifier le formulaire « {name} »",
   "Guarda il modulo «{name}»": "Voir le formulaire « {name} »",
   "Elimina il modulo «{name}»": "Supprimer le formulaire « {name} »",
+  "Eliminare il modulo «{name}»?": "Supprimer le formulaire « {name} » ?",
   "Eliminare il modulo?": "Supprimer le formulaire ?",
   "Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».": "Les demandes reçues avec ce formulaire disparaissent aussi ({richieste}). Les contacts déjà créés restent. Pour l’arrêter sans le supprimer, décoche « Publié ».",
   "Bozza locale scartata": "Brouillon local abandonné",

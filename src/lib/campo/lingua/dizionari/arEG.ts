@@ -42846,6 +42846,7 @@ const dizionario: Dizionario = {
   "Modifica il modulo «{name}»": "عدّل الاستمارة «{name}»",
   "Guarda il modulo «{name}»": "شوف الاستمارة «{name}»",
   "Elimina il modulo «{name}»": "امسح الاستمارة «{name}»",
+  "Eliminare il modulo «{name}»?": "تمسح الاستمارة «{name}»؟",
   "Eliminare il modulo?": "تمسح الاستمارة؟",
   "Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».": "بتتمسح كمان الطلبات اللي وصلت بالاستمارة دي ({richieste}). جهات الاتصال اللي اتعملت بتفضل. عشان توقفها من غير مسح، شيل العلامة من «منشور».",
   "Bozza locale scartata": "المسودة المحلية اتلغت",
