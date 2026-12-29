@@ -27,9 +27,9 @@ const finto = vi.hoisted(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const c: any = {};
     for (const m of ["select", "eq", "order", "range", "limit", "lte", "or"]) c[m] = () => c;
-    c.maybeSingle = async () => ({ data: null, error: null });
+    c.maybeSingle = async () => ({ data: null as null, error: null as null });
     c.update = (payload: unknown) => { aggiorna(tabella, payload); return c; };
-    c.single = async () => ({ data: { id: "intonaco" }, error: null });
+    c.single = async () => ({ data: { id: "intonaco" }, error: null as null });
     const righe = tabella === "tariffe_aziendali" ? voci : tabella === "tariffa_costi_varianti" ? prezzi : [];
     c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve({ data: righe, error: null as null }).then(ok, ko);
     return c;
@@ -41,7 +41,7 @@ const finto = vi.hoisted(() => {
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => finto.catena(t), rpc: finto.rpc } }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => finto.permessi }));
-vi.mock("@/components/listino/TariffaProdottiCollegati", () => ({ TariffaProdottiCollegati: () => null }));
+vi.mock("@/components/listino/TariffaProdottiCollegati", () => ({ TariffaProdottiCollegati: (): null => null }));
 vi.mock("@/hooks/useUserPermissions", () => ({ useUserPermissions: () => ({ data: { can_view_costs: true } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
