@@ -29,7 +29,7 @@ function orari(liberi: Record<string, string[]>, args: Record<string, unknown> =
     for (const m of ["select", "eq", "in", "limit"]) q[m] = () => q;
     return q;
   };
-  const config = { calendarioId: "k", giorniProposta: 7, soloFeriali: true, showroom: [] };
+  const config = { calendarioId: "k", giorniProposta: 7, soloFeriali: true, showroom: [] as string[] };
   const ctx = { admin: { from }, companyId: "c", contactId: "x", config, adesso: new Date("2026-12-28T09:00:00Z"), prenotazioniNelGiro: 0 };
   // deno-lint-ignore no-explicit-any
   return trovaStrumento("orari_liberi", config as any)!.handler(ctx as any, args);
