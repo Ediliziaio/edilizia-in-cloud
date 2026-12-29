@@ -5,7 +5,10 @@
   "registrare il nominativo di un privato",
   "mettere dentro un cliente",
   "salvare i dati di un cliente nuovo",
-  "inserire una ditta come cliente"
+  "inserire una ditta come cliente",
+  "creare un cliente privato con indirizzo di cantiere diverso dalla residenza",
+  "cliente privato con il cantiere a un altro indirizzo",
+  "inserisco un privato con indirizzo del cantiere diverso"
  ],
  "cli-importa-excel": [
   "ho la lista dei clienti su excel",
@@ -30,13 +33,18 @@
   "fare un preventivo nuovo",
   "mi serve fare un offerta",
   "calcolare quanto chiedere per il lavoro",
-  "devo fargli il conto"
+  "devo fargli il conto",
+  "inserire una voce da listino con misure e quantità",
+  "metto una voce del listino con misure e quantità",
+  "aggiungo una lavorazione dal listino con le misure"
  ],
  "VEN-1835": [
   "preventivo veloce",
   "fare un prezzo al volo",
   "stima rapida per un intervento",
-  "offerta solo per una parte dei lavori"
+  "offerta solo per una parte dei lavori",
+  "preparare un preventivo semplice senza computo",
+  "faccio un preventivo semplice senza computo"
  ],
  "VEN-1836": [
   "il cliente vuole cambiare l offerta",
@@ -49,7 +57,10 @@
   "preparare l offerta da firmare",
   "stampare il preventivo da portare al cliente",
   "controllare il pdf prima di mandarlo",
-  "come gli faccio avere il preventivo"
+  "come gli faccio avere il preventivo",
+  "registrare l’accettazione e allegare il preventivo firmato",
+  "il cliente ha accettato e allego il preventivo firmato",
+  "segno il preventivo come accettato"
  ],
  "VEN-1837": [
   "il cliente dice che non gli è arrivato il preventivo",
@@ -85,14 +96,38 @@
  "comm-fasi": [
   "dividere il lavoro in fasi",
   "segnare le lavorazioni del cantiere",
-  "fare le tappe dei lavori con le date"
+  "fare le tappe dei lavori con le date",
+  "inserire una lavorazione manuale su una commessa aperta",
+  "aggiungo a mano una lavorazione a una commessa aperta",
+  "inserisco una lavorazione in commessa",
+  "programmare le fasi di una commessa dalla data di inizio alla consegna",
+  "programmo le fasi della commessa fino alla consegna",
+  "faccio il cronoprogramma del cantiere"
  ],
  "comm-squadra-settimana": [
   "chi mando a lavorare domani",
   "organizzare gli operai per la settimana",
   "assegnare le persone ai cantieri",
   "programma della settimana",
-  "dove vanno i ragazzi"
+  "dove vanno i ragazzi",
+  "associare un lavoratore alla commessa",
+  "assegno un operaio a una commessa",
+  "metto un lavoratore sul cantiere",
+  "assegnare una squadra alla commessa",
+  "assegno la squadra alla commessa",
+  "mando una squadra su un cantiere",
+  "spostare una lavorazione di un giorno sul calendario",
+  "sposto un lavoro di un giorno sul calendario",
+  "rimando di un giorno una lavorazione",
+  "creare un turno e assegnare operatori e squadra",
+  "creo un turno per operai e squadra",
+  "organizzo i turni della settimana",
+  "controllare disponibilità e risolvere sovrapposizioni",
+  "un operaio è impegnato in due cantieri",
+  "controllo chi è libero e le sovrapposizioni",
+  "spostare un lavoro per maltempo e avvisare gli interessati",
+  "piove, sposto il lavoro e avviso la squadra",
+  "rimando un cantiere per maltempo"
  ],
  "comm-squadra-pubblica": [
   "avvisare la squadra di dove andare",
@@ -111,13 +146,19 @@
  ],
  "cant-rapportino": [
   "scrivere dal cantiere cosa abbiamo fatto oggi",
-  "l operaio deve compilare il resoconto della giornata"
+  "l operaio deve compilare il resoconto della giornata",
+  "accedere dal telefono e trovare il lavoro di oggi",
+  "dal telefono vedo il mio lavoro di oggi",
+  "dove devo andare oggi"
  ],
  "cant-rapportino-ufficio": [
   "segnare le ore fatte su un cantiere",
   "vedere quante ore hanno lavorato su quel cantiere",
   "inserire il lavoro di oggi della squadra",
-  "approvare le ore degli operai"
+  "approvare le ore degli operai",
+  "segnare un rapportino come controllato",
+  "segno un rapportino come controllato",
+  "ho controllato il rapportino"
  ],
  "pers-ferie-malattia": [
   "un dipendente è in malattia",
@@ -133,7 +174,10 @@
  "comm-variante": [
   "il cliente vuole un lavoro in più",
   "aggiungere un extra non previsto",
-  "lavori aggiuntivi già accettati"
+  "lavori aggiuntivi già accettati",
+  "registrare un extra richiesto dal cliente e quantificarne l’impatto",
+  "il cliente chiede un lavoro extra",
+  "segno un extra e quanto costa"
  ],
  "comm-guadagno": [
   "ci sto perdendo su questo lavoro",
@@ -141,7 +185,10 @@
   "il cantiere è in perdita",
   "sto spendendo troppo su quel lavoro",
   "quanto mi costa davvero questo lavoro",
-  "quanto mi sta costando il cantiere"
+  "quanto mi sta costando il cantiere",
+  "chiudere la commessa verificando margine finale e saldo da incassare",
+  "chiudo la commessa e controllo margine e saldo",
+  "il cantiere è finito, cosa resta da incassare"
  ],
  "comm-foto-documenti": [
   "dove metto le foto del lavoro",
@@ -156,12 +203,24 @@
   "come faccio a fare una fattura",
   "prima fattura come si fa",
   "creare una fattura nuova",
-  "voglio fatturare al cliente come faccio"
+  "voglio fatturare al cliente come faccio",
+  "configurare i dati per la fatturazione elettronica e controllare il primo documento",
+  "configuro la fattura elettronica e controllo la prima fattura",
+  "cosa serve per mandare la prima fattura allo sdi",
+  "creare una fattura di vendita da zero",
+  "creo una fattura da zero",
+  "faccio una fattura nuova"
  ],
  "fatt-commessa-acconto-sal-saldo": [
   "devo chiedere un acconto",
   "fatturare l anticipo del lavoro",
-  "fare la fattura di saldo del cantiere"
+  "fare la fattura di saldo del cantiere",
+  "emettere la fattura di saldo detraendo acconti e SAL precedenti",
+  "faccio la fattura di saldo togliendo gli acconti",
+  "fattura finale meno acconti e sal",
+  "creare una fattura partendo dalla commessa",
+  "faccio la fattura partendo dalla commessa",
+  "fatturo il cantiere"
  ],
  "fatt-registra-incasso": [
   "mi sono arrivati i soldi sul conto",
@@ -169,7 +228,10 @@
   "la banca mi ha accreditato il pagamento",
   "segnare che ha pagato",
   "ho preso un assegno dal cliente",
-  "dove metto che la fattura l'hanno pagata"
+  "dove metto che la fattura l'hanno pagata",
+  "registrare un incasso parziale e verificare il residuo",
+  "il cliente ha pagato solo una parte",
+  "registro un incasso parziale"
  ],
  "fatt-chi-deve-pagare": [
   "quanto mi devono",
@@ -201,7 +263,10 @@
  ],
  "fatt-pagare-fornitore": [
   "devo pagare il fornitore",
-  "ho fatto il bonifico al rivenditore"
+  "ho fatto il bonifico al rivenditore",
+  "registrare il pagamento di una fattura fornitore",
+  "segno che ho pagato la fattura del fornitore",
+  "registro il pagamento a un fornitore"
  ],
  "scad-da-pagare": [
   "cosa devo pagare questo mese",
@@ -219,7 +284,10 @@
  "acq-ordine-fornitore": [
   "ordinare materiale",
   "devo comprare della roba per il cantiere",
-  "fare un ordine al rivenditore"
+  "fare un ordine al rivenditore",
+  "creare una richiesta di acquisto dal cantiere",
+  "chiedo materiale dal cantiere",
+  "richiesta di acquisto dal cantiere"
  ],
  "acq-bolla-ricevuta": [
   "è arrivato il camion con la merce",
@@ -228,12 +296,18 @@
  ],
  "mag-carico": [
   "mettere in magazzino quello che è arrivato",
-  "è arrivata la merce in deposito"
+  "è arrivata la merce in deposito",
+  "caricare materiale acquistato e controllare la disponibilità",
+  "carico il materiale comprato e vedo quanto ne ho",
+  "è arrivata merce, la metto in magazzino"
  ],
  "mag-scarico-commessa": [
   "ho portato del materiale in cantiere",
   "prelevare sacchi dal magazzino per un lavoro",
-  "usare roba del deposito sul cantiere"
+  "usare roba del deposito sul cantiere",
+  "inserire articoli e prodotti nella commessa",
+  "metto articoli e prodotti nella commessa",
+  "aggiungo materiale al cantiere"
  ],
  "mag-reso-cantiere": [
   "è avanzata roba dal cantiere",
@@ -247,5 +321,146 @@
   "documento di trasporto per il furgone",
   "fare la bolla per consegnare la merce",
   "devo fare una bolla per portare il materiale in cantiere"
+ ],
+ "acc-prima-volta": [
+  "accedere per la prima volta e scegliere l’azienda corretta",
+  "entro per la prima volta",
+  "non so come fare il primo accesso"
+ ],
+ "acc-nuovo-utente": [
+  "creare un utente e verificare che riceva l’invito",
+  "creo un utente e gli mando l'invito",
+  "il nuovo utente non riceve l'invito"
+ ],
+ "acc-decidere-permessi": [
+  "consentire all’operaio di vedere solo i cantieri assegnati",
+  "l'operaio deve vedere solo i suoi cantieri",
+  "limito le commesse che vede un dipendente",
+  "verificare se un operatore vede la commessa assegnata",
+  "l'operatore vede la commessa che gli ho assegnato",
+  "controllo quali commesse vede un operatore"
+ ],
+ "250": [
+  "importare un prezzario e controllare codici, quantità e prezzi",
+  "importo un prezzario e controllo prezzi e quantità",
+  "caricare un prezzario da file"
+ ],
+ "1446": [
+  "creare un computo suddiviso per capitoli e lavorazioni",
+  "faccio un computo diviso in capitoli",
+  "creo un computo con capitoli e lavorazioni"
+ ],
+ "VEN-1830": [
+  "trasformare un preventivo accettato in commessa una sola volta",
+  "da preventivo accettato a commessa",
+  "trasformo il preventivo in commessa",
+  "trasferire le lavorazioni dal computo alla commessa e verificare le quantità",
+  "porto le lavorazioni del preventivo in commessa",
+  "passo le voci del computo nella commessa"
+ ],
+ "1306": [
+  "modificare la data di inizio della commessa",
+  "cambio la data di inizio della commessa",
+  "sposto l'inizio dei lavori",
+  "aprire indirizzo, istruzioni e documenti del cantiere",
+  "dove trovo indirizzo e documenti del cantiere",
+  "apro le istruzioni del cantiere"
+ ],
+ "959": [
+  "modificare le date di una singola lavorazione",
+  "cambio le date di una lavorazione",
+  "modifico inizio e fine di una fase"
+ ],
+ "80": [
+  "inviare la stessa richiesta di offerta a più subappaltatori",
+  "chiedo un'offerta a più subappaltatori",
+  "mando la stessa richiesta di preventivo a più ditte"
+ ],
+ "1087": [
+  "approvare, modificare o respingere una richiesta di materiale",
+  "approvo o rifiuto una richiesta di materiale",
+  "chi approva le richieste di materiale"
+ ],
+ "acq-bolla-noleggio": [
+  "registrare una consegna diretta in cantiere senza passaggio in deposito",
+  "il materiale è arrivato direttamente in cantiere",
+  "consegna in cantiere senza passare dal magazzino"
+ ],
+ "acq-arrivo-parziale": [
+  "gestire una consegna parziale e verificare il residuo",
+  "consegna parziale e cosa manca ancora",
+  "è arrivata solo parte della merce"
+ ],
+ "fatt-da-piu-ddt": [
+  "collegare più DDT a una fattura senza duplicare i costi",
+  "collego più bolle a una fattura senza contare due volte i costi",
+  "più ddt nella stessa fattura"
+ ],
+ "mezzi-attrezzo-a-operaio": [
+  "assegnare furgone, escavatore o attrezzatura a un cantiere",
+  "assegno il furgone o l'escavatore a un cantiere",
+  "metto un'attrezzatura su un cantiere"
+ ],
+ "pers-nuovo-operaio": [
+  "creare la scheda di un dipendente e collegarla all’utente",
+  "creo la scheda di un dipendente e la collego all'utente",
+  "assumo un operaio e gli do l'accesso"
+ ],
+ "716": [
+  "configurare contratto, ore mensili e costo azienda orario",
+  "metto contratto ore e costo orario di un dipendente",
+  "quanto mi costa all'ora un operaio"
+ ],
+ "778": [
+  "configurare il modello di rapportino e i campi obbligatori",
+  "imposto i campi obbligatori del rapportino",
+  "cambio il modello di rapportino"
+ ],
+ "866": [
+  "generare la prima nota per un periodo",
+  "genero la prima nota di un periodo",
+  "stampo la prima nota del mese"
+ ],
+ "cassa-contanti": [
+  "inserire manualmente un’entrata in prima nota",
+  "segno un'entrata in prima nota",
+  "registro a mano un incasso in contanti",
+  "registrare un’uscita di banca in prima nota",
+  "segno un'uscita di banca in prima nota",
+  "registro un addebito del conto"
+ ],
+ "cassa-previsione": [
+  "costruire la previsione di cassa a 30, 60 e 90 giorni",
+  "previsione di cassa a 30 60 e 90 giorni",
+  "quanti soldi avrò tra tre mesi"
+ ],
+ "1772": [
+  "aprire il dettaglio di un costo fino al documento di origine",
+  "da un costo arrivo al documento che lo ha generato",
+  "da dove viene questa spesa"
+ ],
+ "fatt-quanto-ho-fatturato": [
+  "separare ricavi contrattuali, maturati, fatturati e incassati",
+  "differenza tra fatturato incassato e da fatturare",
+  "ricavi del contratto e incassato"
+ ],
+ "prev-guadagno-prima-di-mandarlo": [
+  "calcolare margine diretto, margine finale e incidenza percentuale",
+  "calcolo il margine e la percentuale",
+  "quanto margine ho"
+ ],
+ "1": [
+  "completare anagrafica, dati fiscali e recapiti dell’impresa",
+  "completo anagrafica e dati fiscali della mia impresa",
+  "inserisco i dati della mia azienda"
+ ],
+ "1444": [
+  "confrontare offerte con prezzi, quantità ed esclusioni differenti",
+  "confronto le offerte di più ditte",
+  "quale preventivo dei subappaltatori conviene"
+ ],
+ "scad-senza-fattura": [
+  "inserire una scadenza manuale senza fattura",
+  "aggiungo una scadenza a mano"
  ]
 }
