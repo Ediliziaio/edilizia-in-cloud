@@ -205,6 +205,23 @@ export function TabellaCapitoli<V extends VoceTabella, P>({ config, value, onCha
       return next;
     }));
   };
+  const aggiornaCosto = (voce: V, campo: "costo_materiali" | "costo_manodopera", valore: number | null) => {
+    const p = voce.progressione_dati;
+    const stato = p?.costo?.stato;
+    if (stato !== "da_definire" && stato !== "confermato") {
+      updateVoce(voce.id, { [campo]: valore ?? 0 });
+      return;
+    }
+    // Come nel riepilogo progressivo, uno zero scritto completa la quota, un campo vuoto no.
+    const materiali = campo === "costo_materiali" ? valore : voce.costo_materiali;
+    const manodopera = campo === "costo_manodopera" ? valore : voce.costo_manodopera;
+    const totale = materiali != null && materiali >= 0 && manodopera != null && manodopera >= 0
+      ? materiali + manodopera : 0;
+    updateVoce(voce.id, {
+      [campo]: valore,
+      progressione_dati: aggiornaProgressioneDaValore(p, "costo", totale > 0 ? totale : null),
+    });
+  };
   const deleteVoce = (id: string) => onChange(value.filter((v) => v.id !== id).map((v, i) => ({ ...v, ordine: i })));
   const duplicateVoce = (id: string) => {
     const idx = value.findIndex((v) => v.id === id);
@@ -399,7 +416,7 @@ export function TabellaCapitoli<V extends VoceTabella, P>({ config, value, onCha
                                             {([["costo_materiali", t("Materiali"), Package], ["costo_manodopera", t("Manodopera"), HardHat]] as const).map(([campo, etichetta, Icona]) => (
                                               <label key={campo} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                 <Icona className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{etichetta}
-                                                <span className="grid w-full min-w-0 grid-cols-1"><CampoDecimale className="h-9 w-full px-1.5 text-right text-sm tabular-nums lg:h-7 lg:text-xs" decimaliMinimi={2} value={voce[campo] ?? null} onCommit={(v) => updateVoce(voce.id, { [campo]: v ?? 0 })} /></span>
+                                                <span className="grid w-full min-w-0 grid-cols-1"><CampoDecimale className="h-9 w-full px-1.5 text-right text-sm tabular-nums lg:h-7 lg:text-xs" decimaliMinimi={2} value={voce[campo] ?? null} onCommit={(v) => aggiornaCosto(voce, campo, v)} /></span>
                                               </label>
                                             ))}
                                           </div>

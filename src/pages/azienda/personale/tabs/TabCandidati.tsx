@@ -36,7 +36,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -477,11 +477,15 @@ function GestisciFasiDialog({ open, onOpenChange, fasi, candidati }: { open: boo
   const [nuovaFase, setNuovaFase] = useState("");
   const [daTogliere, setDaTogliere] = useState<FaseSelezione | null>(null);
   const contaIn = (faseId: string) => candidati.filter((c) => c.fase_id === faseId && esitoDi(c) === "in_selezione").length;
+  const inSelezione = daTogliere ? contaIn(daTogliere.id) : 0;
+  const rientro = inSelezione === 0 ? "" : inSelezione === 1
+    ? t("Il candidato in questa fase torna «Da smistare».")
+    : t("I {n} candidati in questa fase tornano «Da smistare».", { n: inSelezione });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{t("Le fasi della tua selezione")}</DialogTitle></DialogHeader>
-        <p className="text-xs text-muted-foreground -mt-2">{t("Rinomina, riordina o aggiungi fasi: la pipeline è la tua. Eliminando una fase, i candidati dentro tornano \"da smistare\".")}</p>
+        <DialogDescription className="text-xs -mt-2">{t("Il numero accanto a ogni fase conta solo le candidature in selezione.")}</DialogDescription>
         <div className="space-y-1.5">
           {fasi.map((f, i) => (
             <div key={f.id} className="flex items-center gap-1.5 rounded-lg border px-2 py-1.5">
@@ -504,7 +508,8 @@ function GestisciFasiDialog({ open, onOpenChange, fasi, candidati }: { open: boo
                 type="button"
                 className="text-slate-400 hover:text-destructive"
                 aria-label={t("Elimina fase {nome}", { nome: String(f.nome ?? "") })}
-                onClick={() => { if (contaIn(f.id) > 0) setDaTogliere(f); else del.mutate(f.id); }}
+                disabled={del.isPending}
+                onClick={() => setDaTogliere(f)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -520,7 +525,7 @@ function GestisciFasiDialog({ open, onOpenChange, fasi, candidati }: { open: boo
         {daTogliere && (
           <ConfermaTogli
             titolo={t("Eliminare «{nome}»?", { nome: daTogliere.nome })}
-            testo={contaIn(daTogliere.id) === 1 ? t("Il candidato in questa fase torna «Da smistare».") : t("I {n} candidati in questa fase tornano «Da smistare».", { n: contaIn(daTogliere.id) })}
+            testo={[rientro, t("La fase verrà rimossa anche dalle candidature concluse o archiviate. Gli esiti non cambiano.")].filter(Boolean).join(" ")}
             onConferma={() => del.mutate(daTogliere.id)}
             onClose={() => setDaTogliere(null)}
           />

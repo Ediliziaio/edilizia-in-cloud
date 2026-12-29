@@ -393,7 +393,7 @@ function DeliveriesSheet({
   canManage: boolean;
 }) {
   const t = useT();
-  const { data: deliveries = [], isLoading, isError, refetch } = useWebhookDeliveries(open ? webhook?.id ?? null : null, open);
+  const { data: deliveries = [], isLoading, isError, isSuccess, refetch } = useWebhookDeliveries(open ? webhook?.id ?? null : null, open);
   const retryMutation = useRetryDelivery(webhook?.id ?? null);
   const retryAll = useRetryFailedDeliveries(webhook?.id ?? null);
   const [soloFalliti, setSoloFalliti] = useState(false);
@@ -419,7 +419,9 @@ function DeliveriesSheet({
   })();
 
   const falliti = deliveries.filter((d) => d.status === "failed");
-  // Finiti i falliti il filtro si spegne da solo, altrimenti resterebbe un elenco vuoto.
+  // Un errore di lettura non equivale a un registro senza falliti.
+  if (soloFalliti && isSuccess && falliti.length === 0) setSoloFalliti(false);
+
   const elenco = soloFalliti && falliti.length > 0 ? falliti : deliveries;
   const visibleDeliveries = elenco.slice(0, visibleCount);
   const hasMore = visibleCount < elenco.length;

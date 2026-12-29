@@ -38,7 +38,8 @@ import { lazy, Suspense, useState, useMemo, useEffect, useRef, useCallback, type
 import { ModelloDelPreventivo } from "@/components/preventivatore/ModelloDelPreventivo";
 import { Cointestatario } from "@/components/preventivatore/Cointestatario";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidaElencoPreventiviFv } from "@/lib/fotovoltaico/elencoPreventivi";
 import { useAuth } from "@/contexts/AuthContext";
 import { EnergyQuoteImport } from "@/components/sopralluoghi/EnergyQuoteImport";
 import { applyEnergyFvImport, energySurveyOrigin } from "@/lib/surveys/energyQuote";
@@ -288,6 +289,7 @@ function FotovoltaicoWizard() {
   // Company effettiva del frontend (multi-azienda): serve a creare il progetto
   // sotto l'azienda selezionata nello switcher, non sotto la primaria del profilo.
   const effectiveCompanyId = useEffectiveCompanyId();
+  const queryClient = useQueryClient();
   const atomicConfiguration = useConfigurazioneAtomica();
   const localConversationalAi = consentiPreventivoConversazionale(effectiveCompanyId);
   const [conversationOpen,setConversationOpen]=useState(false);
@@ -1107,6 +1109,7 @@ function FotovoltaicoWizard() {
         // Difesa: se la edge function risponde senza progetto_id non avanziamo
         // con id undefined (gli step successivi farebbero no-op silenziosi).
         if (!newId) throw new Error("Risposta del server priva di progetto_id");
+        invalidaElencoPreventiviFv(queryClient, effectiveCompanyId);
         if (!mountedRef.current) return false;
         setProgettoId(newId);
         daSalvare.current.delete(2);
