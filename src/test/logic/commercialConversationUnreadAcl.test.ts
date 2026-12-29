@@ -279,3 +279,77 @@ it('reads inbound WhatsApp messages once and keeps the same count and the same d
   await query('DELETE FROM whatsapp_messages WHERE id=$1', [id(72)]);
   expect((await conteggi()).staff).toBe(prima.staff - 1);
 });
+
+// 29/12/2026: il permesso si controllava anche sui messaggi già letti, che non possono cambiare il conteggio.
+it('checks only the messages after the last reading and keeps the same count on random data', async () => {
+  const nome = 'messaggi_non_letti_solo_da_leggere.sql';
+  const pubblicata = readdirSync('supabase/migrations').find((f) => f.endsWith(`_${nome}`));
+  const sql = readFileSync(pubblicata ? `supabase/migrations/${pubblicata}` : `supabase/migrations-pending/${nome}`, 'utf8');
+  await owner();
+  const metadati = (await invokerMetadata()).rows;
+  const f = (await query<{ nome: string; def: string }>(`SELECT proname nome,pg_get_functiondef(oid) def FROM pg_proc
+    WHERE proname='commercial_rls_rpc_'||'public.conversazioni_non_lette(uuid)'::regprocedure::oid`)).rows[0];
+  await db.exec(f.def.split(`private.${f.nome}`).join('public.non_lette_prima'));
+  await db.exec('GRANT EXECUTE ON FUNCTION public.non_lette_prima(uuid) TO authenticated');
+  await db.exec(sql);
+  await db.exec(sql);
+  expect((await invokerMetadata()).rows).toEqual(metadati);
+
+  let seme = 7;
+  const caso = (n: number) => { seme = (seme * 1103515245 + 12345) % 2147483648; return Math.floor(seme / 65536) % n; };
+  const CLIENTI = [id(900), id(901), id(902)], CONTATTI = [id(910), id(911), id(912), id(913), id(914)];
+  const numero = (n: number) => `33300000${String(n).padStart(2, '0')}`;
+  await query("INSERT INTO profiles(id,company_id) SELECT unnest($1::uuid[]),$2", [CLIENTI, C]);
+  const visti = new Set<string>();
+  for (let giro = 0; giro < 30; giro++) {
+    await owner();
+    await query("DELETE FROM whatsapp_messages WHERE company_id=$1", [C]);
+    await query("DELETE FROM messaging_messages WHERE company_id=$1", [C]);
+    await query("DELETE FROM messaging_conversations WHERE company_id=$1", [C]);
+    await query("DELETE FROM conversazioni WHERE company_id=$1", [C]);
+    await query("DELETE FROM marketing_contacts WHERE id=ANY($1::uuid[])", [CONTATTI]);
+    for (const [i, c] of CLIENTI.entries())
+      await query("UPDATE profiles SET customer_type=$2,phone=$3 WHERE id=$1", [c, caso(4) ? 'private' : null, caso(5) ? `+39 ${numero(i)}` : null]);
+    for (const [i, c] of CONTATTI.entries())
+      await query("INSERT INTO marketing_contacts(id,company_id,phone,telefono_normalized,commercial_pipeline_id) VALUES($1,$2,$3,$4,$5)",
+        [c, C, `39${numero(i)}`, caso(4) ? `39${numero(i)}` : null, caso(4) ? null : PIPE]);
+    for (const [tipo, elenco] of [['cliente', CLIENTI], ['contatto', CONTATTI]] as const) for (const e of elenco) {
+      const letto = caso(4);
+      if (letto) await query("INSERT INTO conversazioni(company_id,entita_tipo,entita_id,last_read_at) VALUES($1,$2,$3,CASE WHEN $4=1 THEN NULL ELSE now()-make_interval(hours=>$5) END)", [C, tipo, e, letto, caso(12)]);
+    }
+    for (let m = 0; m < 14; m++) {
+      const chi = caso(5);
+      await query(`INSERT INTO whatsapp_messages(id,company_id,contact_id,direction,from_phone,to_phone,created_at,commercial_pipeline_id)
+        VALUES(gen_random_uuid(),$1,$2,$3,$4,'390000',now()-make_interval(hours=>$5),$6)`,
+      [C, caso(3) ? CONTATTI[chi] : null, caso(4) ? 'inbound' : 'outbound', `39${numero(chi)}`, caso(12), caso(3) ? null : PIPE]);
+    }
+    for (let m = 0; m < 3; m++) {
+      const conversazione = id(1000 + m);
+      await query("INSERT INTO messaging_conversations(id,company_id,phone_number) VALUES($1,$2,$3)", [conversazione, C, `+39 ${numero(caso(5))}`]);
+      await query("INSERT INTO messaging_messages(id,company_id,conversation_id,sender_type,created_at) VALUES(gen_random_uuid(),$1,$2,$3,now()-make_interval(hours=>$4))",
+        [C, conversazione, caso(4) ? 'contact' : 'agent', caso(12)]);
+    }
+    for (const chi of [STAFF, ADMIN]) {
+      await actor(chi);
+      const prima = (await query<{ n: number }>('SELECT public.non_lette_prima($1) n', [C])).rows[0].n;
+      expect(await count(), `giro ${giro}`).toBe(prima);
+      visti.add(`${chi === ADMIN}:${prima}`);
+    }
+  }
+  expect(visti.size).toBeGreaterThan(6);
+
+  // Un messaggio già letto non arriva nemmeno al controllo dei permessi; a chi non è dell'azienda non si dice nulla.
+  await owner();
+  await query("DELETE FROM whatsapp_messages WHERE company_id=$1", [C]);
+  await query("UPDATE profiles SET customer_type=NULL WHERE id=ANY($1::uuid[])", [CLIENTI]);
+  await query("INSERT INTO whatsapp_messages(id,company_id,contact_id,direction,from_phone,created_at) VALUES($1,$2,$3,'inbound','391',now())", [id(950), C, CONTATTI[0]]);
+  const daLeggere = async (azienda: string, letto: object) => (await query<{ v: string[] }>(
+    'SELECT private.whatsapp_arrivo_da_leggere($1,$2) v', [azienda, JSON.stringify(letto)])).rows[0].v;
+  await actor();
+  expect(await daLeggere(C, {})).toEqual([id(950)]);
+  expect(await daLeggere(C, { [`contatto:${CONTATTI[0]}`]: '2100-01-01T00:00:00Z' })).toEqual([]);
+  await actor(id(60), FOREIGN);
+  expect(await daLeggere(C, {})).toEqual([]);
+  await owner();
+  expect((await query<{ v: boolean }>("SELECT has_function_privilege('anon','private.whatsapp_arrivo_da_leggere(uuid,jsonb)','execute') v")).rows[0].v).toBe(false);
+}, 120_000);

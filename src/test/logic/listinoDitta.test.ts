@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
+import { margineUnitarioDitta, prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
 import { prezzoValidoIl, varianteDellaSquadra, variantiPerSquadre, vociListinoPerDitta } from "@/lib/orders/costoDitta";
 
 const p = (x: Partial<PrezzoDitta>): PrezzoDitta => ({
@@ -101,4 +101,19 @@ it("simula aumenti, riduzioni e ricarico solo dove esiste un accordo",()=>{
   expect(calcola("-100")).toEqual([]);
   expect(calcola("abc")).toEqual([]);
   expect(prezzi.get("posa")?.principale?.costo).toBe(20);
+});
+
+it("margine sul venduto a quattro decimali e nessuna stima se manca un importo", () => {
+  expect(margineUnitarioDitta(40, 30)).toEqual({ euro: 10, percentuale: 25 });
+  expect(margineUnitarioDitta(2, 2.0001)?.euro).toBe(-0.0001);
+  expect(margineUnitarioDitta(20, 0)?.percentuale).toBe(100);
+  expect(margineUnitarioDitta(0, 3)).toBeNull();
+  expect(margineUnitarioDitta(22, null)).toBeNull();
+  expect(margineUnitarioDitta(null, 22)).toBeNull();
+});
+
+it("mostra tutte le squadre della ditta ed esclude associazioni discordanti", () => {
+  const voci = [{ external_team_id: "a" }, { external_team_id: "b" }, { external_team_id: "c" },
+    { external_team_id: "b", subappaltatore_id: "altra" }];
+  expect(vociListinoPerDitta(voci, { anagraficaId: "rossi", squadreIds: new Set(["a", "b"]) })).toEqual(voci.slice(0, 2));
 });
