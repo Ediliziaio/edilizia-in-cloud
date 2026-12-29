@@ -133,6 +133,12 @@ for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.end
 // Lo stesso vale per le guide di dettaglio, che parlano di prove, demo e riprese.
 for (const g of guide) g.dettaglio = perUtente(g.dettaglio);
 
+// Avvisi per le funzioni che nel gestionale non si possono ancora usare.
+const avvisi = JSON.parse(readFileSync(new URL("./avvisi.json", import.meta.url), "utf8"));
+for (const { indice, dettaglio } of guide) {
+  if (avvisi[indice.id]) dettaglio.attenzione = [avvisi[indice.id], dettaglio.attenzione].filter(Boolean).join(" ");
+}
+
 // Le schermate valgono solo per quel video e per quel numero di passi: se uno dei due cambia, spariscono.
 for (const { indice, dettaglio } of guide) {
   const s = schermate[indice.id];
