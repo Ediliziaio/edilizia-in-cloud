@@ -84853,5 +84853,16 @@ const dizionario: Dizionario = {
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Avizul nu este confirmat: există marfă sosită fără aviz. Deschide comanda ca s-o legi sau să marchezi că este altă livrare, apoi confirmă din nou.",
   "Tolte le note di credito: {importo}": "După notele de credit: {importo}",
   "Quota della finanziaria esclusa": "Partea finanțatorului este exclusă",
+  "Ordina il menu": "Ordonează meniul",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Trage elementele în ordinea preferată. Se schimbă doar meniul tău.",
+  "Sempre in cima": "Mereu sus",
+  "Sposta su: {nome}": "Mută în sus: {nome}",
+  "Sposta giù: {nome}": "Mută în jos: {nome}",
+  "Torna all'ordine iniziale": "Revino la ordinea inițială",
+  "Prezzo nostro": "Prețul nostru",
+  "Il prezzo a cui la vendiamo al cliente": "Prețul la care o vindem clientului",
+  "Quanto costa a noi farla": "Cât ne costă pe noi să o facem",
+  "% sul costo": "% față de cost",
+  "Quanto resta a noi se la fa la ditta": "Cât ne rămâne dacă o face firma",
 };
 export default dizionario;

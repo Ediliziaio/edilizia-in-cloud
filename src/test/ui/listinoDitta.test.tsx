@@ -11,7 +11,7 @@ import { ListinoDitta } from "@/components/subappaltatori/ListinoDitta";
 
 const finto = vi.hoisted(() => {
   const voci: Array<Record<string, unknown>> = [
-    { id: "intonaco", nome: "Intonaco civile", codice: "INT", tipo: "manodopera", unita: "mq", unita_fatturazione: "mq", prezzo_costo: 15, costo_interno: 15, costo_default: 15, attivo: true, external_team_id: null, subappaltatore_id: null },
+    { id: "intonaco", nome: "Intonaco civile", codice: "INT", tipo: "manodopera", unita: "mq", unita_fatturazione: "mq", prezzo_costo: 15, costo_interno: 15, costo_default: 15, prezzo_vendita: 28, attivo: true, external_team_id: null, subappaltatore_id: null },
     { id: "rasatura", nome: "Rasatura", codice: null, tipo: "manodopera", unita: "mq", unita_fatturazione: "mq", prezzo_costo: 8, costo_interno: 8, costo_default: 8, attivo: true, external_team_id: null, subappaltatore_id: null },
     { id: "punto-luce", nome: "Punto luce", codice: null, tipo: "manodopera", unita: "pz", unita_fatturazione: "pz", prezzo_costo: 38, costo_interno: 38, costo_default: 38, attivo: true, external_team_id: null, subappaltatore_id: "rossi" },
     { id: "voce-bianchi", nome: "Voce di Bianchi", codice: null, tipo: "manodopera", unita: "pz", unita_fatturazione: "pz", prezzo_costo: 1, costo_interno: 1, costo_default: 1, attivo: true, external_team_id: null, subappaltatore_id: "bianchi" },
@@ -54,9 +54,28 @@ describe("Listino della ditta", () => {
     // Il prezzo valido oggi (14), non quello chiuso al 30/09 (13).
     expect(screen.getByLabelText("Prezzo di Rossi srl per Intonaco civile")).toHaveValue("14,00");
     expect(screen.getByLabelText("Prezzo di Rossi srl per Rasatura")).toHaveValue("");
-    expect(screen.getByText("-6,7% sul nostro")).toBeInTheDocument();
+    expect(screen.getByText("-6,7% sul costo")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Prezzi passati \(1\)/ }));
     expect(screen.getByText(/dal 01\/01\/2026 al 30\/09\/2026/)).toBeInTheDocument();
+  });
+
+  it("accanto al prezzo della ditta ci sono il prezzo nostro e il costo reale, col margine che resta", async () => {
+    apri({ canViewCosts: true, canViewOrderAmounts: true, canViewMargins: true });
+    await screen.findByText("Intonaco civile");
+    for (const colonna of ["Prezzo nostro", "Costo reale", "Prezzo della ditta"]) expect(screen.getByText(colonna)).toBeInTheDocument();
+    expect(screen.getByText(/^28,00/)).toBeInTheDocument();
+    expect(screen.getByText("Margine 50%")).toBeInTheDocument(); // vendiamo a 28, la ditta chiede 14
+  });
+
+  it("il prezzo di vendita lo vede solo chi vede gli importi, il margine solo chi vede i margini", async () => {
+    apri({ canViewCosts: true, canViewOrderAmounts: false, canViewMargins: true });
+    await screen.findByText("Intonaco civile");
+    expect(screen.queryByText("Prezzo nostro")).not.toBeInTheDocument();
+    expect(screen.queryByText(/28,00|Margine/)).not.toBeInTheDocument();
+    cleanup();
+    apri({ canViewCosts: true, canViewOrderAmounts: true, canViewMargins: false });
+    expect(await screen.findByText(/^28,00/)).toBeInTheDocument();
+    expect(screen.queryByText(/Margine/)).not.toBeInTheDocument();
   });
 
   it("salva solo i prezzi cambiati, dalla data scelta", async () => {

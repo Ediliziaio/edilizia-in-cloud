@@ -84571,5 +84571,16 @@ const dizionario: Dizionario = {
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "The delivery note is not confirmed: some goods arrived without one. Open the order to link them or mark that it is a different delivery, then confirm again.",
   "Tolte le note di credito: {importo}": "After credit notes: {importo}",
   "Quota della finanziaria esclusa": "Finance company share excluded",
+  "Ordina il menu": "Arrange the menu",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Drag the items into the order you prefer. Only your own menu changes.",
+  "Sempre in cima": "Always at the top",
+  "Sposta su: {nome}": "Move up: {nome}",
+  "Sposta giù: {nome}": "Move down: {nome}",
+  "Torna all'ordine iniziale": "Restore the original order",
+  "Prezzo nostro": "Our price",
+  "Il prezzo a cui la vendiamo al cliente": "The price we charge the customer",
+  "Quanto costa a noi farla": "What it costs us to do it",
+  "% sul costo": "% vs cost",
+  "Quanto resta a noi se la fa la ditta": "What we keep if the contractor does it",
 };
 export default dizionario;

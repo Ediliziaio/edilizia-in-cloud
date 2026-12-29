@@ -84571,5 +84571,16 @@ const dizionario: Dizionario = {
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "El albarán no está confirmado: hay mercancía llegada sin albarán. Abre el pedido para vincularla o indicar que es otra entrega y vuelve a confirmar.",
   "Tolte le note di credito: {importo}": "Descontando abonos: {importo}",
   "Quota della finanziaria esclusa": "Parte de la financiera excluida",
+  "Ordina il menu": "Ordenar el menú",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Arrastra los elementos en el orden que prefieras. Solo cambia tu menú.",
+  "Sempre in cima": "Siempre arriba",
+  "Sposta su: {nome}": "Subir: {nome}",
+  "Sposta giù: {nome}": "Bajar: {nome}",
+  "Torna all'ordine iniziale": "Volver al orden inicial",
+  "Prezzo nostro": "Nuestro precio",
+  "Il prezzo a cui la vendiamo al cliente": "El precio al que la vendemos al cliente",
+  "Quanto costa a noi farla": "Lo que nos cuesta hacerla",
+  "% sul costo": "% sobre el coste",
+  "Quanto resta a noi se la fa la ditta": "Lo que nos queda si la hace la empresa",
 };
 export default dizionario;

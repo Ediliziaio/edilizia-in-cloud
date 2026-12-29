@@ -84571,5 +84571,16 @@ const dizionario: Dizionario = {
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "بون التسليم ما تأكدش: كاينة سلعة وصلات بلا بون. حل الطلبية باش تربطها ولا تبين بلي هي تسليمة خرى، ومن بعد أكد عاوتاني.",
   "Tolte le note di credito: {importo}": "من بعد خصم إشعارات الدائن: {importo}",
   "Quota della finanziaria esclusa": "بلا الحصة اللي كتخلصها شركة التمويل",
+  "Ordina il menu": "رتّب القائمة",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "جرّ العناصر للترتيب اللي بغيتي. غير القائمة ديالك اللي كتبدّل.",
+  "Sempre in cima": "ديما الفوق",
+  "Sposta su: {nome}": "طلّع: {nome}",
+  "Sposta giù: {nome}": "هبّط: {nome}",
+  "Torna all'ordine iniziale": "رجع للترتيب الأول",
+  "Prezzo nostro": "الثمن ديالنا",
+  "Il prezzo a cui la vendiamo al cliente": "الثمن اللي كنبيعوها بيه للكليان",
+  "Quanto costa a noi farla": "شحال كتكلفنا",
+  "% sul costo": "% على التكلفة",
+  "Quanto resta a noi se la fa la ditta": "شحال كيبقى لينا إلا دارتها الشركة",
 };
 export default dizionario;

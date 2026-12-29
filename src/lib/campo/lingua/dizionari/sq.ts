@@ -84833,5 +84833,16 @@ const dizionario: Dizionario = {
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Fletëdorëzimi nuk është konfirmuar: ka mall të mbërritur pa fletëdorëzim. Hap porosinë për ta lidhur ose për të shënuar që është një dorëzim tjetër, pastaj konfirmo përsëri.",
   "Tolte le note di credito: {importo}": "Pas notave të kreditit: {importo}",
   "Quota della finanziaria esclusa": "Pjesa e financuesit e përjashtuar",
+  "Ordina il menu": "Rendit menynë",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Tërhiqi zërat në radhën që preferon. Ndryshon vetëm menyja jote.",
+  "Sempre in cima": "Gjithmonë në krye",
+  "Sposta su: {nome}": "Zhvendos lart: {nome}",
+  "Sposta giù: {nome}": "Zhvendos poshtë: {nome}",
+  "Torna all'ordine iniziale": "Kthehu te radha fillestare",
+  "Prezzo nostro": "Çmimi ynë",
+  "Il prezzo a cui la vendiamo al cliente": "Çmimi me të cilin ia shesim klientit",
+  "Quanto costa a noi farla": "Sa na kushton ne ta bëjmë",
+  "% sul costo": "% mbi koston",
+  "Quanto resta a noi se la fa la ditta": "Sa na mbetet nëse e bën firma",
 };
 export default dizionario;

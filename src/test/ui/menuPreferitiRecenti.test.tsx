@@ -1,17 +1,18 @@
 import "@testing-library/jest-dom/vitest";
 import { useEffect } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import OrdinaMenu from "@/components/layouts/OrdinaMenu";
 import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
 import { useAllineaPreferiti, useMenuPersonale, useSegnaRecenti } from "@/hooks/useMenuPersonale";
-import { MAX_PREFERITI } from "@/lib/menu/menuPersonale";
+import { gruppiSezione, inOrdine, MAX_PREFERITI } from "@/lib/menu/menuPersonale";
 import { macroAreas } from "@/lib/sidebarConfig";
 
 const ORDINE = "11111111-1111-4111-8111-111111111111";
-const s = vi.hoisted(() => ({ utente: "u1", azienda: "a1", errore: false, avviso: vi.fn(), server: {} as Record<string, string[]>, senzaTabella: false, invii: 0, ordini: [] as { id: string; company_id: string; order_code: string; description: string }[] }));
+const s = vi.hoisted(() => ({ utente: "u1", azienda: "a1", errore: false, avviso: vi.fn(), server: {} as Record<string, string[]>, ordini_menu: {} as Record<string, string[]>, finestra: false, senzaTabella: false, invii: 0, ordini: [] as { id: string; company_id: string; order_code: string; description: string }[] }));
 vi.mock("sonner", () => ({ toast: { info: s.avviso } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: s.utente }, effectiveCompany: { id: s.azienda } }) }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -22,9 +23,10 @@ vi.mock("@/integrations/supabase/client", () => ({
         const errore = () => (s.senzaTabella ? new Error("tabella assente") : null);
         const m = {
           select: () => m, eq: (_c: string, v: string) => { filtri.push(v); return m; },
-          maybeSingle: async () => { const voci = s.server[filtri.join()]; return { data: errore() || !voci ? null : { voci }, error: errore() }; },
-          upsert: async (r: { user_id: string; company_id: string; voci: string[] }) => {
-            s.invii += 1; if (!s.senzaTabella) s.server[[r.user_id, r.company_id].join()] = r.voci; return { error: errore() };
+          maybeSingle: async () => { const voci = s.server[filtri.join()]; return { data: errore() || !voci ? null : { voci, ordine: s.ordini_menu[filtri.join()] ?? [] }, error: errore() }; },
+          upsert: async (r: { user_id: string; company_id: string; voci: string[]; ordine: string[] }) => {
+            const chi = [r.user_id, r.company_id].join();
+            s.invii += 1; if (!s.senzaTabella) { s.server[chi] = r.voci; s.ordini_menu[chi] = r.ordine; } return { error: errore() };
           },
         };
         return m;
@@ -41,6 +43,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 const tutte = macroAreas.flatMap((a) => a.items);
+const finanza = macroAreas.find((a) => a.id === "area_finanza")!;
 const naviga: { a?: ReturnType<typeof useNavigate> } = {};
 const vai = (url: string) => naviga.a!(url);
 function Menu({ vietate, pronto }: { vietate: string[]; pronto: boolean }) {
@@ -52,6 +55,10 @@ function Menu({ vietate, pronto }: { vietate: string[]; pronto: boolean }) {
   useAllineaPreferiti(pronto);
   return <>
     <PreferitiRecenti menu={menu} />
+    <ol data-testid="finanza">{gruppiSezione("area_finanza", finanza.items, menu.ordine).flatMap((g) => g.items).map((v) => <li key={v.url}>{v.title}</li>)}</ol>
+    {s.finestra && <OrdinaMenu menu={menu} inCima={[]} onChiudi={() => { }}
+      sezioni={inOrdine(macroAreas.filter((a) => ["area_finanza", "area_persone"].includes(a.id)), (a) => a.id, menu.ordine)
+        .map((area) => ({ area, voci: area.items, gruppi: gruppiSezione(area.id, area.items, menu.ordine) }))} />}
     <div data-testid="voci">{tutte.map((v) => <StellaPreferito key={v.url} nome={v.title} preferito={menu.ePreferito(v.url)} onClick={() => menu.alterna(v.url)} />)}</div>
   </>;
 }
@@ -66,10 +73,12 @@ const stella = (nome: string) => within(screen.getByTestId("voci")).getByRole("b
 
 beforeEach(() => {
   window.matchMedia ??= (() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
-  localStorage.clear(); qc = client(); Object.assign(s, { utente: "u1", azienda: "a1", errore: false, server: {}, senzaTabella: false, invii: 0 }); s.avviso.mockClear();
+  localStorage.clear(); localStorage.setItem("eic-menu:recenti-aperti", "1"); qc = client(); Object.assign(s, { utente: "u1", azienda: "a1", errore: false, server: {}, ordini_menu: {}, finestra: false, senzaTabella: false, invii: 0 }); s.avviso.mockClear();
   s.ordini = [{ id: ORDINE, company_id: "a1", order_code: "C-12", description: "Appartamento Giordano" }];
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); configure({ defaultHidden: false }); });
+/* Con la finestra aperta il menu dietro è nascosto ai lettori di schermo: le prove lo guardano lo stesso. */
+const conFinestra = () => { s.finestra = true; configure({ defaultHidden: true }); };
 
 it("senza preferiti e senza recenti non occupa spazio", () => {
   render(albero());
@@ -176,5 +185,50 @@ it("se il server non risponde i preferiti restano qui, e partono quando torna", 
   unmount(); qc = client(); s.senzaTabella = false; s.server["u1,a1"] = ["/azienda/ordini"];
   render(albero());
   await waitFor(() => expect(s.server["u1,a1"]).toEqual(["/azienda/magazzino"]), { timeout: 3000 });
+  expect(nomi("Preferiti")).toEqual(["Magazzino"]);
+});
+
+it("«Aperti di recente» è una riga sola finché non si apre, e resta come la si lascia", async () => {
+  localStorage.removeItem("eic-menu:recenti-aperti");
+  const { unmount } = render(albero());
+  await waitFor(() => { vai("/azienda/magazzino"); expect(gruppo("Aperti di recente")).toBeInTheDocument(); });
+  const tendina = () => within(gruppo("Aperti di recente")!).getByRole("button", { name: "Aperti di recente", hidden: true });
+  expect(tendina()).toHaveAttribute("aria-expanded", "false");
+  expect(within(gruppo("Aperti di recente")!).queryAllByRole("link", { hidden: true })).toHaveLength(0);
+  fireEvent.click(tendina());
+  expect(nomi("Aperti di recente")).toEqual(["Magazzino"]);
+  unmount(); render(albero());
+  expect(tendina()).toHaveAttribute("aria-expanded", "true");
+});
+
+const freccia = (nome: string) => fireEvent.click(screen.getByRole("button", { name: nome }));
+const ordineFinanza = () => within(screen.getByTestId("finanza")).getAllByRole("listitem", { hidden: true }).map((x) => x.textContent);
+
+it("preferiti e voci del menu si spostano, e si ritrovano nello stesso ordine su un altro computer", async () => {
+  conFinestra();
+  const { unmount } = render(albero());
+  fireEvent.click(stella("Magazzino")); fireEvent.click(stella("Commesse")); fireEvent.click(stella("Clienti"));
+  freccia("Sposta su: Clienti");
+  expect(nomi("Preferiti")).toEqual(["Magazzino", "Clienti", "Commesse"]);
+  freccia("Voci di Finanza");
+  freccia("Sposta su: Scadenzario");
+  expect(ordineFinanza().slice(0, 2)).toEqual(["Scadenzario", "Fatture"]);
+  await waitFor(() => expect(s.ordini_menu["u1,a1"]).toContain("/azienda/scadenzario"), { timeout: 3000 });
+  unmount(); localStorage.clear(); qc = client();
+  render(albero());
+  await waitFor(() => expect(nomi("Preferiti")).toEqual(["Magazzino", "Clienti", "Commesse"]));
+  expect(ordineFinanza().slice(0, 2)).toEqual(["Scadenzario", "Fatture"]);
+});
+
+it("si può tornare all'ordine iniziale, senza perdere i preferiti", () => {
+  conFinestra();
+  render(albero());
+  const prima = ordineFinanza();
+  fireEvent.click(stella("Magazzino"));
+  expect(screen.getByRole("button", { name: "Torna all'ordine iniziale" })).toBeDisabled();
+  freccia("Voci di Finanza"); freccia("Sposta giù: Fatture"); freccia("Sposta giù: Contabilità");
+  expect(ordineFinanza()).not.toEqual(prima);
+  freccia("Torna all'ordine iniziale");
+  expect(ordineFinanza()).toEqual(prima);
   expect(nomi("Preferiti")).toEqual(["Magazzino"]);
 });
