@@ -33,11 +33,15 @@ describe("guide divise per argomento", () => {
   });
 
   it("la ricerca trova una frase scritta dentro la guida e la apre in quel punto", async () => {
+    const scorre = vi.fn();
+    Element.prototype.scrollIntoView = scorre;
     render(<MemoryRouter><GuideContenuto /></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText("Cerca nelle guide"), { target: { value: "apri la fattura" } });
     const trovate = await screen.findByRole("region", { name: "Trovato dentro le guide" }, { timeout: 20_000 });
     fireEvent.click(within(trovate).getAllByRole("button")[0]);
     await waitFor(() => expect(document.querySelector('[data-dove="passo-0"]')?.getAttribute("data-trovato")).toBe("si"));
+    // Immediato: con lo scorrimento animato le schermate in arrivo lo interrompevano.
+    expect(scorre).toHaveBeenCalledWith({ block: "center", behavior: "instant" });
     fireEvent.click(screen.getByRole("button", { name: /Torna ai risultati/ }));
     expect(screen.getByRole("region", { name: "Trovato dentro le guide" })).toBeTruthy();
   });

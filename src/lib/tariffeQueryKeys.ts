@@ -20,7 +20,15 @@ import type { QueryClient } from "@tanstack/react-query";
  * Chiavi note che leggono dalla tabella `tariffe_aziendali` (o usano le
  * tariffe come dato derivato). Le elenchiamo esplicitamente per autodoc.
  */
+export const LISTINO_DITTA_KEYS = [
+  ["listino-ditta"], ["listino-ditta-richiesta"], ["ditte-contratti-commessa"],
+  ["listino-manodopera-voci"], ["margine-breakdown"],
+] as const;
+
 export const TARIFFE_QUERY_KEYS = [
+  ...LISTINO_DITTA_KEYS,
+  ["prodotti-listino-computo"],
+  ["order_work_phases"], ["order-external-teams"],
   // Pannello admin /azienda/impostazioni/tariffe (SettingsTariffe)
   ["tariffe-aziendali-full"],
   // Form anagrafica articolo (FamilyEditor step 4 Manodopera)

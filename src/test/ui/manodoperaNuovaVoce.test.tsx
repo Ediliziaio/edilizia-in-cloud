@@ -388,3 +388,35 @@ describe("Nuova voce: se non va a buon fine lo dice in italiano", () => {
     expect(api.success).not.toHaveBeenCalled();
   });
 });
+
+describe("Modifica del prezzo aziendale dalla scheda ditta", () => {
+  const voce: Tariffa = { id: "v1", company_id: "company-1", nome: "Posa", tipo: "posa", unita_fatturazione: "pz", prezzo_vendita: 130, costo_interno: 100, attivo: true };
+  it("annullare conserva la bozza, confermare salva una sola volta sul record originale", async () => {
+    render(<TariffaDialog {...props} editing={voce} />);
+    changeFormControl(screen.getByLabelText(/^Prezzo di vendita/), { target: { value: "152,50" } });
+    fireEvent.click(salva());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/130,00.*152,50/);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Manodopera e servizi");
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla modifica" }));
+    expect(api.update).not.toHaveBeenCalled();
+    fireEvent.click(salva());
+    fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledOnce());
+    expect(api.update).toHaveBeenCalledOnce();
+    expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ prezzo_vendita: 152.5, costo_interno: 100 }));
+    expect(api.eq).toHaveBeenCalledWith("id", "v1");
+    expect(api.eq).toHaveBeenCalledWith("company_id", "company-1");
+    expect(api.eq).toHaveBeenCalledWith("prezzo_vendita", 130);
+  });
+  it("conferma anche il ricalcolo dal costo e non annuncia un salvataggio se il prezzo è cambiato altrove", async () => {
+    render(<TariffaDialog {...props} editing={{ ...voce, prezzo_modo: "dal_costo", ricarico_pct: 30 }} />);
+    changeFormControl(screen.getByLabelText("Costo diretto"), { target: { value: "110" } });
+    fireEvent.click(salva());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/130,00.*143,00/);
+    expect(api.update).not.toHaveBeenCalled();
+    api.single.mockResolvedValueOnce({ data: null, error: { code: "PGRST116" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
+    await waitFor(() => expect(api.error).toHaveBeenCalled());
+    expect(props.onSaved).not.toHaveBeenCalled();
+  });
+});
