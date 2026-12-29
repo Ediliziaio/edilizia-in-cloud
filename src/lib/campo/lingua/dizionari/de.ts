@@ -70758,6 +70758,7 @@ const dizionario: Dizionario = {
   "Silvio può sbagliare. Verifica le informazioni importanti.": "Silvio kann sich irren. Prüfe wichtige Angaben.",
   "⌘K per nuova conversazione.": "⌘K für ein neues Gespräch.",
   "Fatti che Silvio ha imparato sulla tua azienda e usa nelle risposte.": "Fakten, die Silvio über deine Firma gelernt hat und in den Antworten nutzt.",
+  "Impossibile leggere la memoria di Silvio.": "Silvios Speicher konnte nicht gelesen werden.",
   "Carico la memoria…": "Gedächtnis wird geladen…",
   "Silvio non ha ancora memorizzato fatti specifici. Più lo usi, più impara.": "Silvio hat noch keine konkreten Fakten gespeichert. Je mehr du ihn nutzt, desto mehr lernt er.",
   "Modifica e reinvia": "Ändern und erneut senden",

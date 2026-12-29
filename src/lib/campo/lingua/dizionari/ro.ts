@@ -70850,6 +70850,7 @@ const dizionario: Dizionario = {
   "Silvio può sbagliare. Verifica le informazioni importanti.": "Silvio poate greși. Verifică informațiile importante.",
   "⌘K per nuova conversazione.": "⌘K pentru o conversație nouă.",
   "Fatti che Silvio ha imparato sulla tua azienda e usa nelle risposte.": "Lucruri pe care Silvio le-a învățat despre firma ta și le folosește în răspunsuri.",
+  "Impossibile leggere la memoria di Silvio.": "Memoria lui Silvio nu a putut fi citită.",
   "Carico la memoria…": "Încarc memoria…",
   "Silvio non ha ancora memorizzato fatti specifici. Più lo usi, più impara.": "Silvio nu a memorat încă lucruri specifice. Cu cât îl folosești, cu atât învață mai mult.",
   "Modifica e reinvia": "Modifică și retrimite",
