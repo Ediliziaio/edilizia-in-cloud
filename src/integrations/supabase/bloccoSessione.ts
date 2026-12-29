@@ -68,7 +68,7 @@ export function creaBloccoSessione(tempi: Tempi = TEMPI_BLOCCO) {
     const libera = async () => {
       if (await chiLoTiene(blocco) !== fermo) return;
       // Preso e lasciato subito: chi aspetta resta in coda, al suo posto.
-      await navigator.locks.request(blocco, { steal: true }, () => undefined).catch((): void => undefined);
+      await navigator.locks.request(blocco, { steal: true }, (): void => undefined).catch((): void => undefined);
     };
     await navigator.locks.request(`${blocco}:sblocco`, { ifAvailable: true }, async (mio) => {
       if (mio || comunque) await libera();
