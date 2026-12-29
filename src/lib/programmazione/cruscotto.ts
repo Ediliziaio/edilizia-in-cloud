@@ -1,14 +1,16 @@
 import { z } from 'zod';
 
+// z.guid(): gli id sono quelli del database, che accetta anche forme fuori dallo standard RFC. z.uuid() le
+// rifiuta, e per una sola persona o commessa così si perdeva tutta la pagina «Ore e verifiche».
 const numero = z.number().finite().nullable();
 const persona = z.object({
-  id:z.string().uuid(),nome:z.string(),ore_previste:numero,ore_hr:numero,ore_rapportini:numero,ore_effettive:numero,
-  capacita_ore:numero,disponibilita_ore:numero,giorni_non_rilevati:z.number(),interventi_senza_orario:z.number(),cantieri:z.array(z.string().uuid()).max(200),numero_cantieri:z.number(),totale_incarichi_cantieri:numero,
-  incarichi:z.array(z.object({order_id:z.string().uuid(),codice:z.string().nullable(),titolo:z.string(),ruolo:z.string(),ruolo_nome:z.string(),responsabile:z.boolean(),dal:z.string().nullable(),al:z.string().nullable(),origine:z.string()})).nullable(),
+  id:z.guid(),nome:z.string(),ore_previste:numero,ore_hr:numero,ore_rapportini:numero,ore_effettive:numero,
+  capacita_ore:numero,disponibilita_ore:numero,giorni_non_rilevati:z.number(),interventi_senza_orario:z.number(),cantieri:z.array(z.guid()).max(200),numero_cantieri:z.number(),totale_incarichi_cantieri:numero,
+  incarichi:z.array(z.object({order_id:z.guid(),codice:z.string().nullable(),titolo:z.string(),ruolo:z.string(),ruolo_nome:z.string(),responsabile:z.boolean(),dal:z.string().nullable(),al:z.string().nullable(),origine:z.string()})).nullable(),
   giorni:z.array(z.object({giorno:z.string(),previste:numero,hr:numero,rapportini:numero,effettive:numero,capacita:numero})).nullable(),
 });
-const cantiere = z.object({id:z.string().uuid(),codice:z.string().nullable(),titolo:z.string(),ore_previste:numero,ore_rapportini:numero,ore_approvate:numero,costo_approvato:numero,ultimo_rapportino:z.string().nullable(),ultima_attivita:z.string().nullable()});
-const anomalia = z.object({id:z.string(),tipo:z.string(),gravita:z.string(),order_id:z.string().uuid().nullable(),persona_id:z.string().uuid().nullable(),giorno:z.string().nullable(),titolo:z.string(),evidenza:z.string(),azione_url:z.string().startsWith('/azienda/')});
+const cantiere = z.object({id:z.guid(),codice:z.string().nullable(),titolo:z.string(),ore_previste:numero,ore_rapportini:numero,ore_approvate:numero,costo_approvato:numero,ultimo_rapportino:z.string().nullable(),ultima_attivita:z.string().nullable()});
+const anomalia = z.object({id:z.string(),tipo:z.string(),gravita:z.string(),order_id:z.guid().nullable(),persona_id:z.guid().nullable(),giorno:z.string().nullable(),titolo:z.string(),evidenza:z.string(),azione_url:z.string().startsWith('/azienda/')});
 const schema = z.object({
   dal:z.string(),al:z.string(),hr_visibile:z.boolean(),costi_visibili:z.boolean(),
   indicatori:z.object({cantieri_aperti:z.number(),cantieri_programmati:z.number(),persone_programmate:z.number(),ore_previste:numero,ore_hr:numero,ore_rapportini:numero,ore_effettive:numero,ore_approvate:numero,capacita_ore:numero,utilizzo_percentuale:numero,anomalie:z.number(),giorni_non_rilevati:numero}),

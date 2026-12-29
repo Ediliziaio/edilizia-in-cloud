@@ -8,7 +8,7 @@ import { spostaGiorno } from '@/lib/programmazione/giornata';
 
 import type { VistaMieiCantieri } from '@/lib/programmazione/linkCampo';
 export { visteMieiCantieri, type VistaMieiCantieri } from '@/lib/programmazione/linkCampo';
-export const schemaMieiCantieri=z.object({cantieri:z.array(z.object({id:z.string().uuid(),codice:z.string().nullable(),titolo:z.string(),indirizzo:z.string().nullable(),accessibile_oggi:z.boolean(),giorni:z.array(z.string()),origini:z.array(z.string()),oggi:z.boolean(),domani:z.boolean(),prossimi:z.boolean(),in_ritardo:z.boolean(),sovrapposizione:z.boolean()})).max(200),totale:z.number(),conteggi:z.object({oggi:z.number(),domani:z.number(),prossimi:z.number(),assegnati:z.number(),attenzione:z.number()}),offset:z.number(),limite:z.number()});
+export const schemaMieiCantieri=z.object({cantieri:z.array(z.object({id:z.guid(),codice:z.string().nullable(),titolo:z.string(),indirizzo:z.string().nullable(),accessibile_oggi:z.boolean(),giorni:z.array(z.string()),origini:z.array(z.string()),oggi:z.boolean(),domani:z.boolean(),prossimi:z.boolean(),in_ritardo:z.boolean(),sovrapposizione:z.boolean()})).max(200),totale:z.number(),conteggi:z.object({oggi:z.number(),domani:z.number(),prossimi:z.number(),assegnati:z.number(),attenzione:z.number()}),offset:z.number(),limite:z.number()});
 export function useMieiCantieriProgrammati(vista:VistaMieiCantieri,offset=0,giornoRichiesto?:string) {
   const {user,profile,effectiveCompany}=useAuth();
   const company=effectiveCompany?.id??profile?.company_id;

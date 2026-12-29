@@ -38,6 +38,8 @@ interface Props {
   fatture: DocumentoFiscale[];
   /** Selezionate ma non incassabili (bozze, già pagate, preventivi…): solo per dirlo. */
   escluse?: number;
+  /** Una fattura sola: quanto proporre, se meno del residuo (la rata da cui si parte). */
+  importoProposto?: number;
   /** Dopo la registrazione (per esempio: svuotare la selezione). */
   onFatto?: () => void;
 }
@@ -57,6 +59,7 @@ export function SegnaPagataDialog({
   onOpenChange,
   fatture,
   escluse = 0,
+  importoProposto,
   onFatto,
 }: Props) {
   return (
@@ -67,6 +70,7 @@ export function SegnaPagataDialog({
           <ModuloIncasso
             fatture={fatture}
             escluse={escluse}
+            importoProposto={importoProposto}
             onOpenChange={onOpenChange}
             onFatto={onFatto}
           />
@@ -79,6 +83,7 @@ export function SegnaPagataDialog({
 function ModuloIncasso({
   fatture,
   escluse,
+  importoProposto,
   onOpenChange,
   onFatto,
 }: Omit<Props, "open"> & { escluse: number }) {
@@ -93,7 +98,9 @@ function ModuloIncasso({
   const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data) && data <= oggi();
   // Una fattura sola: si può incassare anche solo una parte (acconto, rata).
   const residuoUna = una ? residuoDaIncassare(una) : 0;
-  const [importoTesto, setImportoTesto] = useState(() => (una ? formatDecimalIT(residuoUna) : ""));
+  const [importoTesto, setImportoTesto] = useState(() => (una
+    ? formatDecimalIT(importoProposto && importoProposto > 0 ? Math.min(importoProposto, residuoUna) : residuoUna)
+    : ""));
   const scritto = leggiCampoIncasso(importoTesto);
   const centesimi = scritto || 0;
   const importo = centesimi / 100;
