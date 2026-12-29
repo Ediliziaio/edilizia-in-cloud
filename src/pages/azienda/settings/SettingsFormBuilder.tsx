@@ -144,6 +144,7 @@ function FormsList({
   const t = useT();
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const formToDelete = forms.find((form) => form.id === deleteId);
   const formBaseUrl = getLeadFormBaseUrl();
 
   const copyPublicUrl = async (url: string) => {
@@ -256,17 +257,16 @@ function FormsList({
         </div>
       )}
 
-      <AlertDialog open={!!deleteId} onOpenChange={(open) => {
+      <AlertDialog open={!!formToDelete} onOpenChange={(open) => {
         if (!open && !deletingId) setDeleteId(null);
       }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Eliminare il modulo?")}</AlertDialogTitle>
+            <AlertDialogTitle className="[overflow-wrap:anywhere]">
+              {t("Eliminare il modulo «{name}»?", { name: formToDelete?.name ?? "" })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {(() => {
-                const richieste = forms.find((f) => f.id === deleteId)?.total_submissions ?? 0;
-                return t("Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».", { richieste });
-              })()}
+              {t("Spariscono anche le richieste ricevute con questo modulo ({richieste}). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».", { richieste: formToDelete?.total_submissions ?? 0 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -274,7 +274,7 @@ function FormsList({
             <AlertDialogAction
               onClick={async (event) => {
                 event.preventDefault();
-                if (!deleteId) return;
+                if (!deleteId || !formToDelete || !canEdit || deletingId) return;
                 setDeletingId(deleteId);
                 try {
                   await onDelete(deleteId);
@@ -285,7 +285,7 @@ function FormsList({
                   setDeletingId(null);
                 }
               }}
-              disabled={!!deletingId}
+              disabled={!formToDelete || !canEdit || !!deletingId}
               className="max-md:h-11"
             >
               {deletingId ? t("Elimino…") : t("Elimina")}

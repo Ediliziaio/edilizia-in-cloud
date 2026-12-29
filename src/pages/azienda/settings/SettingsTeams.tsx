@@ -409,12 +409,12 @@ export default function SettingsTeams() {
                         <CardTitle className="text-base">{team.name}</CardTitle>
                       </div>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => openEdit(team)}>
+                        <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={tr("Modifica team {name}", { name: team.name })} onClick={() => openEdit(team)}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 text-destructive" aria-label={tr("Elimina team {name}", { name: team.name })}><Trash2 className="h-3.5 w-3.5" /></Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>

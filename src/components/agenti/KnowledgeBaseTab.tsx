@@ -85,7 +85,7 @@ export function KnowledgeBaseTab() {
     staleTime: 60_000,
   });
 
-  const { data: docs = [], isLoading, isError, refetch } = useQuery({
+  const { data: docs = [], isPending, isFetching, isError, refetch } = useQuery({
     queryKey: ["kb-docs-v2", companyId, filtroSync, cerca],
     enabled: !!companyId,
     queryFn: async () => {
@@ -103,6 +103,8 @@ export function KnowledgeBaseTab() {
       return (data || []) as KBDoc[];
     },
   });
+
+  const inLettura = isPending || isFetching;
 
   const addDoc = useMutation({
     mutationFn: async () => {
@@ -263,8 +265,8 @@ export function KnowledgeBaseTab() {
         </Button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      {/* I conteggi valgono solo dopo una lettura riuscita con i filtri correnti. */}
+      {!inLettura && !isError && <div className="grid grid-cols-4 gap-3">
         {[
           { label: tr("Documenti trovati"), value: docs.length, icon: BookOpen },
           { label: tr("Sincronizzati"), value: docs.filter(d => d.sync_status === "synced").length, icon: CheckCircle2 },
@@ -281,11 +283,11 @@ export function KnowledgeBaseTab() {
             </CardContent>
           </Card>
         ))}
-      </div>
+      </div>}
 
       {/* Table */}
-      {isError ? <p role="alert">{tr("Documenti non disponibili.")} <Button variant="outline" onClick={()=>void refetch()}>{tr("Riprova")}</Button></p> : isLoading ? (
-        <div className="flex justify-center py-12">
+      {isError ? <p role="alert">{tr("Documenti non disponibili.")} <Button variant="outline" onClick={()=>void refetch()}>{tr("Riprova")}</Button></p> : inLettura && docs.length === 0 ? (
+        <div role="status" aria-label={tr("Caricamento…")} className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : docs.length === 0 ? (

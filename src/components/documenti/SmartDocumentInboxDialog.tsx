@@ -171,9 +171,9 @@ export function SmartDocumentInboxDialog({ open, onOpenChange, onComputoReady, o
 
   const {
     data: rows = [],
-    error,
+    isSuccess,
     isFetching,
-    isLoading,
+    isPaused,
     refetch,
   } = useQuery({
     queryKey: ["smart-document-inbox", companyId],
@@ -190,12 +190,16 @@ export function SmartDocumentInboxDialog({ open, onOpenChange, onComputoReady, o
         .limit(30);
 
       if (queryError) throw queryError;
-      return (data ?? []) as DocumentAnalysisRow[];
+      if (!Array.isArray(data)) throw new Error("invalid_document_analysis_results");
+      return data as DocumentAnalysisRow[];
     },
   });
 
   const inboxRows = useMemo(() => rows.map(toInboxRuleRow), [rows]);
-  const summary = useMemo(() => summarizeSmartDocumentInbox(inboxRows), [inboxRows]);
+  const summary = useMemo(
+    () => companyId && isSuccess && !isFetching && !isPaused ? summarizeSmartDocumentInbox(inboxRows) : null,
+    [companyId, isSuccess, isFetching, isPaused, inboxRows],
+  );
   const selectedRow = useMemo(
     () => rows.find((row) => row.id === selectedId) ?? rows[0] ?? null,
     [rows, selectedId],
@@ -263,7 +267,7 @@ export function SmartDocumentInboxDialog({ open, onOpenChange, onComputoReady, o
                 variant="outline"
                 size="sm"
                 onClick={() => refetch()}
-                disabled={isFetching}
+                disabled={!companyId || isFetching}
                 className="h-9"
               >
                 {isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -276,28 +280,31 @@ export function SmartDocumentInboxDialog({ open, onOpenChange, onComputoReady, o
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
+          {summary && <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
             <SummaryPill label={t("Totali")} value={summary.total} />
             <SummaryPill label={t("Pronti")} value={summary.ready} tone="success" />
             <SummaryPill label={t("Da verificare")} value={summary.reviewRequired} tone="warning" />
             <SummaryPill label={t("In analisi")} value={summary.processing} tone="processing" />
             <SummaryPill label={t("Errori")} value={summary.failed} tone="error" />
-          </div>
+          </div>}
         </DialogHeader>
 
-        {isLoading ? (
-          <div className="space-y-3 p-6">
+        {!companyId ? (
+          <p role="status" className="p-6">{t("Seleziona un’azienda.")}</p>
+        ) : isFetching ? (
+          <div role="status" className="space-y-3 p-6">
+            <span className="sr-only">{t("Caricamento…")}</span>
             {Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={index} className="h-20 w-full" />
             ))}
           </div>
-        ) : error ? (
+        ) : !summary ? (
           <EmptyState
             inline
             icon={AlertTriangle}
             title={t("Inbox non caricata")}
             description={t("Non riesco a leggere lo storico delle analisi. Riprova tra poco.")}
-            action={{ label: "Riprova", onClick: () => refetch(), variant: "outline" }}
+            action={{ label: t("Riprova"), onClick: () => refetch(), variant: "outline" }}
           />
         ) : rows.length === 0 ? (
           <EmptyState

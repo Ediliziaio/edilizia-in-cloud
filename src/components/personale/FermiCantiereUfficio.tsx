@@ -1,7 +1,7 @@
 /**
  * Fermi cantiere segnati dall'app (26/11/2026, piano campo completo, punto 2.6), per la domanda di cassa
  * integrazione: giorno, cantiere, causa, persone con le ore perse, meteo del giorno. Esportazione in CSV.
- * Legge campo_fermi (lettura: amministratore). Senza fermi nel periodo non occupa posto.
+ * Legge campo_fermi (lettura: amministratore). Il periodo rimane selezionabile anche senza risultati.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -38,17 +38,22 @@ export function FermiCantiereUfficio() {
       if (error) throw error;
       const fermi = (data ?? []) as Fermo[];
       const ids = [...new Set(fermi.map(f => f.order_id))];
-      const { data: ordini } = ids.length
+      const { data: ordini, error: erroreOrdini } = ids.length
         ? await supabase.from("orders").select("id, order_code, description").in("id", ids)
-        : { data: [] as Array<{ id: string; order_code: string | null; description: string | null }> };
+        : { data: [] as Array<{ id: string; order_code: string | null; description: string | null }>, error: null };
+      if (erroreOrdini) throw erroreOrdini;
       const nomi = new Map((ordini ?? []).map(o => [o.id, [o.order_code, o.description?.slice(0, 40)].filter(Boolean).join(" · ")]));
       return fermi.map(f => ({ ...f, cantiere: nomi.get(f.order_id) ?? "Cantiere" }));
     },
   });
-  const fermi = q.data ?? [];
-  if (q.isSuccess && fermi.length === 0) return null;
+  if (!companyId) return null;
+
+  // Una rilettura fallita può lasciare in cache le righe del risultato precedente.
+  const pronti = q.isSuccess && q.fetchStatus === "idle" && !q.isPlaceholderData;
+  const fermi = pronti ? q.data : [];
 
   const esporta = () => {
+    if (!fermi.length) return;
     const righe = [["Giorno", "Cantiere", "Causa", "Persona", "Ore perse", "Meteo", "Pioggia mm", "Note"].map(csvCella).join(";")];
     for (const f of fermi) for (const p of f.persone.length ? f.persone : [{ nome: "", ore: f.ore_perse }]) {
       righe.push([f.giorno, f.cantiere, f.causa, p.nome ?? "", String(p.ore ?? "").replace(".", ","), f.meteo?.label ?? "",
@@ -74,7 +79,16 @@ export function FermiCantiereUfficio() {
         </div>
       </CardHeader>
       <CardContent>
-        {q.isError ? <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere i fermi.")}</p> : (
+        {q.isError ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere i fermi.")}</p>
+            <Button size="sm" variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}>{t("Riprova")}</Button>
+          </div>
+        ) : !pronti ? (
+          <p role="status" className="text-sm text-muted-foreground">{t("Caricamento…")}</p>
+        ) : !fermi.length ? (
+          <p className="text-sm text-muted-foreground">{t("Nessun dato nel periodo selezionato.")}</p>
+        ) : (
           <ul className="divide-y text-sm">
             {fermi.map(f => (
               <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-2">

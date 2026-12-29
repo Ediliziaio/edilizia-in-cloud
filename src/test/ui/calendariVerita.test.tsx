@@ -361,6 +361,22 @@ describe("l'elenco dei calendari", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
+  it("dopo la ricerca la conferma identifica ogni calendario e Annulla non elimina nulla", async () => {
+    db.stato.calendari[1].name = "Sopralluogo Milano Nord";
+    monta();
+    fireEvent.change(await screen.findByLabelText("Cerca un calendario"), { target: { value: "Milano" } });
+
+    for (const nome of ["Sopralluogo Milano Nord", "Sopralluogo Milano"]) {
+      fireEvent.click(await screen.findByRole("button", { name: `Elimina «${nome}»` }));
+      const finestra = await screen.findByRole("alertdialog");
+      expect(finestra).toHaveAccessibleName(`Eliminare il calendario «${nome}»?`);
+      expect(finestra).toHaveTextContent("Gli appuntamenti annullati restano, senza calendario.");
+      fireEvent.click(within(finestra).getByRole("button", { name: "Annulla" }));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    }
+    expect(scritture("delete", "marketing_calendars")).toHaveLength(0);
+  });
+
   it("eliminare dice cosa succede davvero (orari eliminati, appuntamenti attivi bloccano)", async () => {
     monta();
     fireEvent.click(await screen.findByRole("button", { name: "Elimina «Sopralluogo Milano»" }));
