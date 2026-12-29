@@ -436,3 +436,43 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
   });
 
 });
+
+describe("Nota di credito emessa: collegamento alla fattura citata dal file", () => {
+  const collegate = (dati: string) => `<DatiFattureCollegate>${dati}</DatiFattureCollegate>`;
+  const nota = (blocchi: string) => XML.replace("<TipoDocumento>TD01", "<TipoDocumento>TD04")
+    .replace("</DatiGeneraliDocumento>", `</DatiGeneraliDocumento>${blocchi}`);
+  const UNA = collegate("<IdDocumento> FPR 9/26 </IdDocumento><Data>2026-09-01</Data>");
+  const chiamate = () => runtime.db.rpcChiamate.filter((r) => r.nome === "nota_emessa_da_xml").map((r) => r.args);
+
+  it("legge numero e data, una volta sola; la data impossibile resta vuota; sulle fatture non legge niente", () => {
+    const leggi = (x: string) => leggiFatturaPA(x, new LettoreXmlMinimo())!.fattureCollegate;
+    expect(leggi(nota(UNA + UNA))).toEqual([{ numero: "FPR 9/26", data: "2026-09-01" }]);
+    expect(leggi(nota(collegate("<IdDocumento>7</IdDocumento><Data>2026-02-31</Data>")))).toEqual([{ numero: "7", data: null }]);
+    expect(leggi(nota(collegate("<Data>2026-09-01</Data>")))).toBeUndefined();
+    expect(leggi(nota(UNA).replace("TD04", "TD01"))).toBeUndefined();
+  });
+
+  it("passa il riferimento al database e, se collega, non avvisa di niente", async () => {
+    runtime.db.rpcs.nota_emessa_da_xml = () => ({ esito: "collegata" });
+    const r = await importa({ xml_content: nota(UNA) });
+    expect(r.status).toBe(200);
+    expect(chiamate()).toEqual([{ p_nota: "invoices-1", p_riferimenti: [{ numero: "FPR 9/26", data: "2026-09-01" }] }]);
+    expect(r.data.warning ?? "").not.toMatch(/storna/);
+  });
+
+  it.each([
+    ["caso dubbio", () => ({ esito: "da_verificare", motivo: "non_trovata" })],
+    ["errore del database", () => { throw new Error("lock timeout"); }],
+  ])("%s: la nota resta importata e l'avviso dice dove collegarla", async (_nome, risposta) => {
+    runtime.db.rpcs.nota_emessa_da_xml = risposta as never;
+    const r = await importa({ xml_content: nota(UNA) });
+    expect(r.data).toMatchObject({ success: true, ids: ["invoices-1"] });
+    expect(r.data.warning).toContain("Nota di credito FPR 10/26: scegli dal dettaglio quale fattura storna.");
+    expect(runtime.db.tabelle.invoices).toHaveLength(1);
+  });
+
+  it("una fattura normale non chiede nessun collegamento", async () => {
+    expect((await importa()).status).toBe(200);
+    expect(chiamate()).toEqual([]);
+  });
+});
