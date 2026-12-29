@@ -11,6 +11,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Banknote, Briefcase, CalendarHeart, ChevronLeft, ChevronRight, FileDown, IdCard, Mail, MessageCircle, Pencil, Phone, Smartphone, UserRoundSearch, Users } from "lucide-react";
 import { AvatarPersona } from "@/components/hr/AvatarPersona";
+import { EliminaPersona } from "@/components/hr/scheda/EliminaPersona";
 import { HrProfiloSheet } from "@/components/hr/HrProfiloSheet";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { CaricaDocumentiDialog, CompilaMancantiDialog, compilabiliInsieme } from "@/components/hr/scheda/AzioniPersona";
@@ -167,12 +168,15 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
     <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setLinkAperto(true)}><Smartphone className="h-4 w-4" aria-hidden="true" />{t("Dagli l'app")}</Button>
   );
 
+  const elimina = puoModificare && permessi.isAdmin && p.attivo && p.company_id === companyId && (
+    <EliminaPersona persona={p} onSuccess={indietro} />
+  );
   const schedaPdf = puoModificare && <Button size="sm" variant="outline" className="gap-1.5" disabled={stampa || !documenti} onClick={() => void scaricaScheda()}><FileDown className="h-4 w-4" aria-hidden="true" />{stampa ? t("Preparazione…") : t("Scheda PDF")}</Button>;
 
   return (
     <div className="space-y-3">
       {telefono ? (
-        <TestataScheda titolo={nomeDi(p)} indietro={{ etichetta: t("Persone"), onClick: indietro }} azioni={daiApp || schedaPdf ? <>{daiApp}{schedaPdf}</> : undefined} sotto={<>{chiE}{contatti}</>}
+        <TestataScheda titolo={nomeDi(p)} indietro={{ etichetta: t("Persone"), onClick: indietro }} azioni={daiApp || schedaPdf ? <>{daiApp}{schedaPdf}{elimina}</> : undefined} sotto={<>{chiE}{contatti}</>}
           nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setVoce({ scheda: "anagrafica" }) } : undefined} />
       ) : <>
         <div className="flex items-center justify-between gap-3">
@@ -194,9 +198,10 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
               {contatti}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {daiApp}
             {schedaPdf}
+            {elimina}
             {puoModificare && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setVoce({ scheda: "anagrafica" })}><Pencil className="h-4 w-4" aria-hidden="true" />{t("Modifica")}</Button>}
           </div>
         </div>

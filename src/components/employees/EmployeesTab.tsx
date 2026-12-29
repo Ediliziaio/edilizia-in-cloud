@@ -233,7 +233,7 @@ export function EmployeesTab({
                             <AlertDialogHeader>
                               <AlertDialogTitle>{t("Eliminare {first_name} {last_name}?", { first_name: String(employee.first_name ?? ""), last_name: String(employee.last_name ?? "") })}</AlertDialogTitle>
                               <AlertDialogDescription>
-                                {t("Non si può annullare. Se è assegnato a delle commesse, meglio impostarlo come «Inattivo».")}
+                                {t("Il dipendente verrà eliminato definitivamente. La scheda in Personale resterà tra i cessati. Se ha commesse assegnate, impostalo come «Inattivo».")}
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
