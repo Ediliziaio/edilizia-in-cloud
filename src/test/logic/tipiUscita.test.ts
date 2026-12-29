@@ -73,8 +73,8 @@ it("il filtro per tipo conta e isola le spese dello stesso tipo, senza toccare l
 
 it("un nome fatto solo di numeri non somiglia a niente", () => expect(chiaveTipo(riga("1", "123"))).toBe(""));
 
-it("«Fino a 5 €» tiene anche i 5 euro esatti e conta come filtro", () => {
-  const f = { ...FILTRI_VUOTI, piccole: true };
+it("«Solo fino a 5 €» tiene anche i 5 euro esatti e conta come filtro", () => {
+  const f = { ...FILTRI_VUOTI, piccole: "solo" as const };
   expect(filtraUscite([riga("a", "x", { amount: 5 }), riga("b", "y", { amount: 5.01 }), riga("c", "z", { amount: 0.1 })], f).map(r => r.id)).toEqual(["a", "c"]);
   expect(filtriAttivi(f)).toBe(1);
 });
