@@ -154,6 +154,11 @@ export function useDisfaRegistrazione(companyId: string | undefined) {
       toast.success(
         r?.esito === "disfatta" ? t("Registrazione disfatta: la fattura è tornata da registrare") : t("Questa fattura non aveva un costo registrato"),
       );
+      // Il costo non c'è più: la sua lettura si toglie dalla memoria prima di aggiornare. Rileggerla
+      // risponde «Costo non disponibile» e usciva un avviso di errore dopo un «Disfa» riuscito.
+      qc.removeQueries({ queryKey: ["pagamento-costo"] });
+      qc.removeQueries({ queryKey: ["pagamento-costo-banca"] });
+      void qc.invalidateQueries({ queryKey: ["fattura-ricevuta-riepilogo"] });
       void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
       for (const k of ["cosa-ha-fatto", "ultima-registrazione-automatica", "ultimo-collegamento", "acquisti-da-fare"])
