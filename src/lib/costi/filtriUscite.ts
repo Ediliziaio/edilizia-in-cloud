@@ -5,7 +5,7 @@
 import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { chiaveSimile, tipoUscita, TIPI_USCITA } from "@/lib/costi/tipiUscita";
 import { costruisciCsv } from "@/lib/csv";
-import { numeroConSegno } from "@/lib/parseDecimalIT";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 
 export const SOGLIA_PICCOLE = 5;
 export const SENZA_COMMESSA = "__senza_commessa__";
@@ -30,12 +30,12 @@ export interface FiltriUscite {
    * Fino al 29/12/2026 c'era solo «vedi queste»: chi le voleva togliere premeva il pulsante e non vedeva cambiare niente.
    */
   piccole?: "" | "nascondi" | "solo";
-  /** Imponibile minimo e massimo com'è scritto nel campo; un testo che non si legge non filtra. */
-  importoDa?: string;
-  importoA?: string;
   /** Il tipo di spesa riconosciuto dal nome: commissioni su bonifici, bolli… (chiave di `tipiUscita`). */
   tipo?: string;
   ordine: OrdineUscite;
+  /** Importi come li scrive una persona («40», «1.250,50»): vuoti o illeggibili non filtrano. */
+  importoDa?: string;
+  importoA?: string;
 }
 
 export const FILTRI_VUOTI: FiltriUscite = { cerca: "", anno: "", mese: "", conto: "", commessa: "", origine: "", pagamento: "", soloDaClassificare: false, ordine: "data_desc" };
@@ -48,21 +48,36 @@ export interface RigaUscitaFiltrabile {
   suppliers?: { name: string } | null; orders?: { order_code: string | null } | null; mezzi?: { nome: string } | null;
 }
 
+const centesimi = (testo?: string) => {
+  const n = testo?.trim() ? numeroScritto(testo) : null;
+  return n == null || Number.isNaN(n) ? null : Math.round(Math.abs(n) * 100);
+};
+
+/** Il filtro per importo guarda il totale IVA inclusa, che è quello uscito dal conto, senza badare al segno. Estremi compresi. */
+export function nellImporto(r: { amount: number; vat_rate?: number | null }, f: Pick<FiltriUscite, "importoDa" | "importoA">): boolean {
+  const da = centesimi(f.importoDa), a = centesimi(f.importoA);
+  if (da == null && a == null) return true;
+  const totale = Math.round(Math.abs(totaleConIva(r.amount, r.vat_rate).totale) * 100);
+  return (da == null || totale >= da) && (a == null || totale <= a);
+}
+
+/** Gli importi scelti restano sul dispositivo, per azienda e persona: solo la vista, mai i dati. */
+export function leggiImportiUscite(chiave: string): Pick<FiltriUscite, "importoDa" | "importoA"> {
+  try {
+    const v = JSON.parse(localStorage.getItem(chiave) || "{}");
+    const testo = (x: unknown) => (typeof x === "string" && centesimi(x) != null ? x : "");
+    return { importoDa: testo(v?.importoDa), importoA: testo(v?.importoA) };
+  } catch { return { importoDa: "", importoA: "" }; }
+}
+
 const giorno = (r: RigaUscitaFiltrabile) => r.documento_data ?? r.due_date;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Senza segno: uno storno da −500 € non è una spesa piccola. */
 export const uscitaPiccola = (r: { amount: number }) => Math.abs(Number(r.amount)) <= SOGLIA_PICCOLE;
-/** Il numero di un limite, `null` se il campo è vuoto o illeggibile. */
-const limite = (testo: string | undefined) => {
-  const n = numeroConSegno(testo ?? "");
-  return n == null || Number.isNaN(n) ? null : n;
-};
-export const limitiImporto = (f: FiltriUscite) => ({ da: limite(f.importoDa), a: limite(f.importoA) });
 
 export function filtriAttivi(f: FiltriUscite): number {
-  const { da, a } = limitiImporto(f);
-  return [da != null || a != null, f.tipo, f.piccole, f.verifica, f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
+  return [centesimi(f.importoDa) != null, centesimi(f.importoA) != null, f.tipo, f.piccole, f.verifica, f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
 }
 
 export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
@@ -72,7 +87,6 @@ export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
 
 export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[], f: FiltriUscite, nomeCommessa: (id: string) => string = () => ""): T[] {
   const parole = norm(f.cerca).split(/[\s_]+/).filter(Boolean);
-  const { da, a } = limitiImporto(f);
   const fuori = righe.filter((r) => {
     if (f.fornitore && r.suppliers?.name !== f.fornitore) return false;
     if (f.mezzo && r.mezzi?.nome !== f.mezzo) return false;
@@ -92,8 +106,7 @@ export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[]
     if (f.verifica && !r.riscontro?.verifica) return false;
     if (f.tipo && tipoUscita(r)?.chiave !== f.tipo) return false;
     if (f.piccole && uscitaPiccola(r) !== (f.piccole === "solo")) return false;
-    if (da != null && Number(r.amount) < da) return false;
-    if (a != null && Number(r.amount) > a) return false;
+    if (!nellImporto(r, f)) return false;
     if (f.soloDaClassificare && !daClassificare(r.category)) return false;
     if (parole.length) {
       const testo = norm([r.riscontro?.protocollo, r.riscontro?.cantiere, r.payment_method, r.riscontro?.scritture, r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));

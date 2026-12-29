@@ -52,6 +52,7 @@ function SchedaOperativa({ fatturaId, companyId, onClose, onApriFattura }: {
       azioni={f && puoModificare ? {
         onCollegaOrdine: () => setAzione("ordini"),
         onContabilizza: () => setAzione(isNotaCreditoRicevuta(String(f.tipo_documento ?? "")) && !f.purchase_order_id ? "nota" : "contabilizza"),
+        ...(isNotaCreditoRicevuta(String(f.tipo_documento ?? "")) ? { onCollegaNota: () => setAzione("nota") } : {}),
       } : undefined} />}
     {azione === "ordini" && puoModificare && f && <CollegaOrdineFatturaDialog open companyId={companyId}
       onOpenChange={o => { if (!o && !collega.isPending) setAzione(null); }} saving={collega.isPending}

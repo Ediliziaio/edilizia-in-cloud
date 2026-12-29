@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FatturaRicevutaOperativa } from "@/components/fatturazione/FatturaRicevutaOperativa";
 import type { AzioniRiepilogo } from "@/components/fatturazione/RiepilogoFatturaRicevuta";
@@ -20,6 +20,7 @@ vi.mock("@/components/fatturazione/RiepilogoFatturaRicevuta", () => ({
     {azioni?.onCollegaOrdine && <button onClick={azioni.onCollegaOrdine}>Collega ordine</button>}
     {azioni?.onCollegaCommesse && <button onClick={azioni.onCollegaCommesse}>Ripartisci</button>}
     {azioni?.onContabilizza && <button onClick={azioni.onContabilizza}>Registra costo</button>}
+    {azioni?.onCollegaNota && <button onClick={azioni.onCollegaNota}>Collega alla fattura</button>}
   </div>,
 }));
 vi.mock("@/components/fatturazione/CollegaOrdineFatturaDialog", () => ({ CollegaOrdineFatturaDialog: ({ onScelto }: { onScelto: (q: { purchase_order_id: string; importo: number }[]) => void }) => <button onClick={() => onScelto([{ purchase_order_id: "oda", importo: 100 }])}>Conferma ordini</button> }));
@@ -51,6 +52,12 @@ it("contabilizza solo dopo conferma e non registra pagamenti", async () => {
 it("per una nota di credito chiede quale fattura stornare", async () => {
   m.tipo = "TD04"; apri(); fireEvent.click(await screen.findByText("Registra costo"));
   expect(screen.getByText("Scegli fattura da stornare")).toBeVisible(); expect(m.rpc).not.toHaveBeenCalled();
+});
+it("la nota si collega dalla scheda; una fattura normale non lo propone", async () => {
+  m.tipo = "TD04"; apri(); fireEvent.click(await screen.findByText("Collega alla fattura"));
+  expect(screen.getByText("Scegli fattura da stornare")).toBeVisible(); expect(m.rpc).not.toHaveBeenCalled();
+  cleanup(); m.tipo = "TD01"; apri(); await screen.findByText("Registra costo");
+  expect(screen.queryByText("Collega alla fattura")).toBeNull();
 });
 it.each(["sola lettura", "senza costi"])("%s conserva la consultazione senza azioni di scrittura", async caso => {
   m.readonly = caso === "sola lettura"; m.costs = caso !== "senza costi";
