@@ -4,6 +4,7 @@
  * (è lunedì) e il controllo delle date fermava il messaggio. E lo strumento cercava solo 7
  * giorni: agenda chiusa fino al 7 gennaio, libera l'8, «non c'è posto».
  */
+import type { ShowroomAgenteLead } from "../../../supabase/functions/_shared/agenteLeadConfig";
 import { describe, expect, it, vi } from "vitest";
 import { conDateGiuste, richiestaDiCorrezione } from "../../../supabase/functions/lead-agente-whatsapp/giroStrumenti";
 import { controllaDateRisposta } from "../../../supabase/functions/_shared/controlloDateRisposta";
@@ -29,7 +30,7 @@ function orari(liberi: Record<string, string[]>, args: Record<string, unknown> =
     for (const m of ["select", "eq", "in", "limit"]) q[m] = () => q;
     return q;
   };
-  const config = { calendarioId: "k", giorniProposta: 7, soloFeriali: true, showroom: [] };
+  const config = { calendarioId: "k", giorniProposta: 7, soloFeriali: true, showroom: [] as ShowroomAgenteLead[] };
   const ctx = { admin: { from }, companyId: "c", contactId: "x", config, adesso: new Date("2026-12-28T09:00:00Z"), prenotazioniNelGiro: 0 };
   // deno-lint-ignore no-explicit-any
   return trovaStrumento("orari_liberi", config as any)!.handler(ctx as any, args);
