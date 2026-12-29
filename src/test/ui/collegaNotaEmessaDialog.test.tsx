@@ -13,8 +13,8 @@ vi.mock("@/integrations/supabase/client", () => {
   c.maybeSingle = async () => ({ data: { external_xml_body_index: 0 }, error: null as null });
   return { supabase: { from: () => c, rpc: async (nome: string, args: Record<string, unknown>) => {
     m.rpc(nome, args);
-    if (nome === "nota_emessa_proposta") return { data: args.p_riferimenti && m.conRiferimento ? m.conRiferimento : m.proposta, error: null };
-    return m.errore ? { data: null, error: m.errore } : { data: { esito: "collegata", fattura_stornata: true, credito_cliente: 0 }, error: null };
+    if (nome === "nota_emessa_proposta") return { data: args.p_riferimenti && m.conRiferimento ? m.conRiferimento : m.proposta, error: null as null };
+    return m.errore ? { data: null as null, error: m.errore } : { data: { esito: "collegata", fattura_stornata: true, credito_cliente: 0 }, error: null as null };
   } } };
 });
 vi.mock("@/lib/fatturazione/originaleEmessaImportata", () => ({ leggiOriginaleEmessa: m.leggi }));
