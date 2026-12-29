@@ -48,6 +48,7 @@ export default function GuideContenuto() {
   const motore = useMemo(() => cercando ? creaRicerca(guide) : undefined, [guide, cercando]);
   const esito = motore?.cerca(domanda);
   const { trovati, inArrivo } = usePassaggi(archivio, guide, domanda);
+  const chiedi = esito?.tipo === "nessuna" ? esito.chiedi : undefined;
   const simili = (!esito ? [] : esito.tipo === "trovata" ? [esito.guida, ...esito.altre]
     : esito.tipo === "nessuna" ? esito.vicine : esito.guide) as VoceArchivio[];
   // Se la domanda è incerta bastano tre guide: subito sotto si leggono le frasi trovate dentro.
@@ -154,14 +155,15 @@ export default function GuideContenuto() {
         <div className="space-y-3">{indietro(cercando ? "Torna ai risultati" : "Tutte le guide", () => vai(undefined))}{guida(aperta)}</div>
       ) : cercando ? (
         <div className="space-y-5" aria-live="polite">
-          {esito?.tipo === "nessuna" && !inArrivo && !trovati.length && trovate.length > 0 && <p role="status" className="text-sm">Non c’è una guida solo su questo. Queste sono le più vicine.</p>}
+          {chiedi && <p role="status" className="text-sm">{chiedi}</p>}
+          {esito?.tipo === "nessuna" && !chiedi && !inArrivo && !trovati.length && trovate.length > 0 && <p role="status" className="text-sm">Non c’è una guida solo su questo. Queste sono le più vicine.</p>}
           {/* Se nessuna guida risponde da sola, la frase trovata nel testo viene prima delle guide vicine. */}
-          {esito?.tipo === "nessuna" && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apriTrovata} inArrivo={inArrivo} />}
+          {esito?.tipo === "nessuna" && !chiedi && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apriTrovata} inArrivo={inArrivo} />}
           {trovate.length > 0 && <RisultatiGuide titolo={esito?.tipo === "nessuna" ? "Guide vicine" : esito?.tipo === "generica" ? "Cosa ti serve di preciso?" : "Guide"} guide={trovate} domanda={domanda} apri={v => apriTrovata(v)} />}
           {esito?.tipo !== "nessuna" && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apriTrovata} inArrivo={inArrivo} />}
-          {!trovate.length && !trovati.length && !inArrivo && (
+          {!trovate.length && (chiedi || (!trovati.length && !inArrivo)) && (
             <div className="space-y-2 text-sm">
-              <p role="status">Nessuna guida trovata. Prova a dirlo con altre parole.</p>
+              {!chiedi && <p role="status">Nessuna guida trovata. Prova a dirlo con altre parole.</p>}
               {ctx?.assistenza && <Button type="button" variant="outline" onClick={ctx.assistenza}>Chiedi all’assistenza</Button>}
             </div>
           )}
