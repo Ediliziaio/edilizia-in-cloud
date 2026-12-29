@@ -30,6 +30,7 @@ export function useModificaNota() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.marketingContacts.all });
       queryClient.invalidateQueries({ queryKey: ["marketing_contact_notes"] });
+      queryClient.invalidateQueries({ queryKey: ["unified_notes"] });
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       toast.success("Nota modificata");
     },
