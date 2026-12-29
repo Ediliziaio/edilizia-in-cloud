@@ -13,7 +13,7 @@ import { changeFormControl, nativeFormControl } from "@/test/helpers/changeFormC
 type Riga = Record<string, unknown>;
 const m = vi.hoisted(() => ({
   rpc: vi.fn(),
-  righe: [] as Riga[], poi: [] as Riga[], commessa: [] as Riga[], stock: [] as Riga[], ordine: [] as Riga[],
+  codici: [] as Riga[], righe: [] as Riga[], poi: [] as Riga[], commessa: [] as Riga[], stock: [] as Riga[], ordine: [] as Riga[],
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuthUser: () => ({ user: { id: "utente" } }) }));
@@ -28,7 +28,7 @@ vi.mock("@/hooks/useControlloOrdiniDDT", () => ({
 }));
 vi.mock("@/lib/ddt/documentiPersistenti", () => {
   const catena = (tabella: string) => {
-    const dati = () => ({ data: tabella === "purchase_order_items" ? m.poi : tabella === "order_items" ? m.commessa : tabella === "warehouse_stock" ? m.stock : [], error: null as null });
+    const dati = () => ({ data: tabella === "ddt_codici_fornitore" ? m.codici : tabella === "purchase_order_items" ? m.poi : tabella === "order_items" ? m.commessa : tabella === "warehouse_stock" ? m.stock : [], error: null as null });
     const q: Record<string, unknown> = {};
     for (const k of ["select", "eq", "in", "order"]) q[k] = () => q;
     q.range = () => Promise.resolve(dati());
@@ -70,6 +70,7 @@ const spedita = async () => {
 beforeEach(() => {
   localStorage.clear();
   m.rpc.mockReset().mockResolvedValue({ data: { righe: 1 }, error: null });
+  m.codici = [];
   m.righe = [{ id: "r1", descrizione: "Gres porcellanato", quantita: 22.5, unita_misura: "mq", prezzo_unitario: null, purchase_order_item_id: "poi", order_item_id: "art-commessa", stock_item_id: null, movimento_id: null, arrivo_registrato_il: null }];
   m.poi = [{ id: "poi", order_item_id: "art-commessa", stock_item_id: "scorta" }];
   m.commessa = [{ id: "art-commessa", name: "Gres porcellanato", order_id: "c1", unita_misura: "mq", product_code: null }];
@@ -179,4 +180,29 @@ describe("le caselle in più compaiono solo quando servono", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: unita }));
     expect(await spedita()).toMatchObject({ conferma_unita: true });
   });
+});
+
+it("il codice fornitore della ricezione seleziona la scorta già esistente anche con nome diverso", async () => {
+  m.righe = [{ ...m.righe[0], purchase_order_item_id: null, order_item_id: null, codice_articolo: "ABC-12", descrizione: "Piastrelle bianche" }];
+  m.poi = []; m.ordine = [];
+  m.codici = [{ id: "r1", codice_articolo: "ABC-12", stock_id: "scorta" }];
+  apri("magazzino"); await proponi();
+  expect(await spedita()).toMatchObject({ stock_item_id: "scorta", crea_articolo: false });
+});
+
+it("fattura senza deposito: attende la scelta e poi riconosce il codice del fornitore", async () => {
+  m.righe = [{ ...m.righe[0], purchase_order_item_id: null, order_item_id: null, codice_articolo: "ABC-12", descrizione: "Piastrelle bianche" }];
+  m.poi = []; m.ordine = [];
+  m.codici = [{ id: "r1", codice_articolo: "ABC-12", stock_id: "scorta" }];
+  m.stock = [{ ...m.stock[0], warehouse_id: "w2" }];
+  const bolla = Object.assign({}, ddt("magazzino") as object, { warehouse_id: null }) as never;
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <ConsegneDDTCard ddt={bolla} proponiSubito />
+  </MemoryRouter></QueryClientProvider>);
+  const deposito = await screen.findByLabelText("Magazzino scelto");
+  expect(screen.queryByText("Proposta: 1 articolo nuovo.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Crea nuovi articoli per le selezionate")).not.toBeInTheDocument();
+  fireEvent.change(deposito, { target: { value: "w2" } });
+  await screen.findByText(/Gres porcellanato · mq/);
+  expect(await spedita()).toMatchObject({ stock_item_id: "scorta", warehouse_id: "w2", crea_articolo: false });
 });

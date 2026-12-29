@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { useArticoliMagazzinoAuthorization } from "@/hooks/useArticoliMagazzinoAuthorization";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { StockItem } from "@/types/warehouse";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -26,9 +29,12 @@ type Doppio = Pick<StockItem, "id" | "name" | "internal_code" | "quantity" | "un
 export function ArticoliDoppiCard({ item }: { item: StockItem }) {
   const t = useT();
   const permessi = usePermissions();
+  const magazzino = useMagazzinoAuthorization();
+  const articoli = useArticoliMagazzinoAuthorization();
   const confirm = useConfirm();
+  const [scelti, setScelti] = useState<string[]>([]);
   const qc = useQueryClient();
-  const puo = !permessi.isLoading && permessi.canEditWarehouse && !permessi.solaLettura && item.tracking_mode !== "serialized";
+  const puo = magazzino.catalogo && articoli.crea && !permessi.solaLettura && articoli.elimina && item.tracking_mode !== "serialized";
 
   const doppi = useQuery<Doppio[]>({
     queryKey: ["magazzino-articoli-doppi", item.id, item.warehouse_id, item.name, item.unita_misura],
@@ -48,6 +54,7 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
       return data as unknown as { tolti: number; giacenza_aggiunta: number };
     },
     onSuccess: (esito) => {
+      setScelti([]);
       toast.success((esito?.tolti ?? 0) === 1 ? t("Articolo unito in questo: movimenti e storia sono qui.") : t("{n} articoli uniti in questo: movimenti e storia sono qui.", { n: esito?.tolti ?? 0 }));
       void qc.invalidateQueries({
         predicate: (q) => {
@@ -56,10 +63,11 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
         },
       });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("Unione non riuscita")),
+    onError: (e: unknown) => toast.error(e instanceof Error || (e && typeof e === "object" && "message" in e) ? String(e.message) : t("Unione non riuscita")),
   });
 
   const elenco = doppi.data ?? [];
+  const selezione = elenco.filter(d => scelti.includes(d.id));
   const tuttiIdentici = elenco.every((d) => d.nome_identico);
   if (!puo || elenco.length === 0) return null;
   const um = item.unita_misura ?? "";
@@ -67,13 +75,13 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
 
   const chiedi = async () => {
     const ok = await confirm({
-      title: !tuttiIdentici
-        ? t("Sono lo stesso materiale? Unirli in questo?")
-        : elenco.length === 1 ? t("Unire l'articolo uguale in questo?") : t("Unire {n} articoli uguali in questo?", { n: elenco.length }),
-      description: t("Movimenti, consegne e righe dei documenti passano su questo articolo, le giacenze si sommano e gli altri spariscono dall'elenco. Non si può annullare."),
+      title: t("Unire gli articoli selezionati in {nome}?", { nome: item.name }),
+      description: t("Giacenza prevista: {q} {um}. Movimenti, documenti e codici fornitore passano a questo articolo. I doppioni selezionati saranno eliminati. Non si può annullare.", {
+        q: quantita(selezione.reduce((n, d) => n + Number(d.quantity), Number(item.quantity))), um,
+      }),
       confirmLabel: t("Unisci"),
     });
-    if (ok) unisci.mutate(elenco.map((d) => d.id));
+    if (ok) unisci.mutate(selezione.map((d) => d.id));
   };
 
   return (
@@ -89,19 +97,24 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
               ? t("C'è un articolo con un nome quasi uguale in questo magazzino")
               : t("Ci sono altri {n} articoli con un nome quasi uguale in questo magazzino", { n: elenco.length })}
         </p>
-        <Button size="sm" onClick={() => void chiedi()} disabled={unisci.isPending}>
+        <Button size="sm" onClick={() => void chiedi()} type="button" disabled={unisci.isPending || !selezione.length}>
           {unisci.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
           {t("Unisci in questo")}
         </Button>
       </div>
+      {elenco.some(d => d.internal_code && d.internal_code !== item.internal_code) && (
+        <p className="text-xs">{t("Se un doppione ha un codice interno diverso, collegalo prima in «Codici dei fornitori» usando il fornitore del doppione. I barcode diversi impediscono l’unione.")}</p>
+      )}
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-orange-800">
         {elenco.map((d) => (
-          <li key={d.id}>
+          <li key={d.id}><label className="flex items-center gap-1">
+            <input type="checkbox" disabled={unisci.isPending} checked={scelti.includes(d.id)}
+              onChange={() => setScelti(prima => prima.includes(d.id) ? prima.filter(id => id !== d.id) : [...prima, d.id])} />
             {!d.nome_identico && <span className="font-medium">{d.name} · </span>}
             {d.internal_code ? <span className="font-mono">{d.internal_code}</span> : t("Senza codice")}
             {" · "}
             {t("giacenza {q} {um}", { q: quantita(d.quantity), um })}
-          </li>
+          </label></li>
         ))}
       </ul>
     </section>

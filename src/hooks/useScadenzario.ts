@@ -211,47 +211,7 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     gcTime: 15 * 60 * 1000,
   });
 
-  const paymentRequest = useRef({signature: "", id: ""});
-  const markPaidMutation = useMutation({
-    mutationFn: async (params: {
-      scadenzaId: string;
-      amount: number;
-      paymentMethod?: string;
-      paymentDate?: string;
-      notes?: string;
-      accountLabel?: string;
-    }) => {
-      const riga = scadenzeQuery.data?.data.find(s => s.id === params.scadenzaId);
-      if (riga && scadenzaDaFonte(riga)) throw new Error("Registra il pagamento dalla fonte di questa scadenza.");
-      const signature = JSON.stringify(params);
-      if (paymentRequest.current.signature !== signature) paymentRequest.current = {signature, id:crypto.randomUUID()};
-      const { data, error } = await (supabase as any).rpc("mark_scadenza_paid_con_richiesta", {
-        p_request: paymentRequest.current.id,
-        p_scadenza_id: params.scadenzaId,
-        p_amount: params.amount,
-        p_payment_method: params.paymentMethod || "bonifico",
-        p_payment_date: params.paymentDate || new Date().toLocaleDateString("en-CA"),
-        p_notes: params.notes || null,
-        p_account_label: params.accountLabel || "banca",
-      });
-      if (error) throw error;
-      const result = data as Record<string, unknown> | null;
-      if (result?.error) throw new Error(String(result.error));
-      return result;
-    },
-    onSuccess: async (esito, params) => {
-      paymentRequest.current = {signature:"",id:""};
-      // La riga cambia subito: la rilettura dello scadenzario richiede secondi.
-      await segnaPagataInCache(queryClient, params.scadenzaId, params.amount, esito as EsitoPagamento);
-      refreshFinancialQueries(queryClient);
-      toast.success("Pagamento registrato");
-      queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.primaNota.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.scadenze(companyId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(companyId) });
-    },
-    onError: (e) => toast.error("Errore", { description: messaggioErroreOperazione(e) }),
-  });
+  const markPaidMutation = usePagamentoScadenza(companyId, scadenzeQuery.data?.data);
 
   const createMutation = useMutation({
     mutationFn: async (params: {
@@ -406,4 +366,51 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     annullaIncasso: annullaIncassoMutation,
     togliPagamento: togliPagamentoMutation,
   };
+}
+
+
+export function usePagamentoScadenza(companyId: string | undefined, righe: Scadenza[] = []) {
+  const queryClient = useQueryClient();
+  const paymentRequest = useRef({signature: "", id: ""});
+  return useMutation({
+    mutationFn: async (params: {
+      scadenzaId: string;
+      amount: number;
+      paymentMethod?: string;
+      paymentDate?: string;
+      notes?: string;
+      accountLabel?: string;
+    }) => {
+      const riga = righe.find(s => s.id === params.scadenzaId);
+      if (riga && scadenzaDaFonte(riga)) throw new Error("Registra il pagamento dalla fonte di questa scadenza.");
+      const signature = JSON.stringify(params);
+      if (paymentRequest.current.signature !== signature) paymentRequest.current = {signature, id:crypto.randomUUID()};
+      const { data, error } = await (supabase as any).rpc("mark_scadenza_paid_con_richiesta", {
+        p_request: paymentRequest.current.id,
+        p_scadenza_id: params.scadenzaId,
+        p_amount: params.amount,
+        p_payment_method: params.paymentMethod || "bonifico",
+        p_payment_date: params.paymentDate || new Date().toLocaleDateString("en-CA"),
+        p_notes: params.notes || null,
+        p_account_label: params.accountLabel || "banca",
+      });
+      if (error) throw error;
+      const result = data as Record<string, unknown> | null;
+      if (result?.error) throw new Error(String(result.error));
+      return result;
+    },
+    onSuccess: async (esito, params) => {
+      paymentRequest.current = {signature:"",id:""};
+      // La riga cambia subito: la rilettura dello scadenzario richiede secondi.
+      await segnaPagataInCache(queryClient, params.scadenzaId, params.amount, esito as EsitoPagamento);
+      refreshFinancialQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
+      toast.success("Pagamento registrato");
+      queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.primaNota.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.scadenze(companyId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(companyId) });
+    },
+    onError: (e) => toast.error("Errore", { description: messaggioErroreOperazione(e) }),
+  });
 }

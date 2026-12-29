@@ -89,7 +89,7 @@ import {
   type DDTStato,
   type DDTAttachment,
 } from "@/hooks/useDDTRicezione";
-import { usePurchaseOrderDetail } from "@/hooks/usePurchaseOrders";
+import { useRigheOrdineDDT } from "@/hooks/useRigheOrdineDDT";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { DDTStatusBadge } from "@/components/ddt/DDTStatusBadge";
 import { arrivoBolla } from "@/lib/ddt/arrivoBolla";
@@ -168,7 +168,7 @@ function ContenutoDDTRicezioneDetail() {
   // Il fornitore sta sulla bolla dal 29/10/2026: una bolla senza ordine
   // d'acquisto lo ha solo lì. Prima la colonna propria, poi l'ODA.
   const fornitoreNome = ddt?.suppliers?.name ?? po?.suppliers?.name ?? null;
-  const { items: poItems, isItemsLoading } = usePurchaseOrderDetail(po?.id ?? null);
+  const { data: poItems = [], isLoading: isItemsLoading, isError: erroreRigheOrdine } = useRigheOrdineDDT(ddt?.company_id, po?.id);
 
   // ── Edit header state ────────────────────────────────────
   const [isEditingHeader, setIsEditingHeader] = useState(false);
@@ -866,7 +866,7 @@ function ContenutoDDTRicezioneDetail() {
           {/* 12/11/2026 — Bolla per il magazzino registrata senza magazzino (l'azienda
               non ne aveva, o dal telefono non è stato scelto): il carico resta in
               sospeso finché non se ne sceglie uno. */}
-          {ddt.destinazione === "magazzino" && !ddt.warehouse_id && (
+          {ddt.destinazione === "magazzino" && !ddt.warehouse_id && arrivo !== "tutta" && (
             <div role="status" data-testid="avviso-magazzino-mancante" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-card px-4 py-3 text-sm">
               <span className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1051,6 +1051,8 @@ function ContenutoDDTRicezioneDetail() {
                   <div className="flex justify-center py-4">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                   </div>
+                ) : erroreRigheOrdine ? (
+                  <p role="alert" className="text-sm text-destructive">{t("Impossibile leggere le righe dell’ordine. Riprova prima di registrare la consegna.")}</p>
                 ) : poItems.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-4">
                     {t("Nessun articolo nell'ODA collegato.")}

@@ -1,3 +1,4 @@
+import { CodiciFornitori } from "./CodiciFornitori";
 import { ConsumiScorta } from "./ConsumiScorta";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 /**
@@ -422,7 +423,8 @@ export function StockMovementHistoryDialog({
           <ConsumiScorta key={articolo.id} item={articolo}
             disponibile={saldoLetto && !saldoInLettura ? quantitaVive?.quantity_available : null} />}
 
-        {item && <ArticoliDoppiCard item={item} />}
+        {articolo && open && <CodiciFornitori key={articolo.id} item={articolo} />}
+        {articolo && <ArticoliDoppiCard key={articolo.id} item={articolo} />}
       </DialogContent>
     </Dialog>
   );
