@@ -12,6 +12,7 @@ import { isLeadArretrato, notaArretrato } from "../_shared/metaLeadArretrato.ts"
 import { filtroSenzaCollegamentiScaduti, MINUTI_CODA_FERMA, minutiDiAttesa } from "../_shared/metaCodaLead.ts";
 import { alertOutreach } from "../_shared/outreachAlert.ts";
 import { campoSettore, settoreDaRisposte } from "../_shared/metaSettoreLead.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 const MAX_RETRIES = 10;
 const BATCH_SIZE = 20;
 
@@ -225,8 +226,8 @@ serveConMetriche("meta-process-leads", async (req) => {
           successfulIntegrationIds.add(event.integration_id);
         }
       } catch (error) {
-        console.error(`Failed to process event ${event.id}:`, error);
-        const message = String((error as Error).message ?? error);
+        const message = senzaToken(error);
+        console.error(`Failed to process event ${event.id}: ${message}`);
 
         // Errore di auth/permessi Meta (token scaduto/revocato): NON bruciare i
         // retry. Durante la finestra di token scaduto il lead va rielaborato
@@ -312,8 +313,8 @@ serveConMetriche("meta-process-leads", async (req) => {
 
     return jsonResponse({ processed, failed, total: events.length });
   } catch (error) {
-    console.error("meta-process-leads error:", error);
-    return errorResponse(String((error as Error).message ?? error), 500);
+    console.error("meta-process-leads error:", senzaToken(error));
+    return errorResponse(senzaToken(error), 500);
   }
 });
 

@@ -106,7 +106,7 @@ for (const c of cards) {
   const base = (c.video ?? []).map(k => approvati.get(k)).find(Boolean);
   const filmato = sostituti[id] === "" ? undefined : (sostituti[id] && video("guide", sostituti[id])) || (base ? video("guide", `Impostazioni/Procedure/${base}.mp4`) : undefined);
   guide.push({
-    indice: { id, titolo: c.titolo, percorso, domande: a.termini ? [a.termini] : [], faq: (a.faq ?? []).map(f => f[0]), testo: breve([a.scopo, ...c.passi].join(" "), 500), verificata: esiti.get(id) === true },
+    indice: { id, titolo: c.titolo, percorso, domande: [...(a.termini ? [a.termini] : []), ...(modi[id] ?? [])], faq: (a.faq ?? []).map(f => f[0]), testo: breve([a.scopo, ...c.passi].join(" "), 500), verificata: esiti.get(id) === true },
     dettaglio: {
       passi: c.passi, attenzione: c.attenzione, verifica: c.verifica,
       ...(filmato ? { video: filmato } : {}),
