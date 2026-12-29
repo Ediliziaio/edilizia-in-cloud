@@ -131,6 +131,11 @@ describe("aree riservate: strada breve dell'amministratore", () => {
     expect(r.rows[0].n).toBe(0);
   });
 
+  it("la ricostruzione del database (CI) riconosce il corpo che c'è adesso", async () => {
+    const r = await db.query<{ m: string }>("select md5(prosrc) m from pg_proc where oid='public.commercial_ancestor_access(uuid,jsonb,text)'::regprocedure");
+    expect(readFileSync("scripts/fixtures/commesse-figlie-catena-verificata.sql", "utf8")).toContain(`'${r.rows[0].m}'`);
+  });
+
   it("è molto più veloce del controllo completo", async () => {
     const tempo = async (f: string) => db.transaction(async (tx) => {
       await tx.query("select set_config('prova.utente',$1,true)", [ADMIN]);
