@@ -46,6 +46,29 @@ beforeEach(() => { m.p = { ...TUTTO }; vi.clearAllMocks(); m.richiesti = []; m.r
 afterEach(cleanup);
 
 describe("la pagina di una persona", () => {
+  it("elimina dagli attivi solo la scheda confermata e conserva la versione", async () => {
+    const altra = persona("altra", "Anna", { updated_at: "2026-12-20T10:00:00Z", created_at: "2026-12-12T10:00:00Z" });
+    PERSONE.push(altra);
+    try {
+      monta("altra");
+      const apri = () => fireEvent.click(screen.getByRole("button", { name: "Elimina" }));
+      apri();
+      expect(screen.getByText(/non ha un dipendente collegato/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+      expect(m.salva).not.toHaveBeenCalled();
+      apri();
+      fireEvent.click(screen.getByRole("button", { name: "Elimina dagli attivi" }));
+      await waitFor(() => expect(m.salva).toHaveBeenCalledWith({ id: "altra", attivo: false, updated_at: "2026-12-20T10:00:00Z" }));
+      expect(m.salva).toHaveBeenCalledTimes(1);
+    } finally { PERSONE.pop(); }
+  });
+
+  it.each([{ isAdmin: false }, { solaLettura: true }])("nasconde Elimina senza amministrazione in scrittura %o", (limiti) => {
+    m.p = { ...TUTTO, ...limiti };
+    monta();
+    expect(screen.queryByRole("button", { name: "Elimina" })).toBeNull();
+  });
+
   it("chi gestisce il personale trova tutto, e l'IBAN solo con le ultime cifre", () => {
     monta();
     expect(screen.getByRole("heading", { name: "Anna Bianchi" })).toBeInTheDocument();
