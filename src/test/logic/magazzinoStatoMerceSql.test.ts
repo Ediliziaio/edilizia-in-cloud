@@ -1,13 +1,20 @@
 // Migrazione 20300125090300 su un Postgres vero (PGlite), sopra la scala dei materiali presa dalla sua migrazione: elenco,
 // lista della spesa, riquadri e pastiglie del Magazzino leggono lo stato che dicono ordini e bolle, non quello scritto.
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { statoMateriale } from "@/lib/distinta/statoMateriale";
 import { planMaterial, type ProcurementCoverage } from "@/lib/orders/materialProcurement";
 
 const leggi = (nome: string) => readFileSync(`supabase/migrations/${nome}.sql`, "utf8");
 const MIGRAZIONE = leggi("20300125090300_magazzino_stato_vero_della_merce");
+// 29/12/2026: l'elenco legge ogni riga dal suo id. Tutte le prove qui sotto girano sulla versione nuova.
+const UNA_LETTURA = (() => {
+  const nome = "magazzino_scadenzario_una_lettura.sql";
+  const pubblicata = readdirSync("supabase/migrations").find((f) => f.endsWith(`_${nome}`));
+  const testo = readFileSync(pubblicata ? `supabase/migrations/${pubblicata}` : `supabase/migrations-pending/${nome}`, "utf8");
+  return testo.slice(testo.indexOf("CREATE OR REPLACE FUNCTION public.magazzino_righe"), testo.indexOf("DO $migrazione$"));
+})();
 const SCALA = /create function public\._materiali_riconciliazione_righe\([\s\S]*?\n\$[a-z]*\$;/.exec(leggi("20281222200000_fabbisogno_date_promemoria"))![0];
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [AZIENDA, NORD, SUD, NORDEST, SUDOVEST, SENZA, CESTINO, ALTRA, APERTA, CHIUSA, CLIENTE] = Array.from({ length: 11 }, (_, i) => id(i + 1));
@@ -81,6 +88,9 @@ beforeAll(async () => {
     insert into profiles values ('${CLIENTE}','Anna','Verdi'); update orders set customer_id = '${CLIENTE}', order_code = 'O-1', warehouse_arrival_date = date '2026-12-20' where id = '${NORDEST}';
     insert into warehouse_stock(company_id, warehouse_id, quantity, unit_cost) values ('${AZIENDA}','${NORD}',4,2.5), ('${AZIENDA}','${SUD}',1,100);
     begin; ${MIGRAZIONE} commit;`);
+  const primaDiOggi = (await db.query<{ d: string }>("select pg_get_functiondef('public.magazzino_righe(uuid)'::regprocedure) d")).rows[0].d;
+  await db.exec(primaDiOggi.replace("public.magazzino_righe(", "public.magazzino_righe_prima("));
+  await db.exec(`begin; ${UNA_LETTURA} commit;`);
 }, 60_000);
 afterAll(() => db?.close());
 
@@ -192,6 +202,16 @@ describe("la scala dei materiali: pagina e database dicono la stessa cosa", () =
     });
     expect(casi).toHaveLength(1764);
     expect(diversi).toEqual([]);
+  });
+
+  it("l'elenco nuovo dà le stesse righe di quello di prima, col prezzo e senza", async () => {
+    for (const senza of ["", "si"]) {
+      await db.query("select set_config('prova.senza_costi',$1,false)", [senza]);
+      const [vecchie, nuove] = await Promise.all(["_prima", ""].map(async (f) => (await db.query<{ r: string }>(`select r::text r from public.magazzino_righe${f}($1) r order by 1`, [AZIENDA])).rows));
+      expect(vecchie.length).toBeGreaterThan(1_700);
+      expect(nuove).toEqual(vecchie);
+    }
+    await db.query("select set_config('prova.senza_costi','',false)");
   });
 
   // Con il conto degli ordini in un blocco a parte, il database lo rifaceva per intero a ogni materiale: 1.210 volte sulla Demo, 1,6 secondi.
