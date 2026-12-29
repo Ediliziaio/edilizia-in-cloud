@@ -18,6 +18,8 @@ export interface DefPannello {
   soloComputer?: boolean;
   /** Non c'è di partenza: si aggiunge da «Modifica». */
   spento?: boolean;
+  /** Non c'è di partenza e non compare da solo a chi ha già la pagina: lo mette chi lo vuole, da «Aggiungi». */
+  aScelta?: boolean;
   /** Il periodo scelto non lo cambia: è di oggi, o degli ultimi dodici mesi. */
   aOggi?: boolean;
 }
@@ -95,6 +97,7 @@ export const PANNELLI: Record<IdScheda, readonly DefPannello[]> = {
     { id: "da-fare", nome: "Da fare adesso", aOggi: true },
     { id: "programma", nome: "Il programma", alto: true, aOggi: true },
     { id: "commesse", nome: "Commesse da seguire", largo: true, aOggi: true },
+    { id: "controlli", nome: "Controlli e arretrati", aOggi: true, aScelta: true },
   ],
   marketing: [
     { id: "sintesi", nome: "In sintesi", largo: true },

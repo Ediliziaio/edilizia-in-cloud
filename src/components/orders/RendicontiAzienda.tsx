@@ -13,7 +13,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, FileSpreadsheet, FileText, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
 import { SpostaRendiconto } from "./SpostaRendiconto";
 import { IconaStato } from "@/components/orders/IconaStato";
-import { ArretratiPerMese } from "@/components/orders/ArretratiPerMese";
+import { AvvisoArretrati, FiltriRapidi, type FiltroRapido } from "@/components/orders/FiltriControllo";
+import { CentroArretrati, TestataSmaltimento } from "@/components/orders/CentroArretrati";
+import { EtichettaRitardo } from "@/components/orders/EtichettaRitardo";
+import { RiepilogoMensile } from "@/components/orders/RiepilogoMensile";
 import { BarraControlloMultiplo } from "@/components/orders/BarraControlloMultiplo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,7 +27,7 @@ import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiorn
 import { PulsantePdfRendiconto } from "@/components/orders/PulsantePdfRendiconto";
 import { RiepilogoCommittentiRendiconti, type FiltroCommittente } from "@/components/orders/RiepilogoCommittentiRendiconti";
 import { RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
-import { BarraAvanzamento, ControlloFinito, SoloDaControllare } from "@/components/orders/ControlloPeriodo";
+import { BarraAvanzamento, ControlloFinito } from "@/components/orders/ControlloPeriodo";
 import { CorniceRendiconti } from "@/components/orders/CorniceRendiconti";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
 import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
@@ -33,7 +36,9 @@ import { ScriviRendicontoScegliCommessa } from "@/components/orders/ScriviRendic
 import { fmtSafeDate } from "@/components/orders/TesseraGiorno";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePeriodoDocumenti } from "@/hooks/usePeriodoDocumenti";
-import { useArretratiControllo } from "@/hooks/useArretratiControllo";
+import { useCentroArretrati, useSmaltimento } from "@/hooks/useCentroArretrati";
+import { useAmbitoControllo } from "@/hooks/useAmbitoControllo";
+import { ordinaArretrati, ritardoInserimento } from "@/lib/orders/centroArretrati";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useControlloInDiretta } from "@/hooks/useControlloInDiretta";
 import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
@@ -44,6 +49,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { avanzamentoControllo, opzioniControllo, prossimoDaControllare, type VoceControllo } from "@/lib/orders/avanzamentoControllo";
 import { SENZA_COMMITTENTE } from "@/lib/orders/rapportiniMese";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { riassuntoTestata, type StatoRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
@@ -66,8 +72,9 @@ const FILTRI_URL: Record<keyof FiltriRendicontiAzienda, string> = {
 };
 const nomeUrl = Object.entries(FILTRI_URL) as Array<[keyof FiltriRendicontiAzienda, string]>;
 const AMMESSI: Partial<Record<keyof FiltriRendicontiAzienda, readonly string[]>> = {
-  stato: ["bozza", "confermato", "annullato"], tipo: ["lavori", "trasporti"], fatturazione: ["validi", "da_fatturare", "bozza", "da_sal", "nel_sal", "fatturato"],
+  stato: ["bozza", "ricontrollo", "confermato", "annullato"], tipo: ["lavori", "trasporti"], fatturazione: ["validi", "da_fatturare", "bozza", "da_sal", "nel_sal", "fatturato"],
 };
+const STATO_RAPIDO: Record<Exclude<FiltroRapido, "arretrati">, FiltriRendicontiAzienda["stato"]> = { tutti: "", attesa: "bozza", ricontrollo: "ricontrollo", fatti: "confermato" };
 /** Come entra un rendiconto nel controllo del periodo: gli annullati non contano. */
 const voceControllo = (r: RendicontoAzienda): VoceControllo => ({
   cantiere: r.order_id, nomeCantiere: r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome,
@@ -111,10 +118,13 @@ export default function RendicontiAzienda() {
   const intervallo = vista === "elenco" ? intervalloScelto : { da: null, a: null };
   const [sposta, setSposta] = useState<RendicontoAzienda | null>(null);
   const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
-  const [arretratiAperti, setArretratiAperti] = useState(false);
   const [lottoInCorso, setLottoInCorso] = useState(false);
   const [scelta, setScelta] = useState<{ chiave: string; ids: Set<string> }>({ chiave: "", ids: new Set() });
   useControlloInDiretta(canViewOrderAmounts ? companyId : null, lottoInCorso);
+  // Gli arretrati di tutti i mesi prima, il riepilogo dei mesi e il giro guidato: gli stessi pezzi dei Rapportini.
+  const centro = useAmbitoControllo("rendiconti");
+  const arretrati = useCentroArretrati("rendiconti", canViewOrderAmounts ? companyId : null);
+  const giro = useSmaltimento(arretrati.voci, () => toast.info(tr("Questo documento l'ha già controllato un collega: passo al prossimo.")));
 
   // Righe confermate scritte direttamente sulle commesse: questa vista conta i rendiconti del giorno, ma il
   // rendiconto di periodo prende anche quelle. Si dice quante sono, o i conti non tornano con «Da fatturare».
@@ -185,7 +195,6 @@ export default function RendicontiAzienda() {
   const prossimoCantiere = useMemo(() => soloAttesa && filtri.cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "cantiere", true, filtri.cantiere), filtri.cantiere) : null, [vociMenu, soloAttesa, filtri.cantiere]);
   // Finito un committente senza passare dai cantieri: si propone il committente dopo.
   const prossimoCommittente = useMemo(() => soloAttesa && filtri.committente && !filtri.cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "committente", true, filtri.committente), filtri.committente) : null, [vociMenu, soloAttesa, filtri.committente, filtri.cantiere]);
-  const arretratiPrima = useArretratiControllo("rendiconti", { companyId: canViewOrderAmounts ? companyId : null, primaDi: vista === "elenco" ? intervallo?.da : null }).data;
 
   const tot = useMemo(() => {
     let euro = 0, bozze = 0, senzaPrezzo = 0, vivi = 0;
@@ -254,12 +263,12 @@ export default function RendicontiAzienda() {
 
   const scelti = tab.ordina(confermabili).filter((r) => sceltiIds.has(r.id)).map((r) => ({ id: r.id, orderId: r.order_id, etichetta: `${r.commessa_nome} · ${fmtSafeDate(r.data, "dd/MM/yyyy")}`, r }));
   const n = (v: number) => v.toLocaleString(intlCampo());
-  const nomeArretrati = params.get("rap_periodo") && params.get("rap_periodo") !== "mese" ? tr("Periodi precedenti") : tr("Mesi precedenti");
+  type Scelto = { id: string; orderId: string; etichetta: string; r: { id: string; totale: number; righe: number } };
   // Sta fuori dalla tabella: confermati tutti, l'elenco resta vuoto ma il riepilogo si deve leggere.
-  const barraConferma = canEditOrders && caricato && <div className="overflow-hidden rounded-xl border border-b-0 border-slate-200 empty:hidden"><BarraControlloMultiplo key={chiaveScelta} scelti={scelti} onSvuota={() => scegli([])} onApri={(x) => apri(x.r)} onInCorso={setLottoInCorso}
-    risolto={(id) => { const x = righe.find((q) => q.id === id); return !!x && !rendicontoDaControllare(x); }}
+  const barraDi = (chiave: string, scelti: Scelto[], svuota: () => void, risolto: (id: string) => boolean, tutti?: { quanti: number; onScegli: () => void }) =>
+    <BarraControlloMultiplo key={chiave} scelti={scelti} onSvuota={svuota} onApri={(x) => setAperto({ id: x.id, orderId: x.orderId })} onInCorso={setLottoInCorso} risolto={risolto} tutti={tutti}
     esegui={(x) => confermaScelto(x.r, tr)}
-    onFinito={(lotto) => { for (const o of new Set(lotto.map((x) => x.orderId))) refreshRendicontoQueries(qc, o, companyId); }}
+    onFinito={(lotto, fatti) => { for (const o of new Set(lotto.map((x) => x.orderId))) refreshRendicontoQueries(qc, o, companyId); arretrati.togli(fatti); }}
     testi={{
       azione: scelti.length === 1 ? tr("Conferma 1 rendiconto") : tr("Conferma {n} rendiconti", { n: n(scelti.length) }),
       domanda: tr("Rendiconti da confermare: {n} · Cantieri: {cantieri} · Totale: {totale}", { n: n(scelti.length), cantieri: n(new Set(scelti.map((x) => x.orderId)).size), totale: formatCurrency(scelti.reduce((s, x) => s + x.r.totale, 0)) }),
@@ -268,12 +277,15 @@ export default function RendicontiAzienda() {
       saltati: tr("Questi restano in bozza: aprili, sistemali e confermali tu."),
       elencoSaltati: tr("Rendiconti lasciati in bozza"),
       fermato: tr("Conferma fermata"),
-    }} /></div>;
+    }} />;
+  const barraConferma = canEditOrders && caricato && <div className="overflow-hidden rounded-xl border border-b-0 border-slate-200 empty:hidden">{barraDi(chiaveScelta, scelti, () => scegli([]), (id) => { const x = righe.find((q) => q.id === id); return !!x && !rendicontoDaControllare(x); })}</div>;
   // Facendo il controllo, dal rendiconto appena confermato si passa al prossimo senza tornare all'elenco.
   const daFare = soloAttesa && aperto ? tab.ordina(filtrati).filter((r) => r.id !== aperto.id && rendicontoDaControllare(r)) : [];
   const cliente = righe.find((r) => r.id === aperto?.id);
   const dopoAperto = daFare.find((r) => r.order_id === aperto?.orderId)
     ?? daFare.find((r) => cliente && chiaveCommittente(r) === chiaveCommittente(cliente)) ?? daFare[0];
+
+  const voceGiro = giro.voce;
 
   const viste = <VisteElenco valore={vista} onCambia={setVista} label={tr("Dividi i rendiconti")}
     viste={[{ id: "elenco", nome: tr("Elenco") }, { id: "committenti", nome: tr("Per committente") }, { id: "dafatturare", nome: tr("Da fatturare") }, { id: "storico", nome: tr("Storico mensili") }]} />;
@@ -291,7 +303,7 @@ export default function RendicontiAzienda() {
               : filtrati.length === 0 && soloAttesa && avanzamento && !filtri.cerca.trim() && !filtri.tipo && !filtri.fatturazione ? (
                 <div className="rounded-xl border border-slate-200 bg-white">
                   <ControlloFinito prossimo={prossimoCantiere ?? prossimoCommittente} onProssimo={(p) => setFiltri(prossimoCommittente ? { committente: p.value } : { cantiere: p.value, ...(filtri.committente ? { committente: p.committente } : {}) })} onMostraTutti={() => setFiltri({ stato: "" })}
-                    arretrati={arretratiPrima ? { etichetta: `${nomeArretrati} (${n(arretratiPrima.quanti)})`, apri: () => setArretratiAperti(true) } : null}
+                    arretrati={arretrati.voci?.length ? { etichetta: `${tr("Arretrati")} (${n(arretrati.voci.length)})`, apri: () => centro.vai("arretrati") } : null}
                     frase={filtri.cantiere ? tr("Cantiere completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : filtri.committente ? tr("Committente completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : tr("Niente da confermare in questo periodo.")} />
                 </div>
               )
@@ -339,6 +351,7 @@ export default function RendicontiAzienda() {
                             contenuto: (
                           <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
                             {riassuntoTestata(r, tr)}
+                            {!!ritardoInserimento(r.data, r.created_at) && <span className="ml-2"><EtichettaRitardo giorni={ritardoInserimento(r.data, r.created_at)!} /></span>}
                             {r.senza_prezzo > 0 && <span className="ml-2 font-medium text-amber-700">{tr("{n} senza prezzo", { n: r.senza_prezzo })}</span>}
                           </td>
                             ),
@@ -388,7 +401,23 @@ export default function RendicontiAzienda() {
         </>}
       />
 
-      {vista === "dafatturare" ? <Suspense fallback={<CorniceRendiconti viste={viste}><Skeleton className="h-40 w-full rounded-xl" /></CorniceRendiconti>}><RendicontiPeriodoAzienda viste={viste} /></Suspense>
+      {/* Le altre viste contano la fatturazione, non il controllo: lì i filtri rapidi non dicono niente. */}
+      {(vista === "elenco" || centro.ambito !== "periodo") && <FiltriRapidi ambito={centro.ambito} arretrati={arretrati.voci?.length}
+        scelto={!filtri.stato ? "tutti" : filtri.stato === "bozza" ? "attesa" : filtri.stato === "confermato" ? "fatti" : filtri.stato === "ricontrollo" ? "ricontrollo" : null}
+        conteggi={caricato && vista === "elenco" ? { tutti: avanzamento?.totale ?? 0, attesa: avanzamento?.attesa ?? 0, fatti: avanzamento?.fatti ?? 0, ricontrollo: senzaStato.filter((r) => r.da_ricontrollare).length } : {}}
+        onMesi={() => centro.vai(centro.ambito === "mesi" ? "periodo" : "mesi")}
+        onScegli={(f) => (f === "arretrati" ? centro.vai(centro.ambito === "arretrati" ? "periodo" : "arretrati") : centro.vai("periodo", {}, { ...patchFiltri({ stato: STATO_RAPIDO[f] }), rap_rvista: null }))} />}
+      {vista === "elenco" && centro.ambito === "periodo" && <AvvisoArretrati tipo="rendiconti" companyId={companyId} voci={arretrati.voci} onVedi={() => centro.vai("arretrati")} onMese={(m) => centro.vai("arretrati", { periodo: `m:${m}` })}
+        onInizia={canEditOrders ? () => { centro.vai("arretrati"); giro.avvia(ordinaArretrati(arretrati.voci ?? [], "").map((v) => v.id)); } : undefined} />}
+
+      {centro.ambito === "arretrati" ? <CentroArretrati tipo="rendiconti" voci={arretrati.voci} oggi={arretrati.oggi} isError={arretrati.isError} onRiprova={() => void arretrati.refetch()} filtri={centro.filtri} imposta={centro.imposta}
+          puoControllare={() => canEditOrders} giro={giro} onApri={(v) => setAperto({ id: v.id, orderId: v.orderId })}
+          barra={(scelti, svuota, tutti) => canEditOrders && barraDi("arretrati", scelti.map((v) => ({ id: v.id, orderId: v.orderId, etichetta: `${v.cantiere} · ${fmtSafeDate(v.data, "dd/MM/yyyy")}`, r: { id: v.id, totale: v.importi?.totale ?? 0, righe: v.righe ?? 0 } })), svuota,
+            (id) => !!arretrati.voci && !arretrati.voci.some((v) => v.id === id), tutti)} />
+        : centro.ambito === "mesi" ? <RiepilogoMensile tipo="rendiconti" companyId={companyId} oggi={arretrati.oggi} onMese={(m, x) => (x.resta && x.passato
+          ? centro.vai("arretrati", { periodo: `m:${m}`, cantiere: x.cantiere, committente: x.committente })
+          : centro.vai("periodo", {}, { ...patchFiltri({ ...FILTRI_AZIENDA_VUOTI, stato: x.resta ? "bozza" : "", cantiere: x.cantiere ?? "", committente: x.committente ?? "" }), rap_rvista: null, rap_periodo: null, rap_mese: m, rap_da: null, rap_a: null }))} />
+        : vista === "dafatturare" ? <Suspense fallback={<CorniceRendiconti viste={viste}><Skeleton className="h-40 w-full rounded-xl" /></CorniceRendiconti>}><RendicontiPeriodoAzienda viste={viste} /></Suspense>
         : vista === "storico" ? <Suspense fallback={<CorniceRendiconti viste={viste}><Skeleton className="h-40 w-full rounded-xl" /></CorniceRendiconti>}><StoricoRendicontiPeriodo viste={viste} /></Suspense>
         : vista === "committenti" ? (
           <CorniceRendiconti viste={viste}
@@ -427,11 +456,6 @@ export default function RendicontiAzienda() {
               { etichetta: tr("Rendiconti"), valore: tot.vivi, attivo: false, onClick: filtri.stato ? () => setFiltri({ stato: "" }) : undefined },
               { etichetta: tr("Totale"), valore: formatCurrency(tot.euro), nota: tot.senzaPrezzo > 0 ? tr("{n} senza prezzo", { n: tot.senzaPrezzo.toLocaleString(intlCampo()) }) : undefined },
               (tot.bozze > 0 || soloAttesa) && { etichetta: tr("Da confermare"), valore: tot.bozze, tono: "ambra", attivo: soloAttesa, onClick: () => setFiltri({ stato: soloAttesa ? "" : "bozza" }) },
-              arretratiPrima && {
-                etichetta: nomeArretrati, valore: arretratiPrima.quanti, tono: "ambra",
-                spiega: tr("Ancora da confermare fino al {data}", { data: fmtSafeDate(arretratiPrima.al, "dd/MM/yyyy") }),
-                onClick: () => setArretratiAperti(true),
-              },
             ] : undefined}
             filtri={<>
               <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
@@ -441,8 +465,7 @@ export default function RendicontiAzienda() {
               <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri({ cantiere: v })} options={opzioniCantieri} className="h-8 w-32 text-xs max-sm:min-w-0 max-sm:flex-[1_1_40%]" />
               <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri({ committente: v, cantiere: !v || righe.some(r => r.order_id === filtri.cantiere && chiaveCommittente(r) === v) ? filtri.cantiere : "" })} options={opzioniCommittenti} className="h-8 w-32 text-xs max-sm:min-w-0 max-sm:flex-[1_1_40%]" />
               <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri({ stato: v as FiltriRendicontiAzienda["stato"] })} className="h-8 w-28 text-xs max-sm:min-w-0 max-sm:flex-[1_1_28%]"
-                options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Bozza") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
-              <SoloDaControllare etichetta={tr("Solo da confermare")} attivo={soloAttesa} onCambia={(v) => setFiltri({ stato: v ? "bozza" : "" })} />
+                options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Da confermare") }, { value: "ricontrollo", label: tr("Da ricontrollare") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
               <OperationalExtraFilters count={(filtri.tipo ? 1 : 0) + (filtri.fatturazione ? 1 : 0)}>
               <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri({ tipo: v as FiltriRendicontiAzienda["tipo"] })} className="h-8 w-32 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Tipo") }, { value: "lavori", label: tr("Solo lavori") }, { value: "trasporti", label: tr("Solo trasporti") }]} />
@@ -456,13 +479,11 @@ export default function RendicontiAzienda() {
           </CorniceRendiconti>
         )}
 
-      {arretratiAperti && intervallo?.da && <ArretratiPerMese companyId={companyId} primaDi={intervallo.da} conRendiconti
-        onChiudi={() => setArretratiAperti(false)}
-        onMese={(sezione, m) => { setArretratiAperti(false); imposta({ rap_periodo: null, rap_mese: m, rap_da: null, rap_a: null,
-          ...(sezione === "rendiconti" ? patchFiltri({ ...FILTRI_AZIENDA_VUOTI, stato: "bozza" })
-            : { rap_sezione: null, rap_stato: "inviato", rap_giorno: null, rap_cantiere: null, rap_committente: null, rap_persona: null, rap_q: null, rap_vista: null }) }); }}
-        onTutti={() => { setArretratiAperti(false); if (arretratiPrima) imposta({ ...patchFiltri({ ...FILTRI_AZIENDA_VUOTI, stato: "bozza" }), rap_periodo: "personalizzato", rap_mese: null, rap_da: arretratiPrima.dal, rap_a: arretratiPrima.al }); }} />}
-      {aperto && (
+      {voceGiro && (
+        <RendicontoGiornalieroEditor key={voceGiro.id} orderId={voceGiro.orderId} rendicontoId={voceGiro.id} puoModificare={canEditOrders} onClose={giro.interrompi}
+          giro={{ testata: <TestataSmaltimento giro={giro} titolo={`${voceGiro.cantiere} · ${voceGiro.committente.nome} · ${fmtSafeDate(voceGiro.data, "dd/MM/yyyy")}`} />, onFatto: () => giro.fatto(voceGiro.id) }} />
+      )}
+      {aperto && !voceGiro && (
         <RendicontoGiornalieroEditor key={aperto.id} orderId={aperto.orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}
           prossimo={dopoAperto ? { etichetta: `${dopoAperto.commessa_nome} · ${fmtSafeDate(dopoAperto.data, "dd/MM/yyyy")}`, vai: () => apri(dopoAperto) } : null}
           onClose={() => { setAperto(null); void qc.invalidateQueries({ queryKey: ["rendiconti-azienda"] }); void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri"] }); }} />

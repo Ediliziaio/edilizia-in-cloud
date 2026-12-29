@@ -7,6 +7,7 @@
  * non si può più vedere sparisce da sola. La chiave porta utente e azienda: cambiando azienda si legge un altro elenco.
  */
 import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
+import type { NavItem } from "@/lib/sidebarConfig";
 
 /** Oltre, il menu non è più corto. */
 export const MAX_PREFERITI = 8;
@@ -15,8 +16,12 @@ const RECENTI_SALVATI = 10;
 
 /** `da`: quando è entrata in elenco, decide il posto. `t`: ultima apertura, decide chi esce. */
 export interface Recente { k: string; da: number; t: number }
-/** `daInviare`: i preferiti sono cambiati qui e il server non lo sa ancora. */
-export interface MenuSalvato { preferiti: string[]; recenti: Recente[]; daInviare?: boolean }
+/**
+ * `daInviare`: preferiti o ordine sono cambiati qui e il server non lo sa ancora.
+ * `ordine`: le chiavi spostate a mano (indirizzo di una voce, id di una sezione, «sezione|gruppo»). Un elenco solo: ogni
+ * parte del menu ci cerca le sue. Vuoto = ordine di partenza.
+ */
+export interface MenuSalvato { preferiti: string[]; recenti: Recente[]; ordine?: string[]; daInviare?: boolean }
 export const MENU_VUOTO: MenuSalvato = { preferiti: [], recenti: [] };
 
 export type TipoScheda = "commessa" | "cliente" | "preventivo" | "contatto";
@@ -54,15 +59,63 @@ export function alternaPreferito(stato: MenuSalvato, k: string): MenuSalvato {
   };
 }
 
+/* ── L'ordine scelto a mano ───────────────────────────────────────────────── */
+
 /**
- * Quando arriva l'elenco del server (`null` = mai salvato). Una modifica fatta qui e non ancora inviata vince; altrimenti
- * vale quello del server. Se il server non ha niente si inviano i preferiti che ci sono qui.
+ * Le voci nell'ordine scelto. Una voce mai spostata (arrivata dopo, o con un permesso nuovo) si mette subito dopo quella
+ * che la precede nel menu di partenza: non finisce in fondo, dove nessuno la cerca.
  */
-export function unisciServer(stato: MenuSalvato, server: string[] | null): MenuSalvato {
+export function inOrdine<T>(voci: readonly T[], chiave: (v: T) => string, ordine: readonly string[] = []): T[] {
+  const posto = new Map(ordine.map((k, i) => [k, i]));
+  const scelte = voci.filter((v) => posto.has(chiave(v))).sort((a, b) => posto.get(chiave(a))! - posto.get(chiave(b))!);
+  if (!scelte.length) return [...voci];
+  voci.forEach((v, i) => {
+    if (posto.has(chiave(v))) return;
+    scelte.splice(i === 0 ? 0 : scelte.indexOf(voci[i - 1]) + 1, 0, v);
+  });
+  return scelte;
+}
+
+/** `chiavi`: tutte le voci di un elenco (una sezione, un gruppo), nell'ordine nuovo. Gli altri elenchi non cambiano. */
+export function conOrdine(stato: MenuSalvato, chiavi: string[]): MenuSalvato {
+  return { ...stato, daInviare: true, ordine: [...(stato.ordine ?? []).filter((k) => !chiavi.includes(k)), ...chiavi] };
+}
+
+/** I preferiti in vista cambiano posto fra loro; quelli che adesso non si possono aprire restano dove sono. */
+export function conPreferitiInOrdine(stato: MenuSalvato, inVista: string[]): MenuSalvato {
+  const coda = inVista.filter((k) => stato.preferiti.includes(k));
+  const spostati = new Set(coda);
+  return { ...stato, daInviare: true, preferiti: stato.preferiti.map((k) => (spostati.has(k) ? coda.shift()! : k)) };
+}
+
+export interface GruppoMenu { chiave: string; label: string | null; items: NavItem[] }
+/** I gruppi di una sezione («Contabilità», «CRM & Vendita»), nell'ordine scelto. Le voci senza titolo restano in testa. */
+export function gruppiSezione(area: string, voci: readonly NavItem[], ordine?: readonly string[]): GruppoMenu[] {
+  const gruppi: GruppoMenu[] = [];
+  for (const v of voci) {
+    const ultimo = gruppi.at(-1);
+    if (ultimo && (!v.groupLabel || v.groupLabel === ultimo.label)) ultimo.items.push(v);
+    else gruppi.push({ chiave: `${area}|${v.groupLabel ?? ""}`, label: v.groupLabel ?? null, items: [v] });
+  }
+  const senzaTitolo = gruppi.filter((g) => !g.label);
+  return [...senzaTitolo, ...inOrdine(gruppi.filter((g) => g.label), (g) => g.chiave, ordine)]
+    .map((g) => ({ ...g, items: inOrdine(g.items, (v) => v.url, ordine) }));
+}
+
+/** Quello che il server ricorda della persona. */
+export interface MenuDelServer { voci: string[]; ordine: string[] }
+
+/**
+ * Quando arriva il menu del server (`null` = mai salvato). Una modifica fatta qui e non ancora inviata vince; altrimenti
+ * vale quello del server. Se il server non ha niente si invia quello che c'è qui.
+ */
+export function unisciServer(stato: MenuSalvato, server: MenuDelServer | null): MenuSalvato {
   if (stato.daInviare) return stato;
-  if (server === null) return stato.preferiti.length ? { ...stato, daInviare: true } : stato;
-  const preferiti = soloInterni(server);
-  return preferiti.join() === stato.preferiti.join() ? stato : { ...stato, preferiti };
+  if (server === null) return stato.preferiti.length || stato.ordine?.length ? { ...stato, daInviare: true } : stato;
+  const preferiti = soloInterni(server.voci);
+  const ordine = soloTesti(server.ordine);
+  const uguali = preferiti.join() === stato.preferiti.join() && ordine.join() === (stato.ordine ?? []).join();
+  return uguali ? stato : { ...stato, preferiti, ordine: ordine.length ? ordine : undefined };
 }
 
 const perApertura = (a: Recente, b: Recente) => b.t - a.t;
@@ -92,6 +145,7 @@ export function recentiInVista(recenti: Recente[], ammessa: (k: string) => boole
 export const chiaveMenu = (utente: string, azienda: string) => `eic-menu:v1:${utente}:${azienda}`;
 
 const interno = (k: unknown): k is string => typeof k === "string" && k.startsWith("/azienda/");
+const soloTesti = (voci: unknown) => (Array.isArray(voci) ? [...new Set(voci.filter((k): k is string => typeof k === "string"))] : []);
 const soloInterni = (voci: unknown) => (Array.isArray(voci) ? [...new Set(voci.filter(interno))] : []);
 
 /** Quello che è salvato, qualunque cosa ci sia scritta: un contenuto rovinato vale come vuoto. */
@@ -103,7 +157,8 @@ export function interpreta(testo: string | null): MenuSalvato {
     const recenti = Array.isArray(letto?.recenti)
       ? letto.recenti.filter((r) => interno(r?.k) && Number.isFinite(r.da) && Number.isFinite(r.t))
       : [];
-    return letto?.daInviare === true ? { preferiti, recenti, daInviare: true } : { preferiti, recenti };
+    const ordine = soloTesti(letto?.ordine);
+    return { preferiti, recenti, ...(ordine.length ? { ordine } : {}), ...(letto?.daInviare === true ? { daInviare: true } : {}) };
   } catch {
     return MENU_VUOTO;
   }

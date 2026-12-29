@@ -27,6 +27,8 @@ import { statoGiornale } from "@/lib/campo/statoGiornale";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { EtichettaRitardo } from "@/components/orders/EtichettaRitardo";
+import { ritardoInserimento } from "@/lib/orders/centroArretrati";
 import { IconaStato } from "@/components/orders/IconaStato";
 import { ColonneInBarra } from "@/components/orders/BarraElenco";
 
@@ -66,6 +68,8 @@ const cantiereDi = (d: DocumentoCantiere) =>
   [d.tipo === "giornale" ? nomeCantiereGiornale(d.riga) : nomeCantiere(d.riga), codiceAccanto(d.riga.order)]
     .filter(Boolean)
     .join(" · ");
+/** Solo i rapportini dicono quando sono stati inseriti. */
+const ritardoDi = (d: DocumentoCantiere) => (d.tipo === "rapportino" ? ritardoInserimento(d.data, (d.riga as { created_at?: string | null }).created_at) : null);
 const descrizioneDi = (d: DocumentoCantiere) =>
   (d.tipo === "giornale" ? d.riga.lavorazioni_eseguite : d.riga.descrizione_lavori)?.trim() ?? "";
 const fotoDi = (d: DocumentoCantiere) =>
@@ -158,7 +162,7 @@ export function TabellaDocumentiCantiere({
               scelta={!!scelta && selezione.scelti.has(d.riga.id)}
               titolo={commessaInColonna(d.riga.order) || (giornale ? nomeCantiereGiornale(d.riga) : nomeCantiere(d.riga))}
               nota={note(format(parseISO(d.data), "dd/MM/yyyy"), giornale && t("Giornale lavori"), clienteCommessa(d.riga.order))}
-              altraNota={note(presenti, descrizioneDi(d) || t("Nessuna descrizione"), foto > 0 && t("{n} foto", { n: foto }))}
+              altraNota={<>{!!ritardoDi(d) && <span className="mr-1.5"><EtichettaRitardo giorni={ritardoDi(d)!} /></span>}{note(presenti, descrizioneDi(d) || t("Nessuna descrizione"), foto > 0 && t("{n} foto", { n: foto }))}</>}
               valore={giornale ? null : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} h`}
               stato={<StatoRiga tono={TONO[stato]}>{t(STATI[stato].label)}</StatoRiga>}
               etichetta={t(giornale ? "Apri giornale lavori: {cantiere}, {data}" : "Apri rapportino: {cantiere}, {data}", { cantiere: cantiereDi(d), data: d.data })}
@@ -300,7 +304,7 @@ export function TabellaDocumentiCantiere({
                     indirizzo: testoBreve("indirizzo", commessa?.work_address?.trim()),
                     lavori: (
                       <td data-voce="lavori" className="px-3 text-slate-700">
-                        <span className="testo-documento block truncate" title={descrizione}>{descrizione}</span>
+                        <span className="testo-documento block truncate" title={descrizione}>{!!ritardoDi(d) && <span className="mr-1.5"><EtichettaRitardo giorni={ritardoDi(d)!} /></span>}{descrizione}</span>
                       </td>
                     ),
                     persone: (

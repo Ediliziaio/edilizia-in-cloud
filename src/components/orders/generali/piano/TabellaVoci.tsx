@@ -992,7 +992,11 @@ function RigaVoce({
             previsto: (
       <td className="px-1 py-1">
         {p.modificabile && p.conIva && aliquota === null ? (
-          <span className="text-xs text-amber-800">{tr("Scegli l’aliquota IVA")}</span>
+          // Senza aliquota non si scrive, ma l'importo già previsto si vede: sparendo, sembrava finito solo nella stima finale.
+          <>
+            {v.importo !== 0 && !stimaMancante(v) && <span className="block px-1.5 text-right tabular-nums">{cifra(v.importo)}</span>}
+            <span className="block text-xs text-amber-800">{tr("Scegli l’aliquota IVA")}</span>
+          </>
         ) : p.modificabile ? (
           <>
             <CellaImporto
@@ -1024,7 +1028,10 @@ function RigaVoce({
             a_finire: (
       <td className="px-1 py-1">
         {p.aFinireModificabile && p.conIva && aliquota === null ? (
-          <span className="text-xs text-amber-800">{tr("Scegli l’aliquota IVA")}</span>
+          <>
+            {Math.abs(r.aFinire) >= 0.005 && <span className={cn("block px-1.5 text-right tabular-nums", TONI.aFinire.testo)}>{cifra(r.aFinire)}</span>}
+            <span className="block text-xs text-amber-800">{tr("Scegli l’aliquota IVA")}</span>
+          </>
         ) : p.aFinireModificabile ? (
           <>
             <CellaImporto

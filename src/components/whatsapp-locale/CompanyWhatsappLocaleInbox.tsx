@@ -379,7 +379,7 @@ export default function CompanyWhatsappLocaleInbox(
             <header className="border-b px-3 py-2">
               <div className="flex items-center gap-2">
                 <Button className="-ml-2 shrink-0 md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { choose(""); }}><ArrowLeft className="h-4 w-4" /></Button>
-                <div className="min-w-0 flex-1"><h3 className="truncate font-semibold leading-tight">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp QR Code</p><p className="truncate text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
+                <div className="min-w-0 flex-1"><h3 className="truncate font-semibold leading-tight">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp QR Code</p>{/* Il numero del cliente, mai il nostro: sotto il suo nome veniva preso per il suo. */}{!!contact(chat) && <p className="truncate text-xs text-muted-foreground">{phoneLabel(chatId)}</p>}</div>
                 <span className={`flex shrink-0 items-center gap-1 text-[11px] font-medium ${connected ? "text-emerald-700 dark:text-emerald-300 max-sm:sr-only" : AVVISO}`}><Smartphone aria-hidden="true" className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
                 {canReply && <Button asChild variant="ghost" size="icon" className="shrink-0 md:hidden"><a href={`tel:${phoneLabel(chatId)}`} aria-label={t("Chiama")}><Phone className="h-4 w-4" /></a></Button>}
                 {!largo && <Button size="sm" variant="outline" className="shrink-0" aria-expanded={details} onClick={()=>chiudiCliente(!details)}>Dettagli</Button>}
@@ -404,6 +404,7 @@ export default function CompanyWhatsappLocaleInbox(
                 <div className="min-w-0 flex-1">
                   <strong className="block truncate">{contact(chat) || t("Non ancora in rubrica")}</strong>
                   <span className="block text-muted-foreground">{phoneLabel(chatId)}</span>
+                  {(state.data?.sessions.length??0)>1 && <span className="block text-muted-foreground">Rispondi dal numero aziendale {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "da verificare"}</span>}
                   {contact(chat) && <Link className={`font-medium underline-offset-2 hover:underline ${AVVISO}`} to={"/azienda/marketing/contatti/"+rows.get(chat)?.contact_id}>Apri nel CRM</Link>}
                 </div>
                 <Button size="icon" variant="ghost" className="-mr-1 -mt-1 h-8 w-8 shrink-0 max-md:h-10 max-md:w-10" aria-label={t("Chiudi la colonna")} title={t("Chiudi la colonna")} onClick={()=>chiudiCliente(false)}><PanelRightClose className="h-4 w-4" /></Button>

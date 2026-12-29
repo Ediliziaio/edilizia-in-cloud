@@ -11,7 +11,7 @@ import { ScontoRigaRendiconto } from "./ScontoRigaRendiconto";
 import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { PrelievoRendiconto } from "./PrelievoRendiconto";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
 import { toast } from "sonner";
@@ -85,9 +85,11 @@ interface Props {
   onClose: () => void;
   /** Dopo la conferma: il prossimo rendiconto da confermare, quando si sta facendo il controllo. */
   prossimo?: { etichetta: string; vai: () => void } | null;
+  /** Il giro degli arretrati: a che punto si è, e cosa fare dopo la conferma o il ricontrollo già salvati. */
+  giro?: { testata: ReactNode; onFatto: () => void } | null;
 }
 
-export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModificare, partiDaTrasporti = false, onClose, prossimo }: Props) {
+export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModificare, partiDaTrasporti = false, onClose, prossimo, giro }: Props) {
   const tr = useT();
   const qc = useQueryClient();
   // La conferma dell'app, non quella del browser: `window.confirm` è un dialogo di sistema, fuori
@@ -407,7 +409,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       }
       return nuovo;
     },
-    onSuccess: (nuovo) => rileggiSalvato(nuovo, tr("Rendiconto confermato")),
+    onSuccess: async (nuovo) => { giro?.onFatto(); await rileggiSalvato(nuovo, tr("Rendiconto confermato")); },
     onError: (e) => {
       errore(e);
       // Righe senza prezzo: si scorre alla prima, col bordo ambra.
@@ -569,6 +571,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       <DialogContent onInteractOutside={(e) => e.preventDefault()}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 max-md:overflow-y-auto sm:max-w-[min(1240px,96vw)] md:h-[92dvh] md:max-h-[900px]">
         <DialogHeader className="shrink-0 space-y-0.5 border-b px-4 py-3 pr-14 text-left sm:px-6 sm:pr-14">
+          {giro?.testata}
           <DialogTitle className="flex items-center gap-2 text-lg text-[color:var(--blu)] dark:text-white">
             {id && numero != null ? tr("Rendiconto n. {n}", { n: numero }) : rendicontoId ? tr("Rendiconto") : tr("Nuovo rendiconto del giorno")}
             {id && !lettura.isLoading && <span className="rounded border px-1.5 py-0 text-[11px] font-normal">{nomeStato[stato]}</span>}
@@ -597,7 +600,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {tr("Confermato, ma si corregge ancora: quello che salvi resta confermato, finché il giorno non entra nel rendiconto del periodo.")}
           </p>
         )}
-        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} puoModificare={puoModificare} versioneVista={versione} />}
+        {stato === "confermato" && id && <ConfermatoDa rendicontoId={id} orderId={orderId} companyId={companyId} puoModificare={puoModificare} versioneVista={versione} onFatto={giro?.onFatto} />}
         {rapportiniNuovi > 0 && !salSigillato && stato !== "annullato" && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
             <span>
@@ -998,7 +1001,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                     })) return;
                     conferma.mutate();
                   }}>
-                    {conferma.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Conferma")}
+                    {conferma.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{giro ? tr("Controlla e continua") : tr("Conferma")}
                   </Button>
                 )}
               </>

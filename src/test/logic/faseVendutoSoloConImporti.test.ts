@@ -111,6 +111,7 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     expect(conVenduto).toEqual([
       "src/components/orders/CreaFatturaDialog.tsx", // legge le fasi vendute per preparare le righe fattura
       "src/components/orders/OrderWorkPhases.tsx",
+      "src/components/orders/SalTab.tsx", // riduce in memoria gli importi proposti dal verbale: non scrive sulle fasi (29/12/2026)
       "src/components/orders/VendutoOltreContratto.tsx", // somma le fasi già lette; scrive solo la funzione con conferma e motivo
       "src/components/silvio-commessa/presentazione.ts", // solo dizionario etichette
       "src/hooks/useOrderWorkPhases.ts",
@@ -120,6 +121,7 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
       "src/lib/orders/leggiFasiPerSal.ts", // le fasi per il verbale SAL: solo lettura (11/11/2026)
       "src/lib/orders/registroCommessa.ts", // solo dizionario etichette
       "src/lib/orders/salDaFasi.ts",
+      "src/lib/orders/salEntroContratto.ts", // solo conti: porta dentro il contratto le fasi già lette (29/12/2026)
       "src/lib/orders/verificheMargine.ts", // solo conti sulle fasi già lette, nessun accesso ai dati
       "src/lib/rendiconti/avanzamentoDelGiorno.ts", // legge dalla vista che dà l'importo solo a chi ha «Venduto e importi»
     ]);

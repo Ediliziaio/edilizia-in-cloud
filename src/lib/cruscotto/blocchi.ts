@@ -181,7 +181,7 @@ const bloccoDi = (scheda: IdScheda, d: DefPannello): Blocco => (d.id === "sintes
   : { tipo: "area", id: chiaveRiquadro(scheda, d.id), area: scheda, riquadro: d.id });
 
 /** Una scheda come nasce, prima che qualcuno la cambi. */
-export const blocchiStandard = (scheda: IdScheda): Blocco[] => PANNELLI[scheda].filter((d) => !d.spento).map((d) => bloccoDi(scheda, d));
+export const blocchiStandard = (scheda: IdScheda): Blocco[] => PANNELLI[scheda].filter((d) => !d.spento && !d.aScelta).map((d) => bloccoDi(scheda, d));
 
 /** Quelli nati dopo il salvataggio entrano subito dopo il vicino che li precede nel registro, non in fondo alla pagina. */
 export function conNovita(scheda: IdScheda, salvati: readonly Blocco[], visti: readonly string[]): Blocco[] {
@@ -192,7 +192,7 @@ export function conNovita(scheda: IdScheda, salvati: readonly Blocco[], visti: r
     const suo = bloccoDi(scheda, d);
     const dove = blocchi.findIndex((b) => b.id === suo.id);
     if (dove >= 0) dopo = dove + 1;
-    else if (!d.spento && !gia.has(d.id)) blocchi.splice(dopo++, 0, suo);
+    else if (!d.spento && !d.aScelta && !gia.has(d.id)) blocchi.splice(dopo++, 0, suo);
   }
   return blocchi;
 }

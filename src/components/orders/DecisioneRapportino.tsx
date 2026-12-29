@@ -263,8 +263,8 @@ export function RifiutaRapportinoDialog({ motivo, onMotivo, busy, onClose, onCon
 }
 
 /** Un popup solo: dettagli del rapportino, controllo delle ore, Approva e Rifiuta. */
-export function ApprovaRapportinoPopup({ orderId, reportId, originale, testata, onClose, onDeciso }: {
-  orderId: string; reportId: string; originale: Originale; testata?: ReactNode; onClose: () => void;
+export function ApprovaRapportinoPopup({ orderId, reportId, originale, testata, azione, onClose, onDeciso }: {
+  orderId: string; reportId: string; originale: Originale; testata?: ReactNode; azione?: string; onClose: () => void;
   /** Dopo la decisione: di norma si passa al rapportino successivo da approvare. */
   onDeciso?: () => void;
 }) {
@@ -282,6 +282,6 @@ export function ApprovaRapportinoPopup({ orderId, reportId, originale, testata, 
       onClose={() => setRifiuta(false)} onConferma={() => rifiutaMutation.mutate({ id: reportId, motivo, originale })} />;
   }
   return <LaborApprovalDialog key={reportId} companyId={companyId} orderId={orderId} reportId={reportId} showCosts={canViewCosts}
-    testata={testata} busy={approvaMutation.isPending} onClose={onClose} onReject={canReject ? () => setRifiuta(true) : undefined}
+    testata={testata} azione={azione} busy={approvaMutation.isPending} onClose={onClose} onReject={canReject ? () => setRifiuta(true) : undefined}
     onApprove={canApprove ? (fingerprint, acknowledged) => approvaMutation.mutate({ rapportinoId: reportId, fingerprint, acknowledged }) : undefined} />;
 }

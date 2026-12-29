@@ -26,6 +26,8 @@ export interface FasePerSal {
   percentuale: number | null;
   /** Venduto della fase (€), se scritto dall'ufficio; altrimenti non lo sappiamo. */
   importo_venduto: number | null;
+  /** Quanto dell'importo viene da lavori extra approvati: lo sconto del preventivo non li riguarda. */
+  importo_extra?: number;
   /** Sottofasi della fase (dal 10/11/2026 vanno nel verbale come dettaglio). */
   sottofasi?: ReadonlyArray<SottofasePerSal>;
 }
