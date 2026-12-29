@@ -53,6 +53,7 @@ const SopralluoghiList = lazy(() => import("@/pages/azienda/sopralluoghi/Soprall
 const RapportiniCommesse = lazy(() => import("@/pages/azienda/RapportiniCommesse"));
 // Chi va dove domani: persone, squadre e mezzi trascinati sugli interventi (26/11/2026).
 const ProgrammazioneGiornata = lazy(() => import("@/components/programmazione/ProgrammazioneGiornata"));
+const AssegnaPersonaleCommesse = lazy(() => import("@/components/orders/AssegnaPersonaleCommesse"));
 const OrderCommissionsOverview = lazy(() => import("@/components/orders/OrderCommissionsOverview"));
 import { OrdersFilterSidebar, INITIAL_FILTER_STATE, countActiveFilters, type OrdersFilterState } from "@/components/orders/OrdersFilterSidebar";
 const PurchaseOrdersList = lazy(() => import("@/pages/azienda/PurchaseOrdersList"));
@@ -264,6 +265,7 @@ function OrdersListInner() {
   const [nuovaInterna, setNuovaInterna] = useState(false);
   const aggiornaManutenzioni = useAggiornaManutenzioniCommesse();
   const [daRaggruppare, setDaRaggruppare] = useState<string[] | null>(null);
+  const [daAssegnare, setDaAssegnare] = useState<string[] | null>(null);
   const rawViewMode = urlFilters.viewMode as "table" | "pipeline";
   const viewMode: "table" | "pipeline" = isMobile ? "table" : rawViewMode;
   const archivioTabella = usePipelineLocali(effectiveCompany?.id ?? "");
@@ -1220,12 +1222,13 @@ function OrdersListInner() {
 
   // Export CSV
   // M2 — Export CSV con tutti i filtri attivi (non solo i 20 della pagina corrente)
-  const prepareExportData = async () => {
+  const prepareExportData = async (soloQueste?: string[]) => {
     if (!effectiveCompany?.id) return null;
     toast({ title: t("Esportazione in corso...") });
 
     try {
-    const allOrders = (await fetchOrderRows(0, Infinity)).orders;
+    const scelte = soloQueste && new Set(soloQueste);
+    const allOrders = (await fetchOrderRows(0, Infinity)).orders.filter((o) => !scelte || scelte.has(o.id));
     if (!allOrders.length) { toast({title:t("Nessuna commessa da esportare")}); return null; }
 
     const exportCostsMap = new Map<string, {variableCosts:number;grossMargin:number;marginPercent:number;marginReliable:boolean}>();
@@ -1321,11 +1324,13 @@ function OrdersListInner() {
     toast({ title: t("CSV esportato — {n} commesse", { n: result.count }) });
   };
 
-  const exportOrdersXLSX = async () => {
-    const result = await prepareExportData();
+  const exportOrdersXLSX = async (soloQueste?: string[]) => {
+    const result = await prepareExportData(soloQueste);
     if (!result) return;
     await exportToXLSX(result.rows, result.columns, `commesse-${format(new Date(), "yyyy-MM-dd")}.xlsx`);
-    toast({ title: t("Excel esportato — {n} commesse", { n: result.count }) });
+    // Una commessa scelta e poi esclusa dai filtri non è fra quelle lette: si dice, non si tace.
+    const fuori = (soloQueste?.length ?? result.count) - result.count;
+    toast({ title: t("Excel esportato — {n} commesse", { n: result.count }), description: fuori > 0 ? t("Commesse scelte ma nascoste dai filtri, non esportate: {n}", { n: fuori }) : undefined });
   };
 
   // Export PDF: tabella ordini landscape
@@ -1813,7 +1818,7 @@ function OrdersListInner() {
                   <DropdownMenuItem onSelect={exportOrdersCSV}>
                     <FileText className="mr-2 size-4" /> CSV
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={exportOrdersXLSX}>
+                  <DropdownMenuItem onSelect={() => void exportOrdersXLSX()}>
                     <FileSpreadsheet className="mr-2 size-4" /> Excel
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={exportOrdersPDF}>
@@ -2171,6 +2176,8 @@ function OrdersListInner() {
                 onBulkStatusChange={orderAccess.edit || orderAccess.archive ? handleBulkStatusChange : undefined}
                 canChangeStatus={(orderId,target)=>orderAccess[orderStatusAction(statuses,{current_status_id:visibleOrders.find(o=>o.id===orderId)?.current_status_id},target)]}
                 onBulkDelete={canDeleteOrders ? handleBulkDelete : undefined}
+                onAssegnaPersonale={orderPerms.canEditOrders && !orderPerms.solaLettura ? setDaAssegnare : undefined}
+                onEsportaScelte={(ids) => void exportOrdersXLSX(ids)}
                 isBulkUpdating={isBulkUpdating}
                 visibleColumns={new Set([...visibleColumns].filter(isColumnAllowed))}
                 columnOrder={colonneCommesse.colonne.map(c => c.chiave)}
@@ -2251,6 +2258,7 @@ function OrdersListInner() {
           onSuccess={(macroId) => { aggiornaManutenzioni(); if (macroId) navigate(`/azienda/ordini/${macroId}`); }}
         />
       )}
+      {daAssegnare && <Suspense fallback={null}><AssegnaPersonaleCommesse key={effectiveCompany?.id} commesse={daAssegnare} onChiudi={() => setDaAssegnare(null)} /></Suspense>}
       {daRaggruppare && righeDaRaggruppare && (
         <RaggruppaDialog
           righe={righeDaRaggruppare}

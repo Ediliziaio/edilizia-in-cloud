@@ -58,7 +58,7 @@ it("lascia gli avvisi da leggere all’apertura e apre la scadenza al solo tocco
   expect(stato.leggiTutte).not.toHaveBeenCalled();
   fireEvent.click(pannello.getByRole("button", { name: /^Da leggere/ }));
   expect(pannello.queryByText("Promemoria letto")).not.toBeInTheDocument();
-  fireEvent.click(pannello.getByRole("button", { name: /^Pagamento in scadenza/ }));
+  fireEvent.click(pannello.getByRole("link", { name: /^Pagamento in scadenza/ }));
   expect(stato.leggi).toHaveBeenCalledWith("pagamento");
   expect(screen.getByTestId("percorso")).toHaveTextContent("/azienda/scadenzario?tab=uscite");
   expect(screen.queryByRole("dialog", { name: "Notifiche" })).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ it.each([false, true])("apre la scheda giusta in Lavori con ruolo tecnico %s", t
   const pannello = apri(<CampanellaCampo tecnico={tecnico} />);
   expect(pannello.queryByText("Controlla la liquidità")).not.toBeInTheDocument();
   expect(pannello.getByRole("link", { name: "Preferenze notifiche" })).toHaveAttribute("href", "/campo/impostazioni/notifiche");
-  fireEvent.click(pannello.getByRole("button", { name: /^Aggiornamento cantiere/ }));
+  fireEvent.click(pannello.getByRole("link", { name: /^Aggiornamento cantiere/ }));
   expect(screen.getByTestId("percorso")).toHaveTextContent(`/campo/${tecnico ? "cantieri" : "lavoro"}/${ordine}`);
 });
 

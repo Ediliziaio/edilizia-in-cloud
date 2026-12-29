@@ -23,9 +23,16 @@ export function useRateDellaFattura(documentoId: string | undefined) {
     queryKey: [...queryKeys.documentiFiscali.detail(documentoId), "rate-commessa"],
     enabled: !!documentoId,
     queryFn: async (): Promise<RataDellaFattura[]> => {
+      // Prima gli id, da una funzione: filtrando la vista per documento il database controllava i permessi di
+      // tutte le rate di tutte le commesse (1,5 secondi per una riga). Chi vede cosa lo decide sempre la vista.
+      const trovate = await supabase.rpc("rate_della_fattura" as never, { p_documento: documentoId! } as never);
+      if (trovate.error) throw trovate.error;
+      const ids = (trovate.data ?? []) as unknown as string[];
+      if (!ids.length) return [];
       const { data, error } = await supabase
         .from("order_installments" as never)
         .select("*, fattura:documenti_fiscali(id,numero,stato,importo_pagato), commessa:orders(id, order_code, description)")
+        .in("id", ids)
         .eq("documento_fiscale_id", documentoId!)
         .order("position");
       if (error) throw error;
