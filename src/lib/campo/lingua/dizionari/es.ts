@@ -84666,5 +84666,11 @@ const dizionario: Dizionario = {
   "La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.": "Se actualiza la partida en Mano de obra y servicios para toda la empresa. Se propondrá el nuevo precio en los próximos presupuestos. El precio acordado con el subcontratista no cambia.",
   "Torna alla modifica": "Volver a editar",
   "Non hai il permesso di modificare questa voce.": "No tienes permiso para editar esta partida.",
+  "Ordina il menu": "Ordenar el menú",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Arrastra los elementos en el orden que prefieras. Solo cambia tu menú.",
+  "Sempre in cima": "Siempre arriba",
+  "Sposta su: {nome}": "Subir: {nome}",
+  "Sposta giù: {nome}": "Bajar: {nome}",
+  "Torna all'ordine iniziale": "Volver al orden inicial",
 };
 export default dizionario;
