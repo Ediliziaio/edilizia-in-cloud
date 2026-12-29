@@ -268,7 +268,7 @@ export default function RendicontiAzienda() {
   const barraDi = (chiave: string, scelti: Scelto[], svuota: () => void, risolto: (id: string) => boolean, tutti?: { quanti: number; onScegli: () => void }) =>
     <BarraControlloMultiplo key={chiave} scelti={scelti} onSvuota={svuota} onApri={(x) => setAperto({ id: x.id, orderId: x.orderId })} onInCorso={setLottoInCorso} risolto={risolto} tutti={tutti}
     esegui={(x) => confermaScelto(x.r, tr)}
-    onFinito={(lotto) => { for (const o of new Set(lotto.map((x) => x.orderId))) refreshRendicontoQueries(qc, o, companyId); }}
+    onFinito={(lotto, fatti) => { for (const o of new Set(lotto.map((x) => x.orderId))) refreshRendicontoQueries(qc, o, companyId); arretrati.togli(fatti); }}
     testi={{
       azione: scelti.length === 1 ? tr("Conferma 1 rendiconto") : tr("Conferma {n} rendiconti", { n: n(scelti.length) }),
       domanda: tr("Rendiconti da confermare: {n} · Cantieri: {cantieri} · Totale: {totale}", { n: n(scelti.length), cantieri: n(new Set(scelti.map((x) => x.orderId)).size), totale: formatCurrency(scelti.reduce((s, x) => s + x.r.totale, 0)) }),

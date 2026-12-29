@@ -64,7 +64,7 @@ vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () =
 vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
 vi.mock("@/hooks/useCentroArretrati", async (orig) => ({ ...(await orig<object>()), useConteggiControllo: () => ({ data: stato.conteggi }),
-  useCentroArretrati: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { voci: stato.voci, oggi: "2026-09-30", isError: stato.erroreArretrati, isLoading: false, refetch: vi.fn() }; } }));
+  useCentroArretrati: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { togli: vi.fn(), voci: stato.voci, oggi: "2026-09-30", isError: stato.erroreArretrati, isLoading: false, refetch: vi.fn() }; } }));
 vi.mock("@/lib/campo/approvaMolti", async (orig) => ({ ...(await orig<object>()), approvaRapportini: stato.approva }));
 
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";

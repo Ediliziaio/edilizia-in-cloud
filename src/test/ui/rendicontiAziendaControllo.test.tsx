@@ -10,7 +10,7 @@ const stato = vi.hoisted(() => ({ righe: [] as unknown[], voci: [] as unknown[],
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, user: { id: "u" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrderAmounts: true, canEditOrders: stato.modifica }) }));
 vi.mock("@/hooks/useCentroArretrati", async (orig) => ({ ...(await orig<object>()), useConteggiControllo: () => ({ data: [] as unknown[] }),
-  useCentroArretrati: () => ({ voci: stato.voci, oggi: "2026-12-28", isError: false, isLoading: false, refetch: vi.fn() }) }));
+  useCentroArretrati: () => ({ togli: vi.fn(), voci: stato.voci, oggi: "2026-12-28", isError: false, isLoading: false, refetch: vi.fn() }) }));
 vi.mock("@/lib/rendiconti/confermaMolti", () => ({ confermaScelto: stato.conferma }));
 vi.mock("@/lib/campo/workDay", async (orig) => {
   const vero = await orig<typeof import("@/lib/campo/workDay")>();
