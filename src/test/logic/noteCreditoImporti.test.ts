@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const stato = vi.hoisted(() => ({ fattura: {} as Record<string, unknown>, note: [] as unknown[] }));
+const stato = vi.hoisted(() => ({ fattura: {} as Record<string, unknown>, note: [] as unknown[], legami: [] as unknown[], quote: null as unknown }));
 
 function catena(): Record<string, unknown> {
   const c: Record<string, unknown> = {
@@ -14,7 +14,10 @@ function catena(): Record<string, unknown> {
   return c;
 }
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ select: () => catena() }) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  from: (tabella: string) => ({ select: () => tabella === "fattura_ordine" ? { eq: async () => ({ data: stato.legami, error: null as Error | null }) } : catena() }),
+  rpc: async () => ({ data: stato.quote, error: null as Error | null }),
+} }));
 
 import { creaNotaCredito, stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
 import { calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
@@ -27,6 +30,8 @@ const attesi = calcolaTotaliDocumento([riga] as never, opzioni);
 
 beforeEach(() => {
   stato.note = [];
+  stato.legami = [];
+  stato.quote = null;
   stato.fattura = {
     numero: "FT-1", data_emissione: "2026-10-01", esigibilita_iva: "I", cliente_snapshot: {}, righe: [riga],
     sconto_globale_percentuale: 10, ritenuta_acconto: true, ritenuta_aliquota: 20, ritenuta_tipo: "RT01", ritenuta_causale: "A",
@@ -111,4 +116,22 @@ describe('storno e riferimenti fiscali coerenti',()=>{
   stato.fattura={...stato.fattura,note_documento:'bando F decreto 59702',note_interne:'riservato',causale:['Riferimento concessione']};
   const nc=await creaNotaCredito('f1','totale');expect(nc.note_documento).toContain('59702');expect(nc.causale).toEqual(['Riferimento concessione']);expect(nc.note_interne).toBeUndefined();
  });
+});
+
+describe("nota di credito: commessa", () => {
+  const conCommessa = () => Object.assign(stato.fattura, { id: "f1", company_id: "az", ordine_id: "o1", totale_documento: 660 });
+  it("eredita la commessa della fattura, nel totale e nel parziale", async () => {
+    conCommessa();
+    stato.legami = [{ ordine_id: "o1", importo_associato: 660 }];
+    expect((await creaNotaCredito("f1", "parziale")).ordine_id).toBe("o1");
+    expect((await creaNotaCredito("f1", "totale")).ordine_id).toBe("o1");
+  });
+  it("con più commesse o una quota non ne sceglie una", async () => {
+    conCommessa();
+    stato.legami = [{ ordine_id: "o1", importo_associato: 330 }, { ordine_id: "o2", importo_associato: 330 }];
+    expect((await creaNotaCredito("f1", "parziale")).ordine_id).toBeUndefined();
+    stato.legami = [];
+    stato.quote = { configurata: true, quote: [{ ordine_id: "o1", importo: 330 }, { ordine_id: "o2", importo: 330 }] };
+    expect((await creaNotaCredito("f1", "parziale")).ordine_id).toBeUndefined();
+  });
 });

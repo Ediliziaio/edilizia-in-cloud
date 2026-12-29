@@ -29,11 +29,11 @@ export const registroSchema = z.object({
     azione,
     area: z.string(),
     etichetta: z.string().nullable(),
-    record_id: z.string().uuid().nullable(),
+    record_id: z.guid().nullable(),
     campi: z.array(z.string()),
     volte: z.number().int().positive().optional(),
     commessa: z.string().nullable().optional(),
-    commessa_id: z.string().uuid().nullable().optional(),
+    commessa_id: z.guid().nullable().optional(),
     giorno: z.string().nullable().optional(),
   })),
 });

@@ -60,6 +60,11 @@ vi.mock("@/pages/azienda/email/components/EmailComposeDialog", () => ({
     <pre data-testid="email">{JSON.stringify(context)}</pre>
   ),
 }));
+const anteprima = vi.hoisted(() => ({ genera: null as null | (() => Promise<string>) }));
+vi.mock("@/components/shared/PdfBlobLivePreviewPanel", () => ({
+  PdfBlobLivePreviewPanel: ({ renderBlobUrl }: { renderBlobUrl: () => Promise<string> }) => { anteprima.genera = renderBlobUrl; return <div data-testid="anteprima" />; },
+}));
+import { readPdfPreview } from "@/lib/pdfPreviewSource";
 import { DocumentoInvioDialog } from "@/components/documentiOperativi/DocumentoInvioDialog";
 const documento: DocumentoOperativo = {
   tipo: "materiali",
@@ -96,6 +101,17 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Scelta testo o PDF", () => {
+  it("l'anteprima legge il PDF dalla memoria: il sito vieta fetch(blob:)", async () => {
+    const rete = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    const crea = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:prova");
+    try {
+      render(<DocumentoInvioDialog {...props} />);
+      fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF" }));
+      await screen.findByTestId("anteprima");
+      expect((await readPdfPreview(await anteprima.genera!())).byteLength).toBe(8);
+      expect(rete).not.toHaveBeenCalled();
+    } finally { rete.mockRestore(); crea.mockRestore(); }
+  });
   it("testo completo senza caricare file né inviare email", async () => {
     render(<DocumentoInvioDialog {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Prepara email" }));
