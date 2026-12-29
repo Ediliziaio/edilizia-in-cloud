@@ -298,7 +298,7 @@ export function RigaDocumentoInIngresso({
   const daLeggere = j.status === "da_leggere";
   const Fonte = j.source === "whatsapp" ? MessageCircle : j.source === "campo" ? Smartphone : FileText;
   const fonte = j.source === "campo" ? t("App cantiere") : j.source === "whatsapp" ? "WhatsApp" : t("Caricamento ufficio");
-  const titolo = lettura?.numero ?? (!nomeTecnico ? nome : lettura ? t("Senza numero") : t("Bolla in ingresso"));
+  const titolo = lettura?.nonBolla ? t("Non sembra una bolla") : lettura?.numero ?? (!nomeTecnico ? nome : lettura ? t("Senza numero") : t("Bolla in ingresso"));
   const quantita = lettura?.righe.length ? formattaQuantitaPerUnita(lettura.righe) : "";
   return (
     <tr
@@ -318,20 +318,14 @@ export function RigaDocumentoInIngresso({
           <Fonte className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Link
             to={`/azienda/ordini?tab=ddt&ddt_documento=${j.id}`}
-            className={`min-w-0 truncate text-xs font-medium text-primary hover:underline ${lettura?.numero ? "font-mono" : ""}`}
-            title={nomeTecnico ? titolo : j.files.map((f) => f.name).join(", ")}
+            className={`min-w-0 truncate text-xs font-medium hover:underline ${lettura?.nonBolla ? "text-orange-700 dark:text-orange-300" : "text-primary"} ${lettura?.numero ? "font-mono" : ""}`}
+            title={lettura?.nonBolla ? t("Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.") : nomeTecnico ? titolo : j.files.map((f) => f.name).join(", ")}
           >
             {titolo}
           </Link>
-          <span className="max-w-40 shrink-0 truncate text-[11px] text-muted-foreground" title={[fonte, mittente].filter(Boolean).join(" · ")}>
+          <span className="max-w-48 shrink-0 truncate text-[11px] text-muted-foreground" title={[fonte, mittente].filter(Boolean).join(" · ")}>
             · {[fonte, mittente].filter(Boolean).join(" · ")}
           </span>
-          {lettura?.nonBolla && (
-            <span className="shrink-0 rounded segno-avviso bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-600 dark:bg-orange-950/50 dark:text-orange-300"
-              title={t("Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.")}>
-              {t("Non sembra una bolla")}
-            </span>
-          )}
           {duplicato && <AvvisoPossibileDuplicatoDDT compatto duplicato={duplicato} />}
         </div>
         {j.whatsapp_voice_message_id && (
@@ -361,7 +355,8 @@ export function RigaDocumentoInIngresso({
       ),
       commessa: (
       <td className="p-3 text-xs">
-        {destinazioneDocumento(j) === "magazzino" && !j.order_id ? (
+        {/* «In magazzino» solo se qualcuno l'ha scelto: da WhatsApp la destinazione può mancare. */}
+        {j.destinazione === "magazzino" && !j.order_id ? (
           <span className="text-muted-foreground">{t("In magazzino")}</span>
         ) : j.order_id ? (
           <Link

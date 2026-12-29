@@ -21,9 +21,9 @@ const foto = {
   last_error: null, ddt_id: null, created_at: "2026-12-10T10:00:00Z", result: null,
 } as unknown as DocumentoPersistente;
 
-const disegna = (lettura?: LetturaIngresso) => render(
+const disegna = (lettura?: LetturaIngresso, documento = foto) => render(
   <QueryClientProvider client={new QueryClient()}><MemoryRouter><table><tbody>
-    <RigaDocumentoInIngresso documento={foto} apri={vi.fn()} riprova={vi.fn()} riprovando={null}
+    <RigaDocumentoInIngresso documento={documento} apri={vi.fn()} riprova={vi.fn()} riprovando={null}
       lettura={lettura} commessa="ORD-2026-001" mittente="Mario Rossi" />
   </tbody></table></MemoryRouter></QueryClientProvider>,
 );
@@ -47,8 +47,7 @@ it("mostra numero, fornitore, quantità, commessa e chi l'ha mandata", () => {
 it("dice quando la foto non è una bolla, ma non se ci sono numero o merce", () => {
   const vuota = { numero: null, data: null, fornitore: null, corriere: null, ordine: null, tipo: "altro", righe: [] };
   disegna(letturaIngresso(vuota));
-  expect(screen.getByText("Non sembra una bolla")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Senza numero" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Non sembra una bolla" })).toHaveAttribute("title", expect.stringContaining("scartala"));
   expect(letturaIngresso({ ...vuota, numero: "12" }).nonBolla).toBe(false);
   expect(letturaIngresso({ ...vuota, righe: [{ descrizione: "Sabbia" }] }).nonBolla).toBe(false);
 });
@@ -58,4 +57,10 @@ it("finché la lettura non c'è resta «Da riconoscere», senza il codice tecnic
   expect(screen.getByRole("link", { name: "Bolla in ingresso" })).toBeInTheDocument();
   expect(screen.getByText("Da riconoscere")).toBeInTheDocument();
   expect(screen.queryByText(/dbc79ae7/)).not.toBeInTheDocument();
+});
+
+it("non dice «In magazzino» se nessuno ha scelto la destinazione", () => {
+  disegna(undefined, { ...foto, order_id: null, destinazione: null });
+  expect(screen.getByText("Da associare")).toBeInTheDocument();
+  expect(screen.queryByText("In magazzino")).not.toBeInTheDocument();
 });
