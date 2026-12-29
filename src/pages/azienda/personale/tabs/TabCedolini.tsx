@@ -41,7 +41,9 @@ import { TIPI_DOCUMENTO, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBust
 import { PagheWorkspace } from "@/components/personale/PagheWorkspace";
 import { payrollAmount,optionalPayrollAmount } from "@/lib/paghe/registri";
 import { etichettaMensilita } from "@/lib/paghe/mensilita";
-import { useNavigate } from "react-router-dom";
+import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
+import MarkPaidDialog from "@/components/scadenzario/MarkPaidDialog";
+import { usePagamentoScadenza, type Scadenza } from "@/hooks/useScadenzario";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Un documento ricavato dal PDF del consulente (hr_paghe_documenti). */
@@ -192,7 +194,7 @@ const PUNTI: { id: PuntoMese; nome: string; fare?: boolean }[] = [
 ];
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
-  const navigate = useNavigate();
+
   const t = useT();
   const { effectiveCompany,userRoles } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -470,8 +472,13 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const [rata, setRata] = useState<Scadenza | null>(null);
+  const pagamento = usePagamentoScadenza(companyId, rata ? [rata] : []);
+  const pagamenti = usePaymentsAuthorization();
+  const puoPagare = canEdit && permissions.canViewScadenzario && pagamenti.spend &&
+    (!permissions.studioDelegato || permissions.studioOperativo);
   const updateStatoMutation = useMutation({
-    mutationFn: async ({ id, stato }: { id: string; stato: string }) => {
+    mutationFn: async ({ id, stato, registra }: { id: string; stato: string; registra?: boolean }) => {
       if (!canEdit) throw new Error("Operazione non consentita");
       if (!companyId) throw new Error("Azienda non disponibile");
       const current = cedolini.find(row => row.id === id);
@@ -483,13 +490,22 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       // «Pagato» con la scadenza ancora aperta lascerebbe aperto anche il debito in contabilità (13.30):
       // il pagamento si registra nello Scadenzario, con data e conto, e il cedolino lo segue da solo.
       if (stato === "pagato") {
-        const { data: riga, error: errScadenza } = await supabase.from("hr_cedolini")
-          .select("scadenza:scadenze(due_date, status, description)" as "id").eq("company_id", companyId).eq("id", id).maybeSingle();
-        if (errScadenza) throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
-        const scadenza = (riga as unknown as { scadenza: { due_date: string | null; status: string; description: string | null } | null } | null)?.scadenza;
-        if (scadenza && !["pagata", "annullata"].includes(scadenza.status)) {
-          return { cerca: scadenza.description ?? "", anno: (scadenza.due_date ?? `${current.anno}`).slice(0, 4) };
+        const { data: riga, error } = await supabase.from("hr_cedolini")
+          .select("scadenza_id, stato, netto").eq("company_id", companyId).eq("id", id)
+          .eq("employee_id", current.employee_id).eq("documento_id", doc.id).maybeSingle();
+        if (error || !riga || riga.stato !== current.stato) throw new Error(t("Aggiorna i cedolini e riprova."));
+        if (riga.scadenza_id) {
+          if (!puoPagare || riga.stato !== "emesso") throw new Error(t("Verifica lo stato e i permessi nello Scadenzario."));
+          const { data: scadenza, error: errore } = await supabase.from("scadenze").select("*")
+            .eq("company_id", companyId).eq("id", riga.scadenza_id).eq("auto_source", "stipendio_cedolino")
+            .in("status", ["da_pagare", "parziale"]).maybeSingle();
+          if (errore || !scadenza || scadenza.direction === "entrata" || scadenza.amount !== riga.netto ||
+              !(Number(scadenza.amount) > (scadenza.paid_amount ?? 0))) {
+            throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
+          }
+          return { ...scadenza, direction: "uscita", paid_amount: scadenza.paid_amount ?? 0 } as Scadenza;
         }
+        if (registra) throw new Error(t("Cedolino senza scadenza individuale. Verifica le impostazioni delle paghe e lo Scadenzario."));
       }
       const { data, error } = await supabase.from("hr_cedolini").update({ stato })
         .eq("company_id", companyId).eq("id", id).eq("stato", current.stato!)
@@ -501,9 +517,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       return null;
     },
     onSuccess: (daPagare) => {
-      if (!daPagare) return;
-      toast.info(t("Registra qui il pagamento dello stipendio: il cedolino diventa «Pagato» da solo."), { duration: 10000 });
-      navigate(`/azienda/scadenzario?${new URLSearchParams({ periodo: "anno", anno: daPagare.anno, cerca: daPagare.cerca })}`);
+      if (daPagare) setRata(daPagare);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
@@ -704,6 +718,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                     </TableCell>
                     <TableCell>
                       {c && (canEdit && !!doc && doc.id === c.documento_id && doc.cedolino_id === c.id && doc.per_dipendente ? (
+                        <div className="flex flex-col items-start gap-1">
                         <Select disabled={updateStatoMutation.isPending || documentsError} value={c.stato} onValueChange={(v) => updateStatoMutation.mutate({ id: c.id, stato: v })}>
                           <SelectTrigger className="h-9 text-base md:h-7 md:text-xs w-24 p-1">
                             <SelectValue />
@@ -714,6 +729,15 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                             ))}
                           </SelectContent>
                         </Select>
+                        {puoPagare && c.stato === "emesso" && (
+                          <Button type="button" className="h-8 px-2 text-xs" variant="outline"
+                            disabled={documentsError || updateStatoMutation.isPending || pagamento.isPending}
+                            aria-label={t("Registra pagamento per {nome}", { nome: r.nome })}
+                            onClick={() => updateStatoMutation.mutate({ id: c.id, stato: "pagato", registra: true })}>
+                            {t("Registra pagamento")}
+                          </Button>
+                        )}
+                        </div>
                       ) : (
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATO_COLORS[c.stato] || "bg-muted text-muted-foreground"}`}>{t(STATO_LABELS[c.stato] || c.stato)}</span>
                       ))}
@@ -748,6 +772,11 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       )}
 
       {!isError && <HrPager total={righePaghe.length} page={page} onPage={setPage} />}
+      {puoPagare && rata && rata.company_id === companyId && (
+        <MarkPaidDialog scadenza={rata} open isPending={pagamento.isPending}
+          onOpenChange={open => { if (!open && !pagamento.isPending) setRata(null); }}
+          onConfirm={valori => pagamento.mutate(valori, { onSuccess: () => setRata(null) })} />
+      )}
       {companyId && canEdit && <CaricaBustePagaDialog companyId={companyId} open={caricaOpen} onOpenChange={setCaricaOpen} />}
 
       <AlertDialog open={pubblicaAperto} onOpenChange={setPubblicaAperto}>

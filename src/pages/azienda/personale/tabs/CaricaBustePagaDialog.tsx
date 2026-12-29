@@ -21,7 +21,8 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { abbinaProfilo, NOMI_MESI, periodoPrevalente, TIPI_DOCUMENTO, type ProfiloPerAbbinamento, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
+import { SceltaPersonaBusta, type Profilo } from "./SceltaPersonaBusta";
+import { abbinaProfilo, NOMI_MESI, periodoPrevalente, TIPI_DOCUMENTO, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { espandiFile, leggiFile, ritagliaPdf, type DocumentoDaFile } from "@/lib/paghe/pdfBustePaga";
 import { chiaveBusta, esitoBusta, mensilitaDelMese, nettoDiverso, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
 import { MENSILITA, type MensilitaBusta } from "@/lib/paghe/mensilita";
@@ -41,9 +42,6 @@ interface RigaAnteprima extends DocumentoDaFile {
   f24Rispetto?: string;
 }
 
-interface Profilo extends ProfiloPerAbbinamento { attivo: boolean | null }
-
-const NESSUNO = "__nessuno__";
 // Come nel database (paghe_salva_caricamento): il resto resta sempre all'ufficio.
 const PUO_ANDARE_AL_DIPENDENTE: TipoDocumentoPaghe[] = ["cedolino", "cu", "presenze"];
 const SENZA_PERSONA: TipoDocumentoPaghe[] = ["riepilogo", "f24"];
@@ -64,7 +62,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
   const { data: profili = [], isLoading: caricoProfili, isError: erroreProfili } = useQuery({
     queryKey: ["paghe-profili", companyId],
     queryFn: ({ signal }) => readAllPages<Profilo>((from, to) => supabase.from("hr_profili")
-      .select("id, nome, cognome, codice_fiscale, employee_id, user_id, attivo")
+      .select("id, nome, cognome, matricola, codice_fiscale, employee_id, user_id, attivo")
       .eq("company_id", companyId).order("cognome").order("id").range(from, to).abortSignal(signal)),
     enabled: open,
   });
@@ -452,15 +450,8 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                           <span className="text-xs text-muted-foreground">{tTesto("Tutta l'azienda")}</span>
                         ) : (
                           <>
-                            <Select value={r.profiloId ?? NESSUNO} onValueChange={(v) => cambia(r.chiave, { profiloId: v === NESSUNO ? null : v, abbinatoPer: v === NESSUNO ? null : "scelto" })}>
-                              <SelectTrigger className={cn("h-8 w-52", !r.profiloId && r.alDipendente && "border-amber-400")}><SelectValue placeholder={tTesto("Scegli la persona")} /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={NESSUNO}>{tTesto("Nessuno")}</SelectItem>
-                                {profili.map((p) => (
-                                  <SelectItem key={p.id} value={p.id}>{`${p.cognome ?? ""} ${p.nome ?? ""}`.trim()} · {p.id.slice(-8)}{p.attivo === false ? ` ${tTesto("(cessato)")}` : ""}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <SceltaPersonaBusta profili={profili} valore={r.profiloId} obbligatorio={r.alDipendente}
+                              scegli={profiloId => cambia(r.chiave, { profiloId, abbinatoPer: profiloId ? "scelto" : null })} />
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
                               {r.profiloId && nomeEstraneo(r.nome, profiliPerId.get(r.profiloId)) ? <span className="font-medium text-amber-700">{tTesto("Sulla busta c'è scritto {nome}: controlla la persona", { nome: String(r.nome ?? "") })}</span>
                                 : r.abbinatoPer === "codice_fiscale" ? <span className="text-green-700">{tTesto("Riconosciuto dal codice fiscale")}</span>
