@@ -639,6 +639,8 @@ jobs:
         run: node scripts/qa-conto-generale-browser.mjs work/conto-generale-browser
       - name: Verify plan questions stay visible on phone, tablet and desktop
         run: node scripts/qa-planimetrie-verifiche-browser.mjs work/planimetrie-verifiche-browser
+      - name: Verify collapsed settings menu in desktop browser
+        run: node scripts/qa-menu-impostazioni-browser.mjs work/menu-impostazioni-browser
       - name: Save desktop browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -648,6 +650,7 @@ jobs:
             work/master-oda-browser
             work/conto-generale-browser
             work/planimetrie-verifiche-browser
+            work/menu-impostazioni-browser
           if-no-files-found: warn
           retention-days: 7
       - name: Save build output
