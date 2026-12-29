@@ -1,7 +1,7 @@
 /** Scadenzario, crediti, rate, numeri e movimenti dopo la rilettura del 28/12/2026: corpi di produzione su PGlite. */
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const az = id(1), com = id(2);
@@ -44,9 +44,9 @@ create view private.cg_fatture_emesse_fonti as select d.id, d.company_id, 'docum
 create function assert_company_access(uuid) returns void language sql as $$ select $$; create function ai_is_service_role() returns boolean language sql as $$ select false $$;
 create function puo_vedere_scadenze(uuid) returns boolean language sql as $$ select true $$; create function user_can_read_accountant_company(uuid) returns boolean language sql as $$ select false $$;
 create function has_permission_for_company(uuid,text,uuid) returns boolean language sql as $$ select true $$; create function user_can_access_company(p uuid) returns boolean language sql as $$ select p='${az}' $$;
-create function private.costi_azienda_tutti_visibili(uuid) returns boolean language sql as $$ select false $$; create function private.commercial_rpc_restricted(uuid,uuid[]) returns boolean language sql as $$ select false $$;
-create function private.scadenzario_costi_aperti(uuid,uuid[]) returns setof company_costs language sql as $$ select * from public.company_costs where false $$;
-create function private.scadenzario_rate_fornitori_aperte(uuid) returns setof rate_fornitori language sql as $$ select * from public.rate_fornitori where false $$;
+create function private.costi_azienda_tutti_visibili(uuid) returns boolean language sql stable as $$ select coalesce(current_setting('prova.tutti',true),'')='si' $$; create function private.commercial_rpc_restricted(uuid,uuid[]) returns boolean language sql as $$ select false $$;
+create function private.scadenzario_costi_aperti(uuid,uuid[]) returns setof company_costs language sql as $$ select * from public.company_costs c where private.costi_azienda_tutti_visibili($1) and c.company_id=$1 and c.annullato_il is null and c.amount>0 and c.id<>all($2) $$;
+create function private.scadenzario_rate_fornitori_aperte(uuid) returns setof rate_fornitori language sql as $$ select * from public.rate_fornitori r where private.costi_azienda_tutti_visibili($1) and r.company_id=$1 and r.stato<>'stornata' $$;
 create function previsionale_compensazioni_anticipi(uuid,date) returns table(cost_id uuid, amount numeric) language sql as $$ select null::uuid,0::numeric where false $$;
 create function fornitore_quote_per_scadenze(uuid) returns table(costo_id uuid, rata_id uuid, importo numeric, rettifica_totale numeric) language sql as $$ select null::uuid,null::uuid,0::numeric,0::numeric where false $$;
 create function e_autofattura_ricevuta(text) returns boolean language sql as $$ select false $$; create function e_nota_credito_ricevuta(t text) returns boolean language sql as $$ select coalesce(t,'') in ('TD04','TD08') $$;
@@ -62,7 +62,13 @@ create function cruscotto_rate_da_incassare(p uuid) returns table(id text, order
 beforeAll(async () => {
   await db.exec(TABELLE);
   await db.exec(await readFile("src/test/fixtures/finanzaCoerente/funzioni.sql", "utf8"));
-  for (const m of ["20300131202000_fatture_scadenze_numeri_e_movimenti", "20300131203000_commessa_incassi_e_scadenze_coerenti"]) {
+  // I saldi per elenco di scadenze (in produzione stanno sotto la vista) e il periodo con un'impronta vecchia.
+  await db.exec(`create function private.scadenze_saldi_autorizzati(uuid,uuid[]) returns table(id uuid, amount numeric, paid_amount numeric, status text, paid_date date, piano_nc_da_verificare boolean) language sql as $$ select s.id,s.amount,s.paid_amount,s.status,s.paid_date,false from public.scadenze s where s.company_id=$1 and s.id=any($2) $$;
+    create function scadenzario_periodo(p_company_id uuid,p_dal date,p_al date) returns setof scadenze language plpgsql stable as $$ begin
+      if (select md5(prosrc) from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure)='00000000000000000000000000000000' then
+        return query select * from private.scadenzario_intervallo(p_company_id,p_dal,p_al) s where s.due_date between p_dal and p_al;
+      else raise exception 'lettura completa'; end if; end $$;`);
+  for (const m of ["20300131202000_fatture_scadenze_numeri_e_movimenti", "20300131203000_commessa_incassi_e_scadenze_coerenti", "20300131214000_scadenzario_intervallo_conti_nuovi", "20300131215000_scadenzario_periodo_veloce"]) {
     const sql = await readFile(`supabase/migrations/${m}.sql`, "utf8");
     for (let i = 0; i < 2; i++) await db.exec(`begin; ${sql} commit;`); // si può rilanciare
   }
@@ -74,6 +80,18 @@ beforeEach(async () => {
   await db.exec(`do $$ declare t text; begin for t in select tablename from pg_tables where schemaname='public' loop execute 'truncate public.'||t||' cascade'; end loop; end $$; set test.importi='si'; set test.utente='';`);
   await metti("companies", { id: az });
   await metti("orders", { id: com, company_id: az, order_code: "C1", client_name: "Cliente", total_amount: 30000, vat_rate: 0, payment_type: "standard", order_type: "cliente" });
+});
+/** Lettura per periodo contro lettura completa, riga per riga: ogni mese, un trimestre e tutto. Il periodo passa dalla veloce o si ferma. */
+const differenze = async () => (await q<{ dal: string; righe: number; completa: number; diverse: number }>(`with k as (select d::date dal,(d+interval '1 month'-interval '1 day')::date al from generate_series(timestamp '2026-11-01',timestamp '2027-08-01',interval '1 month') d
+    union all select '2026-12-15','2027-03-10' union all select '2020-01-01','2035-12-31'),
+  f as materialized (select due_date,to_jsonb(s) j from scadenzario_fonti('${az}') s), v as materialized (select k.dal,to_jsonb(s) j from k cross join lateral scadenzario_periodo('${az}',k.dal,k.al) s)
+  select k.dal::text,(select count(*)::int from v where v.dal=k.dal) righe,(select count(*)::int from f where f.due_date between k.dal and k.al) completa,
+    (select count(*)::int from ((select j from f where f.due_date between k.dal and k.al except all select j from v where v.dal=k.dal) union all (select j from v where v.dal=k.dal except all select j from f where f.due_date between k.dal and k.al)) x) diverse from k`));
+// Due strade per i costi: riga per riga con le regole di accesso, o in blocco per chi li vede tutti.
+const tuttiICosti = (si: boolean) => db.exec(`set prova.tutti='${si ? "si" : "no"}'`);
+afterEach(async () => {
+  for (const si of [false, true]) { await tuttiICosti(si); expect((await differenze()).filter((r) => r.diverse || r.righe !== r.completa)).toEqual([]); }
+  await tuttiICosti(false);
 });
 const rata = (n: number, importo: number, r: Record<string, unknown> = {}) => metti("order_installments", { id: id(n), order_id: com, position: n, label: `Rata ${n}`, amount: importo, expected_date: `2027-0${n - 9}-01`, ...r });
 const doc = (n: number, totale: number, r: Record<string, unknown> = {}) => metti("documenti_fiscali", { id: id(n), company_id: az, numero: `F${n}`, data_emissione: "2026-12-01", totale_documento: totale, totale_da_pagare: totale, ordine_id: com, ...r });
@@ -116,6 +134,60 @@ describe("scadenzario: le rate non spariscono quando una è fatturata", () => {
     await doc(50, 10000); await rata(10, 10000, { documento_fiscale_id: id(50) }); await rata(11, 20000); await scadenza(50, 10000);
     await db.exec("set test.importi='no'");
     expect(await daCommessa()).toEqual([["Rata 11", null]]);
+  });
+});
+
+describe("scadenzario per periodo: la lettura veloce dice le stesse cose di quella completa", () => {
+  it("60 archivi a caso: fatture divise tra rate e commesse, importate, note, costi e rate dei fornitori", async () => {
+    let seme = 7;
+    const caso = (n: number) => (seme = (seme * 48271) % 2147483647) % n;
+    const giorno = () => `2027-0${1 + caso(7)}-${String(1 + caso(28)).padStart(2, "0")}`;
+    const uno = <T,>(...v: T[]) => v[caso(v.length)];
+    let righe = 0, ridotte = 0;
+    for (let giro = 0; giro < 60; giro++) {
+      await tuttiICosti(giro % 2 === 1);
+      await db.exec("truncate orders,order_installments,scadenze,documenti_fiscali,movimenti_cassa_native,company_costs,rate_fornitori,prima_nota_entries,scadenze_date_concordate");
+      await db.exec(`set test.importi='${giro % 6 === 5 ? "no" : "si"}'`);
+      const commesse = [100, 101, 102, 103].slice(0, 2 + caso(3)), importi = new Set<string>();
+      for (const c of commesse) {
+        await metti("orders", { id: id(c), company_id: az, order_code: `C${c}`, client_name: "Cliente", total_amount: 1000 * (10 + caso(30)), vat_rate: 0, payment_type: "standard", order_type: "cliente", deleted_at: caso(12) === 0 ? "2026-12-01" : null });
+        for (let r = 0; r < 1 + caso(4); r++) {
+          const fattura = caso(3) ? null : id(50 + caso(5)), importata = !fattura && caso(4) === 0 ? id(200 + c * 10 + r) : null, importo = 500 * (1 + caso(20));
+          importi.add(String(importo));
+          await metti("order_installments", { id: id(c * 100 + r), order_id: id(c), position: r, label: `Rata ${r}`, amount: importo, expected_date: caso(9) ? giorno() : null, is_paid: caso(6) === 0, documento_fiscale_id: fattura, invoice_id: importata });
+          if (importata && caso(3)) await metti("scadenze", { id: id(900000 + c * 100 + r), company_id: az, order_id: uno(id(c), null), invoice_id: importata, amount: importo, paid_amount: uno(0, importo / 2), status: uno("da_pagare", "pagata", "annullata"), due_date: giorno() });
+        }
+      }
+      for (let d = 50; d < 55; d++) {
+        const totale = 500 * (1 + caso(24));
+        await metti("documenti_fiscali", { id: id(d), company_id: az, numero: `F${d}`, data_emissione: "2026-12-01", totale_documento: totale, totale_da_pagare: totale, ordine_id: id(uno(...commesse)) });
+        for (let s = 0; s < caso(3); s++) await metti("scadenze", { id: id(d * 1000 + s), company_id: az, order_id: uno(id(uno(...commesse)), null), amount: totale / 2, paid_amount: uno(0, 0, 250), notes: `Rata [DOC:${id(d)}]`, status: uno("da_pagare", "da_pagare", "pagata", "annullata"), due_date: giorno() });
+      }
+      for (let c = 0; c < 6; c++) {
+        await metti("company_costs", { id: id(700 + c), company_id: az, name: `Costo ${c}`, amount: 100 * (1 + caso(9)), vat_rate: 22, due_date: uno(giorno(), giorno(), null, "9999-12-31"), is_paid: caso(4) === 0, annullato_il: caso(8) ? null : "2026-12-01" });
+        for (let r = 0; r < caso(4); r++) await metti("rate_fornitori", { id: id(7000 + c * 10 + r), company_id: az, company_cost_id: id(700 + c), numero: r, scadenza: uno(giorno(), giorno(), null), importo: 50 * (1 + caso(6)), stato: uno("da_pagare", "pagata", "stornata") });
+        if (caso(3) === 0) await metti("prima_nota_entries", { company_id: az, cost_id: id(700 + c), direction: "uscita", amount: 60 });
+        if (caso(5) === 0) await metti("scadenze", { id: id(800 + c), company_id: az, direction: "uscita", cost_id: id(700 + c), amount: 90, due_date: giorno() });
+      }
+      if (caso(2)) await db.exec(`insert into scadenze_date_concordate select id,company_id,'${giorno()}' from scadenze order by id limit 1`);
+      const esito = await differenze();
+      expect(esito.filter((r) => r.diverse || r.righe !== r.completa), `giro ${giro}`).toEqual([]);
+      righe += esito[esito.length - 1].righe;
+      ridotte += (await q<{ a: string }>(`select amount a from scadenzario_fonti('${az}') where auto_source='fonte_commessa' and due_date is not null`)).filter((r) => r.a !== null && !importi.has(String(Number(r.a)))).length;
+    }
+    // Il confronto vale solo se gli archivi mettono davvero alla prova i residui.
+    expect(righe).toBeGreaterThan(400);
+    expect(ridotte).toBeGreaterThan(20);
+  }, 120_000);
+  it("se le fonti cambiano, la lettura veloce si spegne da sola e non si riaccende per sbaglio", async () => {
+    const accendi = await readFile("supabase/migrations/20300131215000_scadenzario_periodo_veloce.sql", "utf8");
+    await db.exec("begin");
+    await db.exec("do $$ begin execute replace(pg_get_functiondef('scadenzario_fonti(uuid)'::regprocedure),'0.011','0.012'); end $$");
+    await db.exec("savepoint s");
+    await expect(q(`select * from scadenzario_periodo('${az}','2027-01-01','2027-01-31')`)).rejects.toThrow(/lettura completa/);
+    await db.exec("rollback to s");
+    await expect(db.exec(accendi)).rejects.toThrow(/scadenzario_fonti è cambiata/);
+    await db.exec("rollback");
   });
 });
 
