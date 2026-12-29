@@ -69,7 +69,7 @@ export function installaGuardia(visita: Visita, base: string, chiave: string): v
   // risponderebbe all'amministratore, e la pagina mostrerebbe i SUOI dati sotto il nome di un altro.
   let verifica: Promise<boolean> | null = null;
   const verificata = () => (verifica ??= rpc("visita_stato", {}, conVisita)
-    .then(async (r) => {
+    .then(async (r: Response) => {
       const stato = r.ok ? await r.json() : null;
       return stato?.persona === visita.personaId && stato.in_visita === true && stato.sola_lettura === true;
     })
@@ -109,7 +109,7 @@ export function installaGuardia(visita: Visita, base: string, chiave: string): v
     }
     // Stesso ordine e stessa forma che Supabase usa per un file che non si può aprire.
     return json(200, percorsi.map((path) => firmati.find((f) => f.path === path)
-      ?? { path, signedURL: null, error: "Either the object does not exist or you do not have access to it" }));
+      ?? { path, signedURL: null as string | null, error: "Either the object does not exist or you do not have access to it" }));
   }
 
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
@@ -135,7 +135,7 @@ export function installaGuardia(visita: Visita, base: string, chiave: string): v
   // Il tempo reale si apre col token dell'amministratore: gli arriverebbero le SUE righe.
   window.WebSocket = class extends EventTarget {
     static readonly CONNECTING = 0; static readonly OPEN = 1; static readonly CLOSING = 2; static readonly CLOSED = 3;
-    readyState = 0; binaryType = "blob"; bufferedAmount = 0; onopen = null; onclose = null; onerror = null; onmessage = null;
+    readyState = 0; binaryType = "blob"; bufferedAmount = 0; onopen: unknown = null; onclose: unknown = null; onerror: unknown = null; onmessage: unknown = null;
     constructor(readonly url: string) { super(); }
     send() { /* mai collegato */ }
     close() { this.readyState = 3; }

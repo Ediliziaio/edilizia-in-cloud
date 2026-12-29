@@ -68,7 +68,7 @@ export function SenzaPartiPersonali({ children }: { children: ReactNode }) {
 }
 
 /** Al ritorno: dice perché si è usciti e butta ciò che la visita ha lasciato sul disco. */
-export function RitornoDallaVisita() {
+export function RitornoDallaVisita(): null {
   const t = useT();
   useEffect(() => {
     if (visitaInCorso()) return;

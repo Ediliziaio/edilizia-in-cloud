@@ -53,7 +53,7 @@ describe("«Vedi come»: la guardia montata", () => {
       if (url.includes("visita_stato")) return ok(stato);
       if (url.includes("visita_termina")) return ok(null);
       if (url.includes("visita_file_leggibili")) return ok(["mio.pdf"]);
-      if (url.includes("/object/sign/")) return ok(JSON.parse(String(init?.body)).paths?.map((path: string) => ({ path, signedURL: "/firmato", error: null })) ?? { signedURL: "/firmato" });
+      if (url.includes("/object/sign/")) return ok(JSON.parse(String(init?.body)).paths?.map((path: string) => ({ path, signedURL: "/firmato", error: null as unknown })) ?? { signedURL: "/firmato" });
       return risposta();
     });
     window.fetch = vero as unknown as typeof fetch;

@@ -8,7 +8,7 @@ const script = html.match(/<script id="visita-isola">([\s\S]*?)<\/script>/)![1];
 
 function memoria(iniziale: Record<string, string> = {}) {
   const m = new Map(Object.entries(iniziale));
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
+  return { getItem: (k: string): string | null => m.get(k) ?? null, setItem: (k: string, v: string): void => void m.set(k, v), removeItem: (k: string): void => void m.delete(k), m };
 }
 type Memoria = ReturnType<typeof memoria>;
 function apri(passaggio: unknown, blocca = false) {

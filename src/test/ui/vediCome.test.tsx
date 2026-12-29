@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client", () => {
   for (const m of ["select", "eq", "order"]) b[m] = () => b;
   b.maybeSingle = async () => ({ data: stato.permessi, error: null as unknown });
   b.limit = async () => ({ error: null as unknown, data: [
-    { id: "1", admin_nome: "Anna Rossi", persona_nome: "Bruno Verdi", iniziata_il: "2026-12-29T09:00:00Z", scade_il: "2026-12-29T09:30:00Z", finita_il: null, motivo_fine: null }] });
+    { id: "1", admin_nome: "Anna Rossi", persona_nome: "Bruno Verdi", iniziata_il: "2026-12-29T09:00:00Z", scade_il: "2026-12-29T09:30:00Z", finita_il: null as string | null, motivo_fine: null as string | null }] });
   return { supabase: { from: () => b } };
 });
 
