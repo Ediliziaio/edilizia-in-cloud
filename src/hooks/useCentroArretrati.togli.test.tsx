@@ -7,10 +7,10 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 import { useCentroArretrati } from "./useCentroArretrati";
 
-const voce = (id: string) => ({ id, order_id: "o1", data: "2026-02-03", inserito_il: "2026-02-03T10:00:00Z", motivo: "mai", persone: [], ore: 8 });
+const voce = (id: string) => ({ id, order_id: "o1", data: "2026-02-03", inserito_il: "2026-02-03T10:00:00Z", motivo: "mai", persone: [] as string[], ore: 8 });
 
 it("i controllati escono subito dall'elenco, senza una nuova lettura", async () => {
-  rpc.mockReturnValue({ abortSignal: async () => ({ data: { primo_del_mese: "2026-12-01", voci: ["a", "b", "c"].map(voce), commesse: { o1: {} }, persone: {}, dipendenti: {}, squadre: {} }, error: null }) });
+  rpc.mockReturnValue({ abortSignal: async () => ({ data: { primo_del_mese: "2026-12-01", voci: ["a", "b", "c"].map(voce), commesse: { o1: {} }, persone: {}, dipendenti: {}, squadre: {} }, error: null as Error | null }) });
   const qc = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
   const { result } = renderHook(() => useCentroArretrati("rapportini", "az"), { wrapper });
