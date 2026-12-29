@@ -37,6 +37,8 @@ import { confrontoConOggi, eOperatoreData } from "../../../supabase/functions/_s
 import { matchesCompanyWhatsappWait } from "../../../supabase/functions/_shared/automationWhatsappWait";
 import { prendiInCarico } from "../../../supabase/functions/_shared/presaInCarico";
 import { commercialWorkflowTransition } from "../../../supabase/functions/_shared/commercialWorkflowTransitions";
+import * as promemoriaPuntuale from "../../../supabase/functions/_shared/promemoriaPuntuale";
+import { parseOraMinuti } from "../../../supabase/functions/_shared/openwaFinestraInvio";
 import { authorizeAutomationTrigger } from "../../../supabase/functions/_shared/automationTriggerAccess";
 
 const engine = fs.readFileSync("supabase/functions/process-automation/index.ts", "utf8");
@@ -77,6 +79,11 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     automationNextContext,senzaSpazioPrimaDellaVirgola,
     matchesCompanyWhatsappWait,
     nomeOpportunitaPulito,
+    ...promemoriaPuntuale, parseOraMinuti,
+    fasciaWhatsAppLocale: (...args: any[]) => load("fasciaWhatsAppLocale", globals)(...args),
+    fasciaDopoAttesa: (...args: any[]) => load("fasciaDopoAttesa", globals)(...args),
+    attesaPromemoria: (...args: any[]) => load("attesaPromemoria", globals)(...args),
+    romeNowParts: (...args: any[]) => load("romeNowParts", { Intl, parseInt })(...args),
     completeEnrollmentIfIdle: (...args: any[]) => load("completeEnrollmentIfIdle")(...args),
     markQueueItem: (...args: any[]) => load("markQueueItem")(...args),
     pauseCommercialEmailReview:(...args:any[])=>load("pauseCommercialEmailReview")(...args),
@@ -408,6 +415,77 @@ describe("automation runtime regressions (isolated)", () => {
     expect(result.success).toBe(true);
     expect(result.delayMs).toBe(0);
     expect(result.output.ancorata_a).toMatch(/appuntamento_(annullato|passato)/);
+  });
+  describe("promemoria di un appuntamento che dicono il vero (Solaria, 29/12/2026)", () => {
+    const evento = "11111111-2222-4333-8444-555555555555";
+    const TESTO = "Buongiorno, le ricordiamo la videocall di domani alle {{appuntamento.ora}}.";
+    const fermo = (iso: string) => class extends Date {
+      constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(iso); }
+      static now() { return Date.parse(iso); }
+    };
+    const item = (extra = {}) => ({ id: "coda", flow_id: "flusso", current_node_id: "attesa", context_json: { payload: { appointment_id: evento } }, ...extra });
+    const attesa = async (adesso: string, ora: string, ore: number, tipo = "invia_whatsapp_locale_azienda") => {
+      const mock = db(q => q.table === "appointments" ? { data: { appointment_date: "2026-12-29", appointment_time: ora, status: "confermato" } }
+        : q.table === "automation_connections" ? { data: [{ to_node_id: "wa" }] }
+        : { data: [{ id: "wa", node_type: "action", config_json: { item_id: tipo, finestra_inizio: "08:00", finestra_fine: "20:00" } }] });
+      return (await load("executeDelay", { Date: fermo(adesso), romaVersoUtc })({ delay_tipo: "prima_appuntamento", delay_ore: ore }, mock, id, "company", item())).output.execute_at;
+    };
+    it("24 ore prima delle 22: parte la sera prima alle 19:30, non il mattino dopo", async () => {
+      expect(await attesa("2026-12-28T16:31:00Z", "22:00", 24)).toBe("2026-12-28T18:30:00.000Z");
+    });
+    it("due ore prima delle 22 parte entro la fascia; in orario, e per gli altri canali, non cambia niente", async () => {
+      expect(await attesa("2026-12-29T09:00:00Z", "22:00", 2)).toBe("2026-12-29T18:30:00.000Z");
+      expect(await attesa("2026-12-28T09:00:00Z", "15:00", 24)).toBe("2026-12-28T14:00:00.000Z");
+      expect(await attesa("2026-12-28T16:31:00Z", "22:00", 24, "invia_whatsapp")).toBe("2026-12-28T21:00:00.000Z");
+    });
+    const invia = async (adesso: string, app: Record<string, unknown> | null, messaggio = TESTO, inCoda: string | null = null, item_id = "invia_whatsapp_locale_azienda") => {
+      const enqueue = vi.fn(async (_db: unknown, _input: { text: string }) => ({ id: "job", status: "queued" }));
+      const whatsapp = vi.fn(async () => ({ success: true, output: { partito: true } }));
+      const mock = db(q => q.table === "appointments" ? { data: app }
+        : q.table === "company_openwa_jobs" ? { data: inCoda ? { body: inCoda } : null }
+        : { data: { id, phone: "+390000000", created_by: id, status: "published", deleted_at: null } });
+      const esito = await load("executeAction", { Date: fermo(adesso), romaVersoUtc, enqueueCompanyOpenWa: enqueue, executeSendWhatsApp: whatsapp, resolveContactText: async (_d: any, s: string) => s })(
+        mock, { item_id, sessione_locale: id, finalita: "transactional", messaggio }, id, "company", item());
+      return { esito, testo: enqueue.mock.calls[0]?.[1]?.text, meta: whatsapp.mock.calls.length };
+    };
+    const app = (d = "2026-12-29", o = "22:00:00", status = "confermato") => ({ appointment_date: d, appointment_time: o, status });
+    it("il caso visto: alle 8:07 del giorno stesso dice «di oggi»", async () => {
+      expect((await invia("2026-12-29T07:07:00Z", app())).testo).toBe("Buongiorno, le ricordiamo la videocall di oggi alle {{appuntamento.ora}}.");
+    });
+    it("la sera prima resta «di domani»; spostato, dice la data", async () => {
+      expect((await invia("2026-12-28T18:30:00Z", app())).testo).toBe(TESTO);
+      expect((await invia("2026-12-28T18:30:00Z", app("2027-01-07"))).testo).toContain("videocall del 7 gennaio alle");
+    });
+    it("fuori fascia aspetta la riapertura senza scrivere il testo", async () => {
+      const r = await invia("2026-12-28T21:00:00Z", app());
+      expect(r.esito).toMatchObject({ success: false, defer: true, deferMinutes: 601 });
+      expect(r.testo).toBeUndefined();
+    });
+    it.each([
+      ["annullato", "2026-12-28T16:08:00Z", app("2027-01-12", "17:10:00", "annullato")],
+      ["già passato", "2026-12-28T16:32:00Z", app("2026-12-28", "14:30:00")],
+      ["prima della riapertura", "2026-12-29T19:00:00Z", app()],
+      ["eliminato", "2026-12-28T16:08:00Z", null],
+    ])("appuntamento %s: niente promemoria, il flusso prosegue", async (_c, adesso, a) => {
+      const r = await invia(adesso, a);
+      expect(r.esito).toMatchObject({ success: true, output: { skipped: true } });
+      expect(r.testo).toBeUndefined();
+    });
+    it("«tra due ore» resta se è vero, altrimenti dice l'ora", async () => {
+      const t = "Buongiorno, tra due ore ci vediamo: {{appuntamento.luogo}}";
+      expect((await invia("2026-12-29T13:00:00Z", app("2026-12-29", "16:00:00"), t)).testo).toBe(t);
+      expect((await invia("2026-12-29T18:30:00Z", app(), t)).testo).toBe("Buongiorno, oggi alle 22:00 ci vediamo: {{appuntamento.luogo}}");
+    });
+    it("già in coda: si ripresenta con lo stesso testo", async () => {
+      expect((await invia("2026-12-29T07:07:00Z", app(), TESTO, "testo già in coda")).testo).toBe("testo già in coda");
+    });
+    it("modello Meta: non si riscrive, si ferma se «domani» è falso", async () => {
+      expect((await invia("2026-12-29T07:07:00Z", app(), TESTO, null, "invia_whatsapp")).meta).toBe(0);
+      expect((await invia("2026-12-28T18:30:00Z", app(), TESTO, null, "invia_whatsapp")).meta).toBe(1);
+    });
+    it("conferme e messaggi senza parole che scadono partono come prima", async () => {
+      expect((await invia("2026-12-28T21:00:00Z", app("2026-12-20"), "Confermiamo il {{appuntamento.data}}")).testo).toContain("Confermiamo");
+    });
   });
   it("appointment read failure cannot bypass its delay", async () => {
     const mock = db(() => ({ error: { message: "temporary database failure" } }));
