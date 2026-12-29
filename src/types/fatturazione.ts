@@ -564,6 +564,7 @@ export interface AnagraficaAzienda {
   ultimo_numero_fattura: number;
   ultimo_numero_nc: number;
   ultimo_numero_ddt: number;
+  anno_corrente_ddt?: number | null;
   ultimo_numero_preventivo: number;
   prefisso_fattura: string;
   prefisso_nc: string;

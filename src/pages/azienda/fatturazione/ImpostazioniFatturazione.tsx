@@ -211,11 +211,13 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
     return tpl.replaceAll("{prefisso}", prefisso).replaceAll("{yyyy}", String(anno)).replaceAll("{yy}", String(anno).slice(-2)).replaceAll("{nnnn}", num ?? String(n).padStart(4, "0")).replaceAll("{n}", num ?? String(n));
   };
 
-  // Le serie di fatture e note ripartono da 1 a gennaio (genera_numero_documento_native): un contatore di un
+  // Le serie di fatture, note e bolle ripartono da 1 a gennaio (genera_numero_documento_native): un contatore di un
   // anno passato non dice più niente, a meno che il numero non sia stato appena scritto qui.
   const annoOggi = Number(oggiInItalia().slice(0, 4));
   const ultimoNumero = (campo: "ultimo_numero_fattura" | "ultimo_numero_nc" | "ultimo_numero_ddt"): number => {
-    const annoSerie = campo === "ultimo_numero_fattura" ? current.anno_corrente_fattura : campo === "ultimo_numero_nc" ? current.anno_corrente_nc : annoOggi;
+    const annoSerie = campo === "ultimo_numero_fattura" ? current.anno_corrente_fattura : campo === "ultimo_numero_nc" ? current.anno_corrente_nc
+      // Bolle senza anno della serie: il database prosegue la numerazione, quindi vale quest'anno.
+      : current.anno_corrente_ddt ?? annoOggi;
     return !(campo in form) && (annoSerie ?? 0) < annoOggi ? 0 : current[campo] ?? 0;
   };
   // Il «Prossimo numero» mentre si scrive può restare vuoto (NaN): non si mostra e non si salva.
@@ -258,6 +260,7 @@ export default function ImpostazioniFatturazione({ soloLettura = false }: { /** 
     // ripartiva da 1 e il numero scritto si perdeva (le note di credito nascono senza anno).
     if ("ultimo_numero_fattura" in form) pulito.anno_corrente_fattura = annoOggi;
     if ("ultimo_numero_nc" in form) pulito.anno_corrente_nc = annoOggi;
+    if ("ultimo_numero_ddt" in form) pulito.anno_corrente_ddt = annoOggi;
     const sede = sedeFiscale(current);
     if (sede.errore && (senzaScheda || Object.keys(form).some(k=>k.startsWith("indirizzo_")))) {
       toast.error(sede.errore);

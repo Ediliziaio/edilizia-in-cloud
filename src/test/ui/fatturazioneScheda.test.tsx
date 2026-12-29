@@ -17,7 +17,7 @@ import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
 import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 /** Le colonne di anagrafica_azienda: un database che rifiuta le altre le segnala con un errore. */
-const COLONNE = new Set("id company_id ragione_sociale partita_iva codice_fiscale forma_giuridica indirizzo_via indirizzo_numero_civico indirizzo_cap indirizzo_comune indirizzo_provincia indirizzo_nazione codice_sdi pec codice_rea capitale_sociale numero_iscr_registro_imprese regime_fiscale iban_principale bic_swift intestatario_conto nome_banca logo_url colore_primario font_fattura telefono email sito_web ultimo_numero_fattura ultimo_numero_nc ultimo_numero_ddt ultimo_numero_preventivo prefisso_fattura prefisso_nc prefisso_ddt prefisso_preventivo anno_corrente reset_numeratore_annuale note_fattura_default condizioni_pagamento_default sdi_provider sdi_api_key sdi_configurato created_at updated_at ultimo_numero_proforma sdi_progressivo_anno sdi_progressivo_invio sdi_firma_provider sdi_firma_api_key sdi_firma_username split_payment_pa socio_unico anno_corrente_proforma prefisso_proforma anno_corrente_preventivo durc_expiry_date anno_corrente_fattura anno_corrente_nc bollo_virtuale_auto iva_per_cassa rivalsa_inps ritenuta_acconto_default ritenuta_aliquota_default ritenuta_causale_default ritenuta_tipo_default cassa_previdenziale_default cassa_tipo_default cassa_aliquota_default metodo_pagamento_default termini_pagamento_default testo_intro_default testo_conclusivo_default tipo_documento_default rea_ufficio stato_liquidazione conservazione_ade_aderito_il formato_numero nc_serie_condivisa conti_fatturazione".split(" "));
+const COLONNE = new Set("id company_id ragione_sociale partita_iva codice_fiscale forma_giuridica indirizzo_via indirizzo_numero_civico indirizzo_cap indirizzo_comune indirizzo_provincia indirizzo_nazione codice_sdi pec codice_rea capitale_sociale numero_iscr_registro_imprese regime_fiscale iban_principale bic_swift intestatario_conto nome_banca logo_url colore_primario font_fattura telefono email sito_web ultimo_numero_fattura ultimo_numero_nc ultimo_numero_ddt ultimo_numero_preventivo prefisso_fattura prefisso_nc prefisso_ddt prefisso_preventivo anno_corrente reset_numeratore_annuale note_fattura_default condizioni_pagamento_default sdi_provider sdi_api_key sdi_configurato created_at updated_at ultimo_numero_proforma sdi_progressivo_anno sdi_progressivo_invio sdi_firma_provider sdi_firma_api_key sdi_firma_username split_payment_pa socio_unico anno_corrente_proforma prefisso_proforma anno_corrente_preventivo durc_expiry_date anno_corrente_ddt anno_corrente_fattura anno_corrente_nc bollo_virtuale_auto iva_per_cassa rivalsa_inps ritenuta_acconto_default ritenuta_aliquota_default ritenuta_causale_default ritenuta_tipo_default cassa_previdenziale_default cassa_tipo_default cassa_aliquota_default metodo_pagamento_default termini_pagamento_default testo_intro_default testo_conclusivo_default tipo_documento_default rea_ufficio stato_liquidazione conservazione_ade_aderito_il formato_numero nc_serie_condivisa conti_fatturazione".split(" "));
 
 /**
  * Le colonne che qualcuno legge: XML FatturaPA, PDF, numerazione, editor delle fatture, invio allo SDI. Un campo
@@ -616,6 +616,25 @@ describe("numerazione a cavallo d'anno", () => {
     await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
     expect(JSON.stringify(stato.aggiornamenti[0])).toContain(`"anno_corrente_nc":${anno()}`);
     expect(JSON.stringify(stato.aggiornamenti[0])).not.toContain("anno_corrente_fattura");
+  });
+
+  it("bolle con il contatore dell'anno passato: mostra 1, e il numero scritto vale per quest'anno", async () => {
+    stato.riga = { ...RIGA_COMPLETA, ultimo_numero_ddt: 15, anno_corrente_ddt: anno() - 1 };
+    apri();
+    expect(numeri()[2]).toHaveValue(1);
+    expect(screen.getAllByText(`DDT-${anno()}-0001`).length).toBeGreaterThan(0);
+    fireEvent.change(numeri()[2], { target: { value: "5" } });
+    salva();
+    await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
+    expect(JSON.stringify(stato.aggiornamenti[0])).toContain(`"anno_corrente_ddt":${anno()}`);
+    expect(JSON.stringify(stato.aggiornamenti[0])).toContain('"ultimo_numero_ddt":4');
+    expect(JSON.stringify(stato.aggiornamenti[0])).not.toContain("anno_corrente_fattura");
+  });
+
+  it("bolle senza anno della serie: il contatore prosegue", () => {
+    stato.riga = { ...RIGA_COMPLETA, ultimo_numero_ddt: 15, anno_corrente_ddt: null };
+    apri();
+    expect(numeri()[2]).toHaveValue(16);
   });
 
   it("numero non toccato: l'anno della serie non cambia", async () => {
