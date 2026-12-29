@@ -72,6 +72,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CompanyContextSwitcher } from "@/components/layouts/CompanyContextSwitcher";
 import { AreaSwitcher } from "@/components/layouts/AreaSwitcher";
+import { FasciaVisita, SenzaPartiPersonali } from "@/components/visita/FasciaVisita";
 import {
   Sidebar,
   SidebarContent,
@@ -1424,7 +1425,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const apriAssistenza = () => { if (unreadCount) handleOpenChat(); else setChannelDialogOpen(true); };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
-    : sezioni.urlSpento(location.pathname) ? <SezioneSpenta /> : <CompanyPageOutlet />;
+    : sezioni.urlSpento(location.pathname) ? <SezioneSpenta /> : <SenzaPartiPersonali><CompanyPageOutlet /></SenzaPartiPersonali>;
 
   return (
     <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
@@ -1474,6 +1475,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AvvisoAziendaServer commercialista={isCommercialistaMode} />
           <ImpersonationBanner />
           <ViewAsBanner />
+          <FasciaVisita />
           <FasciaAgenzia />
           {isCommercialistaMode && (
             <CommercialistaModeBanner

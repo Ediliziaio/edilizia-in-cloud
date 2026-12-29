@@ -1,0 +1,38 @@
+create role anon; create role authenticated; create role service_role bypassrls; create role authenticator login noinherit;
+grant anon, authenticated, service_role to authenticator;
+create schema auth; create schema storage; create schema private; create schema extensions; create extension pgcrypto schema extensions;
+grant usage on schema auth, storage, private, extensions to authenticated, service_role; grant usage on schema public, auth to anon, authenticated, service_role;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim', true),''), nullif(current_setting('request.jwt.claims', true),''))::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.sub', true),''), (nullif(current_setting('request.jwt.claims', true),'')::jsonb ->> 'sub'))::uuid $$;
+create table auth.users(id uuid primary key, email text, phone text, raw_app_meta_data jsonb, raw_user_meta_data jsonb, created_at timestamptz default now(), email_confirmed_at timestamptz, deleted_at timestamptz, banned_until timestamptz);
+create table auth.sessions(id uuid primary key, user_id uuid);
+create type public.app_role as enum('super_admin','company_admin','customer','company_staff','employee','salesperson','call_center','referrer','multi_company_user','subcontractor','worker','accountant');
+create table companies(id uuid primary key);
+create table profiles(id uuid primary key, company_id uuid, first_name text, last_name text, email text, is_blocked boolean);
+create table user_roles(user_id uuid, role app_role);
+create table multi_company_access(user_id uuid, company_id uuid, access_role text, status text, expires_at timestamptz);
+create table accountant_firm_members(user_id uuid, status text);
+create table employees(user_id uuid, company_id uuid);
+create table lavori(id int primary key, company_id uuid, assegnato uuid, nota text);
+create function e_amministratore_di(a uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.profiles p join public.user_roles r on r.user_id=p.id and r.role='company_admin' where p.id=auth.uid() and p.company_id=a and not coalesce(p.is_blocked,false)) $$;
+alter table lavori enable row level security;
+create policy l on lavori for all to authenticated using (e_amministratore_di(company_id) or assegnato=auth.uid());
+create function scrive_da_proprietario() returns void language sql security definer set search_path='' as $$ update public.lavori set nota='scritto' $$;
+create function riapre() returns void language plpgsql security definer set search_path='' as $$ begin perform set_config('transaction_read_only','off',true); update public.lavori set nota='riaperto'; end $$;
+create function silvio_lista_cartelle() returns text language sql as $$ select 'personale' $$;
+create table storage.objects(bucket_id text, name text, owner uuid); alter table storage.objects enable row level security;
+create policy o on storage.objects for select to authenticated using(owner=auth.uid()); 
+do $$ declare t text; begin foreach t in array array['email_attachments','email_labels','email_inbox_labels','email_threads','email_outbox','email_oauth_connections','email_studio_items','email_message_activity','internal_chat_channels','internal_chat_messages','internal_chat_members','chat_notifications','ai_persona_sessions','ai_persona_messages','ai_brain_chat_summaries','lucia_conversations','silvio_tool_steps','silvio_folders','silvio_morning_briefings','silvio_user_preferences','totp_secrets','totp_backup_codes','push_tokens','push_subscriptions','mcp_oauth_grants','google_calendar_settings','outlook_calendar_connections','outlook_calendar_events','outlook_calendars_cache','apple_calendar_settings','apple_calendar_event_map','email_inbox','notifications'] loop
+execute format('create table %I(id int, user_id uuid, type text)',t); execute format('alter table %I enable row level security',t); execute format('create policy p on %I for all to authenticated using(user_id=auth.uid() or user_id is null)',t); end loop; end $$;
+grant select,insert,update,delete on all tables in schema public to authenticated, service_role; grant select on storage.objects to authenticated;
+insert into companies values('d0000000-0000-4000-8000-000000000001'),('d0000000-0000-4000-8000-000000000002');
+-- a1 admin, a2 altro admin, b1 staff, b2 bloccato, b3 anche altrove, b4 cliente+staff, c1 staff altra azienda, s1 superadmin(+admin)
+insert into profiles select ('a0000000-0000-4000-8000-0000000000'||x)::uuid, ('d0000000-0000-4000-8000-00000000000'||az)::uuid, n,'Prova',n||'@prova.test',bl from (values('a1',1,'Anna',false),('a2',1,'Aldo',false),('b1',1,'Bruno',false),('b2',1,'Bice',true),('b3',1,'Berta',false),('b4',1,'Boris',false),('c1',2,'Carla',false),('51',1,'Super',false)) v(x,az,n,bl);
+insert into auth.users(id,email,raw_app_meta_data,raw_user_meta_data) select id,email,'{"provider":"email"}','{}' from profiles;
+insert into user_roles select ('a0000000-0000-4000-8000-0000000000'||x)::uuid, r::app_role from (values('a1','company_admin'),('a2','company_admin'),('b1','company_staff'),('b2','company_staff'),('b3','employee'),('b4','company_staff'),('b4','customer'),('c1','company_staff'),('51','super_admin'),('51','company_admin')) v(x,r);
+insert into multi_company_access values('a0000000-0000-4000-8000-0000000000b3','d0000000-0000-4000-8000-000000000002','staff','active',null);
+insert into auth.sessions values('e0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1'),('e0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a2'),('e0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000b1');
+insert into lavori select g,'d0000000-0000-4000-8000-000000000001',case when g=1 then 'a0000000-0000-4000-8000-0000000000b1'::uuid end,'x' from generate_series(1,3) g;
+insert into email_inbox values(1,'a0000000-0000-4000-8000-0000000000b1',null),(2,null,null); insert into notifications values(1,'a0000000-0000-4000-8000-0000000000b1','email_alert'),(2,'a0000000-0000-4000-8000-0000000000b1','ticket');
+insert into internal_chat_messages values(1,'a0000000-0000-4000-8000-0000000000b1',null);
+insert into storage.objects values('orders','mio.pdf','a0000000-0000-4000-8000-0000000000b1'),('orders','altrui.pdf','a0000000-0000-4000-8000-0000000000a1');

@@ -20,7 +20,7 @@ rende di sola lettura. Regole di riga, viste e funzioni rispondono come alla per
 ## Che cosa la tiene ferma
 - **Solo lettura:** `transaction_read_only`, che Postgres non lascia riaprire. Vale anche per le funzioni.
 - **Edge function, invii, AI, caricamenti, realtime:** la visita non ha credenziali della persona, e il browser non li
-  chiama proprio (`src/visita/rete.ts`). Le pagine che dipendono da una edge function mostrano un avviso.
+  chiama proprio (`src/lib/visita/rete.ts`). Le pagine che dipendono da una edge function mostrano un avviso.
 - **File:** si chiede prima al database quali la persona può aprire (`visita_file_leggibili`).
 - **Memoria:** entrata e uscita ricaricano la pagina; durante la visita memoria locale e IndexedDB sono separate e
   buttate. Il segreto sta solo in memoria: ricaricare la pagina chiude la visita.
