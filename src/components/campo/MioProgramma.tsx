@@ -9,6 +9,7 @@ import { CalendarClock, Check, ClipboardEdit, Crown, MapPin, Truck, Users } from
 import { supabase } from "@/integrations/supabase/client";
 import { oggiRoma } from "@/hooks/useOperai";
 import { spostaGiorno } from "@/lib/programmazione/giornata";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { funzioneMancante, programmazioneAssente, segnaProgrammazioneAssente } from "@/lib/programmazione/disponibilita";
 
 interface MiaUscita {
@@ -42,7 +43,11 @@ export function useMioProgramma(giorno: string) {
       if (programmazioneAssente()) return [];
       const { data, error } = await db.rpc("campo_mio_programma", { p_giorno: giorno });
       // Funzione non ancora nel database: niente programma, niente errore (e per un po' non si richiede).
-      if (error) { if (funzioneMancante(error)) segnaProgrammazioneAssente(); return []; }
+      if (error) {
+        if (!funzioneMancante(error)) throw error;
+        segnaProgrammazioneAssente();
+        return [];
+      }
       return (data ?? []) as MiaUscita[];
     },
     staleTime: 60_000,
@@ -50,7 +55,12 @@ export function useMioProgramma(giorno: string) {
   });
 }
 
-export function MioProgramma() {
+/**
+ * `apriLavoro`: dove porta ogni lavoro per chi entra da tecnico (accesso da ufficio), che non ha le pagine
+ * dell'operaio né il suo rapportino. Senza, valgono i link dell'operaio.
+ */
+export function MioProgramma({ apriLavoro }: { apriLavoro?: (orderId: string) => { to?: string; href?: string } }) {
+  const t = useT();
   const oggi = oggiRoma();
   const domani = spostaGiorno(oggi, 1);
   // L'avviso della pubblicazione porta a `/campo?programma=AAAA-MM-GG`: se è un
@@ -78,13 +88,29 @@ export function MioProgramma() {
       uscite: q3.data ?? [],
     }] : []),
   ].filter((g) => g.uscite.length > 0);
-  if (giorni.length === 0) return null;
+  const inErrore = [q1, q2, q3].filter((q) => q.isError);
+  // Chi arriva dall'avviso di un giorno in cui non c'è più deve leggerlo, non trovare la pagina vuota.
+  const qChiesto = chiesto === oggi ? q1 : chiesto === domani ? q2 : altro ? q3 : null;
+  const tolto = !!qChiesto?.isSuccess && qChiesto.data.length === 0 && !programmazioneAssente();
+  if (giorni.length === 0 && !inErrore.length && !tolto) return null;
 
   return (
     <section aria-labelledby="mio-programma" className="rounded-2xl border border-orange-200 bg-orange-50/40 p-3 shadow-sm md:p-4">
       <h2 id="mio-programma" className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
         <CalendarClock className="h-4 w-4 text-orange-500" aria-hidden="true" /> Il tuo programma
       </h2>
+      {inErrore.length > 0 && (
+        <div role="alert" className="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-700">
+          <p className="min-w-0 flex-1">{t("Non riesco a leggere il tuo programma. Controlla la connessione.")}</p>
+          <button type="button" onClick={() => inErrore.forEach((q) => void q.refetch())}
+            className="min-h-11 rounded-lg border border-orange-300 bg-white px-3 text-xs font-semibold text-orange-700">{t("Riprova")}</button>
+        </div>
+      )}
+      {tolto && (
+        <p className="mb-2 text-sm text-slate-700">
+          {t("Non sei più in programma per {giorno}.", { giorno: new Date(`${chiesto}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) })}
+        </p>
+      )}
       <div className="space-y-3">
         {giorni.map((g) => (
           <div key={g.etichetta}>
@@ -123,10 +149,12 @@ export function MioProgramma() {
                     {u.note && <p className="mt-0.5 text-xs italic text-slate-500">{u.note}</p>}
                   </>
                 );
+                const destinazione = u.orderId ? apriLavoro?.(u.orderId) : undefined;
                 return (
                   <li key={u.id} className="rounded-xl bg-white p-2.5 ring-1 ring-orange-100">
-                    {u.orderId ? <Link to={`/campo/lavoro/${u.orderId}`} className="block">{corpo}</Link> : corpo}
-                    {u.orderId && g.giorno === oggi && (
+                    {!u.orderId ? corpo : destinazione?.href ? <a href={destinazione.href} className="block">{corpo}</a>
+                      : <Link to={destinazione?.to ?? `/campo/lavoro/${u.orderId}`} className="block">{corpo}</Link>}
+                    {u.orderId && !apriLavoro && g.giorno === oggi && (
                       <Link to={`/campo/lavoro/${u.orderId}/rapportino?data=${g.giorno}`}
                         className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-orange-700">
                         <ClipboardEdit className="h-3.5 w-3.5" aria-hidden="true" /> Fai il rapportino

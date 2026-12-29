@@ -6,13 +6,14 @@
  *    compagni, mezzo, corona del capocantiere; «Ok, visto» chiama il database.
  *  - Il rapportino si apre dal programma di oggi, non da quello di domani.
  */
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 const stato = vi.hoisted(() => ({
-  programma: {} as Record<string, unknown[] | "manca">,
+  programma: {} as Record<string, unknown[] | "manca" | "errore">,
   chiamate: [] as Array<{ nome: string; args: Record<string, unknown> }>,
 }));
 
@@ -23,6 +24,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (nome === "campo_programma_visto") return { data: 1, error: null as null };
       const p = stato.programma[String(args.p_giorno)];
       if (p === "manca") return { data: null as unknown, error: { code: "PGRST202", message: "Could not find the function" } };
+      if (p === "errore") return { data: null as unknown, error: { code: "", message: "Failed to fetch" } };
       return { data: p ?? [], error: null };
     },
   },
@@ -112,5 +114,44 @@ describe("Il tuo programma (app di cantiere)", () => {
     mostra();
     expect(await screen.findByText("Dopo il cantiere")).toBeTruthy();
     expect(screen.getByText("Ritiro merce")).toBeTruthy();
+  });
+});
+
+describe("Il tuo programma per chi ha l'accesso da ufficio (29/12/2026)", () => {
+  const conAvviso = (giorno: string) => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[`/campo/cantieri?programma=${giorno}`]}>
+        <MioProgramma apriLavoro={(id) => id === "mio" ? { to: `/campo/cantieri/${id}` } : { href: `/azienda/ordini/${id}` }} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  beforeEach(() => { stato.programma = {}; stato.chiamate = []; sessionStorage.clear(); });
+  afterEach(() => cleanup());
+
+  it("apre la scheda del cantiere che segue, il gestionale per gli altri, e non gli chiede il rapportino", async () => {
+    stato.programma = { "2026-11-26": [uscita({ orderId: "mio" }), uscita({ id: "i2", orderId: "altro", titolo: "Monza" })] };
+    conAvviso("2026-11-26");
+    expect((await screen.findByText("Rossi")).closest("a")?.getAttribute("href")).toBe("/campo/cantieri/mio");
+    expect(screen.getByText("Monza").closest("a")?.getAttribute("href")).toBe("/azienda/ordini/altro");
+    expect(screen.queryByText("Fai il rapportino")).toBeNull();
+  });
+
+  it("se l'avviso è di un giorno in cui non c'è più, lo dice", async () => {
+    conAvviso("2026-11-30");
+    expect(await screen.findByText("Non sei più in programma per lunedì 30 novembre.")).toBeTruthy();
+  });
+
+  it("una lettura fallita non sembra una giornata vuota", async () => {
+    stato.programma = { "2026-11-26": "errore" };
+    conAvviso("2026-11-26");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a leggere il tuo programma");
+    stato.programma = { "2026-11-26": [uscita()] };
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(await screen.findByText("Oggi sei a")).toBeTruthy();
+  });
+
+  it("entrando da ufficio il giorno dell'avviso arriva alla pagina", () => {
+    const rotte = readFileSync("src/routes/campoRoutes.tsx", "utf8");
+    expect(rotte).toContain("<Navigate to={{ pathname: percorsoCantiereTecnico(), search }} replace />");
   });
 });

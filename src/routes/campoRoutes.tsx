@@ -6,7 +6,7 @@
 // esistono più e senza questo la pagina va in errore (vedi lazyWithRetry).
 import { SoloPersonaleInterno } from "@/components/campo/SoloPersonaleInterno";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 // La Home rende disponibili gli invii offline anche alla prima apertura della schermata.
@@ -65,7 +65,9 @@ const CampoAttrezzo       = lazy(() => import("@/pages/campo/CampoAttrezzo"));
 
 function IngressoCampo() {
   const { isTecnico } = useIsCampo();
-  return isTecnico ? <Navigate to={percorsoCantiereTecnico()} replace /> : <CampoHome />;
+  // L'avviso «sei in programma» apre /campo?programma=<giorno>: il giorno va portato con sé (29/12/2026).
+  const { search } = useLocation();
+  return isTecnico ? <Navigate to={{ pathname: percorsoCantiereTecnico(), search }} replace /> : <CampoHome />;
 }
 
 /** v8.6.115 — Lazy container. */

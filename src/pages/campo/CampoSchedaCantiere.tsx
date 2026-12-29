@@ -4,6 +4,7 @@ import { ChevronRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MioProgramma } from "@/components/campo/MioProgramma";
 import { DocumentiSchedaCantiere } from "@/components/campo/DocumentiSchedaCantiere";
 import { CronoprogrammaSchedaCantiere, FasiSchedaCantiere } from "@/components/campo/PianoSchedaCantiere";
 import { ModificaAvanzamentoCampo } from "@/components/campo/ModificaAvanzamentoCampo";
@@ -36,6 +37,9 @@ export function ElencoCantieriTecnici() {
   const t = useT();
   const cantieri = query.data ?? [];
   return <div className={classePagina}>
+    {/* Chi ha l'accesso da ufficio entra qui: senza, riceveva l'avviso «sei in programma» e non lo trovava (29/12/2026). */}
+    {isTecnico && <MioProgramma apriLavoro={id => cantieri.some(c => c.id === id)
+      ? { to: percorsoCantiereTecnico(id) } : { href: linkGestionale(`/azienda/ordini/${id}`) }} />}
     <h1 className="text-xl font-bold">{t("Cantieri da seguire")}</h1>
     {query.isError ? <StatoScheda messaggio={t("Non riesco a leggere i cantieri. Controlla la connessione.")}
       riprova={() => void query.refetch()} />

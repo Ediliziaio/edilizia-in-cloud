@@ -117,6 +117,11 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
         return (
           k === "unified_call_logs" ||
           k === "reg-calls" ||
+          // Il database scrive la chiamata anche fra le note del contatto (trigger chiamata_nelle_note).
+          k === "marketing_contact_notes" ||
+          k === "unified_notes" ||
+          k === "reg-notes" ||
+          k === "marketing-contacts" ||
           k === "marketing-opportunities" ||
           k === "callcenter-coda" ||
           k === "callcenter-numeri"
