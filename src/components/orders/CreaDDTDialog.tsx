@@ -54,7 +54,7 @@ export function CreaDDTDialog({
   orderId,
   orderCode,
   orderDescription,
-  totalAmount: _totalAmount,
+  totalAmount,
   vatRate,
   customerId,
   customerName,
@@ -107,7 +107,7 @@ export function CreaDDTDialog({
 
   // ── Composizione righe flessibile (articoli selezionabili + righe libere) ──
   const { righe: previewRighe, totals, node: composerNode } = useRigheComposer({
-    orderItems, defaultVat, itemsLoading, open, label: t("Righe della bolla"),
+    orderItems, defaultVat, itemsLoading, open, label: t("Righe della bolla"), contratto: totalAmount,
   });
   const totaleLordo = totals.lordo;
 

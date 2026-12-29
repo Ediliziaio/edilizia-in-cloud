@@ -36,7 +36,7 @@ const accendi = async (...nomi: string[]) => {
   for (const c of nomi) fireEvent.click(await screen.findByRole("checkbox", { name: c }));
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 };
-const riga = (nome: string) => screen.getByRole("button", { name: `Apri profilo di ${nome}` }).closest("tr")!;
+const riga = (nome: string) => screen.getByRole("link", { name: `Apri profilo di ${nome}` }).closest("tr")!;
 
 beforeEach(() => {
   localStorage.clear();
@@ -61,7 +61,7 @@ describe("Personale → Profili a tabella", () => {
     const r = within(riga("Anna Bianchi"));
     await waitFor(() => expect(r.getByText(/24,50/)).toBeTruthy());
     for (const testo of ["Muratore", "2 scaduti"]) expect(r.getByText(testo)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Apri profilo di Carlo Neri" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Apri profilo di Carlo Neri" })).toBeNull();
   });
 
   it("la colonna WhatsApp si accende e dice lo stato", async () => {
@@ -93,7 +93,7 @@ describe("Personale → Profili a tabella", () => {
     monta();
     fireEvent.click(await within(riga("Luca Verdi")).findByText("Da scrivere"));
     expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, apriSuCosto: true, profilo: PROFILI[1] }));
-    fireEvent.click(screen.getByRole("button", { name: "Apri profilo di Anna Bianchi" }));
+    fireEvent.click(screen.getByRole("link", { name: "Apri profilo di Anna Bianchi" }));
     expect(screen.getByTestId("dove").textContent).toBe("/azienda/personale/persone/a");
   });
 
@@ -153,14 +153,14 @@ describe("Personale → Profili a tabella", () => {
     monta("senzaDocumenti");
     // Ad Anna basta il documento d'identità (non è di cantiere); Carlo non è più attivo.
     expect(screen.getByText("Senza documenti obbligatori (1)")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Apri profilo di Anna Bianchi" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Apri profilo di Luca Verdi" }));
+    expect(screen.queryByRole("link", { name: "Apri profilo di Anna Bianchi" })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Apri profilo di Luca Verdi" }));
     expect(screen.getByTestId("dove")).toHaveAttribute("data-fila", "b");
   });
 
   it("cliccando la testa si ordina", async () => {
     monta();
-    const nomi = () => screen.getAllByRole("button", { name: /^Apri profilo di/ }).map((b) => b.getAttribute("aria-label"));
+    const nomi = () => screen.getAllByRole("link", { name: /^Apri profilo di/ }).map((b) => b.getAttribute("aria-label"));
     expect(nomi()[0]).toContain("Bianchi");
     fireEvent.click(screen.getByRole("button", { name: "Persona" }));
     expect(nomi()[0]).toContain("Verdi");

@@ -16,7 +16,7 @@
  */
 import type { Installment } from "@/lib/orderUtils";
 import {
-  contractImponibile, contractNeedsAllocation, contractToInstallments, deriveIvaPct, articoliDalContratto, type ContractExtract,
+  contractImponibile, scontoGlobaleDaApplicare, contractNeedsAllocation, contractToInstallments, deriveIvaPct, articoliDalContratto, type ContractExtract,
 } from "@/lib/orders/contractExtract";
 import { dateLavoriDalContratto, fasiDalContratto } from "@/lib/orders/contractPreparation";
 import type { FaseModello } from "@/lib/orders/modelliFasi";
@@ -136,7 +136,7 @@ export function pianoContrattoSuCommessa(
         name: v.descrizione.trim(),
         quantity: v.quantita > 0 ? v.quantita : 1,
         unit_price: round2(v.prezzo_unitario_eur || 0),
-        discount_percent: ex.sconto_globale_pct ?? 0,
+        discount_percent: scontoGlobaleDaApplicare(ex) ?? 0,
         vat_rate: ivaVoci,
       })),
     ...ex.altri_costi.filter((a) => (a.descrizione ?? "").trim()).map((a) => ({

@@ -32,7 +32,7 @@ import { codiceNormalizzato, indirizzoCantiereDalContratto, trovaClienteDaContra
 import { ContractImportDialog } from "@/components/orders/ContractImportDialog";
 import { BUCKET_ORIGINALI_AI, collegaOriginaleAi } from "@/lib/orders/documentImportAi";
 import { computoInCommessa } from "@/lib/orders/computoInCommessa";
-import { contractImponibile, contractToInstallments, contractInstallmentWarning, contractNeedsAllocation, deriveIvaPct, parseContractExtract, articoliDalContratto, type ContractExtract } from "@/lib/orders/contractExtract";
+import { contractImponibile, scontoGlobaleDaApplicare, contractToInstallments, contractInstallmentWarning, contractNeedsAllocation, deriveIvaPct, parseContractExtract, articoliDalContratto, type ContractExtract } from "@/lib/orders/contractExtract";
 import { prepareContract, contractPreparationNotes, fasiDalContratto, dateLavoriDalContratto, storedContractFromDraft, dataFirmaVerificata, type StoredContractFile } from "@/lib/orders/contractPreparation";
 import { ContractPreparationCard } from "@/components/orders/ContractPreparationCard";
 import { saveContractOfficeTasks } from "@/lib/orders/contractOfficeTasks";
@@ -759,7 +759,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           unit_price: v.prezzo_unitario_eur > 0 ? v.prezzo_unitario_eur : (match?.vendita ?? v.prezzo_unitario_eur),
           purchase_price: match?.acquisto ?? undefined,
           // Sconto globale del documento (es. sconto rivenditore 15%) → per riga.
-          discount_percent: ex.sconto_globale_pct ?? undefined,
+          discount_percent: scontoGlobaleDaApplicare(ex) ?? undefined,
           vat_rate: ivaContratto ?? undefined,
           // Fornitore dalla famiglia del listino: senza, il pannello "Ordina
           // ai fornitori" non vede l'articolo e l'OdA non parte.

@@ -171,6 +171,6 @@ it("non mostra guide di pagine che la persona non può aprire", async () => {
   await apri();
   cerca("fattura scartata");
   // Il menu di questa prova non ha la Fatturazione.
-  await screen.findByText(/Nessuna guida trovata/);
+  await screen.findByText(/una pagina che il tuo accesso non apre/);
   expect(screen.queryByText(/Lo SDI mi ha scartato/)).toBeNull();
 });

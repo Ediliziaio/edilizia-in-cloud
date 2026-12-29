@@ -1,4 +1,5 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { usePostoBozza } from "@/lib/bozze/postoBozza";
 import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { scontoDaApprovareFv } from "../../../../supabase/functions/_shared/fvSconto";
@@ -209,7 +210,7 @@ import {
 } from "./FotovoltaicoWizard/salvataggio";
 import {
   isCoordinataItalia, profiloPrivato,
-  loadPersistedDraft, savePersistedDraft, clearPersistedDraft,
+  loadPersistedDraft, savePersistedDraft, clearPersistedDraft, draftKey, bozzaFvConContenuto,
 } from "./FotovoltaicoWizard/helpers";
 
 // MP-MKT-001: INITIAL estratto in ./FotovoltaicoWizard/constants.ts
@@ -352,7 +353,11 @@ function FotovoltaicoWizard() {
   // il draft viene scartato dal merge con progettoEsistente.
   const provaLocale=import.meta.env.DEV && !id && searchParams.get("simulazione")==="milano";
   const draftScope = !provaLocale && user?.id && effectiveCompanyId ? `${user.id}:${effectiveCompanyId}:${requestedModel ?? 'generale'}` : null;
-  const initialDraft = useMemo(() => draftScope ? loadPersistedDraft(id ?? null, draftScope) : null, [id, draftScope]);
+  // Il preventivo nuovo aperto in più schede del browser: ognuna scrive la sua bozza, non quella dell'altra.
+  const baseNuovo = !id && draftScope ? draftKey(null, draftScope) : null;
+  const postoNuovo = usePostoBozza(baseNuovo, bozzaFvConContenuto);
+  const scopeNuovo = draftScope && baseNuovo && postoNuovo ? draftScope + postoNuovo.slice(baseNuovo.length) : draftScope;
+  const initialDraft = useMemo(() => draftScope ? loadPersistedDraft(id ?? null, id ? draftScope : scopeNuovo) : null, [id, draftScope, scopeNuovo]);
 
   const [step, setStep] = useState(provaLocale || initialDraft?.step===4 ? 5 : initialDraft?.step ?? 1);
   // Merge con INITIAL: i draft salvati prima dell'aggiunta di nuovi campi
@@ -405,7 +410,7 @@ function FotovoltaicoWizard() {
           label: t("Ricomincia"),
           onClick: () => {
             // Cancella draft + dismiss toast + reload
-            clearPersistedDraft(null, draftScope);
+            clearPersistedDraft(null, scopeNuovo);
             toast.dismiss(toastId);
             window.location.reload();
           },
@@ -844,10 +849,10 @@ function FotovoltaicoWizard() {
         step,
         data,
         completedSteps: Array.from(completedSteps),
-      }, draftScope);
+      }, progettoId ? draftScope : scopeNuovo);
     }, 800);
     return () => clearTimeout(timer);
-  }, [step, data, completedSteps, progettoId, readOnlyMode, draftScope]);
+  }, [step, data, completedSteps, progettoId, readOnlyMode, draftScope, scopeNuovo]);
 
   // beforeunload guard: avvisa se l'utente refresha/chiude con dati non salvati
   useEffect(() => {
@@ -1118,7 +1123,7 @@ function FotovoltaicoWizard() {
         // rimosso, altrimenti al prossimo /nuovo verrebbe ripristinato quello
         // stale/quasi vuoto invece della vera bozza (bug "ripristina non
         // riprende la bozza").
-        clearPersistedDraft(null, draftScope);
+        clearPersistedDraft(null, scopeNuovo);
         toast.success(t("Progetto creato — continua con i consumi"));
       } else {
         await salvandoFasi([2], () => aggiornaProgetto.mutateAsync({ id: progettoId, patch: patchCliente(data) as never }));
@@ -1685,7 +1690,7 @@ function FotovoltaicoWizard() {
       if (!mountedRef.current) return;
       // Pulisci draft locale: progetto è emesso, niente più bozze locali
       clearPersistedDraft(progettoId, draftScope);
-      clearPersistedDraft(null, draftScope);
+      clearPersistedDraft(null, scopeNuovo);
       toast.success(t("Preventivo emesso! Apri la scheda 'Preventivo' per visualizzarlo."));
       navigate(`/azienda/marketing/fotovoltaico/${progettoId}`);
     } catch (e) {
@@ -1710,7 +1715,7 @@ function FotovoltaicoWizard() {
       // Flush SINCRONO della bozza: senza, un refresh entro ~800ms dal click su
       // "Avanti" cadrebbe nella finestra del debounce e perderebbe l'ultimo input.
       if (!readOnlyMode) {
-        if (draftScope) savePersistedDraft(progettoId, { step: safe, data, completedSteps: Array.from(nextCompleted) }, draftScope);
+        if (draftScope) savePersistedDraft(progettoId, { step: safe, data, completedSteps: Array.from(nextCompleted) }, progettoId ? draftScope : scopeNuovo);
       }
       // Prima volta sul pagamento: le rate si propongono solo a chi ha una tabella, altrimenti pagamento diretto.
       // Se il conto è da rifare la proposta aspetta il prezzo: una tabella vale solo per i suoi importi.
@@ -2056,7 +2061,7 @@ function FotovoltaicoWizard() {
             <AlertDialogAction
               className="bg-slate-500 hover:bg-slate-600"
               onClick={() => {
-                clearPersistedDraft(null, draftScope);
+                clearPersistedDraft(null, scopeNuovo);
                 navigate("/azienda/marketing/preventivi");
               }}
             >
@@ -2067,7 +2072,7 @@ function FotovoltaicoWizard() {
                 onClick={async () => {
                   // Prima usciva con «Bozza salvata» anche quando il salvataggio falliva.
                   if (!(await handleSalvaStep2())) return;
-                  clearPersistedDraft(null, draftScope);
+                  clearPersistedDraft(null, scopeNuovo);
                   toast.success(t("Bozza salvata — la ritrovi tra i preventivi"));
                   navigate("/azienda/marketing/preventivi");
                 }}
