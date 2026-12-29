@@ -84718,5 +84718,11 @@ const dizionario: Dizionario = {
   "La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.": "This updates the item in Labour and services for the entire company. Future quotes will suggest the new price. The agreed subcontractor price stays unchanged.",
   "Torna alla modifica": "Back to editing",
   "Non hai il permesso di modificare questa voce.": "You don’t have permission to edit this item.",
+  "Ordina il menu": "Arrange the menu",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Drag the items into the order you prefer. Only your own menu changes.",
+  "Sempre in cima": "Always at the top",
+  "Sposta su: {nome}": "Move up: {nome}",
+  "Sposta giù: {nome}": "Move down: {nome}",
+  "Torna all'ordine iniziale": "Restore the original order",
 };
 export default dizionario;

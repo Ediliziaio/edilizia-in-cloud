@@ -84718,5 +84718,11 @@ const dizionario: Dizionario = {
   "La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.": "Die Position unter Arbeitskräfte und Dienstleistungen wird unternehmensweit aktualisiert. Der neue Preis wird in künftigen Angeboten vorgeschlagen. Der vereinbarte Nachunternehmerpreis bleibt unverändert.",
   "Torna alla modifica": "Zurück zur Bearbeitung",
   "Non hai il permesso di modificare questa voce.": "Sie dürfen diese Position nicht bearbeiten.",
+  "Ordina il menu": "Menü anordnen",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Ziehen Sie die Einträge in die gewünschte Reihenfolge. Nur Ihr eigenes Menü ändert sich.",
+  "Sempre in cima": "Immer oben",
+  "Sposta su: {nome}": "Nach oben: {nome}",
+  "Sposta giù: {nome}": "Nach unten: {nome}",
+  "Torna all'ordine iniziale": "Ursprüngliche Reihenfolge",
 };
 export default dizionario;

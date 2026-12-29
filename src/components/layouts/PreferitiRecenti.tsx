@@ -1,6 +1,7 @@
 /** «Preferiti» e «Aperti di recente» nel menu laterale dell'azienda. Senza niente da mostrare non occupa spazio. */
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Star } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Star } from "lucide-react";
 import { SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA } from "@/components/layouts/stileMenu";
@@ -25,10 +26,22 @@ export function StellaPreferito({ nome, preferito, onClick }: { nome: string; pr
   );
 }
 
-export function PreferitiRecenti({ menu }: { menu: MenuPersonale }) {
+/* «Aperti di recente» è chiuso di partenza: il menu resta corto. Chi lo lascia aperto lo ritrova aperto. */
+const CHIAVE_RECENTI = "eic-menu:recenti-aperti";
+function leggiAperti() { try { return localStorage.getItem(CHIAVE_RECENTI) === "1"; } catch { return false; } }
+
+const TITOLO = "menu-sfuma flex w-full items-center justify-between px-3 pb-0.5 pt-1 text-[11px] font-semibold text-muted-foreground";
+
+export function PreferitiRecenti({ menu, onOrdina }: { menu: MenuPersonale; onOrdina?: () => void }) {
   const t = useT();
+  const idRecenti = useId();
+  const [aperti, setAperti] = useState(leggiAperti);
+  const apri = () => {
+    setAperti(!aperti);
+    try { localStorage.setItem(CHIAVE_RECENTI, aperti ? "0" : "1"); } catch { /* vale finché la pagina resta aperta */ }
+  };
   const nomeDi = useNomiSchede([...menu.preferiti, ...menu.recenti]);
-  const gruppo = (titolo: string, voci: string[]) => {
+  const gruppo = (titolo: string, voci: string[], tendina = false) => {
     const righe = voci.map((k): Riga | null => {
       const scheda = schedaDaIndirizzo(k);
       const pagina = menu.voce(k)!;
@@ -40,8 +53,24 @@ export function PreferitiRecenti({ menu }: { menu: MenuPersonale }) {
     if (!righe.length) return null;
     return (
       <SidebarGroup role="group" aria-label={titolo} className="px-3 py-1">
-        <p aria-hidden className="menu-sfuma px-3 pb-0.5 pt-1 text-[11px] font-semibold text-muted-foreground">{titolo}</p>
-        <SidebarGroupContent>
+        {tendina ? (
+          <button type="button" aria-expanded={aperti} aria-controls={idRecenti} onClick={apri}
+            className={cn(TITOLO, "rounded-md py-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring")}>
+            {titolo}
+            <ChevronDown aria-hidden className={cn("size-3.5 opacity-60 transition-transform duration-200", aperti && "rotate-180")} />
+          </button>
+        ) : (
+          <div className={TITOLO}>
+            <span aria-hidden>{titolo}</span>
+            {onOrdina && (
+              <button type="button" onClick={onOrdina} aria-label={t("Ordina il menu")} title={t("Ordina il menu")}
+                className="-my-1 rounded-md p-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+                <ArrowDownUp className="size-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+        {(!tendina || aperti) && <SidebarGroupContent id={tendina ? idRecenti : undefined}>
           <SidebarMenu className="gap-0">
             {righe.map(({ k, Icona, nome, dettaglio }) => (
               <SidebarMenuItem key={k}>
@@ -57,10 +86,10 @@ export function PreferitiRecenti({ menu }: { menu: MenuPersonale }) {
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
-        </SidebarGroupContent>
+        </SidebarGroupContent>}
       </SidebarGroup>
     );
   };
   if (!menu.preferiti.length && !menu.recenti.length) return null;
-  return <div className="pb-1">{gruppo(t("Preferiti"), menu.preferiti)}{gruppo(t("Aperti di recente"), menu.recenti)}</div>;
+  return <div className="pb-1">{gruppo(t("Preferiti"), menu.preferiti)}{gruppo(t("Aperti di recente"), menu.recenti, true)}</div>;
 }

@@ -84718,5 +84718,11 @@ const dizionario: Dizionario = {
   "La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.": "هاد التغيير كيحدّث البند فاليد العاملة والخدمات للشركة كاملة. الثمن الجديد غادي يتقترح فعروض الأثمان الجاية. الثمن المتفق عليه مع المقاول من الباطن كيبقى كيف ما هو.",
   "Torna alla modifica": "رجع للتعديل",
   "Non hai il permesso di modificare questa voce.": "ما عندكش الصلاحية تبدل هاد البند.",
+  "Ordina il menu": "رتّب القائمة",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "جرّ العناصر للترتيب اللي بغيتي. غير القائمة ديالك اللي كتبدّل.",
+  "Sempre in cima": "ديما الفوق",
+  "Sposta su: {nome}": "طلّع: {nome}",
+  "Sposta giù: {nome}": "هبّط: {nome}",
+  "Torna all'ordine iniziale": "رجع للترتيب الأول",
 };
 export default dizionario;

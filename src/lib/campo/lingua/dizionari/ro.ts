@@ -85000,5 +85000,11 @@ const dizionario: Dizionario = {
   "La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.": "Poziția din Manoperă și servicii se actualizează pentru întreaga firmă. Noul preț va fi propus în ofertele viitoare. Prețul convenit cu subcontractantul rămâne neschimbat.",
   "Torna alla modifica": "Înapoi la editare",
   "Non hai il permesso di modificare questa voce.": "Nu ai permisiunea de a modifica această poziție.",
+  "Ordina il menu": "Ordonează meniul",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Trage elementele în ordinea preferată. Se schimbă doar meniul tău.",
+  "Sempre in cima": "Mereu sus",
+  "Sposta su: {nome}": "Mută în sus: {nome}",
+  "Sposta giù: {nome}": "Mută în jos: {nome}",
+  "Torna all'ordine iniziale": "Revino la ordinea inițială",
 };
 export default dizionario;

@@ -84980,5 +84980,11 @@ const dizionario: Dizionario = {
   "La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.": "Zëri te Fuqia punëtore dhe shërbimet përditësohet për gjithë kompaninë. Çmimi i ri do të propozohet në ofertat e ardhshme. Çmimi i rënë dakord me nënkontraktorin mbetet i pandryshuar.",
   "Torna alla modifica": "Kthehu te ndryshimi",
   "Non hai il permesso di modificare questa voce.": "Nuk ke leje të ndryshosh këtë zë.",
+  "Ordina il menu": "Rendit menynë",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Tërhiqi zërat në radhën që preferon. Ndryshon vetëm menyja jote.",
+  "Sempre in cima": "Gjithmonë në krye",
+  "Sposta su: {nome}": "Zhvendos lart: {nome}",
+  "Sposta giù: {nome}": "Zhvendos poshtë: {nome}",
+  "Torna all'ordine iniziale": "Kthehu te radha fillestare",
 };
 export default dizionario;

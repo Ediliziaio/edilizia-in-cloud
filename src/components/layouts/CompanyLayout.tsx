@@ -25,7 +25,8 @@ import { navigateToSubdomain } from "@/utils/subdomainNav";
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
 import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
 import { siPuoPreferire, useAllineaPreferiti, useMenuPersonale, useNomiSchede, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
-import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
+import { gruppiSezione, inOrdine, schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
+import type { SezioneMenu } from "@/components/layouts/OrdinaMenu";
 import { SidebarSubcategory } from "@/components/layouts/SidebarSubcategory";
 import { rottaDelGuscio } from "@/components/preventivatore/rotte";
 import { useAuth } from "@/contexts/AuthContext";
@@ -66,6 +67,7 @@ import {
   FileStack,
   Search,
   PanelLeftClose,
+  ArrowDownUp,
 } from "lucide-react";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 import { Button } from "@/components/ui/button";
@@ -144,6 +146,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const SupportChatSheet = lazyWithRetry(() => import("./SupportChatSheet"));
 const SupportChannelDialog = lazyWithRetry(() => import("./SupportChannelDialog"));
 const CommandPalette = lazyWithRetry(() => import("@/components/CommandPalette"));
+const OrdinaMenu = lazyWithRetry(() => import("@/components/layouts/OrdinaMenu"));
 const NpsModal = lazyWithRetry(() => import("@/components/onboarding/NpsModal"));
 const SilvioFAB = lazyWithRetry(() => import("@/components/silvio/SilvioFAB"));
 
@@ -473,17 +476,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
           <SidebarGroupContent>
             <SidebarMenu>
               {(() => {
-                const groupedItems: Array<{ label: string | null; items: NavItem[] }> = [];
-                let currentGroup: { label: string | null; items: NavItem[] } = { label: null, items: [] };
-                for (const item of visibleItems) {
-                  if (item.groupLabel && item.groupLabel !== currentGroup.label) {
-                    if (currentGroup.items.length > 0) groupedItems.push(currentGroup);
-                    currentGroup = { label: item.groupLabel, items: [item] };
-                  } else {
-                    currentGroup.items.push(item);
-                  }
-                }
-                if (currentGroup.items.length > 0) groupedItems.push(currentGroup);
+                const groupedItems = gruppiSezione(area.id, visibleItems, personale?.ordine);
 
                 const renderExpandedItems = (items: NavItem[]) => items.map((item) => {
                   const ItemIcon = item.icon;
@@ -519,8 +512,8 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                   );
                 });
 
-                return groupedItems.map((group, gi) => (
-                  <div key={group.label ?? `g${gi}`}>
+                return groupedItems.map((group) => (
+                  <div key={group.chiave}>
                     {group.label ? (
                       <SidebarSubcategory
                         compatto
@@ -544,18 +537,26 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   );
 }
 
-function CruscottoNavItems({ filterNavItems, badgePronti }: {
-  filterNavItems: (items: NavItem[]) => NavItem[];
-  badgePronti: boolean;
-}) {
-  const permissions = usePermissions();
-  // «Cruscotto» c'è per chi vede almeno una delle sue pagine, e apre la prima che vede: chi ha solo
-  // Marketing o Call center prima non aveva nessuna voce per tornare alla sua dashboard.
-  const { pathname } = useLocation();
+/**
+ * Le voci di tutti i giorni, in cima al menu. «Cruscotto» c'è per chi vede almeno una delle sue pagine, e apre la prima che
+ * vede: chi ha solo Marketing o Call center prima non aveva nessuna voce per tornare alla sua dashboard.
+ */
+function vociInCima(permissions: ReturnType<typeof usePermissions>, filterNavItems: (items: NavItem[]) => NavItem[], ordine: string[]) {
   const areeCruscotto = areeVisibili(permissions);
   const primaDelCruscotto = SCHEDE.find((s) => areeCruscotto.has(s.id))?.url;
   const items = filterNavItems((macroAreas.find(a => a.id === "area_cruscotto")?.items ?? [])
     .map((item) => (primaDelCruscotto && nelCruscotto(item.url) ? { ...item, permissionKey: undefined } : item)));
+  return { items: inOrdine(items, (v) => v.url, ordine), primaDelCruscotto };
+}
+
+function CruscottoNavItems({ filterNavItems, badgePronti, ordine }: {
+  filterNavItems: (items: NavItem[]) => NavItem[];
+  badgePronti: boolean;
+  ordine: string[];
+}) {
+  const permissions = usePermissions();
+  const { pathname } = useLocation();
+  const { items, primaDelCruscotto } = vociInCima(permissions, filterNavItems, ordine);
   const leggiChat = badgePronti && items.some(item => item.url === "/azienda/chat");
   const { data: taskCounts } = useMyTaskCount(badgePronti && items.some(item => item.url === "/azienda/attivita"));
   const { data: emailCounts } = useUnreadEmailCount(badgePronti && items.some(item => item.url === "/azienda/email"));
@@ -976,6 +977,20 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const { toggleSidebar, isMobile: sidebarAPannello } = useSidebar();
   const showMenuSkeleton = gatingLoading && !menuLoadingFallback;
 
+  // Le sezioni come si vedono, nell'ordine scelto. Nel menu dello studio l'ordine è fisso.
+  const [ordinaMenu, setOrdinaMenu] = useState(false);
+  const ordine = isCommercialistaMode ? undefined : personale.ordine;
+  const sezioni: SezioneMenu[] = inOrdine(
+    (areeStudio ?? macroAreas).filter((a) => a.id !== "area_cruscotto" && a.id !== "area_contenuti"), (a) => a.id, ordine,
+  ).map((area) => {
+    const voci = filterNavItems(area.id !== "area_cantieri" ? area.items : [
+      ...area.items,
+      ...(standaloneWorkDiary(permissions) ? [{ title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }] : []),
+      ...(standaloneBom ? [{ title: "Scomposizioni", url: "/azienda/scomposizioni", icon: FileStack }] : []),
+    ]);
+    return { area, voci, gruppi: gruppiSezione(area.id, voci, ordine) };
+  }).filter((s) => s.voci.length > 0);
+
   // Su mobile la navigazione è gestita dalla bottom nav + App Grid — niente sidebar.
   // Il commercialista non ha l'App Grid: il suo menu si apre come pannello da «Menu» nella barra in basso.
   if (isMobile && !isCommercialistaMode) return null;
@@ -1016,9 +1031,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
               </SidebarGroup>
             )}
             {/* Cruscotto — standalone items */}
-            {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
+            {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} ordine={personale.ordine} />}
 
-            {!isCommercialistaMode && <PreferitiRecenti menu={personale} />}
+            {!isCommercialistaMode && <PreferitiRecenti menu={personale} onOrdina={() => setOrdinaMenu(true)} />}
 
             {/* Filo fra le voci di tutti i giorni e le sezioni */}
             {!isCommercialistaMode && <div className="mx-4 border-t border-sidebar-border/60" />}
@@ -1034,18 +1049,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                 ))}
               </div>
             ) : (
-              (areeStudio ?? macroAreas)
-                .filter(a => a.id !== "area_cruscotto" && a.id !== "area_contenuti")
-                .map(area => {
-    const baseItems = area.items;
-    const sourceItems: NavItem[] = area.id === "area_cantieri"
-                    ? [...baseItems,
-                      ...(standaloneWorkDiary(permissions) ? [{ title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }] : []),
-                      ...(standaloneBom ? [{ title: "Scomposizioni", url: "/azienda/scomposizioni", icon: FileStack }] : []),
-                    ]
-                    : baseItems;
-                  const visibleItems = filterNavItems(sourceItems);
-                  if (visibleItems.length === 0) return null;
+              sezioni.map(({ area, voci: visibleItems }) => {
                   return (
                     <MacroAreaCollapsible
                       key={area.id}
@@ -1116,16 +1120,24 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                       </Link>
                     )}
                     {!isCommercialistaMode && (
-                      <Link to="/azienda/impostazioni/mio-profilo">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
-                        >
-                          <Settings className="h-4 w-4" />
-                          <span className="menu-sfuma">{t("Impostazioni")}</span>
-                        </Button>
-                      </Link>
+                      <div className="flex items-center">
+                        <Link to="/azienda/impostazioni/mio-profilo" className="min-w-0 flex-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
+                          >
+                            <Settings className="h-4 w-4" />
+                            <span className="menu-sfuma">{t("Impostazioni")}</span>
+                          </Button>
+                        </Link>
+                        {menuPronto && (
+                          <button type="button" onClick={() => setOrdinaMenu(true)} aria-label={t("Ordina il menu")} title={t("Ordina il menu")}
+                            className="menu-sfuma flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/60 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+                            <ArrowDownUp className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     )}
                     <Button
                       variant="ghost"
@@ -1143,6 +1155,12 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
           </>
         )}
       </SidebarContent>
+      {ordinaMenu && menuPronto && (
+        <Suspense fallback={null}>
+          <OrdinaMenu menu={personale} sezioni={sezioni} onChiudi={() => setOrdinaMenu(false)}
+            inCima={vociInCima(permissions, filterNavItems, personale.ordine).items} />
+        </Suspense>
+      )}
     </Sidebar>
   );
 });
