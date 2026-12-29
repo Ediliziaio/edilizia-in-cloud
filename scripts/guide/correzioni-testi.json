@@ -1,0 +1,70 @@
+{
+  "1769": {
+    "campi": {
+      "verifica": "Dopo il clic «Prima le perdite» è selezionato e il filtro resta su «Tutte». Per esempio: restano 147 righe e le 23 stimate in perdita sono in cima. Le 36 non valutabili si contano a parte.",
+      "esempio": "Su 147 commesse la demo ne indica 23 stimate in perdita e 36 non valutabili. Le 147 comprendono 132 aperte nel 2026 e 15 precedenti ancora da chiudere."
+    }
+  },
+  "1775": {
+    "campi": {
+      "attenzione": "Il 38% è l’incidenza del lavoro sui costi. Non usarlo come margine. Per un lavoro in corso la differenza attuale può cambiare prima della chiusura.",
+      "verifica": "Nell’esempio il gruppo «Marginalità 0–15%» comprende un solo lavoro completato: è la prima riga dopo aver premuto «Incidenza manodopera». Il video mostra il calcolo sui valori visibili.",
+      "esempio": "Per esempio: la prima riga dopo l’ordinamento ha un preventivo di 19.550,00 euro e costi di 18.214,70 euro. La differenza è 1.335,30 euro, circa il 6,8% del preventivo. La manodopera costa 7.000 euro e incide per il 38% sui costi."
+    }
+  },
+  "1813": {
+    "sostituisci": [
+      [
+        "è «EIC Formazione · Prova selezione»",
+        "è «Paolo Grassi», elettricista"
+      ],
+      [
+        "15 dicembre 2026",
+        "22 dicembre 2026"
+      ]
+    ],
+    "campi": {
+      "verifica": "Per esempio: compare una sola riga del 22 dicembre 2026 alle 10 con tipo «Conoscitivo», esito «Da decidere» e nota «Sa leggere gli schemi. Ha la patente B.». La candidatura resta in selezione.",
+      "esempio": "Colloquio conoscitivo del 22 dicembre 2026 alle 10 con esito «Da decidere»."
+    }
+  },
+  "1316": {
+    "aggiungiAlPasso": {
+      "1": "Se il deposito è ancora vuoto leggi «Nessuna zona definita»."
+    },
+    "campi": {
+      "verifica": "Le zone sono rimaste come prima: nell’esempio il deposito non ne ha nessuna. In «Magazzinieri» compare «Nessun utente assegnato a questo magazzino»."
+    }
+  },
+  "1323": {
+    "campi": {
+      "verifica": "Nella prova l’11 novembre 2026 il mezzo risulta a Giulia Fontana. Per il 24 novembre 2026 non risulta un assegnatario: la consegna non è stata segnata. Le letture del QR sono assenti e la cronologia resta consultabile."
+    }
+  },
+  "comm-fine-prevista-modificare": {
+    "sostituisci": [
+      [
+        "21 gennaio 2027",
+        "19 marzo 2027"
+      ],
+      [
+        "21 gen 2027",
+        "19 mar 2027"
+      ]
+    ],
+    "campi": {
+      "esempio": "La fine della posa dei serramenti Verdi passa dal 12 al 19 marzo 2027. Vuoi cambiare la previsione generale e lasciare invariata la data di inizio."
+    }
+  },
+  "522": {
+    "sostituisci": [
+      [
+        "Connessione IMAP e SMTP verificate",
+        "Connessione verificata (ricezione + invio)"
+      ]
+    ]
+  },
+  "613": {
+    "aggiungiAttenzione": "Chi ha collegato l’assistente non può approvare le proprie richieste: se leggi «La proposta richiede un altro amministratore autorizzato», fai approvare a un altro amministratore."
+  }
+}
