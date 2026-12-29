@@ -1,28 +1,34 @@
-import { useState } from "react";
-import { Play } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-/** Il video si chiede solo al clic: finché nessuno lo guarda non si scarica niente. */
-export function VideoGuida({ file, titolo }: { file: string; titolo: string }) {
-  const [url, setUrl] = useState<string>();
-  const [stato, setStato] = useState<"fermo" | "apro" | "errore">("fermo");
+/** L'indirizzo a tempo del video: uno solo per il lettore e per le schermate. */
+export function useIndirizzoVideo(file?: string) {
+  const [esito, segna] = useState<{ file: string; url?: string }>();
+  const [tentativo, ritenta] = useState(0);
+  useEffect(() => {
+    if (!file) return;
+    let vivo = true;
+    supabase.functions.invoke<{ url?: string }>("video-guida", { body: { file } }).then(
+      ({ data, error }) => vivo && segna({ file, url: error ? undefined : data?.url }),
+      () => vivo && segna({ file }),
+    );
+    return () => { vivo = false; };
+  }, [file, tentativo]);
+  const riprova = useCallback(() => { segna(undefined); ritenta(n => n + 1); }, []);
+  const suo = esito?.file === file ? esito : undefined;
+  return { url: suo?.url, errore: !!suo && !suo.url, riprova };
+}
 
-  async function guarda() {
-    setStato("apro");
-    const { data, error } = await supabase.functions.invoke<{ url?: string }>("video-guida", { body: { file } });
-    if (error || !data?.url) return setStato("errore");
-    setUrl(data.url);
-  }
-
+/** Il video si vede subito, fermo: parte solo se si preme, e prima di allora scarica solo l'inizio. */
+export function VideoGuida({ url, errore, riprova, titolo }: { url?: string; errore: boolean; riprova: () => void; titolo: string }) {
   if (url) {
-    return <video className="w-full rounded-lg border bg-black" controls autoPlay playsInline src={url} aria-label={`Video: ${titolo}`} />;
+    return <video className="max-h-[70vh] w-full rounded-lg border bg-slate-900" controls playsInline preload="metadata" crossOrigin="anonymous"
+      src={url + "#t=0.1"} aria-label={`Video: ${titolo}`} />;
   }
   return (
-    <div>
-      <button type="button" disabled={stato === "apro"} onClick={guarda} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 font-medium hover:bg-muted">
-        <Play aria-hidden className="h-4 w-4" />{stato === "apro" ? "Apro il video…" : "Guarda il video"}
-      </button>
-      {stato === "errore" && <p role="alert" className="mt-1 text-xs">Il video non si è aperto. Riprova.</p>}
+    <div className="flex aspect-video w-full items-center justify-center rounded-lg border bg-muted text-sm">
+      {errore ? <p role="alert">Il video non si è aperto. <button type="button" className="underline" onClick={riprova}>Riprova</button></p>
+        : <p role="status">Apro il video…</p>}
     </div>
   );
 }
