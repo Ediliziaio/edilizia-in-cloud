@@ -225,7 +225,7 @@ export function ControlloAnno({
         {aperto ? "Chiudi verifica" : "Verifica i 12 mesi"} · {anno}
       </button>
       {aperto &&
-        (report.isFetching ? (
+        (report.isLoading ? (
           <p role="status">Controllo i dodici consuntivi mensili…</p>
         ) : report.isError || !dati ? (
           <p role="alert">

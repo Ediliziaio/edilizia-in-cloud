@@ -533,7 +533,7 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
             {somme.iva !== 0 && <span className="tabular-nums">{t("IVA")} {formatCurrency(somme.iva)} · {t("Totale")} {formatCurrency(somme.totale)}</span>}
             {(["netto", "pagato", "residuo"] as const).map(c => sommaRiscontro(c) !== "—" && <span key={c} className="tabular-nums">{t(c === "netto" ? "Prima nota" : c === "pagato" ? "Pagato" : "Residuo")} <b className="font-medium text-foreground">{sommaRiscontro(c)}</b></span>)}
             {(confronti.size > 0 || filtri.doppioni) && <button className="text-amber-800 underline" aria-pressed={!!filtri.doppioni} onClick={() => imposta("doppioni", !filtri.doppioni)}>{t("Possibili doppioni con fatture")} · {periodo} ({confronti.size})</button>}
-            {controlli.isFetching ? <span aria-live="polite">{t("Caricamento…")}</span> : controlli.isError ?
+            {controlli.isLoading ? <span aria-live="polite">{t("Caricamento…")}</span> : controlli.isError ?
               <span role="alert">{t("Controlli non disponibili")} <button className="underline" onClick={() => void controlli.refetch()}>{t("Riprova")}</button></span> :
               <button className="rounded border px-2 py-1 aria-pressed:bg-amber-100" aria-pressed={!!filtri.verifica} onClick={() => imposta("verifica", !filtri.verifica)}>{t("Da verificare")} ({daVerificare})</button>}
             {nFiltri > 0 && <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setFiltri(FILTRI_VUOTI)}>{t("Azzera i filtri")}</button>}
