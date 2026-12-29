@@ -1,4 +1,14 @@
-import { CHIAVE_FINITA, CHIAVE_PULIZIA } from "./visita";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { CHIAVE_APERTA, CHIAVE_FINITA, CHIAVE_PULIZIA } from "./visita";
+
+/** La visita di questa scheda, se è rimasta aperta sul server (ricarica, rete caduta). Chiuderla due volte non cambia niente. */
+export async function chiudiVisitaRimasta(): Promise<void> {
+  const id = sessionStorage.getItem(CHIAVE_APERTA);
+  if (!id) return;
+  const { error } = await (supabase as unknown as SupabaseClient).rpc("visita_termina", { p_visita: id });
+  if (!error) sessionStorage.removeItem(CHIAVE_APERTA);
+}
 
 /** Butta le memorie su disco usate dalla visita (in index.html hanno tutte un nome che comincia per «visita-»). */
 export async function pulisciDopoVisita(): Promise<void> {

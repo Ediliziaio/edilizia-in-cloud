@@ -7,7 +7,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { esciDallaVisita } from "@/lib/visita/rete";
 import { CHIAVE_PULIZIA, paginaPersonale, visitaInCorso } from "@/lib/visita/visita";
-import { esitoVisita, pulisciDopoVisita } from "@/lib/visita/dopo";
+import { chiudiVisitaRimasta, esitoVisita, pulisciDopoVisita } from "@/lib/visita/dopo";
 
 let inLinea = 0;
 const cambiata = new EventTarget();
@@ -72,6 +72,7 @@ export function RitornoDallaVisita() {
   const t = useT();
   useEffect(() => {
     if (visitaInCorso()) return;
+    void Promise.resolve().then(chiudiVisitaRimasta).catch((): void => undefined);
     try {
       if (localStorage.getItem(CHIAVE_PULIZIA)) void pulisciDopoVisita().catch((): void => undefined);
     } catch { /* memoria negata: non c'è niente da pulire */ }

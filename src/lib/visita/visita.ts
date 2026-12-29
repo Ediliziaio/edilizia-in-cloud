@@ -28,6 +28,8 @@ declare global {
 }
 
 export const CHIAVE_PASSAGGIO = "eic_visita_passaggio";
+/** La visita aperta da questa scheda: chi torna all'accesso dell'amministratore la chiude sul server. */
+export const CHIAVE_APERTA = "eic_visita_aperta";
 export const CHIAVE_FINITA = "eic_visita_finita";
 export const CHIAVE_PULIZIA = "eic_visita_da_pulire";
 

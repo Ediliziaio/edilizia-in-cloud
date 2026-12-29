@@ -1,4 +1,4 @@
-import { CHIAVE_FINITA, type Visita } from "./visita";
+import { CHIAVE_APERTA, CHIAVE_FINITA, type Visita } from "./visita";
 
 /**
  * Che cosa può uscire dal browser durante «Vedi come».
@@ -50,6 +50,8 @@ export function installaGuardia(visita: Visita, base: string, chiave: string): v
   const rpc = (nome: string, corpo: unknown, headers: Record<string, string>, keepalive = false) =>
     fetchVero(`${base}/rest/v1/rpc/${nome}`, { method: "POST", headers, body: JSON.stringify(corpo), keepalive });
 
+  // Su una ricarica il browser può troncare la richiesta di chiusura: la rifà la pagina che torna (dopo.ts).
+  try { visita.memoriaVera?.setItem(CHIAVE_APERTA, visita.id); } catch { /* si chiude da sola alla scadenza */ }
   let finita = false;
   function finisci(motivo: string, torna = true) {
     if (finita) return;

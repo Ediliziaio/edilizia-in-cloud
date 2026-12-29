@@ -122,6 +122,10 @@ describe("«Vedi come»: la guardia montata", () => {
     expect(JSON.parse(String(chiamate("/object/sign/")[0][1].body)).paths).toEqual(["mio.pdf"]);
   });
 
+  it("la scheda ricorda la visita aperta, così chi torna la chiude anche se la ricarica ha troncato la richiesta", () => {
+    expect(memoria.setItem).toHaveBeenCalledWith("eic_visita_aperta", "v1");
+  });
+
   it("niente tempo reale", () => {
     const ws = new WebSocket("wss://progetto.supabase.co/realtime/v1/websocket");
     expect(ws.readyState).toBe(0);
