@@ -14,6 +14,7 @@ import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
 import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/authorization/crmAdapter";
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
 import { regole, trova } from "@/lib/custom-fields/anagrafica";
+import { campiPerSezione, type SezioneContatto } from "@/lib/custom-fields/schedaContatto";
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
@@ -900,7 +901,22 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     "Sito web": contact.website
   };
   const corrisponde = (nome: string) => trova(fieldSearch, tr(nome), baseCampi[nome]);
-  const visibili = new Set(customFields.filter(c => trova(fieldSearch, c.name, regole(c).gruppo, getFieldValue(c.id))));
+  const perSezione = campiPerSezione(customFields, getFieldValue, baseCampi);
+  const visibili = new Set(Object.values(perSezione).flat().filter(c => trova(fieldSearch, c.name, regole(c).gruppo, getFieldValue(c.id))));
+  const campiPronti = definizioni.isSuccess && letturaCampi.isSuccess;
+  const campiDi = (sezione: SezioneContatto | "altri") => campiPronti && perSezione[sezione].map(cf => (
+    <div key={cf.id} hidden={!visibili.has(cf)}><CustomFieldValueEditor
+      key={scope + id + cf.id}
+      compatto
+      fieldId={cf.id}
+      label={[regole(cf).gruppo, cf.name].filter(Boolean).join(" · ")} required={cf.is_required} helpText={cf.help_text}
+      value={getFieldValue(cf.id)}
+      onSave={(v) => updateCustomField.mutateAsync({ fieldId: cf.id, value: v })}
+      type={cf.field_type}
+      options={cf.options}
+      disabled={!canEditContacts}
+    /></div>
+  ));
   // Group activities by date for date separators
   const groupedActivities: { label: string; items: any[] }[] = [];
   activities.forEach((act: any) => {
@@ -1092,7 +1108,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </div>
 
                 {/* Collapsible: Contatto */}
-                <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!['Nome', 'Cognome', 'Email', 'Telefono', 'Data di nascita', 'Fonte', 'Tipo contatto'].some(corrisponde)}>
+                <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!['Nome', 'Cognome', 'Email', 'Telefono', 'Data di nascita', 'Fonte', 'Tipo contatto'].some(corrisponde) && !perSezione.contatto.some(c => visibili.has(c))}>
                   <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                     <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                     {tr("Contatto")}
@@ -1112,11 +1128,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                       options={["lead", "cliente", "partner", "fornitore", "altro"]}
                       disabled={!canEditContacts}
                     />}
+                    {campiDi("contatto")}
                   </CollapsibleContent>
                 </GruppoAnagrafica>
 
                 {/* Collapsible: General Info */}
-                <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!['Azienda', 'Partita IVA', 'Codice fiscale', 'Indirizzo', 'Città', 'Provincia', 'Regione', 'CAP', 'Paese', 'Sito web'].some(corrisponde)}>
+                <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!['Azienda', 'Partita IVA', 'Codice fiscale', 'Indirizzo', 'Città', 'Provincia', 'Regione', 'CAP', 'Paese', 'Sito web'].some(corrisponde) && !perSezione.generali.some(c => visibili.has(c))}>
                   <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                     <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                     {tr("Informazioni generali")}
@@ -1162,35 +1179,22 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                     />}
                     {corrisponde("Paese") && <InlineField label={tr("Paese")} value={contact.country || ""} onSave={(v) => updateField.mutate({ field: "country", value: v })} disabled={!canEditContacts} />}
                     {corrisponde("Sito web") && <InlineField label={tr("Sito web")} value={contact.website || ""} onSave={(v) => updateField.mutate({ field: "website", value: v })} disabled={!canEditContacts} />}
+                    {campiDi("generali")}
                   </CollapsibleContent>
                 </GruppoAnagrafica>
 
-                {/* Collapsible: Custom Fields */}
+                {/* Campi personalizzati: quelli senza sezione scelta, più quelli delle «Informazioni aggiuntive» */}
                 {(definizioni.isError || letturaCampi.isError) ? <div role="alert">{tr("Campi personalizzati non disponibili")} <Button size="sm" variant="outline" onClick={() => { if (definizioni.isError) void definizioni.refetch(); if (letturaCampi.isError) void letturaCampi.refetch(); }}>{tr("Riprova")}</Button></div>
                   : definizioni.isLoading || letturaCampi.isLoading ? <p role="status">{tr("Caricamento campi…")}</p>
-                  : customFields.length > 0 && (
-                  <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!visibili.size}>
+                  : ([["aggiuntive", "Informazioni aggiuntive"], ["altri", "Campi personalizzati"]] as const).map(([sezione, titolo]) => perSezione[sezione].length > 0 && (
+                  <GruppoAnagrafica key={sezione} defaultOpen ricerca={!!fieldSearch.trim()} hidden={!perSezione[sezione].some(c => visibili.has(c))}>
                     <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                       <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
-                      {tr("Campi personalizzati")}
+                      {tr(titolo)}
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="px-1 space-y-0">
-                      {customFields
-                        .map(cf => (
-                          <div key={cf.id} hidden={!visibili.has(cf)}><CustomFieldValueEditor
-                            key={scope + id + cf.id}
-                            fieldId={cf.id}
-                            label={[regole(cf).gruppo, cf.name].filter(Boolean).join(" · ")} required={cf.is_required} helpText={cf.help_text}
-                            value={getFieldValue(cf.id)}
-                            onSave={(v) => updateCustomField.mutateAsync({ fieldId: cf.id, value: v })}
-                            type={cf.field_type}
-                            options={cf.options}
-                            disabled={!canEditContacts}
-                          /></div>
-                        ))}
-                    </CollapsibleContent>
+                    <CollapsibleContent className="px-1 space-y-0">{campiDi(sezione)}</CollapsibleContent>
                   </GruppoAnagrafica>
-                )}
+                ))}
 
                 {!!fieldSearch.trim() && !visibili.size && !Object.keys(baseCampi).some(corrisponde) && definizioni.isSuccess && letturaCampi.isSuccess && <p role="status">{tr("Nessun campo trovato")}</p>}
                 <div hidden={!!fieldSearch.trim()}>

@@ -991,7 +991,7 @@ const senza = <T,>(chiave: string) => (x: Map<string, T>) => {
 
 export function useBozzaGiornata(giorno: string) {
   const ambito=useAmbitoGiornata();
-  const {read} = useModalita();
+  const {read, save: salvaModalita} = useModalita();
   const config = read.data?.attiva ? read.data : null;
   const origine = config?.origine ?? "automatica";
   const dati = useDatiGiornata(giorno);
@@ -1389,7 +1389,7 @@ export function useBozzaGiornata(giorno: string) {
   const erroreDelGiorno = erroriVisibili.get(chiave) ?? null;
   const statoDelGiorno: StatoSalvataggio = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore")
     : inCorso ? "in_corso" : recupero ? "errore" : "salvato";
-  return { ...dati, config, modificata: !!mia, erroreSalvataggio: erroreDelGiorno, riprova, rileggi, propostaAttiva: !mia && propostaInUso, cantieriFuori: daProposta ? dati.cantieriFuori : null, cantieriConclusi: daProposta ? dati.cantieriConclusi : NESSUNO, caricamentoConfig:read.isLoading, erroreConfig:read.isError, configDaLeggere: read.fetchStatus !== "idle" && !read.isSuccess && !read.data, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, modalita: { attuale: read.data, salva: salvaModalita.mutate, inCorso: salvaModalita.isPending }, modificata: !!mia, erroreSalvataggio: erroreDelGiorno, riprova, rileggi, propostaAttiva: !mia && propostaInUso, cantieriFuori: daProposta ? dati.cantieriFuori : null, cantieriConclusi: daProposta ? dati.cantieriConclusi : NESSUNO, caricamentoConfig:read.isLoading, erroreConfig:read.isError, configDaLeggere: read.fetchStatus !== "idle" && !read.isSuccess && !read.data, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**

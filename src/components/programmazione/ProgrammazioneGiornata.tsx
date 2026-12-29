@@ -34,7 +34,7 @@ import {
   AlertTriangle, Bell, List, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Copy, FileText, HardHat, LayoutGrid, MapPin, Plus,
   ShieldAlert, UserRound, Undo2, Redo2, Wand2, Printer, MessageCircle, Package, ShoppingCart, ArrowRight, CalendarClock,
   Building2, Award, Phone, ClipboardList,
-  PenLine, Mic, RotateCcw, Ruler, Search, Send, SlidersHorizontal, Truck, Users, Wrench, X,
+  PenLine, Mic, RotateCcw, CalendarX2, Ruler, Search, Send, SlidersHorizontal, Truck, Users, Wrench, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -129,6 +129,10 @@ function etichettaPeriodo(giorno: string, passo: "settimana" | "mese"): string {
   return `${it(dal, dal.getUTCMonth() === al.getUTCMonth() ? { day: "numeric" } : { day: "numeric", month: "short" })} – ${it(al, { day: "numeric", month: dal.getUTCMonth() === al.getUTCMonth() ? "long" : "short" })}`;
 }
 
+/** I lavori proposti che nella giornata non ci sono ancora. */
+const proposteMancanti = (g: Giornata, proposti: Intervento[]) =>
+  proposti.filter(i => !g.interventi.some(x => x.tipo === i.tipo && (i.fonteId ? x.fonteId === i.fonteId : x.orderId === i.orderId)));
+
 export default function ProgrammazioneGiornata() {
   const tr = useT();
   // Dal Calendario («Programma la giornata») si arriva con ?giorno=AAAA-MM-GG.
@@ -145,6 +149,7 @@ export default function ProgrammazioneGiornata() {
   const dati = useBozzaGiornata(giorno);
   const config = dati.config;
   const origine = config?.origine ?? "automatica";
+  const modalita = dati.modalita?.attuale;
   const qc = useQueryClient();
   const { giornata, cambia: cambiaNativa, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
   const pickerScope = JSON.stringify([auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, companyId, permessi]);
@@ -828,7 +833,14 @@ export default function ProgrammazioneGiornata() {
       giornata, persone, senzaDocumenti, puntoDi, verificaTrasferimenti:!!config,
       squadraDi: new Map(persone.map((p) => [p.id, squadraDellaPersona.get(p.id)?.id ?? null])),
     })) },
-    { nome: "Riparti dalle squadre", gruppo: "Assegna", icona: RotateCcw, spento: !modificabile || origine !== "automatica", esegui: () => dati.ricominciaDallaProposta() },
+    // Dove le giornate partono vuote la proposta resta a richiesta, e aggiunge senza togliere quello che c'è già.
+    origine === "automatica"
+      ? { nome: "Riparti dalle squadre", gruppo: "Assegna", icona: RotateCcw, spento: !modificabile, esegui: () => dati.ricominciaDallaProposta() }
+      : { nome: "Proponi dalle squadre", gruppo: "Assegna", icona: RotateCcw, spento: !modificabile || !giornata, esegui: () => {
+        const nuovi = proposteMancanti(giornata, dati.suggerimenti ?? []);
+        if (!nuovi.length) { toast.info("Nessun altro lavoro da proporre per questo giorno."); return; }
+        cambia((g) => ({ ...g, interventi: [...g.interventi, ...proposteMancanti(g, nuovi)] }));
+      } },
     ...(squadreDaRiprendere ? [{ nome: tr("Squadre degli ultimi 7 giorni"), gruppo: "Assegna", icona: CalendarClock, esegui: () => mostraSquadreRecenti(true) }] : []),
     { nome: "Assegna incarichi continuativi", gruppo: "Assegna", icona: Users, spento: !permessi.canEditOrders || permessi.solaLettura, esegui: () => { setVista("tutti_cantieri"); setApriIncarichi(n => n + 1); } },
     { nome: !config ? "Copia il giorno prima" : giorno === domaniR ? "Copia oggi su domani…" : "Copia da un altro giorno…", gruppo: "Copia e ripeti", icona: Copy, spento: !modificabile, esegui: () => void copiaIeri() },
@@ -837,6 +849,12 @@ export default function ProgrammazioneGiornata() {
     { nome: "Porta al giorno dopo…", gruppo: "Sposta", icona: ArrowRight, spento: !lavori, esegui: () => setPortaDomani(true) },
     ...(config ? [{ nome: "Sposta lavori in un altro giorno…", gruppo: "Sposta", icona: CalendarClock, spento: !modificabile || !lavori, esegui: () => spostaInGiorno("", prossimi[0]) }] : []),
     { nome: "Svuota persone e mezzi", gruppo: "Sposta", icona: X, spento: !modificabile || !lavori, esegui: () => cambia((g) => ({ ...g, interventi: g.interventi.map((i): Intervento => ({ ...i, persone: [], capoId: null, mezzi: [] })) })) },
+    // La stessa scelta di Impostazioni → Programmazione, dove serve: vale per tutta l'azienda (29/12/2026).
+    ...(modalita?.admin && modalita.disponibile ? [
+      origine === "automatica"
+        ? { nome: "Parti da giornate vuote", gruppo: "Per tutta l'azienda", icona: CalendarX2, spento: dati.modalita.inCorso, esegui: () => dati.modalita.salva({ ...modalita, attiva: true, origine: "manuale" }) }
+        : { nome: "Proponi i cantieri da solo", gruppo: "Per tutta l'azienda", icona: Wand2, spento: dati.modalita.inCorso, esegui: () => dati.modalita.salva({ ...modalita, attiva: true, origine: "automatica" }) },
+    ] : []),
   ];
   const vociAltre: VoceAltre[] = [
     ...(vistaDellaGiornata ? [
@@ -1131,7 +1149,7 @@ export default function ProgrammazioneGiornata() {
         {config && vistaDellaGiornata && giornata && !caricamento && <>
           {origine === "ibrida" && !config.nascosti?.includes("suggerimenti") && modificabile && <details className="rounded-lg border p-3 text-sm">
             <summary className="cursor-pointer font-medium">Suggerimenti per la giornata</summary>
-            {dati.suggerimenti.filter(i => !giornata.interventi.some(x => x.tipo === i.tipo && (i.fonteId ? x.fonteId === i.fonteId : x.orderId === i.orderId))).map(i =>
+            {proposteMancanti(giornata, dati.suggerimenti).map(i =>
               <Button key={i.id} className="m-1" variant="outline" onClick={() => cambia(g => g.interventi.some(x=>x.id===i.id) ? g : {...g,interventi:[...g.interventi,i]})}>+ {i.titolo}</Button>)}
           </details>}
         </>}

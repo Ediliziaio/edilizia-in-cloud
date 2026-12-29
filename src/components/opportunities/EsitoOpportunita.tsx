@@ -139,6 +139,8 @@ export function EsitoOpportunita(p: Props) {
           "tasks",
           "marketing-contacts",
           "reg-notes",
+          "unified_notes",
+          "marketing_contact_notes",
           "reg-activities",
           "reg-calls",
           "unified_call_logs",

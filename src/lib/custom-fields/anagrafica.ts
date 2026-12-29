@@ -10,6 +10,10 @@ export type Regole = {
   soloAdmin?: boolean;
   esporta?: boolean;
   filtra?: boolean;
+  /** Scheda contatto: la sezione in cui compare. Senza, sta in «Campi personalizzati». */
+  sezione?: "contatto" | "generali" | "aggiuntive";
+  /** Scheda contatto: si mostra solo se la risposta a un altro campo contiene queste parole. */
+  mostraSe?: { campo: string; contiene: string };
 }
 
 export interface Campo {
