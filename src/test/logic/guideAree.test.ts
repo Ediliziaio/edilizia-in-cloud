@@ -23,3 +23,11 @@ describe("lavori di tutti i giorni", () => {
     expect(guideDiTuttiIGiorni(operative).reduce((n, c) => n + c.guide.length, 0)).toBe(operative.length);
   });
 });
+
+it("il prezzo del subappaltatore nel computo sta con i preventivi, non con le fatture", () => {
+  const corsi = guideDiTuttiIGiorni([{ id: "costi-computo-prezzo-subappaltatore" }, { id: "costi-fissi-ricorrenti" }]);
+  expect(corsi.map(c => [c.id, c.guide.map(g => g.id)])).toEqual([
+    ["clienti", ["costi-computo-prezzo-subappaltatore"]],
+    ["fatture", ["costi-fissi-ricorrenti"]],
+  ]);
+});
