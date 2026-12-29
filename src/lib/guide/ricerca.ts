@@ -30,6 +30,8 @@ export function normalizza(testo: string): string {
 /** Toglie la desinenza: fattura/fatture, scartata/scartato, cliente/clienti. Le parole corte restano intere. */
 export function radice(parola: string): string {
   if (parola.length < 4 || /^\d+$/.test(parola)) return parola;
+  // Il bollo (la tassa, la marca) non è la bolla di consegna.
+  if (/^boll[oi]$/.test(parola)) return "bollo";
   return parola.replace(/(?:h?[ei]|[aou])$/, "").replace(/(.)\1$/, "$1");
 }
 

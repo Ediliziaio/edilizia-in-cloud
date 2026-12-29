@@ -36,6 +36,7 @@ export const CONCETTI: Concetto[] = [
   { id: "ritenuta", frasi: ["ritenuta", "ritenute", "ritenuta d acconto", "trattenuta", "trattenute", "ritenuta a garanzia", "ritenute di garanzia"] },
   { id: "parlante", frasi: ["bonifico parlante", "bonus casa", "bonifico per detrazione", "trattenuto l 11", "11 per cento", "arrivato meno"] },
   { id: "ivaaliquota", frasi: ["aliquota", "iva a 10", "iva 10", "iva a 22", "iva 22", "iva a 4", "iva 4", "iva agevolata", "10 per cento", "iva al 10", "iva al 22", "22 per cento", "cambiare iva", "cambiare l iva", "iva sbagliata", "reverse charge", "inversione contabile", "senza iva", "esente iva"] },
+  { id: "primanota", frasi: ["prima nota"] },
   { id: "ddt", frasi: ["ddt", "bolla", "bolle", "bolla di consegna", "documento di trasporto", "bolla di accompagnamento", "documento di consegna"] },
   { id: "proforma", frasi: ["pro forma", "proforma", "preavviso di fattura", "preavviso", "fattura di prova"] },
   { id: "bozza", frasi: ["bozza", "non ancora inviata", "ancora da inviare", "prima di inviarla"] },
