@@ -152,7 +152,7 @@ describe("Contratto firmato e previsto delle fasi", () => {
 
 it("prima di creare la squadra calcola il previsto con il listino dell’anagrafica scelta", () => {
   const voci = [{ id: "v", phase_id: "f", descrizione: "Posa", tariffa_id: "t", unita: "mq", quantita: 10, costo_manodopera: 20 }];
-  const varianti = [{ tariffa_id: "t", external_team_id: null, subappaltatore_id: "a", costo: 14.5 }];
+  const varianti = [{ tariffa_id: "t", external_team_id: null as string | null, subappaltatore_id: "a", costo: 14.5 }];
   expect(costoFaseDitta("f", voci, "sub:a", varianti)).toBe(145);
   expect(costoFaseDitta("f", voci, "sub:b", varianti)).toBe(200);
 });
