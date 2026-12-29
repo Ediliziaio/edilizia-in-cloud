@@ -45,7 +45,7 @@ it("mostra numero, fornitore, quantità, commessa e chi l'ha mandata", () => {
 });
 
 it("dice quando la foto non è una bolla, ma non se ci sono numero o merce", () => {
-  const vuota = { numero: null, data: null, fornitore: null, corriere: null, ordine: null, tipo: "altro", righe: [] };
+  const vuota: Record<string, unknown> = { numero: null, data: null, fornitore: null, corriere: null, ordine: null, tipo: "altro", righe: [] };
   disegna(letturaIngresso(vuota));
   expect(screen.getByRole("link", { name: "Non sembra una bolla" })).toHaveAttribute("title", expect.stringContaining("scartala"));
   expect(letturaIngresso({ ...vuota, numero: "12" }).nonBolla).toBe(false);
