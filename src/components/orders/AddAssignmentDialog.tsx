@@ -1,3 +1,4 @@
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Building2, Check, Loader2, Plus, Search, User, Users, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -110,13 +111,14 @@ export function AddAssignmentDialog({
   const puoSquadra = (!!canEditOrders || !!canEditOperai) && !solaLettura;
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const context = useRef({ companyId, orderId });
+  const [context, setContext] = useState({ companyId, orderId });
 
   const [openInterno, setOpenInterno] = useState(false);
   const controllato = aperto !== undefined;
   const open = controllato ? aperto : openInterno;
   const setOpen = (o: boolean) => (controllato ? onAperto?.(o) : setOpenInterno(o));
-  const contextChanged = context.current.companyId !== companyId || context.current.orderId !== orderId;
+  const contextChanged = context.companyId !== companyId || context.orderId !== orderId;
+  if (!open && contextChanged) setContext({ companyId, orderId });
   const tipoIniziale = soloDitta ? "esterno" : puoPersona ? "interno" : "squadra";
   const [tipo, setTipo] = useState<ExecutorType | "squadra">(tipoIniziale);
   const canViewCosts = costiGenerali && (tipo === "esterno" || !consultazioneNegata(permessi, "can_view_costs.3"));
@@ -160,19 +162,11 @@ export function AddAssignmentDialog({
     enabled: open && tipo === "esterno" && canViewCosts && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<TariffaManodopera[]> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
+      const data = await loadCatalogPages((from, to) => supabase
         .from("tariffe_aziendali")
         .select("id, nome, unita, unita_fatturazione, prezzo_costo, costo_interno, costo_default, prezzo_vendita, attiva, attivo, external_team_id, subappaltatore_id")
-        .eq("company_id", companyId)
-        .order("nome");
-      if (error) throw error;
-      // Costo e unità si normalizzano qui, una volta: tutto il dialog legge
-      // prezzo_costo e unita. Prima valeva il solo prezzo_costo, che può
-      // essere lo 0 di default quando il costo sta in costo_interno; e la
-      // `unita` legacy dice «h» anche per le tariffe a giornata (05/10/2026).
-      type Riga = TariffaManodopera & { costo_interno: number | null; costo_default: number | null; unita_fatturazione: string | null };
-      return ((data ?? []) as Riga[])
+        .eq("company_id", companyId!).order("nome").order("id").range(from, to));
+      return data
         .map((t) => ({ ...t, prezzo_costo: costoTariffa(t), unita: unitaTariffa(t, "") || null }));
     },
   });
@@ -188,13 +182,10 @@ export function AddAssignmentDialog({
     enabled: open && tipo === "esterno" && canViewCosts && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<Array<{ id: string; tariffa_id: string; external_team_id: string | null; subappaltatore_id: string | null; nome: string; costo: number | null; is_default: boolean | null; attivo: boolean | null; sort_order: number | null; valid_from: string | null; valid_to: string | null; created_at: string | null }>> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
+      return loadCatalogPages((from, to) => supabase
         .from("tariffa_costi_varianti")
         .select("id, tariffa_id, external_team_id, subappaltatore_id, nome, costo, is_default, attivo, sort_order, valid_from, valid_to, created_at")
-        .eq("company_id", companyId);
-      if (error) throw error;
-      return data ?? [];
+        .eq("company_id", companyId!).order("id").range(from, to));
     },
   });
   // Il prezzo scritto sull'anagrafica della ditta vale per la ditta scelta, che sia una squadra o la
@@ -205,7 +196,7 @@ export function AddAssignmentDialog({
   const [varianteId, setVarianteId] = useState("");
 
   const anagraficaSelezionata = squadraSelezionata ? ditteQuery.data?.find((o) => o.id === squadraSelezionata)?.anagraficaId ?? null : null;
-  const tariffeAttive = vociListinoPerDitta(tariffe.filter((t) => t.attiva ?? t.attivo ?? true), squadraSelezionata ? { squadraId: squadraSelezionata, anagraficaId: anagraficaSelezionata } : null)
+  const tariffeAttive = vociListinoPerDitta(tariffe.filter((t) => t.attiva !== false && t.attivo !== false), squadraSelezionata ? { squadraId: squadraSelezionata, anagraficaId: anagraficaSelezionata } : null)
     .sort((a, b) => {
       const pa = a.external_team_id || a.subappaltatore_id ? 0 : 1;
       const pb = b.external_team_id || b.subappaltatore_id ? 0 : 1;
@@ -214,12 +205,21 @@ export function AddAssignmentDialog({
   const tariffaSel = tariffeAttive.find((t) => t.id === tariffaId) ?? null;
 
   /** Varianti valide per la tariffa scelta e la squadra scelta. */
-  const variantiSquadra = tariffaSel && squadraSelezionata
-    ? varianti
-        .filter((v) => v.tariffa_id === tariffaSel.id && v.external_team_id === squadraSelezionata && v.attivo !== false)
-        .sort((a, b) => Number(b.is_default ?? false) - Number(a.is_default ?? false) || (a.sort_order ?? 0) - (b.sort_order ?? 0)
-          || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")))
-    : [];
+  const perSquadra = new Map<string, typeof varianti>();
+  for (const v of varianti) {
+    if (!v.external_team_id || v.attivo === false || v.costo == null) continue;
+    const key = v.external_team_id + "/" + v.tariffa_id;
+    const gruppo = perSquadra.get(key) ?? [];
+    gruppo.push(v);
+    perSquadra.set(key, gruppo);
+  }
+  for (const gruppo of perSquadra.values()) {
+    gruppo.sort((a, b) => Number(b.is_default ?? false) - Number(a.is_default ?? false)
+      || (a.sort_order ?? 0) - (b.sort_order ?? 0)
+      || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || a.id.localeCompare(b.id));
+  }
+  const prezziSquadra = (id: string, voce: string) => perSquadra.get(id + "/" + voce) ?? [];
+  const variantiSquadra = tariffaSel ? prezziSquadra(squadraSelezionata, tariffaSel.id) : [];
   const varianteSel = variantiSquadra.find((v) => v.id === varianteId) ?? variantiSquadra[0] ?? null;
   /** Il costo che vale davvero: variante della squadra se c'e', altrimenti base. */
   const costoUnitarioEffettivo = varianteSel?.costo ?? tariffaSel?.prezzo_costo ?? null;
@@ -264,22 +264,25 @@ export function AddAssignmentDialog({
     setNotes((n) => (n.trim() === "" || /^(Listino|Dal preventivo): /.test(n) ? `Dal preventivo: ${daPreventivo.voci === 1 ? "1 voce" : `${daPreventivo.voci} voci`} della lavorazione` : n));
   };
   // Ditta su una lavorazione nata dal preventivo: il previsto si compila da solo, si può cambiare.
-  const propostoPer = useRef("");
-  // Cambiando ditta o lavorazione, il costo già preso dal preventivo si rifà (o si toglie).
-  useEffect(() => {
-    if (!open || tipo !== "esterno" || !executorId || soloDitta) return;
-    const chiave = `${executorId}|${selectedPhase}`;
-    if (propostoPer.current === chiave || vociQuery.isLoading || listinoBusy) return;
-    propostoPer.current = chiave;
+  const [propostoPer, setPropostoPer] = useState("");
+  const chiaveProposta = `${executorId}|${selectedPhase}`;
+  // Sincronizza solo al cambio di esecutore/fase, quando entrambe le letture sono pronte.
+  // Non sovrascrivere una correzione manuale al refetch del catalogo.
+  if (open && !contextChanged && tipo === "esterno" && executorId && !soloDitta &&
+      !vociQuery.isLoading && !listinoBusy && !variantiError && !vociQuery.isError &&
+      propostoPer !== chiaveProposta) {
+    setPropostoPer(chiaveProposta);
     const dalPreventivo = origine?.tipo === "preventivo";
     if (daPreventivo.netto <= 0) {
-      if (dalPreventivo) { setPrev("0"); setOrigine(null); setNotes((n) => (/^Dal preventivo: /.test(n) ? "" : n)); }
-      return;
+      if (dalPreventivo) {
+        setPrev("0");
+        setOrigine(null);
+        setNotes(n => /^Dal preventivo: /.test(n) ? "" : n);
+      }
+    } else if (!tariffaId && (dalPreventivo || (parseAssignmentAmount(prev) ?? 0) <= 0)) {
+      applyPreventivo();
     }
-    if (tariffaId || ((parseAssignmentAmount(prev) ?? 0) > 0 && !dalPreventivo)) return;
-    applyPreventivo();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, tipo, executorId, selectedPhase, vociQuery.isLoading, listinoBusy, daPreventivo.netto, soloDitta]);
+  }
 
   const options = tipo === "squadra" ? (squadreQuery.data ?? []).map(s => ({id: s.id, label: `${s.nome} · ${tr("{n} componenti", { n: s.componenti.length })}`})) : tipo === "interno" ? employees : ditteQuery.data ?? [];
   const companiesUnavailable = tipo === 'esterno' && (ditteQuery.isLoading || ditteQuery.isFetching || ditteQuery.isError);
@@ -305,7 +308,7 @@ export function AddAssignmentDialog({
     setTariffaQty("1");
     setAppliedUnitCost(null);
     setOrigine(null);
-    propostoPer.current = "";
+    setPropostoPer("");
     setVarianteId("");
     setSelectedPhase(phaseId ?? "");
     setDal(oggiRoma()); setAl(""); setCapo(false);
@@ -314,7 +317,6 @@ export function AddAssignmentDialog({
   // stays mounted. Never carry an old executor/cost/phase into the next opening.
   useEffect(() => {
     if (!open && !submittingRef.current) {
-      context.current = { companyId, orderId };
       reset();
     }
   }, [open, companyId, orderId, reset]);
@@ -406,20 +408,18 @@ export function AddAssignmentDialog({
       setPrev("0"); setCons("0"); setNotes("");
       if (!tariffaSel) setTariffaId("");
     }
+    setPropostoPer("");
     setExecutorId(id);
     setPlannedHours("");
     setCapo(false);
     setVarianteId("");
     if (!tariffaSel) return;
-    if (tariffaSel.external_team_id && tariffaSel.external_team_id !== id) {
+    if (!vociListinoPerDitta([tariffaSel], { squadraId: id, anagraficaId: ditteQuery.data?.find(o => o.id === id)?.anagraficaId }).length) {
       setTariffaId(""); setPrev("0");
       setNotes(n => /^Listino: /.test(n) ? "" : n);
       return;
     }
-    const variantiDitta = tipo === "esterno"
-      ? varianti.filter(v => v.tariffa_id === tariffaSel.id && v.external_team_id === id && v.attivo !== false)
-        .sort((a, b) => Number(b.is_default ?? false) - Number(a.is_default ?? false) || (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      : [];
+    const variantiDitta = tipo === "esterno" ? prezziSquadra(id, tariffaSel.id) : [];
     applyTariffa(tariffaSel, tariffaQty, variantiDitta[0]?.costo ?? tariffaSel.prezzo_costo ?? null);
   };
   const conferma = <Button aria-label={soloDitta ? tr("Assegna ditta") : tr("Conferma assegnazione")} onClick={handleSubmit}
@@ -611,10 +611,7 @@ export function AddAssignmentDialog({
                     const qty = qFase != null && qFase > 0 ? String(qFase).replace(".", ",") : tariffaQty;
                     if (qty !== tariffaQty) setTariffaQty(qty);
                     // risolvo al volo: lo stato non e' ancora aggiornato
-                    const vs = t && squadraSelezionata
-                      ? varianti.filter((x) => x.tariffa_id === t.id && x.external_team_id === squadraSelezionata && x.attivo !== false)
-                          .sort((a, b) => Number(b.is_default ?? false) - Number(a.is_default ?? false) || (a.sort_order ?? 0) - (b.sort_order ?? 0))
-                      : [];
+                    const vs = t ? prezziSquadra(squadraSelezionata, t.id) : [];
                     applyTariffa(t, qty, vs[0]?.costo ?? t?.prezzo_costo ?? null);
                   }}
                 >
@@ -624,7 +621,7 @@ export function AddAssignmentDialog({
                   <SelectContent>
                     {tariffeAttive.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.nome} · {eur.format(Number(t.prezzo_costo) || 0)}
+                        {t.nome} · {eur.format(prezziSquadra(squadraSelezionata, t.id)[0]?.costo ?? t.prezzo_costo ?? 0)}
                         {t.unita ? `/${t.unita}` : ""}
                       </SelectItem>
                     ))}

@@ -84926,10 +84926,5 @@ const dizionario: Dizionario = {
   "Sposta su: {nome}": "Mută în sus: {nome}",
   "Sposta giù: {nome}": "Mută în jos: {nome}",
   "Torna all'ordine iniziale": "Revino la ordinea inițială",
-  "Prezzo nostro": "Prețul nostru",
-  "Il prezzo a cui la vendiamo al cliente": "Prețul la care o vindem clientului",
-  "Quanto costa a noi farla": "Cât ne costă pe noi să o facem",
-  "% sul costo": "% față de cost",
-  "Quanto resta a noi se la fa la ditta": "Cât ne rămâne dacă o face firma",
 };
 export default dizionario;

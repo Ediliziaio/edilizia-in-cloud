@@ -22,6 +22,7 @@ export interface VoceCostoDitta {
 
 /** Variante del costo di una tariffa per una squadra (tariffa_costi_varianti). */
 export interface VarianteCostoDitta {
+  id?: string;
   tariffa_id: string;
   external_team_id: string | null;
   /** Il subappaltatore (anagrafica) a cui vale: dal 10/11/2026 il listino della ditta sta qui, anche senza squadra. */
@@ -53,11 +54,13 @@ export function prezzoValidoIl(v: { valid_from?: string | null; valid_to?: strin
  */
 export function vociListinoPerDitta<T extends { external_team_id?: string | null; subappaltatore_id?: string | null }>(
   voci: ReadonlyArray<T>,
-  ditta: { squadraId?: string | null; anagraficaId?: string | null } | null,
+  ditta: { squadreIds?: ReadonlySet<string>; squadraId?: string | null; anagraficaId?: string | null } | null,
 ): T[] {
   return voci.filter((t) => {
     if (!t.external_team_id && !t.subappaltatore_id) return true;
     if (!ditta) return false;
+    if (t.subappaltatore_id && ditta.anagraficaId && t.subappaltatore_id !== ditta.anagraficaId) return false;
+    if (ditta.squadreIds && t.external_team_id) return ditta.squadreIds.has(t.external_team_id);
     return (!!ditta.squadraId && t.external_team_id === ditta.squadraId)
       || (!!ditta.anagraficaId && t.subappaltatore_id === ditta.anagraficaId);
   });
@@ -86,10 +89,14 @@ export function varianteDellaSquadra(
   squadraId: string,
   giorno: string = oggiInItalia(),
 ): VarianteCostoDitta | null {
+  // Prima dell’assegnazione la commessa conosce solo l’anagrafica.
+  const anagrafica = squadraId.startsWith("sub:") ? squadraId.slice(4) : null;
   return varianti
-    .filter((v) => v.tariffa_id === tariffaId && v.external_team_id === squadraId && v.attivo !== false && v.costo != null && prezzoValidoIl(v, giorno))
+    .filter((v) => v.tariffa_id === tariffaId && (anagrafica
+      ? !v.external_team_id && v.subappaltatore_id === anagrafica
+      : v.external_team_id === squadraId) && v.attivo !== false && v.costo != null && prezzoValidoIl(v, giorno))
     .sort((a, b) => Number(b.is_default ?? false) - Number(a.is_default ?? false) || (a.sort_order ?? 0) - (b.sort_order ?? 0)
-      || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")))[0] ?? null;
+      || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || String(a.id ?? "").localeCompare(String(b.id ?? "")))[0] ?? null;
 }
 
 /**

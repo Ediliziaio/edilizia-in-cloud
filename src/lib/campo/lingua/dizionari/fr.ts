@@ -84644,10 +84644,5 @@ const dizionario: Dizionario = {
   "Sposta su: {nome}": "Monter : {nome}",
   "Sposta giù: {nome}": "Descendre : {nome}",
   "Torna all'ordine iniziale": "Revenir à l’ordre initial",
-  "Prezzo nostro": "Notre prix",
-  "Il prezzo a cui la vendiamo al cliente": "Le prix auquel nous la vendons au client",
-  "Quanto costa a noi farla": "Ce que cela nous coûte de la faire",
-  "% sul costo": "% sur le coût",
-  "Quanto resta a noi se la fa la ditta": "Ce qu’il nous reste si l’entreprise la réalise",
 };
 export default dizionario;

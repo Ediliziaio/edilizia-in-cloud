@@ -89,12 +89,6 @@ export function scartoDalCosto(prezzoDitta: number | null | undefined, costoNost
   return Math.round(((prezzoDitta - costoNostro) / costoNostro) * 1000) / 10;
 }
 
-/** Quanto resta a noi, in % sul prezzo di vendita, se la voce la fa la ditta al suo prezzo. */
-export function margineConDitta(vendita: number | null | undefined, prezzoDitta: number | null | undefined): number | null {
-  if (!vendita || prezzoDitta == null) return null;
-  return Math.round(((vendita - prezzoDitta) / vendita) * 1000) / 10;
-}
-
 /** Confronto ottimistico anche quando non esiste ancora un prezzo. */
 export function conPrezzoAtteso(riga: RigaListinoDitta, prezzi: ReadonlyMap<string, PrezziVoce>) {
   const p = prezzi.get(riga.tariffa_id)?.principale;
@@ -117,4 +111,13 @@ export function variazioniListino(
     const nuovo = Number((BigInt(Math.round(base*10000))*BigInt(10000+punti)+5000n)/10000n)/10000;
     return nuovo > 0 && nuovo !== attuale ? [{id:v.id, nome:v.nome, attuale, nuovo}] : [];
   });
+}
+
+/** Margine lordo sul venduto, senza sommare due alternative di esecuzione. */
+export function margineUnitarioDitta(vendita: number | null, prezzo: number | null) {
+  if (vendita == null || !(vendita > 0) || prezzo == null || !Number.isFinite(prezzo) || prezzo < 0) return null;
+  const ricavo = Math.round(vendita * 10000);
+  if (!ricavo || !Number.isFinite(ricavo)) return null;
+  const differenza = ricavo - Math.round(prezzo * 10000);
+  return { euro: differenza / 10000, percentuale: differenza * 100 / ricavo };
 }

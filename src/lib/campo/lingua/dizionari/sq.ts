@@ -84906,10 +84906,5 @@ const dizionario: Dizionario = {
   "Sposta su: {nome}": "Zhvendos lart: {nome}",
   "Sposta giù: {nome}": "Zhvendos poshtë: {nome}",
   "Torna all'ordine iniziale": "Kthehu te radha fillestare",
-  "Prezzo nostro": "Çmimi ynë",
-  "Il prezzo a cui la vendiamo al cliente": "Çmimi me të cilin ia shesim klientit",
-  "Quanto costa a noi farla": "Sa na kushton ne ta bëjmë",
-  "% sul costo": "% mbi koston",
-  "Quanto resta a noi se la fa la ditta": "Sa na mbetet nëse e bën firma",
 };
 export default dizionario;

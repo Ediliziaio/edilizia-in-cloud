@@ -84644,10 +84644,5 @@ const dizionario: Dizionario = {
   "Sposta su: {nome}": "Subir: {nome}",
   "Sposta giù: {nome}": "Bajar: {nome}",
   "Torna all'ordine iniziale": "Volver al orden inicial",
-  "Prezzo nostro": "Nuestro precio",
-  "Il prezzo a cui la vendiamo al cliente": "El precio al que la vendemos al cliente",
-  "Quanto costa a noi farla": "Lo que nos cuesta hacerla",
-  "% sul costo": "% sobre el coste",
-  "Quanto resta a noi se la fa la ditta": "Lo que nos queda si la hace la empresa",
 };
 export default dizionario;

@@ -1,3 +1,4 @@
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 /**
  * Ditte, listino e contratti della commessa (31/10/2026, Dimora Torino).
  *
@@ -128,7 +129,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
         // Le fasi date alle ditte nelle altre commesse: chi fa sempre quel lavoro.
         db.from("order_external_teams").select("external_team_id, fase:order_work_phases(name), ordine:orders!inner(company_id)")
           .eq("ordine.company_id", companyId).neq("order_id", orderId).not("phase_id", "is", null).limit(3000),
-        db.from("tariffa_costi_varianti").select("tariffa_id, external_team_id, subappaltatore_id, costo, is_default, attivo, sort_order, valid_from, valid_to, created_at").eq("company_id", companyId),
+        loadCatalogPages<VarianteCostoDitta & { id: string }>((from, to) => db.from("tariffa_costi_varianti").select("id, tariffa_id, external_team_id, subappaltatore_id, costo, is_default, attivo, sort_order, valid_from, valid_to, created_at").eq("company_id", companyId).order("id").range(from, to)),
         db.from("contratti_subappalto").select("id, subappaltatore_id, stato, numero_contratto, importo_contrattuale, oneri_sicurezza, firmato_il, elenco_lavori").eq("order_id", orderId).eq("company_id", companyId),
         db.from("subappaltatori_sicurezza").select(COLONNE_SCHEDA).eq("company_id", companyId).not("campo_subappaltatore_id", "is", null),
         db.from("order_work_phases").select("id, sottofasi:order_work_subphases(id, phase_id, name, position)").eq("order_id", orderId),
@@ -136,7 +137,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
         // qui da sola, senza il giro da «Assegna → Ditta» (29/11/2026). Il ponte lo crea la RPC.
         db.from("subappaltatori").select("id, ragione_sociale, is_active").eq("company_id", companyId).order("ragione_sociale").limit(2000),
       ]);
-      for (const r of [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi, anagrafiche]) if (r.error) throw r.error;
+      for (const r of [fasi, assegnazioni, ditte, storico, contratti, schede, sottofasi, anagrafiche]) if (r.error) throw r.error;
       return {
         sottofasi: ((sottofasi.data ?? []) as Array<{ sottofasi: SottofaseLavoro[] | null }>).flatMap((f) => f.sottofasi ?? []),
         fasi: (fasi.data ?? []) as Fase[],
@@ -147,7 +148,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
           .map((s) => ({ external_team_id: s.external_team_id!, fase: s.fase!.name })) as FaseStorica[],
         // Il prezzo scritto sull'anagrafica della ditta vale anche per la sua squadra.
         // Solo i prezzi accesi e validi oggi, come in «Aggiungi manodopera» e nel database.
-        varianti: variantiPerSquadre(((varianti.data ?? []) as VarianteCostoDitta[]).filter((v) => v.attivo !== false && prezzoValidoIl(v)), (ditte.data ?? []) as Ditta[]),
+        varianti: variantiPerSquadre(varianti.filter((v) => v.attivo !== false && prezzoValidoIl(v)), (ditte.data ?? []) as Ditta[]),
         contratti: (contratti.data ?? []) as Contratto[],
         schede: (schede.data ?? []) as SchedaSic[],
         senzaSquadra: ((anagrafiche.data ?? []) as Array<{ id: string; ragione_sociale: string; is_active: boolean | null }>)
@@ -159,11 +160,10 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
     queryKey: ["listino-manodopera-voci", companyId],
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<Tariffa[]> => {
-      const { data, error } = await db.from("tariffe_aziendali")
+      const data = await loadCatalogPages<Record<string, unknown> & { id: string }>((from, to) => db.from("tariffe_aziendali")
         .select("id, nome, codice, unita, unita_fatturazione, prezzo_costo, costo_interno, costo_default, attiva, attivo, external_team_id, subappaltatore_id")
-        .eq("company_id", companyId).order("nome").limit(5000);
-      if (error) throw error;
-      return ((data ?? []) as Array<Record<string, unknown>>)
+        .eq("company_id", companyId).order("nome").order("id").range(from, to));
+      return data
         .filter((t) => t.attiva !== false && t.attivo !== false)
         .map((t) => ({
           id: t.id as string, nome: (t.nome as string) ?? "", codice: (t.codice as string | null) ?? null,
@@ -218,8 +218,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
     const assegnate = d.assegnazioni.filter((a) => a.phase_id === f.id && a.external_team_id);
     const proposta = assegnate.length ? null : dittaProposta(f.name, d.storico);
     const dittaId = assegnate[0]?.external_team_id ?? scelte[f.id] ?? proposta?.external_team_id ?? "";
-    // Una ditta ancora senza squadra non ha prezzi propri: il costo resta quello del listino base.
-    const costo = costoFaseDitta(f.id, listaVoci, dittaId.startsWith("sub:") ? null : dittaId || null, d.varianti);
+    const costo = costoFaseDitta(f.id, listaVoci, dittaId || null, d.varianti);
     const nVoci = listaVoci.filter((v) => v.phase_id === f.id).length;
     // Assegnata ma senza previsto: lo si può prendere dalle voci.
     const senzaPrevisto = assegnate.filter((a) => !Number(a.cost_preventivo));

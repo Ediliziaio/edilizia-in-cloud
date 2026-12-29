@@ -84644,10 +84644,5 @@ const dizionario: Dizionario = {
   "Sposta su: {nome}": "طلّع: {nome}",
   "Sposta giù: {nome}": "هبّط: {nome}",
   "Torna all'ordine iniziale": "رجع للترتيب الأول",
-  "Prezzo nostro": "الثمن ديالنا",
-  "Il prezzo a cui la vendiamo al cliente": "الثمن اللي كنبيعوها بيه للكليان",
-  "Quanto costa a noi farla": "شحال كتكلفنا",
-  "% sul costo": "% على التكلفة",
-  "Quanto resta a noi se la fa la ditta": "شحال كيبقى لينا إلا دارتها الشركة",
 };
 export default dizionario;
