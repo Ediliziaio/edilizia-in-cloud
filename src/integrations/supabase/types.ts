@@ -163020,6 +163020,46 @@ export type Database = {
           ultimo_ts: string
         }[]
       }
+      controllo_arretrati: {
+        Args: {
+          p_company: string
+          p_oggi?: string
+          p_solo_di?: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
+      controllo_conteggi: {
+        Args: {
+          p_a: string
+          p_company: string
+          p_da: string
+          p_per?: string
+          p_solo_di?: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
+      controllo_documenti: {
+        Args: {
+          p_a: string
+          p_company: string
+          p_da: string
+          p_solo_attesa: boolean
+          p_solo_di: string
+          p_tipo: string
+        }
+        Returns: {
+          controllato_il: string
+          corretto_da: string
+          data: string
+          evento_il: string
+          id: string
+          inserito_il: string
+          motivo: string
+          order_id: string
+        }[]
+      }
       conversazioni_non_lette: {
         Args: { p_company_id: string }
         Returns: number

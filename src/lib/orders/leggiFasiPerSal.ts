@@ -51,19 +51,21 @@ export async function leggiFasiPerSal(client: SupabaseClient<Database>, orderId:
   }
 
   // Le voci della commessa: importo e quantità delle sottofasi, e il venduto delle fasi che non lo hanno.
-  let voci: Array<{ phase_id: string; subphase_id: string | null } & VoceCommessaPerSal> = [];
+  let voci: Array<{ phase_id: string; subphase_id: string | null; origine: string | null } & VoceCommessaPerSal>;
   try {
     voci = await tutte((da, a) =>
       client.from("order_work_phase_voci")
-        .select("phase_id, subphase_id, quantita, unita, importo")
+        .select("phase_id, subphase_id, quantita, unita, importo, origine")
         .eq("order_id", orderId).eq("company_id", companyId).range(da, a));
   } catch {
     voci = []; // senza il permesso sugli importi restano le percentuali
   }
   const perSottofase = new Map<string, VoceCommessaPerSal[]>();
   const importoPerFase = new Map<string, number>();
+  const extraPerFase = new Map<string, number>();
   for (const v of voci) {
     if (v.subphase_id) perSottofase.set(v.subphase_id, [...(perSottofase.get(v.subphase_id) ?? []), { quantita: v.quantita, unita: v.unita, importo: v.importo }]);
+    if (v.origine === "variante") extraPerFase.set(v.phase_id, (extraPerFase.get(v.phase_id) ?? 0) + (Number(v.importo) || 0));
     importoPerFase.set(v.phase_id, (importoPerFase.get(v.phase_id) ?? 0) + (Number(v.importo) || 0));
   }
 
@@ -73,6 +75,7 @@ export async function leggiFasiPerSal(client: SupabaseClient<Database>, orderId:
     return {
       ...f,
       importo_venduto: venduto,
+      importo_extra: f.id ? extraPerFase.get(f.id) ?? 0 : 0,
       sottofasi: sottofasi.filter((s) => s.phase_id === f.id).map((s) => ({ ...s, voci: perSottofase.get(s.id) ?? [] })),
     };
   });

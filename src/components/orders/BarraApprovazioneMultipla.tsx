@@ -18,7 +18,8 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito, 
   onSvuota: () => void;
   onApri: (id: string) => void;
   /** Dopo ogni lotto: rilegge l'elenco. */
-  onFinito: () => void;
+  /** Con gli id approvati davvero. */
+  onFinito: (approvati: string[]) => void;
   onInCorso?: (inCorso: boolean) => void;
   risolto?: (id: string) => boolean;
   tutti?: { quanti: number; onScegli: () => void };
@@ -38,9 +39,9 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito, 
         const [e] = await approvaRapportini({ companyId, userId: user.id, mostraCosti: canViewCosts, granular: authorization.explicit("approve") }, [{ id: r.id, orderId: r.orderId }]);
         return e.esito === "approvato" ? { id: r.id, fatto: true } : { id: r.id, fatto: false, motivo: e.motivo };
       }}
-      onFinito={(lotto) => {
+      onFinito={(lotto, fatti) => {
         for (const o of new Set(lotto.map((r) => r.orderId))) refreshWorkQueries(qc, o, companyId);
-        onFinito();
+        onFinito(fatti);
       }}
       testi={{
         azione: scelti.length === 1 ? t("Approva 1 rapportino") : t("Approva {n} rapportini", { n: n(scelti.length) }),

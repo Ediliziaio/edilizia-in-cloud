@@ -281,6 +281,80 @@ it("CHECK-57: un cliente senza anagrafica collegata non viene abbinato per nome"
   expect(mocks.ricercaPerNome).not.toHaveBeenCalled();
 });
 
+describe("Crea fattura dalle lavorazioni di una commessa scontata (30/12/2026)", () => {
+  // Fasi per 30.000 €, contratto 27.000 €: sconto del 10%.
+  const apriScontata = () => apri([], null, undefined, undefined, undefined, 27000);
+  const documento = (righe: Righe) => {
+    mocks.tabelle.fattura_ordine = [{ fattura_id: "d1", importo_associato: null }];
+    mocks.tabelle.documenti_fiscali = [{ id: "d1", tipo: "fattura", stato: "emessa", righe, totale_documento: 1 }];
+  };
+  const finite = () => { mocks.tabelle.order_work_phases = [fase("f1", "Opere murarie", 100, 20000), fase("f2", "Impianti", 100, 10000)]; };
+
+  it("propone gli importi scontati, lo dice, e la fattura esce così", async () => {
+    apriScontata();
+    await apriFasi();
+    expect(screen.getByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("10.800,00");
+    expect(screen.getByText(/gli importi sono già ridotti/)).toHaveTextContent(/30.000,00.*27.000,00/);
+    expect(screen.queryByText(/controlla il venduto delle fasi/)).toBeNull();
+    await creaFattura();
+    expect(righeCreate()).toEqual([expect.objectContaining({ id: "fase:f1", prezzo_unitario: 10800, aliquota_iva: "10" })]);
+  });
+
+  it("aperta la fase, le voci sono scontate una volta sola e la quota resta quella dei lavori", async () => {
+    apriScontata();
+    await apriFasi();
+    fireEvent.click(await screen.findByRole("button", { name: /2 voci del computo/ }));
+    expect(screen.getByLabelText("Importo da fatturare: Massetto")).toHaveValue("2.700,00");
+    expect(screen.getByLabelText("Importo da fatturare: Tramezzi")).toHaveValue("8.100,00");
+    await creaFattura();
+    expect(righeCreate()[0]).toMatchObject({ prezzo_unitario: 2700, descrizione: "Opere murarie: Massetto (100 mq) — quota del 60%" });
+  });
+
+  it("a fine lavori il saldo chiude al contratto, anche se la prima fattura era uscita a prezzo pieno", async () => {
+    finite();
+    documento([{ id: "fase:f1", imponibile: 10800 }]);
+    apriScontata();
+    await apriFasi();
+    expect(await screen.findByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("7.200,00");
+    expect(screen.getByLabelText("Importo da fatturare: Impianti")).toHaveValue("9.000,00");
+    cleanup();
+    documento([{ id: "fase:f1", imponibile: 20000 }]);
+    apriScontata();
+    await apriFasi();
+    expect(await screen.findByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("0,00");
+    expect(screen.getByLabelText("Importo da fatturare: Impianti")).toHaveValue("7.000,00");
+  });
+
+  it("un acconto e una fattura con la riga «Sconto» contano per quello che valgono", async () => {
+    finite();
+    documento([{ id: "acconto", imponibile: 7000 }, { id: "sconto-contratto-10", imponibile: -1000 }]);
+    apriScontata();
+    await apriFasi();
+    expect(await screen.findByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("18.000,00");
+    expect(screen.getByLabelText("Importo da fatturare: Impianti")).toHaveValue("3.000,00");
+  });
+
+  it("i lavori extra restano al loro prezzo", async () => {
+    finite();
+    mocks.tabelle.order_work_phase_voci = [{ id: "vx", phase_id: "f2", descrizione: "Extra", unita: "a corpo", quantita: 1, importo: 10000, origine: "variante" }];
+    apriScontata();
+    await apriFasi();
+    expect(await screen.findByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("17.000,00");
+    expect(screen.getByLabelText("Importo da fatturare: Impianti")).toHaveValue("10.000,00");
+  });
+
+  it("con un SAL già emesso usa gli importi di quel verbale", async () => {
+    finite();
+    mocks.tabelle.sal_records = [{ id: "s1", numero_sal: 1, stato: "emesso", importo_totale: 0, installment_id: null, data_emissione: "2026-12-01", sal_certificati: null, sal_voci: [
+      { id: "a", descrizione: "Opere murarie", importo_sal: 0, importo_contrattuale: 19000, percentuale_avanzamento: 0, fase_id: "f1" },
+      { id: "b", descrizione: "Impianti", importo_sal: 0, importo_contrattuale: 8000, percentuale_avanzamento: 0, fase_id: "f2" }] }];
+    apriScontata();
+    await apriFasi();
+    expect(await screen.findByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("19.000,00");
+    expect(screen.getByLabelText("Importo da fatturare: Impianti")).toHaveValue("8.000,00");
+  });
+});
+
 describe("un cliente con due schede fiscali", () => {
   const scheda = (id: string, altro: Record<string, unknown> = {}) => ({
     id, attivo: true, created_at: `2026-0${id.length}-01T00:00:00Z`, tipo_cliente: "B2B", ragione_sociale: "Rossi Srl",

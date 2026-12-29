@@ -10,7 +10,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 
-export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, versioneVista }: { rendicontoId: string; orderId: string; companyId: string | null | undefined; puoModificare?: boolean; /** `updated_at` delle righe a schermo. */ versioneVista?: string | null }) {
+export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, versioneVista, onFatto }: { rendicontoId: string; orderId: string; companyId: string | null | undefined; puoModificare?: boolean; /** `updated_at` delle righe a schermo. */ versioneVista?: string | null; /** Dopo «Ricontrollato». */ onFatto?: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const { data } = useQuery({
@@ -35,7 +35,7 @@ export function ConfermatoDa({ rendicontoId, orderId, companyId, puoModificare, 
       const { error } = await supabase.rpc("rendiconto_giornaliero_ricontrolla", { p_id: rendicontoId, p_corretto_il: vistoIl });
       if (error) throw error;
     },
-    onSuccess: () => toast.success(t("Rendiconto ricontrollato")),
+    onSuccess: () => { toast.success(t("Rendiconto ricontrollato")); onFatto?.(); },
     onError: (e) => toast.error(messaggioErrore(e, t("Non segnato: riprova."))),
     onSettled: () => refreshRendicontoQueries(qc, orderId, companyId),
   });
