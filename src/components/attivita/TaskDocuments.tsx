@@ -295,7 +295,7 @@ export function RelatedTasks({
   const secondary = useSecondaryTasks(company,path,params);
   const { data: base } = useQuery({
     queryKey: ["tasks", "related", company, user?.id, kind, id],
-    enabled: !access.isLoading && !!kind && z.string().uuid().safeParse(id).success,
+    enabled: !access.isLoading && !!kind && z.guid().safeParse(id).success,
     queryFn: async () => {
       let q = supabase
         .from("tasks")
@@ -313,7 +313,7 @@ export function RelatedTasks({
         if (parents.error) throw parents.error;
         const ids = parents.data
           .map((r) => r.id)
-          .filter((k) => z.string().uuid().safeParse(k).success);
+          .filter((k) => z.guid().safeParse(k).success);
         q = ids.length
           ? q.or(
               "order_id.eq." +

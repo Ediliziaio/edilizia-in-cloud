@@ -1,3 +1,4 @@
+import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -259,7 +260,7 @@ function DocumentoInvioContent({
     <div className="h-[60vh] min-h-80 overflow-hidden rounded-lg border">
       <Suspense fallback={<p className="p-4 text-sm">{tr("Caricamento anteprima…")}</p>}>
         <PdfPreview
-          renderBlobUrl={async () => URL.createObjectURL(blob)}
+          renderBlobUrl={async () => createPdfPreviewUrl(blob)}
           depsKey={chiave}
           debounceMs={0}
           downloadFileName={nomeFileDocumento(d)}
