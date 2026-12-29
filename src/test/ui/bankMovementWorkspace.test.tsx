@@ -537,6 +537,18 @@ describe("popup e registro dei movimenti", () => {
     expect(mock.rpc).toHaveBeenCalledWith("tesoreria_esiti_pagina", { p_company: "company", p_ids: ["tx"] });
     expect(mock.rpc.mock.calls.some(([name]) => name === "bank_conferma_lotto")).toBe(false);
   });
+  it("mentre rilegge in sottofondo le righe sopra l'elenco restano dove sono", async () => {
+    // 29/12/2026: sparivano e tornavano a ogni cambio dei conti, e l'elenco saliva e scendeva sotto il mouse.
+    mock.rpc.mockImplementation(async (name: string) => name === "tesoreria_esiti_pagina"
+      ? { tx: { esito: "conflitto", natura: "documento" } } : []);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><TransactionsFeed companyId="company" mode="reconcile" /></MemoryRouter></QueryClientProvider>);
+    await screen.findByText(/Regole automatiche/);
+    mock.load.mockImplementation(() => new Promise(() => undefined));
+    void client.invalidateQueries();
+    await screen.findByText(/aggiornamento…/);
+    expect(screen.getByText(/Regole automatiche/)).toBeInTheDocument();
+  });
   it("la vista di riconciliazione parte dai movimenti da lavorare e non riconcilia automaticamente", async () => {
     view(<TransactionsFeed companyId="company" mode="reconcile" />);
     await screen.findByText("Bonifico Alfa Beta");
