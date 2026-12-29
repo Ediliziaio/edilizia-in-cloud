@@ -1,4 +1,4 @@
--- Il testo in produzione il 29/12/2026, prima di 20300131228000: serve solo da confronto.
+-- Il testo in produzione il 29/12/2026, prima di 20300201190000: serve solo da confronto.
 CREATE OR REPLACE FUNCTION public.scadenzario_fonti(p_company_id uuid)
  RETURNS SETOF scadenze
  LANGUAGE plpgsql
