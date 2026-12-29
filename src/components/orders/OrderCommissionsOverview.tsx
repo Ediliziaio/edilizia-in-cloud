@@ -418,7 +418,7 @@ function statusInfoFromStoredStatus(status: string | null | undefined, net: numb
   return { status: "payable", label: "Pagabile", hint: "Importo pronto per la prossima liquidazione." };
 }
 
-function calculateDraftAmounts(args: {
+export function calculateDraftAmounts(args: {
   order: OrderLike | null;
   type: GenericCompensationType;
   value: number;
@@ -428,15 +428,16 @@ function calculateDraftAmounts(args: {
   // Venduto = contratto più varianti approvate, come nel database e nella scheda commessa.
   const totalAmount = agreedContractValue(numeric(args.order?.total_amount), args.order?.variazioni ?? []);
   const collectedAmount = args.type === "percentage_collected" && args.order
-    // Stessa base dell'incassato della scheda commessa: contratto più varianti, saldo come residuo,
-    // rata della finanziaria compresa e il suo costo solo se il pagamento è a finanziamento.
+    // Stessa base del calcolo vero (calculate_order_salesperson_commission): contratto più varianti,
+    // saldo come residuo, rata della finanziaria esclusa. Il suo costo riduce il saldo solo se il
+    // pagamento è a finanziamento.
     ? calculateCollectedNetFromInstallments({
       installments: args.order.installments ?? [],
       totalAmount,
       vatRate: args.order.vat_rate ?? 22,
       financingCostMode: args.order.financing_cost_mode,
       financingCost: args.order.payment_type === "financing" ? args.order.financing_cost ?? 0 : 0,
-      includeFinancing: true,
+      includeFinancing: false,
       varianti: variantiApprovateDatate(args.order.variazioni ?? []),
     })
     : totalAmount;
@@ -1729,6 +1730,7 @@ export function OrderCommissionsOverview() {
               {compensationType === "percentage_collected" && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("Incassato netto rilevato {importo}", { importo: formatCurrency(draftAmounts.collectedAmount) })}
+                  {selectedOrder?.installments?.some((rata) => rata.type === "financing") && ` · ${t("Quota della finanziaria esclusa")}`}
                 </p>
               )}
             </div>

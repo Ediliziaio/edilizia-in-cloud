@@ -84569,6 +84569,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Import anyway",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "I can't read all the data: the missing numbers are not zero.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "The delivery note is not confirmed: some goods arrived without one. Open the order to link them or mark that it is a different delivery, then confirm again.",
-  "Tolte le note di credito: {importo}": "After credit notes: {importo}"
+  "Tolte le note di credito: {importo}": "After credit notes: {importo}",
+  "Quota della finanziaria esclusa": "Finance company share excluded",
 };
 export default dizionario;
