@@ -14,7 +14,7 @@ import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
 import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/authorization/crmAdapter";
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
 import { regole, trova } from "@/lib/custom-fields/anagrafica";
-import { campiPerSezione, type SezioneContatto } from "@/lib/custom-fields/schedaContatto";
+import { campiPerSezione, type SezioneContatto as SezioneCampi } from "@/lib/custom-fields/schedaContatto";
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
@@ -904,7 +904,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const perSezione = campiPerSezione(customFields, getFieldValue, baseCampi);
   const visibili = new Set(Object.values(perSezione).flat().filter(c => trova(fieldSearch, c.name, regole(c).gruppo, getFieldValue(c.id))));
   const campiPronti = definizioni.isSuccess && letturaCampi.isSuccess;
-  const campiDi = (sezione: SezioneContatto | "altri") => campiPronti && perSezione[sezione].map(cf => (
+  const campiDi = (sezione: SezioneCampi | "altri") => campiPronti && perSezione[sezione].map(cf => (
     <div key={cf.id} hidden={!visibili.has(cf)}><CustomFieldValueEditor
       key={scope + id + cf.id}
       compatto

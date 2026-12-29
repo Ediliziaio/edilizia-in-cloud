@@ -59,7 +59,7 @@ export function useMioProgramma(giorno: string) {
  * `apriLavoro`: dove porta ogni lavoro per chi entra da tecnico (accesso da ufficio), che non ha le pagine
  * dell'operaio né il suo rapportino. Senza, valgono i link dell'operaio.
  */
-export function MioProgramma({ apriLavoro }: { apriLavoro?: (orderId: string) => { to: string } | { href: string } }) {
+export function MioProgramma({ apriLavoro }: { apriLavoro?: (orderId: string) => { to?: string; href?: string } }) {
   const t = useT();
   const oggi = oggiRoma();
   const domani = spostaGiorno(oggi, 1);
@@ -152,7 +152,7 @@ export function MioProgramma({ apriLavoro }: { apriLavoro?: (orderId: string) =>
                 const destinazione = u.orderId ? apriLavoro?.(u.orderId) : undefined;
                 return (
                   <li key={u.id} className="rounded-xl bg-white p-2.5 ring-1 ring-orange-100">
-                    {!u.orderId ? corpo : destinazione && "href" in destinazione ? <a href={destinazione.href} className="block">{corpo}</a>
+                    {!u.orderId ? corpo : destinazione?.href ? <a href={destinazione.href} className="block">{corpo}</a>
                       : <Link to={destinazione?.to ?? `/campo/lavoro/${u.orderId}`} className="block">{corpo}</Link>}
                     {u.orderId && !apriLavoro && g.giorno === oggi && (
                       <Link to={`/campo/lavoro/${u.orderId}/rapportino?data=${g.giorno}`}

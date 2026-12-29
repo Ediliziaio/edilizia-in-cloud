@@ -652,7 +652,7 @@ export function UnifiedContactTimeline({
 
     for (const note of notes) {
       // La chiamata senza testo è già in cronologia come chiamata.
-      if (note.automatica && note.callback_source === "chiamata") continue;
+      if (note.automatica && (note as { callback_source?: string | null }).callback_source === "chiamata") continue;
       events.push({
         id: `note-${note.id}`,
         type: "note",
