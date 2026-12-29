@@ -15,7 +15,7 @@ export function useTitoloScheda(testo: string | null | undefined) {
 }
 
 export const useTitoloDocumento = () => useSyncExternalStore(
-  (f) => { ascolta.add(f); return () => { ascolta.delete(f); }; }, () => titolo, () => null);
+  (f) => { ascolta.add(f); return () => { ascolta.delete(f); }; }, () => titolo, (): string | null => null);
 
 /** «Rossi Mario · LAV-12 · Commesse · Azienda»: prima il documento, che nella linguetta stretta è l'unica parte che si legge. */
 export const titoloBrowser = (documento: string | null | undefined, pagina: string | null | undefined, azienda: string | null | undefined) =>

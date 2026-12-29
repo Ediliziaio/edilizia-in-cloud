@@ -13,7 +13,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { etichettaEta, etichettaScadenza } from "@/lib/preventivi/elencoPreventivi";
 import { cn } from "@/lib/utils";
-import { STATO_UNIF_LABEL, TIPO_LABEL, targaStato, type UnifiedRow, type UnifiedStato } from "./UnifiedPreventiviList";
+import { indirizzoPreventivo, STATO_UNIF_LABEL, TIPO_LABEL, targaStato, type UnifiedRow, type UnifiedStato } from "./UnifiedPreventiviList";
 
 const FASI: { id: UnifiedStato; colore: string }[] = [
   { id: "bozza", colore: "border-t-slate-400" }, { id: "in_corso", colore: "border-t-blue-500" },
