@@ -139,6 +139,9 @@ for (const { indice, dettaglio } of guide) {
 
 // Due guide per lo stesso lavoro: resta una sola, e chi rimandava alla vecchia arriva a quella.
 const doppioni = JSON.parse(readFileSync(new URL("./doppioni.json", import.meta.url), "utf8"));
+// Pubblicate per decisione del titolare (29/12) anche senza la prova completa: l'ultimo passo chiede banca, pagamenti, invii o dati che la Demo non ha.
+const decise = new Set(JSON.parse(readFileSync(new URL("./pubblicate-su-decisione.json", import.meta.url), "utf8")));
+for (const g of guide) if (decise.has(g.indice.id)) g.indice.verificata = true;
 const rimaste = new Set(guide.filter(g => prova || g.indice.verificata).map(g => g.indice.id));
 const tolte = new Map(Object.entries(doppioni).filter(([, nuova]) => rimaste.has(nuova)));
 const scelte = guide.filter(g => rimaste.has(g.indice.id) && !tolte.has(g.indice.id));
