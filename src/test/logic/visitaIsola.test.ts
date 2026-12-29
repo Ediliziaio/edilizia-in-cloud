@@ -10,6 +10,7 @@ function memoria(iniziale: Record<string, string> = {}) {
   const m = new Map(Object.entries(iniziale));
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
 }
+type Memoria = ReturnType<typeof memoria>;
 function apri(passaggio: unknown, blocca = false) {
   const vera = memoria(passaggio ? { eic_visita_passaggio: JSON.stringify(passaggio), altro: "admin" } : { altro: "admin" });
   const locale = memoria({ "sb-x-auth-token": "admin" });
@@ -22,7 +23,7 @@ function apri(passaggio: unknown, blocca = false) {
   const document = Object.defineProperty({}, "cookie", { configurable: true, get: () => cookie.valore, set: (v: string) => { cookie.valore = v; } }) as { cookie: string };
   const replace = vi.fn();
   runInNewContext(script, { window, document, indexedDB, location: { replace }, Date, JSON, Map, Object, Array, String, Error });
-  return { window: window as Record<string, any>, vera, locale, aperti, cookie, document, replace, indexedDB };
+  return { window: window as Record<string, unknown> & { localStorage: Memoria; sessionStorage: Memoria }, vera, locale, aperti, cookie, document, replace, indexedDB };
 }
 const buono = () => ({ id: "v", fine: Date.now() + 60_000, creato: Date.now(), ritorno: "/r", locale: { "sb-x-auth-token": "persona" } });
 
@@ -48,7 +49,7 @@ describe("«Vedi come»: la pagina parte con la memoria vuota", () => {
     expect(p.document.cookie).toBe("");
     p.indexedDB.open("keyval-store");
     expect(p.aperti).toEqual(["visita-keyval-store"]);
-    expect("locale" in p.window.__EIC_VISITA__).toBe(false);
+    expect("locale" in (p.window.__EIC_VISITA__ as object)).toBe(false);
   });
 
   it("si usa una volta sola: ricaricare è uscire", () => {

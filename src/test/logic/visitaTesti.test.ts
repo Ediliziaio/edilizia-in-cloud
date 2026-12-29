@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { visitaProposta } from "../fixtures/visitaProposta";
 import ro from "@/lib/campo/lingua/dizionari/ro?dizionario";
 import sq from "@/lib/campo/lingua/dizionari/sq?dizionario";
 import arMA from "@/lib/campo/lingua/dizionari/arMA?dizionario";
@@ -11,7 +12,7 @@ import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 import { DEFAULT_PERMISSIONS } from "@/components/users/permissionsDefaults";
 import { FRASI_RIEPILOGO, riepilogoPersona } from "@/lib/visita/riepilogo";
 
-const SQL = readFileSync("docs/migrazioni-proposte/20300202100000_vedi_come_persona.sql", "utf8");
+const SQL = visitaProposta();
 const daFile = ["FasciaVisita", "FinestraVediCome", "RegistroVisite"].flatMap((f) =>
   [...readFileSync(`src/components/visita/${f}.tsx`, "utf8").matchAll(/\bt\("((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]));
 const motivi = [...SQL.matchAll(/return '((?:[^']|'')+)';/g)].map((m) => m[1].replaceAll("''", "'"));

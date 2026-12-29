@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { visitaProposta } from "../fixtures/visitaProposta";
 
 const id = (x: string) => `a0000000-0000-4000-8000-0000000000${x}`;
 const AZIENDA = "d0000000-0000-4000-8000-000000000001";
@@ -32,7 +33,7 @@ beforeAll(async () => {
   // In PGlite pgcrypto è un'aggiunta a parte: qui serve solo un segreto qualsiasi.
   await db.exec(readFileSync("src/test/fixtures/visita-base.sql", "utf8").replace("create extension pgcrypto schema extensions;",
     () => "create function extensions.gen_random_bytes(int) returns bytea language sql as $$ select uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()) $$;"));
-  const proposta = readFileSync("docs/migrazioni-proposte/20300202100000_vedi_come_persona.sql", "utf8");
+  const proposta = visitaProposta();
   await db.exec(`begin; ${proposta} commit;`);
   await db.exec(`begin; ${proposta} commit;`); // si può rilanciare
 }, 120_000);

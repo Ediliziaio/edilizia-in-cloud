@@ -32,7 +32,7 @@ export default function RegistroVisite({ onChiudi }: { onChiudi: () => void }) {
   const ora = (iso: string) => new Date(iso).toLocaleTimeString(intlCampo(), { hour: "2-digit", minute: "2-digit" });
   const fine = (r: Riga) => {
     if (r.finita_il) return ora(r.finita_il);
-    return new Date(r.scade_il).getTime() <= Date.now() ? `${ora(r.scade_il)} · ${t("chiusa da sola")}` : t("in corso");
+    return new Date(r.scade_il).getTime() <= registro.dataUpdatedAt ? `${ora(r.scade_il)} · ${t("chiusa da sola")}` : t("in corso");
   };
   return (
     <Dialog open onOpenChange={(aperta) => { if (!aperta) onChiudi(); }}>
