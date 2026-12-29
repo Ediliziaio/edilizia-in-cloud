@@ -27213,6 +27213,10 @@ const dizionario: Dizionario = {
   "App cantiere": "Aplikacioni i kantierit",
   "Caricamento ufficio": "Ngarkim nga zyra",
   "Da riconoscere": "Për t'u njohur",
+  "Bolla in ingresso": "Fletëdërgesë në hyrje",
+  "Non sembra una bolla": "Nuk duket si fletëdërgesë",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "Në foto nuk ka as numër as mallra: hape dhe, nëse nuk është fletëdërgesë, hiqe.",
+  "Data sulla bolla: {data}": "Data në fletëdërgesë: {data}",
   "Da associare": "Për t'u lidhur",
   "Avanzamento analisi bolle": "Ecuria e analizës së DDT-ve",
   "Controlla e registra": "Kontrollo dhe regjistro",
@@ -84827,6 +84831,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Importo gjithsesi",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nuk mund t'i lexoj të gjitha të dhënat: numrat që mungojnë nuk janë zero.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Fletëdorëzimi nuk është konfirmuar: ka mall të mbërritur pa fletëdorëzim. Hap porosinë për ta lidhur ose për të shënuar që është një dorëzim tjetër, pastaj konfirmo përsëri.",
-  "Tolte le note di credito: {importo}": "Pas notave të kreditit: {importo}"
+  "Tolte le note di credito: {importo}": "Pas notave të kreditit: {importo}",
+  "Quota della finanziaria esclusa": "Pjesa e financuesit e përjashtuar",
 };
 export default dizionario;

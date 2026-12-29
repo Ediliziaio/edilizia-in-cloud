@@ -27123,6 +27123,10 @@ const dizionario: Dizionario = {
   "App cantiere": "Baustellen-App",
   "Caricamento ufficio": "Upload im Büro",
   "Da riconoscere": "Zu erkennen",
+  "Bolla in ingresso": "Eingehender Lieferschein",
+  "Non sembra una bolla": "Sieht nicht wie ein Lieferschein aus",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "Auf dem Foto sind weder Nummer noch Ware zu sehen: Öffnen Sie es und verwerfen Sie es, wenn es kein Lieferschein ist.",
+  "Data sulla bolla: {data}": "Datum auf dem Lieferschein: {data}",
   "Da associare": "Zuzuordnen",
   "Avanzamento analisi bolle": "Fortschritt der DDT-Analyse",
   "Controlla e registra": "Prüfen und erfassen",
@@ -84565,6 +84569,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Trotzdem importieren",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nicht alle Daten konnten gelesen werden: Die fehlenden Zahlen sind nicht null.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Der Lieferschein ist nicht bestätigt: Es ist Ware ohne Lieferschein eingetroffen. Öffnen Sie die Bestellung, um sie zu verknüpfen oder als andere Lieferung zu kennzeichnen, und bestätigen Sie dann erneut.",
-  "Tolte le note di credito: {importo}": "Abzüglich Gutschriften: {importo}"
+  "Tolte le note di credito: {importo}": "Abzüglich Gutschriften: {importo}",
+  "Quota della finanziaria esclusa": "Anteil der Finanzierungsgesellschaft ausgeschlossen",
 };
 export default dizionario;

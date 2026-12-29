@@ -27123,6 +27123,10 @@ const dizionario: Dizionario = {
   "App cantiere": "تطبيق الشانطي",
   "Caricamento ufficio": "تحميل البيرو",
   "Da riconoscere": "خاصو يتعرف",
+  "Bolla in ingresso": "ورقة تسليم داخلة",
+  "Non sembra una bolla": "ما كتبانش ورقة تسليم",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "فالتصويرة ما كاين لا نمرة لا سلعة: حلّها، وإلا ما كانتش ورقة تسليم حيّدها.",
+  "Data sulla bolla: {data}": "التاريخ اللي فورقة التسليم: {data}",
   "Da associare": "خاصو يتربط",
   "Avanzamento analisi bolle": "تقدم تحليل الـ DDT",
   "Controlla e registra": "راجع وسجّل",
@@ -84565,6 +84569,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "استورد واخا هكاك",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "ما قدرتش نقرا كاع المعطيات: الأرقام اللي ناقصة ماشي صفر.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "بون التسليم ما تأكدش: كاينة سلعة وصلات بلا بون. حل الطلبية باش تربطها ولا تبين بلي هي تسليمة خرى، ومن بعد أكد عاوتاني.",
-  "Tolte le note di credito: {importo}": "من بعد خصم إشعارات الدائن: {importo}"
+  "Tolte le note di credito: {importo}": "من بعد خصم إشعارات الدائن: {importo}",
+  "Quota della finanziaria esclusa": "بلا الحصة اللي كتخلصها شركة التمويل",
 };
 export default dizionario;

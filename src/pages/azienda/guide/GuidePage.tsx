@@ -3,7 +3,7 @@ import GuideContenuto from "@/components/guide/GuideContenuto";
 
 export default function GuidePage() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4">
+    <div className="mx-auto w-full max-w-6xl space-y-4">
       <header className="flex items-center gap-2">
         <BookOpen aria-hidden className="h-5 w-5 text-primary" />
         <h1 className="text-xl font-bold">Guide e video</h1>

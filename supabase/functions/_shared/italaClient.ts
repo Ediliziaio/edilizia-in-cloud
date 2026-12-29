@@ -33,6 +33,9 @@ export class ItalaClient {
       body: body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(45_000),
     });
     if (r.status === 401 || r.status === 403) throw new Error("Credenziali Fattura Elettronica API non valide o permessi insufficienti. Verifica Client ID e Client Secret nella scheda personale.");
+    // 402: il servizio chiede un pagamento. «Controlla l'esito sul portale» non lo diceva, e
+    // dal 28/12/2026 tre aziende non ricevevano più fatture senza sapere perché.
+    if (r.status === 402) throw new Error("Fattura Elettronica API chiede un pagamento (HTTP 402): abbonamento o credito da controllare sul portale del provider. Finché non è a posto le fatture non arrivano; poi riprendono da sole.");
     const data = await r.json().catch(() => { throw new Error("Risposta del provider non leggibile."); }) as Record<string, unknown>;
     // Do not reflect provider errors: they can contain credentials or XML.
     if (!r.ok || (data && !Array.isArray(data) && data.error)) throw new Error(`Fattura Elettronica API: operazione non riuscita (HTTP ${r.status}). Controlla l'esito sul portale del provider.`);

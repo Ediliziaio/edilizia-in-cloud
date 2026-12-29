@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { FileText, Loader2, Mic } from "lucide-react";
+import { FileText, Loader2, MessageCircle, Mic, Smartphone, Trash2 } from "lucide-react";
 import { ProgressiveFluxLoader } from "@/components/ui/progressive-flux-loader";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +34,8 @@ import { BolleInBloccoDialog } from "./BolleInBloccoDialog";
 import { AvvisoPossibileDuplicatoDDT } from "./AvvisoPossibileDuplicatoDDT";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
+import type { LetturaIngresso } from "@/lib/ddt/letturaIngresso";
 
 export function RevisioneDocumento({
   documento,
@@ -243,6 +245,9 @@ export function RigaDocumentoInIngresso({
   riprovando,
   colonnaSelezione = false,
   duplicato,
+  lettura,
+  commessa,
+  mittente,
   colonne = COLONNE_DDT,
 }: {
   colonnaSelezione?: boolean;
@@ -253,9 +258,17 @@ export function RigaDocumentoInIngresso({
   riprova: (j: DocumentoPersistente) => Promise<void>;
   riprovando: string | null;
   duplicato?: PossibileDuplicatoDDT;
+  /** Quello che l'AI ha già letto: si vede in tabella, resta da confermare. */
+  lettura?: LetturaIngresso;
+  /** Codice della commessa scelta da chi ha mandato la bolla. */
+  commessa?: string;
+  /** Chi l'ha mandata. */
+  mittente?: string;
 }) {
   const t = useT();
   const inLettura = ["queued", "processing"].includes(j.status);
+  const nome = j.files[0]?.name;
+  const nomeTecnico = !nome || /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\.[a-z\d]+)?$/i.test(nome);
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [scartando, setScartando] = useState(false);
@@ -263,7 +276,7 @@ export function RigaDocumentoInIngresso({
   const scarta = async () => {
     if (!(await confirm({
       title: t("Scartare questa bolla?"),
-      description: t("{nome} non è registrato come bolla: sparisce dall'elenco insieme al file caricato.", { nome: j.files[0]?.name ?? t("Il documento") }),
+      description: t("{nome} non è registrato come bolla: sparisce dall'elenco insieme al file caricato.", { nome: lettura?.numero ?? (nomeTecnico ? t("Il documento") : nome) }),
       confirmLabel: t("Scarta"), cancelLabel: t("Tienila"), variant: "destructive",
     }))) return;
     setScartando(true);
@@ -276,14 +289,17 @@ export function RigaDocumentoInIngresso({
     } finally { setScartando(false); }
   };
   const bottoneScarta = (
-    <Button variant="ghost" size="sm" className="text-destructive" disabled={scartando} onClick={() => void scarta()}>
-      {scartando ? t("Scarto…") : t("Scarta")}
+    <Button variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground hover:text-destructive" disabled={scartando}
+      aria-label={scartando ? t("Scarto…") : t("Scarta")} title={t("Scarta")} onClick={() => void scarta()}>
+      {scartando ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="size-3.5" aria-hidden="true" />}
     </Button>
   );
   // Solo la foto (impostazione «Bolle dal telefono»): l'ufficio sceglie se spendere l'AI.
   const daLeggere = j.status === "da_leggere";
-  const nome = j.files[0]?.name;
-  const nomeTecnico = !nome || /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\.[a-z\d]+)?$/i.test(nome);
+  const Fonte = j.source === "whatsapp" ? MessageCircle : j.source === "campo" ? Smartphone : FileText;
+  const fonte = j.source === "campo" ? t("App cantiere") : j.source === "whatsapp" ? "WhatsApp" : t("Caricamento ufficio");
+  const titolo = lettura?.nonBolla ? t("Non sembra una bolla") : lettura?.numero ?? (!nomeTecnico ? nome : lettura ? t("Senza numero") : t("Bolla in ingresso"));
+  const quantita = lettura?.righe.length ? formattaQuantitaPerUnita(lettura.righe) : "";
   return (
     <tr
       className="cursor-pointer border-b bg-rose-50/20 hover:bg-muted/40"
@@ -292,27 +308,23 @@ export function RigaDocumentoInIngresso({
         if (event.target instanceof Element && !event.target.closest("a,button,input,summary,audio")) apri(j);
       }}
     >
-      {colonnaSelezione && <td title={t("Il documento deve essere registrato prima della gestione della bolla")}>—</td>}
+      {colonnaSelezione && <td title={t("Il documento deve essere registrato prima della gestione della bolla")} />}
       {inOrdine(colonne, {
       numero: (
       <td className="p-3">
         {/* Una riga sola, alta come quella dei DDT registrati (25/11/2026): nome, da dove arriva e,
             se serve, l'etichetta «Possibile duplicato» che apre il confronto. Prima erano tre righe. */}
         <div className="flex min-w-0 max-w-80 items-center gap-1.5">
-          <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <Fonte className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Link
             to={`/azienda/ordini?tab=ddt&ddt_documento=${j.id}`}
-            className="min-w-0 truncate text-xs font-medium text-primary hover:underline"
-            title={j.files.map((f) => f.name).join(", ")}
+            className={`min-w-0 truncate text-xs font-medium hover:underline ${lettura?.nonBolla ? "text-orange-700 dark:text-orange-300" : "text-primary"} ${lettura?.numero ? "font-mono" : ""}`}
+            title={lettura?.nonBolla ? t("Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.") : nomeTecnico ? titolo : j.files.map((f) => f.name).join(", ")}
           >
-            {nomeTecnico ? t("Bolle in ingresso") : nome}
+            {titolo}
           </Link>
-          <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
-            ·{" "}{j.source === "campo"
-              ? t("App cantiere")
-              : j.source === "whatsapp"
-                ? "WhatsApp"
-                : t("Caricamento ufficio")}
+          <span className="max-w-48 shrink-0 truncate text-[11px] text-muted-foreground" title={[fonte, mittente].filter(Boolean).join(" · ")}>
+            · {[fonte, mittente].filter(Boolean).join(" · ")}
           </span>
           {duplicato && <AvvisoPossibileDuplicatoDDT compatto duplicato={duplicato} />}
         </div>
@@ -329,26 +341,29 @@ export function RigaDocumentoInIngresso({
       </td>
       ),
       data: (
-      <td className="p-3 text-xs text-muted-foreground">
+      <td className="p-3 text-xs text-muted-foreground" title={lettura?.data ? t("Data sulla bolla: {data}", { data: new Date(lettura.data).toLocaleDateString(intlCampo()) }) : undefined}>
         {new Date(j.created_at).toLocaleDateString(intlCampo())}
       </td>
       ),
       fornitore: (
-      <td className="p-3 text-xs text-muted-foreground">{t("Da riconoscere")}</td>
+      lettura?.fornitore
+        ? <td><span className="block min-w-40 max-w-56 truncate font-medium" title={lettura.fornitore}>{lettura.fornitore}</span></td>
+        : <td className="p-3 text-xs text-muted-foreground">{lettura?.nonBolla ? "—" : t("Da riconoscere")}</td>
       ),
       oda: (
-      <td className="p-3 text-muted-foreground">—</td>
+      <td className="p-3 text-xs text-muted-foreground"><span className="block max-w-40 truncate" title={lettura?.ordine ?? undefined}>{lettura?.ordine ?? "—"}</span></td>
       ),
       commessa: (
       <td className="p-3 text-xs">
-        {destinazioneDocumento(j) === "magazzino" && !j.order_id ? (
+        {/* «In magazzino» solo se qualcuno l'ha scelto: da WhatsApp la destinazione può mancare. */}
+        {j.destinazione === "magazzino" && !j.order_id ? (
           <span className="text-muted-foreground">{t("In magazzino")}</span>
         ) : j.order_id ? (
           <Link
             to={`/azienda/ordini/${j.order_id}`}
             className="text-primary hover:underline"
           >
-            {t("Commessa assegnata")}
+            {commessa ?? t("Commessa assegnata")}
           </Link>
         ) : (
           <span className="text-muted-foreground">{t("Da associare")}</span>
@@ -356,7 +371,7 @@ export function RigaDocumentoInIngresso({
       </td>
       ),
       corriere: (
-      <td className="p-3 text-muted-foreground">—</td>
+      <td className="p-3 text-xs text-muted-foreground"><span className="block max-w-[140px] truncate" title={lettura?.corriere ?? undefined}>{lettura?.corriere ?? "—"}</span></td>
       ),
       magazzino: (
       <td className="p-3 text-xs text-muted-foreground">{t("Da confermare")}</td>
@@ -365,8 +380,9 @@ export function RigaDocumentoInIngresso({
       <td className="p-3 text-center text-xs">{j.files.length}</td>
       ),
       quantita: (
-      <td className="p-3 text-right text-xs text-muted-foreground">
-        {t("Da confermare")}
+      <td className="min-w-48 max-w-64 whitespace-normal p-3 text-right text-xs text-muted-foreground"
+        title={lettura?.righe.map((x) => x.descrizione).filter(Boolean).join("\n") || undefined}>
+        {quantita || (lettura?.nonBolla ? "—" : t("Da confermare"))}
       </td>
       ),
       azioni: (
@@ -374,25 +390,25 @@ export function RigaDocumentoInIngresso({
         {inLettura ? (
           <ProgressiveFluxLoader className="min-w-28" label={t("Analisi in corso…")} ariaLabel={t("Avanzamento analisi bolle")} />
         ) : daLeggere ? (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-1.5">
             <Button
-              size="sm"
+              size="sm" className="h-7 px-2 text-xs"
               disabled={riprovando === j.id}
               onClick={() => void riprova(j)}
             >
               {riprovando === j.id ? t("Avvio…") : t("Leggi con l'AI")}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => apri(j)}>
+            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => apri(j)}>
               {t("Compila a mano")}
             </Button>
             {bottoneScarta}
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-1.5">
             {j.status === "error" && (
               <Button
                 variant="outline"
-                size="sm"
+                size="sm" className="h-7 px-2 text-xs"
                 disabled={riprovando === j.id}
                 onClick={() => void riprova(j)}
               >
@@ -401,7 +417,7 @@ export function RigaDocumentoInIngresso({
             )}
             <Button
               variant={j.status === "error" ? "outline" : "default"}
-              size="sm"
+              size="sm" className="h-7 px-2 text-xs"
               onClick={() => apri(j)}
             >
               {j.status === "error" ? t("Compila a mano") : t("Controlla e registra")}

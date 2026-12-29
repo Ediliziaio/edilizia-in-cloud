@@ -63,7 +63,7 @@ export function MenuImpostazioni() {
       <Link to="/azienda/attivita" className={cn("flex h-7 items-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground", FUOCO)}>
         <ArrowLeft className="h-3.5 w-3.5 shrink-0" /><span className="menu-sfuma">{t("Torna indietro")}</span>
       </Link>
-      <h2 className="menu-sfuma px-2 text-base font-semibold">{t("Impostazioni")}</h2>
+      <div className="menu-piega"><div><h2 className="menu-sfuma px-2 text-base font-semibold">{t("Impostazioni")}</h2></div></div>
       {conRicerca && <CampoRicercaImpostazioni id={CAMPO_RICERCA_MENU} valore={domanda} onCambia={setDomanda} primo={risultati[0]?.url} tasto={tastoRicerca()} />}
 
       {domanda.trim() ? (
@@ -71,7 +71,7 @@ export function MenuImpostazioni() {
           ? <RisultatiImpostazioni voci={risultati} onScelta={() => setDomanda("")} />
           : <p role="status" className="px-3 py-2 text-[13px] text-muted-foreground">{t("Nessun risultato per \"{testo}\"", { testo: domanda.trim() })}</p>
       ) : (
-        <div className="space-y-0.5">
+        <div className="space-y-1">
           <Link to="/azienda/impostazioni" aria-current={panoramica ? "page" : undefined} className={cn(RIGA, FUOCO, panoramica && VOCE_MENU_ATTIVA)}><Settings /><span>{t("Panoramica")}</span></Link>
           {gruppi.map((g, i) => {
             const si = aperto === g.label;
@@ -84,13 +84,13 @@ export function MenuImpostazioni() {
                   {daSistemare && !si && <span role="img" aria-label={t("Qualcosa da sistemare")} title={t("Qualcosa da sistemare")} className="-ml-1 h-2 w-2 shrink-0 rounded-full bg-orange-500" />}
                   <ChevronDown className={cn("menu-sfuma -mr-1 ml-auto", si && "rotate-180")} />
                 </button>
-                <ul id={`${id}-${i}`} hidden={!si} className="menu-sfuma mb-1 ml-[19px] border-l pl-2">
+                <div className="menu-piega"><div><ul id={`${id}-${i}`} hidden={!si} className="menu-sfuma mb-1 ml-[19px] border-l pl-2">
                   {g.items.map((v) => {
                     const qui = voceAperta(v, pathname);
                     return <li key={v.to}><Link to={v.to} aria-current={qui ? "page" : undefined}
                       className={cn("flex min-h-8 items-center rounded-md px-2.5 py-1 text-[13px] leading-snug text-muted-foreground hover:bg-muted hover:text-foreground max-xl:min-h-10", FUOCO, qui && "bg-orange-50 font-semibold text-foreground dark:bg-orange-500/15")}>{t(v.label)}</Link></li>;
                   })}
-                </ul>
+                </ul></div></div>
               </div>
             );
           })}

@@ -27213,6 +27213,10 @@ const dizionario: Dizionario = {
   "App cantiere": "Aplicația de șantier",
   "Caricamento ufficio": "Încărcare de la birou",
   "Da riconoscere": "De recunoscut",
+  "Bolla in ingresso": "Aviz primit",
+  "Non sembra una bolla": "Nu pare a fi un aviz",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "În fotografie nu apar nici număr, nici marfă: deschide-o și, dacă nu este un aviz, renunță la ea.",
+  "Data sulla bolla: {data}": "Data de pe aviz: {data}",
   "Da associare": "De asociat",
   "Avanzamento analisi bolle": "Progresul analizei DDT",
   "Controlla e registra": "Verifică și înregistrează",
@@ -84847,6 +84851,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Importă oricum",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Nu pot citi toate datele: cifrele care lipsesc nu sunt zero.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Avizul nu este confirmat: există marfă sosită fără aviz. Deschide comanda ca s-o legi sau să marchezi că este altă livrare, apoi confirmă din nou.",
-  "Tolte le note di credito: {importo}": "După notele de credit: {importo}"
+  "Tolte le note di credito: {importo}": "După notele de credit: {importo}",
+  "Quota della finanziaria esclusa": "Partea finanțatorului este exclusă",
 };
 export default dizionario;

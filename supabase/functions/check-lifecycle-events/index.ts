@@ -78,7 +78,10 @@ Deno.serve(async (req) => {
 
     for (const company of trialCompanies || []) {
       const trialEnd = new Date(company.trial_ends_at);
-      const daysLeft = Math.ceil((trialEnd.getTime() - now.getTime()) / 86400000);
+      if (trialEnd <= now) continue;
+      // Giorni di calendario a Roma, non blocchi di 24 ore: chi scadeva la sera stessa leggeva «scade domani».
+      const fine = trialEnd.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+      const daysLeft = Math.round((Date.parse(`${fine}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000);
 
       if (daysLeft > 1 && daysLeft <= 3) {
         notifications.push({
@@ -90,12 +93,12 @@ Deno.serve(async (req) => {
         });
       }
 
-      if (daysLeft === 1) {
+      if (daysLeft === 0 || daysLeft === 1) {
         notifications.push({
           company_id: company.id,
           notification_type: "trial_expiring_1d",
           title: "Ultimo giorno di trial!",
-          message: "Il tuo periodo di prova scade domani. Attiva subito per non perdere i tuoi dati.",
+          message: `Il tuo periodo di prova scade ${daysLeft === 0 ? "oggi" : "domani"}. Attiva subito per non perdere i tuoi dati.`,
           notification_date: today,
         });
       }

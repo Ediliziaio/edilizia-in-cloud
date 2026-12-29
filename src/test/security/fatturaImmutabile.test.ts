@@ -167,7 +167,12 @@ const URL_BASE = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? ""
 const CHIAVE = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
 const EMAIL = process.env.EIC_TEST_EMAIL ?? "";
 const PASSWORD = process.env.EIC_TEST_PASSWORD ?? "";
-const ATTIVA = URL_BASE.startsWith("https://") && CHIAVE.length > 40 && Boolean(EMAIL && PASSWORD);
+// Il laboratorio usa GoTrue e PostgREST su loopback, senza TLS.
+// Non accettare HTTP da Vite, nomi di dominio o account operativi.
+const LOCALE = process.env.EIC_AUTH_LOCAL_TEST === "1"
+  && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(process.env.SUPABASE_URL ?? "")
+  && EMAIL.endsWith("@local.invalid");
+const ATTIVA = (URL_BASE.startsWith("https://") || LOCALE) && CHIAVE.length > 40 && Boolean(EMAIL && PASSWORD);
 
 describe.runIf(ATTIVA)("0.2 · prova end-to-end su una fattura vera", () => {
   const entra = async () => {

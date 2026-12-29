@@ -40,6 +40,20 @@
 .menu-passaggio .settings-sidebar [data-sidebar="menu-button"] > span:last-child { flex: none; width: 10rem; white-space: normal; }
 .menu-passaggio .settings-sidebar li > a { width: 11.5rem; white-space: normal; }
 
+/* Ciò che da stretto non ha nemmeno un'icona (titolo e sottovoci delle impostazioni) si ripiega: sfumato soltanto terrebbe la
+   sua altezza, un vuoto fra le icone (29/12/2026), e resterebbe raggiungibile col Tab. `.menu-piega > div > contenuto`. */
+.menu-passaggio .menu-piega { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--menu-durata) var(--menu-curva), margin var(--menu-durata) var(--menu-curva); }
+.menu-passaggio .menu-piega > div { min-height: 0; overflow: hidden; }
+.menu-passaggio[data-stretto] .menu-piega { grid-template-rows: 0fr; }
+.menu-passaggio[data-stretto] .settings-sidebar > .menu-piega { margin-top: 0; }
+.menu-passaggio[data-stretto] .menu-piega > div { visibility: hidden; }
+/* Lo stesso per i nomi dei gruppi nelle impostazioni del superadmin: fra un gruppo e l'altro resta un respiro. */
+.menu-passaggio .settings-sidebar [data-sidebar="group-label"] { transition: opacity 160ms ease 40ms, height var(--menu-durata) var(--menu-curva); }
+.menu-passaggio[data-stretto] .settings-sidebar [data-sidebar="group-label"] { height: 0; }
+/* Aprendosi, le sottovoci arrivano sotto il puntatore: un clic già partito verso un'icona non deve aprire una di loro. */
+.menu-passaggio:not([data-stretto], [data-fisso]) .menu-piega > div { animation: menu-piega-arriva 350ms; }
+@keyframes menu-piega-arriva { from, to { pointer-events: none; } }
+
 /* Il logo: del nostro resta il simbolo, quello dell'azienda si rimpicciolisce nello stesso posto. */
 .menu-passaggio .menu-logo { clip-path: inset(0); transition: clip-path var(--menu-durata) var(--menu-curva); }
 .menu-passaggio[data-stretto] .menu-logo { clip-path: inset(0 calc(100% - 37px) 0 0); }

@@ -27123,6 +27123,10 @@ const dizionario: Dizionario = {
   "App cantiere": "App chantier",
   "Caricamento ufficio": "Chargement bureau",
   "Da riconoscere": "À reconnaître",
+  "Bolla in ingresso": "Bon de livraison entrant",
+  "Non sembra una bolla": "Ne ressemble pas à un bon de livraison",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "La photo ne montre ni numéro ni marchandise : ouvrez-la et, si ce n'est pas un bon de livraison, écartez-la.",
+  "Data sulla bolla: {data}": "Date sur le bon de livraison : {data}",
   "Da associare": "À associer",
   "Avanzamento analisi bolle": "Avancement de l’analyse des DDT",
   "Controlla e registra": "Vérifier et enregistrer",
@@ -84565,6 +84569,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Importer quand même",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "Impossible de lire toutes les données : les chiffres manquants ne sont pas zéro.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "Le bon de livraison n’est pas confirmé : de la marchandise est arrivée sans bon. Ouvrez la commande pour la relier ou indiquer qu’il s’agit d’une autre livraison, puis confirmez à nouveau.",
-  "Tolte le note di credito: {importo}": "Avoirs déduits : {importo}"
+  "Tolte le note di credito: {importo}": "Avoirs déduits : {importo}",
+  "Quota della finanziaria esclusa": "Part de l'organisme de financement exclue",
 };
 export default dizionario;

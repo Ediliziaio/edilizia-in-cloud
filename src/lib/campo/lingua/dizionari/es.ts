@@ -27123,6 +27123,10 @@ const dizionario: Dizionario = {
   "App cantiere": "App de obra",
   "Caricamento ufficio": "Carga de oficina",
   "Da riconoscere": "Por reconocer",
+  "Bolla in ingresso": "Albarán entrante",
+  "Non sembra una bolla": "No parece un albarán",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "En la foto no hay ni número ni mercancía: ábrela y, si no es un albarán, descártala.",
+  "Data sulla bolla: {data}": "Fecha del albarán: {data}",
   "Da associare": "Por asociar",
   "Avanzamento analisi bolle": "Progreso del análisis de DDT",
   "Controlla e registra": "Revisa y registra",
@@ -84565,6 +84569,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Importar de todos modos",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "No puedo leer todos los datos: los números que faltan no son cero.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "El albarán no está confirmado: hay mercancía llegada sin albarán. Abre el pedido para vincularla o indicar que es otra entrega y vuelve a confirmar.",
-  "Tolte le note di credito: {importo}": "Descontando abonos: {importo}"
+  "Tolte le note di credito: {importo}": "Descontando abonos: {importo}",
+  "Quota della finanziaria esclusa": "Parte de la financiera excluida",
 };
 export default dizionario;

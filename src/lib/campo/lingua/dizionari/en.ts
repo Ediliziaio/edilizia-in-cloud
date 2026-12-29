@@ -27123,6 +27123,10 @@ const dizionario: Dizionario = {
   "App cantiere": "Site app",
   "Caricamento ufficio": "Office upload",
   "Da riconoscere": "To recognise",
+  "Bolla in ingresso": "Incoming delivery note",
+  "Non sembra una bolla": "Doesn't look like a delivery note",
+  "Nella foto non ci sono né numero né merce: aprila e, se non è una bolla, scartala.": "The photo shows neither a number nor any goods: open it and, if it isn't a delivery note, discard it.",
+  "Data sulla bolla: {data}": "Date on the delivery note: {data}",
   "Da associare": "To match",
   "Avanzamento analisi bolle": "DDT analysis progress",
   "Controlla e registra": "Check and record",
@@ -84565,6 +84569,7 @@ const dizionario: Dizionario = {
   "Importa comunque": "Import anyway",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "I can't read all the data: the missing numbers are not zero.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "The delivery note is not confirmed: some goods arrived without one. Open the order to link them or mark that it is a different delivery, then confirm again.",
-  "Tolte le note di credito: {importo}": "After credit notes: {importo}"
+  "Tolte le note di credito: {importo}": "After credit notes: {importo}",
+  "Quota della finanziaria esclusa": "Finance company share excluded",
 };
 export default dizionario;

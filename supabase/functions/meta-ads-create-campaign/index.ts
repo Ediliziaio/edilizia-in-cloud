@@ -62,6 +62,7 @@ import {
 } from "../_shared/metaAdsPubblicazione.ts";
 
 import { selectCampaignPage, campaignStateMatches, campaignApprovalMatches, acquireCampaignPublicationLock, CampaignPublicationLockError } from "../_shared/metaAdsPublicationSafety.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 
 const apiVersion = Deno.env.get("META_API_VERSION") || "v21.0";
 
@@ -610,7 +611,7 @@ Deno.serve(async (req) => {
       return json(result, 200, corsHeaders);
     } catch (e) {
       // ROLLBACK — DELETE oggetti già creati
-      console.error("[meta-ads-create-campaign] batch failed, rolling back", e);
+      console.error("[meta-ads-create-campaign] batch failed, rolling back", senzaToken(e));
       const rollbackResults = await rollbackMetaObjects(accessToken, createdMetaIds);
       const messaggio = e instanceof Error ? e.message : String(e);
       // Il frontend mostra `detail`: deve essere una frase, non un JSON di Graph.
@@ -644,7 +645,7 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     if (e instanceof CampaignPublicationLockError) return json({ error: e.code, detail: e.message }, e.code === "publication_in_progress" ? 409 : 503, corsHeaders);
-    console.error("[meta-ads-create-campaign] uncaught", e);
+    console.error("[meta-ads-create-campaign] uncaught", senzaToken(e));
     return json({ error: "internal_error", detail: String(e) }, 500, corsHeaders);
   } finally {
     if (releasePublication) await releasePublication().catch((error) => console.error("Publication lock cleanup failed", error));
@@ -1064,7 +1065,7 @@ async function metaFetch(
     }
     return { ok: true, data };
   } catch (e) {
-    return { ok: false, error: String(e) };
+    return { ok: false, error: senzaToken(e) };
   }
 }
 
