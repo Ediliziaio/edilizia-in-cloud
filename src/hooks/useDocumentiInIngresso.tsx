@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDocumentiDDT } from "@/hooks/useDocumentiDDT";
+import { useLettureIngresso } from "@/hooks/useLettureIngresso";
 import { useOfflineSync } from "@/hooks/campo/useOfflineSync";
 import {
   documentiDb,
@@ -25,6 +26,7 @@ export function useDocumentiInIngresso(enabled = true, documentoId?: string, inv
         (j) => !["registered", "split"].includes(j.status),
       )
     : [];
+  const contorno = useLettureIngresso(documenti);
   const documentiLetti = documenti.filter(j => j.status === "review").slice(0, 120);
   const info = useQuery({
     queryKey: ["ddt-ingresso-info", effectiveCompany?.id, user?.id, invioId, documentoId, documentiLetti.map(j => [j.id, j.updated_at])],
@@ -68,6 +70,7 @@ export function useDocumentiInIngresso(enabled = true, documentoId?: string, inv
   return {
     query,
     documenti,
+    ...contorno,
     invii: info.data?.invii ?? [],
     duplicati: new Map(info.data?.duplicati.map(d => [d.documento_id, d])),
     infoNonAggiornate: info.isError,
