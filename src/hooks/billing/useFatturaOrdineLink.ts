@@ -59,7 +59,7 @@ async function noteSenzaCommessa(companyId: string, native: FatturaJoined[]): Pr
     .eq("company_id", companyId).in("fattura_id", note.map((n) => n.id));
   if (erroreLegami) throw erroreLegami;
   const altrove = new Set((legami ?? []).map((l) => l.fattura_id));
-  return note.filter((n) => !altrove.has(n.id)).map((n) => ({ ...n, ...importiDocumento(n), origine: "nativa", importo_associato: null }));
+  return note.filter((n) => !altrove.has(n.id)).map((n): FatturaJoined => ({ ...n, ...importiDocumento(n), origine: "nativa", importo_associato: null }));
 }
 
 // ─── Ordini collegati a una fattura ───────────────────────────
