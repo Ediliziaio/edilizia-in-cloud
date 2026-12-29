@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 
-const sql = readFileSync("supabase/migrations/20300131220000_scadenzario_senza_spese_banca.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20300201120000_scadenzario_senza_spese_banca.sql", "utf8");
 
 it("lascia fuori solo le spese della banca già addebitate", async () => {
   const db = new PGlite();
