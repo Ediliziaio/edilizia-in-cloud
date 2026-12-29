@@ -336,5 +336,21 @@
  "640": "P1/IMP-640.mp4",
  "664": "P1/IMP-664.mp4",
  "533": "P1/IMP-533-b.mp4",
- "534": "P1/IMP-534-b.mp4"
+ "534": "P1/IMP-534-b.mp4",
+  "mezzi-nuovo-mezzo": "P1/mezzi-nuovo-mezzo.mp4",
+  "mezzi-nuovo-attrezzo": "P1/mezzi-nuovo-attrezzo.mp4",
+  "VEN-computo-tecnico-importare-csv": "P1/VEN-computo-tecnico-importare-csv.mp4",
+  "VEN-computo-confrontare-revisioni": "P1/VEN-computo-confrontare-revisioni.mp4",
+  "VEN-computo-scarto-centesimi": "P1/VEN-computo-scarto-centesimi.mp4",
+  "VEN-computo-voce-libera": "P1/VEN-computo-voce-libera.mp4",
+  "VEN-computo-sottrarre-porta": "P1/VEN-computo-sottrarre-porta.mp4",
+  "VEN-computo-correggere-misura": "P1/VEN-computo-correggere-misura.mp4",
+  "VEN-computo-recuperare-prezzo": "P1/VEN-computo-recuperare-prezzo.mp4",
+  "VEN-computo-pdf-senza-prezzi": "P1/VEN-computo-pdf-senza-prezzi.mp4",
+  "comm-azzerare-filtri-ricerca": "P1/comm-azzerare-filtri-ricerca.mp4",
+  "cant-rendiconti-da-confermare": "P1/cant-rendiconti-da-confermare.mp4",
+  "costi-listino-ditta-importare": "P1/costi-listino-ditta-importare.mp4",
+  "costi-listini-ditte-separati": "P1/costi-listini-ditte-separati.mp4",
+  "costi-listino-ditta-aggiornare": "P1/costi-listino-ditta-aggiornare.mp4",
+  "costi-listino-ditta-errata": "P1/costi-listino-ditta-errata.mp4"
 }
