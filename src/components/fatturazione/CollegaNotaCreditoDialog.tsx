@@ -136,7 +136,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
 
   const aggiorna = () => {
     refreshFinancialQueries(queryClient);
-    for (const k of ["fatture-ricevute", "fattura-ricevuta-riepilogo", "note-credito-storni", "nota-credito-collega", "fatture-ricevute-pagamento", "oda-contabilita", "margin"]) {
+    for (const k of ["fatture-ricevute", "fattura-ricevuta-riepilogo", "note-credito-storni", "nota-credito-collega", "fattura-collegamenti", "fatture-ricevute-pagamento", "oda-contabilita", "margin"]) {
       void queryClient.invalidateQueries({ queryKey: [k] });
     }
   };

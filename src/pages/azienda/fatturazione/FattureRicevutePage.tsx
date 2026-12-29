@@ -2523,6 +2523,7 @@ export default function FattureRicevutePage() {
             onCollegaOrdine: () => setCollegaFattura(f),
             onCollegaCommesse: () => { setRiepilogoId(null); setCollegaCommesse(f); },
             onContabilizza: () => apriContabilizza(f),
+            ...(isNotaCreditoRicevuta(f.tipo_documento) && !permessiCosti.solaLettura ? { onCollegaNota: () => { setRiepilogoId(null); setCollegaNota(f); } } : {}),
             onVersioneCompleta: () => void handleViewFattura(f),
             onScaricaOriginale: () => void handleScaricaOriginale(f),
           };

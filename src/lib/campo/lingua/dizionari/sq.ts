@@ -75628,6 +75628,7 @@ const dizionario: Dizionario = {
   "Sposta a sinistra": "Zhvendos majtas",
   "Annulla ultima assegnazione": "Anulo caktimin e fundit",
   "Le uscite nascoste dai filtri sono escluse.": "Shpenzimet e fshehura nga filtrat përjashtohen.",
+  "{n} nascoste per importo · {totale}": "{n} të fshehura sipas shumës · {totale}",
   "Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.": "Shpenzime pa llogari të posaçme shpenzimesh. Hap një rresht për ta caktuar.",
   "Verifica fattura": "Verifiko faturën",
   "Stesso fornitore, data e importo": "I njëjti furnitor, e njëjta datë dhe shumë",
