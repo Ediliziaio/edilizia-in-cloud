@@ -339,7 +339,7 @@
  "534": "P1/IMP-534-b.mp4",
   "mezzi-nuovo-mezzo": "P1/mezzi-nuovo-mezzo.mp4",
   "mezzi-nuovo-attrezzo": "P1/mezzi-nuovo-attrezzo.mp4",
-  "VEN-computo-tecnico-importare-csv": "P1/VEN-computo-tecnico-importare-csv.mp4",
+  "VEN-computo-tecnico-importare-csv": "P1/VEN-computo-tecnico-importare-csv-v2.mp4",
   "VEN-computo-confrontare-revisioni": "P1/VEN-computo-confrontare-revisioni.mp4",
   "VEN-computo-scarto-centesimi": "P1/VEN-computo-scarto-centesimi.mp4",
   "VEN-computo-voce-libera": "P1/VEN-computo-voce-libera.mp4",
@@ -511,5 +511,15 @@
   "661": "P1/IMP-661.mp4",
   "492": "P1/IMP-492.mp4",
   "428": "P1/IMP-428-v2.mp4",
-  "504": "P1/IMP-504-v2.mp4"
+  "504": "P1/IMP-504-v2.mp4",
+  "132": "P1/IMP-132-v2.mp4",
+  "226": "P1/IMP-226-v2.mp4",
+  "525": "P1/IMP-525-v2.mp4",
+  "351": "P1/IMP-351.mp4",
+  "352": "P1/IMP-352.mp4",
+  "355": "P1/IMP-355.mp4",
+  "454": "P1/IMP-454.mp4",
+  "511": "P1/IMP-511.mp4",
+  "556": "P1/IMP-556.mp4",
+  "546": "P1/IMP-546-v2.mp4"
 }
