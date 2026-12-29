@@ -11,6 +11,7 @@ import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
  */
 const m = vi.hoisted(() => ({
   mobile: false,
+  conIva: null as unknown,
   chiudi: vi.fn(),
   numeri: null as unknown,
   aggiungi: vi.fn(),
@@ -32,11 +33,11 @@ vi.mock("@/hooks/useCommesseGenerali", async (originale) => ({
   ...(await originale<object>()),
   useChiusuraGenerale: () => ({ mutate: m.chiudi, isPending: false }),
 }));
-// La vista «Con IVA» resta spenta qui: la provano generaleIvaScheda.test.tsx e generalePianoIva.test.ts.
+// La vista «Con IVA» è spenta, salvo dove la prova la accende: la provano generaleIvaScheda.test.tsx e generalePianoIva.test.ts.
 vi.mock("@/hooks/useIvaPiano", () => ({
   chiaveIvaPiano: (id: string | undefined) => ["generale-piano-iva", id],
-  useConIvaRicordato: (): [boolean, (v: boolean) => void] => [false, () => undefined],
-  usePianoInVista: (piano: unknown) => ({ piano, conIva: null as unknown, caricamento: false, errore: false, riprova: (): void => undefined }),
+  useConIvaRicordato: (): [boolean, (v: boolean) => void] => [!!m.conIva, () => undefined],
+  usePianoInVista: (piano: unknown) => ({ piano, conIva: m.conIva, caricamento: false, errore: false, riprova: (): void => undefined }),
 }));
 vi.mock("@/hooks/useGeneraleInvestitori", () => ({
   useMovimentiFonti: () => ({ data: [] as never[], isLoading: false, isError: false }),
@@ -260,6 +261,21 @@ describe("la scheda del piano economico", () => {
     expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
     expect(within(totaleCosti).getByText("1.556.000 €")).toBeVisible();
     expect(screen.getByText(/non ha una voce nel piano/)).toBeVisible();
+  });
+
+  it("con l'IVA e senza aliquota il previsto già scritto resta visibile", () => {
+    // 29/12/2026: al suo posto c'era solo «Scegli l'aliquota IVA», e l'importo sembrava finito nella stima finale.
+    m.numeri = numeri("bozza");
+    m.conIva = { iva: { ricavi: 0, acquisti: 0, saldo: 0 } };
+    try {
+      disegna();
+      fireEvent.click(screen.getByRole("button", { name: "Vista dettagliata" }));
+      apriGruppi();
+      const riga = screen.getByLabelText("Descrizione di Costruzione").closest("tr")!;
+      const cella = within(riga).getAllByText("Scegli l’aliquota IVA")[0].closest("td")!;
+      expect(cella.textContent).toMatch(/\d.*€/);
+      expect(screen.queryByLabelText("Previsto di Costruzione")).not.toBeInTheDocument();
+    } finally { m.conIva = null; }
   });
 
   it("fatturato e pagato insieme: colonne, nomi nuovi, costi prima dei ricavi", () => {
