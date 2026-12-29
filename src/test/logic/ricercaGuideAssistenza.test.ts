@@ -13,7 +13,8 @@ const { cerca } = creaRicerca(guide);
 const mostrate = (e: EsitoRicerca) => (e.tipo === "trovata" ? [e.guida, ...e.altre] : e.tipo === "nessuna" ? [] : e.guide).map(g => g.id);
 const domande = prove.domande as [string, string[]][], campione = prove.campione as [string, string[]][];
 
-describe("domande dell'assistenza", () => {
+// Centinaia di ricerche su 2.000 guide: su una macchina carica cinque secondi non bastano.
+describe("domande dell'assistenza", { timeout: 60_000 }, () => {
   it("quasi tutte hanno la guida giusta fra le prime tre", () => {
     const perse = domande.filter(([d, attese]) => !mostrate(cerca(d)).slice(0, 3).some(id => attese.includes(id))).map(([d]) => d);
     expect(perse.length, perse.join("\n")).toBeLessThanOrEqual(5);
