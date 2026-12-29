@@ -4,12 +4,30 @@ import type { FasePerSal, PercentualiPrecedenti } from "./salDaFasi";
 const RIDUZIONE_MASSIMA = 0.5;
 const cent = (n: number | null | undefined) => Math.round((Number(n) || 0) * 100);
 
+/** Divide un totale in proporzione ai pesi, in centesimi: quello che si perde negli arrotondamenti va al più grande. */
+export function dividiCentesimi(pesi: ReadonlyArray<number>, totale: number): number[] {
+  const base = pesi.reduce((a, b) => a + b, 0);
+  if (base <= 0) return pesi.map(() => 0);
+  const quote = pesi.map((p) => Math.floor((p * totale) / base));
+  quote[pesi.indexOf(Math.max(...pesi))] += totale - quote.reduce((a, b) => a + b, 0);
+  return quote;
+}
+
+/** Le voci di una fase ridotta, ridotte allo stesso modo: insieme valgono la parte ridotta della loro somma. */
+export function vociInProporzione<T extends { importo: number | null }>(voci: ReadonlyArray<T>, pieno: number, ridotto: number): T[] {
+  if (!(pieno > 0) || cent(pieno) === cent(ridotto)) return [...voci];
+  const pesi = voci.map((v) => Math.max(0, cent(v.importo)));
+  const quote = dividiCentesimi(pesi, Math.round((pesi.reduce((a, b) => a + b, 0) * cent(ridotto)) / cent(pieno)));
+  return voci.map((v, i) => (pesi[i] > 0 ? { ...v, importo: quote[i] / 100 } : v));
+}
+
 /**
  * Lo sconto del preventivo sta nell'importo della commessa, non nelle sue fasi: il verbale le proponeva a prezzo pieno
  * e poi non si salvava (29/12/2026). Se le fasi superano il contratto, l'importo proposto si riduce in proporzione:
  * - una fase già in un SAL emesso tiene l'importo di quel verbale: il certificato non cambia da solo;
  * - i lavori extra (`importo_extra`) restano al loro prezzo: lo sconto non li riguarda, e il contratto li comprende già;
  * - le altre si dividono il resto, al centesimo.
+ * La stessa regola vale per la fattura dalle lavorazioni (30/12/2026), così SAL e fattura dicono lo stesso importo.
  * `ridottoDa` è quanto valevano prima, o null se non è cambiato niente. Il venduto della fase non si scrive mai qui.
  */
 export function fasiEntroContratto<T extends FasePerSal>(
@@ -31,11 +49,7 @@ export function fasiEntroContratto<T extends FasePerSal>(
   // I verbali già emessi superano il contratto (per esempio è sceso dopo): decide chi compila.
   if (resto < 0 || (base > 0 && resto < base * RIDUZIONE_MASSIMA)) return invariate;
 
-  const daDividere = Math.min(base, resto);
-  const quote = scontabili.map((s) => (base > 0 ? Math.floor((s * daDividere) / base) : 0));
-  // I centesimi persi negli arrotondamenti vanno alla fase più grande.
-  const grande = scontabili.indexOf(Math.max(...scontabili));
-  if (base > 0) quote[grande] += daDividere - quote.reduce((a, b) => a + b, 0);
+  const quote = dividiCentesimi(scontabili, Math.min(base, resto));
   return {
     fasi: fasi.map((f, i) => (conta[i] ? { ...f, importo_venduto: (fissi[i] + quote[i]) / 100 } : f)),
     ridottoDa: totale / 100,

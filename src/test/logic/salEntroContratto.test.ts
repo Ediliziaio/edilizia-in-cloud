@@ -1,6 +1,6 @@
 // SAL di una commessa scontata (29/12/2026): le fasi sono a prezzo pieno, il contratto no.
 import { describe, expect, it } from "vitest";
-import { fasiEntroContratto } from "@/lib/orders/salEntroContratto";
+import { fasiEntroContratto, vociInProporzione } from "@/lib/orders/salEntroContratto";
 import { percentualiPrecedenti, vociSalDaFasi, type FasePerSal } from "@/lib/orders/salDaFasi";
 import { prepareSalLines } from "@/lib/orders/salDraft";
 
@@ -50,5 +50,13 @@ describe("fasi entro il contratto", () => {
   it("le sottofasi sommano la fase ridotta", () => {
     const f = { ...fase("a", 10000), sottofasi: [{ id: "s1", name: "x", voci: [{ quantita: 1, unita: "m", importo: 4000 }] }, { id: "s2", name: "y", voci: [{ quantita: 1, unita: "m", importo: 6000 }] }] };
     expect(vociSalDaFasi(fasiEntroContratto([f], 9000).fasi)[0].sottofasi?.map((s) => s.importo_contrattuale)).toEqual([3600, 5400]);
+  });
+  it("le voci di una fase ridotta sommano la fase ridotta, al centesimo; altrimenti restano com'erano", () => {
+    const voci = [{ importo: 333.33 }, { importo: 333.33 }, { importo: 333.34 }, { importo: null }];
+    const r = vociInProporzione(voci, 1000, 910.01);
+    expect(r.reduce((s, v) => s + Math.round((v.importo ?? 0) * 100), 0)).toBe(91001);
+    expect(r[3].importo).toBeNull();
+    expect(vociInProporzione(voci, 1000, 1000)).toEqual(voci);
+    expect(vociInProporzione(voci, 0, 0)).toEqual(voci);
   });
 });

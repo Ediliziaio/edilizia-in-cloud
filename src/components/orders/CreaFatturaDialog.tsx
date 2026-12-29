@@ -1,5 +1,7 @@
 import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
 import { articoliOltreContratto } from "@/lib/orders/scontoContratto";
+import { fasiEntroContratto, vociInProporzione } from "@/lib/orders/salEntroContratto";
+import { percentualiPrecedenti, type SalPerPrecedente } from "@/lib/orders/salDaFasi";
 import { calcolaRiga } from "@/lib/fatturazione/calcoli";
 import { conRigheVuote } from "@/lib/condizioni/campi";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
@@ -130,6 +132,7 @@ interface VoceRow {
   unita: string | null;
   quantita: number | null;
   importo: number | null;
+  origine?: string | null;
 }
 
 /** I campi di una riga scritti a mano: valgono sul calcolato, come testo. */
@@ -495,7 +498,7 @@ export function CreaFatturaDialog({
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("order_work_phase_voci")
-        .select("id, phase_id, descrizione, unita, quantita, importo")
+        .select("id, phase_id, descrizione, unita, quantita, importo, origine")
         .eq("order_id", orderId)
         .order("position");
       if (error) throw error;
@@ -509,7 +512,7 @@ export function CreaFatturaDialog({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("sal_records")
-        .select("id, numero_sal, stato, importo_totale, installment_id, data_emissione, sal_voci(id, descrizione, importo_sal), sal_certificati(netto)")
+        .select("id, numero_sal, stato, importo_totale, installment_id, data_emissione, sal_voci(id, descrizione, importo_sal, importo_contrattuale, percentuale_avanzamento, fase_id), sal_certificati(netto)")
         .eq("order_id", orderId)
         .order("numero_sal");
       if (error) throw error;
@@ -624,8 +627,16 @@ export function CreaFatturaDialog({
   // Senza contratto scritto non c'è un tetto: si propone il maturato.
   const articoliOltre = articoliOltreContratto(orderItems.map((i) => calcolaRiga(buildRigaFromItem(i, defaultVat))), contrattoNetto);
   const residuoContratto = contrattoNetto > 0 ? Math.max(0, round2(contrattoNetto - fatturato.totale)) : Infinity;
+  // Su una commessa scontata le fasi sono a prezzo pieno: si fatturano come le propone il SAL, dentro il contratto,
+  // con gli importi già certificati e i lavori extra al loro prezzo. Le fatture già fatte si tolgono dopo, come sempre.
+  const entroContratto = useMemo(() => {
+    const extra = new Map<string, number>();
+    for (const v of voci) if (v.origine === "variante") extra.set(v.phase_id, (extra.get(v.phase_id) ?? 0) + (Number(v.importo) || 0));
+    return fasiEntroContratto(fasi.map((f) => ({ ...f, importo_extra: extra.get(f.id) ?? 0 })), contrattoNetto,
+      percentualiPrecedenti(Number.MAX_SAFE_INTEGER, salList as unknown as SalPerPrecedente[]));
+  }, [fasi, voci, salList, contrattoNetto]);
   const fasiVendute = useMemo(() => {
-    const vendute = fasi.filter((f) => Number(f.importo_venduto) > 0);
+    const vendute = entroContratto.fasi.filter((f) => Number(f.importo_venduto) > 0);
     const vendutoTotale = vendute.reduce((t, f) => t + Number(f.importo_venduto), 0);
     const righe = vendute
       .map((f) => {
@@ -636,8 +647,11 @@ export function CreaFatturaDialog({
       });
     const dentro = quoteDentroIlContratto(righe.map((r) => r.maturato), residuoContratto);
     return righe.map((r, i) => ({ ...r, calcolato: dentro[i] }));
-  }, [fasi, fatturato, residuoContratto]);
-  const vociDiFase = (faseId: string) => voci.filter((v) => v.phase_id === faseId && Number(v.importo) > 0);
+  }, [entroContratto, fatturato, residuoContratto]);
+  const vociDiFase = (faseId: string) => {
+    const importoDi = (elenco: ReadonlyArray<FaseRow>) => Number(elenco.find((f) => f.id === faseId)?.importo_venduto) || 0;
+    return vociInProporzione(voci.filter((v) => v.phase_id === faseId && Number(v.importo) > 0), importoDi(fasi), importoDi(entroContratto.fasi));
+  };
   const totaleFasi = round2(fasiVendute.reduce((t, f) => t + f.venduto, 0));
   const fuoriFasi = fuoriDalleFasi(contrattoNetto, fasiVendute);
 
@@ -1753,6 +1767,11 @@ export function CreaFatturaDialog({
                       </div>
                     )}
                   </div>
+                  {entroContratto.ridottoDa !== null && (
+                    <p role="note" className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+                      {tr("Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.", { pieno: fmt(entroContratto.ridottoDa), contratto: fmt(contrattoNetto) })}
+                    </p>
+                  )}
                   {contrattoNetto > 0 && totaleFasi > contrattoNetto + 1 && (
                     <p className="flex items-start gap-1.5 border-t px-3 py-1.5 text-[11px] text-orange-800 dark:text-orange-300">
                       <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
