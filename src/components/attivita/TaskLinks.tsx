@@ -37,9 +37,9 @@ const catalog = [
 const groups=["Cantiere","Clienti e vendite","Acquisti e magazzino","Soldi"];
 type Entry = typeof catalog[number];
 export type TaskKind = Entry[0];
-const ref = z.object({kind:z.string(),id:z.string().uuid()});
+const ref = z.object({kind:z.string(),id:z.guid()});
 export type TaskRef = z.infer<typeof ref>;
-const records=z.array(z.object({id:z.string().uuid(),label:z.string(),parent:z.string().uuid().nullable()}));
+const records=z.array(z.object({id:z.guid(),label:z.string(),parent:z.guid().nullable()}));
 
 function useCatalog() {
   const p=usePermissions();
@@ -169,7 +169,7 @@ export function useSecondaryTasks(company:string,path:string,params:URLSearchPar
   });
   const id=match?.[4]?params.get(match[4]):path.replace(/\/dettaglio$/,"").split("/").pop();
   const kind=match?.[0];
-  const valid=!!kind && z.string().uuid().safeParse(id).success && !!user && effectiveCompany?.id===company;
+  const valid=!!kind && z.guid().safeParse(id).success && !!user && effectiveCompany?.id===company;
   const query=useQuery({
     queryKey:["tasks","related-secondary",company,user?.id,kind,id],
     enabled:valid,retry:false,gcTime:0,

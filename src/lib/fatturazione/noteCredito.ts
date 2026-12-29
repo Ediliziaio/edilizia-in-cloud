@@ -19,6 +19,29 @@ export async function stornatoDellaFattura(fatturaId: string): Promise<number> {
 }
 
 /**
+ * La commessa della fattura, se è una sola e la fattura le appartiene per intero: la nota di credito la eredita,
+ * così il fatturato della commessa scende. Con più commesse, con una quota o se i collegamenti non si leggono non si
+ * indovina: la nota resta senza, e la commessa la conta comunque attraverso la fattura (`noteSenzaCommessa`).
+ */
+async function commessaDellaFattura(fattura: DocumentoFiscale): Promise<string | undefined> {
+  const ordineId = fattura.ordine_id;
+  if (!ordineId) return undefined;
+  const totale = Math.abs(Number(fattura.totale_documento ?? 0));
+  const [legami, ripartizione] = await Promise.all([
+    supabase.from("fattura_ordine").select("ordine_id, importo_associato").eq("fattura_id", fattura.id),
+    supabase.rpc("fattura_quote_leggi" as never, { p_company: fattura.company_id, p_fattura: fattura.id } as never),
+  ]);
+  if (legami.error || ripartizione.error) return undefined;
+  const scelte = ripartizione.data as unknown as { configurata?: boolean; quote?: { ordine_id: string; importo: number }[] } | null;
+  const quote = [
+    ...(legami.data ?? []).map((l) => ({ ordine_id: l.ordine_id, importo: l.importo_associato })),
+    ...(scelte?.quote ?? []),
+  ];
+  if (scelte?.configurata && !scelte.quote?.length) return undefined;
+  return quote.every((q) => q.ordine_id === ordineId && (q.importo == null || Number(q.importo) >= totale - 0.005)) ? ordineId : undefined;
+}
+
+/**
  * Creates a credit note (Nota di Credito) from an existing invoice.
  * @param fatturaOriginaleId - ID of the original invoice
  * @param modalita - 'totale' for full reversal, 'parziale' for partial (empty lines)
@@ -110,8 +133,10 @@ export async function creaNotaCredito(
     splitPayment: fattura.esigibilita_iva === "S",
   });
 
+  const ordine_id = await commessaDellaFattura(fattura);
   return {
     tipo: "nota_credito",
+    ...(ordine_id ? { ordine_id } : {}),
     documento_correlato_id: fatturaOriginaleId,
     fattura_riferimento: { fonte: "native", id: fatturaOriginaleId, numero: fattura.numero ?? "", data: fattura.data_emissione ?? "" },
     anagrafica_id: fattura.anagrafica_id,

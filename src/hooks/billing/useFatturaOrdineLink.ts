@@ -39,6 +39,29 @@ function importiDocumento(f: FatturaJoined) {
   };
 }
 
+/**
+ * Le note di credito emesse sulle fatture di questa commessa ma senza una commessa propria (così nascevano fino al
+ * 29/12/2026). Il residuo della fattura le conta già: senza, il «Fatturato emesso» restava lordo e compariva uno scarto.
+ */
+async function noteSenzaCommessa(companyId: string, native: FatturaJoined[]): Promise<FatturaJoined[]> {
+  const fatture = native.filter((f) => Number(f.stornato) > 0 && !f.solo_riferimento && !f.quota_da_verificare).map((f) => f.id);
+  if (!fatture.length) return [];
+  const { data, error } = await supabase.from("documenti_fiscali")
+    .select("id, numero, data_emissione, stato, sdi_stato, tipo, totale_da_pagare, totale_documento, importo_pagato, cliente_snapshot, imponibile_totale, iva_totale")
+    .eq("company_id", companyId).eq("tipo", "nota_credito").is("ordine_id", null).is("deleted_at", null)
+    .in("documento_correlato_id", fatture);
+  if (error) throw error;
+  const presenti = new Set(native.map((f) => f.id));
+  const note = ((data ?? []) as unknown as FatturaJoined[]).filter((n) => !presenti.has(n.id));
+  if (!note.length) return [];
+  // Una nota legata a un'altra commessa dalla tabella dei collegamenti appartiene a quella.
+  const { data: legami, error: erroreLegami } = await supabase.from("fattura_ordine").select("fattura_id")
+    .eq("company_id", companyId).in("fattura_id", note.map((n) => n.id));
+  if (erroreLegami) throw erroreLegami;
+  const altrove = new Set((legami ?? []).map((l) => l.fattura_id));
+  return note.filter((n) => !altrove.has(n.id)).map((n): FatturaJoined => ({ ...n, ...importiDocumento(n), origine: "nativa", importo_associato: null }));
+}
+
 // ─── Ordini collegati a una fattura ───────────────────────────
 
 export function useOrdiniByFattura(fatturaId: string | undefined) {
@@ -152,7 +175,7 @@ export function useFattureByOrdine(ordineId: string | undefined) {
       }
       // La RPC blocca le possibili collisioni: solo dopo una decisione esplicita
       // possono comparire due documenti distinti con dati fiscali coincidenti.
-      const documenti = native.filter((f) => !f.solo_riferimento);
+      const documenti = [...native.filter((f) => !f.solo_riferimento), ...await noteSenzaCommessa(companyId, native)];
       if (ambito === "completo") documenti.push(...data.importate.map((f): FatturaJoined => ({ ...f, ...importiDocumento(f), origine: "importata", importo_associato: null })));
       return { documenti, ambito };
     },

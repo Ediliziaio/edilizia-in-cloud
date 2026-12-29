@@ -7,7 +7,7 @@ import { BarraElenco, FiltriTablet, RICERCA_ELENCO } from "@/components/orders/B
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LINGUETTE_CON_CONTEGGIO, type LinguettaConConteggio } from "@/lib/finance/riepilogoPeriodoTipi";
-import { filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
+import { filtraScadenzario, queryFontiScadenzario, linkFonteScadenza, fatturaDellaScadenza } from "@/lib/finance/fontiScadenzario";
 import { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -43,6 +43,7 @@ import { periodoNomeFile, pezzoNomeFile } from "@/lib/scadenzario/esportaScadenz
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { ScadenzaDettaglio } from "@/components/scadenzario/ScadenzaDettaglio";
+import { IncassaFatturaScadenza } from "@/components/scadenzario/IncassaFatturaScadenza";
 import MarkPaidDialog from "@/components/scadenzario/MarkPaidDialog";
 import NewScadenzaDialog from "@/components/scadenzario/NewScadenzaDialog";
 import AdempimentiFiscali from "@/components/scadenzario/AdempimentiFiscali";
@@ -226,6 +227,7 @@ function ScadenzarioContenuto() {
   // 23/11/2026: la rata di una fattura fornitore si paga qui. Prima «Segna pagata» portava alla
   // pagina Costi, e da lì riepilogo, popup e modulo: un'azienda cliente non riusciva a registrare.
   const [pagaCosto, setPagaCosto] = useState<{ costId: string; importo: number } | null>(null);
+  const [incassaFattura, setIncassaFattura] = useState<{ documentoId: string; importo: number } | null>(null);
   const pagaSulPosto = (s: Scadenza) => s.auto_source === "fonte_costo" && !!s.cost_id && permessi.canViewCosts && !soloLettura;
   const apriPagamento = (s: Scadenza) => {
     if (pagaSulPosto(s) && s.cost_id) {
@@ -233,7 +235,10 @@ function ScadenzarioContenuto() {
       return;
     }
     const href = linkFonteScadenza(s);
-    if (href) navigate(href); else setPayDialog(s);
+    if (href) { navigate(href); return; }
+    const documentoId = fatturaDellaScadenza(s);
+    if (documentoId) setIncassaFattura({ documentoId, importo: Math.max(0, Number(s.amount) - Number(s.paid_amount ?? 0)) });
+    else setPayDialog(s);
   };
   const [newOpen, setNewOpen] = useState(false);
   // Anno selezionato (default anno corrente): scopa KPI + lista a quell'anno invece
@@ -984,6 +989,8 @@ function ScadenzarioContenuto() {
       )}
       {pagaCosto && <ExpensePaymentDialog key={pagaCosto.costId} costId={pagaCosto.costId} importoProposto={pagaCosto.importo}
         apriInRegistrazione onClose={() => setPagaCosto(null)} />}
+      {incassaFattura && <IncassaFatturaScadenza key={incassaFattura.documentoId} documentoId={incassaFattura.documentoId} importo={incassaFattura.importo}
+        onClose={() => setIncassaFattura(null)} onApriDocumento={(id) => navigaDocumento(`/azienda/documenti/${id}/dettaglio`)} />}
       <MarkPaidDialog
         scadenza={payDialog}
         open={!!payDialog}

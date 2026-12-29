@@ -58,7 +58,7 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
   const today = giornoRoma(new Date());
   const requested = params.get("giorno") || "";
   const day = data(requested) && requested <= today ? requested : today;
-  const person = z.string().uuid().safeParse(params.get("persona")).data ?? "";
+  const person = z.guid().safeParse(params.get("persona")).data ?? "";
   const perPersona = params.get("riepilogo") === "persone";
   const preset = params.get("periodo") ?? "1";
   const custom = preset === "custom";

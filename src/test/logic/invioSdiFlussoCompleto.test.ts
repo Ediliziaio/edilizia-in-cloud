@@ -12,7 +12,7 @@ import { ogniXmlNelloSchema } from "../helpers/xsdSuOgniXml";
 ogniXmlNelloSchema();
 const m=vi.hoisted(()=>({db:null as unknown as DbMinimo,upload:vi.fn(),fetch:vi.fn(),permesso:true,fatturaPerNota:{} as Record<string,unknown>}));
 // Il client del browser serve solo a creaNotaCredito (scenari delle note di credito): legge la fattura da stornare.
-vi.mock('@/integrations/supabase/client',()=>{const c:Record<string,unknown>={eq:()=>c,not:()=>c,is:()=>c,single:async()=>({data:m.fatturaPerNota,error:null as unknown}),then:(ok:(v:unknown)=>void)=>ok({data:[],error:null as unknown})};return {supabase:{from:()=>({select:()=>c})}};});
+vi.mock('@/integrations/supabase/client',()=>{const c:Record<string,unknown>={eq:()=>c,not:()=>c,is:()=>c,single:async()=>({data:m.fatturaPerNota,error:null as unknown}),then:(ok:(v:unknown)=>void)=>ok({data:[],error:null as unknown})};return {supabase:{from:()=>({select:()=>c}),rpc:async()=>({data:null as unknown,error:null as unknown})}};});
 vi.mock('https://esm.sh/@supabase/supabase-js@2',()=>({createClient:()=>m.db}));
 vi.mock('../../../supabase/functions/_shared/companyAuth.ts',()=>({verifyCompanyAccess:async()=>{}}));
 vi.mock('../../../supabase/functions/_shared/getPlatformSetting.ts',()=>({leggiImpostazionePiattaforma:async()=> 'TOKEN-DI-PROVA'}));
