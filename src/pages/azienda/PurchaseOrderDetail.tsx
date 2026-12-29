@@ -1,4 +1,5 @@
 import type { DatiNuovo } from "@/components/shared/TestataTelefono";
+import { useTitoloScheda } from "@/lib/titoloScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { OdaScontoFinale } from "@/components/orders/OdaScontoFinale";
 import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
@@ -124,6 +125,7 @@ function ContenutoPurchaseOrderDetail() {
   const aspettoGenerale = useAspettoOperativo();
   const { effectiveCompany, user } = useAuth();
   const { order, isLoading, items, isItemsLoading, addItem, updateItem, deleteItem, impostaIvaRighe } = usePurchaseOrderDetail(odaId || null);
+  useTitoloScheda(order?.oda_number);
   const { data: residuiDestinazioni } = useResiduiDestinazioni(effectiveCompany?.id,
     odaId && items.some(i => i.destinazioni_previste?.length) ? [odaId] : []);
   // Prezzi d'acquisto del fornitore: alimentano il suggerimento sulle righe.

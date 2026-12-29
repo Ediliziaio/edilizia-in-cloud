@@ -1,4 +1,5 @@
 import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useTitoloScheda } from "@/lib/titoloScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
@@ -94,6 +95,7 @@ export default function DocumentoDetail() {
   const telefono = useIsMobile();
   const navigate = useNavigaDocumento();
   const { data: doc, isLoading, refetch } = useDocumentoFiscale(id);
+  useTitoloScheda([doc?.numero, nomeCliente(doc?.cliente_snapshot as never)].filter(Boolean).join(" · "));
   const rateQuery = useRateDellaFattura(id);
   const rateCommessa = rateQuery.data ?? [];
   const { data: azienda } = useAnagraficaAzienda();

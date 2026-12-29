@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
+import { LinkApribile } from "@/lib/nuovaScheda";
 import { useNavigate } from "react-router-dom";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { ArrowRightLeft, CalendarClock, Copy, ExternalLink, LayoutTemplate, Mail, Phone, Trash2, UserRound } from "lucide-react";
@@ -47,11 +48,11 @@ function ContenutoScheda({ riga: r, selezionata, alterna, correlati, puoModifica
   return <>
     <div className="flex items-start gap-2 px-2.5 pt-2.5">
       <Checkbox checked={selezionata(id)} onCheckedChange={() => alterna(id)} aria-label={t("Seleziona {nome}", { nome: r.numero })} className="mt-0.5" onPointerDown={e => e.stopPropagation()} />
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={apriScheda}>
+      <LinkApribile to={indirizzoPreventivo(r)} apri={apriScheda} draggable={false} className="min-w-0 flex-1 text-left">
         <span className="block truncate text-sm font-semibold text-slate-900" title={nome}>{nome}</span>
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{r.numero}</span><span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-medium leading-tight", tipo.className)}>{t(tipo.label)}</span></span>
         {r.titolo && <span className="mt-1 block line-clamp-2 text-xs text-slate-600">{r.titolo}</span>}
-      </button>
+      </LinkApribile>
     </div>
     <div className="space-y-1 px-3 pt-2 text-[11px] text-slate-600">
       {r.modello && <p className="flex items-center gap-1.5 truncate" title={t("Modello")}><LayoutTemplate className="size-3 shrink-0 text-slate-400" /><span className="truncate">{t(r.modello)}</span></p>}

@@ -264,3 +264,18 @@ it("chiuso con Esc, il cursore torna sul preventivo da cui si era aperto", async
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(riga).toHaveFocus());
 });
+
+it("computo scontato dopo l'invio: il popup mostra il totale di adesso e non lo segna vinto col prezzo vecchio", async () => {
+  finti.righe.quotes = { id: "q1", status: "inviata", total: 1220, subtotal: 1000 };
+  monta({ ...computo, stato_unif: "in_corso", stato_raw: "inviata", totale: 1098, computoCambiato: true });
+  await screen.findByText(/Mario Rossi · Rossi Srl/);
+  expect(screen.getAllByText(/1\.?098,00/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/1\.?220,00/)).toBeNull();
+  const menu = screen.getByRole("button", { name: /^Stato commerciale/ });
+  await waitFor(() => expect(menu).toBeEnabled());
+  fireEvent.keyDown(menu, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Segna come vinto/ }));
+  expect((await screen.findByText(/Il computo è cambiato/)).parentElement).toHaveTextContent("Il computo è cambiato");
+  expect(screen.getByRole("link", { name: "Apri il computo" })).toHaveAttribute("href", "/computo");
+  expect(sposta).not.toHaveBeenCalled();
+});

@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { apriNuovaScheda, vuoleNuovaScheda } from "@/lib/nuovaScheda";
 import { Link, useNavigate } from "react-router-dom";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { useDraggable, useDndMonitor } from "@dnd-kit/core";
@@ -315,8 +316,10 @@ export const OrdersPipelineCard = memo(function OrdersPipelineCard({
             if (!isPipelineCardControl(event.target)) listeners?.onTouchStart?.(event);
           }}
           onClick={event => {
-            if (!isDragging && !event.defaultPrevented && !isPipelineCardControl(event.target)) navigate(urlCommessa);
+            if (isDragging || event.defaultPrevented || isPipelineCardControl(event.target)) return;
+            if (vuoleNuovaScheda(event)) apriNuovaScheda(urlCommessa); else navigate(urlCommessa);
           }}
+          onAuxClick={event => { if (event.button === 1 && !isPipelineCardControl(event.target)) apriNuovaScheda(urlCommessa); }}
           onKeyDown={event => {
             if (event.target !== event.currentTarget) return;
             if (event.key === "Enter" || (!isDraggable && event.key === " ")) {

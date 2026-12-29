@@ -1,4 +1,6 @@
 import {OriginaleEstero} from "@/components/fatturazione/OriginaleEstero";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
+import { useTitoloScheda } from "@/lib/titoloScheda";
 import { MOTIVI_STORNO } from "@/lib/fatturazione/motivoStorno";
 import { formatCurrency } from "@/lib/formatters";
 import { EditorFatturaRiferimento } from "./editor/EditorFatturaRiferimento";
@@ -185,6 +187,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   const creaDocumento = createMutation.mutate;
   const { mutate: duplicaDocumento, mutateAsync: duplicaDocumentoAsync, isError: erroreCopia, isPending: copiaInCorso } = useDuplicaDocumentoBozza();
   const { data: loadedDoc, isLoading, isError: erroreLettura, refetch: rileggiEditor, isFetching: letturaInCorso } = useDocumentoFiscale(id);
+  useTitoloScheda([loadedDoc?.numero, nomeCliente(loadedDoc?.cliente_snapshot as never)].filter(Boolean).join(" · "));
   const emittiMutation = useEmittiDocumento();
   const deleteMutation = useDeleteDocumento();
 
