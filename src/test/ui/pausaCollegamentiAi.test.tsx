@@ -11,9 +11,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-const attiva = { data: { mcp_collegamenti_in_pausa: true }, error: null };
-const spenta = { data: { mcp_collegamenti_in_pausa: false }, error: null };
-const errore = { data: null, error: { message: "Dettaglio interno" } };
+const attiva = { data: { mcp_collegamenti_in_pausa: true }, error: null as null };
+const spenta = { data: { mcp_collegamenti_in_pausa: false }, error: null as null };
+const errore = { data: null as null, error: { message: "Dettaglio interno" } };
 
 function monta(ambito: "azienda" | "piattaforma" = "azienda") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });

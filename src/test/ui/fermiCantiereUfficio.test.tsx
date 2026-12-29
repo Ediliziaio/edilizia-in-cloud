@@ -18,9 +18,9 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 const elenco = { data: [{
   id: "fermo", order_id: "ordine", giorno: "2026-12-01", causa: "pioggia",
-  ore_perse: 2, persone: [], note: null, meteo: null,
-}], error: null };
-const errore = { data: null, error: new Error("offline") };
+  ore_perse: 2, persone: [] as string[], note: null as string | null, meteo: null as string | null,
+}], error: null as Error | null };
+const errore = { data: null as null, error: new Error("offline") };
 const csv = () => screen.getByRole("button", { name: "CSV" });
 const periodo = () => screen.getByRole("combobox", { name: "Periodo" });
 

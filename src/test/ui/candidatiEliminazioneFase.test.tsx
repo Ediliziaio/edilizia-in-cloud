@@ -15,7 +15,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/components/shared/PaginaAzienda", () => ({
-  AccantoPagina: () => null,
+  AccantoPagina: (): null => null,
   ComandiPagina: ({ altre }: { altre: Array<{ etichetta: string; onSelect: () => void }> }) =>
     <button onClick={altre[0].onSelect}>{altre[0].etichetta}</button>,
 }));
@@ -28,7 +28,7 @@ vi.mock("@/hooks/useHrCandidati", () => ({
   })) }),
   useFasiSelezione: () => ({ data: [{ id: "fase-a", nome: "Colloquio" }] }),
   useDeleteFase: () => ({ mutate: demo.elimina }),
-  useCandidaturaForms: () => ({ data: [] }),
+  useCandidaturaForms: () => ({ data: [] as unknown[] }),
   useInizializzaFasi: () => ({}),
   useUpsertCandidato: () => ({}),
   useSpostaFase: () => ({}),
