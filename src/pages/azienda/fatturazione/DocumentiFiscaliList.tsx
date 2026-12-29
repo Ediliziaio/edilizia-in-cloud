@@ -1,4 +1,5 @@
 import { pilotaEstere } from "@/lib/fatturazione/estere";
+import { gestiRiga } from "@/lib/nuovaScheda";
 import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
@@ -300,12 +301,10 @@ function DocumentiFiscaliListInner() {
 
   const [incassoImportata, setIncassoImportata] = useState<DocumentoFiscale | null>(null);
   const [daRiaprire, setDaRiaprire] = useState<DocumentoFiscale | null>(null);
-  const apriDocumento = (doc: DocumentoFiscale) => {
-    // Le importate hanno il loro dettaglio, con la stessa impaginazione e senza azioni che creano.
-    if (doc.origine === "importata") navigate(`/azienda/documenti/importata/${doc.id}`);
-    else if (soloBozzeFatture && doc.stato === "bozza" && puoCreare) navigate(`/azienda/documenti/${doc.id}`);
-    else navigate(`/azienda/documenti/${doc.id}/dettaglio`);
-  };
+  // Le importate hanno il loro dettaglio, con la stessa impaginazione e senza azioni che creano.
+  const indirizzoDocumento = (doc: DocumentoFiscale) => doc.origine === "importata" ? `/azienda/documenti/importata/${doc.id}`
+    : soloBozzeFatture && doc.stato === "bozza" && puoCreare ? `/azienda/documenti/${doc.id}` : `/azienda/documenti/${doc.id}/dettaglio`;
+  const apriDocumento = (doc: DocumentoFiscale) => navigate(indirizzoDocumento(doc));
 
   const selectedMonth = filtriUrl.valori.mese || null;
   const setSelectedMonth = (v: string | null) => filtriUrl.imposta("mese", v ?? "");
@@ -1122,7 +1121,7 @@ function DocumentiFiscaliListInner() {
                     <TableRow
                       key={doc.id}
                       className="group cursor-pointer"
-                      onClick={() => apriDocumento(doc)}
+                      {...gestiRiga(indirizzoDocumento(doc), () => apriDocumento(doc))}
                     >
                       {/* Checkbox */}
                       <TableCell className={elencoEmesse ? `${STICKY_SELEZIONE} z-[1] bg-card group-hover:bg-[color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]` : undefined} onClick={(e) => e.stopPropagation()}>
@@ -1133,7 +1132,7 @@ function DocumentiFiscaliListInner() {
                         />
                       </TableCell>
 
-                      {elencoEmesse ? <CelleEmesse doc={doc} colonne={sceltaColonne.colonne} apri={() => apriDocumento(doc)} conto={<ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === doc.id)} loading={contiDocumenti.isLoading} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} />}
+                      {elencoEmesse ? <CelleEmesse doc={doc} indirizzo={indirizzoDocumento(doc)} colonne={sceltaColonne.colonne} apri={() => apriDocumento(doc)} conto={<ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === doc.id)} loading={contiDocumenti.isLoading} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} />}
                       incassa={(payments.scoped?payments.receive:permissions.canManagePayments) && (isDocumentoPagabile(doc)||importataPagabile(doc)) ? ()=>{if(doc.origine==="importata")setIncassoImportata(doc);else setPayTarget(doc);} : undefined}
                       collega={permissions.canViewBilling && !["bozza","annullata","stornata"].includes(doc.stato) && doc.totale_da_pagare>0 ? ()=>setCollegaTarget(doc):undefined} /> : <>
                       {/* Tipo (solo cestino) */}

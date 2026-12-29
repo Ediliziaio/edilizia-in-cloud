@@ -132,7 +132,7 @@ const ALLOWED_VALUES: Partial<Record<keyof WizardData, readonly string[]>> = {
  * la vecchia chiave globale unica faceva riapparire la bozza di un'azienda
  * dentro un'altra (browser condiviso / multi-company).
  */
-function draftKey(progettoId: string | null, scope?: string | null): string {
+export function draftKey(progettoId: string | null, scope?: string | null): string {
   const base = progettoId ? `${LS_KEY_PREFIX}${progettoId}` : LS_KEY_NEW;
   return scope ? `${base}::${scope}` : base;
 }
@@ -355,6 +355,13 @@ export function validatePersistedDraft(value: unknown): PersistedDraft | null {
     completedSteps: normalizeCompletedSteps(value.completedSteps),
     savedAt: value.savedAt,
   };
+}
+
+/** La bozza si salva da sola appena si apre il wizard: senza un cliente e al primo passo non c'è lavoro da ritrovare. */
+export function bozzaFvConContenuto(testo: string): boolean {
+  const d = validatePersistedDraft(JSON.parse(testo));
+  if (!d || Date.now() - d.savedAt > DRAFT_TTL_MS) return false;
+  return d.step > 1 || !!String(d.data.cliente_nome ?? "").trim() || !!String(d.data.cliente_cognome ?? "").trim() || !!String(d.data.indirizzo ?? "").trim();
 }
 
 export function loadPersistedDraft(progettoId: string | null, scope?: string | null): PersistedDraft | null {

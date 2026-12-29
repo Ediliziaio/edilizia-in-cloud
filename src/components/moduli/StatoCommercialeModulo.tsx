@@ -10,6 +10,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
 import { getModuleQuote, type ModuleQuoteRow } from "@/lib/moduli/quoteBridge";
+import { supabase } from "@/integrations/supabase/client";
+import { importoDiverso } from "@/lib/preventivi/computoAggiornato";
 import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { conFirmaDigitale } from "@/lib/preventivi/contrattoFirmato";
 import { salvaSpostamentoPreventivo } from "@/lib/preventivi/salvaSpostamentoPipeline";
@@ -27,6 +29,8 @@ type Props = {
   companyId: string; modulo: Exclude<ModuloCommessa, "fv"> | "computo"; progettoId: string; statoProgetto?: string; onCambiato?: () => void;
   /** Solo il computo: crea il documento del cliente quando non c'è ancora. L'esito (vinto o perso) sta lì. */
   prepara?: () => Promise<string>;
+  /** Solo il computo: il totale di adesso. Se il documento ne ha un altro, «vinto» lo aggiorna prima. */
+  totale?: number | null;
   /** Solo il computo: chi firma di solito, per «Firmato su carta». */
   cliente?: string;
   /** Altre mosse del mestiere (consegnato a mano, archivia…): stanno nello stesso menu. */
@@ -38,7 +42,7 @@ type Props = {
  * trattativa e l'esito (vinto anche senza firma, perso, riapri) in un solo menu, da ogni passo.
  * Non invia niente al cliente: l'invio e la firma restano nel passo PDF.
  */
-export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoProgetto: delProgetto = "bozza", onCambiato, prepara, cliente, altre }: Props) {
+export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoProgetto: delProgetto = "bozza", onCambiato, prepara, totale = null, cliente, altre }: Props) {
   const computo = modulo === "computo";
   const t = useT();
   const conferma = useConfirm();
@@ -57,7 +61,14 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
       if (!computo) return salvaSpostamentoPreventivo(companyId, riga, destinazione);
       if (destinazione === "in_corso") return salvaSpostamentoPreventivo(companyId, riga, destinazione, pianoRiaperturaComputo(documento.data ?? null));
       // Un vinto non si riscrive più: prima il documento prende voci e importi di adesso.
-      const id = documento.data && !(destinazione === "vinto" && documento.data.status === "bozza") ? documento.data.id : await prepara?.();
+      let daPreparare = !documento.data || (destinazione === "vinto" && documento.data.status === "bozza");
+      // Anche un documento inviato può essere rimasto indietro: lo sconto messo dopo non deve sparire dalla commessa.
+      if (!daPreparare && destinazione === "vinto") {
+        const { data, error } = await supabase.from("quotes").select("total").eq("id", documento.data!.id).maybeSingle();
+        if (error || !data) throw new Error("Non riesco a leggere il preventivo: riprova.");
+        daPreparare = importoDiverso(data.total, totale);
+      }
+      const id = daPreparare ? await prepara?.() : documento.data!.id;
       if (!id) throw new Error("Spostamento non disponibile");
       return salvaSpostamentoPreventivo(companyId, { ...riga, id }, destinazione);
     },
@@ -95,9 +106,12 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
     stato_unif: stato, stato_raw: statoProgetto, senzaFirma: stato === "vinto" && !quote?.signed_at, totale: null, data: "", href: "",
   };
 
+  // Nel computo «Crea commessa» chiede di segnarlo vinto da qui: il menu serve anche sul telefono.
+  const classeMenu = computo ? undefined : "max-md:hidden";
+
   // Documento non letto: lo stato del progetto si vede lo stesso, ma fase ed esito non si toccano alla cieca.
   if (documento.isError) return (
-    <MenuStatoCommerciale className="max-md:hidden" stato={stato} statoDocumento={statoDocumentoModulo(statoProgetto)} altre={altre}
+    <MenuStatoCommerciale className={classeMenu} stato={stato} statoDocumento={statoDocumentoModulo(statoProgetto)} altre={altre}
       nota={t("Stato non aggiornato: ricarica la pagina per cambiare fase o esito.")} />
   );
 
@@ -118,7 +132,7 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
   const mosse = computo && prepara && !quote?.signed_at && (aperto || stato === "vinto")
     ? [...(altre ?? []), { chiave: "carta", nome: t("Firmato su carta: carica il contratto"), icona: <FileSignature className="size-4" />, onSelect: () => apriCarta.mutate() }] : altre;
   return <>
-    <MenuStatoCommerciale className="max-md:hidden" altre={mosse} stato={stato} firmaDigitale={conFirmaDigitale(quote)} statoDocumento={scaduto ? "inviata" : computo ? statoProgetto : statoDocumentoModulo(statoProgetto, quote)}
+    <MenuStatoCommerciale className={classeMenu} altre={mosse} stato={stato} firmaDigitale={conFirmaDigitale(quote)} statoDocumento={scaduto ? "inviata" : computo ? statoProgetto : statoDocumentoModulo(statoProgetto, quote)}
       fase={fasiSalvate.data?.get(progettoId)} occupato={occupato} caricamento={documento.isLoading}
       onFase={(f) => salvaFase.mutate(f)}
       onVinto={vinci ? () => void chiedi("vinto") : undefined}

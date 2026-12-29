@@ -7,6 +7,8 @@ import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { RigaDocumento } from "@/types/fatturazione";
+import { calcolaRiga } from "@/lib/fatturazione/calcoli";
+import { articoliOltreContratto, righeScontoContratto } from "@/lib/orders/scontoContratto";
 import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -44,27 +46,23 @@ function fmt(value: number): string {
 /** Riga documento da un articolo (id stabile = item.id → la selezione non salta). */
 export function buildRigaFromItem(item: RigaComposerItem, defaultVat: number): RigaDocumento {
   const qty = item.quantity ?? 1;
-  const unitPrice = item.unit_price ?? 0;
   const discountPct = item.discount_percent ?? 0;
-  const aliquotaNum = item.vat_rate ?? defaultVat;
-  const prezzoNetto = discountPct > 0 ? round2(unitPrice * (1 - discountPct / 100)) : unitPrice;
-  const imponibile = round2(prezzoNetto * qty);
-  const imposta = round2(imponibile * aliquotaNum / 100);
   let descrizione = item.name;
   if (item.description) descrizione += `\n${item.description}`;
-  return {
+  // Prezzo pieno e sconto a parte, col conto dell'editor: il prezzo già scontato PIÙ lo sconto veniva scontato due volte.
+  return calcolaRiga({
     id: item.id,
     numero_linea: 0,
     descrizione,
     quantita: qty,
     unita_misura: unitaDocumento(item.unita_misura),
-    prezzo_unitario: prezzoNetto,
+    prezzo_unitario: item.unit_price ?? 0,
     ...(discountPct > 0 && { sconto_percentuale: discountPct }),
-    imponibile,
-    aliquota_iva: String(aliquotaNum),
-    imposta,
-    totale_riga: round2(imponibile + imposta),
-  };
+    imponibile: 0,
+    aliquota_iva: String(item.vat_rate ?? defaultVat),
+    imposta: 0,
+    totale_riga: 0,
+  });
 }
 
 interface FreeLine {
@@ -110,6 +108,8 @@ export function useRigheComposer({
   open,
   label,
   freeLinesLabel,
+  contratto,
+  conScontoContratto = false,
 }: {
   orderItems: RigaComposerItem[];
   defaultVat: number;
@@ -118,15 +118,21 @@ export function useRigheComposer({
   open: boolean;
   label?: string;
   freeLinesLabel?: string;
+  /** Importo della commessa senza IVA: se gli articoli lo superano (sconto sul totale) lo si dice. */
+  contratto?: number;
+  /** Aggiunge da sé la riga «Sconto», che si può togliere. */
+  conScontoContratto?: boolean;
 }): UseRigheComposerResult {
   const t = useT();
   const [excludedItemIds, setExcludedItemIds] = useState<Set<string>>(new Set());
+  const [senzaSconto, togliSconto] = useState(false);
   const [freeLines, setFreeLines] = useState<FreeLine[]>([]);
   const [draft, setDraft] = useState({ descrizione: "", quantita: "1", prezzo: "", aliquota: "" });
 
   useEffect(() => {
     if (open) {
       setExcludedItemIds(new Set());
+      togliSconto(false);
       setFreeLines([]);
       setDraft({ descrizione: "", quantita: "1", prezzo: "", aliquota: "" });
     }
@@ -137,10 +143,14 @@ export function useRigheComposer({
     [orderItems, excludedItemIds, defaultVat],
   );
 
+  const tutteLeRighe = useMemo(() => orderItems.map((it) => buildRigaFromItem(it, defaultVat)), [orderItems, defaultVat]);
+  const oltre = articoliOltreContratto(tutteLeRighe, contratto);
+
   const righe = useMemo(() => {
     const free = freeLines.map((fl) => freeLineToRiga(fl, defaultVat));
-    return [...includedItemRighe, ...free].map((r, i) => ({ ...r, numero_linea: i + 1 }));
-  }, [includedItemRighe, freeLines, defaultVat]);
+    const sconto = conScontoContratto && !senzaSconto ? righeScontoContratto(includedItemRighe, tutteLeRighe, contratto, t("Sconto")) : [];
+    return [...includedItemRighe, ...sconto, ...free].map((r, i) => ({ ...r, numero_linea: i + 1 }));
+  }, [includedItemRighe, tutteLeRighe, contratto, conScontoContratto, senzaSconto, freeLines, defaultVat, t]);
 
   const totals = useMemo(() => ({
     imponibile: righe.reduce((s, r) => s + r.imponibile, 0),
@@ -210,13 +220,22 @@ export function useRigheComposer({
                       <Checkbox checked={included} onCheckedChange={() => toggleItem(item.id)} className="mt-0.5" />
                       <span className="leading-tight line-clamp-2 text-gray-800">{riga.descrizione}</span>
                       <span className="text-right tabular-nums text-muted-foreground">{testoDelNumero(riga.quantita)}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{fmt(riga.prezzo_unitario)}</span>
+                      <span className="text-right tabular-nums text-muted-foreground">{fmt(riga.prezzo_unitario)}{!!riga.sconto_percentuale && <span className="block text-[10px]">−{testoDelNumero(riga.sconto_percentuale)}%</span>}</span>
                       <span className="text-right tabular-nums text-muted-foreground">{riga.aliquota_iva}%</span>
                       <span className="text-right tabular-nums font-medium">{fmt(riga.totale_riga)}</span>
                     </label>
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {oltre > 0 && (
+            <div role="status" className="space-y-1.5 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+              <p>{t("Gli articoli valgono {articoli}, la commessa {contratto} senza IVA: lo sconto sul totale non è nei prezzi degli articoli.", { articoli: fmt((contratto ?? 0) + oltre), contratto: fmt(contratto ?? 0) })}</p>
+              {conScontoContratto && <label className="flex items-center gap-2 font-medium">
+                <Checkbox checked={!senzaSconto} onCheckedChange={(v) => togliSconto(v !== true)} />{t("Aggiungi la riga «Sconto»")}
+              </label>}
             </div>
           )}
 

@@ -1,5 +1,6 @@
 import { commercialValueVisible } from '@/lib/commercial/access';
 import { useState, useMemo, useRef, useEffect, memo } from "react";
+import { gestiRiga, LinkApribile } from "@/lib/nuovaScheda";
 import { format } from "date-fns";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2 } from "lucide-react";
@@ -456,7 +457,7 @@ export const OpportunityListView = memo(function OpportunityListView({
                       width: "100%",
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
-                    onClick={() => setSelectedOpp(opp)}
+                    {...gestiRiga(`${prefisso}/opportunita?apri=${opp.id}`, () => setSelectedOpp(opp))}
                   >
                     {/* Checkbox */}
                     <div className={cn(fissa, "left-0")} onClick={(e) => e.stopPropagation()}>
@@ -468,9 +469,9 @@ export const OpportunityListView = memo(function OpportunityListView({
                       />
                     </div>
                     <div className={cn(nomeFisso, "gap-1.5")} style={{ left: COLONNE[0][1] }}>
-                      <button type="button" className="truncate text-left font-medium hover:underline" title={opp.name || fullName}>
+                      <LinkApribile to={`${prefisso}/opportunita?apri=${opp.id}`} apri={() => setSelectedOpp(opp)} className="truncate text-left font-medium hover:underline" title={opp.name || fullName}>
                         {opp.name || fullName || "—"}
-                      </button>
+                      </LinkApribile>
                       <RichiestaRipetutaBadge dati={opp.richiesta_ripetuta} compatta />
                     </div>
                     {/* Contatto */}

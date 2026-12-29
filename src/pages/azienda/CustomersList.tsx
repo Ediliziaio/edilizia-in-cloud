@@ -1,4 +1,5 @@
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
+import { apriNuovaScheda, gestiRiga } from "@/lib/nuovaScheda";
 import { StatoRiga } from "@/components/shared/ElencoTelefono";
 import { TastoChiama } from "@/components/shared/ContattoTelefono";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -20,6 +21,7 @@ import {
   Calendar, UserCheck, ChevronLeft, ChevronRight, ShieldOff, Filter, FileSpreadsheet,
   FileText, X, CreditCard, HardHat, MapPin, StickyNote,
   TrendingUp,
+  ExternalLink,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { getAvatarColor } from "@/lib/contactUtils";
@@ -1361,7 +1363,7 @@ function CustomersListInner() {
                     key={customer.id}
                     data-state={isSelected ? "selected" : undefined}
                     className="cursor-pointer hover:bg-muted/40 transition-colors"
-                    onClick={() => navigate(`${schedaBase}/${customer.id}`)}
+                    {...gestiRiga(`${schedaBase}/${customer.id}`, () => navigate(`${schedaBase}/${customer.id}`))}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Checkbox
@@ -1595,6 +1597,10 @@ function CustomersListInner() {
                           <DropdownMenuItem onClick={() => navigate(`${schedaBase}/${customer.id}`)}>
                             <Pencil className="h-4 w-4 mr-2" />
                             {t("Apri scheda")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => apriNuovaScheda(`${schedaBase}/${customer.id}`)}>
+                            <ExternalLink className="h-4 w-4 mr-2" />
+                            {t("Apri in una nuova scheda")}
                           </DropdownMenuItem>
                           {cleanEmail && (
                             <DropdownMenuItem onClick={() => window.location.href = `mailto:${cleanEmail}`}>

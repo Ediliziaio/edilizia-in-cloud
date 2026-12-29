@@ -1,4 +1,5 @@
 import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
+import { apriNuovaScheda, gestiRiga } from "@/lib/nuovaScheda";
 import { maturatoMenoCosti, TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
@@ -7,7 +8,7 @@ import {orderPaymentTiming} from "@/lib/orders/listPayments";
 import React, { useState, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Link, useNavigate } from "react-router-dom";
-import { Download, Eye, Pencil, Trash2, X, ChevronDown, ChevronRight, HardHat, Layers, MoreVertical, Users } from "lucide-react";
+import { Download, ExternalLink, Eye, Pencil, Trash2, X, ChevronDown, ChevronRight, HardHat, Layers, MoreVertical, Users } from "lucide-react";
 import { raggruppaGenerali, sommaFiglie, type RigaAlbero } from "@/lib/orders/listaGenerali";
 import { nettoUnitaInLordo } from "@/lib/orders/incassiCommessa";
 import { unitaInVendita, type MappaGenerali } from "@/hooks/useCommesseGenerali";
@@ -571,7 +572,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                 <TableRow
                   key={vr.key}
                   data-state={isSelected ? "selected" : undefined}
-                  onClick={rowClick(order.id)}
+                  {...gestiRiga(`/azienda/ordini/${order.id}`, rowClick(order.id))}
                   className={`cursor-pointer ${riga.livello === 1 ? "bg-muted/30" : ""}`}
                   style={useVirtual ? { position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${vr.start}px)` } : undefined}
                 >
@@ -832,6 +833,9 @@ export const OrdersTable = React.memo(function OrdersTable({
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => navigate(`/azienda/ordini/${order.id}`)}>
                           <Eye className="h-4 w-4 mr-2" />{t("Apri")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => apriNuovaScheda(`/azienda/ordini/${order.id}`)}>
+                          <ExternalLink className="h-4 w-4 mr-2" />{t("Apri in una nuova scheda")}
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => navigate(`/azienda/ordini/${order.id}/modifica`)}>
                           <Pencil className="h-4 w-4 mr-2" />{t("Modifica")}

@@ -1,4 +1,5 @@
 import { STATUS_MAP } from "@/types/opportunities";
+import { apriNuovaScheda, vuoleNuovaScheda } from "@/lib/nuovaScheda";
 import { commercialValueVisible } from '@/lib/commercial/access';
 import { memo, useState, useMemo, forwardRef } from "react";
 import { differenceInDays } from "date-fns";
@@ -114,10 +115,12 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
     setRiquadro({ spostamento: Math.round(b.right - s.right), larghezza: Math.round(s.width) });
   };
 
-  const handleCardClick = () => {
+  const inNuovaScheda = () => apriNuovaScheda(`${routePrefix}/opportunita?apri=${opportunity.id}`);
+  const handleCardClick = (e: React.MouseEvent) => {
     if (isDragging) return;
-    onClick?.();
+    if (vuoleNuovaScheda(e)) inNuovaScheda(); else onClick?.();
   };
+  const handleCardAuxClick = (e: React.MouseEvent) => { if (e.button === 1 && !(e.target as HTMLElement).closest("a, button")) inNuovaScheda(); };
 
   const stopProp = (e: React.MouseEvent) => e.stopPropagation();
 
@@ -172,6 +175,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
         style={style}
         {...(isOverlay ? {} : { ...attributes, ...listeners })}
         onClick={handleCardClick}
+        onAuxClick={handleCardAuxClick}
         className={cn(
           "bg-background border rounded-md px-2 py-1.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-primary/30 transition-all border-l-[3px]",
           opportunity.status !== "open" && !isDragging && "opacity-80 hover:opacity-100",
@@ -244,6 +248,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
         style={style}
         {...(isOverlay ? {} : { ...attributes, ...listeners })}
         onClick={handleCardClick}
+        onAuxClick={handleCardAuxClick}
         data-scheda-opportunita=""
         className={cn(
           // Densità: padding e interlinea ridotti rispetto a p-3/space-y-2 per

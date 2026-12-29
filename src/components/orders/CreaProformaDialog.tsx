@@ -52,7 +52,7 @@ export function CreaProformaDialog({
   orderId,
   orderCode,
   orderDescription,
-  totalAmount: _totalAmount,
+  totalAmount,
   vatRate,
   customerId,
   customerName,
@@ -85,7 +85,7 @@ export function CreaProformaDialog({
 
   // ── Composizione righe flessibile (articoli selezionabili + righe libere) ──
   const { righe: previewRighe, totals, node: composerNode } = useRigheComposer({
-    orderItems, defaultVat, itemsLoading, open, label: t("Righe proforma"),
+    orderItems, defaultVat, itemsLoading, open, label: t("Righe proforma"), contratto: totalAmount, conScontoContratto: true,
   });
   const totaleLordo = totals.lordo;
 
