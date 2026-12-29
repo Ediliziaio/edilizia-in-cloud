@@ -482,6 +482,26 @@ describe("le sezioni dentro le pagine hanno la loro voce, che le apre già scors
     }
   });
 
+  it("trova la pausa AI in Da approvare e mantiene la pausa pranzo nei calendari", () => {
+    for (const domanda of ["pausa", "Pausa AI", "Pausa di tutti i collegamenti AI", "sospendere i collegamenti AI"]) {
+      expect(cercaImpostazioni(tutte, domanda)[0]?.url, domanda).toBe("/azienda/impostazioni/da-approvare");
+    }
+    expect(titoli(cercaImpostazioni(tutte, "pausa"))).toContain("Appuntamenti e prenotazioni");
+    expect(cercaImpostazioni(tutte, "pausa pranzo")[0]?.url).toBe("/azienda/impostazioni/calendari");
+  });
+
+  it("trova gli assistenti nelle Integrazioni senza esporre la pausa agli utenti non amministratori", () => {
+    const accesso = permessi({ canViewSettingsIntegrations: true });
+    const voci = vociRicercabili(accesso, COMPLETO, false);
+    expect(titoli(cercaImpostazioni(voci, "pausa AI"))).not.toContain("Da approvare");
+    for (const domanda of ["assistenti AI", "connettori AI", "collegamenti AI"]) {
+      expect(titoli(cercaImpostazioni(voci, domanda)), domanda).toContain("Integrazioni");
+      expect(titoli(cercaImpostazioni(vociRicercabili(permessi(), COMPLETO, false), domanda))).not.toContain("Integrazioni");
+      expect(titoli(cercaImpostazioni(vociRicercabili(accesso, COMPLETO, true), domanda))).not.toContain("Integrazioni");
+    }
+    expect(titoli(cercaImpostazioni(voci, "Gemini"))).not.toContain("Integrazioni");
+  });
+
   it("ChatGPT non porta alle chiavi API (non le usa: si collega da Integrazioni)", () => {
     const trovate = titoli(cercaImpostazioni(tutte, "chatgpt"));
     expect(trovate).toContain("Integrazioni");

@@ -67,6 +67,7 @@ import { useAreaVisibile } from "@/hooks/useAreaVisibile";
 import { SilvioActionsBar } from "@/components/silvio/SilvioActionsBar";
 import { SilvioProgrammatePanel } from "@/components/silvio/SilvioProgrammatePanel";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -1761,7 +1762,7 @@ export default function SilvioAIPage() {
 
 /** Dialog "Cosa ricorda Silvio": elenca i fatti memorizzati su questa azienda
  *  (ai_brain_facts) usati nelle risposte. Sola lettura. */
-function MemoriaSilvioDialog({
+export function MemoriaSilvioDialog({
   open,
   onOpenChange,
   companyId,
@@ -1771,19 +1772,22 @@ function MemoriaSilvioDialog({
   companyId?: string;
 }) {
   const t = useT();
-  const { data: facts = [], isLoading } = useQuery({
+  const { data: facts = [], isPending, isFetching, isError, refetch } = useQuery({
+    retry: false,
     queryKey: ["silvio-brain-facts", companyId],
     enabled: open && !!companyId,
     queryFn: async (): Promise<Array<{ id: string; fact_key: string; fact_value: unknown }>> => {
       if (!companyId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("ai_brain_facts" as never)
         .select("id, fact_key, fact_value, updated_at")
         .eq("company_id", companyId)
         .eq("enabled", true)
         .order("updated_at", { ascending: false })
         .limit(60);
-      return (data ?? []) as unknown as Array<{ id: string; fact_key: string; fact_value: unknown }>;
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("Missing memory data");
+      return data as unknown as Array<{ id: string; fact_key: string; fact_value: unknown }>;
     },
   });
 
@@ -1809,8 +1813,15 @@ function MemoriaSilvioDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto space-y-2">
-          {isLoading ? (
-            <div className="py-6 text-center text-sm text-slate-400">{t("Carico la memoria…")}</div>
+          {!companyId ? (
+            <p role="alert" className="py-6 text-center text-sm">{t("Azienda non disponibile.")}</p>
+          ) : isPending || isFetching ? (
+            <div role="status" className="py-6 text-center text-sm text-slate-400">{t("Carico la memoria…")}</div>
+          ) : isError ? (
+            <div className="space-y-3 py-6 text-center text-sm">
+              <p role="alert">{t("Impossibile leggere la memoria di Silvio.")}</p>
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova")}</Button>
+            </div>
           ) : facts.length === 0 ? (
             <div className="py-6 text-center text-sm text-slate-400">
               {t("Silvio non ha ancora memorizzato fatti specifici. Più lo usi, più impara.")}

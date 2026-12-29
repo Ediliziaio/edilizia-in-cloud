@@ -264,12 +264,30 @@ describe("Catalogo render: caricare", () => {
 });
 
 describe("Catalogo render: lettura che fallisce e nomi dei comandi", () => {
-  it("se il catalogo non si legge dice una frase sola, con «Riprova», non il testo grezzo", () => {
+  it.each([true, false])("mostra l’esito solo dopo una lettura riuscita (modifica: %s)", (modifica) => {
+    stato.modifica = modifica;
     stato.catalogo = { assets: [], urls: {}, loading: false, error: "FetchError: boom" };
-    render(<SettingsCatalogoRender />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere il catalogo.");
-    expect(screen.getByRole("button", { name: "Riprova" })).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/boom/);
+    const { rerender } = render(<SettingsCatalogoRender />);
+    expect(screen.getByText("Non riesco a leggere il catalogo.")).toHaveAttribute("role", "alert");
+    expect(document.body.textContent).not.toMatch(/boom|Nessuna foto|Tocca per caricare/);
+
+    stato.catalogo = { assets: [], urls: {}, loading: true, error: null };
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(screen.getByText("Caricamento…")).toBeInTheDocument();
+    expect(screen.queryByText("Non riesco a leggere il catalogo.")).toBeNull();
+    expect(screen.queryByText(/Nessuna foto/)).toBeNull();
+
+    imposta([]);
+    rerender(<SettingsCatalogoRender />);
+    expect(screen.getByText(/Nessuna foto per bagno/)).toBeInTheDocument();
+    expect(Boolean(screen.queryByText(/Tocca per caricare/))).toBe(modifica);
+
+    imposta([LAVABO]);
+    rerender(<SettingsCatalogoRender />);
+    expect(screen.getByRole("img", { name: "Lavabo rovere" })).toBeInTheDocument();
+    expect(screen.queryByText(/Nessuna foto/)).toBeNull();
+    expect(stato.scritture).toHaveLength(0);
+    expect(stato.upload).not.toHaveBeenCalled();
   });
 
   it("i comandi hanno il nome: tipo di prodotto e filtro per categoria", () => {

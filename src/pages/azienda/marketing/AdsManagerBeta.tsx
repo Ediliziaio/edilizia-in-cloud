@@ -3474,7 +3474,7 @@ function TreeRow({
  *   4. Upload immagine + video (con preview)
  *   5. Libreria asset (filtri tipo+formato, delete)
  */
-function CreativeStudioTab({ companyId }: { companyId?: string }) {
+export function CreativeStudioTab({ companyId }: { companyId?: string }) {
   const t = useT();
   // ─── Brief unificato ──────────────────────────────────────────────
   const [brief, setBrief] = useState("Serramenti premium con sopralluogo gratuito e posa certificata");
@@ -3518,31 +3518,31 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
   const qc = useQueryClient();
 
   // Libreria asset reali da ad_media
-  const { data: mediaLib = [] } = useQuery({
+  const mediaQuery = useQuery({
     queryKey: ["ad-media-library", companyId],
     queryFn: async () => {
-      if (!companyId) return [];
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data, error } = await (supabase as any)
-          .from("ad_media")
-          .select("id, name, public_url, thumbnail_url, kind, aspect_ratio, source, ai_prompt, tags, created_at, width_px, height_px")
-          .eq("company_id", companyId)
-          .order("created_at", { ascending: false })
-          .limit(48);
-        if (error) {
-          const msg = String(error.message ?? "");
-          if (msg.includes("does not exist") || msg.includes("schema cache")) return [];
-          throw error;
-        }
-        return (data ?? []) as AdMediaItem[];
-      } catch {
-        return [];
-      }
+      if (!companyId) throw new Error("no_company_id");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any)
+        .from("ad_media")
+        .select("id, name, public_url, thumbnail_url, kind, aspect_ratio, source, ai_prompt, tags, created_at, width_px, height_px")
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false })
+        .limit(48);
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("invalid_ad_media");
+      return data as AdMediaItem[];
     },
     enabled: !!companyId,
+    retry: false,
     staleTime: 30_000,
   });
+  const mediaReady = !!companyId && mediaQuery.isSuccess && !mediaQuery.isFetching && !mediaQuery.isPaused;
+  const mediaLib = mediaReady ? mediaQuery.data : [];
+  const mediaStatus = !companyId ? t("Seleziona un’azienda.")
+    : mediaQuery.isFetching ? t("Caricamento…")
+    : t("Libreria asset non disponibile.");
+  const mediaScope = t("La libreria e i filtri considerano solo i 48 file più recenti.");
 
   // ─── Handlers ────────────────────────────────────────────────────────────────
 
@@ -3804,12 +3804,13 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
         </div>
       )}
 
-      <CreativeQaPanel
+      {mediaReady ? <CreativeQaPanel
         score={creativeQaScore}
         items={creativeQaItems}
         imageAssetsCount={imageAssetsCount}
         videoAssetsCount={videoAssetsCount}
-      />
+        mediaScope={mediaScope}
+      /> : <p className="text-sm text-slate-600">{mediaStatus}</p>}
 
       {/* ─── ROW 1: COPY + IMAGE ─────────────────────────────────────── */}
       <div className="grid gap-5 xl:grid-cols-2">
@@ -4337,9 +4338,10 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
               <div>
                 <CardTitle className="text-base">{t("Libreria asset")}</CardTitle>
                 <CardDescription className="text-[11px]">
-                  {mediaLib.length === 0
+                  {mediaScope}
+                  {mediaReady && <span className="block">{mediaLib.length === 0
                     ? t("Nessun asset ancora · genera o carica")
-                    : t("{n} asset · {n2} AI · {n3} upload", { n: mediaLib.length, n2: mediaLib.filter(m => m.source === "ai_generated").length, n3: mediaLib.filter(m => m.source === "upload").length })}
+                    : t("{n} asset · {n2} AI · {n3} upload", { n: mediaLib.length, n2: mediaLib.filter(m => m.source === "ai_generated").length, n3: mediaLib.filter(m => m.source === "upload").length })}</span>}
                 </CardDescription>
               </div>
             </div>
@@ -4392,7 +4394,14 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
             />
           </div>
           {/* Media grid */}
-          {mediaLib.length === 0 ? (
+          {!mediaReady ? (
+            <div role={mediaQuery.isError && !mediaQuery.isFetching ? "alert" : "status"} className="space-y-2 p-4 text-center text-sm">
+              <p>{mediaStatus}</p>
+              {companyId && !mediaQuery.isFetching && (
+                <Button type="button" variant="outline" onClick={() => void mediaQuery.refetch()}>{t("Riprova")}</Button>
+              )}
+            </div>
+          ) : mediaLib.length === 0 ? (
             <div className="rounded-xl border border-dashed bg-slate-50 p-10 text-center">
               <ImageIcon className="mx-auto mb-2 h-6 w-6 text-slate-400" />
               <p className="text-sm font-semibold text-slate-700">{t("Libreria vuota")}</p>
@@ -4500,11 +4509,13 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
 }
 
 function CreativeQaPanel({
+  mediaScope,
   score,
   items,
   imageAssetsCount,
   videoAssetsCount,
 }: {
+  mediaScope: string;
   score: number;
   items: Array<{ label: string; ok: boolean; detail: string }>;
   imageAssetsCount: number;
@@ -4529,7 +4540,7 @@ function CreativeQaPanel({
               {t("QA creativo advertiser")}
             </CardTitle>
             <CardDescription className="text-xs">
-              {t("Controllo finale per evitare campagne con pochi angoli, asset incompleti o formati deboli.")}
+              {t("Controllo finale per evitare campagne con pochi angoli, asset incompleti o formati deboli.")} {mediaScope}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
