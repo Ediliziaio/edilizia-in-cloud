@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 /** Le funzioni vere della produzione, prima e dopo la strada breve dell'amministratore, sulle stesse righe. */
 const FUNZIONI = readFileSync("src/test/security/fixtures/controlloCommerciale20261229.sql", "utf8");
-const MIGRAZIONE = readFileSync("supabase/migrations-pending/aree_riservate_amministratore_veloce.sql", "utf8");
+const MIGRAZIONE = readFileSync("supabase/migrations/20300131217000_aree_riservate_amministratore_veloce.sql", "utf8");
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const A = id(1), B = id(2), ADMIN = id(11), STAFF = id(12), ESTRANEO = id(13), SUPER = id(14), BLOCCATO = id(15);
 const CAL = id(21), CAL_B = id(22);
