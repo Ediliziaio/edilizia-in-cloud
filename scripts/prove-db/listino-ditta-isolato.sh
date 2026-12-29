@@ -17,13 +17,14 @@ create function has_permission_for_company(uuid,text,uuid) returns boolean langu
 create function puo_vedere_costi(uuid,uuid) returns boolean language sql as $$select $1=$2$$;
 create table subappaltatori(id uuid primary key, company_id uuid, ragione_sociale text);
 create table external_teams(id uuid, company_id uuid, subappaltatore_id uuid, is_active boolean, created_at timestamptz);
-create table tariffe_aziendali(id uuid primary key, company_id uuid, tipo text, nome text, codice text, unita text, unita_fatturazione text, prezzo_costo numeric, costo_interno numeric, costo_default numeric, subappaltatore_id uuid, external_team_id uuid);
+create table tariffe_aziendali(id uuid primary key, company_id uuid, tipo text, nome text, codice text, unita text, unita_fatturazione text, prezzo_costo numeric, costo_interno numeric, costo_default numeric, prezzo_vendita numeric, custom_field_values jsonb, subappaltatore_id uuid, external_team_id uuid);
 create table tariffa_costi_varianti(id uuid primary key default gen_random_uuid(), company_id uuid, tariffa_id uuid references tariffe_aziendali, nome text, descrizione text, modalita_contabile text, external_team_id uuid, subappaltatore_id uuid, costo numeric, valid_from date, valid_to date, is_default boolean, attivo boolean default true, sort_order int default 0, created_at timestamptz default now());
 create table orders(id uuid,company_id uuid,status text);
 create table order_external_teams(phase_id uuid, external_team_id uuid, order_id uuid, costo_origine text);
 insert into subappaltatori values ('00000000-0000-0000-0000-000000000002',auth.uid(),'Beta'),('00000000-0000-0000-0000-000000000003',gen_random_uuid(),'Altra');
 insert into tariffe_aziendali(id,company_id) values ('00000000-0000-0000-0000-000000000004',auth.uid());
 \i supabase/migrations/20291213110000_listino_ditta_atomico.sql
+\i supabase/migrations/20300201180000_listino_ditta_importi_distinti.sql
 grant usage on schema auth to authenticated;
 grant select,insert,update,delete on all tables in schema public to authenticated;
 alter table tariffe_aziendali enable row level security;
@@ -51,13 +52,74 @@ save 2026-03-01 "[$new,{\"tariffa_id\":\"$t\",\"costo\":28}]"
 test "$(sql -c "select string_agg(costo::text,',' order by valid_from) from tariffa_costi_varianti where tariffa_id='$t'")" = 25,28
 test "$(sql -c "select valid_to from tariffa_costi_varianti where costo=25")" = 2026-02-28
 test "$(sql -c "select costo from tariffa_costi_varianti v join tariffe_aziendali t on t.id=v.tariffa_id where t.codice='P1'")" = 18
+test "$(sql -c "select costo_interno is null and prezzo_vendita is null from tariffe_aziendali where codice='P1'")" = t
 sql -c "create policy blocca on tariffa_costi_varianti as restrictive for update to authenticated using (false)"
 expected="non autorizzata" fails 2026-03-01 "[{\"tariffa_id\":\"$t\",\"costo\":29}]"
 sql -c "drop policy blocca on tariffa_costi_varianti"
 save 2026-03-01 "[{\"tariffa_id\":\"$t\",\"costo\":null}]"
 test "$(sql -c "select count(*) from tariffa_costi_varianti where costo=28 and not attivo")" = 1
 echo 'OK permessi, doppioni, rollback, concorrenza, storico e import'
-if [[ "${1:-}" = "--browser" ]]; then node scripts/prove-db/listino-ditta-browser.mjs "$d"; fi
+if [[ "${1:-}" = "--browser" ]]; then
+  sql <<'SQL'
+update tariffe_aziendali set nome='Posa pavimento in gres porcellanato', codice='PAV.01', unita='mq', costo_interno=24, prezzo_vendita=42 where nome is null;
+update tariffe_aziendali set nome='Posa battiscopa in ceramica', codice='PAV.02', costo_interno=16, prezzo_vendita=17 where codice='P1';
+insert into tariffe_aziendali(id,company_id,nome,codice,unita,costo_interno,prezzo_vendita)
+values (gen_random_uuid(),auth.uid(),'Rimozione pavimento esistente','DEM.01','mq',10,18),
+       (gen_random_uuid(),auth.uid(),'Demolizione tramezzi in laterizio','DEM.02','mq',21,36),
+       (gen_random_uuid(),auth.uid(),'Posa rivestimento bagno','PAV.03','mq',26,48);
+insert into tariffa_costi_varianti(company_id,tariffa_id,subappaltatore_id,nome,costo,valid_from)
+select company_id,id,'00000000-0000-0000-0000-000000000002','Beta',costo_interno-2,'2026-03-01'
+from tariffe_aziendali where codice in ('DEM.01','DEM.02');
+SQL
+  node scripts/prove-db/listino-ditta-browser.mjs "$d"
+fi
+
+# Verifica con i corpi SQL reali e una transazione separata dal collaudo browser.
+{
+cat <<'SQL'
+begin;
+alter table order_external_teams add column id uuid default gen_random_uuid(), add column cost_preventivo numeric, add column vat_rate numeric default 0;
+create table order_work_phases(id uuid, order_id uuid);
+create table order_work_phase_voci(phase_id uuid, tariffa_id uuid, quantita numeric, costo_manodopera numeric);
+grant select,insert on order_work_phases,order_work_phase_voci to authenticated;
+SQL
+base=supabase/migrations/20290213200000_listino_ditta_revisione.sql
+sed -n '/^create or replace function public.ditte_ricalcola_previsto(/,/^grant execute on function public.ditte_ricalcola_previsto(/p' "$base"
+sed -n '/^create or replace function public.listino_ditta_ricalcola_previsto(/,/^grant execute on function public.listino_ditta_ricalcola_previsto(/p' "$base"
+cat <<'SQL'
+set local role authenticated;
+do $$
+declare
+  d uuid := '00000000-0000-0000-0000-000000000002';
+  team uuid := gen_random_uuid();
+  voce uuid := gen_random_uuid();
+  o uuid;
+  f uuid;
+  oggi date := (now() at time zone 'Europe/Rome')::date;
+  prezzi numeric[];
+begin
+  insert into external_teams values(team,auth.uid(),d,true,now());
+  insert into tariffe_aziendali(id,company_id,nome,prezzo_vendita,costo_interno) values(voce,auth.uid(),'Posa di prova',35,20);
+  for i in 1..3 loop
+    o := gen_random_uuid(); f := gen_random_uuid();
+    insert into orders values(o,auth.uid(),case when i=3 then 'completed' else 'open' end);
+    insert into order_work_phases values(f,o);
+    insert into order_work_phase_voci values(f,voce,10,20);
+    insert into order_external_teams(phase_id,external_team_id,order_id,costo_origine,cost_preventivo)
+      values(f,team,o,case when i=2 then 'manuale' else 'preventivo' end,200+i);
+  end loop;
+  perform public.listino_ditta_salva(d,oggi,jsonb_build_array(jsonb_build_object('tariffa_id',voce,'costo',14.50)));
+  perform public.listino_ditta_salva(d,oggi+1,jsonb_build_array(jsonb_build_object('tariffa_id',voce,'costo',18)));
+  select array_agg(cost_preventivo order by cost_preventivo) into prezzi from order_external_teams;
+  if prezzi is distinct from array[145,202,203]::numeric[] then raise exception 'Previsti inattesi %',prezzi; end if;
+  if not exists(select from tariffe_aziendali where id=voce and prezzo_vendita=35 and costo_interno=20) then
+    raise exception 'Alterata tariffa aziendale';
+  end if;
+end $$;
+rollback;
+SQL
+} | sql
+echo 'OK commessa aperta, costo manuale, commessa chiusa, prezzo futuro, vendita e costo aziendale'
 
 # Controllo dei ricavi. Solo registro e guardia di lettura della migrazione,
 # su tabelle ridotte nel medesimo cluster usa e getta.

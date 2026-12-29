@@ -12,6 +12,8 @@ export async function verificaMobile({
   leggiPrezzo,
 }) {
   const adapters = {
+    // L’editor completo usa il router e i provider delle impostazioni, testati nella suite React.
+    "@/pages/azienda/settings/SettingsTariffe": "export const ModificaVoceDitta=()=>null;",
     "@/integrations/supabase/client": request
       ? `
     import {createClient} from '@supabase/supabase-js';
@@ -26,7 +28,7 @@ export async function verificaMobile({
       rpc: (name,args)=>window.salva(name,args).then(data=>({data})),
     };`,
     "@/hooks/usePermissions":
-      "export const usePermissions=()=>({canViewCosts:true,canEditSettingsPricing:true});",
+      "export const usePermissions=()=>({canViewCosts:true,canViewMargins:true,canEditSettingsPricing:true});",
     "@/contexts/AuthContext":
       "export const useAuth=()=>({user:{id:'locale'}});",
     "@/lib/campo/lingua/LinguaCampo":
@@ -102,7 +104,7 @@ export async function verificaMobile({
       if (url.pathname !== "/") return route.abort();
       return route.fulfill({
         contentType: "text/html",
-        body: '<meta name="viewport" content="width=device-width"><main></main>',
+        body: '<meta name="viewport" content="width=device-width"><main style="padding:16px"></main>',
       });
     });
     await page.goto("http://localhost/");
@@ -135,13 +137,15 @@ export async function verificaMobile({
     await page.addScriptTag({ content: js.outputFiles[0].text });
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
-    await click("Voce sua");
+    await click("Aggiungi lavorazione");
     await page.getByLabel("Nome", { exact: true }).fill("Demolizione");
-    await page.getByRole("dialog").getByRole("combobox").click();
+    await page.getByRole("dialog").getByRole("combobox", { name: "Unità di misura" }).click();
     await page.getByRole("option", { name: "giornata", exact: true }).click();
     await page.getByLabel("Prezzo della ditta", { exact: true }).fill("12,50");
+    await page.getByLabel("Vendita cliente", { exact: true }).fill("30");
+    await page.getByRole("dialog").getByLabel("Costo aziendale", { exact: true }).fill("20");
     await click("Aggiungi");
-    const campo = page.getByLabel("Prezzo di Beta per Demolizione");
+    const campo = page.getByLabel("Prezzo di Beta per Demolizione", { exact: true });
     await campo.waitFor();
     if (sql)
       assert.equal(
@@ -150,7 +154,24 @@ export async function verificaMobile({
         ),
         "gg",
       );
+    if (sql) assert.equal(sql("select prezzo_vendita=30 and costo_interno=20 and custom_field_values->>'_gruppo_lavorazione'='demolizioni' from tariffe_aziendali where nome='Demolizione'"), "t");
     assert.equal(await campo.inputValue(), "12,50");
+    if (sql) {
+      await page.getByText("58,3%", { exact: true }).waitFor();
+      if (css) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.equal(await campo.locator("xpath=ancestor::tr").locator("td, th").count(), 12);
+      if (css) {
+        const panel = page.getByRole("region", {name:"Confronto prezzi per lavorazione"});
+        assert.ok(await panel.evaluate(el => el.scrollWidth > el.clientWidth));
+        await panel.evaluate(el => {el.scrollLeft=0;});
+      }
+      if (process.env.LISTINO_PREVIEW) {
+        await page.screenshot({path: process.env.LISTINO_PREVIEW + "-mobile.png", fullPage:true});
+        await page.setViewportSize({width:1440,height:650});
+        await page.screenshot({path: process.env.LISTINO_PREVIEW + "-desktop.png"});
+        await page.setViewportSize({width:375,height:812});
+      }
+    }
     await campo.fill("15,25");
     await click("Salva il listino");
     await page
