@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Ref } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 /** L'indirizzo a tempo del video: uno solo per il lettore e per le schermate. */
@@ -20,9 +20,9 @@ export function useIndirizzoVideo(file?: string) {
 }
 
 /** Il video si vede subito, fermo: parte solo se si preme, e prima di allora scarica solo l'inizio. */
-export function VideoGuida({ url, errore, riprova, titolo }: { url?: string; errore: boolean; riprova: () => void; titolo: string }) {
+export function VideoGuida({ url, errore, riprova, titolo, lettore }: { url?: string; errore: boolean; riprova: () => void; titolo: string; lettore?: Ref<HTMLVideoElement> }) {
   if (url) {
-    return <video className="max-h-[70vh] w-full rounded-lg border bg-slate-900" controls playsInline preload="metadata" crossOrigin="anonymous"
+    return <video ref={lettore} className="max-h-[70vh] w-full rounded-lg border bg-slate-900" controls playsInline preload="metadata" crossOrigin="anonymous"
       src={url + "#t=0.1"} aria-label={`Video: ${titolo}`} />;
   }
   return (

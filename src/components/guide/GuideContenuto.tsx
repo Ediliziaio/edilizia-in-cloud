@@ -99,10 +99,10 @@ export default function GuideContenuto() {
       {archivio && (corso ? (
         <div className="space-y-3">
           {indietro(aperta ? "Tutte le lezioni del corso" : "Tutti i corsi", () => aperta ? vai(undefined) : apriCorso(undefined))}
-          <header className={cn("space-y-2 rounded-2xl p-4 text-white sm:p-5", copertina(corso.id, aree.findIndex(a => a.id === corso.id)).tinta)}>
-            <h2 className="text-lg font-bold sm:text-xl">{corso.titolo}</h2>
+          <header className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl px-4 py-2.5 text-white", copertina(corso.id, aree.findIndex(a => a.id === corso.id)).tinta)}>
+            <h2 className="text-base font-bold">{corso.titolo}</h2>
             <p className="text-sm">{fatte(corso) === 1 ? "1 lezione fatta" : `${fatte(corso)} lezioni fatte`} su {corso.lezioni.length}</p>
-            <Progress value={(fatte(corso) / corso.lezioni.length) * 100} aria-label="Avanzamento nel corso" className="h-2 bg-white/30 [&>div]:bg-white" />
+            <Progress value={(fatte(corso) / corso.lezioni.length) * 100} aria-label="Avanzamento nel corso" className="h-2 min-w-32 flex-1 bg-white/30 [&>div]:bg-white" />
           </header>
           {aperta ? (
             <div className="space-y-3">

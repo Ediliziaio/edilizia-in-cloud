@@ -1,9 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronRight, Play } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { apribile, caricaArchivio, creaRicerca, filtroPermessi, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
 import { guideDellaPagina } from "./dellaPagina";
@@ -53,6 +55,15 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
   const d = letta?.id === voce.id ? letta.d : undefined;
   const video = useIndirizzoVideo(d?.video);
   const foto = useSchermate(video.url, d?.schermate);
+  const utente = useAuth().user?.id ?? "";
+  const lettore = useRef<HTMLVideoElement>(null);
+  function vaiAlVideo(secondo: number) {
+    const v = lettore.current;
+    if (!v) return;
+    v.currentTime = Math.max(0, secondo - 2); // due secondi prima: si vede arrivare il puntatore
+    v.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    void v.play()?.catch(() => { /* il browser può voler un altro tocco: il video è già al punto */ });
+  }
   const correlate = (d?.correlate ?? []).flatMap(id => vicine.filter(v => v.id === id)).slice(0, 4);
   return (
     <article className="space-y-3 text-sm [container-type:inline-size]" aria-label={voce.titolo}>
@@ -66,7 +77,7 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
       {d && <div className={LARGO.griglia}>
         <div className={LARGO.lato}>
           <div className="order-1 space-y-3">
-            {d.video && <VideoGuida key={d.video} {...video} titolo={voce.titolo} />}
+            {d.video && <VideoGuida key={d.video} {...video} titolo={voce.titolo} lettore={lettore} />}
             {apribile(voce.percorso) && (
               <Link to={voce.percorso} onClick={chiudi} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">
                 Apri la pagina<ArrowRight aria-hidden className="h-4 w-4" />
@@ -88,7 +99,8 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
           {d.risposta && <p className="text-base">{d.risposta}</p>}
           {d.requisiti && <p className="rounded-lg bg-blue-50 px-3 py-2.5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-200"><strong>Prima di iniziare</strong> {d.requisiti}</p>}
           {d.attenzione && <p className="rounded-md border-l-4 border-orange-500 bg-orange-50 px-3 py-2 dark:bg-orange-500/10"><strong>Attenzione</strong> {d.attenzione}</p>}
-          <PassiGuida key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={foto} />
+          <PassiGuida key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={foto}
+            chiave={`eic-passi:${utente}:${voce.id}`} vaiAlVideo={d.video && video.url ? vaiAlVideo : undefined} />
           {d.verifica && <p className="rounded-lg bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><strong>Come sai che è riuscito</strong> {d.verifica}</p>}
           <div className="space-y-2">
             {(d.esempio || d.campi || d.effetti || d.correzione || d.dopo) && <Richiusa titolo="Per saperne di più">
@@ -155,7 +167,9 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   );
 
   if (!cercando || !esito) {
-    const qui = domanda ? [] : guideDellaPagina(guide, pathname);
+    // Prima i lavori di tutti i giorni («come faccio una fattura»), poi le altre guide della pagina.
+    const principali = new Set(domanda ? [] : guideDiTuttiIGiorni(guide).flatMap(c => c.guide));
+    const qui = domanda ? [] : guideDellaPagina([...principali, ...guide.filter(g => !principali.has(g))], pathname);
     return <>
       {qui.length > 0 && <div className="mb-6 space-y-4">
         {aperta ? <>{indietro("Torna alle guide di questa pagina")}<Guida voce={aperta} {...comuni} /></>

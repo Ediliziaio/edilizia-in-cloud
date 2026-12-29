@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { DettaglioGuida } from "@/lib/guide/archivio";
 
@@ -15,25 +16,56 @@ function Schermata({ src, momento, alt, grande }: { src: string; momento: Moment
   );
 }
 
-export function PassiGuida({ passi, momenti, foto }: { passi: string[]; momenti?: Momento[]; foto: Record<number, string> }) {
+function leggiFatti(chiave: string): number[] {
+  try { return JSON.parse(localStorage.getItem(chiave) ?? "[]"); } catch { return []; }
+}
+
+/** I passi spuntati restano su questo dispositivo: chi chiude la guida a metà riparte da dove era. */
+export function PassiGuida({ passi, momenti, foto, chiave, vaiAlVideo }: {
+  passi: string[]; momenti?: Momento[]; foto: Record<number, string>; chiave: string; vaiAlVideo?: (secondo: number) => void;
+}) {
   const [aperta, apri] = useState<number>();
+  const [fatti, imposta] = useState(() => leggiFatti(chiave).filter(i => i < passi.length));
+  function segna(nuovi: number[]) {
+    imposta(nuovi);
+    try { localStorage.setItem(chiave, JSON.stringify(nuovi)); } catch { /* memoria piena o spenta */ }
+  }
   return (
     <section aria-label="Come si fa" className="space-y-3">
-      <h4 className="text-sm font-semibold">Come si fa</h4>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-sm font-semibold">Come si fa</h4>
+        {fatti.length === 0 ? <p className="text-xs text-muted-foreground">Premi il numero quando hai fatto un passo</p>
+          : <p className="text-xs text-muted-foreground" role="status">{fatti.length} di {passi.length} fatti · <button type="button" className="underline" onClick={() => segna([])}>Ricomincia</button></p>}
+      </div>
       <ol className="space-y-4">
-        {passi.map((testo, i) => (
-          <li key={i} className="space-y-2">
-            <p className="flex gap-2.5">
-              <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{i + 1}</span>
-              <span className="min-w-0 pt-0.5">{testo}</span>
-            </p>
-            {foto[i] ? (
-              <button type="button" className="block w-full cursor-zoom-in" aria-label={`Ingrandisci la schermata del passo ${i + 1}`} onClick={() => apri(i)}>
-                <Schermata src={foto[i]} momento={momenti?.[i] ?? null} alt={`Schermata del passo ${i + 1}`} />
-              </button>
-            ) : momenti?.[i] && <span aria-hidden className="block aspect-video w-full rounded-lg bg-muted" />}
-          </li>
-        ))}
+        {passi.map((testo, i) => {
+          const fatto = fatti.includes(i);
+          const momento = momenti?.[i];
+          return (
+            <li key={i} className="space-y-2">
+              <div className="flex gap-2.5">
+                <button type="button" aria-pressed={fatto} aria-label={`Passo ${i + 1} fatto`} onClick={() => segna(fatto ? fatti.filter(n => n !== i) : [...fatti, i])}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white ${fatto ? "bg-emerald-600" : "bg-primary"}`}>
+                  {fatto ? <Check aria-hidden className="h-4 w-4" /> : i + 1}
+                </button>
+                <div className="min-w-0 flex-1 pt-1">
+                  <p className={fatto ? "text-muted-foreground" : undefined}>{testo}</p>
+                  {momento && vaiAlVideo && !fatto && (
+                    <button type="button" className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs font-medium text-primary" onClick={() => vaiAlVideo(momento[0])}>
+                      <Play aria-hidden className="h-3.5 w-3.5" />Guarda nel video
+                    </button>
+                  )}
+                </div>
+              </div>
+              {/* Un passo fatto si richiude: per rivedere la schermata basta togliere la spunta. */}
+              {!fatto && (foto[i] ? (
+                <button type="button" className="block w-full cursor-zoom-in" aria-label={`Ingrandisci la schermata del passo ${i + 1}`} onClick={() => apri(i)}>
+                  <Schermata src={foto[i]} momento={momento ?? null} alt={`Schermata del passo ${i + 1}`} />
+                </button>
+              ) : momento && <span aria-hidden className="block aspect-video w-full rounded-lg bg-muted" />)}
+            </li>
+          );
+        })}
       </ol>
       <Dialog open={aperta !== undefined} onOpenChange={si => !si && apri(undefined)}>
         <DialogContent aria-describedby={undefined} className="w-[96vw] max-w-[96vw] p-3">
