@@ -8,7 +8,12 @@ export const CATEGORIE = [
   { id: "persone", titolo: "Persone, accessi e scadenze", testo: "Ferie, utenti e permessi, cose da fare e documenti dell’azienda.", prefissi: ["pers", "acc", "att", "doc", "sede"] },
 ] as const;
 
+/** Guide che per il codice starebbero in un argomento ma parlano di un altro. */
+const ALTROVE: Record<string, (typeof CATEGORIE)[number]["id"]> = {
+  "costi-computo-prezzo-subappaltatore": "clienti",
+};
+
 export function guideDiTuttiIGiorni<T extends { id: string }>(guide: T[]) {
-  return CATEGORIE.map(c => ({ ...c, guide: guide.filter(g => (c.prefissi as readonly string[]).includes(g.id.split("-")[0])) }))
+  return CATEGORIE.map(c => ({ ...c, guide: guide.filter(g => ALTROVE[g.id] ? ALTROVE[g.id] === c.id : (c.prefissi as readonly string[]).includes(g.id.split("-")[0])) }))
     .filter(c => c.guide.length > 0);
 }

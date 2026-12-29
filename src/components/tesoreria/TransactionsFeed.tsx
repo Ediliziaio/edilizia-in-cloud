@@ -309,6 +309,8 @@ function ScopedFeed({
     queryFn: () => bankRpc<Record<string, {esito: string | null; natura: string | null; il: string | null}>>(
       "tesoreria_esiti_pagina", { p_company: companyId, p_ids: idsPagina }),
     enabled: !!companyId && !validation && idsPagina.length > 0 && perms.canReconcileBankTransactions,
+    // Una riga che entra o esce dalla pagina cambia la chiave: gli esiti della stessa azienda restano finché arrivano i nuovi.
+    placeholderData: (prima, query) => (query?.queryKey[1] === companyId ? prima : undefined),
     retry: false,
     refetchInterval: query => Object.values(query.state.data ?? {}).some(e => !e.esito) ? 60000 : false,
   });
@@ -985,10 +987,12 @@ function ScopedFeed({
         );
       })}
       <AvvisoImportBanca companyId={companyId} soloGuasti />
-      {!validation && !data.isFetching && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
-      {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && analisi.isError &&
+      {/* Durante una rilettura in sottofondo questi pezzi restano dove sono (29/12/2026): con `isFetching` sparivano e tornavano
+          a ogni cambio dei conti, e l'elenco saliva e scendeva sotto il mouse. */}
+      {!validation && !data.isPending && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
+      {perms.canReconcileBankTransactions && !validation && !data.isPending && !data.isError && analisi.isError &&
         <button className="text-sm underline" onClick={() => void analisi.refetch()}>{tr("Analisi non disponibile · Riprova")}</button>}
-      {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && !analisi.isError && aperti.length > 0 && (
+      {perms.canReconcileBankTransactions && !validation && !data.isPending && !data.isError && !analisi.isError && aperti.length > 0 && (
         <details className="px-1 text-xs text-muted-foreground [&[open]]:rounded-xl [&[open]]:border [&[open]]:bg-card [&[open]]:p-3">
           <summary className="cursor-pointer">
             <strong className="font-semibold text-foreground">{tr("Regole automatiche · pagina corrente")}</strong> · {daControllare.length} {tr("da verificare")} · {aperti.length - daControllare.length - attesa} {tr("con riscontro univoco")} · {attesa} {tr("in attesa di analisi")}

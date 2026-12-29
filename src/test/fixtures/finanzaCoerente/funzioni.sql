@@ -673,7 +673,11 @@ begin
       else
         v_prefisso := coalesce(v_ana.prefisso_nc, 'NC');
         -- come le fatture: a inizio anno la serie delle note riparte da 1
-        if coalesce(v_ana.anno_corrente_nc, 0) < p_anno then
+        if p_anno < coalesce(v_ana.anno_corrente_nc, p_anno) then
+          -- Datata a un anno già chiuso: il numero seguente di quell'anno, senza toccare il contatore.
+          select coalesce(max(d.numero_progressivo), 0) + 1 into v_contatore from public.documenti_fiscali d
+           where d.company_id = p_company_id and d.tipo = 'nota_credito' and d.anno = p_anno and d.numero not like 'Bozza %';
+        elsif coalesce(v_ana.anno_corrente_nc, 0) < p_anno then
           update public.anagrafica_azienda set ultimo_numero_nc = 1, anno_corrente_nc = p_anno where company_id = p_company_id returning ultimo_numero_nc into v_contatore;
         else
           update public.anagrafica_azienda set ultimo_numero_nc = coalesce(ultimo_numero_nc, 0) + 1 where company_id = p_company_id returning ultimo_numero_nc into v_contatore;
@@ -681,7 +685,15 @@ begin
       end if;
     when 'ddt' then
       v_prefisso := coalesce(v_ana.prefisso_ddt, 'DDT');
-      update public.anagrafica_azienda set ultimo_numero_ddt = ultimo_numero_ddt + 1 where company_id = p_company_id returning ultimo_numero_ddt into v_contatore;
+      -- Come le altre serie: a inizio anno riparte da 1. Senza anno della serie si prosegue, per non ripetere numeri.
+      if p_anno < coalesce(v_ana.anno_corrente_ddt, p_anno) then
+        select coalesce(max(d.numero_progressivo), 0) + 1 into v_contatore from public.documenti_fiscali d
+         where d.company_id = p_company_id and d.tipo = 'ddt' and d.anno = p_anno;
+      elsif coalesce(v_ana.anno_corrente_ddt, p_anno) < p_anno then
+        update public.anagrafica_azienda set ultimo_numero_ddt = 1, anno_corrente_ddt = p_anno where company_id = p_company_id returning ultimo_numero_ddt into v_contatore;
+      else
+        update public.anagrafica_azienda set ultimo_numero_ddt = coalesce(ultimo_numero_ddt, 0) + 1, anno_corrente_ddt = p_anno where company_id = p_company_id returning ultimo_numero_ddt into v_contatore;
+      end if;
     when 'preventivo' then
       v_prefisso := coalesce(v_ana.prefisso_preventivo, 'PRV');
       if coalesce(v_ana.anno_corrente_preventivo, 0) < p_anno then

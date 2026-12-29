@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const rata = (id: string, forn: string, n: number, imp: number): Record<string, unknown> => ({
@@ -29,6 +29,7 @@ const CONFRONTO = (conDocumenti: boolean): Record<string, unknown> => ({
 });
 
 let conDocumenti = false;
+let proposta: Record<string, unknown> = PROPOSTA;
 vi.mock("@/integrations/supabase/client", () => {
   const chain = () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,8 +39,10 @@ vi.mock("@/integrations/supabase/client", () => {
     return b;
   };
   return { supabase: { from: vi.fn(() => chain()), functions: { invoke: vi.fn() }, rpc: vi.fn(async (nome: string) => {
-    if (nome === "distinta_proposta") return { data: PROPOSTA, error: null };
+    if (nome === "distinta_proposta") return { data: proposta, error: null };
     if (nome === "distinta_confronto") return { data: CONFRONTO(conDocumenti), error: null };
+    if (nome === "distinta_abbina") return { data: { rate: 2, importo: 18350 }, error: null };
+    if (nome === "distinta_disfa") return { data: { rate: 2 }, error: null };
     return { data: null, error: null };
   }) } };
 });
@@ -52,7 +55,26 @@ function disegna() {
 }
 
 describe("DistintaRibaDialog: il PDF della banca è il primo passo", () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); proposta = PROPOSTA; vi.restoreAllMocks(); });
+
+  it("chiusa la distinta, l'elenco «Distinte e addebiti» si rilegge", async () => {
+    conDocumenti = false;
+    proposta = { ...PROPOSTA, residuo: 18350, importo_banca: 18350 };
+    const rilette = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    disegna();
+    fireEvent.click(await screen.findByText(/^Chiudi (la distinta|\d+ rate)/));
+    await waitFor(() => expect(rilette).toHaveBeenCalledWith({ queryKey: ["distinte-registro", "c1"] }));
+  });
+
+  it("disfatto l'abbinamento, l'elenco si rilegge", async () => {
+    conDocumenti = false;
+    proposta = { ...PROPOSTA, riconciliato: true, residuo: 0 };
+    const rilette = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    disegna();
+    fireEvent.click(await screen.findByText("Disfà l'abbinamento"));
+    fireEvent.click(screen.getByText("Sì, disfà"));
+    await waitFor(() => expect(rilette).toHaveBeenCalledWith({ queryKey: ["distinte-registro", "c1"] }));
+  });
 
   it("senza documenti: prima il caricamento del PDF, poi «scegli a mano»; un solo comando di chiusura e niente tabella vuota", async () => {
     conDocumenti = false;

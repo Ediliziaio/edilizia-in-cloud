@@ -13,7 +13,7 @@ import type { Scadenza } from "@/hooks/useScadenzario";
 const riga = (id: string, extra = {}) => ({ id, company_id: "demo", description: id, direction: "uscita", tipo: "pagamento_fornitore", status: "da_pagare", amount: 100, paid_amount: 0, due_date: "2026-12-20", notes: null, ...extra }) as unknown as Scadenza;
 const disegna = (solaLettura: boolean) => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
   <ScadenzarioTable scadenze={[riga("a-mano"), riga("dal-costo", { auto_source: "fonte_costo", cost_id: "c1" })]} solaLettura={solaLettura}
-    onMarkPaid={vi.fn()} onCancel={vi.fn()} contiDocumenti={{ data: [], isFetching: false, isError: false, refetch: vi.fn() }} />
+    onMarkPaid={vi.fn()} onCancel={vi.fn()} contiDocumenti={{ data: [], isLoading: false, isError: false, refetch: vi.fn() }} />
 </QueryClientProvider></MemoryRouter>);
 afterEach(cleanup);
 

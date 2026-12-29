@@ -218,7 +218,7 @@ export default function FattureEmesseImportate() {
                         </TableCell>
                           ),
                           conto: (
-                        <TableCell><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>
+                        <TableCell><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === f.id)} loading={contiDocumenti.isLoading} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>
                           ),
                           descrizione: (
                         <TableCell className="min-w-52 max-w-72 text-xs">
