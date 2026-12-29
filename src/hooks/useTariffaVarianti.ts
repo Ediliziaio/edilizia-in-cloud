@@ -1,3 +1,4 @@
+import { LISTINO_DITTA_KEYS } from "@/lib/tariffeQueryKeys";
 /**
  * Hook per varianti costo manodopera associate a una tariffa.
  *
@@ -109,6 +110,7 @@ export function useTariffaVariantiMutations() {
   const invalidateBoth = (tariffaId: string) => {
     qc.invalidateQueries({ queryKey: ["tariffa-varianti", tariffaId] });
     qc.invalidateQueries({ queryKey: ["tariffa-costi-varianti"] });
+    for (const queryKey of LISTINO_DITTA_KEYS) void qc.invalidateQueries({ queryKey });
   };
 
   const createVariante = useMutation({
