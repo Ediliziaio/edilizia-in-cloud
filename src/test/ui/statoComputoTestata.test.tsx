@@ -14,14 +14,16 @@ vi.mock("@/components/marketing/preventivi/FaseCommerciale", () => ({
 }));
 vi.mock("@/lib/moduli/quoteBridge", () => ({ getModuleQuote: () => Promise.resolve(finti.quote) }));
 vi.mock("@/integrations/supabase/client", () => {
-  const q = { update: (v: unknown) => { finti.update(v); return q; }, eq: (...a: unknown[]) => { finti.eq(...a); return q; }, is: () => q, select: () => Promise.resolve({ data: [{ id: "q" }], error: null }) };
+  const lettura = { eq: () => lettura, maybeSingle: () => Promise.resolve({ data: finti.quote ? { total: finti.quote.total } : null, error: null }) };
+  const q = { update: (v: unknown) => { finti.update(v); return q; }, eq: (...a: unknown[]) => { finti.eq(...a); return q; }, is: () => q,
+    select: (c: string) => c === "total" ? lettura : Promise.resolve({ data: [{ id: "q" }], error: null }) };
   return { supabase: { from: () => q } };
 });
 
 const base = { id: "q", status: "bozza", signed_at: null as string | null, sent_at: null as string | null, refused_at: null as string | null };
 const prepara = vi.fn(() => Promise.resolve("nuovo"));
-const monta = () => render(<QueryClientProvider client={new QueryClient()}>
-  <StatoCommercialeModulo companyId="a" modulo="computo" progettoId="d" prepara={prepara} />
+const monta = (totale?: number) => render(<QueryClientProvider client={new QueryClient()}>
+  <StatoCommercialeModulo companyId="a" modulo="computo" progettoId="d" prepara={prepara} totale={totale} />
 </QueryClientProvider>);
 const scegli = async (stato: string, voce: string) => {
   const bottone = await screen.findByRole("button", { name: `Stato commerciale: ${stato}` });
@@ -47,6 +49,32 @@ it("col documento già pronto non ne crea un altro", async () => {
   await waitFor(() => expect(finti.update).toHaveBeenCalledWith({ status: "rifiutata" }));
   expect(prepara).not.toHaveBeenCalled();
   expect(finti.eq).toHaveBeenCalledWith("id", "q");
+});
+it("sconto messo dopo l'invio: prima di vincere il documento prende il totale di adesso", async () => {
+  finti.quote = { ...base, status: "inviata", sent_at: "2026-12-20", total: 1220 };
+  prepara.mockResolvedValueOnce("q");
+  monta(1098);
+  await scegli("Inviato al cliente", "Segna come vinto (anche senza firma)");
+  await waitFor(() => expect(finti.update).toHaveBeenCalledWith({ status: "accettata" }));
+  expect(prepara).toHaveBeenCalledTimes(1);
+  expect(prepara.mock.invocationCallOrder[0]).toBeLessThan(finti.update.mock.invocationCallOrder[0]);
+  expect(finti.eq).toHaveBeenCalledWith("status", "inviata");
+});
+it("inviato e non cambiato: vince il documento che il cliente ha ricevuto, senza riscriverlo", async () => {
+  finti.quote = { ...base, status: "inviata", sent_at: "2026-12-20", total: 1098 };
+  monta(1098);
+  await scegli("Inviato al cliente", "Segna come vinto (anche senza firma)");
+  await waitFor(() => expect(finti.update).toHaveBeenCalledWith({ status: "accettata" }));
+  expect(prepara).not.toHaveBeenCalled();
+});
+it("se il documento non si aggiorna, il preventivo non diventa vinto", async () => {
+  finti.quote = { ...base, status: "inviata", sent_at: "2026-12-20", total: 1220 };
+  prepara.mockRejectedValueOnce(new Error("rete"));
+  monta(1098);
+  await scegli("Inviato al cliente", "Segna come vinto (anche senza firma)");
+  await waitFor(() => expect(prepara).toHaveBeenCalled());
+  await Promise.resolve();
+  expect(finti.update).not.toHaveBeenCalled();
 });
 it("il vinto senza firma si riapre dal menu", async () => {
   finti.quote = { ...base, status: "accettata" };

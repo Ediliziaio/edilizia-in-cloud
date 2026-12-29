@@ -1,4 +1,5 @@
 import { GuideAzienda, PulsanteGuide } from "@/components/guide/Guide";
+import { titoloBrowser, useTitoloDocumento } from "@/lib/titoloScheda";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useVociPerGuide } from "@/components/guide/vociMenu";
 import { IndietroApp } from "@/components/shared/TestataTelefono";
@@ -23,7 +24,7 @@ import { navigateToSubdomain } from "@/utils/subdomainNav";
 // Apple Guideline 3.1.1 — su iOS nativo nascondiamo voci che linkano a checkout Stripe
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
 import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
-import { siPuoPreferire, useAllineaPreferiti, useMenuPersonale, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
+import { siPuoPreferire, useAllineaPreferiti, useMenuPersonale, useNomiSchede, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
 import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import { SidebarSubcategory } from "@/components/layouts/SidebarSubcategory";
 import { rottaDelGuscio } from "@/components/preventivatore/rotte";
@@ -1355,17 +1356,15 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     else navigate(paginaSopra(location.pathname, pageUrl), { replace: true });
   }, [navigate, location.pathname, pageUrl]);
 
-  // Update document title
+  // Il titolo della scheda del browser: con più commesse aperte si devono distinguere.
+  const schedaTitolo = schedaDaIndirizzo(location.pathname)?.k;
+  const nomeScheda = useNomiSchede(schedaTitolo ? [schedaTitolo] : [])(schedaTitolo ?? "");
+  const documentoDellaPagina = useTitoloDocumento();
+  const documentoAperto = documentoDellaPagina ?? (schedaTitolo && nomeScheda?.nome ? [nomeScheda.nome, nomeScheda.dettaglio].filter((x, i, v) => x && v.indexOf(x) === i).join(" · ") : null);
   useEffect(() => {
-    const companyName = effectiveCompany?.name;
-    if (page) {
-      document.title = `${t(page)} · ${companyName || "Edilizia in Cloud"}`;
-    } else if (area) {
-      document.title = `${t(area)} · ${companyName || "Edilizia in Cloud"}`;
-    } else {
-      document.title = companyName || "Edilizia in Cloud";
-    }
-  }, [page, area, effectiveCompany?.name, t]);
+    const pagina = page || area;
+    document.title = titoloBrowser(documentoAperto, pagina ? t(pagina) : null, effectiveCompany?.name);
+  }, [page, area, effectiveCompany?.name, t, documentoAperto]);
 
   // Cmd+K / Ctrl+K global shortcut
   useEffect(() => {

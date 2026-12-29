@@ -355,6 +355,7 @@ export function AnteprimaHub({
   const [vinto, apriVinto] = useState(false);
   const [carta, apriCarta] = useState(false);
   const [mossa, scegliMossa] = useState<UnifiedStato | null>(null);
+  const [vinciDalComputo, chiediComputo] = useState(false);
   const [spostando, avviaSpostamento] = useState(false);
   const modifica = perm.canEditPreventivi && !perm.solaLettura;
   const vedeCosti = perm.canViewCosts || perm.canViewMargins;
@@ -403,12 +404,14 @@ export function AnteprimaHub({
   const email = r.email || contatto?.email || anagrafica?.email;
   const cantiere = (typeof q?.indirizzo_lavori === "string" && q.indirizzo_lavori.trim()) || p?.indirizzo || computo.data?.indirizzo || null;
 
-  const totale = q?.total ?? r.totale;
+  // Un computo cambiato dopo l'invio: importi e costi si leggono da lui, non dal documento di prima.
+  const cambiato = !!r.computoCambiato;
+  const totale = cambiato ? r.totale : (q?.total ?? r.totale);
   // Costo e margine: dalla riga ombra se c'è e li sa, altrimenti dal progetto.
   // Per un preventivatore conta il progetto: la riga ombra ha il costo a 0 di partenza, non scritto.
   // Uno 0 in testata vuol dire «non scritto» anche per un classico: si sommano le sue righe.
-  const costoQuote = q?.totale_costo_interno || null;
-  const costoVoci = useCostoDalleVoci(company, r, q, user?.id, vedeCosti && !caricaQuote && !isError && !costoQuote);
+  const costoQuote = (cambiato ? null : q?.totale_costo_interno) || null;
+  const costoVoci = useCostoDalleVoci(company, r, cambiato ? null : q, user?.id, vedeCosti && !caricaQuote && !isError && !costoQuote);
   const costo = r.tipo === "classico" || r.tipo === "computo" ? (costoQuote ?? costoVoci.data?.costo ?? null) : (p?.costo ?? costoQuote);
   const vociSenzaCosto = p?.vociSenzaCosto || (costoVoci.data?.costo != null ? costoVoci.data.vociSenzaCosto : 0);
   const marginePct =
@@ -583,7 +586,7 @@ export function AnteprimaHub({
         caricamento={caricaQuote}
         occupato={spostando || salvaFase.isPending || fasiSalvate.isLoading}
         onFase={puoiCambiareFase && !fasiSalvate.isError ? (f) => salvaFase.mutate(f) : undefined}
-        onVinto={puoiVincere ? () => apriVinto(true) : undefined}
+        onVinto={puoiVincere ? () => (cambiato ? chiediComputo(true) : apriVinto(true)) : undefined}
         nomeVinto={pianoVinto ? undefined : t("Segna come vinto")}
         onPerso={perdi ? () => scegliMossa("perso") : undefined}
         onRiapri={riapri ? () => scegliMossa("in_corso") : undefined}
@@ -711,6 +714,13 @@ export function AnteprimaHub({
           </DialogHeader>
 
           <div className="space-y-6 text-sm [overflow-wrap:anywhere] max-sm:space-y-4">
+            {vinciDalComputo && (
+              <div role="alert" className="flex flex-wrap items-center justify-end gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-orange-950 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
+                <span className="mr-auto min-w-0 flex-1 basis-60">{t("Il computo è cambiato dopo l'ultimo documento preparato per il cliente. Aprilo e segnalo vinto da lì: sconto, voci e rate di adesso passano alla commessa.")}</span>
+                <Button size="sm" variant="ghost" onClick={() => chiediComputo(false)}>{t("Annulla")}</Button>
+                <Button size="sm" asChild><Link to={r.href}>{t("Apri il computo")}</Link></Button>
+              </div>
+            )}
             {mossaScelta && (
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-muted/30 px-3 py-2">
                 <span className="mr-auto">{t("Confermi «{azione}»?", { azione: t(mossaScelta.piano.descrizione) })}</span>

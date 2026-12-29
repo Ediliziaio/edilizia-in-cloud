@@ -7,6 +7,7 @@
  * Sul telefono resta l'elenco compatto di TabProfili.
  */
 import type { ReactNode } from "react";
+import { gestiRiga, LinkApribile } from "@/lib/nuovaScheda";
 import { AlertTriangle, KeyRound } from "lucide-react";
 import { AvatarPersona } from "@/components/hr/AvatarPersona";
 import { statoBreve, type PersonaOggi } from "@/lib/personale/attesiOggi";
@@ -182,12 +183,11 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
       <thead><tr>{colonne.teste()}</tr></thead>
       <tbody>
         {righe.map((p) => (
-          <tr key={p.id} className={cn("group cursor-pointer", !p.attivo && "text-muted-foreground")} onClick={() => onApri(p)}>
+          <tr key={p.id} className={cn("group cursor-pointer", !p.attivo && "text-muted-foreground")} {...gestiRiga(`/azienda/personale/persone/${p.id}`, () => onApri(p))}>
             {colonne.celle({
               nome: (
                 <td className="sticky left-0 z-[1] bg-white shadow-[1px_0_0_#e2e8f0] group-hover:bg-slate-50">
-                  <button type="button" className="flex items-center gap-2 text-left font-medium"
-                    onClick={(e) => { e.stopPropagation(); onApri(p); }}
+                  <LinkApribile to={`/azienda/personale/persone/${p.id}`} apri={() => onApri(p)} className="flex items-center gap-2 text-left font-medium"
                     aria-label={t("Apri profilo di {nome} {cognome}", { nome: String(p.nome ?? ""), cognome: String(p.cognome ?? "") })}>
                     <AvatarPersona nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} foto={p.foto_url} className="h-7 w-7" />
                     <span className="min-w-0 max-w-[200px]">
@@ -195,7 +195,7 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
                       {p.mansione && !colonne.vede("mansione") && <span className="block truncate text-xs font-normal text-muted-foreground" title={p.mansione}>{p.mansione}</span>}
                     </span>
                     {!p.attivo && <Badge variant="secondary" className="text-[10px]">{t("Cessato")}</Badge>}
-                  </button>
+                  </LinkApribile>
                 </td>
               ),
               mansione: testo(p.mansione && <span className="block max-w-44 truncate" title={p.mansione}>{p.mansione}</span>),

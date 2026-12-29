@@ -627,7 +627,7 @@ function CompanyAppGuard({ children }: { children: ReactNode }) {
     (multiCompanyAccesses?.length ?? 0) > 1 &&
     !sessionStorage.getItem(COMPANY_CHOSEN_KEY)
   ) {
-    return <Navigate to="/seleziona-azienda" replace />;
+    return <Navigate to="/seleziona-azienda" replace state={{ da: location.pathname + location.search }} />;
   }
   return <>{children}</>;
 }

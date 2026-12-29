@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { LinkApribile } from "@/lib/nuovaScheda";
 import { MessageSquare, Paperclip } from "lucide-react";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -200,19 +201,19 @@ function AllegatiEmessa({ doc, apri }: { doc: DocumentoFiscale; apri: () => void
   </PopoverContent></Popover>;
 }
 
-export function CelleEmesse({ doc, colonne, apri, incassa, collega, conto }: { doc: DocumentoFiscale; colonne: ColonnaEmesse[]; apri: () => void; incassa?:()=>void; collega?:()=>void; conto?: React.ReactNode }) {
+export function CelleEmesse({ doc, colonne, apri, indirizzo, incassa, collega, conto }: { doc: DocumentoFiscale; colonne: ColonnaEmesse[]; apri: () => void; indirizzo: string; incassa?:()=>void; collega?:()=>void; conto?: React.ReactNode }) {
   const t = useT();
   const dataScadenza = doc.elenco_prossima_scadenza === undefined ? doc.data_scadenza : doc.elenco_prossima_scadenza ?? undefined;
   const scadenza = getScadenzaInfo({ ...doc, data_scadenza: dataScadenza });
   const cliente = nomeCliente(doc.cliente_snapshot as never) || "—";
   const credito = creditoCliente(doc);
   const valori: Record<ColonnaEmesse, React.ReactNode> = {
-    numero: <button type="button" onClick={e => { e.stopPropagation(); apri(); }} className="block w-full truncate text-left font-mono text-xs hover:underline" title={doc.numero || t("Bozza senza numero")}>
+    numero: <LinkApribile to={indirizzo} apri={apri} className="block w-full truncate text-left font-mono text-xs hover:underline" title={doc.numero || t("Bozza senza numero")}>
       {doc.numero || t("Bozza")}
-    </button>,
-    cliente: <button type="button" onClick={e => { e.stopPropagation(); apri(); }} className="block w-full truncate text-left font-medium hover:underline" title={cliente}>
+    </LinkApribile>,
+    cliente: <LinkApribile to={indirizzo} apri={apri} className="block w-full truncate text-left font-medium hover:underline" title={cliente}>
       {cliente}
-    </button>,
+    </LinkApribile>,
     conto: conto ?? "—",
     data: formatDateShort(doc.data_emissione),
     imponibile: formatCurrency(doc.imponibile_totale), iva: formatCurrency(doc.iva_totale),

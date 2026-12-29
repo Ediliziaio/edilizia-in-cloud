@@ -2286,6 +2286,32 @@ export function CustomFieldsConfig() {
                 <Spunta id="cf-admin" testo={tr("Riservato agli amministratori")} checked={!!criteri.soloAdmin} onChange={v => setCriteri({...criteri, soloAdmin: v})} />
               </>}
               {objectType === "contact" && <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cf-sezione">{tr("Sezione nella scheda contatto")}</Label>
+                  <UniformSelect id="cf-sezione" className="flex h-10 w-full rounded-md border bg-background px-3 text-sm max-md:h-11" value={criteri.sezione ?? ""}
+                    onChange={e => setCriteri({...criteri, sezione: (e.target.value || undefined) as Regole["sezione"]})}>
+                    <option value="">{tr("Campi personalizzati")}</option>
+                    <option value="contatto">{tr("Contatto")}</option>
+                    <option value="generali">{tr("Informazioni generali")}</option>
+                    <option value="aggiuntive">{tr("Informazioni aggiuntive")}</option>
+                  </UniformSelect>
+                  <p className="text-xs text-muted-foreground">{tr("Dentro la sezione i campi seguono il numero in «Posizione».")}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="cf-mostra-se">{tr("Mostra solo se il campo")}</Label>
+                    <UniformSelect id="cf-mostra-se" disabled={required} className="flex h-10 w-full rounded-md border bg-background px-3 text-sm max-md:h-11" value={criteri.mostraSe?.campo ?? ""}
+                      onChange={e => setCriteri({...criteri, mostraSe: e.target.value ? { campo: e.target.value, contiene: criteri.mostraSe?.contiene ?? "" } : undefined})}>
+                      <option value="">{tr("Sempre visibile")}</option>
+                      {customFields.filter(c => c.object_type === "contact" && c.id !== editTarget?.id && c.field_type !== "file").map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </UniformSelect>
+                  </div>
+                  {criteri.mostraSe?.campo && <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="cf-mostra-testo">{tr("contiene")}</Label>
+                    <Input id="cf-mostra-testo" value={criteri.mostraSe.contiene} maxLength={60} placeholder={tr("es. affitto")}
+                      onChange={e => setCriteri({...criteri, mostraSe: { campo: criteri.mostraSe!.campo, contiene: e.target.value }})} className="max-md:h-11" />
+                  </div>}
+                </div>
                 <Spunta id="cf-rapido" testo={tr("Mostra nella creazione rapida")} disabled={required} checked={required || criteri.rapido !== false} onChange={v => setCriteri({...criteri, rapido: v})} />
                 <Spunta id="cf-filtra" testo={tr("Proponi nei filtri contatti")} checked={criteri.filtra !== false} onChange={v => setCriteri({...criteri, filtra: v})} />
                 <Spunta id="cf-esporta" testo={tr("Includi nell’esportazione contatti")} checked={criteri.esporta !== false} onChange={v => setCriteri({...criteri, esporta: v})} />

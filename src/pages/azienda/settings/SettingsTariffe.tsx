@@ -442,13 +442,14 @@ export function TariffaDialog({
   const idDi = (campo: string) => `${idBase}-${campo}`;
   // L'unità di fatturazione resta fissa solo per una voce già usata: se non è collegata a niente si corregge.
   // Senza conteggio (in caricamento o non leggibile) l'unità resta bloccata: è il caso prudente.
-  const [usoVoce, setUsoVoce] = useState<number | null>(null);
+  const [uso, setUso] = useState<{ id: string; totale: number } | null>(null);
+  const usoVoce = uso && uso.id === editing?.id ? uso.totale : null;
   useEffect(() => {
     if (!open || !editing?.id) return;
     let vivo = true;
-    setUsoVoce(null);
+    const id = editing.id;
     countTariffaUsage(editing.id)
-      .then((righe) => { if (vivo) setUsoVoce(totalTariffaUsage(righe)); })
+      .then((righe) => { if (vivo) setUso({ id, totale: totalTariffaUsage(righe) }); })
       .catch(() => { /* resta bloccata */ });
     return () => { vivo = false; };
   }, [open, editing?.id]);
@@ -641,7 +642,8 @@ export function TariffaDialog({
     return null;
   })();
 
-  const handleSave = async () => {
+  const [confermaVendita, setConfermaVendita] = useState<number | null>(null);
+  const handleSave = async (confermato?: number) => {
     if (!nome.trim()) { toast.error(tr("Il nome è obbligatorio")); return; }
     if (!companyId) { toast.error(tr("Azienda non disponibile")); return; }
     if (blockReason) { toast.error(blockReason); return; }
@@ -663,6 +665,11 @@ export function TariffaDialog({
       const prezzoVenditaValue = prezzoModo === "dal_costo"
         ? (isAdmin ? prezzoCalcolato : (editing?.prezzo_vendita ?? null))
         : numeroScritto(prezzoVendita);
+      const nuovaVendita = Math.round((prezzoVenditaValue ?? 0) * 10000) / 10000;
+      if (editing && nuovaVendita !== Number(editing.prezzo_vendita ?? 0) && confermato !== nuovaVendita) {
+        setConfermaVendita(nuovaVendita);
+        return;
+      }
       const costoInternoValue = isAdmin ? calcoloCosto.applicato! : (costoTariffa(editing) ?? 0);
       const pianoBaseValue = parseNonNegativeInt(pianoBase, "Il piano base", 1);
 
@@ -711,10 +718,15 @@ export function TariffaDialog({
 
       const tbl = supabase.from("tariffe_aziendali");
       if (editing) {
-        const { data, error } = await tbl
-          .update(payload as never)
-          .eq("id", editing.id)
-          .eq("company_id", companyId).select("id").single();
+        // Il valore confermato deve ancora coincidere con quello mostrato all’apertura.
+        const update = tbl.update(payload as never).eq("id", editing.id).eq("company_id", companyId);
+        const stessaVendita = editing.prezzo_vendita == null
+          ? update.is("prezzo_vendita", null)
+          : update.eq("prezzo_vendita", editing.prezzo_vendita);
+        const { data, error } = await stessaVendita.select("id").single();
+        if (error?.code === "PGRST116" && confermato !== undefined) {
+          throw new Error(tr("Il prezzo è cambiato o la voce non è più modificabile. Riapri la voce e verifica il prezzo."));
+        }
         if (error) throw error;
         if (!data) throw new Error(tr("Voce non aggiornata: verifica i permessi e riprova."));
       } else {
@@ -1228,10 +1240,33 @@ export function TariffaDialog({
             </div>
           )}
           <Button variant="outline" disabled={saving} onClick={onClose}>{tr("Annulla")}</Button>
-          <Button onClick={handleSave} disabled={saving || !!blockReason} aria-describedby={blockReason ? idDi("blocco") : undefined}>
+          <Button onClick={() => void handleSave()} disabled={saving || !!blockReason} aria-describedby={blockReason ? idDi("blocco") : undefined}>
             {saving ? tr("Salvataggio...") : tr("Salva")}
           </Button>
         </DialogFooter>
+        {editing && confermaVendita !== null && (
+          <AlertDialog open onOpenChange={v => { if (!v) setConfermaVendita(null); }}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{tr("Confermi il nuovo prezzo di vendita?")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {tr("La modifica aggiorna la voce in Manodopera e servizi per tutta l’azienda. Il nuovo prezzo verrà proposto nei prossimi preventivi. Il prezzo concordato con la ditta resta invariato.")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+                <strong className="break-words">{nome.trim()}</strong>
+                <div className="flex items-center justify-between gap-2 tabular-nums">
+                  <span>{tr("Vendita cliente")} / {umLabel}</span>
+                  <span>{editing.prezzo_vendita ? formatPrezzoUnitario(editing.prezzo_vendita) : tr("Non impostato")} → <strong>{confermaVendita ? formatPrezzoUnitario(confermaVendita) : tr("Non impostato")}</strong></span>
+                </div>
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{tr("Torna alla modifica")}</AlertDialogCancel>
+                <AlertDialogAction onClick={() => void handleSave(confermaVendita)}>{tr("Conferma e salva")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -2076,6 +2111,60 @@ type VerticalFilter = FiltroAreaTariffe;
 /** Filtro per redditività (solo admin): tutte / sotto la soglia minima / in perdita. */
 type MargineFilter = "all" | "sotto-soglia" | "perdita" | "senza-costo" | "senza-prezzo" | "dal-costo" | "prezzo-libero" | "da-aggiornare";
 
+function useRisorseVoce(companyId: string | undefined, dialogOpen: boolean, isAdmin: boolean) {
+  const permissions = usePermissions();
+  // Squadre/subappaltatori: servono per il filtro, il badge in tabella e il
+  // select nel form ("ogni squadra col suo listino").
+  const { data: squadre = [] } = useQuery({
+    queryKey: ["external-teams-tariffe", companyId],
+    enabled: !!companyId,
+    staleTime: 300_000,
+    queryFn: async (): Promise<Array<{ id: string; name: string | null }>> => {
+      const { data } = await supabase
+        .from("external_teams")
+        .select("id, name")
+        .eq("company_id", companyId!)
+        .order("name");
+      return data ?? [];
+    },
+  });
+  const { data: dipendenti = [], isError: erroreDipendenti } = useQuery({
+    queryKey: ["dipendenti-costo-lavorazione", companyId],
+    enabled: !!companyId && dialogOpen && isAdmin && permissions.canViewEmployees && permissions.canViewCosts,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const data = await loadCatalogPages<DipendenteCostoLavorazione & { gross_salary?: number | null; monthly_hours?: number | null; inps_rate?: number | null; profilo_costo?: string | null; role_type?: string | null; qualifica?: string | null; area?: string | null }>((from, to) => supabase.from("employees")
+        .select("id, first_name, last_name, costo_orario, gross_salary, monthly_hours, inps_rate, profilo_costo, role_type, qualifica, area").eq("company_id", companyId!).eq("is_active", true).order("last_name").order("id").range(from, to));
+      const parametri = await leggiParametriCosto(companyId!);
+      return data.map((d) => dipendentePerCostoLavorazione(d, parametri));
+    },
+  });
+
+  return { squadre, dipendenti, erroreDipendenti };
+}
+
+/** Stesso editor, stessa tariffa aziendale e stessi permessi anche dalla pagina della ditta. */
+export function ModificaVoceDitta({ voce, companyId, onClose, onSaved }: {
+  voce: Tariffa; companyId: string; onClose: () => void; onSaved: () => void;
+}) {
+  const tr = useT();
+  const azioni = useListinoAuthorization();
+  const permessi = usePermissions();
+  const abilitato = voce.company_id === companyId && azioni.read && azioni.modifica &&
+    permessi.canViewCosts && permessi.canEditSettingsPricing && !permessi.solaLettura;
+  const risorse = useRisorseVoce(companyId, true, abilitato);
+  const { data: regole } = useRegolePrezzo(companyId);
+  const { data: confronto } = useCostoUfficiale(companyId, abilitato);
+  if (azioni.loading) return <p role="status">{tr("Caricamento…")}</p>;
+  if (!abilitato) return <p role="alert">{tr("Non hai il permesso di modificare questa voce.")} <Button onClick={onClose}>{tr("Chiudi")}</Button></p>;
+  return <TariffaDialog open editing={voce} companyId={companyId} isAdmin currentVertical={null}
+    {...risorse} dipendenti={permessi.canViewEmployees ? risorse.dipendenti : []}
+    sogliaMinima={regole?.margineMinimoPct} speseGenerali={regole?.speseGeneraliPct}
+    ricaricoObiettivo={regole?.ricaricoObiettivoPct} regolePronte={!!regole}
+    costoUfficiale={confronto?.ufficiale} mancaProvincia={confronto?.mancaProvincia}
+    onSaved={onSaved} onClose={onClose} />;
+}
+
 export default function SettingsTariffe() {
   const tr = useT();
   const { effectiveCompany, role } = useAuth();
@@ -2172,38 +2261,12 @@ export default function SettingsTariffe() {
     return { ambito: ambitoSelezione, dati: tariffe, ids: typeof valore === "function" ? valore(ids) : valore };
   });
 
-  // Squadre/subappaltatori: servono per il filtro, il badge in tabella e il
-  // select nel form ("ogni squadra col suo listino").
-  const { data: squadre = [] } = useQuery({
-    queryKey: ["external-teams-tariffe", companyId],
-    enabled: !!companyId,
-    staleTime: 300_000,
-    queryFn: async (): Promise<Array<{ id: string; name: string | null }>> => {
-      const { data } = await supabase
-        .from("external_teams")
-        .select("id, name")
-        .eq("company_id", companyId!)
-        .order("name");
-      return data ?? [];
-    },
-  });
+  const { squadre, dipendenti, erroreDipendenti } = useRisorseVoce(companyId, dialogOpen, isAdmin);
   const squadraName = useMemo(() => {
     const m: Record<string, string> = {};
     for (const sq of squadre) m[sq.id] = sq.name ?? tr("Squadra");
     return m;
-  }, [squadre]);
-
-  const { data: dipendenti = [], isError: erroreDipendenti } = useQuery({
-    queryKey: ["dipendenti-costo-lavorazione", companyId],
-    enabled: !!companyId && dialogOpen && isAdmin && permissions.canViewEmployees && permissions.canViewCosts,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const data = await loadCatalogPages<DipendenteCostoLavorazione & { gross_salary?: number | null; monthly_hours?: number | null; inps_rate?: number | null; profilo_costo?: string | null; role_type?: string | null; qualifica?: string | null; area?: string | null }>((from, to) => supabase.from("employees")
-        .select("id, first_name, last_name, costo_orario, gross_salary, monthly_hours, inps_rate, profilo_costo, role_type, qualifica, area").eq("company_id", companyId!).eq("is_active", true).order("last_name").order("id").range(from, to));
-      const parametri = await leggiParametriCosto(companyId!);
-      return data.map((d) => dipendentePerCostoLavorazione(d, parametri));
-    },
-  });
+  }, [squadre, tr]);
 
   // #50 — Guardia anti-eliminazione: quando si apre la conferma di delete per
   // UNA voce, conta i riferimenti per avvisare l'admin (consigliando
@@ -2559,7 +2622,7 @@ export default function SettingsTariffe() {
     toast.success(tr("Esportate {n} voci in CSV", { n: filtered.length }));
   };
 
-  if (!companyId) return null;
+  if (!companyId || !canView) return null;
 
   return (
     <SpeseGeneraliContext.Provider value={speseGenerali}>

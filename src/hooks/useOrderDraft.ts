@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { usePostoBozza } from "@/lib/bozze/postoBozza";
 import type { OrderItem } from "@/components/orders/OrderItemsList";
 import type { PaymentType } from "@/components/orders/FinancialSummary";
 import type { Installment } from "@/lib/orderUtils";
@@ -91,6 +92,11 @@ export function bozzaHaContenuto(d: Partial<OrderDraftData>): boolean {
   );
 }
 
+const bozzaScrittaConContenuto = (testo: string) => {
+  const d = JSON.parse(testo) as Partial<OrderDraftData>;
+  return (d.version ?? 1) >= DRAFT_VERSION && bozzaHaContenuto(d);
+};
+
 const DRAFT_KEY_PREFIX = "order-draft-";
 
 function getDraftKey(companyId: string, orderId?: string) {
@@ -103,7 +109,7 @@ const BOZZE_TENUTE = 30;
 
 /** Le bozze per origine non si accumulano: restano le ultime trenta (si salvano anche quelle solo guardate). Mai toccate quelle con la commessa già creata a metà. */
 function togliBozzeVecchie(companyId: string, corrente: string) {
-  const prefissi = ["preventivo-", "generale-", "gara-"].map((p) => `${DRAFT_KEY_PREFIX}${companyId}-${p}`);
+  const prefissi = ["preventivo-", "generale-", "gara-", "scheda-"].map((p) => `${DRAFT_KEY_PREFIX}${companyId}-${p}`);
   const altre = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "")
     .filter((k) => k !== corrente && prefissi.some((p) => k.startsWith(p)));
   if (altre.length < BOZZE_TENUTE) return;
@@ -134,7 +140,10 @@ function isoToDate(s: string | null | undefined): Date | undefined {
  * coprire la bozza di una commessa libera.
  */
 export function useOrderDraft(companyId: string | undefined, orderRecordId?: string, quoteId?: string | null, origine?: string | null) {
-  const orderId = orderRecordId ?? (quoteId ? `preventivo-${quoteId}` : origine ?? undefined);
+  // Una commessa libera può essere aperta in più schede del browser: ognuna scrive la sua bozza.
+  const base = companyId && !orderRecordId && !quoteId && !origine ? getDraftKey(companyId) : null;
+  const posto = usePostoBozza(base, bozzaScrittaConContenuto);
+  const orderId = orderRecordId ?? (quoteId ? `preventivo-${quoteId}` : origine ?? (base && posto !== base ? posto?.slice(base.length + 1) : undefined));
   const [draftRestored, setDraftRestored] = useState(false);
 
   /**

@@ -12,6 +12,20 @@ export function erroreDocumentoOda(file: File): string | null {
 }
 const text = (x: unknown) => String(x ?? "").trim();
 const key = (x: unknown) => text(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/**
+ * Lo sconto come lo scrivono i fornitori: 10, «10%», «50+10», «50%+10%+5%» (uno dopo l'altro). `undefined` = c'è scritto
+ * qualcosa che non si legge. Una cella Excel in formato percentuale arriva come 0,1: vale 10.
+ */
+export function scontoScritto(v: unknown): number | null | undefined {
+  if (typeof v === "number") return Number.isFinite(v) ? (v > 0 && v < 1 ? Math.round(v * 1e6) / 1e4 : v) : undefined;
+  const scritto = text(v).replace(/\s/g, "");
+  if (!scritto || scritto === "-") return null;
+  const parti = scritto.split("+").map((p) => numeroListino(p.replace(/%$/, "")));
+  if (parti.some((p) => p === null)) return undefined;
+  if (parti.length === 1) return parti[0];
+  if (parti.some((p) => p! < 0 || p! > 100)) return -1;
+  return Math.round((1 - parti.reduce<number>((resto, p) => resto * (1 - p! / 100), 1)) * 1e6) / 1e4;
+}
 /** Tabella strutturata: nessuna chiamata AI, nessun prezzo ricavato da un totale ambiguo. */
 export function ordineDaTabellaOda(table: unknown[][]): OrdineFornitoreLetto {
   let header = -1; let cols: Record<string, number> = {};
@@ -42,7 +56,9 @@ export function ordineDaTabellaOda(table: unknown[][]): OrdineFornitoreLetto {
     const fixedRead = numeroListino(cell("fixed"));
     const quantity = numeroListino(cell("quantity")); const amount = numeroListino(cell("amount"));
     let price = numeroListino(cell("price"));
-    const discount = numeroListino(cell("discount"));
+    const letto = scontoScritto(cell("discount"));
+    if (letto === undefined) result.avvisi.push(`Riga ${i + 1}: sconto «${text(cell("discount"))}» non letto, scrivilo a mano.`);
+    const discount = letto ?? null;
     if (discount !== null && (discount < 0 || discount > 100) || fixedRead !== null && fixedRead < 0) throw new Error(`Sconto non valido alla riga ${i + 1}.`);
     let percent = discount ?? 0; let fixed = fixedRead ?? 0;
     if (price !== null && (percent > 0 || fixed > 0)) {

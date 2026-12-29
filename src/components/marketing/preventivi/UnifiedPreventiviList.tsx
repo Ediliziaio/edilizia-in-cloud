@@ -1,4 +1,5 @@
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { apriNuovaScheda, gestiRiga, LinkApribile } from "@/lib/nuovaScheda";
 import { useFasiCommerciali } from "./FaseCommerciale";
 import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import { fasi, situazioneCommerciale, statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
@@ -109,6 +110,7 @@ import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cl
 import { preventiviConvertitiInModulo, progettoNatoDa } from "@/lib/moduli/preventiviConvertiti";
 import { elencaComputiPreventivo } from "@/lib/computo/editorNativo";
 import { totaleElencoComputo } from "@/lib/computo/economiaComputo";
+import { computoCambiatoDopoIlDocumento } from "@/lib/preventivi/computoAggiornato";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -152,6 +154,8 @@ export interface UnifiedRow {
   /** «Perso» perché è passata la validità: si legge «Scaduto», come nella pagina del preventivo. */
   scaduto?: boolean;
   totale: number | null;
+  /** Computo: cambiato dopo il documento del cliente. «Vinto» si segna dal computo, che prima aggiorna gli importi. */
+  computoCambiato?: boolean;
   data: string;
   /** Quando è stato creato. */
   creato?: string | null;
@@ -160,6 +164,8 @@ export interface UnifiedRow {
   href: string;
 }
 
+/** La pagina del preventivo: il clic apre il popup, la scheda nuova apre questa. */
+export const indirizzoPreventivo = (r: Pick<UnifiedRow, "tipo" | "id" | "href">) => r.tipo === "classico" ? `/azienda/marketing/preventivi/${r.id}` : r.href;
 export const targaStato = (r: UnifiedRow) => r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: r.firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : STATO_UNIF_LABEL[r.stato_unif];
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
@@ -998,6 +1004,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
       });
     }
     for (const c of computoData) {
+      const computoCambiato = computoCambiatoDopoIlDocumento(c.firma, c);
       rows.push({
         id: c.id, tipo: "computo",
         // Il numero sta nel documento anche prima dell'invio: senza, in elenco c'era «Computo» e cercandolo non usciva niente.
@@ -1011,7 +1018,9 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
         senzaFirma: mapClassicoStato(c.firma?.status) === "vinto" && !c.firma?.signed_at,
         firmaDigitale: conFirmaDigitale(c.firma),
         stato_raw: c.firma?.status ?? "bozza",
-        totale: c.firma?.total != null ? Number(c.firma.total) : c.importo,
+        // Finché è aperto vale il computo di adesso, sconto compreso; da deciso resta l'importo accettato.
+        totale: c.firma?.total != null && !(computoCambiato && c.importo != null) ? Number(c.firma.total) : c.importo,
+        computoCambiato,
         data: c.data,
         href: `/azienda/marketing/preventivi/computo?bozza=${c.id}`,
       });
@@ -1628,11 +1637,11 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
                     const stato = targaChiara(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
                     const situa = situazione(r);
-                    return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
+                    return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" {...gestiRiga(indirizzoPreventivo(r), () => mostra(r))}>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
                         const values: Record<string, React.ReactNode> = {
-                          numero: <div className="max-w-[155px] max-2xl:max-w-[120px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="block truncate text-xs text-muted-foreground">{tr(tipo.label)}</span>}</div>,
+                          numero: <div className="max-w-[155px] max-2xl:max-w-[120px]"><LinkApribile to={indirizzoPreventivo(r)} apri={() => mostra(r)} className="block max-w-full truncate font-semibold hover:underline" title={r.numero}>{r.numero}</LinkApribile>{essentials&&<span className="block truncate text-xs text-muted-foreground">{tr(tipo.label)}</span>}</div>,
                           cliente: <div className="flex max-w-[240px] items-center gap-2 max-2xl:max-w-[165px]"><div className="min-w-0"><span className="block truncate font-medium" title={r.cliente}>{r.cliente}</span>{noTitle&&r.titolo&&<span className="block truncate text-muted-foreground" title={r.titolo}>{r.titolo}</span>}</div>{nCorrelati > 1 && <button type="button" className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:underline" onClick={e => { e.stopPropagation(); setClienteCorrelato(r); }} aria-label={tr("{n} preventivi con il nome {nome}", { n: nCorrelati, nome: r.cliente })}>{nCorrelati}</button>}</div>,
                           oggetto: <span className="block max-w-[240px] truncate max-2xl:max-w-[125px]" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
                           tipo: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", tipo.className)}>{tr(tipo.label)}</Badge>,
@@ -1651,7 +1660,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
                       })}
                       <TableCell className="sticky right-0 bg-card" onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => mostra(r)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => window.open(r.tipo === "classico" ? `/azienda/marketing/preventivi/${r.id}` : r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => apriNuovaScheda(indirizzoPreventivo(r))}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
                         {nCorrelati > 1 && <DropdownMenuItem onClick={() => setClienteCorrelato(r)}>{tr("Altri preventivi con questo nome")}</DropdownMenuItem>}
                         {sapDuplicare(r) && <DropdownMenuItem disabled={inDuplicazione === r.id} onClick={() => void duplica(r)}><Copy className="mr-2 size-3.5" />{tr("Duplica")}</DropdownMenuItem>}
                         {puoEliminare && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onClick={() => setDaCestinare(r)}><Trash2 className="mr-2 size-3.5" />{r.tipo === "computo" ? tr("Elimina") : tr("Sposta nel cestino")}</DropdownMenuItem></>}

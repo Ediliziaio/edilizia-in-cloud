@@ -112,3 +112,12 @@ export function variazioniListino(
     return nuovo > 0 && nuovo !== attuale ? [{id:v.id, nome:v.nome, attuale, nuovo}] : [];
   });
 }
+
+/** Margine lordo sul venduto, senza sommare due alternative di esecuzione. */
+export function margineUnitarioDitta(vendita: number | null, prezzo: number | null) {
+  if (vendita == null || !(vendita > 0) || prezzo == null || !Number.isFinite(prezzo) || prezzo < 0) return null;
+  const ricavo = Math.round(vendita * 10000);
+  if (!ricavo || !Number.isFinite(ricavo)) return null;
+  const differenza = ricavo - Math.round(prezzo * 10000);
+  return { euro: differenza / 10000, percentuale: differenza * 100 / ricavo };
+}
