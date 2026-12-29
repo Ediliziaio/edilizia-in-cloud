@@ -54,10 +54,12 @@ export function tipoProposto(f: RicevutaDaIntegrare): TipoIntegrazione | "" {
 export function datiIntegrazione(f: RicevutaDaIntegrare, aliquota: number): Partial<DocumentoFiscale> & { fattura_ricevuta_id: string } {
   const importi = righeRiepilogo(f).filter(inReverseCharge).map((r) => Number(r.imponibile) || 0).filter((v) => v !== 0);
   const basi = importi.length > 0 ? importi : [Number(f.imponibile_totale) || 0];
+  // Finisce nel documento fiscale: la data si scrive all'italiana (10/12/2026).
+  const dataFattura = f.data_fattura.slice(0, 10).split("-").reverse().join("/");
   const righe: RigaDocumento[] = basi.map((imponibile, i) => calcolaRiga({
     id: crypto.randomUUID(),
     numero_linea: i + 1,
-    descrizione: `Integrazione fattura n. ${f.numero_fattura} del ${f.data_fattura} di ${f.cedente_ragione_sociale}`,
+    descrizione: `Integrazione fattura n. ${f.numero_fattura} del ${dataFattura} di ${f.cedente_ragione_sociale}`,
     quantita: 1,
     unita_misura: "pz",
     prezzo_unitario: imponibile,
@@ -88,6 +90,6 @@ export function datiIntegrazione(f: RicevutaDaIntegrare, aliquota: number): Part
     iva_totale: totali.iva_totale,
     totale_documento: totali.totale_documento,
     totale_da_pagare: totali.totale_da_pagare,
-    note_documento: `Integrazione della fattura n. ${f.numero_fattura} del ${f.data_fattura}.`,
+    note_documento: `Integrazione della fattura n. ${f.numero_fattura} del ${dataFattura}.`,
   };
 }
