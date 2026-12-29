@@ -331,7 +331,9 @@
   "ho sbagliato la quantità nella bozza",
   "la bozza ha la data sbagliata",
   "modificare come paga il cliente nella bozza",
-  "eliminare una bozza"
+  "eliminare una bozza",
+  "cancellare fattura",
+  "eliminare una fattura"
  ],
  "fatt-pagare-fornitore": [
   "devo pagare il fornitore",
@@ -536,7 +538,8 @@
  "866": [
   "generare la prima nota per un periodo",
   "genero la prima nota di un periodo",
-  "stampo la prima nota del mese"
+  "stampo la prima nota del mese",
+  "fare la prima nota"
  ],
  "cassa-contanti": [
   "inserire manualmente un’entrata in prima nota",
@@ -584,7 +587,9 @@
  ],
  "scad-senza-fattura": [
   "inserire una scadenza manuale senza fattura",
-  "aggiungo una scadenza a mano"
+  "aggiungo una scadenza a mano",
+  "pagare un f24",
+  "f24"
  ],
  "acc-password-dimenticata": [
   "recuperare l’accesso dopo una password dimenticata",
@@ -1051,5 +1056,42 @@
   "importare il computo di gara e verificare le voci",
   "come carico il computo della gara",
   "importare un computo metrico nel preventivo"
+ ],
+ "402": [
+  "prima nota"
+ ],
+ "1749": [
+  "aprire la prima nota"
+ ],
+ "costi-listino-ditta-importare": [
+  "caricare il primo listino prezzi di un subappaltatore",
+  "caricare più listini per lo stesso subappaltatore",
+  "preparare le colonne del file Excel prima di importare i prezzi",
+  "abbinare codice, descrizione, unità di misura e prezzo alle colonne del file"
+ ],
+ "costi-listini-ditte-separati": [
+  "caricare listini diversi per più subappaltatori",
+  "associare un listino già caricato al subappaltatore corretto"
+ ],
+ "costi-listino-ditta-aggiornare": [
+  "aggiornare i prezzi di un solo subappaltatore senza modificare gli altri"
+ ],
+ "costi-listino-ditta-errata": [
+  "correggere un listino associato alla ditta sbagliata"
+ ],
+ "costi-confronto-prezzi-ditte": [
+  "confrontare il prezzo della stessa lavorazione tra due subappaltatori"
+ ],
+ "costi-computo-prezzo-subappaltatore": [
+  "usare il prezzo del subappaltatore come costo previsto di una voce del computo"
+ ],
+ "VEN-computo-tecnico-importare-csv": [
+  "importare un computo ricevuto dal tecnico e controllare i totali"
+ ],
+ "mezzi-nuovo-mezzo": [
+  "registrare un mezzo aziendale"
+ ],
+ "mezzi-nuovo-attrezzo": [
+  "inserire una nuova attrezzatura"
  ]
 }
