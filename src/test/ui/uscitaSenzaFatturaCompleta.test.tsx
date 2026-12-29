@@ -21,6 +21,7 @@ const stato = vi.hoisted(() => ({
   uscite: [] as unknown[],
   aggiornati: [] as Array<Record<string, unknown>>,
   eliminati: [] as string[],
+  protette: [] as string[],
 }));
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: false, solaLettura: false }) }));
@@ -61,8 +62,15 @@ vi.mock("@/integrations/supabase/client", () => {
     };
     catena.delete = () => {
       const fine: Record<string, unknown> = {};
-      fine.eq = (_c: string, v: string) => { if (_c === "id") stato.eliminati.push(v); return fine; };
-      fine.select = async () => ({ data: [{ id: "u1" }], error: null as unknown });
+      let ids: string[] = [];
+      fine.eq = () => fine;
+      fine.in = (_c: string, v: string[]) => { ids = v; return fine; };
+      // Come sul server: basta un'uscita già registrata per rifiutare tutto il comando.
+      fine.select = async () => {
+        if (ids.some((id) => stato.protette.includes(id))) return { data: null as unknown, error: { message: "Uscita già registrata. Verifica prima i movimenti e le scritture collegate." } };
+        stato.eliminati.push(...ids);
+        return { data: ids.map((id) => ({ id })), error: null as unknown };
+      };
       return fine;
     };
     catena.insert = (riga: Record<string, unknown>) => {
@@ -97,7 +105,7 @@ class RO { observe() {} unobserve() {} disconnect() {} }
 (globalThis as unknown as { ResizeObserver: typeof RO }).ResizeObserver ??= RO;
 Element.prototype.scrollIntoView ??= () => {};
 
-beforeEach(() => { localStorage.clear(); stato.rispostaCompleta = false; stato.gruppi = []; stato.piano = false; stato.inseriti = []; stato.caricati = []; stato.erroreUpload = null; stato.uscite = []; stato.aggiornati = []; stato.eliminati = []; vi.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); stato.rispostaCompleta = false; stato.gruppi = []; stato.piano = false; stato.inseriti = []; stato.caricati = []; stato.erroreUpload = null; stato.uscite = []; stato.aggiornati = []; stato.eliminati = []; stato.protette = []; vi.clearAllMocks(); });
 afterEach(cleanup);
 
 function apri() {
@@ -517,6 +525,67 @@ describe("Uscite piccole e ripetute", () => {
     expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("5 di 5 uscite");
     expect(screen.queryByRole("button", { name: "Togli Conto di costo", hidden: true })).toBeNull();
     expect(screen.getByRole("button", { name: "Togli Mese", hidden: true })).toHaveTextContent(/dicembre/i);
+  });
+
+  it("le spese piccole si nascondono, o si vedono da sole", async () => {
+    await apriElenco();
+    const scelta = screen.getByLabelText("Spese piccole");
+    fireEvent.change(scelta, { target: { value: "nascondi" } });
+    expect(screen.getByRole("status")).toHaveTextContent("1 di 5 uscite");
+    expect(screen.getByText("Affitto")).toBeVisible();
+    expect(screen.queryByText("Imposta di bollo")).toBeNull();
+    fireEvent.change(scelta, { target: { value: "solo" } });
+    expect(screen.getByRole("status")).toHaveTextContent("4 di 5 uscite");
+    expect(screen.queryByText("Affitto")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera i filtri" }));
+    expect(screen.getByRole("status")).toHaveTextContent("5 di 5 uscite");
+  });
+
+  it("si filtra per importo dai Filtri, e l'etichetta lo toglie", async () => {
+    await apriElenco();
+    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
+    fireEvent.change(await screen.findByLabelText("Imponibile da €"), { target: { value: "5,50" } });
+    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("1 di 5 uscite");
+    fireEvent.click(screen.getByRole("button", { name: "Togli Imponibile", hidden: true }));
+    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("5 di 5 uscite");
+  });
+
+  it("da una commissione si scelgono tutte le simili, e tornano spese generali", async () => {
+    await apriElenco();
+    (stato.uscite as Array<Record<string, unknown>>)[0].order_id = "o1";
+    cleanup(); // Rilette con la commessa sulla prima.
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 5/ }));
+    fireEvent.click(await screen.findByLabelText("Seleziona Commissioni bonifico rif. A1"));
+    fireEvent.click(screen.getByRole("button", { name: "Seleziona le simili (3)" }));
+    expect(screen.getByText("3 selezionate")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Spese generali" }));
+    await waitFor(() => expect(stato.gruppi).toEqual([["a", "c", "d"]]));
+    expect(stato.aggiornati).toEqual([{ order_id: null, allocations: null }]);
+  });
+
+  it("mostra il totale delle scelte e dà a tutte lo stesso mese di competenza", async () => {
+    await apriElenco();
+    fireEvent.click(screen.getByLabelText("Seleziona Affitto"));
+    fireEvent.click(screen.getByLabelText("Seleziona Imposta di bollo"));
+    expect(screen.getByRole("region", { name: "Azioni sulle uscite selezionate" })).toHaveTextContent(/901,00/);
+    fireEvent.click(screen.getByRole("button", { name: "Altre azioni" }));
+    fireEvent.change(await screen.findByLabelText("Mese di competenza"), { target: { value: "2026-11" } });
+    fireEvent.click(screen.getByRole("button", { name: "Applica" }));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ mese_competenza: "2026-11-01" }]));
+    expect([...stato.gruppi[0]].sort()).toEqual(["b", "e"]);
+  });
+
+  it("elimina le scelte dopo la conferma; quella già registrata resta e lo dice", async () => {
+    await apriElenco();
+    stato.protette = ["b"];
+    fireEvent.click(screen.getByLabelText("Seleziona tutte le uscite filtrate"));
+    fireEvent.click(screen.getByRole("button", { name: "Elimina" }));
+    const conferma = within(await screen.findByRole("alertdialog"));
+    expect(stato.eliminati).toEqual([]);
+    fireEvent.click(conferma.getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("Eliminate 4 uscite su 5", expect.anything()));
+    expect([...stato.eliminati].sort()).toEqual(["a", "c", "d", "e"]);
   });
 
   it("un clic sull'intestazione ordina, il secondo rovescia", async () => {
