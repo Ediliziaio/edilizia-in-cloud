@@ -220,7 +220,7 @@ export default function SettingsSedi() {
   // Attività reale per sede (ricavi/margine/lead/preventivi) — già calcolata da
   // get-sede-analytics e usata in Cruscotto/Marginalità: la portiamo qui così la
   // pagina di gestione mostra COSA fa ogni sede, non solo l'anagrafica.
-  const { data: analyticsRes } = useSediAnalytics()
+  const { data: analyticsRes, isError: erroreAnalytics, isLoading: caricamentoAnalytics } = useSediAnalytics()
   const analyticsBySede = useMemo(() => {
     const m = new Map<string, SedeAnalyticsData>()
     for (const s of analyticsRes?.sedi ?? []) m.set(s.sede_id, s)
@@ -1016,15 +1016,17 @@ export default function SettingsSedi() {
             <AlertDialogDescription>
               {(() => {
                 const a = deleteId ? analyticsBySede.get(deleteId) : undefined
-                const collegata = !!a && (a.ricavi > 0 || a.n_preventivi > 0)
-                if (collegata) {
+                // Il riepilogo non è una verifica completa dei collegamenti della sede.
+                if (a && !erroreAnalytics && !caricamentoAnalytics &&
+                    Number.isFinite(a.ricavi) && Number.isFinite(a.n_preventivi) &&
+                    (a.ricavi > 0 || a.n_preventivi > 0)) {
                   return (
                     <>
-                      {t("Questa sede risulta")} <b>{t("collegata ad attività")}</b> ({a!.n_preventivi} {t("preventivi ·")} {formatCurrencyCompact(a!.ricavi)} {t("di ricavi). Se è agganciata a preventivi o commesse l'eliminazione verrà")} <b>{t("bloccata")}</b>{t(": in quel caso")} <b>{t("disattivala")}</b> {t("invece di eliminarla, così lo storico resta intatto.")}
+                      {t("Questa sede risulta")} <b>{t("collegata ad attività")}</b> ({a.n_preventivi} {t("preventivi ·")} {formatCurrencyCompact(a.ricavi)} {t("di ricavi). Se è agganciata a preventivi o commesse l'eliminazione verrà")} <b>{t("bloccata")}</b>{t(": in quel caso")} <b>{t("disattivala")}</b> {t("invece di eliminarla, così lo storico resta intatto.")}
                     </>
                   )
                 }
-                return <>{t("Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.")}</>
+                return <>{t("L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.")}</>
               })()}
             </AlertDialogDescription>
           </AlertDialogHeader>

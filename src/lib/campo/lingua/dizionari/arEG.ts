@@ -43904,7 +43904,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": في الحالة دي",
   "disattivala": "وقّفه",
   "invece di eliminarla, così lo storico resta intatto.": "بدل ما تمسحه، وكده السجل يفضل سليم.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "مفيش أنشطة مربوطة بالفرع ده. العملية دي مينفعش تتلغي.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "الحذف نهائي. راجع الأول البيانات المرتبطة بالفرع. لو عايز تحتفظ بالسجل، عطّل الفرع.",
   "Showroom": "معرض (شوروم)",
   "Il tuo abbonamento": "اشتراكك",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "مش قادرين نحمّل تفاصيل الخطة دلوقتي. تقدر برضه تدير الدفع والإلغاء من البوابة الآمنة.",

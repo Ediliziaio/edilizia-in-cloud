@@ -43904,7 +43904,7 @@ const dizionario: Dizionario = {
   ": in quel caso": " : dans ce cas,",
   "disattivala": "désactive-le",
   "invece di eliminarla, così lo storico resta intatto.": "au lieu de le supprimer, pour que l’historique reste intact.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "Aucune activité liée trouvée sur ce site. L’opération est irréversible.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "La suppression est définitive. Vérifiez d’abord les éléments liés à cette agence. Pour conserver son historique, désactivez-la.",
   "Showroom": "Showroom",
   "Il tuo abbonamento": "Ton abonnement",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "Nous n’arrivons pas à charger les détails de ta formule pour le moment. Tu peux quand même gérer le paiement et la résiliation depuis le portail sécurisé.",

@@ -43999,7 +43999,7 @@ const dizionario: Dizionario = {
   ": in quel caso": ": në atë rast",
   "disattivala": "çaktivizoje",
   "invece di eliminarla, così lo storico resta intatto.": "në vend që ta fshish, kështu historiku mbetet i paprekur.",
-  "Nessuna attività collegata rilevata su questa sede. L'operazione non può essere annullata.": "Asnjë aktivitet i lidhur nuk u gjet në këtë seli. Veprimi nuk mund të zhbëhet.",
+  "L’eliminazione è definitiva. Verifica prima i collegamenti della sede. Per conservare lo storico, disattivala.": "Fshirja është përfundimtare. Kontrollo fillimisht lidhjet e degës. Për të ruajtur historikun, çaktivizoje.",
   "Showroom": "Showroom",
   "Il tuo abbonamento": "Abonimi yt",
   "Non riusciamo a caricare i dettagli del piano in questo momento. Puoi comunque gestire pagamento e cancellazione dal portale sicuro.": "Nuk mund t'i ngarkojmë detajet e planit tani. Gjithsesi mund të menaxhosh pagesën dhe anulimin nga portali i sigurt.",
