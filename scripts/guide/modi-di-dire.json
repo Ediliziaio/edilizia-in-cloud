@@ -710,11 +710,7 @@
   "il materiale è in ritardo, come sollecito il fornitore",
   "mandare un sollecito di consegna"
  ],
- "mag-reso-fornitore": [
-  "preparare un reso al fornitore e seguirne la nota di credito",
-  "devo rendere roba al fornitore e aspetto la nota di credito",
-  "reso merce al magazzino edile, come lo gestisco?"
- ],
+ "mag-reso-fornitore": [],
  "mag-trasferimento": [
   "trasferire scorte tra depositi",
   "spostare materiale da un deposito all'altro",
