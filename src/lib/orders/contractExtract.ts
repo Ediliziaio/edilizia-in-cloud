@@ -440,6 +440,21 @@ export function contractSommaVoci(extract: ContractExtract): number {
 }
 
 /**
+ * Lo sconto globale da togliere ai prezzi delle voci. Alcuni documenti scrivono «Sconto 15%» ma con i prezzi già
+ * scontati: toglierlo di nuovo faceva pagare il 15% in meno. Vale l'ipotesi che avvicina di più la somma delle voci
+ * alla merce del documento, cioè all'imponibile senza gli altri costi (imballo e trasporto vengono dopo lo sconto).
+ */
+export function scontoGlobaleDaApplicare(extract: ContractExtract): number | null {
+  const sconto = extract.sconto_globale_pct;
+  const somma = contractSommaVoci(extract);
+  if (!sconto || sconto <= 0 || somma <= 0 || (extract.importo_totale_eur == null && extract.importo_totale_ivato_eur == null)) return sconto;
+  const imponibile = contractImponibile(extract);
+  if (imponibile == null) return sconto;
+  const merce = imponibile - extract.altri_costi.reduce((s, a) => s + (a.importo_eur || 0), 0);
+  return Math.abs(somma - merce) < Math.abs(somma * (1 - sconto / 100) - merce) ? 0 : sconto;
+}
+
+/**
  * Aliquota IVA: se il documento non la dichiara ma ci sono ENTRAMBI i totali,
  * si DEDUCE dall'aritmetica (ivato/imponibile) e si aggancia alle aliquote
  * italiane reali (4/5/10/22). L'AI su questo sbagliava; la divisione no.
@@ -493,7 +508,7 @@ export function contractImponibile(extract: ContractExtract): number | null {
 export function contractTotaleAtteso(extract: ContractExtract): number | null {
   const sommaVoci = contractSommaVoci(extract);
   if (sommaVoci <= 0) return null;
-  const sconto = extract.sconto_globale_pct != null ? sommaVoci * (extract.sconto_globale_pct / 100) : 0;
+  const sconto = sommaVoci * ((scontoGlobaleDaApplicare(extract) ?? 0) / 100);
   const altri = extract.altri_costi.reduce((s, a) => s + a.importo_eur, 0);
   return round2(sommaVoci - sconto + altri);
 }

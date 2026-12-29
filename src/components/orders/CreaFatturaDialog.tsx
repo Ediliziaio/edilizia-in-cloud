@@ -1,4 +1,6 @@
 import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
+import { articoliOltreContratto } from "@/lib/orders/scontoContratto";
+import { calcolaRiga } from "@/lib/fatturazione/calcoli";
 import { conRigheVuote } from "@/lib/condizioni/campi";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { ripartisciLordoIva, type QuoteIvaMista } from "@/lib/orders/ivaMista";
@@ -620,6 +622,7 @@ export function CreaFatturaDialog({
 
   const contrattoNetto = Math.max(0, Number(totalAmount) || 0);
   // Senza contratto scritto non c'è un tetto: si propone il maturato.
+  const articoliOltre = articoliOltreContratto(orderItems.map((i) => calcolaRiga(buildRigaFromItem(i, defaultVat))), contrattoNetto);
   const residuoContratto = contrattoNetto > 0 ? Math.max(0, round2(contrattoNetto - fatturato.totale)) : Infinity;
   const fasiVendute = useMemo(() => {
     const vendute = fasi.filter((f) => Number(f.importo_venduto) > 0);
@@ -1759,6 +1762,11 @@ export function CreaFatturaDialog({
                 </div>
               )}
 
+              {mode === "articoli" && articoliOltre > 0 && (
+                <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                  {tr("Gli articoli valgono {articoli}, la commessa {contratto} senza IVA: lo sconto sul totale non è nei prezzi degli articoli.", { articoli: fmt(contrattoNetto + articoliOltre), contratto: fmt(contrattoNetto) })}
+                </p>
+              )}
               {/* Articoli della commessa: spunta cosa mettere in fattura e a che quota. */}
               {mode === "articoli" && orderItems.length > 0 && (
                 <div className="border rounded-lg overflow-hidden">

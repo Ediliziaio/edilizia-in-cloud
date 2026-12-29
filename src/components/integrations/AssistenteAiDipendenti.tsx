@@ -173,7 +173,17 @@ export function AssistenteAiPersonale({ assistente }: { assistente: AssistenteAi
                   {g.last_used_at ? t("Usato il {data}", { data: new Date(g.last_used_at).toLocaleDateString(intlCampo()) }) : t("mai usato")}
                 </p>
               </div>
-              <Button size="sm" variant="ghost" className="ml-auto gap-1.5" disabled={revoca.isPending} onClick={() => revoca.mutate(g)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ml-auto gap-1.5"
+                disabled={revoca.isPending}
+                onClick={() => {
+                  if (!window.confirm(t("Revocare l'accesso di {name}?", { name: g.client_name ?? t("Assistente") }))) return;
+                  revoca.mutate(g);
+                }}
+              >
                 {revoca.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink className="h-3.5 w-3.5" />} {t("Revoca")}
               </Button>
             </li>

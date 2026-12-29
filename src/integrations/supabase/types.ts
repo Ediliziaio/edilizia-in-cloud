@@ -10410,6 +10410,7 @@ export type Database = {
         Row: {
           allineamento_logo: string
           anno_corrente: number | null
+          anno_corrente_ddt: number | null
           anno_corrente_fattura: number
           anno_corrente_nc: number | null
           anno_corrente_preventivo: number
@@ -10496,6 +10497,7 @@ export type Database = {
         Insert: {
           allineamento_logo?: string
           anno_corrente?: number | null
+          anno_corrente_ddt?: number | null
           anno_corrente_fattura?: number
           anno_corrente_nc?: number | null
           anno_corrente_preventivo?: number
@@ -10582,6 +10584,7 @@ export type Database = {
         Update: {
           allineamento_logo?: string
           anno_corrente?: number | null
+          anno_corrente_ddt?: number | null
           anno_corrente_fattura?: number
           anno_corrente_nc?: number | null
           anno_corrente_preventivo?: number

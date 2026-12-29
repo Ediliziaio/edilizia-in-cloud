@@ -2,12 +2,14 @@
  * L'archivio delle guide: file statici generati da scripts/guide/costruisci-archivio.mjs.
  * Si scarica solo quando si apre il pannello, e i testi completi solo per le guide che si leggono.
  */
-import { creaRicerca, type GuidaIndicizzata } from "./ricerca";
+import { creaRicerca, perAccesso, type GuidaIndicizzata } from "./ricerca";
 
 export interface VoceArchivio extends GuidaIndicizzata { verificata: boolean; blocco: number; video?: boolean }
 export interface DettaglioGuida {
   passi: string[]; attenzione?: string; verifica?: string; risposta?: string; requisiti?: string;
-  percorsoMenu?: string; video?: string; campi?: string; esempio?: string; effetti?: string; correzione?: string; dopo?: string;
+  percorsoMenu?: string; video?: string;
+  /** Per ogni passo: secondo del video e, se c'è qualcosa da premere, dove (da 0 a 1 in larghezza e altezza). */
+  schermate?: ([number] | [number, number, number] | null)[]; campi?: string; esempio?: string; effetti?: string; correzione?: string; dopo?: string;
   errori: [string, string][]; faq: [string, string][]; correlate: string[];
 }
 export interface Archivio { guide: VoceArchivio[]; dettaglio: (voce: VoceArchivio) => Promise<DettaglioGuida> }
@@ -81,4 +83,4 @@ export function filtroPermessi({ menu, ammesse, impostazioni, isAdmin }: { menu:
 /** I percorsi con un pezzo variabile («/ordini/:id») non si possono aprire con un pulsante. */
 export const apribile = (percorso: string) => !percorso.includes(":");
 
-export { creaRicerca };
+export { creaRicerca, perAccesso };

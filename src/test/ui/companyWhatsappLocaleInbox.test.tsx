@@ -143,7 +143,8 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     expect(thread).toHaveTextContent("QR Code · +393339999999");
     fireEvent.click(thread);
     expect(screen.getByText("Canale: WhatsApp QR Code")).toBeInTheDocument();
-    expect(screen.getByText("Numero aziendale: +393339999999")).toBeInTheDocument();
+    // Nella conversazione il numero aziendale non sta sotto il nome del cliente: veniva preso per il suo.
+    expect(screen.queryByText(/^Numero aziendale:/)).not.toBeInTheDocument();
     expect(await screen.findByText(/Ricevuto · WhatsApp QR Code/)).toBeInTheDocument();
   });
   it("blocks replies when the provider is suspended even if the caller permits sends",async()=>{

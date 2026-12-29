@@ -5,20 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Guida } from "@/components/guide/RisposteGuide";
 import { useGuideAmmesse } from "@/components/guide/useGuideAmmesse";
-import { useAuth } from "@/contexts/AuthContext";
+import { SchedaCorso } from "@/components/guide/SchedaCorso";
+import { copertina } from "@/components/guide/copertine";
+import { useLezioniViste } from "@/components/guide/useLezioniViste";
 import { PARTI, capitoliManuale, type Capitolo } from "@/lib/guide/manuale";
 import { creaRicerca, type VoceArchivio } from "@/lib/guide/archivio";
 
-/** Le lezioni viste restano su questo dispositivo: il manuale è di tutti, non è un corso dell'azienda. */
-const chiaveViste = (utente: string) => `eic-manuale-viste:${utente}`;
-function leggiViste(utente: string): string[] {
-  try { return JSON.parse(localStorage.getItem(chiaveViste(utente)) ?? "[]"); } catch { return []; }
-}
-
 export default function ManualeCorso({ chiudi }: { chiudi: () => void }) {
   const { ctx, archivio, guide } = useGuideAmmesse();
-  const utente = useAuth().user?.id ?? "";
-  const [viste, imposta] = useState(() => new Set(leggiViste(utente)));
+  const { viste, vista } = useLezioniViste();
   const [capitolo, apriCapitolo] = useState<string>();
   const [lezione, apriLezione] = useState<string>();
   const [domanda, setDomanda] = useState("");
@@ -38,11 +33,6 @@ export default function ManualeCorso({ chiudi }: { chiudi: () => void }) {
   const trovate = (!esito ? [] : esito.tipo === "trovata" ? [esito.guida, ...esito.altre]
     : esito.tipo === "nessuna" ? esito.vicine : esito.guide) as VoceArchivio[];
 
-  function vista(id: string) {
-    const nuove = new Set(viste).add(id);
-    imposta(nuove);
-    try { localStorage.setItem(chiaveViste(utente), JSON.stringify([...nuove])); } catch { /* memoria piena o spenta */ }
-  }
   function vai(id?: string) {
     apriLezione(id);
     setDomanda("");
@@ -73,15 +63,9 @@ export default function ManualeCorso({ chiudi }: { chiudi: () => void }) {
     const fatto = c.lezioni.filter(g => viste.has(g.id)).length;
     const video = c.lezioni.filter(g => g.video).length;
     return (
-      <button key={c.id} type="button" onClick={() => apriCapitolo(c.id)} className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-left hover:border-primary">
-        <span className="flex items-start justify-between gap-2">
-          <span className="font-semibold">{c.titolo}</span>
-          {fatto === c.lezioni.length && <CheckCircle2 aria-label="Capitolo finito" className="h-5 w-5 shrink-0 text-emerald-600" />}
-        </span>
-        <span className="line-clamp-2 text-sm text-muted-foreground">{c.testo}</span>
-        <span className="mt-auto text-xs text-muted-foreground">{c.lezioni.length === 1 ? "1 lezione" : `${c.lezioni.length} lezioni`}{video > 0 && ` · ${video} con video`}{fatto > 0 && ` · ${fatto} fatte`}</span>
-        <Progress className="h-1.5" value={(fatto / c.lezioni.length) * 100} aria-label={`Avanzamento: ${c.titolo}`} />
-      </button>
+      <SchedaCorso key={c.id} titolo={c.titolo} testo={c.testo} {...copertina(c.id, capitoli.indexOf(c))} onApri={() => apriCapitolo(c.id)}
+        avanzamento={(fatto / c.lezioni.length) * 100} invito={fatto === 0 ? "Inizia" : fatto === c.lezioni.length ? "Rivedi" : "Continua"}
+        dettagli={<>{c.lezioni.length === 1 ? "1 lezione" : `${c.lezioni.length} lezioni`}{video > 0 && ` · ${video} con video`}{fatto > 0 && ` · ${fatto} fatte`}</>} />
     );
   };
 

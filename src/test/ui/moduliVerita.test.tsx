@@ -182,12 +182,44 @@ describe("l'elenco dei moduli", () => {
     monta();
     fireEvent.click(await screen.findByRole("button", { name: "Elimina il modulo «Richiesta preventivo»" }));
     const finestra = await screen.findByRole("alertdialog");
-    expect(within(finestra).getByText("Eliminare il modulo?")).toBeTruthy();
+    expect(finestra).toHaveAccessibleName("Eliminare il modulo «Richiesta preventivo»?");
     expect(finestra.textContent).toContain("Spariscono anche le richieste ricevute con questo modulo (7). I contatti già creati restano. Per fermarlo senza cancellare, togli la spunta da «Pubblicato».");
     expect(finestra.textContent).not.toMatch(/irreversibile|submission/);
     stato.elimina.mockResolvedValue(undefined);
     fireEvent.click(within(finestra).getByRole("button", { name: "Elimina" }));
     await waitFor(() => expect(stato.elimina).toHaveBeenCalledWith("m1"));
+  });
+
+  it("distingue due moduli con lo stesso numero di richieste anche dopo Annulla", async () => {
+    stato.forms = [modulo(), modulo({ id: "m2", name: "Rilievo", slug: "rilievo" })];
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina il modulo «Richiesta preventivo»" }));
+    const prima = await screen.findByRole("alertdialog", { name: "Eliminare il modulo «Richiesta preventivo»?" });
+    fireEvent.click(within(prima).getByRole("button", { name: "Annulla" }));
+    expect(stato.elimina).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Elimina il modulo «Rilievo»" }));
+    const seconda = await screen.findByRole("alertdialog", { name: "Eliminare il modulo «Rilievo»?" });
+    expect(seconda).toHaveTextContent("Spariscono anche le richieste ricevute con questo modulo (7).");
+    expect(seconda).not.toHaveTextContent("Richiesta preventivo");
+    stato.elimina.mockResolvedValue(undefined);
+    fireEvent.click(within(seconda).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(stato.elimina).toHaveBeenCalledTimes(1);
+    expect(stato.elimina).toHaveBeenCalledWith("m2");
+  });
+
+  it("mantiene nome e avviso con zero richieste se la rimozione non riesce", async () => {
+    stato.forms = [modulo({ total_submissions: 0 })];
+    stato.elimina.mockRejectedValueOnce(new Error("Errore di prova"));
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina il modulo «Richiesta preventivo»" }));
+    const finestra = await screen.findByRole("alertdialog");
+    fireEvent.click(within(finestra).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(within(finestra).getByRole("button", { name: "Annulla" })).toBeEnabled());
+    expect(finestra).toHaveAccessibleName("Eliminare il modulo «Richiesta preventivo»?");
+    expect(finestra).toHaveTextContent("Spariscono anche le richieste ricevute con questo modulo (0).");
+    expect(stato.elimina).toHaveBeenCalledTimes(1);
   });
 
   it("un errore di lettura si dice in italiano (non «Failed to fetch»)", async () => {

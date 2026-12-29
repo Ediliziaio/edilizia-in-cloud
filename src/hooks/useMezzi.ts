@@ -1360,6 +1360,8 @@ export function useAzioneAttrezzo() {
       );
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "mezzi" && q.queryKey[1] !== "codice" });
       void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "mezzi-viaggi" && queryKey[2] === "mappa-mezzi" });
+      // La scheda della persona elenca gli attrezzi in carico: va riletta anche quella.
+      void qc.invalidateQueries({ queryKey: ["manodopera"] });
       const testo: Record<AzioneAttrezzo, string> = {
         prendo: "Ora è in carico a te",
         cantiere: "Segnato: lasciato in cantiere",

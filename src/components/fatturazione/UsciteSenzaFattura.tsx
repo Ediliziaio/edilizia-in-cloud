@@ -1,3 +1,4 @@
+import { raccogliALotti } from "@/lib/lottiDiId";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { colonneEssenziali, leggiColonneUscite } from "@/lib/costi/colonneUscite";
@@ -11,9 +12,9 @@ import { SelettoreContoPiano } from "./SelettoreContoPiano";
  * Le uscite senza fattura: bollo, tassa, F24 di un cantiere. Stanno accanto alle fatture dei fornitori con
  * un'etichetta chiara, ma non sono fatture: fuori dal registro IVA e dai totali dei documenti.
  */
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeftRight, ArrowUp, Check, ChevronDown, Landmark, ChevronLeft, ChevronRight, Columns3, Download, Paperclip, Pencil, Search, SlidersHorizontal, Plus, Receipt, X } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Check, ChevronDown, Landmark, ChevronLeft, ChevronRight, Columns3, Download, Paperclip, Pencil, Search, SlidersHorizontal, Plus, Receipt, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,9 +22,10 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
 import { scaricaCsv } from "@/lib/csv";
-import { confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, SOGLIA_PICCOLE, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
+import { numeroScritto } from "@/lib/parseDecimalIT";
+import { leggiImportiUscite, confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, SOGLIA_PICCOLE, uscitaPiccola, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
 import { verificaUscita, type Riscontro } from "@/lib/costi/riscontroUscite";
-import { creaProposte } from "@/lib/costi/tipiUscita";
+import { chiaveTipo, creaProposte } from "@/lib/costi/tipiUscita";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { DettaglioUscitaSenzaFattura } from "@/components/fatturazione/DettaglioUscitaSenzaFattura";
@@ -179,15 +181,20 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
   });
   // Se poi arriva la fattura vera, l'uscita si toglie: prima la finestra lo diceva ma non si poteva.
   const [daEliminare, setDaEliminare] = useState<Uscita | null>(null);
+  /** Toglie le uscite e poi i loro file. Restituisce quelle tolte davvero. */
+  const togli = async (ids: string[]): Promise<string[]> => {
+    const { data: allegati } = await db.from("fattura_allegati").select("storage_path, company_cost_id").eq("company_id", companyId).in("company_cost_id", ids);
+    const { data, error } = await db.from("company_costs").delete().in("id", ids).eq("company_id", companyId).eq("senza_fattura", true).select("id");
+    if (error) throw error;
+    const tolte = ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+    // Le righe degli allegati vanno via col costo; i file si tolgono dall'archivio, ma solo di ciò che è stato tolto.
+    const percorsi = ((allegati ?? []) as Array<{ storage_path: string; company_cost_id: string }>).filter((x) => tolte.includes(x.company_cost_id)).map((x) => x.storage_path).filter(Boolean);
+    if (percorsi.length) await supabase.storage.from("fatture-allegati").remove(percorsi);
+    return tolte;
+  };
   const elimina = useMutation({
     mutationFn: async (id: string) => {
-      const { data: allegati } = await db.from("fattura_allegati").select("storage_path").eq("company_id", companyId).eq("company_cost_id", id);
-      const { data, error } = await db.from("company_costs").delete().eq("id", id).eq("company_id", companyId).eq("senza_fattura", true).select("id");
-      if (error) throw error;
-      if (!data?.length) throw new Error(t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso."));
-      // Le righe degli allegati vanno via col costo; i file si tolgono dall'archivio.
-      const percorsi = ((allegati ?? []) as Array<{ storage_path: string }>).map((a) => a.storage_path).filter(Boolean);
-      if (percorsi.length) await supabase.storage.from("fatture-allegati").remove(percorsi);
+      if (!(await togli([id])).length) throw new Error(t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso."));
     },
     onSuccess: () => { toast.success(t("Uscita eliminata")); setDaEliminare(null); setDettaglio(null); aggiornaCosti(); },
     onError: (e) => toast.error(t("Uscita non eliminata"), { description: userErrorMessage(e, t("Non sono riuscito a eliminarla. Riprova.")) }),
@@ -242,15 +249,15 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
     enabled: (aperto || !!dettaglio) && !!uscite.length,
     retry: false, staleTime: 0, gcTime: 0,
     queryFn: async () => {
-      const risultato = new Map<string, Riscontro>();
-      for (let i = 0; i < uscite.length; i += 200) {
-        const ids = uscite.slice(i, i + 200).map(u => u.id);
+      // Il saldo di ogni uscita costa 20-40 ms: duecento insieme superavano gli 8 secondi concessi e tornava un errore.
+      const righe = await raccogliALotti(uscite.map(u => u.id), async (ids) => {
         const { data, error } = await db.rpc("riscontro_uscite", { p_company: companyId, p_ids: ids });
         if (error) throw error;
-        for (const r of data as Riscontro[]) risultato.set(r.costo, r);
-        if (ids.some(id => !risultato.has(id))) throw new Error("Riscontro incompleto");
-      }
-      return risultato;
+        const lette = data as Riscontro[];
+        if (ids.some(id => !lette.some(r => r.costo === id))) throw new Error("Riscontro incompleto");
+        return lette;
+      }, 40, 3);
+      return new Map(righe.map(r => [r.costo, r]));
     },
   });
   const riscontri = controlli.isError ? undefined : controlli.data;
@@ -274,11 +281,21 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
   const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
   const totale = totaliVista(uscite).totale;
   // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
-  const [filtri, setFiltri] = useState<FiltriUscite>(FILTRI_VUOTI);
+  const chiaveImporti = chiave.replace("uscite-colonne-v1:", "uscite-importi-v1:");
+  const [filtri, setFiltri] = useState<FiltriUscite>(() => ({ ...FILTRI_VUOTI, ...leggiImportiUscite(chiaveImporti) }));
+  useEffect(() => {
+    try { localStorage.setItem(chiaveImporti, JSON.stringify({ importoDa: filtri.importoDa ?? "", importoA: filtri.importoA ?? "" })); } catch { /* Solo sessione */ }
+  }, [chiaveImporti, filtri.importoDa, filtri.importoA]);
+  const impostaImporto = (campo: "importoDa" | "importoA", testo: string) => setFiltri((f) => ({ ...f, [campo]: testo, piccole: "" }));
   const imposta = <K extends keyof FiltriUscite>(k: K, v: FiltriUscite[K]) => setFiltri((f) => ({ ...f, [k]: v }));
   const nomeCommessaCorto = (id: string) => nomiCommesse.get(id) ?? "";
   const confronti = useMemo(() => confrontaDocumenti(uscite, fatture ?? []), [uscite, fatture]);
   const visibili = useMemo(() => filtraUscite(classificate, filtri, nomeCommessaCorto).filter(u => !filtri.doppioni || confronti.has(u.id)), [classificate, filtri, nomiCommesse, confronti]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Quelle che mancano SOLO per l'importo: si dicono sempre, perché il filtro resta anche al giro dopo.
+  const perImporto = useMemo(() => {
+    const viste = new Set(visibili.map(u => u.id));
+    return filtraUscite(classificate, { ...filtri, importoDa: "", importoA: "" }, nomeCommessaCorto).filter(u => !viste.has(u.id) && (!filtri.doppioni || confronti.has(u.id)));
+  }, [classificate, filtri, nomiCommesse, confronti, visibili]); // eslint-disable-line react-hooks/exhaustive-deps
   const opzioni = useMemo(() => opzioniUscite(classificate), [classificate]);
   const nFiltri = filtriAttivi(filtri);
   const [selezionate, setSelezionate] = useState<Set<string>>(new Set());
@@ -356,6 +373,35 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
       toast.error(t("Aggiornamento incompleto"), { description: e instanceof AggiornamentoParziale ? e.message : userErrorMessage(e, t("Controlla le uscite e riprova.")) });
     },
   });
+  // Eliminazione in blocco. Il server rifiuta le uscite già in prima nota o in contabilità, e ne basta una per
+  // fermare il lotto: allora si va una per una, così le altre passano e si dice quante sono rimaste.
+  const [confermaElimina, setConfermaElimina] = useState(false);
+  const [altreAzioni, setAltreAzioni] = useState(false);
+  const [bloccoMese, setBloccoMese] = useState("");
+  const eliminaScelte = useMutation({
+    mutationFn: async (ids: string[]) => {
+      let tolte = 0;
+      let motivo: unknown = null;
+      for (let i = 0; i < ids.length; i += 30) {
+        const lotto = ids.slice(i, i + 30);
+        try { tolte += (await togli(lotto)).length; }
+        catch {
+          for (const id of lotto) { try { tolte += (await togli([id])).length; } catch (e) { motivo = e; } }
+        }
+      }
+      return { tolte, chieste: ids.length, motivo };
+    },
+    onSuccess: ({ tolte, chieste, motivo }) => {
+      if (tolte === chieste) toast.success(t("{n} uscite eliminate", { n: tolte }));
+      else toast.warning(t("Eliminate {n} uscite su {tot}", { n: tolte, tot: chieste }), { description: motivo ? userErrorMessage(motivo, t("Le altre sono già registrate o non modificabili.")) : t("Le altre sono già registrate o non modificabili.") });
+    },
+    onError: (e) => toast.error(t("Uscita non eliminata"), { description: userErrorMessage(e, t("Non sono riuscito a eliminarla. Riprova.")) }),
+    onSettled: () => { setConfermaElimina(false); setSelezionate(new Set()); setUltime([]); aggiornaCosti(); },
+  });
+  const righeScelte = visibili.filter((u) => selezionate.has(u.id));
+  // Con una sola scelta si prendono in un colpo quelle dello stesso tipo, anche se la banca scrive un codice diverso in ognuna.
+  const tipoScelto = righeScelte.length === 1 ? chiaveTipo(righeScelte[0]) : "";
+  const stessoTipo = tipoScelto ? visibili.filter((u) => chiaveTipo(u) === tipoScelto) : [];
   // Le uscite senza conto prendono quello delle simili o, per le spese di banca, quello che dice il nome.
   const suggerimenti = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -498,9 +544,17 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
             <Button type="button" size="sm" variant="outline" className={rapido(filtri.soloDaClassificare)} title={t("Senza conto")} aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
               {t("Da classificare")} <span className="tabular-nums opacity-70">{opzioni.daClassificare}</span>
             </Button>
-            {opzioni.piccole > 0 && <Button type="button" size="sm" variant="outline" className={rapido(!!filtri.piccole)} aria-pressed={!!filtri.piccole} onClick={() => imposta("piccole", !filtri.piccole)}>
-              {t("Fino a {soglia} €", { soglia: SOGLIA_PICCOLE })} <span className="tabular-nums opacity-70">{opzioni.piccole}</span>
-            </Button>}
+            {(opzioni.piccole > 0 || filtri.piccole) && <select aria-label={t("Spese piccole")} className={`${campoSel} w-44 min-w-0 shrink-0 ${filtri.piccole ? "border-primary bg-primary/10 font-medium text-primary" : ""}`} value={filtri.piccole ?? ""} onChange={(e) => { const piccole = e.target.value as FiltriUscite["piccole"]; setFiltri(f => ({ ...f, piccole, importoDa: "", importoA: "" })); }}>
+              <option value="">{t("Tutti gli importi")}</option>
+              <option value="nascondi">{t("Nascondi fino a {soglia} €", { soglia: SOGLIA_PICCOLE })} ({opzioni.piccole})</option>
+              <option value="solo">{t("Solo fino a {soglia} €", { soglia: SOGLIA_PICCOLE })} ({opzioni.piccole})</option>
+            </select>}
+            <div role="group" aria-label={t("Importo")} title={t("Totale")} className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              {([["importoDa", "Da €", "Importo minimo"], ["importoA", "A €", "Importo massimo"]] as const).map(([campo, testo, nome]) => <label key={campo} className="flex items-center gap-1 whitespace-nowrap">
+                {t(testo)}<Input aria-label={t(nome)} inputMode="decimal" className={`h-8 w-16 px-2 text-xs tabular-nums ${filtri[campo] ? "border-primary bg-primary/5 font-medium text-primary" : ""}`}
+                  aria-invalid={Number.isNaN(numeroScritto(filtri[campo] ?? "")) || undefined} value={filtri[campo] ?? ""} onChange={e => impostaImporto(campo, e.target.value)} />
+              </label>)}
+            </div>
             <Popover>
               <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className={rapido(accesi.length > 0)}>
                 <SlidersHorizontal className="h-3.5 w-3.5" />{t("Filtri")}{accesi.length > 0 && <span className="tabular-nums">{accesi.length}</span>}
@@ -530,10 +584,14 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
           {/* Una riga sola: compare solo ciò che ha un numero da dire. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span role="status" title={t("Imponibile")}>{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
+            {perImporto.length > 0 && <span className="inline-flex items-center gap-2 rounded bg-amber-100 px-2 py-0.5 text-amber-900">
+              {t("{n} nascoste per importo · {totale}", { n: perImporto.length, totale: formatCurrency(totaliVista(perImporto).totale) })}
+              <button type="button" className="font-medium underline" onClick={() => setFiltri(f => ({ ...f, importoDa: "", importoA: "" }))}>{t("Mostra tutte")}</button>
+            </span>}
             {somme.iva !== 0 && <span className="tabular-nums">{t("IVA")} {formatCurrency(somme.iva)} · {t("Totale")} {formatCurrency(somme.totale)}</span>}
             {(["netto", "pagato", "residuo"] as const).map(c => sommaRiscontro(c) !== "—" && <span key={c} className="tabular-nums">{t(c === "netto" ? "Prima nota" : c === "pagato" ? "Pagato" : "Residuo")} <b className="font-medium text-foreground">{sommaRiscontro(c)}</b></span>)}
             {(confronti.size > 0 || filtri.doppioni) && <button className="text-amber-800 underline" aria-pressed={!!filtri.doppioni} onClick={() => imposta("doppioni", !filtri.doppioni)}>{t("Possibili doppioni con fatture")} · {periodo} ({confronti.size})</button>}
-            {controlli.isFetching ? <span aria-live="polite">{t("Caricamento…")}</span> : controlli.isError ?
+            {controlli.isLoading ? <span aria-live="polite">{t("Caricamento…")}</span> : controlli.isError ?
               <span role="alert">{t("Controlli non disponibili")} <button className="underline" onClick={() => void controlli.refetch()}>{t("Riprova")}</button></span> :
               <button className="rounded border px-2 py-1 aria-pressed:bg-amber-100" aria-pressed={!!filtri.verifica} onClick={() => imposta("verifica", !filtri.verifica)}>{t("Da verificare")} ({daVerificare})</button>}
             {nFiltri > 0 && <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setFiltri(FILTRI_VUOTI)}>{t("Azzera i filtri")}</button>}
@@ -565,8 +623,9 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
         </div>
       )}
       {puoModificare && selezioneVisibile.length > 0 && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs shadow-sm backdrop-blur" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
+        <div className="sticky top-0 z-10 flex items-center gap-2 overflow-x-auto [&>*]:shrink-0 sm:flex-wrap sm:overflow-visible rounded-md border border-primary/40 bg-primary/5 p-2 text-xs shadow-sm backdrop-blur" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
           <strong>{t("{n} selezionate", { n: selezioneVisibile.length })}</strong>
+          <span className="tabular-nums text-muted-foreground" title={t("Totale")}>{formatCurrency(totaliVista(righeScelte).totale)}</span>
           {selezioneVisibile.length < selezionate.size && <span>{t("Le uscite nascoste dai filtri sono escluse.")}</span>}
           {contiPiano === undefined ? statoPiano : contiPiano ?
             <SelettoreContoPiano conti={contiPiano} etichetta={t("Assegna conto…")} disabled={applicaInBlocco.isPending} scegli={c => applicaInBlocco.mutate({ patch: assegnaConto(c) })} /> :
@@ -581,6 +640,23 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
             {opzioniCommesse.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           {bloccoCommessa && <Button size="sm" className="h-8" disabled={applicaInBlocco.isPending} title={t("La commessa scelta sostituisce eventuali ripartizioni già inserite.")} onClick={() => applicaInBlocco.mutate({ patch: { order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null } })}>{t("Applica commessa")}</Button>}
+          <Button size="sm" variant="outline" className="h-8 px-2 text-xs" disabled={applicaInBlocco.isPending || righeScelte.every(u => !u.order_id && !u.allocations?.length)} title={t("Costo generale (nessuna commessa)")}
+            onClick={() => applicaInBlocco.mutate({ patch: { order_id: null, allocations: null } })}>{t("Spese generali")}</Button>
+          {stessoTipo.length > 1 && <Button size="sm" variant="outline" className="h-8 px-2 text-xs" title={t("Le uscite in elenco dello stesso tipo di quella scelta")}
+            onClick={() => setSelezionate(new Set(stessoTipo.map(u => u.id)))}>{t("Seleziona le simili ({n})", { n: stessoTipo.length })}</Button>}
+          <Button size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" onClick={() => scaricaCsv(`uscite-senza-fattura-${oggi}`, csvUscite(righeScelte, nomeCommessaCorto))}><Download className="size-3.5" aria-hidden="true" />{t("Esporta selezionate")}</Button>
+          <Popover open={altreAzioni} onOpenChange={setAltreAzioni}>
+            <PopoverTrigger asChild><Button size="sm" variant="outline" className="h-8 px-2 text-xs" disabled={applicaInBlocco.isPending}>{t("Altre azioni")}</Button></PopoverTrigger>
+            <PopoverContent align="end" className="w-72 space-y-3 p-3">
+              <div className="space-y-1"><Label>{t("Assegna fornitore")}</Label>
+                <SupplierSelect value="" placeholder={t("Assegna fornitore…")} fallbackCompanyId={companyId} searchable allowCreate={false}
+                  onValueChange={(v) => { if (!v) return; setAltreAzioni(false); applicaInBlocco.mutate({ patch: { supplier_id: v } }); }} /></div>
+              <div className="space-y-1"><Label htmlFor="us-blocco-mese">{t("Mese di competenza")}</Label>
+                <div className="flex gap-2"><Input id="us-blocco-mese" type="month" className="h-9" value={bloccoMese} onChange={(e) => setBloccoMese(e.target.value)} />
+                  <Button size="sm" className="h-9" disabled={!/^\d{4}-\d{2}$/.test(bloccoMese)} onClick={() => { setAltreAzioni(false); setBloccoMese(""); applicaInBlocco.mutate({ patch: { mese_competenza: `${bloccoMese}-01` } }); }}>{t("Applica")}</Button></div></div>
+            </PopoverContent>
+          </Popover>
+          <Button size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs text-destructive hover:text-destructive" disabled={applicaInBlocco.isPending || eliminaScelte.isPending} onClick={() => righeScelte.length === 1 ? setDaEliminare(righeScelte[0]) : setConfermaElimina(true)}><Trash2 className="size-3.5" aria-hidden="true" />{t("Elimina")}</Button>
           <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" onClick={() => { setSelezionate(new Set()); setBloccoCommessa(""); }}>{t("Deseleziona")}</Button>
         </div>
       )}
@@ -756,6 +832,23 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={confermaElimina} onOpenChange={(v) => { if (!v && !eliminaScelte.isPending) setConfermaElimina(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Eliminare le uscite selezionate?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("{n} uscite · {totale}", { n: righeScelte.length, totale: formatCurrency(totaleUscite(righeScelte)) })}. {t("I costi escono dai conti, insieme ai documenti allegati. Non si recuperano.")}
+              {righeScelte.some(u => leggiNoteUscita(u.notes).movimentoBancaId) && <><br />{t("Alcune vengono dalla banca: sono spese vere, e il loro movimento resterebbe senza uscita.")}</>}
+              {righeScelte.some(uscitaPiccola) && <><br />{t("Per toglierle solo dalla vista scegli «Nascondi fino a {soglia} €».", { soglia: SOGLIA_PICCOLE })}</>}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={eliminaScelte.isPending}>{t("Annulla")}</AlertDialogCancel>
+            {/* La finestra resta aperta finché non ha finito: con molte uscite ci vuole qualche secondo. */}
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={eliminaScelte.isPending || !righeScelte.length} onClick={(e) => { e.preventDefault(); eliminaScelte.mutate(righeScelte.map(u => u.id)); }}>{eliminaScelte.isPending ? t("Eliminazione…") : t("Elimina")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!daEliminare} onOpenChange={(v) => { if (!v) setDaEliminare(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

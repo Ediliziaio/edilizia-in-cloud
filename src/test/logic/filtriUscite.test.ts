@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chiaveSimile } from "@/lib/costi/tipiUscita";
-import { confrontaDocumenti, totaliVista, FILTRI_VUOTI, SENZA_COMMESSA, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
+import { leggiImportiUscite, nellImporto, confrontaDocumenti, totaliVista, FILTRI_VUOTI, SENZA_COMMESSA, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
 
 const riga = (o: Partial<RigaUscitaFiltrabile>): RigaUscitaFiltrabile => ({ name: "x", amount: 1, category: "altro", documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, order_id: null, allocations: null, documento_riferimento: null, ...o });
 const B = "[BANCA:e4369482-b849-4099-b156-fdd0a95778a6]";
@@ -42,6 +42,30 @@ describe("filtri delle uscite senza fattura", () => {
     expect(filtraUscite(dati, f({ cerca: "villa" }), (id) => (id === "o2" ? "Villa Rossi" : ""))).toHaveLength(1);
     expect(filtraUscite(dati, f({ cerca: "e4369482" }))).toHaveLength(0);
   });
+  it("importo: estremi compresi, sul totale IVA inclusa e senza badare al segno", () => {
+    const righe = [39.99, 40, 40.01, -39.99, -40].map((amount) => riga({ amount, name: String(amount) }));
+    const nomi = (o: Partial<typeof FILTRI_VUOTI>) => filtraUscite(righe, f(o)).map((r) => r.amount).sort((a, b) => a - b);
+    expect(nomi({ importoDa: "40" })).toEqual([-40, 40, 40.01]);
+    expect(nomi({ importoDa: "40,01" })).toEqual([40.01]);
+    expect(nomi({ importoA: "39,99" })).toEqual([-39.99, 39.99]);
+    expect(nellImporto({ amount: 35, vat_rate: 22 }, { importoDa: "40" })).toBe(true);
+    expect(nellImporto({ amount: 1200 }, { importoDa: "1.250,50" })).toBe(false);
+  });
+  it("importo: vuoto o illeggibile non nasconde niente e non conta come filtro", () => {
+    for (const importoDa of ["", "  ", "abc", "-"]) {
+      expect(filtraUscite(dati, f({ importoDa }))).toHaveLength(3);
+      expect(filtriAttivi(f({ importoDa }))).toBe(0);
+    }
+    expect(filtriAttivi(f({ importoDa: "40", importoA: "90" }))).toBe(2);
+  });
+  it("importo ricordato: un valore guasto nel dispositivo non filtra", () => {
+    const originale = globalThis.localStorage;
+    const con = (v: string | null) => { Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => v } }); return leggiImportiUscite("k"); };
+    try {
+      expect(con('{"importoDa":"40","importoA":7}')).toEqual({ importoDa: "40", importoA: "" });
+      for (const v of [null, "{rotto", "null"]) expect(con(v)).toEqual({ importoDa: "", importoA: "" });
+    } finally { Object.defineProperty(globalThis, "localStorage", { configurable: true, value: originale }); }
+  });
   it("ordinamenti", () => {
     expect(filtraUscite(dati, f({ ordine: "importo_desc" })).map((r) => r.amount)).toEqual([16, 9.83, 0.5]);
     expect(filtraUscite(dati, f({ ordine: "nome" }))[0].name).toBe("Bollo furgone");
@@ -50,6 +74,13 @@ describe("filtri delle uscite senza fattura", () => {
     expect(totaleUscite(dati)).toBe(26.33);
     expect(filtriAttivi(f({ anno: "2026", cerca: " " }))).toBe(1);
     expect(opzioniUscite(dati)).toMatchObject({ anni: ["2026", "2025"], daClassificare: 1, senzaCommessa: 1 });
+  });
+  it("le spese piccole si nascondono o si vedono da sole; uno storno grande non è piccolo", () => {
+    const righe = [...dati, riga({ name: "Storno", amount: -500 }), riga({ name: "Giusto alla soglia", amount: 5 })];
+    expect(filtraUscite(righe, f({ piccole: "nascondi" })).map((r) => r.name).sort()).toEqual(["Bollo furgone", "Imposta di bollo", "Storno"]);
+    expect(filtraUscite(righe, f({ piccole: "solo" })).map((r) => r.name).sort()).toEqual(["Commissioni bonifico", "Giusto alla soglia"]);
+    expect(filtraUscite(righe, f({ piccole: "" }))).toHaveLength(5);
+    expect(opzioniUscite(righe).piccole).toBe(2);
   });
   it("il CSV ha le colonne giuste e gli importi all'italiana", () => {
     const righe = csvUscite(filtraUscite(dati, f({ origine: "banca" })), (id) => id).split("\r\n");

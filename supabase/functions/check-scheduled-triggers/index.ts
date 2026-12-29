@@ -920,13 +920,9 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
     if (reminderApts && reminderApts.length > 0) {
       for (const apt of reminderApts) {
-        const aptDate = new Date(apt.appointment_date);
-        if (apt.appointment_time) {
-          const [hh, mm] = apt.appointment_time.split(":").map(Number);
-          aptDate.setHours(hh || 0, mm || 0, 0, 0);
-        } else {
-          aptDate.setHours(9, 0, 0, 0);
-        }
+        // L'appuntamento è in ora di Roma, il server gira in UTC: letto come ora del server, «tra 1 ora» partiva
+        // a riunione cominciata (42 volte su 43 nel dicembre 2026).
+        const aptDate = romaVersoUtc(String(apt.appointment_date), String(apt.appointment_time || "09:00").slice(0, 5));
 
         const triggerAt = new Date(aptDate.getTime() - (apt.reminder_minutes || 0) * 60 * 1000);
         if (now >= triggerAt && now < aptDate) {
@@ -959,8 +955,6 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
     }
 
     // ── Appointment Reminders (24h and 1h before) ──
-    const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-
     const { data: upcomingAppointments } = await supabase
       .from("appointments")
       .select("id, title, appointment_date, appointment_time, contact_id, company_id, assigned_to, calendar_id")
@@ -968,18 +962,14 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
       .neq("status", "annullato")
       .neq("status", "cancelled")
       .neq("status", "canceled")
-      .gte("appointment_date", now.toISOString().split("T")[0])
-      .lte("appointment_date", in24h.toISOString().split("T")[0]);
+      .gte("appointment_date", scheduledRomeDate(0, now))
+      .lte("appointment_date", scheduledRomeDate(2, now));
 
     if (upcomingAppointments && upcomingAppointments.length > 0) {
       for (const apt of upcomingAppointments) {
-        const aptDate = new Date(apt.appointment_date);
-        if (apt.appointment_time) {
-          const [hh, mm] = apt.appointment_time.split(":").map(Number);
-          aptDate.setHours(hh || 0, mm || 0, 0, 0);
-        } else {
-          aptDate.setHours(9, 0, 0, 0);
-        }
+        // L'appuntamento è in ora di Roma, il server gira in UTC: letto come ora del server, «tra 1 ora» partiva
+        // a riunione cominciata (42 volte su 43 nel dicembre 2026).
+        const aptDate = romaVersoUtc(String(apt.appointment_date), String(apt.appointment_time || "09:00").slice(0, 5));
 
         const diffMs = aptDate.getTime() - now.getTime();
         const diffHours = diffMs / (1000 * 60 * 60);
@@ -1006,7 +996,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
                 notification_type: "appointment_reminder",
                 notification_date: null,
                 title: "Promemoria appuntamento (24h)",
-                message: `Appuntamento "${apt.title}" domani${apt.appointment_time ? " alle " + apt.appointment_time : ""}.`,
+                message: `Appuntamento "${apt.title}" ${apt.appointment_date === scheduledRomeDate(1, now) ? "domani" : "il " + apt.appointment_date}${apt.appointment_time ? " alle " + String(apt.appointment_time).slice(0, 5) : ""}.`,
                 metadata: { appointment_id: apt.id, reminder_type: "24h", user_id: apt.assigned_to },
               });
             }
@@ -1047,7 +1037,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
                 notification_type: "appointment_reminder",
                 notification_date: null,
                 title: "Promemoria appuntamento (1h)",
-                message: `Appuntamento "${apt.title}" tra 1 ora${apt.appointment_time ? " alle " + apt.appointment_time : ""}.`,
+                message: `Appuntamento "${apt.title}" tra poco${apt.appointment_time ? ", alle " + String(apt.appointment_time).slice(0, 5) : ""}.`,
                 metadata: { appointment_id: apt.id, reminder_type: "1h", user_id: apt.assigned_to },
               });
             }

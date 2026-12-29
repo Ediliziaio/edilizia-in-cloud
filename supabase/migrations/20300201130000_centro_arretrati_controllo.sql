@@ -10,7 +10,7 @@ set local statement_timeout = '60s';
 -- La regola commerciale si ricalcolava per ogni rapportino (1,4 ms a riga: 13 secondi su 4.303). Stessa corsia rapida di
 -- 20300130100300: vale solo dove la funzione di prima risponde sì per certo, ogni altra riga passa ancora da lì.
 insert into private.definizioni_sostituite(versione, oggetto, definizione)
-  select '20300131219000', p.polname || ' su public.campo_rapportini', format('alter policy %I on public.campo_rapportini using (%s)', p.polname, pg_get_expr(p.polqual, p.polrelid))
+  select '20300201130000', p.polname || ' su public.campo_rapportini', format('alter policy %I on public.campo_rapportini using (%s)', p.polname, pg_get_expr(p.polqual, p.polrelid))
     from pg_policy p where p.polrelid = 'public.campo_rapportini'::regclass and ((p.polname = 'commercial_ancestor_select' and pg_get_expr(p.polqual, p.polrelid) not like '%commercial_aziende_senza_regole%')
        or (p.polname = 'mio_rapportino_da_incarico' and pg_get_expr(p.polqual, p.polrelid) like '%programmazione_mio_incarico%'))
   on conflict do nothing;

@@ -122,7 +122,7 @@ export function DistintaDocumentiArea({
     refreshFinancialQueries(queryClient);
     void queryClient.invalidateQueries({ queryKey: ["distinta-confronto", movimentoId] });
     void queryClient.invalidateQueries({ queryKey: ["distinta-proposta", movimentoId] });
-    void queryClient.invalidateQueries({ queryKey: ["distinte-da-abbinare", companyId] });
+    void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
     void queryClient.invalidateQueries({ queryKey: ["scadenzario", "quadratura-distinte", companyId] });
   }
 

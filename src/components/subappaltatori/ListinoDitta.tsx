@@ -27,7 +27,7 @@ import { costoTariffa, unitaTariffa } from "@/lib/listino/costoTariffa";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { vociListinoPerDitta } from "@/lib/orders/costoDitta";
-import { variazioniListino, conPrezzoAtteso, prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
+import { variazioniListino, conPrezzoAtteso, prezziPerVoce, righeDaSalvare, margineConDitta, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
 import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
 import { ImportaListinoDittaDialog } from "./ImportaListinoDittaDialog";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -37,7 +37,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const db = supabase as any;
 
 interface VoceListino {
-  id: string; nome: string; codice: string | null; tipo: string; unita: string; costo: number | null;
+  id: string; nome: string; codice: string | null; tipo: string; unita: string; costo: number | null; vendita: number | null;
   external_team_id: string | null; subappaltatore_id: string | null;
 }
 
@@ -60,7 +60,8 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
 
 function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPendenti }: Parameters<typeof ListinoDitta>[0]) {
   const tr = useT();
-  const { canViewCosts, canEditSettingsPricing, solaLettura } = usePermissions();
+  const { canViewCosts, canViewOrderAmounts, canViewMargins, canEditSettingsPricing, solaLettura } = usePermissions();
+  const vedeVendita = canViewOrderAmounts !== false;
   const puoScrivere = !consultazione && canViewCosts && canEditSettingsPricing && !solaLettura;
   const qc = useQueryClient();
   const oggi = oggiInItalia();
@@ -72,7 +73,7 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPend
     queryFn: async () => {
       const [voci, prezzi, squadre] = await Promise.all([
         loadCatalogPages<Record<string, unknown> & { id: string }>((from, to) => db.from("tariffe_aziendali")
-          .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_costo, costo_interno, costo_default, attivo, external_team_id, subappaltatore_id")
+          .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_costo, costo_interno, costo_default, prezzo_vendita, attivo, external_team_id, subappaltatore_id")
           .eq("company_id", companyId).order("nome").order("id").range(from, to)),
         loadCatalogPages<PrezzoDitta>((from, to) => db.from("tariffa_costi_varianti")
           .select("id, tariffa_id, nome, costo, is_default, attivo, sort_order, valid_from, valid_to, created_at")
@@ -85,6 +86,8 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPend
         .map((t) => ({
           id: t.id, nome: String(t.nome ?? ""), codice: (t.codice as string | null) ?? null, tipo: String(t.tipo ?? ""),
           unita: unitaTariffa(t as never), costo: costoTariffa(t as never),
+          // Lo 0 nel listino vuol dire «mai scritto», come per il costo.
+          vendita: Number(t.prezzo_vendita) || null,
           external_team_id: (t.external_team_id as string | null) ?? null, subappaltatore_id: (t.subappaltatore_id as string | null) ?? null,
         }));
       const squadraId = ((squadre.data ?? []) as Array<{ id: string }>)[0]?.id ?? null;
@@ -158,6 +161,7 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPend
   if (dati.isError) return <p role="alert" className="text-sm text-destructive">{tr("Listino non disponibile.")} <Button variant="link" className="h-auto p-0" onClick={() => void dati.refetch()}>{tr("Riprova")}</Button></p>;
 
   const voci = dati.data?.voci ?? [];
+  const colonne = vedeVendita ? "sm:grid-cols-[minmax(0,1fr)_4rem_6.5rem_6.5rem_8rem]" : "sm:grid-cols-[minmax(0,1fr)_4rem_6.5rem_8rem]";
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
@@ -238,17 +242,20 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPend
         <p className="text-sm text-muted-foreground">{tr("Il listino di manodopera e servizi dell'azienda è vuoto: aggiungi le voci in Impostazioni → Listino manodopera, oppure una voce sua di questa ditta.")}</p>
       ) : (
         <div className="divide-y rounded-md border">
-          <div className="hidden grid-cols-[minmax(0,1fr)_4rem_6.5rem_8rem] gap-2 bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:grid">
-            <span>{tr("Voce")}</span><span>U.M.</span><span className="text-right">{tr("Costo nostro")}</span><span className="text-right">{tr("Prezzo della ditta")}</span>
+          <div className={`hidden gap-2 bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:grid ${colonne}`}>
+            <span>{tr("Voce")}</span><span>U.M.</span>
+            {vedeVendita && <span className="text-right" title={tr("Il prezzo a cui la vendiamo al cliente")}>{tr("Prezzo nostro")}</span>}
+            <span className="text-right" title={tr("Quanto costa a noi farla")}>{tr("Costo reale")}</span><span className="text-right">{tr("Prezzo della ditta")}</span>
           </div>
           {visibili.map((v) => {
             const pv = perVoce.get(v.id);
             const valore = modifiche[v.id] ?? (pv?.principale ? prezzoInCasella(pv.principale.costo) : "");
             const numero = modifiche[v.id] != null ? parseAssignmentAmount(modifiche[v.id], 4) : pv?.principale?.costo ?? null;
             const scarto = scartoDalCosto(modifiche[v.id]?.trim() === "" ? null : numero, v.costo);
+            const margine = vedeVendita && canViewMargins ? margineConDitta(v.vendita, modifiche[v.id]?.trim() === "" ? null : numero) : null;
             const sbagliato = errori.includes(v.id);
             return (
-              <div key={v.id} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-2 px-3 py-1 sm:grid-cols-[minmax(0,1fr)_4rem_6.5rem_8rem]">
+              <div key={v.id} className={`grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-2 px-3 py-1 ${colonne}`}>
                 {/* Una voce, una riga (11/11/2026): il nome e, accanto, i suoi contrassegni. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 sm:flex-nowrap">
                   <p className="min-w-0 truncate text-sm" title={v.nome}>{v.codice && <span className="mr-1 text-xs text-muted-foreground">{v.codice}</span>}{v.nome}</p>
@@ -262,10 +269,19 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPend
                     {pv?.principale?.valid_from && (
                       <span className="text-[10px] text-muted-foreground">{tr("dal {valid_from}", { valid_from: String(data(pv.principale.valid_from) ?? "") })}</span>
                     )}
-                    <span className="text-[10px] text-muted-foreground sm:hidden">{unitaBreve(v.unita)} {tr("· nostro")} {v.costo != null ? formatCurrency(v.costo) : "—"}</span>
+                    <span className="text-[10px] text-muted-foreground sm:hidden">{[
+                      unitaBreve(v.unita),
+                      vedeVendita && `${tr("Prezzo nostro")} ${v.vendita != null ? formatCurrency(v.vendita) : "—"}`,
+                      `${tr("Costo reale")} ${v.costo != null ? formatCurrency(v.costo) : "—"}`,
+                    ].filter(Boolean).join(" · ")}</span>
                   </div>
                 </div>
                 <span className="hidden text-xs text-muted-foreground sm:block">{unitaBreve(v.unita)}</span>
+                {vedeVendita && <span className="hidden text-right text-sm tabular-nums sm:block">
+                  {v.vendita != null ? formatCurrency(v.vendita) : "—"}
+                  {margine != null && <span className={`block text-[10px] ${margine < 0 ? "text-destructive" : "text-muted-foreground"}`}
+                    title={tr("Quanto resta a noi se la fa la ditta")}>{tr("Margine")} {margine.toLocaleString(intlCampo())}%</span>}
+                </span>}
                 <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">{v.costo != null ? formatCurrency(v.costo) : "—"}</span>
                 <div className="text-right">
                   <Input
@@ -278,7 +294,7 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPend
                     className={`h-8 text-right tabular-nums ${sbagliato ? "border-destructive" : ""}`}
                   />
                   {sbagliato ? <span className="text-[10px] text-destructive">{tr("Numero non valido")}</span>
-                    : scarto != null && <span className={`text-[10px] ${scarto > 0 ? "text-destructive" : "text-muted-foreground"}`}>{scarto > 0 ? "+" : ""}{scarto.toLocaleString(intlCampo())}{tr("% sul nostro")}</span>}
+                    : scarto != null && <span className={`text-[10px] ${scarto > 0 ? "text-destructive" : "text-muted-foreground"}`}>{scarto > 0 ? "+" : ""}{scarto.toLocaleString(intlCampo())}{tr("% sul costo")}</span>}
                 </div>
               </div>
             );

@@ -1,4 +1,5 @@
 import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
+import { gestiRiga } from "@/lib/nuovaScheda";
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { purchaseOrderSearchFields, rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, usePurchaseOrderSearchContents, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
@@ -919,12 +920,12 @@ export default function PurchaseOrdersList() {
     <tr
       key={o.id}
       className={`border-b hover:bg-muted/30 cursor-pointer ${o.status === "annullato" ? "opacity-50" : ""}`}
-      onClick={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
+      {...gestiRiga(`/azienda/ordini-acquisto/${o.id}`, () => navigate(`/azienda/ordini-acquisto/${o.id}`))}
     >
       {selection.enabled && <td onClick={e => e.stopPropagation()}>{selection.checkbox(o.id, o.oda_number)}</td>}
       {colonneOda.celle({
         numero: (
-      <td className="p-3 font-mono text-xs font-medium">{o.oda_number}</td>
+      <td className="p-3 font-mono text-xs font-medium"><Link to={`/azienda/ordini-acquisto/${o.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">{o.oda_number}</Link></td>
         ),
         stato: (
       <td className="p-3" onClick={(e) => e.stopPropagation()}>

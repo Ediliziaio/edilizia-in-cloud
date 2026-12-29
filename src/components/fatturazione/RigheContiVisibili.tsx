@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useContiDocumenti, type FontiConti, type ContoDocumento } from "@/hooks/useContiDocumenti";
 
-type Stato = { data?: ContoDocumento[]; isFetching: boolean; isError: boolean; refetch: () => unknown };
+type Stato = { data?: ContoDocumento[]; isLoading: boolean; isError: boolean; refetch: () => unknown };
 type Props<T> = {
   righe: readonly T[];
   azienda?: string | null;
@@ -11,24 +11,29 @@ type Props<T> = {
   disponibili?: Stato;
   className?: string;
 };
-const vuoto: Stato = { data: [], isFetching: false, isError: false, refetch: () => undefined };
+const vuoto: Stato = { data: [], isLoading: false, isError: false, refetch: () => undefined };
 
 // Il browser osserva i gruppi, non ogni cella. Nessuna riga viene rimossa dal DOM.
 function Gruppo<T>({ righe, azienda, fonti, children, inizio, className }: Props<T> & { inizio: number }) {
   const corpo = useRef<HTMLTableSectionElement>(null);
   const [visibile, setVisibile] = useState(() => typeof IntersectionObserver === "undefined");
+  // Un gruppo già letto tiene i suoi conti anche fuori vista (29/12/2026): svuotarlo cambiava la larghezza della colonna
+  // e quindi l'altezza delle righe, e l'elenco saliva e scendeva mentre lo si scorreva. Fuori vista non rilegge.
+  const [visto, setVisto] = useState(visibile);
   useEffect(() => {
     if (!corpo.current || typeof IntersectionObserver === "undefined") return;
     const osservatore = new IntersectionObserver(eventi => {
       const ultimo = eventi[eventi.length - 1];
-      if (ultimo) setVisibile(ultimo.isIntersecting);
+      if (!ultimo) return;
+      setVisibile(ultimo.isIntersecting);
+      if (ultimo.isIntersecting) setVisto(true);
     });
     osservatore.observe(corpo.current);
     return () => osservatore.disconnect();
   }, []);
-  const conti = useContiDocumenti(azienda, visibile ? fonti(righe) : {}, visibile);
+  const conti = useContiDocumenti(azienda, visto ? fonti(righe) : {}, visibile);
   return <tbody ref={corpo} className={className}>
-    {righe.map((riga, i) => children(riga, inizio + i, visibile ? conti : vuoto))}
+    {righe.map((riga, i) => children(riga, inizio + i, visto ? conti : vuoto))}
   </tbody>;
 }
 

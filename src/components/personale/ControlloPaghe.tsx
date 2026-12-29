@@ -77,7 +77,7 @@ export function ControlloPaghe({ versamentoId, companyId, anno, mese, righe }: {
     {v.differenza !== 0 && <p className="text-amber-800">Contributi dipendenti e datore al netto della Cassa Edile meno DM10 · {valore(v.differenza)}</p>}
     {(v.righeResidue > 0 || !Number.isFinite(v.residuo)) && <p className="text-amber-800">Altre trattenute da dettagliare · {valore(v.residuo)}. Controlla il prospetto del consulente per distinguere le singole voci.</p>}
     {!analizza && <Button variant="outline" size="sm" onClick={() => setAnalizza(true)}>Verifica trattenute dai PDF archiviati</Button>}
-    {dettaglio.isFetching ? <p role="status">Lettura locale dei cedolini…</p> : dettaglio.isError ?
+    {dettaglio.isLoading ? <p role="status">Lettura locale dei cedolini…</p> : dettaglio.isError ?
       <p role="alert">Dettaglio incompleto o diverso dai cedolini. Controlla gli originali. <Button variant="link" onClick={() => void dettaglio.refetch()}>Riprova</Button></p> :
       dettaglio.data && <p>Trattenute da voci {valore(dettaglio.data.voci)} · Addizionali {valore(dettaglio.data.addizionali)} · Arrotondamenti netti {valore(dettaglio.data.precedente - dettaglio.data.attuale)}</p>}
     <p className="text-xs text-muted-foreground">Confronto tra i dati visibili del mese e questo singolo F24. Se ci sono più modelli, verifica anche gli altri versamenti.</p>

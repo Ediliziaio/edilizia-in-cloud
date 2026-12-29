@@ -169,6 +169,23 @@ export function GuideAzienda({ scope, children, accesso, apriCanali, assistenzaA
     ? <p className="text-sm">Per questo profilo non ci sono ancora guide. Chiedi al responsabile aziendale di verificare i tuoi accessi.</p>
     : <div className="text-sm"><p role="status">Nessuna guida trovata. Prova con altre parole.</p><Button variant="link" onClick={() => { contaRicerca(false); setRicerca(""); }}>Mostra tutte</Button></div>);
 
+  const sezioniBase = ordine.map(([area, nome]) => {
+              const elenco = risultati.filter(g => g.area === area);
+              return elenco.length > 0 && (
+                <section key={area} className="mb-6">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{nome}{!ricerca.trim() && area === pagina && " · In questa pagina"}</h3>
+                  <div className="divide-y rounded-xl border">
+                    {elenco.map(g => (
+                      <button type="button" key={g.id} onClick={() => avvia(g)} className="flex w-full items-center gap-2 rounded-lg p-3 text-left text-sm hover:bg-muted">
+                        <span className="flex-1"><strong className="font-medium">{g.titolo}</strong><span className="mt-1 block text-muted-foreground">{g.testo}</span></span>
+                        <ChevronRight className="h-4 w-4" aria-hidden />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              );
+            });
+
   return (
     <ContestoStatistiche.Provider value={metriche}>
       <Contesto.Provider value={{ guida, assistenza, chiudi: () => scegli(undefined), apri: (filtro = "") => { imposta(undefined); contaRicerca(false); setRicerca(filtro); setAperto(true); } }}>
@@ -209,22 +226,7 @@ export function GuideAzienda({ scope, children, accesso, apriCanali, assistenzaA
                 <BookOpen aria-hidden className="mr-2 h-4 w-4" />Tutte le guide e i video
               </Button>
             )}
-            {ordine.map(([area, nome]) => {
-              const elenco = risultati.filter(g => g.area === area);
-              return elenco.length > 0 && (
-                <section key={area} className="mb-6">
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{nome}{!ricerca.trim() && area === pagina && " · In questa pagina"}</h3>
-                  <div className="divide-y rounded-xl border">
-                    {elenco.map(g => (
-                      <button type="button" key={g.id} onClick={() => avvia(g)} className="flex w-full items-center gap-2 rounded-lg p-3 text-left text-sm hover:bg-muted">
-                        <span className="flex-1"><strong className="font-medium">{g.titolo}</strong><span className="mt-1 block text-muted-foreground">{g.testo}</span></span>
-                        <ChevronRight className="h-4 w-4" aria-hidden />
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
+            {!accesso.impostazioni && sezioniBase}
             {accesso.impostazioni && (
               <Suspense fallback={<p role="status">Caricamento delle guide…</p>}>
                 {risposteAttive ? (
@@ -239,6 +241,8 @@ export function GuideAzienda({ scope, children, accesso, apriCanali, assistenzaA
                 ) : <GuideImpostazioni ricerca={ricerca} vuoto={vuoto} assistenza={assistenza} chiudi={vaiAllaPagina} />}
               </Suspense>
             )}
+            {/* Con le guide del gestionale, queste poche voci stanno in fondo: sopra va quello che serve alla pagina aperta. */}
+            {accesso.impostazioni && sezioniBase}
             <RiepilogoGuide />
           </SheetContent>
         </Sheet>

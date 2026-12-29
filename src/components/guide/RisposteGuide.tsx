@@ -1,13 +1,20 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronRight, Play } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, Play } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
-import { apribile, caricaArchivio, creaRicerca, filtroPermessi, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { apribile, caricaArchivio, creaRicerca, filtroPermessi, perAccesso, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
+import { guideDellaPagina } from "./dellaPagina";
 import { GiudizioGuida } from "./MetricheGuide";
-import { VideoGuida } from "./VideoGuida";
+import { useIndirizzoVideo, VideoGuida } from "./VideoGuida";
+import { useSchermate } from "./useSchermate";
+import { PassiGuida } from "./PassiGuida";
+import { DentroLeGuide, usePassaggi } from "./Risultati";
+import type { Dove } from "@/lib/guide/passaggi";
 import { useMetricheGuide } from "./statisticheGuide";
 
 type Props = {
@@ -21,8 +28,39 @@ function Blocco({ titolo, children }: { titolo: string; children?: ReactNode }) 
   return children ? <p><strong>{titolo}</strong> {children}</p> : null;
 }
 
-export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia }: {
+/** Il punto in cui si arriva dalla ricerca. */
+const TROVATO = "scroll-mt-24 data-[trovato=si]:ring-2 data-[trovato=si]:ring-orange-500 data-[trovato=si]:ring-offset-2";
+
+/** L'indirizzo della guida, da mandare a un collega. */
+function CopiaLink({ id }: { id: string }) {
+  const [copiato, segna] = useState(false);
+  if (!navigator.clipboard) return null;
+  return (
+    <button type="button" className="inline-flex min-h-8 shrink-0 items-center gap-1 text-xs font-medium text-primary"
+      onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/azienda/guide?guida=${encodeURIComponent(id)}`).then(() => segna(true), () => segna(false))}>
+      {copiato ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Link2 aria-hidden className="h-3.5 w-3.5" />}{copiato ? "Link copiato" : "Copia il link"}
+    </button>
+  );
+}
+
+/** Una parte richiusa: si apre solo se serve. */
+function Richiusa({ titolo, dove, children }: { titolo: string; dove?: Dove; children: ReactNode }) {
+  return <details data-dove={dove} className={"rounded-md border px-3 py-2 " + TROVATO}><summary className="cursor-pointer font-medium">{titolo}</summary><div className="mt-2 space-y-2">{children}</div></details>;
+}
+
+/** Largo abbastanza: testo a sinistra e video a destra. Stretto (telefono, pannello «Guide»): video e poi passi. */
+const LARGO = {
+  griglia: "flex flex-col gap-3 [@container(min-width:48rem)]:grid [@container(min-width:48rem)]:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] [@container(min-width:48rem)]:items-start [@container(min-width:48rem)]:gap-4",
+  lato: "contents [@container(min-width:48rem)]:sticky [@container(min-width:48rem)]:top-4 [@container(min-width:48rem)]:col-start-2 [@container(min-width:48rem)]:row-start-1 [@container(min-width:48rem)]:flex [@container(min-width:48rem)]:max-h-[calc(100vh-2rem)] [@container(min-width:48rem)]:flex-col [@container(min-width:48rem)]:gap-3 [@container(min-width:48rem)]:overflow-y-auto",
+  testo: "order-2 min-w-0 space-y-3 rounded-xl border bg-card p-3 [@container(min-width:48rem)]:col-start-1 [@container(min-width:48rem)]:row-start-1 [@container(min-width:48rem)]:p-5",
+};
+
+export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia, accanto, dove }: {
+  /** Dalla ricerca: la guida si apre su quel punto. */
+  dove?: Dove;
   voce: VoceArchivio; archivio: Archivio; vicine: VoceArchivio[]; apri: (v: VoceArchivio) => void;
+  /** Quello che sta nella colonna del video, sotto i pulsanti: in un corso, le altre lezioni. */
+  accanto?: ReactNode;
 } & Pick<Props, "chiudi" | "assistenza" | "avvia">) {
   const [letta, leggi] = useState<{ id: string; d?: DettaglioGuida }>();
   const [tentativo, riprova] = useState(0);
@@ -34,44 +72,80 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia 
     return () => { vivo = false; };
   }, [archivio, voce, tentativo]);
   const d = letta?.id === voce.id ? letta.d : undefined;
+  const video = useIndirizzoVideo(d?.video);
+  const foto = useSchermate(video.url, d?.schermate);
+  const utente = useAuth().user?.id ?? "";
+  const lettore = useRef<HTMLVideoElement>(null);
+  function vaiAlVideo(secondo: number) {
+    const v = lettore.current;
+    if (!v) return;
+    v.currentTime = Math.max(0, secondo - 2); // due secondi prima: si vede arrivare il puntatore
+    v.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    void v.play()?.catch(() => { /* il browser può voler un altro tocco: il video è già al punto */ });
+  }
+  const foglio = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!d || !dove) return;
+    const punto = foglio.current?.querySelector<HTMLElement>(`[data-dove="${dove}"]`);
+    if (!punto) return;
+    if (punto instanceof HTMLDetailsElement) punto.open = true;
+    punto.dataset.trovato = "si";
+    punto.scrollIntoView?.({ block: "center" });
+    return () => { delete punto.dataset.trovato; };
+  }, [d, dove]);
   const correlate = (d?.correlate ?? []).flatMap(id => vicine.filter(v => v.id === id)).slice(0, 4);
   return (
-    <article className="space-y-3 rounded-xl border p-3 text-sm" aria-label={voce.titolo}>
-      <h3 className="text-base font-semibold">{voce.titolo}</h3>
-      {!voce.verificata && <p className="text-xs font-medium text-amber-700">Da verificare nell’app: non visibile ai clienti</p>}
+    <article ref={foglio} className="space-y-3 text-sm [container-type:inline-size]" aria-label={voce.titolo}>
+      <header className="space-y-1">
+        <h3 className="text-lg font-bold leading-snug">{voce.titolo}</h3>
+        <div className="flex flex-wrap items-center gap-x-4">
+          {d?.percorsoMenu && <p className="text-xs text-muted-foreground">{d.percorsoMenu}</p>}
+          <CopiaLink id={voce.id} />
+        </div>
+        {!voce.verificata && <p className="text-xs font-medium text-amber-700">Da verificare nell’app: non visibile ai clienti</p>}
+      </header>
       {letta?.id !== voce.id && <p role="status">Apro la guida…</p>}
       {letta?.id === voce.id && !d && <p role="alert">La guida non si è aperta. <button type="button" className="underline" onClick={() => { leggi(undefined); riprova(n => n + 1); }}>Riprova</button></p>}
-      {d && <>
-        {d.risposta && <p>{d.risposta}</p>}
-        {d.video && <VideoGuida key={d.video} file={d.video} titolo={voce.titolo} />}
-        <Blocco titolo="Prima di iniziare">{d.requisiti}</Blocco>
-        <Blocco titolo="Come ci arrivi">{d.percorsoMenu}</Blocco>
-        <ol className="list-decimal space-y-2 pl-5">{d.passi.map((t, i) => <li key={i}>{t}</li>)}</ol>
-        <div className="flex flex-wrap gap-2">
-          {apribile(voce.percorso) && (
-            <Link to={voce.percorso} onClick={chiudi} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">
-              Apri la pagina<ArrowRight aria-hidden className="h-4 w-4" />
-            </Link>
-          )}
-          {isAdmin && !isMobile && haPuntatore(voce.id) && (
-            <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 font-medium hover:bg-muted" onClick={() => avvia({
-              numero: Number(voce.id), percorso: voce.percorso, titolo: voce.titolo, passi: d.passi, attenzione: d.attenzione ?? "", verifica: d.verifica ?? "",
-            })}><Play aria-hidden className="h-4 w-4" />Guidami sullo schermo</button>
-          )}
+      {d && <div className={LARGO.griglia}>
+        <div className={LARGO.lato}>
+          <div className="order-1 space-y-3">
+            {d.video && <VideoGuida key={d.video} {...video} titolo={voce.titolo} lettore={lettore} />}
+            {apribile(voce.percorso) && (
+              <Link to={voce.percorso} onClick={chiudi} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">
+                Apri la pagina<ArrowRight aria-hidden className="h-4 w-4" />
+              </Link>
+            )}
+            {isAdmin && !isMobile && haPuntatore(voce.id) && (
+              <button type="button" className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 font-medium hover:bg-muted" onClick={() => avvia({
+                numero: Number(voce.id), percorso: voce.percorso, titolo: voce.titolo, passi: d.passi, attenzione: d.attenzione ?? "", verifica: d.verifica ?? "",
+              })}><Play aria-hidden className="h-4 w-4" />Guidami sullo schermo</button>
+            )}
+          </div>
+          <div className="order-3 space-y-3">
+            {accanto}
+            {correlate.length > 0 && <Scelte titolo="Guide collegate" guide={correlate} apri={apri} />}
+            <GiudizioGuida key={voce.id} assistenza={assistenza} />
+          </div>
         </div>
-        <Blocco titolo="Come sai che è riuscito">{d.verifica}</Blocco>
-        <Blocco titolo="Attenzione">{d.attenzione}</Blocco>
-        <Blocco titolo="Esempio">{d.esempio}</Blocco>
-        <Blocco titolo="Campi e scelte">{d.campi}</Blocco>
-        <Blocco titolo="Cosa cambia">{d.effetti}</Blocco>
-        <Blocco titolo="Come correggere">{d.correzione}</Blocco>
-        <Blocco titolo="E adesso">{d.dopo}</Blocco>
-        {[...d.errori, ...d.faq].map(([q, a]) => (
-          <details key={q} className="rounded-md border p-2"><summary className="cursor-pointer font-medium">{q}</summary><p className="mt-2">{a}</p></details>
-        ))}
-        {correlate.length > 0 && <Scelte titolo="Guide collegate" guide={correlate} apri={apri} />}
-        <GiudizioGuida key={voce.id} assistenza={assistenza} />
-      </>}
+        <div className={LARGO.testo}>
+          {d.risposta && <p data-dove="risposta" className={"rounded-md text-base " + TROVATO}>{d.risposta}</p>}
+          {d.requisiti && <p data-dove="requisiti" className={"rounded-lg bg-blue-50 px-3 py-2.5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-200 " + TROVATO}><strong>Prima di iniziare</strong> {d.requisiti}</p>}
+          {d.attenzione && <p data-dove="attenzione" className={"rounded-md border-l-4 border-orange-500 bg-orange-50 px-3 py-2 dark:bg-orange-500/10 " + TROVATO}><strong>Attenzione</strong> {d.attenzione}</p>}
+          <PassiGuida key={"passi-" + voce.id} passi={d.passi} momenti={d.schermate} foto={foto}
+            chiave={`eic-passi:${utente}:${voce.id}`} vaiAlVideo={d.video && video.url ? vaiAlVideo : undefined} />
+          {d.verifica && <p data-dove="verifica" className={"rounded-lg bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200 " + TROVATO}><strong>Come sai che è riuscito</strong> {d.verifica}</p>}
+          <div className="space-y-2">
+            {(d.esempio || d.campi || d.effetti || d.correzione || d.dopo) && <Richiusa titolo="Per saperne di più" dove="altro">
+              <Blocco titolo="Esempio">{d.esempio}</Blocco>
+              <Blocco titolo="Campi e scelte">{d.campi}</Blocco>
+              <Blocco titolo="Cosa cambia">{d.effetti}</Blocco>
+              <Blocco titolo="Come correggere">{d.correzione}</Blocco>
+              <Blocco titolo="E adesso">{d.dopo}</Blocco>
+            </Richiusa>}
+            {[...d.errori, ...d.faq].map(([q, a], i) => <Richiusa key={q + i} titolo={q} dove={`domanda-${i}`}><p>{a}</p></Richiusa>)}
+          </div>
+        </div>
+      </div>}
     </article>
   );
 }
@@ -96,7 +170,7 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const { isAdmin } = usePermissions();
   const { voci } = useVociImpostazioni();
   const [archivio, imposta] = useState<Archivio | null>();
-  const [scelta, scegli] = useState<{ domanda: string; voce: VoceArchivio }>();
+  const [scelta, scegli] = useState<{ domanda: string; voce: VoceArchivio; dove?: Dove }>();
   useEffect(() => {
     let vivo = true;
     caricaArchivio().then(a => vivo && imposta(a), () => vivo && imposta(null));
@@ -110,30 +184,68 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const domanda = ricerca.trim();
   // L'indice si costruisce alla prima ricerca, non all'apertura del pannello.
   const cercando = domanda.length >= 3;
-  const motore = useMemo(() => cercando ? creaRicerca(guide) : undefined, [guide, cercando]);
-  const esito = useMemo(() => motore?.cerca(domanda), [motore, domanda]);
+  const motore = useMemo(() => cercando && archivio ? creaRicerca(archivio.guide) : undefined, [archivio, cercando]);
+  const esito = useMemo(() => {
+    const mie = new Set(guide.map(g => g.id));
+    return motore && perAccesso(motore.cerca(domanda), g => mie.has(g.id));
+  }, [motore, domanda, guide]);
 
-  if (!cercando || !archivio || !esito) return <>{children(false)}</>;
-  const apri = (voce: VoceArchivio) => { metriche?.registra("apertura"); scegli({ domanda, voce }); };
-  const aperta = scelta?.domanda === domanda ? scelta.voce : undefined;
+  const { trovati, inArrivo } = usePassaggi(archivio, guide, domanda);
+
+  const { pathname, search } = useLocation();
+  // La guida aperta vale per la domanda fatta, o per la pagina in cui si è se non si è chiesto niente.
+  const chiave = cercando ? domanda : pathname + search;
+  const apri = (voce: VoceArchivio, dove?: Dove) => { metriche?.registra("apertura"); scegli({ domanda: chiave, voce, dove }); };
+  const aperta = scelta?.domanda === chiave ? scelta.voce : undefined;
+  if (!archivio) return <>{children(false)}</>;
   const comuni = { archivio, vicine: guide, apri, chiudi, assistenza, avvia };
+  const indietro = (testo: string) => (
+    <button type="button" className="inline-flex items-center gap-1 text-sm underline" onClick={() => scegli(undefined)}><ArrowLeft aria-hidden className="h-4 w-4" />{testo}</button>
+  );
+
+  // Prima i lavori di tutti i giorni («come faccio una fattura»), poi le altre guide della pagina.
+  const dellaPaginaAperta = () => {
+    const principali = new Set(guideDiTuttiIGiorni(guide).flatMap(c => c.guide));
+    return guideDellaPagina([...principali, ...guide.filter(g => !principali.has(g))], pathname + search);
+  };
+
+  if (!cercando || !esito) {
+    const qui = domanda ? [] : dellaPaginaAperta();
+    return <>
+      {qui.length > 0 && <div className="mb-6 space-y-4">
+        {aperta ? <>{indietro("Torna alle guide di questa pagina")}<Guida voce={aperta} {...comuni} /></>
+          : <Scelte titolo="Per questa pagina" guide={qui} apri={apri} />}
+      </div>}
+      {children(false)}
+    </>;
+  }
   const tutte = (g: unknown[]) => g as VoceArchivio[];
+  // Se prima va fatta una domanda, le frasi trovate dentro le guide confonderebbero.
+  const chiedi = esito.tipo === "nessuna" ? esito.chiedi : undefined;
+  const frasi = !chiedi && trovati.length > 0, cercoDentro = !chiedi && inArrivo;
+  // Niente di vicino, o solo «non funziona»: si parte da dove si trova la persona, dicendolo.
+  const ripiego = esito.tipo === "nessuna" && !esito.vicine.length && !frasi && !cercoDentro && !esito.chiedi?.startsWith("Fermati") ? dellaPaginaAperta() : [];
 
   return <>
     <div className="mb-6 space-y-4" aria-live="polite">
       {aperta ? <>
-        <button type="button" className="inline-flex items-center gap-1 text-sm underline" onClick={() => scegli(undefined)}><ArrowLeft aria-hidden className="h-4 w-4" />Torna ai risultati</button>
-        <Guida voce={aperta} {...comuni} />
+        {indietro("Torna ai risultati")}
+        <Guida key={aperta.id} voce={aperta} dove={scelta?.dove} {...comuni} />
       </> : esito.tipo === "trovata" ? <>
         <Guida voce={esito.guida as VoceArchivio} {...comuni} />
         {esito.altre.length > 0 && <Scelte titolo="Non è questo? Forse cercavi" guide={tutte(esito.altre)} apri={apri} />}
       </> : esito.tipo === "scegli" ? <Scelte titolo="Quale di queste ti serve?" guide={tutte(esito.guide)} apri={apri} />
         : esito.tipo === "generica" ? <Scelte titolo="Cosa ti succede di preciso?" guide={tutte(esito.guide)} apri={apri} />
-          : esito.vicine.length > 0 && <>
-            <p className="text-sm" role="status">Non ho una guida precisa per questa domanda. Prova a dirlo con altre parole{assistenza ? " o apri l’assistenza" : ""}.</p>
+          : esito.chiedi || (esito.vicine.length === 0 && !frasi) ? <>
+            {(esito.chiedi || !cercoDentro) && <p className="text-sm" role="status">{esito.chiedi ?? `Non ho una guida per questa domanda. Prova a dirlo con altre parole${assistenza ? " o apri l’assistenza" : ""}.`}</p>}
+            {esito.vicine.length > 0 && <Scelte titolo="Intanto possono servirti" guide={tutte(esito.vicine)} apri={apri} />}
+            {ripiego.length > 0 && <Scelte titolo="Intanto, le guide di questa pagina" guide={ripiego} apri={apri} />}
+          </> : esito.vicine.length > 0 && <>
+            <p className="text-sm" role="status">Non ho una guida precisa per questa domanda. {frasi ? "Guarda le frasi trovate qui sotto" : "Prova a dirlo con altre parole"}{assistenza ? " o apri l’assistenza" : ""}.</p>
             <Scelte titolo="Le più vicine" guide={tutte(esito.vicine)} apri={apri} />
           </>}
+      {!aperta && !chiedi && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apri} inArrivo={inArrivo} />}
     </div>
-    {children(esito.tipo !== "nessuna" || esito.vicine.length > 0)}
+    {children(esito.tipo !== "nessuna" || esito.vicine.length > 0 || frasi || ripiego.length > 0 || Boolean(esito.chiedi))}
   </>;
 }

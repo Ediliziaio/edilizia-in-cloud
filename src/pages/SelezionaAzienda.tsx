@@ -11,7 +11,8 @@
  */
 
 import { useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { paginaChiesta } from "@/lib/auth/sceltaAltreSchede";
 import { useAuth } from "@/contexts/AuthContext";
 import { getCompanyAccessRoleLabel } from "@/lib/auth/multiCompany";
 import { Loader2, ArrowRight, Search, LogOut, Star } from "lucide-react";
@@ -39,6 +40,8 @@ function initials(name: string) {
 
 export default function SelezionaAzienda() {
   const navigate = useNavigate();
+  // Chi arriva da un link torna lì dopo la scelta, non alla pagina iniziale.
+  const meta = paginaChiesta(useLocation().state) ?? "/azienda/attivita";
   const {
     isLoading,
     multiCompanyAccesses,
@@ -80,7 +83,7 @@ export default function SelezionaAzienda() {
 
   // Un solo accesso (o impersonation) → nessuna scelta da fare: entra subito.
   if (isImpersonating || (multiCompanyAccesses?.length ?? 0) <= 1) {
-    return <Navigate to="/azienda/attivita" replace />;
+    return <Navigate to={meta} replace />;
   }
 
   const total = multiCompanyAccesses.length;
@@ -93,7 +96,7 @@ export default function SelezionaAzienda() {
     try {
       await switchMultiCompany(companyId);
     } finally {
-      navigate("/azienda/attivita", { replace: true });
+      navigate(meta, { replace: true });
     }
   };
 

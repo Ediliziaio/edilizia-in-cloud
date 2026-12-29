@@ -122,3 +122,17 @@ describe("le azioni di massa sui contatti passano dai lotti", () => {
     }
   });
 });
+
+describe("raccogliALotti con più richieste insieme", () => {
+  it("rispetta l'ordine e non supera il numero di richieste contemporanee", async () => {
+    let aperte = 0; let massimo = 0;
+    const esito = await raccogliALotti(Array.from({ length: 95 }, (_, i) => i), async (lotto) => {
+      massimo = Math.max(massimo, ++aperte);
+      await new Promise((r) => setTimeout(r, (95 - lotto[0]) / 10));
+      aperte--;
+      return lotto;
+    }, 10, 3);
+    expect(esito).toEqual(Array.from({ length: 95 }, (_, i) => i));
+    expect(massimo).toBe(3);
+  });
+});

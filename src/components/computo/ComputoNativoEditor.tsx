@@ -1,4 +1,5 @@
 import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
+import { useTitoloScheda } from "@/lib/titoloScheda";
 import { CommessaDelComputo } from "./CommessaDelComputo";
 import {richiestaChiarimentoPrezzi} from '@/lib/computo/riscontroPrezzo';
 import {QUOTE_LISTINO_SOURCES} from '../../../supabase/functions/_shared/quoteListinoSource';
@@ -728,6 +729,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     <Eye className="mr-1.5 h-4 w-4" />{tr("Anteprima")}
   </Button>;
   const titoloPreventivo = bozza.titolo.trim() || "Preventivo / computo metrico";
+  useTitoloScheda([bozza.committente.trim(), bozza.numero.trim() || titoloPreventivo].filter(Boolean).join(" · "));
   const statoSalvataggio = conflitto || erroreLettura ? "Salvataggio sospeso" : cloud ? cloud.status
     : salvato ? "Salvato su questo dispositivo" : "Modifiche da salvare…";
   const importiVisibili = !!bozza.voci.length && !senzaPrezzi;
@@ -749,7 +751,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         <span role="status" aria-label={tr("Salvataggio bozza")} className="text-muted-foreground">{statoSalvataggio}</span>
       </span>}
       actions={<>
-        {firmaOnline && <StatoCommercialeModulo companyId={firmaOnline.companyId} modulo="computo" progettoId={firmaOnline.draftId} cliente={bozza.committente} prepara={() => preparaPreventivoComputo()} />}
+        {firmaOnline && <StatoCommercialeModulo companyId={firmaOnline.companyId} modulo="computo" progettoId={firmaOnline.draftId} cliente={bozza.committente}
+          totale={importiParziali || sconto.errore ? null : fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? null} prepara={() => preparaPreventivoComputo()} />}
         {firmaOnline?.userId && firmaOnline.onApriCommessa && <CommessaDelComputo companyId={firmaOnline.companyId} draftId={firmaOnline.draftId} vuoto={!bozza.voci.length}
           disabilitato={conflitto || erroreLettura || esportando || caricando} totale={importiParziali || sconto.errore ? null : fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? null}
           prepara={() => preparaPreventivoComputo()} onApriCommessa={firmaOnline.onApriCommessa} />}

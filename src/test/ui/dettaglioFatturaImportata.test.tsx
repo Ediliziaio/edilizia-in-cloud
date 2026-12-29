@@ -117,3 +117,17 @@ it("lo studio delegato la consulta: niente incassi, riaperture o note di credito
     permessi.studioDelegato = false;
   }
 });
+
+it.each([
+  ["da XML, chi gestisce i pagamenti", { provider: "xml_import", puo: true }, true],
+  ["da XML, senza permesso", { provider: "xml_import", puo: false }, false],
+  ["da Fatture in Cloud: la collega la sincronizzazione", { provider: "fattureincloud", puo: true }, false],
+])("nota di credito %s: «Collega alla fattura»", async (_nome, { provider, puo }, visibile) => {
+  const prima = { tipo: riga.tipo, provider: fattura.external_provider };
+  riga.tipo = "nota_credito"; fattura.external_provider = provider; Object.assign(permessi, { canManagePayments: puo });
+  try {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/azienda/documenti/importata/inv-1"]}><Routes><Route path="/azienda/documenti/importata/:id" element={<DettaglioFatturaImportata />} /></Routes></MemoryRouter></QueryClientProvider>);
+    await screen.findByRole("heading", { name: "Nota di credito numero FPR 12/26" });
+    expect(!!screen.queryByRole("button", { name: "Collega alla fattura" })).toBe(visibile);
+  } finally { riga.tipo = prima.tipo; fattura.external_provider = prima.provider; Object.assign(permessi, { canManagePayments: undefined }); }
+});

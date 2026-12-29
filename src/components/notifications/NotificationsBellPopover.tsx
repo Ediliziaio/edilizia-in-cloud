@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { LinkApribile } from "@/lib/nuovaScheda";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -81,8 +82,8 @@ function RinviaRichiamo({ voce, online }: { voce: Notification; online: boolean 
     }}>+30 min</Button>;
 }
 
-function NotificaRiga({ voce, apri, chiudi, leggi, online }: {
-  voce: Notification; apri: (voce: Notification) => void; chiudi: (id: string) => void; leggi: (id: string) => void; online: boolean;
+function NotificaRiga({ voce, apri, chiudi, leggi, online, indirizzo }: {
+  indirizzo: (url: string) => string; voce: Notification; apri: (voce: Notification) => void; chiudi: (id: string) => void; leggi: (id: string) => void; online: boolean;
 }) {
   const t = useT();
   const titolo = traduciTestoNotifica(voce.title, t);
@@ -108,9 +109,12 @@ function NotificaRiga({ voce, apri, chiudi, leggi, online }: {
       </time>}
     </span>
   </>;
+  const cliccabile = "hover:bg-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
   const riga = "flex min-h-14 min-w-0 flex-1 items-start gap-2.5 px-3 py-2.5 text-left";
   return <li className={cn("flex min-w-0 items-start border-l-2", nonLetta ? "border-primary bg-primary/5" : "border-transparent")}>
-    {apribile ? <button type="button" onClick={() => apri(voce)} className={cn(riga, "hover:bg-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}>
+    {url ? <LinkApribile to={indirizzo(url)} apri={() => apri(voce)} inNuova={() => { if (nonLetta && !avviso && online) leggi(voce.id); }} className={cn(riga, cliccabile)}>
+      {dettaglio}
+    </LinkApribile> : apribile ? <button type="button" onClick={() => apri(voce)} className={cn(riga, cliccabile)}>
       {dettaglio}
     </button> : <div className={riga}>{dettaglio}</div>}
     <div className="flex shrink-0 pr-1">
@@ -235,7 +239,7 @@ export function NotificationsBellPopover({ badgePronti = true, className, avvisi
         const elenco = gruppi.get(chiave);
         return elenco && <section key={chiave} aria-label={t(chiave)}>
           <h3 className="sticky top-0 z-10 border-b bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground">{t(chiave)}</h3>
-          <RaggruppaNotifiche elenco={elenco} raggruppa={!telefono} apri={apri} chiudi={dismiss} leggi={markAsRead} online={online} />
+          <RaggruppaNotifiche elenco={elenco} raggruppa={!telefono} apri={apri} indirizzo={(url) => trasformaLink ? trasformaLink(url) : url} chiudi={dismiss} leggi={markAsRead} online={online} />
         </section>;
       })}
     </div>

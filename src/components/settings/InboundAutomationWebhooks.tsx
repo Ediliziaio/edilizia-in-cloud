@@ -67,9 +67,9 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
   const conferma = useConfirm();
   const [modulo, setModulo] = useState<Endpoint | "nuovo" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [segreto, setSegreto] = useState<{ id: string; value: string } | null>(null);
+  const [segreto, setSegreto] = useState<{ id: string; name: string; value: string } | null>(null);
   const [visibile, setVisibile] = useState(false);
-  const confermaUscita = useSettingsDraftGuard(!!segreto);
+  useSettingsDraftGuard(!!segreto);
 
   const indirizzo = (id: string) => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/automation-webhook-in?endpoint=${id}`;
   const copia = async (valore: string) => {
@@ -105,14 +105,16 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
     },
   });
 
-  const esegui = async (body: Record<string, unknown>): Promise<boolean> => {
+  const esegui = async (body: Record<string, unknown>, nomeIngresso?: string): Promise<boolean> => {
     if (!canManage || busy) return false;
+    // Creazione e rotazione restituiscono una chiave visibile una sola volta.
+    if (segreto && (body.action === "create" || body.action === "rotate")) return false;
     setBusy(true);
     try {
       const { data, error } = await supabase.functions.invoke("automation-webhook-config", { body: { ...body, company_id: companyId } });
       if (error) throw new Error(await motivoEdge(error, t("Configurazione non salvata")));
       if (data?.error) throw new Error(data.error);
-      if (data?.secret) { setSegreto({ id: data.id, value: data.secret }); setVisibile(false); }
+      if (data?.secret) { setSegreto({ id: data.id, name: nomeIngresso ?? String(body.name ?? ""), value: data.secret }); setVisibile(false); }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["inbound-webhooks", companyId] }),
         qc.invalidateQueries({ queryKey: ["inbound-webhook-receipts", companyId] }),
@@ -130,7 +132,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
       title: t("Creare una chiave nuova per «{nome}»?", { nome: e.name }),
       description: t("La chiave di adesso smette subito di funzionare: va sostituita nell'altro programma."),
       confirmLabel: t("Crea la chiave nuova"),
-    })) await esegui({ action: "rotate", id: e.id });
+    })) await esegui({ action: "rotate", id: e.id }, e.name);
   };
   const elimina = async (e: Endpoint) => {
     if (await conferma({
@@ -147,7 +149,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
           <h2 id="inbound-webhook-heading" className="text-lg font-semibold">{t("Ricevi da un altro programma")}</h2>
           <p className="text-sm text-muted-foreground">{t("Un sito, una landing o un altro servizio manda qui i suoi dati e fa partire una tua automazione.")}</p>
         </div>
-        <Button size="sm" variant="outline" className="h-9 shrink-0 self-start" disabled={!canManage || ingressi.isLoading || ingressi.isError} onClick={() => setModulo("nuovo")}>
+        <Button size="sm" variant="outline" className="h-9 shrink-0 self-start" disabled={!canManage || busy || !!segreto || ingressi.isLoading || ingressi.isError} onClick={() => setModulo("nuovo")}>
           <Plus className="mr-2 h-4 w-4" />{t("Crea un ingresso")}
         </Button>
       </div>
@@ -155,6 +157,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
       {segreto && (
         <div className="space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-4">
           <p className="font-medium">{t("Copia adesso la chiave: non si vedrà più")}</p>
+          <p className="break-words">{ingressi.data?.find((e) => e.id === segreto.id)?.name ?? segreto.name}</p>
           <p className="text-sm text-muted-foreground">{t("Va nell'altro programma, nell'intestazione «Authorization: Bearer». Mai nell'indirizzo.")}</p>
           <Input aria-label={t("Chiave dell'ingresso")} type={visibile ? "text" : "password"} readOnly value={segreto.value} className="font-mono text-sm" />
           <div className="flex flex-wrap gap-2">
@@ -175,7 +178,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
         <div className="space-y-3">
           {ingressi.data.map((e) => {
             const flusso = flussi.data?.find((f) => f.id === e.flow_id);
-            const ultima = ricevute.data?.find((r) => r.endpoint_id === e.id);
+            const ultima = ricevute.isError ? undefined : ricevute.data?.find((r) => r.endpoint_id === e.id);
             return (
               <Card key={e.id}>
                 <CardContent className="space-y-3 py-4">
@@ -206,7 +209,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => void copia(comandoProva(indirizzo(e.id), JSON.stringify(esempioPer(e.mapping_json))))}>{t("Copia il comando di prova")}</Button>
                     <Button size="sm" variant="ghost" disabled={!canManage || busy} onClick={() => setModulo(e)}><Pencil className="mr-1 h-4 w-4" />{t("Modifica")}</Button>
-                    <Button size="sm" variant="ghost" disabled={!canManage || busy} onClick={() => void nuovaChiave(e)}><RefreshCw className="mr-1 h-4 w-4" />{t("Chiave nuova")}</Button>
+                    <Button size="sm" variant="ghost" disabled={!canManage || busy || !!segreto} onClick={() => void nuovaChiave(e)}><RefreshCw className="mr-1 h-4 w-4" />{t("Chiave nuova")}</Button>
                     <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={!canManage || busy} onClick={() => void elimina(e)}><Trash2 className="mr-1 h-4 w-4" />{t("Elimina")}</Button>
                   </div>
                 </CardContent>
@@ -216,12 +219,20 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
         </div>
       )}
 
-      {ricevute.isError ? <p role="alert" className="text-sm">{t("Registro non disponibile.")}</p> : !!ricevute.data?.length && (
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">{t("Ultimi arrivi")}</h3>
-            <Button size="sm" variant="ghost" disabled={ricevute.isFetching} onClick={() => void ricevute.refetch()}>{t("Aggiorna")}</Button>
-          </div>
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-medium">{t("Ultimi arrivi")}</h3>
+          <Button size="sm" variant="ghost" disabled={ricevute.isFetching} onClick={() => void ricevute.refetch()}>
+            {ricevute.isError ? t("Riprova") : t("Aggiorna")}
+          </Button>
+        </div>
+        {ricevute.isError ? (
+          <p role="alert" className="text-sm">{t("Registro non disponibile.")}</p>
+        ) : ricevute.isLoading ? (
+          <p role="status" className="text-sm">{t("Caricamento…")}</p>
+        ) : !ricevute.data?.length ? (
+          <p className="text-sm text-muted-foreground">{t("Nessuna ricevuta.")}</p>
+        ) : (
           <ul className="divide-y rounded-xl border bg-card text-sm">
             {ricevute.data.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
@@ -232,8 +243,8 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
 
       <details className="rounded-xl border bg-card px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium">{t("Come si collega l'altro programma")}</summary>
@@ -251,8 +262,6 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
           ingresso={modulo === "nuovo" ? null : modulo} flussi={flussi.data ?? []} busy={busy} canManage={canManage}
           onClose={() => setModulo(null)}
           onSave={async (dati) => {
-            // Una chiave non ancora copiata verrebbe sostituita da quella del nuovo ingresso.
-            if (modulo === "nuovo" && segreto && !confermaUscita()) return;
             const nuovo = modulo === "nuovo";
             if (await esegui({ action: nuovo ? "create" : "update", id: nuovo ? null : modulo.id, ...dati })) setModulo(null);
           }}

@@ -1,6 +1,7 @@
 import { PassoGuida } from "@/components/guide/Guide";
 import GuideContenuto from "@/components/guide/GuideContenuto";
 import ManualeCorso from "@/components/guide/ManualeCorso";
+import { SchedaCorso } from "@/components/guide/SchedaCorso";
 import SchedaManuale from "@/components/guide/SchedaManuale";
 /**
  * «La mia formazione»: i corsi da seguire, per chiunque in azienda (anche chi li crea).
@@ -81,7 +82,7 @@ import { TIPI_CONTENUTO, contenutiGenerali, corsoVisibile, gruppoPersona, haFile
 const AREA_META: Record<PortalArea, { label: string; className: string }> = {
   sicurezza: { label: "Sicurezza", className: "border-red-200 bg-red-50 text-red-700" },
   procedure: { label: "Procedure", className: "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-orange-300" },
-  commerciale: { label: "Commerciale", className: "border-violet-200 bg-violet-50 text-violet-700" },
+  commerciale: { label: "Commerciale", className: "border-sky-200 bg-sky-50 text-sky-700" },
   onboarding: { label: "Nuovi assunti", className: "border-blue-200 bg-blue-50 text-blue-700" },
   tecnica: { label: "Tecnica", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };
@@ -307,7 +308,7 @@ export default function FormazioneDipendente() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
+    <div className="mx-auto w-full max-w-6xl space-y-4 max-sm:space-y-3">
       {telefono && <TestataScheda titolo={t("La mia formazione")} icona={BookOpen} />}
       <div role="tablist" aria-label={t("La mia formazione")} className="flex gap-1 rounded-xl border bg-card p-1">
         {([["corsi", t("I miei corsi")], ["guide", t("Guide e video del gestionale")]] as const).map(([v, nome]) => (
@@ -402,7 +403,7 @@ export default function FormazioneDipendente() {
                   {sezione.titolo} <span className="font-normal text-muted-foreground">{sezione.corsi.length}</span>
                 </h2>
               )}
-              <div className={ELENCO_CORSI}>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {sezione.corsi.map((course) => (
                   <CourseCard
                     key={course.id}
@@ -429,8 +430,6 @@ export default function FormazioneDipendente() {
 }
 
 // ─── Sotto-componenti ─────────────────────────────────────────────────────────
-
-const ELENCO_CORSI = "divide-y overflow-hidden rounded-xl border bg-card";
 
 /** Scaduto dal giorno dopo, come in «Crea corsi»: il giorno della scadenza c'è ancora tempo. */
 const scaduto = (dueAt: string | null | undefined, progress: number) => !!dueAt && progress < 100 && dueAt.slice(0, 10) < oggiLocale();
@@ -480,7 +479,12 @@ function CorsoAdesso({ course, enrollment, progress, altri, inRitardo, onOpen }:
   );
 }
 
-/** Una riga: titolo, a che punto è, entro quando. */
+/** La tinta della copertina segue l'argomento del corso. */
+const TINTA_AREA: Record<PortalArea, string> = {
+  sicurezza: "bg-red-700", procedure: "bg-orange-600", commerciale: "bg-sky-700", onboarding: "bg-blue-900", tecnica: "bg-emerald-700",
+};
+
+/** La scheda di un corso: titolo, a che punto è, entro quando. */
 function CourseCard({ course, enrollment, progress, onOpen }: {
   course: PortalLearningCourse;
   enrollment?: PortalLearningEnrollment;
@@ -491,19 +495,14 @@ function CourseCard({ course, enrollment, progress, onOpen }: {
   const t = useT();
   const finito = progress >= 100;
   return (
-    <button type="button" onClick={onOpen} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:px-4">
-      {finito ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> : <Circle className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />}
-      <span className="min-w-0 flex-1">
-        <h3 className="truncate font-medium" title={course.title}>{course.title}</h3>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-          <span>{t(AREA_META[course.area]?.label ?? course.area)}</span>
-          <span>{finito ? enrollment?.completedAt ? t("Finito il {data}", { data: new Date(enrollment.completedAt).toLocaleDateString(intlCampo(), { day: "numeric", month: "short", year: "numeric" }) }) : t("Finito")
-            : progress > 0 ? t("Fatto al {n}%", { n: progress }) : t("Da iniziare")}</span>
-          <Scadenza dueAt={enrollment?.dueAt ?? null} progress={progress} />
-        </span>
-      </span>
-      <span className="shrink-0 text-xs font-semibold text-primary">{t(ctaLabel(progress))}</span>
-    </button>
+    <SchedaCorso titolo={course.title} testo={course.description} tinta={TINTA_AREA[course.area] ?? "bg-blue-900"} icona={finito ? CheckCircle2 : GraduationCap}
+      avanzamento={progress} invito={t(ctaLabel(progress))} onApri={onOpen}
+      dettagli={<span className="flex flex-wrap items-center gap-x-3">
+        <span>{t(AREA_META[course.area]?.label ?? course.area)}</span>
+        <span>{finito ? enrollment?.completedAt ? t("Finito il {data}", { data: new Date(enrollment.completedAt).toLocaleDateString(intlCampo(), { day: "numeric", month: "short", year: "numeric" }) }) : t("Finito")
+          : progress > 0 ? t("Fatto al {n}%", { n: progress }) : t("Da iniziare")}</span>
+        <Scadenza dueAt={enrollment?.dueAt ?? null} progress={progress} />
+      </span>} />
   );
 }
 

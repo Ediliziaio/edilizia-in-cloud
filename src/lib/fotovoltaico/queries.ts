@@ -1,5 +1,6 @@
 import {conDescrizioniFv, descrizioneClienteFv} from "../../../supabase/functions/_shared/fvListino";
 import {prezziListinoFv} from "./prezziListino";
+import { invalidaElencoPreventiviFv } from "./elencoPreventivi";
 /**
  * React Query hooks per il modulo Fotovoltaico.
  * Tutte le query passano per Supabase con RLS company-scoped.
@@ -122,6 +123,7 @@ export function useCreaProgetto() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: QK.progetti(companyId) });
+      invalidaElencoPreventiviFv(qc, companyId);
     },
   });
 }
@@ -151,6 +153,7 @@ export function useAggiornaProgetto(options?: { onVersion?: (id: string, updated
       if (saved?.updated_at) options?.onVersion?.(saved.id, saved.updated_at);
       qc.invalidateQueries({ queryKey: QK.progetto(companyId, vars.id) });
       qc.invalidateQueries({ queryKey: QK.progetti(companyId) });
+      invalidaElencoPreventiviFv(qc, companyId);
     },
   });
 }

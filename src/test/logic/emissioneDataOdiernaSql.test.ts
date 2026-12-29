@@ -30,7 +30,7 @@ beforeAll(async () => {
     create table anagrafica_azienda(company_id uuid primary key,formato_numero text,nc_serie_condivisa boolean default false,
       prefisso_fattura text default 'FPR',ultimo_numero_fattura int default 73,anno_corrente_fattura int,
       prefisso_nc text default 'NC',ultimo_numero_nc int default 0,
-      prefisso_ddt text,ultimo_numero_ddt int,prefisso_preventivo text,ultimo_numero_preventivo int,anno_corrente_preventivo int,
+      prefisso_ddt text,ultimo_numero_ddt int,anno_corrente_ddt int,prefisso_preventivo text,ultimo_numero_preventivo int,anno_corrente_preventivo int,
       prefisso_proforma text,ultimo_numero_proforma int,anno_corrente_proforma int);
     create table documenti_fiscali(id uuid primary key default gen_random_uuid(),company_id uuid,
       tipo text default 'fattura',numero text default 'Bozza TEST',numero_progressivo int default 0,anno int,
@@ -50,6 +50,10 @@ beforeAll(async () => {
   for (const name of ["formatta_numero_documento", "genera_numero_documento_native", "documento_emetti"]) {
     await db.exec(funzione(name));
   }
+  // La definizione di oggi del numeratore (bolle con l'anno della serie).
+  const bolle = leggi("20300131213000_bolle_ripartono_da_uno.sql");
+  const inizio = bolle.indexOf("CREATE OR REPLACE FUNCTION public.genera_numero_documento_native(");
+  await db.exec(bolle.slice(inizio, bolle.indexOf("$function$;", inizio) + "$function$;".length));
   // La migrazione effettiva, non una copia della logica in TypeScript.
   await db.exec(migration);
   await db.exec(migrationData);

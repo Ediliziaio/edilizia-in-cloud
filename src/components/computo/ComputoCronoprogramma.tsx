@@ -11,6 +11,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { BozzaComputo } from "@/lib/computo/editorNativo";
 import { preparaCrono, type ClientCrono } from "../../../shared/piano-cantiere/cronoCalcolato.ts";
@@ -85,6 +89,20 @@ export default function ComputoCronoprogramma({ bozza, companyId, disabilitato, 
   };
 
   const fermo = disabilitato || chiedendo || calcolando || !bozza.voci.length;
+  const partiDaiCapitoli = () => {
+    if (fermo) return;
+    setConferma(false);
+    setAvviso(null);
+    onChange({ cronoprogramma: cronoDaCapitoli(bozza, crono.dataInizio), mostraCronoprogrammaPdf: true });
+  };
+  const daSostituire = crono.fasi.length > 0 || crono.nota.trim().length > 0;
+  const pulsanteCapitoli = (
+    <Button type="button" size="sm" variant="outline" className="h-9" disabled={fermo}
+      onClick={daSostituire ? undefined : partiDaiCapitoli}>
+      {t("Parti dai capitoli")}
+    </Button>
+  );
+
   /** Come si prepara: col calcolo, dai capitoli o chiedendo a Silvio. */
   const prepara = <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -94,7 +112,23 @@ export default function ComputoCronoprogramma({ bozza, companyId, disabilitato, 
         <Button type="button" size="sm" className="h-9 bg-blue-950 text-white hover:bg-blue-900" disabled={fermo} onClick={() => { void calcola(); }}>
           {calcolando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Calculator className="mr-1 h-4 w-4 text-orange-300" />}{conferma ? t("Sostituisco le fasi scritte?") : crono.fasi.length ? t("Ricalcola i tempi") : t("Calcola i tempi")}</Button>
       </>}
-      <Button type="button" size="sm" variant="outline" className="h-9" disabled={fermo} onClick={() => { setAvviso(null); onChange({ cronoprogramma: cronoDaCapitoli(bozza, crono.dataInizio), mostraCronoprogrammaPdf: true }); }}>{t("Parti dai capitoli")}</Button>
+      {!daSostituire ? pulsanteCapitoli : (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>{pulsanteCapitoli}</AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{crono.fasi.length ? t("Sostituisco le fasi scritte?") : t("Nota sotto il cronoprogramma")}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t("Le fasi dei capitoli sostituiranno quelle attuali e le relative note. Cambierà anche la nota sotto il cronoprogramma. La data di inizio resterà invariata e il cronoprogramma sarà incluso nel PDF.")}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+              <AlertDialogAction disabled={fermo} onClick={partiDaiCapitoli}>{t("Sostituisci")}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       {companyId && !conSilvio && <Button type="button" size="sm" variant="ghost" className="h-9" disabled={fermo} onClick={() => setConSilvio(true)}><Sparkles className="mr-1 h-4 w-4" />{t("Chiedi a Silvio")}</Button>}
     </div>
     {companyId && conSilvio && <div className="flex flex-wrap items-center gap-2">

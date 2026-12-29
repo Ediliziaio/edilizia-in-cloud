@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { apriNuovaScheda } from "@/lib/nuovaScheda";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -179,7 +180,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     return () => window.clearTimeout(timeout);
   }, [open]);
 
+  // Cmd/Ctrl con il clic o con Invio: il risultato si apre in un'altra scheda del browser e la ricerca resta qui.
+  const nuovaScheda = useRef(false);
+  const segnaTasti = (e: { metaKey: boolean; ctrlKey: boolean }) => { nuovaScheda.current = e.metaKey || e.ctrlKey; };
   const handleSelect = (url: string) => {
+    if (nuovaScheda.current) { nuovaScheda.current = false; apriNuovaScheda(url); return; }
     navigate(url);
     onOpenChange(false);
   };
@@ -259,6 +264,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     // niente mentre il cliente era stato trovato eccome.
     <CommandDialog open={open} onOpenChange={onOpenChange} shouldFilter={false}>
       <CommandInput
+        onKeyDown={segnaTasti}
         placeholder={t("Cerca ordini, clienti, AI, impostazioni...")}
         value={query}
         onValueChange={setQuery}
@@ -267,7 +273,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         <Checkbox checked={includiCestino} onCheckedChange={(v) => setIncludiCestino(v === true)} />
         {t("Includi il cestino di commesse e preventivi")}
       </label>
-      <CommandList>
+      <CommandList onClickCapture={segnaTasti}>
         {isFetching && (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

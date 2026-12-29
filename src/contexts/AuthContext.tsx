@@ -1,4 +1,5 @@
 import { dimenticaAccesso } from "@/lib/utenti/accessoAppenaCreato";
+import { dimenticaSceltaPerLeSchede, ricordaSceltaPerLeSchede, sceltaDalleAltreSchede } from "@/lib/auth/sceltaAltreSchede";
 import { bindQueryCacheIdentity, storedQueryCacheIdentity, removeIdentityQueryCache } from "@/lib/queryPersister";
 import { pulisciAltriAttori } from "@/lib/primaNota/richiestaManualeInSospeso";
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
@@ -420,7 +421,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Multi-company state (combined to reduce re-renders)
   const [multiCompanyState, setMultiCompanyState] = useState(() => {
-    const selectedId = sessionStorage.getItem(MULTI_COMPANY_KEY);
+    let selectedId = sessionStorage.getItem(MULTI_COMPANY_KEY);
+    const dalleAltre = sessionStorage.getItem(COMPANY_CHOSEN_KEY) ? null : sceltaDalleAltreSchede();
+    if (dalleAltre) {
+      selectedId = dalleAltre;
+      sessionStorage.setItem(MULTI_COMPANY_KEY, dalleAltre);
+      sessionStorage.setItem(COMPANY_CHOSEN_KEY, "1");
+    }
     const cachedAccesses = readMultiCompanyAccessCache()?.accesses ?? [];
     const selectedCompany = selectedId
       ? cachedAccesses.find((access) => access.company_id === selectedId)?.company ?? null
@@ -1865,6 +1872,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled) {
           clearMultiCompanySession();
           sessionStorage.removeItem(COMPANY_CHOSEN_KEY);
+          dimenticaSceltaPerLeSchede();
           setMultiCompanyState({ accesses: [], selectedId: null, selectedCompany: null });
           setMultiCompanyLoaded(false);
         }
@@ -2023,7 +2031,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Segna la scelta esplicita anche se si ri-seleziona la stessa azienda,
     // così il selettore d'ingresso non riappare.
     sessionStorage.setItem(COMPANY_CHOSEN_KEY, "1");
-    if (companyId === selectedMultiCompanyId) return;
+    if (companyId === selectedMultiCompanyId) { ricordaSceltaPerLeSchede(companyId); return; }
 
     sessionStorage.setItem(MULTI_COMPANY_KEY, companyId);
     if (state.user?.id) {
@@ -2080,6 +2088,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // ancora l'azienda di prima, e clear non lo dice a chi è a schermo. Un riquadro che
     // non si ridisegna da solo restava coi dati dell'altra azienda.
     void queryClient.resetQueries();
+    ricordaSceltaPerLeSchede(companyId);
     avvisaAltreSchede();
     toast.success("Azienda cambiata", {
       description: found.company?.name ?? "Il contesto aziendale è stato aggiornato.",

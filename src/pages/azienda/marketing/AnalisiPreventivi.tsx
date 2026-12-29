@@ -348,7 +348,11 @@ export function Dashboard({
   const won = stats.won;
   const owner = (id: string | null) =>
     id ? people.get(id) || t("Commerciale") + " " + id.slice(0, 6) : t("Senza commerciale");
-  const tipo = (r: RigaAnalisi) => r.tipo_lavoro || preventivoDelModulo(r.source)?.nome || "";
+  // Stesso settore scritto in due modi («serramenti» e «Serramenti»): una riga sola.
+  const tipo = (r: RigaAnalisi) => {
+    const nome = r.tipo_lavoro || preventivoDelModulo(r.source)?.nome || "";
+    return nome && human(nome);
+  };
   const missing = won.filter((r) => margine(r) == null);
 
   const perMese = new Map(raggruppa(current, (r) => r.created_at.slice(0, 7)).map((g) => [g.name, g]));

@@ -25,6 +25,9 @@ const perUtente = v => typeof v === "string" ? Object.entries(riscritture).reduc
 // Come lo direbbe un impresario: si somma alle domande della guida, senza toccare i file di chi la cura.
 const modi = JSON.parse((await import("node:fs")).readFileSync(new URL("./modi-di-dire.json", import.meta.url), "utf8"));
 
+// Il secondo del video in cui si vede il punto da premere, passo per passo: da lì l'app ricava le schermate.
+const schermate = JSON.parse((await import("node:fs")).readFileSync(new URL("./schermate.json", import.meta.url), "utf8"));
+
 const prova = process.argv.includes("--prova");
 const fonte = process.env.GUIDE_EIC ?? join(homedir(), "Guide-EIC-2612");
 const uscita = join(dirname(fileURLToPath(import.meta.url)), "../../public/guide", prova ? "prova" : "");
@@ -129,6 +132,19 @@ for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.end
 
 // Lo stesso vale per le guide di dettaglio, che parlano di prove, demo e riprese.
 for (const g of guide) g.dettaglio = perUtente(g.dettaglio);
+
+// Avvisi per le funzioni che nel gestionale non si possono ancora usare.
+const avvisi = JSON.parse(readFileSync(new URL("./avvisi.json", import.meta.url), "utf8"));
+for (const { indice, dettaglio } of guide) {
+  if (avvisi[indice.id]) dettaglio.attenzione = [avvisi[indice.id], dettaglio.attenzione].filter(Boolean).join(" ");
+}
+
+// Le schermate valgono solo per quel video e per quel numero di passi: se uno dei due cambia, spariscono.
+for (const { indice, dettaglio } of guide) {
+  const s = schermate[indice.id];
+  if (s && dettaglio.video === s.video && s.passi.length === dettaglio.passi.length) dettaglio.schermate = s.passi;
+  else if (s) console.warn(`Schermate scartate per ${indice.id}: video o passi cambiati`);
+}
 
 const ids = new Set();
 for (const { indice, dettaglio } of guide) {

@@ -67,8 +67,8 @@ describe("qualità schede HR",()=>{
     expect(screen.queryByText("Persona 52 Test")).toBeNull();
     expect(screen.getByRole("button",{name: "Nuova persona"}).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button",{name:"Successivi"}));
-    expect(screen.getByRole("button",{name:"Apri profilo di Persona 51 Test"})).toBeTruthy();
-    expect(screen.queryByRole("button",{name:"Apri profilo di Persona 0 Test"})).toBeNull();
+    expect(screen.getByRole("link",{name:"Apri profilo di Persona 51 Test"})).toBeTruthy();
+    expect(screen.queryByRole("link",{name:"Apri profilo di Persona 0 Test"})).toBeNull();
   });
   it("a reduced dataset never traps the pager on a nonexistent page",()=>{
     const change=vi.fn();mount(<HrPager total={21} page={7} onPage={change}/>);

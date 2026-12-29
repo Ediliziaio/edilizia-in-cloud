@@ -35,7 +35,7 @@ create table fatture_ricevute(id uuid primary key, company_id uuid, company_cost
 create table rate_fornitori(id uuid default gen_random_uuid(), company_id uuid, company_cost_id uuid, fattura_ricevuta_id uuid, numero int, scadenza date, importo numeric, metodo text, iban text, stato text, pagata_il date, origine text, nota text);
 create table company_acquisti_impostazioni(company_id uuid, scadenzario_fatture_non_registrate boolean);
 create table anagrafica_azienda(company_id uuid primary key, prefisso_fattura text, prefisso_nc text, nc_serie_condivisa boolean, formato_numero text, ultimo_numero_fattura int, anno_corrente_fattura int, ultimo_numero_nc int, anno_corrente_nc int,
-  prefisso_ddt text, ultimo_numero_ddt int, prefisso_preventivo text, ultimo_numero_preventivo int, anno_corrente_preventivo int, prefisso_proforma text, ultimo_numero_proforma int, anno_corrente_proforma int);
+  prefisso_ddt text, ultimo_numero_ddt int, anno_corrente_ddt int, prefisso_preventivo text, ultimo_numero_preventivo int, anno_corrente_preventivo int, prefisso_proforma text, ultimo_numero_proforma int, anno_corrente_proforma int);
 create table invoices(id uuid, total numeric, paid_amount numeric, payment_date date); create table invoice_payments(invoice_id uuid, company_id uuid, amount numeric, payment_date date);
 create table bank_accounts(id uuid primary key, company_id uuid); create table bank_transactions(id uuid primary key, company_id uuid, account_id uuid references bank_accounts on delete cascade);
 create table bank_reconciliations(transaction_id uuid, unmatched_at timestamptz);

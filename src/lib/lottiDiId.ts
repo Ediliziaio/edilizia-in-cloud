@@ -34,16 +34,20 @@ export function aLotti<T>(elenco: readonly T[], dimensione = LOTTO_ID): T[][] {
 /**
  * Esegue l'azione su un lotto alla volta e unisce i risultati.
  * In fila, non in parallelo: una selezione da 25.000 contatti manderebbe
- * cinquanta richieste insieme e il database le sentirebbe tutte.
+ * cinquanta richieste insieme e il database le sentirebbe tutte. Per una lettura
+ * pesante su pochi id, `insieme` ne fa partire qualcuna alla volta.
  */
 export async function raccogliALotti<T, R>(
   elenco: readonly T[],
   azione: (lotto: T[]) => Promise<R[]>,
   dimensione = LOTTO_ID,
+  insieme = 1,
 ): Promise<R[]> {
   const risultati: R[] = [];
-  for (const lotto of aLotti(elenco, dimensione)) {
-    risultati.push(...(await azione(lotto)));
+  const lotti = aLotti(elenco, dimensione);
+  for (let i = 0; i < lotti.length; i += insieme) {
+    const parti = await Promise.all(lotti.slice(i, i + insieme).map((lotto) => azione(lotto)));
+    for (const parte of parti) risultati.push(...parte);
   }
   return risultati;
 }

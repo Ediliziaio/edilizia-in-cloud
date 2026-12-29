@@ -22,7 +22,7 @@ import { Upload, FileText, Image as ImageIcon, XCircle, Sparkles, Loader2, Brain
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { formatCurrency } from "@/lib/formatters";
-import { parseContractExtract, reconcileContractExtract, contractImponibile, contractSommaVoci, type ContractExtract } from "@/lib/orders/contractExtract";
+import { parseContractExtract, reconcileContractExtract, contractImponibile, scontoGlobaleDaApplicare, type ContractExtract } from "@/lib/orders/contractExtract";
 import { useFasiDiPartenza } from "@/hooks/useFasiDiPartenza";
 import { verificaContrattoNelTesto, type VerificaNelTesto } from "@/lib/orders/contrattoNelTesto";
 import { testoPaginePdf } from "@/lib/orders/testoPaginePdf";
@@ -499,22 +499,8 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
         rfqSupplierId = (rfqSup as { id: string }).id;
       }
 
-      // Lo sconto globale va nelle quotes SOLO se i prezzi riga sono lordi:
-      // alcuni documenti mostrano prezzi già scontati, altri prezzi pieni con
-      // lo sconto a parte. Decide l'ipotesi che avvicina di più la somma voci
-      // al totale merce del documento — cioè l'imponibile SENZA gli altri
-      // costi (imballo/trasporto arrivano dopo lo sconto: Termoplast fa
-      // 8.840×0,85 + imballo + trasporto = 8.462,70).
-      const sommaVoci = contractSommaVoci(extract);
-      const impDoc = contractImponibile(extract);
-      const altriCosti = extract.altri_costi.reduce((s, a) => s + (a.importo_eur || 0), 0);
-      let scontoQuote = extract.sconto_globale_pct ?? 0;
-      if (scontoQuote > 0 && sommaVoci > 0 && impDoc != null) {
-        const targetMerce = impDoc - altriCosti;
-        const deltaConSconto = Math.abs(sommaVoci * (1 - scontoQuote / 100) - targetMerce);
-        const deltaSenza = Math.abs(sommaVoci - targetMerce);
-        if (deltaSenza < deltaConSconto) scontoQuote = 0;
-      }
+      // Solo se i prezzi delle voci non sono già scontati.
+      const scontoQuote = scontoGlobaleDaApplicare(extract) ?? 0;
 
       // Match voce offerta → riga RDO. Due fornitori descrivono la stessa
       // posizione con parole diverse ("Finestra 2 TRP Rehau…" vs "Finestra 2
@@ -611,7 +597,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
     try {
       const supplierId = await trovaOCreaFornitore(nomeFornitore);
       const user = (await supabase.auth.getUser()).data.user;
-      const sconto = extract.sconto_globale_pct;
+      const sconto = scontoGlobaleDaApplicare(extract);
       const { data: po, error: poErr } = await supabase
         .from("purchase_orders")
         .insert({
@@ -620,7 +606,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
           created_by: user?.id,
           notes:
             `Generato dall'offerta "${file?.name ?? remoteFile?.name ?? "documento"}" (lettura AI)` +
-            (sconto != null ? ` — prezzi già scontati del ${sconto}%` : ""),
+            (sconto ? ` — prezzi già scontati del ${sconto}%` : ""),
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any)
         .select()
