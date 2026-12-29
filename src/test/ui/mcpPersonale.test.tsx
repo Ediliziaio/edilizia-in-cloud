@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistenteAiPersonale } from "@/components/integrations/AssistenteAiDipendenti";
 
 import { toast } from "sonner";
@@ -23,22 +23,42 @@ vi.mock("@/integrations/supabase/client", () => ({
         is: async () => ({ data: [
           {id:"a", client_id:"claude-id", client_name:"Claude", livello:"proponi"},
           {id:"b", client_id:"gpt-id", client_name:"ChatGPT", livello:"consulente"},
+          {id:"c", client_id:"gemini-id", client_name:"Gemini", livello:"consulente"},
         ]}),
       };
       return q;
     },
   },
 }));
-function connettore(assistente: "claude" | "chatgpt" = "claude") {
+function connettore(assistente: "claude" | "chatgpt" | "gemini" = "claude") {
   render(<QueryClientProvider client={new QueryClient()}><AssistenteAiPersonale assistente={assistente} /></QueryClientProvider>);
 }
 describe("I propri assistenti in Integrazioni, per chi non amministra", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     db.rpc.mockResolvedValue({data:true});
     db.revokeGrant.mockResolvedValue({error:null});
     db.ammessi=true;
     db.role="salesperson";
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+  it.each([
+    ["chatgpt", "ChatGPT"],
+    ["claude", "Claude"],
+    ["gemini", "Gemini"],
+  ] as const)("annullare per %s lascia intatti collegamento e consenso", async (assistente, nome) => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    connettore(assistente);
+    const riga = within((await screen.findByText(nome)).closest("li")!);
+    await act(async () => { fireEvent.click(riga.getByRole("button", { name: "Revoca" })); });
+    expect(window.confirm).toHaveBeenCalledOnce();
+    expect(window.confirm).toHaveBeenCalledWith(`Revocare l'accesso di ${nome}?`);
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.revokeGrant).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
   it("filtra per azienda e utente, revoca solo il client selezionato", async () => {
     connettore();
@@ -50,6 +70,8 @@ describe("I propri assistenti in Integrazioni, per chi non amministra", () => {
     expect(riga.getByText(/Proponi/)).toBeTruthy();
     fireEvent.click(riga.getByRole("button",{name:/Revoca/}));
     await waitFor(()=>expect(db.revokeGrant).toHaveBeenCalledWith({clientId:"claude-id"}));
+    expect(window.confirm).toHaveBeenCalledWith("Revocare l'accesso di Claude?");
+    expect(db.rpc).toHaveBeenCalledTimes(1);
     expect(db.rpc).toHaveBeenCalledWith("mcp_revoca_collegamento",{p_id:"a"});
     expect(db.revokeGrant).toHaveBeenCalledTimes(1);
   });
