@@ -269,6 +269,8 @@ function DocumentoDDTCollegato({ id, canCreate }: { id: string; canCreate: boole
   const ingresso = useDocumentiInIngresso(canCreate, id);
   const documento = ingresso.query.data?.find(j => j.id === id);
   const duplicato = ingresso.duplicati.get(id);
+  const letturaDoc = ingresso.letture.get(id);
+  const mittente = ingresso.mittenti.get(documento?.created_by ?? "");
   const [vista, setVista] = useState<"modifica" | "originale" | null>(null);
   const stato = documento?.status;
   const puoLeggere = canCreate && (stato === "da_leggere" || stato === "error");
@@ -287,12 +289,13 @@ function DocumentoDDTCollegato({ id, canCreate }: { id: string; canCreate: boole
           </Button>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 id="bolla-collegata" className="text-lg font-bold sm:text-xl">{t("Bolle in ingresso")}</h1>
+              <h1 id="bolla-collegata" className="text-lg font-bold sm:text-xl">{letturaDoc?.numero ? conSigla(t("Bolla"), letturaDoc.numero) : t("Bolla in ingresso")}</h1>
               {stato && <StatoDocumentoInIngresso stato={stato} />}
             </div>
             {documento && <p className="text-xs text-muted-foreground">
+              {letturaDoc?.fornitore && <><span className="font-medium text-foreground">{letturaDoc.fornitore}</span>{" · "}</>}
               {documento.source === "whatsapp" ? "WhatsApp" : documento.source === "campo" ? t("App cantiere") : t("Caricamento ufficio")}
-              {" · "}{new Date(documento.created_at).toLocaleDateString(intlCampo())}
+              {mittente ? ` · ${mittente}` : ""}{" · "}{new Date(documento.created_at).toLocaleDateString(intlCampo())}
             </p>}
           </div>
         </div>
@@ -623,8 +626,11 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     )
       return false;
     if (!inOperationalPeriod(j.created_at, filterPeriodo, undefined, {da:dateFrom,a:dateTo})) return false;
+    const l = ingresso.letture.get(j.id);
     return ricercaDocumento.matches([
       ...j.files.map((f) => f.name), STATO_DOCUMENTO[j.status], j.source,
+      l?.numero ?? "", l?.fornitore ?? "", l?.corriere ?? "", l?.ordine ?? "", ...(l?.righe.map((x) => x.descrizione) ?? []),
+      ingresso.commesse.get(j.order_id ?? "") ?? "", ingresso.mittenti.get(j.created_by ?? "") ?? "",
     ]);
   });
   const daConfermare = baseFiltered.filter((d) => conMerceDaConfermare(d.id)).length;
@@ -653,10 +659,14 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       : sort.key === "data"
         ? new Date(r.documento.created_at).getTime()
         : sort.key === "numero"
-          ? r.documento.files[0]?.name
+          ? ingresso.letture.get(r.documento.id)?.numero ?? r.documento.files[0]?.name
           : sort.key === "stato"
             ? STATO_DOCUMENTO[r.documento.status]
-            : "";
+            : sort.key === "fornitore"
+              ? ingresso.letture.get(r.documento.id)?.fornitore ?? ""
+              : sort.key === "corriere"
+                ? ingresso.letture.get(r.documento.id)?.corriere ?? ""
+                : sort.key === "allegati" ? r.documento.files.length : "";
   rows.sort(
     (a, b) =>
       compareSortValues(rowSortValue(a), rowSortValue(b)) *
@@ -1265,6 +1275,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                     key={j.id}
                     documento={j}
                     duplicato={ingresso.duplicati.get(j.id)}
+                    lettura={ingresso.letture.get(j.id)}
+                    commessa={ingresso.commesse.get(j.order_id ?? "")}
+                    mittente={ingresso.mittenti.get(j.created_by ?? "")}
                     apri={j => navigate(`/azienda/ordini?tab=ddt&ddt_documento=${j.id}`)}
                     riprova={ingresso.riprova}
                     riprovando={ingresso.riprovando}
@@ -1292,19 +1305,25 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               {visibleRows.map((row) => {
                 if (row.tipo === "documento") {
                   const j = row.documento;
+                  const l = ingresso.letture.get(j.id);
+                  const fonte = j.source === "whatsapp" ? "WhatsApp" : j.source === "campo" ? t("App cantiere") : t("Caricamento ufficio");
                   return (
                     <li key={j.id}>
                       <button type="button" onClick={() => navigate(`/azienda/ordini?tab=ddt&ddt_documento=${j.id}`)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
                         <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{nomeDocumentoInIngresso(j)}</span>
+                          <span className="block truncate text-sm font-medium">{l?.fornitore ?? nomeDocumentoInIngresso(j)}</span>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {ingresso.duplicati.get(j.id) ? `${t("Possibile duplicato")} · ` : ""}{j.order_id ? t("Commessa assegnata") : t("Da associare")}
+                            {[
+                              ingresso.duplicati.get(j.id) && t("Possibile duplicato"),
+                              l?.nonBolla && t("Non sembra una bolla"),
+                              l?.numero && conSigla(t("Bolla"), l.numero),
+                              fonte,
+                              j.order_id ? ingresso.commesse.get(j.order_id) ?? t("Commessa assegnata") : t("Da associare"),
+                            ].filter(Boolean).join(" · ")}
                           </span>
                         </span>
-                        <span className="shrink-0 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-800">
-                          {STATO_DOCUMENTO[j.status]}
-                        </span>
+                        <span className="shrink-0"><StatoDocumentoInIngresso piccolo stato={j.status} /></span>
                       </button>
                     </li>
                   );
@@ -1356,6 +1375,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                       key={row.documento.id}
                       documento={row.documento}
                       duplicato={ingresso.duplicati.get(row.documento.id)}
+                      lettura={ingresso.letture.get(row.documento.id)}
+                      commessa={ingresso.commesse.get(row.documento.order_id ?? "")}
+                      mittente={ingresso.mittenti.get(row.documento.created_by ?? "")}
                       apri={j => navigate(`/azienda/ordini?tab=ddt&ddt_documento=${j.id}`)}
                       riprova={ingresso.riprova}
                       riprovando={ingresso.riprovando}

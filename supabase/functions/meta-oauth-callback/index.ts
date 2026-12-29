@@ -3,6 +3,7 @@ import { getMetaCredentials } from "../_shared/getMetaCredentials.ts";
 import { encrypt, getEncryptionKey } from "../_shared/encryption.ts";
 import { timingSafeEqual } from "../_shared/webhookSecurity.ts";
 import { estraiPermessiConcessi } from "../_shared/metaPermessi.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 
 const STATE_MAX_AGE_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -127,7 +128,7 @@ Deno.serve(async (req) => {
         const permRes = await fetch(`https://graph.facebook.com/v21.0/me/permissions?access_token=${accessToken}`);
         permessiConcessi = estraiPermessiConcessi(await permRes.json());
       } catch (e) {
-        console.warn("Meta /me/permissions non leggibile:", e);
+        console.warn("Meta /me/permissions non leggibile:", senzaToken(e));
       }
 
       // STEP 1: Upsert integration in stato "pending" — non "connected" finché
@@ -392,7 +393,7 @@ Deno.serve(async (req) => {
 
       return redirectToApp("success", integration.id);
     } catch (error) {
-      console.error("meta-oauth-callback error:", error);
+      console.error("meta-oauth-callback error:", senzaToken(error));
       // MAI il messaggio interno nell'URL visto dall'utente: codice generico,
       // il dettaglio vero resta nei log della funzione.
       return redirectToApp("error", "internal_error");

@@ -15,8 +15,20 @@ describe("Navigazione condivisa delle impostazioni", () => {
     expect(groups.map(g => g.label).slice(0, 3)).toEqual(["Azienda e persone", "Cantieri", "Preventivi e vendite"]);
     const entries = groups.flatMap(g => g.items).filter(i => i.visible).map(i => i.to);
     expect(new Set(entries).size).toBe(entries.length);
-    expect(entries).toHaveLength(47); // + «Automazioni» (15/11), «Da approvare» (12/12), «Programmazione operativa» (13/12)
+    expect(entries).toHaveLength(48);
+    expect(entries).toContain(url("sezioni"));
     expect(entries).toContain(url("fornitori"));
+  });
+  it("riserva Sezioni attive agli amministratori anche se lo staff vede il profilo", () => {
+    const staff = permessi({ canViewSettingsProfile: true });
+    for (const mobile of [false, true]) {
+      const entries = buildSettingsGroups(false, staff, piano, mobile)
+        .flatMap(group => group.items).filter(item => item.visible).map(item => item.to);
+      expect(entries).toContain(url("profilo"));
+      expect(entries).not.toContain(url("sezioni"));
+      expect(impostazioneAccessibile(url("sezioni"), staff, piano, mobile)).toBe(false);
+      expect(impostazioneAccessibile(url("sezioni"), permessi({ isAdmin: true }), piano, mobile)).toBe(true);
+    }
   });
   it("una sola scheda concessa resta nel gruppo giusto, senza concedere le altre", () => {
     const groups = buildSettingsGroups(false, permessi({ canViewSettingsBundle: true }), piano, false);

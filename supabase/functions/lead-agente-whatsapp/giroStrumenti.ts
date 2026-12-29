@@ -70,3 +70,35 @@ export async function rispostaDelModello(d: GiroStrumenti): Promise<string | nul
   if (!testo?.trim()) testo = scorta;
   return testo;
 }
+
+/** La richiesta di riscrivere, quando una data nel messaggio non torna. */
+export function richiestaDiCorrezione(motivo: string): string {
+  return `[Controllo automatico, non è il cliente] Il messaggio qui sopra NON è stato inviato: ${motivo}. `
+    + "Riscrivilo per il cliente con le date giuste. Se di una data non conosci il giorno della settimana da uno strumento o dal Contesto, scrivi solo giorno e mese. "
+    + "Non confermare appuntamenti che non risultano. Rispondi SOLO col messaggio per il cliente, senza scusarti e senza nominare questo controllo.";
+}
+
+/**
+ * Il messaggio da mandare dopo il controllo delle date: se una data non torna si
+ * fa riscrivere UNA volta, e solo se è ancora sbagliato non parte niente.
+ *
+ * Fino al 28/12/2026 ci si fermava al primo errore: in due giorni otto risposte
+ * mai partite a lead che stavano fissando la chiamata.
+ */
+export async function conDateGiuste(d: {
+  testo: string;
+  controlla(testo: string): { ok: boolean; motivo: string };
+  riscrivi(testo: string, motivo: string): Promise<string | null>;
+}): Promise<{ testo: string; motivo: string | null; riscritto: boolean }> {
+  const primo = d.controlla(d.testo);
+  if (primo.ok) return { testo: d.testo, motivo: null, riscritto: false };
+  let nuovo = "";
+  try {
+    nuovo = ((await d.riscrivi(d.testo, primo.motivo)) ?? "").trim();
+  } catch (e) {
+    console.warn("[lead-agente] riscrittura non riuscita:", String(e).slice(0, 160));
+  }
+  if (!nuovo) return { testo: d.testo, motivo: primo.motivo, riscritto: false };
+  const secondo = d.controlla(nuovo);
+  return { testo: nuovo, motivo: secondo.ok ? null : secondo.motivo, riscritto: true };
+}

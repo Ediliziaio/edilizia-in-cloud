@@ -4,6 +4,7 @@ import { decrypt, getEncryptionKey } from "../_shared/encryption.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { getMetaCredentials } from "../_shared/getMetaCredentials.ts";
 import { completaNomiSocialMancanti, iscriviPaginaMeta, messaggiSocialAttivi, modalitaMessaggiSocial } from "../_shared/socialMessaggiMeta.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 
 const apiVersion = Deno.env.get("META_API_VERSION") || "v21.0";
 // Alert operativo quando un'integrazione si rompe (email best-effort).
@@ -99,7 +100,8 @@ Deno.serve(async (req) => {
 
         await admin.from("integrations").update(updateData).eq("id", integ.id);
 
-        await admin.from("integration_audit_log").insert({
+        // Il collegamento della piattaforma non ha azienda, e il registro la pretende.
+        if (integ.company_id) await admin.from("integration_audit_log").insert({
           company_id: integ.company_id,
           action: "health_check",
           entity_type: "integration",
@@ -181,7 +183,7 @@ Deno.serve(async (req) => {
         const results2 = await ensureLeadgenSubscriptions(admin, integ, selfHealDeadline);
         healed.push(...results2);
       } catch (e) {
-        console.warn(`meta-health-check: self-healing iscrizioni ${integ.id} fallito:`, e);
+        console.warn(`meta-health-check: self-healing iscrizioni ${integ.id} fallito:`, senzaToken(e));
       }
     }
 
@@ -192,13 +194,13 @@ Deno.serve(async (req) => {
       try {
         nomiSocial = await completaNomiSocialMancanti(admin, { decrypt, encKey: getEncryptionKey(), apiVersion }, 30);
       } catch (e) {
-        console.warn("meta-health-check: nomi social non completati:", e);
+        console.warn("meta-health-check: nomi social non completati:", senzaToken(e));
       }
     }
 
     return jsonResponse({ checked: (integrations || []).length, updated: results, subscriptions_healed: healed, nomi_social: nomiSocial });
   } catch (error: any) {
-    console.error("meta-health-check error:", error);
+    console.error("meta-health-check error:", senzaToken(error));
     return errorResponse(error.message, 500);
   }
 });
@@ -282,7 +284,7 @@ async function ensureLeadgenSubscriptions(
         );
       }
     } catch (e) {
-      console.warn(`meta-health-check: verifica subscribed_apps ${page.asset_id} errore rete:`, e);
+      console.warn(`meta-health-check: verifica subscribed_apps ${page.asset_id} errore rete:`, senzaToken(e));
       checkDebug = String(e);
     }
 
@@ -322,7 +324,7 @@ async function ensureLeadgenSubscriptions(
       },
       { onConflict: "integration_id,page_id" },
     );
-    await admin.from("integration_audit_log").insert({
+    if (integ.company_id) await admin.from("integration_audit_log").insert({
       company_id: integ.company_id,
       action: "webhook_subscribed",
       entity_type: "integration",
