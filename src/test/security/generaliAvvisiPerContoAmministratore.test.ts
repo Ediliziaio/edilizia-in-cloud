@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-const NOME = "20300131212000_generali_avvisi_per_conto_amministratore.sql";
+const NOME = "20300131216000_generali_avvisi_per_conto_amministratore.sql";
 const file = [`supabase/migrations/${NOME}`, `supabase/migrations-pending/${NOME}`].find((f) => existsSync(f))!;
 const A = "11111111-1111-4111-8111-111111111111", C = "22222222-2222-4222-8222-222222222222", G = "33333333-3333-4333-8333-333333333333";
 let db: PGlite;
