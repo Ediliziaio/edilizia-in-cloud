@@ -221,12 +221,13 @@ export function ContactActivityRegister({
     queryFn: async (): Promise<RegItem[]> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).from("marketing_contact_notes")
-        .select("id, content, created_by, created_at, automatica")
+        .select("id, content, created_by, created_at, automatica, callback_source")
         .eq("company_id", companyId).eq("contact_id", contactId)
         .order("created_at", { ascending: false }).limit(100);
       if (error) return [];
+      // La chiamata senza testo sta già qui come chiamata: la sua riga fra le note sarebbe un doppione.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (data ?? []).map((r: any) => ({
+      return (data ?? []).filter((r: any) => !(r.automatica && r.callback_source === "chiamata")).map((r: any) => ({
         id: `note_${r.id}`,
         // Le righe scritte dal sistema sono eventi, non appunti: restano nel registro, sotto «Sistema».
         kind: (r.automatica ? "activity" : "note") as EventKind,

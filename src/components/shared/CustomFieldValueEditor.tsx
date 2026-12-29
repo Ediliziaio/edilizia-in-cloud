@@ -6,9 +6,11 @@ import { serializeFieldValue, validateFieldValue } from "@/lib/custom-fields/val
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Commit is explicit and awaited: no premature success icon or discarded failed draft. */
-export function CustomFieldValueEditor({ fieldId, label, type, options, value, required, helpText, disabled = false, onSave }: {
+export function CustomFieldValueEditor({ fieldId, label, type, options, value, required, helpText, disabled = false, compatto = false, onSave }: {
   fieldId: string; label: string; type: string; options?: string[] | null; value: unknown;
-  required?: boolean; helpText?: string | null; disabled?: boolean; onSave: (value: string) => Promise<unknown>;
+  required?: boolean; helpText?: string | null; disabled?: boolean;
+  /** In una colonna stretta con molti campi: senza riquadro e, da computer, con il campo più basso. */
+  compatto?: boolean; onSave: (value: string) => Promise<unknown>;
 }) {
   const t = useT();
   const storedValue = serializeFieldValue(value);
@@ -40,7 +42,9 @@ export function CustomFieldValueEditor({ fieldId, label, type, options, value, r
     catch { if (alive.current) setError(t("Il campo non è stato salvato. La modifica resta qui: riprova.")); }
     finally { lock.current = false; if (alive.current) setPending(false); }
   };
-  return <div className="space-y-2 rounded-lg border p-3">
+  return <div className={compatto
+    ? "space-y-1 py-1 [&_label]:text-xs [&_label]:font-normal [&_label]:leading-tight [&_label]:text-muted-foreground lg:[&_input:not([type=checkbox])]:h-8 lg:[&_input]:text-xs lg:[&_[role=combobox]]:h-8 lg:[&_[role=combobox]]:text-xs lg:[&_textarea]:text-xs"
+    : "space-y-2 rounded-lg border p-3"}>
     <CustomFieldInput required={required} helpText={helpText} fieldId={fieldId} label={label} type={type} options={options} value={draft} disabled={disabled || pending} onChange={v => { setEditing(prev => ({ ...prev, draft: v })); setSaved(false); setError(null); }} />
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     {!disabled && type !== "file" && dirty && <div className="flex gap-2"><Button size="sm" onClick={() => void save()} disabled={pending}>{pending ? t("Salvataggio…") : t("Salva campo")}</Button><Button variant="ghost" size="sm" disabled={pending} onClick={() => { setEditing(prev => ({ ...prev, draft: prev.confirmed ?? value ?? "" })); setError(null); setSaved(false); }}>{t("Annulla modifica")}</Button></div>}

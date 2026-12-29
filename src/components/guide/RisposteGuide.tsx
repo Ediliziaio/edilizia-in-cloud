@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, Play } from "lucide-
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
-import { apribile, caricaArchivio, creaRicerca, filtroPermessi, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { apribile, caricaArchivio, creaRicerca, filtroPermessi, perAccesso, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
 import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
@@ -184,14 +184,17 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const domanda = ricerca.trim();
   // L'indice si costruisce alla prima ricerca, non all'apertura del pannello.
   const cercando = domanda.length >= 3;
-  const motore = useMemo(() => cercando ? creaRicerca(guide) : undefined, [guide, cercando]);
-  const esito = useMemo(() => motore?.cerca(domanda), [motore, domanda]);
+  const motore = useMemo(() => cercando && archivio ? creaRicerca(archivio.guide) : undefined, [archivio, cercando]);
+  const esito = useMemo(() => {
+    const mie = new Set(guide.map(g => g.id));
+    return motore && perAccesso(motore.cerca(domanda), g => mie.has(g.id));
+  }, [motore, domanda, guide]);
 
   const { trovati, inArrivo } = usePassaggi(archivio, guide, domanda);
 
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   // La guida aperta vale per la domanda fatta, o per la pagina in cui si è se non si è chiesto niente.
-  const chiave = cercando ? domanda : pathname;
+  const chiave = cercando ? domanda : pathname + search;
   const apri = (voce: VoceArchivio, dove?: Dove) => { metriche?.registra("apertura"); scegli({ domanda: chiave, voce, dove }); };
   const aperta = scelta?.domanda === chiave ? scelta.voce : undefined;
   if (!archivio) return <>{children(false)}</>;
@@ -200,10 +203,14 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
     <button type="button" className="inline-flex items-center gap-1 text-sm underline" onClick={() => scegli(undefined)}><ArrowLeft aria-hidden className="h-4 w-4" />{testo}</button>
   );
 
+  // Prima i lavori di tutti i giorni («come faccio una fattura»), poi le altre guide della pagina.
+  const dellaPaginaAperta = () => {
+    const principali = new Set(guideDiTuttiIGiorni(guide).flatMap(c => c.guide));
+    return guideDellaPagina([...principali, ...guide.filter(g => !principali.has(g))], pathname + search);
+  };
+
   if (!cercando || !esito) {
-    // Prima i lavori di tutti i giorni («come faccio una fattura»), poi le altre guide della pagina.
-    const principali = new Set(domanda ? [] : guideDiTuttiIGiorni(guide).flatMap(c => c.guide));
-    const qui = domanda ? [] : guideDellaPagina([...principali, ...guide.filter(g => !principali.has(g))], pathname);
+    const qui = domanda ? [] : dellaPaginaAperta();
     return <>
       {qui.length > 0 && <div className="mb-6 space-y-4">
         {aperta ? <>{indietro("Torna alle guide di questa pagina")}<Guida voce={aperta} {...comuni} /></>
@@ -213,6 +220,11 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
     </>;
   }
   const tutte = (g: unknown[]) => g as VoceArchivio[];
+  // Se prima va fatta una domanda, le frasi trovate dentro le guide confonderebbero.
+  const chiedi = esito.tipo === "nessuna" ? esito.chiedi : undefined;
+  const frasi = !chiedi && trovati.length > 0, cercoDentro = !chiedi && inArrivo;
+  // Niente di vicino, o solo «non funziona»: si parte da dove si trova la persona, dicendolo.
+  const ripiego = esito.tipo === "nessuna" && !esito.vicine.length && !frasi && !cercoDentro && !esito.chiedi?.startsWith("Fermati") ? dellaPaginaAperta() : [];
 
   return <>
     <div className="mb-6 space-y-4" aria-live="polite">
@@ -224,12 +236,16 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
         {esito.altre.length > 0 && <Scelte titolo="Non è questo? Forse cercavi" guide={tutte(esito.altre)} apri={apri} />}
       </> : esito.tipo === "scegli" ? <Scelte titolo="Quale di queste ti serve?" guide={tutte(esito.guide)} apri={apri} />
         : esito.tipo === "generica" ? <Scelte titolo="Cosa ti succede di preciso?" guide={tutte(esito.guide)} apri={apri} />
-          : esito.vicine.length > 0 && <>
-            <p className="text-sm" role="status">Non ho una guida precisa per questa domanda. {trovati.length > 0 ? "Guarda le frasi trovate qui sotto" : "Prova a dirlo con altre parole"}{assistenza ? " o apri l’assistenza" : ""}.</p>
+          : esito.chiedi || (esito.vicine.length === 0 && !frasi) ? <>
+            {(esito.chiedi || !cercoDentro) && <p className="text-sm" role="status">{esito.chiedi ?? `Non ho una guida per questa domanda. Prova a dirlo con altre parole${assistenza ? " o apri l’assistenza" : ""}.`}</p>}
+            {esito.vicine.length > 0 && <Scelte titolo="Intanto possono servirti" guide={tutte(esito.vicine)} apri={apri} />}
+            {ripiego.length > 0 && <Scelte titolo="Intanto, le guide di questa pagina" guide={ripiego} apri={apri} />}
+          </> : esito.vicine.length > 0 && <>
+            <p className="text-sm" role="status">Non ho una guida precisa per questa domanda. {frasi ? "Guarda le frasi trovate qui sotto" : "Prova a dirlo con altre parole"}{assistenza ? " o apri l’assistenza" : ""}.</p>
             <Scelte titolo="Le più vicine" guide={tutte(esito.vicine)} apri={apri} />
           </>}
-      {!aperta && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apri} inArrivo={inArrivo} />}
+      {!aperta && !chiedi && <DentroLeGuide trovati={trovati} domanda={domanda} apri={apri} inArrivo={inArrivo} />}
     </div>
-    {children(esito.tipo !== "nessuna" || esito.vicine.length > 0 || trovati.length > 0)}
+    {children(esito.tipo !== "nessuna" || esito.vicine.length > 0 || frasi || ripiego.length > 0 || Boolean(esito.chiedi))}
   </>;
 }

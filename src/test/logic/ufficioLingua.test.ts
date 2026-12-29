@@ -2227,6 +2227,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/CollegaEmessaDialog.tsx",
     "src/components/fatturazione/CollegaFatturaCommesseDialog.tsx",
     "src/components/fatturazione/CollegaNotaCreditoDialog.tsx",
+    "src/components/fatturazione/CollegaNotaEmessaDialog.tsx",
     "src/components/fatturazione/CollegaOrdineFatturaDialog.tsx",
     "src/components/fatturazione/CollegamentiEmessaImportata.tsx",
     "src/components/fatturazione/CollegamentiFattura.tsx",
