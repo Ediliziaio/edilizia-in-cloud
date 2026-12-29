@@ -56,6 +56,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decrypt, getEncryptionKey } from "../_shared/encryption.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
+import { senzaToken } from "../_shared/senzaToken.ts";
 
 const apiVersion = Deno.env.get("META_API_VERSION") || "v21.0";
 
@@ -355,7 +356,7 @@ Deno.serve(async (req) => {
     }));
     return json({ ok: true, results, api_version: apiVersion, fallback: false }, 200, corsHeaders);
   } catch (e) {
-    console.error("[meta-targeting-search] fetch error", e);
+    console.error("[meta-targeting-search] fetch error", senzaToken(e));
     const results = fallbackResults(body);
     return json({ ok: true, results, api_version: apiVersion, fallback: true }, 200, corsHeaders);
   }

@@ -20,6 +20,7 @@ import {prenotaSuCalendario} from "../_shared/calendarioPrenotazione.ts";
  * averla sono documentati sul punto, cercare "Catena di ripiego sul MITTENTE".
  */
 import { solariaWaitTimeoutDays, isSolariaCompat, solariaTimeoutValid, solariaReplyValue, runSolariaAction, solariaAfterDelay, solariaSkipOutgoing } from "../_shared/solariaCompat.mjs";
+import { anticipoEntroLaFascia, preparaPromemoria, testoCheScade } from "../_shared/promemoriaPuntuale.ts";
 import { canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno } from "../_shared/frenoInvii.ts";
 import {
   allungaCatena, canaleVersoPersona, catenaBloccata, catenaDi, consensoMancante, inviiAllaPersona, leggiPiano,
@@ -30,7 +31,7 @@ import { calcolaConteggi } from "../_shared/automationConteggi.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
 import { romeMinuti, sendOpenWaMessage, OPENWA_PLATFORM_COMPANY_ID } from "../_shared/openwaSend.ts";
-import { leggiFasceOrarie, minutiAllaFascia } from "../_shared/openwaFinestraInvio.ts";
+import { leggiFasceOrarie, minutiAllaFascia, parseOraMinuti } from "../_shared/openwaFinestraInvio.ts";
 import { minutiAllApertura } from "../_shared/finestraFlusso.ts";
 import { sendViaProviderWithFailover, loadProviderSettings, sanitizeFromName } from "../_shared/emailProvider.ts";
 import { addEmailCredits, deductEmailCredits } from "../_shared/emailCredits.ts";
@@ -1478,6 +1479,42 @@ function romeGiorno(at: Date) {
   };
 }
 
+/** Fascia d'invio di un passo «WhatsApp Locale» aziendale. */
+function fasciaWhatsAppLocale(cfg: Record<string, any>) {
+  return {
+    inizio: parseOraMinuti(String(cfg.finestra_inizio ?? ""), 8 * 60),
+    fine: parseOraMinuti(String(cfg.finestra_fine ?? ""), 20 * 60),
+  };
+}
+
+/** La fascia del WhatsApp Locale che segue questa attesa, passando per le condizioni. */
+async function fasciaDopoAttesa(supabase: any, queueItem: any): Promise<{ inizio: number; fine: number } | null> {
+  if (!queueItem?.flow_id || !queueItem?.current_node_id) return null;
+  let da = [queueItem.current_node_id];
+  for (let passo = 0; passo < 4 && da.length; passo++) {
+    const { data: archi, error } = await supabase.from("automation_connections").select("to_node_id")
+      .eq("flow_id", queueItem.flow_id).in("from_node_id", da);
+    if (error) throw error;
+    const ids = (archi ?? []).map((a: any) => a.to_node_id);
+    if (!ids.length) return null;
+    const { data: nodi, error: erroreNodi } = await supabase.from("automation_nodes").select("id, node_type, config_json")
+      .eq("flow_id", queueItem.flow_id).in("id", ids);
+    if (erroreNodi) throw erroreNodi;
+    const locale = (nodi ?? []).find((n: any) => n.node_type === "action" &&
+      ["invia_whatsapp_locale_azienda", "send_company_whatsapp_locale"].includes(n.config_json?.action_type ?? n.config_json?.item_id));
+    if (locale) return fasciaWhatsAppLocale(locale.config_json);
+    da = (nodi ?? []).filter((n: any) => n.node_type === "condition").map((n: any) => n.id);
+  }
+  return null;
+}
+
+/** Attesa fino a N ore prima; se cade dopo la chiusura della fascia, si parte la sera stessa. */
+async function attesaPromemoria(supabase: any, queueItem: any, bersaglioMs: number): Promise<number> {
+  const fascia = await fasciaDopoAttesa(supabase, queueItem);
+  const anticipo = fascia ? anticipoEntroLaFascia(romeNowParts(new Date(bersaglioMs)).minutesOfDay, fascia) : 0;
+  return Math.max(0, bersaglioMs - anticipo * 60_000 - Date.now());
+}
+
 async function executeDelay(
   cfg: Record<string, any>,
   supabase?: any,
@@ -1527,7 +1564,7 @@ async function executeDelay(
             };
           }
           const quando = romaVersoUtc(String(proprio.appointment_date), String(proprio.appointment_time ?? "09:00").slice(0, 5));
-          const attesa = Math.max(0, quando.getTime() - ore * 3_600_000 - Date.now());
+          const attesa = await attesaPromemoria(supabase, queueItem, quando.getTime() - ore * 3_600_000);
           return {
             success: true,
             output: { delay_ms: attesa, execute_at: new Date(Date.now() + attesa).toISOString(), ancorata_a: "appuntamento_evento" },
@@ -1552,7 +1589,7 @@ async function executeDelay(
         // il promemoria «1 ora prima» partiva un'ora DOPO l'inizio.
         const quando = romaVersoUtc(String(app.appointment_date), String(app.appointment_time ?? "09:00").slice(0, 5));
         const bersaglio = quando.getTime() - ore * 3_600_000;
-        const attesa = Math.max(0, bersaglio - Date.now());
+        const attesa = await attesaPromemoria(supabase, queueItem, bersaglio);
         return {
           success: true,
           output: { delay_ms: attesa, execute_at: new Date(Date.now() + attesa).toISOString(), ancorata_a: "appuntamento" },
@@ -2044,6 +2081,42 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   if(!Object.prototype.hasOwnProperty.call(queueItem,"_commercial_render_fence"))queueItem._commercial_render_fence=await commercialRenderFence(supabase,companyId,queueItem.id);
   if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType === "send_company_whatsapp_locale" ? "send_whatsapp_locale" : actionType)) {
     return { success: true, output: { action: actionType, skipped: true, reason: "Promemoria già passato: politica originale di salto comunicazioni" } };
+  }
+  // «Domani», «tra due ore»: vero solo se l'appuntamento c'è ancora ed è davvero allora.
+  const campoTesto = actionType === "send_sms" ? "sms_body" : "whatsapp_text";
+  const testoPromemoria = String(ncfg[campoTesto] || (actionType === "send_sms" ? ncfg.message : ncfg.messaggio) || "");
+  const appuntamentoPromemoria = String(queueItem?.context_json?.payload?.appointment_id ?? "");
+  // Già in coda: il testo resta quello, la coda rifiuta un secondo testo per lo stesso passo.
+  let testoInCoda: string | null = null;
+  const promemoria = ["send_company_whatsapp_locale", "send_whatsapp", "send_sms"].includes(actionType) &&
+    UUID_RE.test(appuntamentoPromemoria) && testoCheScade(testoPromemoria);
+  if (promemoria && actionType === "send_company_whatsapp_locale") {
+    const { data: inCoda, error: erroreCoda } = await supabase.from("company_openwa_jobs").select("body")
+      .eq("company_id", companyId).eq("source_key", `automation:${queueItem.id}:${queueItem.current_node_id ?? "send"}`).maybeSingle();
+    if (erroreCoda) return { success: false, error: "Coda WhatsApp Locale non leggibile: il promemoria non è partito" };
+    testoInCoda = inCoda?.body ?? null;
+  }
+  if (promemoria && testoInCoda === null) {
+    const { data: app, error: erroreApp } = await supabase.from("appointments")
+      .select("appointment_date, appointment_time, status").eq("id", appuntamentoPromemoria).eq("company_id", companyId).maybeSingle();
+    if (erroreApp) return { success: false, error: "Impossibile leggere l’appuntamento: il promemoria non è partito" };
+    if (!app) return { success: true, output: { action: actionType, skipped: true, reason: "Promemoria non inviato: appuntamento eliminato" } };
+    if (app.appointment_date) {
+      const ora = String(app.appointment_time ?? "09:00").slice(0, 5);
+      const adesso = new Date();
+      const esito = preparaPromemoria({
+        testo: testoPromemoria,
+        appuntamento: { data: String(app.appointment_date), ora, stato: app.status, inizioMs: romaVersoUtc(String(app.appointment_date), ora).getTime() },
+        adessoMs: adesso.getTime(),
+        oggi: adesso.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }),
+        minutiOra: romeNowParts(adesso).minutesOfDay,
+        fascia: actionType === "send_company_whatsapp_locale" ? fasciaWhatsAppLocale(ncfg) : null,
+        modificabile: actionType !== "send_whatsapp",
+      });
+      if (esito.tipo === "salta") return { success: true, output: { action: actionType, skipped: true, reason: `Promemoria non inviato: ${esito.motivo}` } };
+      if (esito.tipo === "aspetta") return { success: false, defer: true, deferMinutes: esito.minuti, error: "Promemoria fuori dalla fascia d’invio: parte alla riapertura" };
+      ncfg = { ...ncfg, [campoTesto]: esito.testo };
+    }
   }
   if (isSolariaCompat(cfg, companyId) && ["wait_for_event", "squadd_drip"].includes(actionType)) {
     queueItem.context_json = { ...(queueItem.context_json ?? {}), _solaria_skip_outgoing: false };
@@ -3130,7 +3203,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       if(flowError||!flow?.created_by||flow.status!=="published"||flow.deleted_at)return {success:false,error:"Automazione aziendale non pubblicata o autore non disponibile"};
       const contact=await resolveAutomationRecord(supabase,"contact",entityId,companyId,queueItem);
       if(!contact?.id)return {success:false,error:"Contatto non disponibile nell’azienda"};
-      const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId,{queueItem,entityId}));
+      const text=testoInCoda??senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId,{queueItem,entityId}));
       try {
         const job=await enqueueCompanyOpenWa(supabase,{
           companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,mediaId:ncfg.allegato_locale?.id??null,

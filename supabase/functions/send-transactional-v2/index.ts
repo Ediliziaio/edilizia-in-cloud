@@ -12,7 +12,7 @@
 //      l'email: Resend per gli accessi, Elastic per il resto (_shared/canaleEmail.ts)
 //   4. renderEmailTemplate(templateName, companyId, props) → subject+html+text
 //      con branding da company_email_preferences
-//   5. is_suppressed(email, companyId) per recipient → skip se hard_bounce
+//   5. getSuppressedEmailMap (email_suppressions) → skip se hard_bounce
 //      o spam_complaint globale (marketing unsubscribe non blocca transactional)
 //   6. sendEmailUnified → invio + log per recipient
 //
@@ -28,6 +28,7 @@ import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimit.ts";
 import { renderEmailTemplate, type TemplateName, AVAILABLE_TEMPLATES } from "../_shared/renderTemplate.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
+import { getSuppressedEmailMap, normalizeEmailAddress } from "../_shared/emailSuppression.ts";
 
 const RATE_LIMIT_MAX = 120;      // bulk-friendly (fattura run, invito massivo)
 const RATE_LIMIT_WINDOW = 60;    // seconds
@@ -205,26 +206,13 @@ Deno.serve(async (req) => {
     const results: RecipientResult[] = [];
     const sendable: string[] = [];
 
+    // La funzione SQL che si chiamava qui non è mai esistita in produzione: ogni controllo falliva
+    // e lasciava passare tutti (28/12/2026). A fermarli era solo sendEmailUnified, e chi chiama non
+    // sapeva quali. Se la lettura fallisce si prosegue: meglio inviare che perdere un'email critica.
+    const bloccati = await getSuppressedEmailMap(admin, recipients, companyId, "transactional");
     for (const r of recipients) {
-      const { data: suppressed, error: supErr } = await admin.rpc("is_suppressed_for_stream", {
-        p_email: r,
-        p_company_id: companyId,
-        p_stream: "transactional",
-      });
-      if (supErr) {
-        // Fail-open: meglio inviare che perdere email critiche (password reset etc.)
-        console.warn("[send-transactional-v2] is_suppressed error", {
-          company_id: companyId,
-          message:    supErr.message,
-        });
-        sendable.push(r);
-        continue;
-      }
-      if (suppressed === true) {
-        results.push({ recipient: r, status: "suppressed" });
-      } else {
-        sendable.push(r);
-      }
+      if (bloccati.has(normalizeEmailAddress(r))) results.push({ recipient: r, status: "suppressed" });
+      else sendable.push(r);
     }
 
     if (sendable.length === 0) {

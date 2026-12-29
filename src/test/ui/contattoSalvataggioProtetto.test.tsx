@@ -62,3 +62,24 @@ it("dal telefono un contatto nuovo chiede solo nome e recapito, il resto a un to
     expect(screen.getByLabelText("Città")).toBeInTheDocument();
   } finally { Object.defineProperty(window, "innerWidth", { configurable: true, value: prima }); }
 });
+it("un recapito già usato si legge sotto il suo campo, che resta collegato all'errore, e non si salva", async () => {
+  db.result = { data: [{ id: "altro", first_name: "Elena", last_name: "Pratoluce" }], error: null };
+  const { onSave, close } = setup(undefined, "azienda-demo");
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Email già presente per Elena Pratoluce");
+  expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Email già presente per Elena Pratoluce");
+  expect(onSave).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "altra@example.test" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+it("Invio salva, ma non senza un recapito", async () => {
+  const { onSave } = setup();
+  const modulo = screen.getByLabelText("Nome *").closest("form")!;
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "" } });
+  fireEvent.submit(modulo);
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Telefono"), { target: { value: "333 1234567" } });
+  fireEvent.submit(modulo);
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ first_name: "Demo", phone: "3331234567" })));
+});

@@ -198,30 +198,6 @@ Deno.serve(async (req) => {
       { auth: { persistSession: false } },
     );
 
-    let requestId: string | null = null;
-    const requestPayload = {
-      nome,
-      email,
-      telefono,
-      azienda,
-      messaggio: messaggio || null,
-      marketing_consent: marketingConsent,
-      source,
-      status: "pending",
-    };
-
-    const demoRequest = await supabase
-      .from("demo_requests")
-      .insert(requestPayload)
-      .select("id")
-      .maybeSingle();
-
-    if (!demoRequest.error && demoRequest.data?.id) {
-      requestId = demoRequest.data.id as string;
-    } else if (demoRequest.error && demoRequest.error.code !== "42P01") {
-      console.warn("[public-lead-submit] demo_requests insert skipped:", demoRequest.error.message);
-    }
-
     // ── Risoluzione partner referral ─────────────────────────────────────────
     // Se il lead arriva da un link referral, risolviamo il partner dal codice
     // così l'admin sa subito a chi attribuire la conversione (il valore prima
@@ -415,7 +391,6 @@ Deno.serve(async (req) => {
       activity_type: "site_lead_submitted",
       description: `Richiesta ricevuta dal sito (${source}) — da ${provenienza.etichetta}`,
       metadata: {
-        request_id: requestId,
         source,
         provenienza: provenienza.etichetta,
         provenienza_dominio: provenienza.dominio,
@@ -578,13 +553,13 @@ Deno.serve(async (req) => {
         text: `${subjectLine}\n\nEmail: ${email}\nTel: ${telefono}\nAzienda: ${azienda}\nArrivato da: ${provenienzaRiga}\nRichieste totali: ${totalRequests}`,
         templateName: "admin_new_lead_notification",
         replyTo: email,
-        metadata: { contact_id: contactId, request_id: requestId, opportunity_id: opportunityId, source, total_requests: totalRequests },
+        metadata: { contact_id: contactId, opportunity_id: opportunityId, source, total_requests: totalRequests },
       });
     } catch (notifyErr) {
       console.warn("[public-lead-submit] admin notify failed:", notifyErr);
     }
 
-    return jsonResponse(req, { ok: true, contact_id: contactId, request_id: requestId, opportunity_id: opportunityId });
+    return jsonResponse(req, { ok: true, contact_id: contactId, opportunity_id: opportunityId });
   } catch (error) {
     console.error("[public-lead-submit] unexpected error:", error);
     return jsonResponse(req, { error: "Errore interno" }, 500);

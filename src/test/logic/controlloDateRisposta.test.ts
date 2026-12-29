@@ -120,10 +120,14 @@ describe("il controllo è agganciato davvero", () => {
   );
 
   it("si chiama prima di inviare la risposta", () => {
-    const controllo = sorgente.indexOf("controllaDateRisposta(risposta");
+    // Dal 28/12/2026 il controllo sta dentro conDateGiuste, che lo ripete dopo la riscrittura.
+    const controllo = sorgente.indexOf("controlla: (t) => controllaDateRisposta(t");
+    const fermo = sorgente.indexOf("if (dataSbagliata) {");
     const invio = sorgente.indexOf("await inviaRisposta(");
     expect(controllo).toBeGreaterThan(0);
-    expect(controllo).toBeLessThan(invio);
+    expect(fermo).toBeGreaterThan(controllo);
+    expect(fermo).toBeLessThan(invio);
+    expect(sorgente.slice(fermo, invio)).toContain('return "fermo"');
   });
 
   it("quando non passa non manda niente e avvisa il team", () => {

@@ -171,7 +171,7 @@ function AdminSettingsSidebar() {
               <ArrowLeft className="h-3.5 w-3.5" />
               <span className="menu-sfuma">{t("Torna indietro")}</span>
             </Button>
-            <h2 className="menu-sfuma mb-2 px-2 text-base font-semibold">{t("Impostazioni")}</h2>
+            <div className="menu-piega"><div><h2 className="menu-sfuma mb-2 px-2 text-base font-semibold">{t("Impostazioni")}</h2></div></div>
             <div className="relative mb-2">
               <Search aria-hidden="true" className="pointer-events-none absolute left-[13px] top-[9px] h-3.5 w-3.5 text-muted-foreground" />
               <Input
