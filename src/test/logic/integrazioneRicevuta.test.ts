@@ -43,6 +43,10 @@ describe("la bozza d'integrazione", () => {
     expect(d.cliente_snapshot!.ragione_sociale).toBe("Subappalti Prova srl");
     expect(d.fattura_ricevuta_id).toBe("r1");
   });
+  it("scrive la data all'italiana nella riga e nella nota", () => {
+    expect(d.righe![0].descrizione).toContain("n. 12/A del 20/10/2026 di");
+    expect(d.note_documento).toBe("Integrazione della fattura n. 12/A del 20/10/2026.");
+  });
   it("rispetta l'aliquota scelta", () => {
     expect(datiIntegrazione(base, 10).iva_totale).toBe(100);
   });

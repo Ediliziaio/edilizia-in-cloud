@@ -118,7 +118,7 @@ export function DistintaRibaDialog({
     void queryClient.invalidateQueries({ queryKey: ["distinta-documenti", movimentoId] });
     void queryClient.invalidateQueries({ queryKey: ["distinta-confronto", movimentoId] });
     void queryClient.invalidateQueries({ queryKey: ["riba-fornitori", companyId] });
-    void queryClient.invalidateQueries({ queryKey: ["distinte-da-abbinare", companyId] });
+    void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
     void queryClient.invalidateQueries({ queryKey: ["scadenzario", "quadratura", companyId] });
     void queryClient.invalidateQueries({ queryKey: ["scadenzario", "quadratura-distinte", companyId] });
   }
