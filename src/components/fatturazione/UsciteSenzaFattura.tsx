@@ -1,3 +1,4 @@
+import { raccogliALotti } from "@/lib/lottiDiId";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { colonneEssenziali, leggiColonneUscite } from "@/lib/costi/colonneUscite";
@@ -243,15 +244,15 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
     enabled: (aperto || !!dettaglio) && !!uscite.length,
     retry: false, staleTime: 0, gcTime: 0,
     queryFn: async () => {
-      const risultato = new Map<string, Riscontro>();
-      for (let i = 0; i < uscite.length; i += 200) {
-        const ids = uscite.slice(i, i + 200).map(u => u.id);
+      // Il saldo di ogni uscita costa 20-40 ms: duecento insieme superavano gli 8 secondi concessi e tornava un errore.
+      const righe = await raccogliALotti(uscite.map(u => u.id), async (ids) => {
         const { data, error } = await db.rpc("riscontro_uscite", { p_company: companyId, p_ids: ids });
         if (error) throw error;
-        for (const r of data as Riscontro[]) risultato.set(r.costo, r);
-        if (ids.some(id => !risultato.has(id))) throw new Error("Riscontro incompleto");
-      }
-      return risultato;
+        const lette = data as Riscontro[];
+        if (ids.some(id => !lette.some(r => r.costo === id))) throw new Error("Riscontro incompleto");
+        return lette;
+      }, 40, 3);
+      return new Map(righe.map(r => [r.costo, r]));
     },
   });
   const riscontri = controlli.isError ? undefined : controlli.data;
