@@ -13,7 +13,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditSettingsIntegrations: state.manage }) }));
 vi.mock("@/hooks/useWebhooks", () => ({
   useWebhooks: () => ({ data: [{ id: "w1", name: "CRM locale", url: "https://example.com/webhook", is_active: true, events: ["contact.created"], created_at: "2026-10-08", consecutive_failures: 0, ...state.webhook }], isLoading: state.loading, isError: state.error, refetch: state.refetch }),
-  useWebhookDeliveries: () => ({ data: state.invii as WebhookDelivery[], isLoading: false, isError: state.logsError, refetch: state.refetch }),
+  useWebhookDeliveries: () => ({ data: state.invii as WebhookDelivery[], isLoading: false, isError: state.logsError, isSuccess: !state.logsError, refetch: state.refetch }),
   useCreateWebhook: () => ({ isPending: false, mutateAsync: state.mutate }), useUpdateWebhook: () => ({ isPending: false, mutateAsync: state.mutate }),
   useDeleteWebhook: () => ({ isPending: false, mutateAsync: state.mutate }), useRetryDelivery: () => ({ isPending: false, mutateAsync: state.mutate }),
   useRetryFailedDeliveries: () => ({ isPending: false, mutateAsync: state.ripeti }),
@@ -144,6 +144,45 @@ describe("Webhook: informazioni affidabili", () => {
     expect(state.mutate).not.toHaveBeenCalled();
   });
   const invio = (id: string, status: string) => ({ id, webhook_id: "w1", event_type: "contact.created", payload: { id }, status, http_status: 500, response_body: null as string | null, duration_ms: 1, attempt_count: 4, created_at: "2026-12-22T10:00:00Z" });
+  it("non riattiva il filtro quando compare un nuovo fallito dopo una lettura senza errori di consegna", async () => {
+    state.invii = [invio("d1", "success"), invio("d2", "failed")];
+    const { rerender } = render(<SettingsWebhooks />);
+    fireEvent.click(screen.getByRole("button", { name: "Invii di CRM locale" }));
+    fireEvent.click(await screen.findByLabelText("Mostra solo i falliti (1)"));
+    expect(screen.queryByText("Consegnato")).toBeNull();
+
+    state.invii = [invio("d1", "success"), invio("d2", "retrying")];
+    rerender(<SettingsWebhooks />);
+    expect(screen.queryByLabelText(/Mostra solo i falliti/)).toBeNull();
+    expect(screen.getByText("Consegnato")).toBeInTheDocument();
+
+    state.invii = [invio("d3", "failed"), ...state.invii];
+    rerender(<SettingsWebhooks />);
+    expect(screen.getByLabelText("Mostra solo i falliti (1)")).not.toBeChecked();
+    expect(screen.getByText("Consegnato")).toBeInTheDocument();
+    expect(screen.getByText("Fallito")).toBeInTheDocument();
+    expect(state.ripeti).not.toHaveBeenCalled();
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+
+  it("mantiene il filtro se la lettura fallisce e poi tornano invii falliti", async () => {
+    state.invii = [invio("d1", "failed")];
+    const { rerender } = render(<SettingsWebhooks />);
+    fireEvent.click(screen.getByRole("button", { name: "Invii di CRM locale" }));
+    fireEvent.click(await screen.findByLabelText("Mostra solo i falliti (1)"));
+
+    state.logsError = true;
+    state.invii = [];
+    rerender(<SettingsWebhooks />);
+    expect(screen.getByText("Invii non disponibili.")).toBeInTheDocument();
+
+    state.logsError = false;
+    state.invii = [invio("d1", "failed"), invio("d2", "success")];
+    rerender(<SettingsWebhooks />);
+    expect(screen.getByLabelText("Mostra solo i falliti (1)")).toBeChecked();
+    expect(screen.queryByText("Consegnato")).toBeNull();
+  });
+
   it("ripete tutti i falliti dal più vecchio e dice quanti sono tornati in coda", async () => {
     state.invii = [invio("d3", "failed"), invio("d2", "success"), invio("d1", "failed")];
     state.ripeti.mockResolvedValue({ inCoda: 1, totale: 2 });
