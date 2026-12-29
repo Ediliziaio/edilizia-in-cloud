@@ -79853,6 +79853,7 @@ const dizionario: Dizionario = {
   "fatturata": "berechnet",
   "La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.": "Die Rechnung lautet auf {fattura}; der SAL ist inkl. IVA {sal} wert: Unterschied {differenza}.",
   "Vai ai lavori extra": "Zu den Nachträgen",
+  "Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.": "Die Arbeiten waren {pieno} wert, der Vertrag beträgt {contratto}: Die Beträge sind bereits auf den Vertragswert gekürzt.",
   "Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.": "Die Positionen sind {differenza} mehr wert als der Vertrag mit den genehmigten Nachträgen ({contratto}): Korrigier die Beträge, sonst lässt sich das Protokoll nicht speichern.",
   "Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.": "Seit SAL Nr. {numero} hat sich nichts geändert: Trag unten die heutigen Mengen oder Prozentsätze ein.",
   "{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.": "{quantita} über dem Vertrag ({importo}): kommt nicht in den SAL, es braucht einen Nachtrag.",

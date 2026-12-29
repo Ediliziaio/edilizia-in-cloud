@@ -25,6 +25,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { maturatoPrecedente, nettoSal } from "@/lib/orders/salNetto";
+import { fasiEntroContratto } from "@/lib/orders/salEntroContratto";
 import { vociSalDaFasi, collegaVociAFasi, percentualiPrecedenti, percentualePrecedenteVoce, vociSottoIlPrecedente, type FasePerSal } from "@/lib/orders/salDaFasi";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import type { Installment } from "@/lib/orderUtils";
@@ -310,6 +311,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
 
   // Fasi di lavorazione della commessa, con sottofasi e voci: per compilare il verbale
   // dall'avanzamento dichiarato in cantiere (src/lib/orders/leggiFasiPerSal.ts).
+  const [fasiRidotteDa, setFasiRidotteDa] = useState<number | null>(null);
+  /** Le voci dalle fasi, con gli importi dentro il contratto: su una commessa scontata le fasi sono a prezzo pieno. */
+  const vociDalleFasi = (fasi: FasePerSal[], prec: ReturnType<typeof percentualiPrecedenti>) => {
+    const entro = fasiEntroContratto(fasi, orderTotalAmount, prec);
+    setFasiRidotteDa(entro.ridottoDa);
+    return vociSalDaFasi(entro.fasi, prec);
+  };
   const leggiFasi = (): Promise<FasePerSal[]> => leggiFasiPerSal(supabase, orderId, companyId);
   const chiaveFasi = ["sal-fasi-commessa", orderId, companyId];
   const { data: fasiSal = [], isError: fasiError, refetch: refetchFasi } = useQuery<FasePerSal[]>({
@@ -346,12 +354,17 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
       // Le voci dell'AI sono nuove: si mostrano tutte.
       draftRevision.current++;
       setFasiInvariate(new Set());
-      setVoci(collegaVociAFasi(voci_suggerite.map((v) => ({
+      const collegate: VoceForm[] = collegaVociAFasi<VoceForm>(voci_suggerite.map((v) => ({
         descrizione: v.descrizione ?? "",
         importo_contrattuale: campoSal(Number(v.importo_contrattuale) || 0),
         percentuale_avanzamento: campoSal(Number(v.perc_suggerita) || 0),
         note: "",
-      })), fasiSal));
+      })), fasiSal);
+      // Anche l'AI legge gli articoli a prezzo pieno: stessa regola delle fasi.
+      const entro = fasiEntroContratto(collegate.map((v) => ({ id: v.fase_id ?? undefined, name: v.descrizione, percentuale: null as number | null, importo_venduto: salNumber(v.importo_contrattuale) })),
+        orderTotalAmount, percentualiPrecedenti(numeroNuovo, salList));
+      setFasiRidotteDa(entro.ridottoDa);
+      setVoci(entro.ridottoDa === null ? collegate : collegate.map((v, i) => ({ ...v, importo_contrattuale: campoSal(entro.fasi[i].importo_venduto ?? 0) })));
       const noteDraft = data?.suggerimenti?.note_sal_draft;
       if (noteDraft && !note) setNote(noteDraft);
       toast.success(
@@ -608,7 +621,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
     const rata = installmentId;
     // Il certificato si propone da sé quando c'è da togliere qualcosa: acconto da recuperare o ritenuta del contratto.
     const haCertificati=salList.some(s=>certificatoDelSal(s.sal_certificati)) || anticipazione>0 || (ritenutaContratto ?? 0)>0;
-    draftRevision.current++;const apertura=draftRevision.current;revisioneIntatta.current=apertura;setInModifica(null);setNote("");setVoci([emptyVoce()]);setRataCollegata(rata);setReview(false);setRettifica(false);setFormError("");
+    draftRevision.current++;const apertura=draftRevision.current;revisioneIntatta.current=apertura;setInModifica(null);setNote("");setFasiRidotteDa(null);setVoci([emptyVoce()]);setRataCollegata(rata);setReview(false);setRettifica(false);setFormError("");
     setFasiInvariate(new Set());setMostraTutte(false);setConCertificato(haCertificati);setCertRitenuta("");setCertAltre("");setCertRecupero("");setCertNota("");setCertArrotonda(null);setCertVarianti(null);setDialogOpen(true);
     // Il verbale nasce dalle fasi della commessa: appena arrivano, la bozza ancora
     // intatta si compila (nome, venduto, % dal cantiere ma mai sotto il SAL
@@ -617,7 +630,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
     void queryClient.fetchQuery({queryKey:chiaveFasi,queryFn:leggiFasi}).then(fasi=>{
       if(draftRevision.current!==apertura)return;
       const prec=percentualiPrecedenti(numero,salList);
-      const daFasi=vociSalDaFasi(fasi,prec);
+      const daFasi=vociDalleFasi(fasi,prec);
       if(!daFasi.length)return;
       draftRevision.current++;revisioneIntatta.current=draftRevision.current;setVoci(daFasi);nascondiInvariate(daFasi,prec);
     }).catch(()=>{/* fasi non disponibili: il modulo lo dice e si compila a mano */});
@@ -1105,6 +1118,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border p-3 text-sm text-orange-800 dark:text-orange-300">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e gli eventuali lavori extra prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
 
             {orderTotalAmount > 0 && contrattualeVoci < orderTotalAmount - .01 && <p className="sal-contract-gap" role="note">{tr("{importo} del contratto netto ancora da ripartire nelle lavorazioni. Verifica gli importi prima dell’emissione.", { importo: formatCurrency(orderTotalAmount - contrattualeVoci) })}</p>}
+            {fasiRidotteDa !== null && contrattualeVoci <= orderTotalAmount + .01 && <p className="sal-contract-gap" role="note">{tr("Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.", { pieno: formatCurrency(fasiRidotteDa), contratto: formatCurrency(orderTotalAmount) })}</p>}
             {/* Le voci valgono più del contratto ma i lavori riconosciuti ancora no: prima lo si scopriva solo al salvataggio. */}
             {orderTotalAmount > 0 && contrattualeVoci > orderTotalAmount + .01 && Math.round(totalDialogImporto * 100) <= Math.round(orderTotalAmount * 100) && <p className="sal-contract-gap" data-avviso role="note">{tr("Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.", { differenza: formatCurrency(contrattualeVoci - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
             {/* Un numero negativo da solo spaventa e non spiega: si dice perché e che cosa fare. */}
@@ -1128,10 +1142,10 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={async () => { const v=vociSalDaFasi(fasiSal,precedentiVoci);if(!v.length)return;
+                    onClick={async () => { if(!fasiSal.length)return;
                       const hasInput=voci.some(v=>v.descrizione.trim() || v.importo_contrattuale.trim());
                       if(hasInput && !(await confirm({title:tr("Sostituire le voci della bozza?"),description:tr("I dati già scritti saranno sostituiti dalle lavorazioni della commessa."),confirmLabel:tr("Usa le fasi")})))return;
-                      draftRevision.current++;setVoci(v);nascondiInvariate(v,precedentiVoci); }}
+                      const v=vociDalleFasi(fasiSal,precedentiVoci);draftRevision.current++;setVoci(v);nascondiInvariate(v,precedentiVoci); }}
                     disabled={fasiSal.length === 0}
                     className="gap-1"
                     title={tr("Compila le voci dalle fasi di lavorazione: descrizione e % di avanzamento dichiarate in cantiere")}

@@ -79853,6 +79853,7 @@ const dizionario: Dizionario = {
   "fatturata": "invoiced",
   "La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.": "The invoice is {fattura}; the SAL with VAT is worth {sal}: difference {differenza}.",
   "Vai ai lavori extra": "Go to variations",
+  "Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.": "The work items were worth {pieno}, the contract is {contratto}: the amounts have already been reduced to fit the contract.",
   "Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.": "The items are worth {differenza} more than the contract with the approved variations ({contratto}): correct the amounts, otherwise the certificate can't be saved.",
   "Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.": "Nothing has changed since SAL no. {numero}: update today's quantities or percentages below.",
   "{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.": "{quantita} beyond the contract ({importo}): not included in the SAL, a variation is needed.",

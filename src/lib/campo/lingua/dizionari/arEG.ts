@@ -79853,6 +79853,7 @@ const dizionario: Dizionario = {
   "fatturata": "اتعملها فاتورة",
   "La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.": "الفاتورة بـ {fattura}؛ و SAL مع IVA قيمته {sal}: الفرق {differenza}.",
   "Vai ai lavori extra": "روح للتعديلات",
+  "Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.": "كانت قيمة الأعمال {pieno}، والعقد بقيمة {contratto}: تم تخفيض المبالغ بالفعل لتبقى ضمن العقد.",
   "Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.": "البنود قيمتها {differenza} أكتر من العقد بالتعديلات المعتمدة ({contratto}): صحّح المبالغ، وإلا المحضر مش هيتحفظ.",
   "Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.": "مفيش حاجة اتغيرت من SAL رقم {numero}: حدّث هنا تحت الكميات أو النسب بتاعة النهارده.",
   "{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.": "{quantita} زيادة عن العقد ({importo}): مش بتدخل في SAL، لازم تعديل.",

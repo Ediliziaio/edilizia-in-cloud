@@ -80124,6 +80124,7 @@ const dizionario: Dizionario = {
   "fatturata": "faturuar",
   "La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.": "Fatura është {fattura}; SAL me TVSH vlen {sal}: diferenca {differenza}.",
   "Vai ai lavori extra": "Shko te variantet",
+  "Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.": "Punimet vlenin {pieno}, kontrata është {contratto}: shumat janë ulur tashmë që të hyjnë brenda kontratës.",
   "Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.": "Zërat vlejnë {differenza} më shumë se kontrata me variantet e miratuara ({contratto}): korrigjo shumat, përndryshe procesverbali nuk ruhet.",
   "Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.": "Asgjë nuk ka ndryshuar nga SAL nr. {numero}: përditëso këtu poshtë sasitë ose përqindjet e sotme.",
   "{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.": "{quantita} mbi kontratën ({importo}): nuk hyn në SAL, duhet një variant.",

@@ -80145,6 +80145,7 @@ const dizionario: Dizionario = {
   "fatturata": "facturată",
   "La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.": "Factura este de {fattura}; SAL cu TVA valorează {sal}: diferență {differenza}.",
   "Vai ai lavori extra": "Mergi la variante",
+  "Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.": "Lucrările valorau {pieno}, contractul este de {contratto}: sumele sunt deja reduse pentru a se încadra în contract.",
   "Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.": "Articolele valorează cu {differenza} mai mult decât contractul cu variantele aprobate ({contratto}): corectează sumele, altfel procesul-verbal nu se salvează.",
   "Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.": "Nimic nu s-a schimbat de la SAL nr. {numero}: actualizează mai jos cantitățile sau procentele de azi.",
   "{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.": "{quantita} peste contract ({importo}): nu intră în SAL, e nevoie de o variantă.",

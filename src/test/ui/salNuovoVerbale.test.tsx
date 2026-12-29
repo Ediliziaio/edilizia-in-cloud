@@ -174,6 +174,25 @@ describe("Lotto C, il modulo", () => {
   });
 });
 
+describe("Commessa scontata (29/12/2026)", () => {
+  it("il primo verbale propone gli importi del contratto, lo dice, e «Dalle fasi» fa lo stesso", async () => {
+    stato.sal = [];
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SalTab orderId="o1" companyId="c1" orderTotalAmount={9000} vatRate={10} installments={rate()} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click((await screen.findAllByRole("button", { name: /Nuovo verbale|Crea verbale/ }))[0]);
+    expect(await screen.findByText(/gli importi sono già ridotti/)).toHaveTextContent(/10.000,00.*9.000,00/);
+    fireEvent.click(screen.getByRole("button", { name: /Dalle fasi/ }));
+    await waitFor(() => expect(stato.conferma).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Controlla riepilogo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Salva bozza SAL" }));
+    await waitFor(() => expect(stato.save).toHaveBeenCalled());
+    expect(stato.save.mock.calls[0][1].lines.map((l: { importo_contrattuale: string }) => l.importo_contrattuale)).toEqual(["3600", "5400"]);
+  });
+});
+
 describe("Acconto e ritenuta nel certificato (15/11/2026)", () => {
   it("con un acconto incassato il certificato si accende da sé e ne recupera la parte dei lavori", async () => {
     stato.sal = [];

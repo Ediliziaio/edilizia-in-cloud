@@ -79852,6 +79852,7 @@ const dizionario: Dizionario = {
   "fatturata": "facturée",
   "La fattura è di {fattura}; il SAL con l'IVA vale {sal}: differenza {differenza}.": "La facture est de {fattura} ; le SAL avec l’IVA vaut {sal} : écart {differenza}.",
   "Vai ai lavori extra": "Aller aux variantes",
+  "Le lavorazioni valevano {pieno}, il contratto è di {contratto}: gli importi sono già ridotti per rientrare nel contratto.": "Les travaux valaient {pieno}, le contrat est de {contratto} : les montants sont déjà réduits pour rester dans le contrat.",
   "Le voci valgono {differenza} in più del contratto con i lavori extra approvati ({contratto}): correggi gli importi, altrimenti il verbale non si salva.": "Les postes valent {differenza} de plus que le contrat avec les variantes approuvées ({contratto}) : corrige les montants, sinon le procès-verbal ne s’enregistre pas.",
   "Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.": "Rien n’a changé depuis le SAL n° {numero} : mets à jour ci-dessous les quantités ou les pourcentages d’aujourd’hui.",
   "{quantita} oltre il contratto ({importo}): non entra nel SAL, serve un lavoro extra.": "{quantita} au-delà du contrat ({importo}) : non compris dans le SAL, il faut une variante.",
