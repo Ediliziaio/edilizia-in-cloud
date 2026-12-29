@@ -174,7 +174,18 @@ export function creaRicerca(guide: GuidaIndicizzata[]) {
     }).filter(r => r.voto > 0).sort((a, b) => b.voto - a.voto);
   }
 
+  /** Chi scrive proprio il titolo di una guida, o uno dei suoi modi di chiederla, la trova senza dover scegliere. */
+  const frase = (testo: string) => normalizza(testo).replace(/^come /, "");
+  const alla_lettera = new Map<string, GuidaIndicizzata | null>();
+  for (const g of guide) for (const d of [g.titolo, ...(g.domande ?? [])]) {
+    const k = frase(d);
+    // Una frase sola di argomento («ferie») resta una domanda aperta; una condivisa fra due guide non sceglie.
+    if (k.split(" ").length >= 3) alla_lettera.set(k, alla_lettera.has(k) && alla_lettera.get(k) !== g ? null : g);
+  }
+
   function cerca(domanda: string): EsitoRicerca {
+    const scritta = alla_lettera.get(frase(domanda));
+    if (scritta) return { tipo: "trovata", guida: scritta, altre: punteggi(risolvi(domanda)).map(r => r.guida).filter(g => g !== scritta).slice(0, 4) };
     const l = risolvi(domanda);
     const termini = insieme(l);
     if (!termini.size) return { tipo: "nessuna", vicine: [] };
