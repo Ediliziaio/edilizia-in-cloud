@@ -60,6 +60,7 @@ Object.assign(Element.prototype, {
   scrollIntoView: () => {},
 });
 
+import { dimenticaAccesso } from "@/lib/utenti/accessoAppenaCreato";
 import { SalespeopleConfig } from "@/components/settings/SalespeopleConfig";
 
 const MARIO = {
@@ -85,6 +86,8 @@ function pagina(soloLettura?: boolean, qc = new QueryClient({ defaultOptions: { 
 }
 
 beforeEach(() => {
+  // La password appena creata vive fuori dalla pagina: senza azzerarla passa alla prova dopo.
+  dimenticaAccesso();
   stato.venditori = [MARIO];
   stato.rispostaCreaAccesso = { data: { success: true, temp_password: "Tmp-Pass-1234" }, error: null as unknown };
   stato.erroreElimina = null;
