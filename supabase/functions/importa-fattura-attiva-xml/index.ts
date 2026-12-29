@@ -244,7 +244,24 @@ Deno.serve(async (req) => {
       if (error || cliente?.status !== "ok") clientiDaVerificare = true;
       if (id === ids[0] && cliente?.status === "ok") primoCliente = cliente;
     }
+    // Note di credito: il database collega solo la corrispondenza certa (cliente, numero, data, una sola fattura).
+    // Il documento è già salvato: qui un errore lascia la nota da collegare a mano, non annulla l'importazione.
+    // Col token dell'utente, così valgono i suoi permessi e resta scritto chi ha collegato.
+    const noteDaCollegare: string[] = [];
+    for (const [indice, f] of fatture.entries()) {
+      if (f.documentType !== "credit_note") continue;
+      let esito: string | undefined;
+      try {
+        const { data, error } = await lettore.rpc("nota_emessa_da_xml", { p_nota: ids[indice], p_riferimenti: f.fattureCollegate ?? [] });
+        if (error) console.warn("[importa-fattura-attiva-xml] collegamento nota:", error.code ?? "", error.message);
+        else esito = data?.esito;
+      } catch (e) {
+        console.warn("[importa-fattura-attiva-xml] collegamento nota:", e instanceof Error ? e.message : "errore");
+      }
+      if (esito !== "collegata" && esito !== "gia_collegata") noteDaCollegare.push(f.numero);
+    }
     const avvisi = fatture.map(avvisoRate).filter(Boolean);
+    if (noteDaCollegare.length) avvisi.push(`Nota di credito ${noteDaCollegare.join(", ")}: scegli dal dettaglio quale fattura storna.`);
     if (clientiDaVerificare) avvisi.push("Anagrafica cliente da verificare dal dettaglio.");
     return json({ success: true, id: ids[0], ids, numero: fattura.numero, totale: fattura.totale,
       anagrafica_id: primoCliente?.anagrafica_id ?? null,

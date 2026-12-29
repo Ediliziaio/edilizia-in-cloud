@@ -20,6 +20,7 @@ import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImport
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { EmessaImportataDettaglio } from "@/components/fatturazione/EmessaImportataDettaglio";
+import { CollegaNotaEmessaDialog } from "@/components/fatturazione/CollegaNotaEmessaDialog";
 import { CollegamentiEmessaImportata } from "@/components/fatturazione/CollegamentiEmessaImportata";
 import { PROVIDER_LABELS, SegnaPagataImportataDialog, importataPagabile, ncImportataDisponibile, residuoImportata } from "@/components/fatturazione/GestionaleEsterno";
 import {
@@ -128,6 +129,7 @@ export default function DettaglioFatturaImportata() {
   const [xmlAperto, setXmlAperto] = useState(false);
   const [scarico, setScarico] = useState(false);
   const [ncLoading, setNcLoading] = useState(false);
+  const [collegaNota, setCollegaNota] = useState(false);
   const esterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
 
   // La riga dell'elenco (stato, dovuto, incassato) e la fattura con le righe.
@@ -173,6 +175,9 @@ export default function DettaglioFatturaImportata() {
   }
 
   const f = fattura.data;
+  // Le note di Fatture in Cloud le collega la sincronizzazione: a mano solo quelle entrate da XML.
+  const puoCollegareNota = doc.tipo === "nota_credito" && f.external_provider === "xml_import" && !soloConsultazione
+    && !!permessi.canManagePayments && !permessi.solaLettura && (!billing.scoped || billing.edit);
   const tipoLabel = t(TIPO_LABELS[doc.tipo] ?? "Fattura");
   const residuo = residuoImportata(doc);
   const rateFattura = pagamentoDaMostrare(f as unknown as Record<string, unknown>)?.rate ?? [];
@@ -410,21 +415,25 @@ export default function DettaglioFatturaImportata() {
           </CardContent>
         </Card>
 
-        {doc.documento_correlato_id && (
+        {(doc.documento_correlato_id || puoCollegareNota) && (
           <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
             <CardHeader className="pb-3 max-sm:hidden"><CardTitle className="text-sm">{t("Documenti collegati")}</CardTitle></CardHeader>
-            <CardContent className="max-sm:p-0">
-              <Button variant="outline" size="sm" asChild className="w-full max-sm:h-8 max-sm:text-xs">
+            <CardContent className="space-y-2 max-sm:p-0">
+              {doc.documento_correlato_id && <Button variant="outline" size="sm" asChild className="w-full max-sm:h-8 max-sm:text-xs">
                 <Link to={`/azienda/documenti/importata/${doc.documento_correlato_id}`}>
                   <ExternalLink className="h-4 w-4 mr-1" /> {t("Visualizza documento originale")}
                 </Link>
-              </Button>
+              </Button>}
+              {puoCollegareNota && <Button variant={doc.documento_correlato_id ? "ghost" : "outline"} size="sm" className="w-full max-sm:h-8 max-sm:text-xs" onClick={() => setCollegaNota(true)}>
+                {doc.documento_correlato_id ? t("Cambia o togli il collegamento") : t("Collega alla fattura")}
+              </Button>}
             </CardContent>
           </Card>
         )}
       </div>
 
       {xmlAperto && <EmessaImportataDettaglio id={f.id} companyId={companyId} apriXml onClose={() => setXmlAperto(false)} />}
+      {collegaNota && <CollegaNotaEmessaDialog nota={{ id: f.id, company_id: companyId, numero: doc.numero ?? null, totale: Number(doc.totale_documento), cliente: f.client_company_name, xml: exportAllowed ? f.external_xml_url : null }} onChiudi={() => setCollegaNota(false)} />}
       <SegnaPagataImportataDialog fattura={incasso} companyId={companyId} onClose={() => setIncasso(null)} />
       <RiportaDaIncassareDialog fattura={daRiaprire ? doc : null} onClose={() => setDaRiaprire(false)} />
     </div>
