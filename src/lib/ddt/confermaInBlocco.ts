@@ -1,3 +1,4 @@
+import { leggiCodiciRicezione, type CodiciRicezione } from "./codiciFornitore";
 /**
  * Conferma della consegna di più bolle insieme (07/12/2026, docs/piano-magazzino-bolla-fattura.md,
  * lotto L1). Dall'elenco «Da confermare»: si scelgono le bolle, si vede che cosa succederà riga per
@@ -21,6 +22,7 @@ type Db = Pick<typeof documentiDb, "from" | "rpc">;
 export interface BollaDaConfermare {
   id: string;
   company_id: string;
+  supplier_id?: string | null;
   numero_ddt: string | null;
   destinazione: "cantiere" | "magazzino" | string | null;
   order_id: string | null;
@@ -59,6 +61,7 @@ export interface PianoBolla {
 }
 
 const SALTO: Record<string, string> = {
+  codice_da_verificare: "verifica il codice fornitore e il deposito",
   unita_diversa: "unità diversa dall'articolo trovato",
   unita_articolo: "l'articolo trovato non ha unità",
   nuovo_ripetuto: "uguale a un'altra riga nuova: entra al giro dopo",
@@ -72,6 +75,7 @@ export function pianoBolla(p: {
   /** Quantità già confermata o collegata, per riga. */
   gia: ReadonlyMap<string, number>;
   articoliCommessa: ReadonlyArray<ArticoloProponibile>;
+  codici?: CodiciRicezione;
   articoliStock: ReadonlyArray<ArticoloProponibile>;
   /** I magazzini dell'azienda: se è uno solo, è quello della bolla che non ne ha scelto uno. */
   magazzini?: ReadonlyArray<string>;
@@ -120,6 +124,7 @@ export function pianoBolla(p: {
   const luogo = dest === "cantiere" ? bolla.order_id : bolla.warehouse_id;
   const proposte = propostaConferma({
     righe: aperte,
+    codici: p.codici,
     destinazione: () => dest,
     luogo: () => luogo,
     articoliCommessa: p.articoliCommessa,
@@ -179,7 +184,9 @@ export async function preparaPiani(bolle: ReadonlyArray<BollaDaConfermare>, db: 
     magazziniAzienda = ((data ?? []) as { id: string }[]).map((w) => w.id);
     if (magazziniAzienda.length === 1 && !magazzini.includes(magazziniAzienda[0])) magazzini.push(magazziniAzienda[0]);
   }
-  const [righe, consegne, quote, articoliCommessa, articoliStock, cestino] = await Promise.all([
+  const [codici, righe, consegne, quote, articoliCommessa, articoliStock, cestino] = await Promise.all([
+    aPezzi(bolle.filter(b => b.destinazione === "magazzino" && b.supplier_id).map(b => b.id),
+      pezzo => leggiCodiciRicezione(db, companyId, pezzo)),
     aPezzi(ids, (pezzo) => loadCatalogPages<RigaBolla>((a, b) => db.from("ddt_righe")
       .select("id,ddt_ricezione_id,descrizione,codice_articolo,unita_misura,quantita,order_item_id,stock_item_id,purchase_order_item_id,movimento_id,arrivo_registrato_il")
       .in("ddt_ricezione_id", pezzo).order("id").range(a, b))),
@@ -214,7 +221,9 @@ export async function preparaPiani(bolle: ReadonlyArray<BollaDaConfermare>, db: 
   for (const r of righe) perBolla.set(r.ddt_ricezione_id, [...(perBolla.get(r.ddt_ricezione_id) ?? []), r]);
   const commessa: ArticoloProponibile[] = articoliCommessa.map((a) => ({ ...a, codice: a.product_code }));
   const stock: ArticoloProponibile[] = articoliStock.map((a) => ({ ...a, codice: a.internal_code }));
+  const perRiga = new Map(codici.map(c => [c.id, c]));
   return bolle.map((bolla) => pianoBolla({
+    codici: perRiga,
     bolla, righe: perBolla.get(bolla.id) ?? [], gia, articoliCommessa: commessa, articoliStock: stock, magazzini: magazziniAzienda, commesseNelCestino,
   }));
 }

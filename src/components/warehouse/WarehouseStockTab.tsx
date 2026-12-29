@@ -1,3 +1,4 @@
+import { useCodiciFornitori } from "@/hooks/warehouse/useCodiciFornitori";
 import { useSearchParams } from "react-router-dom";
 import "./WarehouseCompact.css";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, MenuAltre, type VoceAltre } from "@/components/orders/TestataScheda";
@@ -621,6 +622,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   });
 
   // Tutto tranne la zona: da qui la colonna delle zone conta quanti articoli ci sono in ognuna.
+  const codici = useCodiciFornitori(companyId, !!searchQuery.trim());
   const senzaZona = useMemo(() => {
     let items = filtraInventario(stockItems, metricFilter, inArrivo);
     // Filtro lotto: mostra solo l'articolo collegato al lotto scelto.
@@ -628,8 +630,15 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
       items = lottoStockItemId ? items.filter((i) => i.id === lottoStockItemId) : [];
     }
     if (linkedItem) items = items.filter(item=>item.id===linkedItem);
-    return cercaArticoli(items, searchQuery);
-  }, [linkedItem, stockItems, searchQuery, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
+    if (!searchQuery.trim() || !codici.data?.length) return cercaArticoli(items, searchQuery);
+    const perArticolo = new Map<string, string[]>();
+    for (const r of codici.data) {
+      const elenco = perArticolo.get(r.stock_id) ?? [];
+      elenco.push(r.code);
+      perArticolo.set(r.stock_id, elenco);
+    }
+    return cercaArticoli(items.map(i => ({ ...i, codiciFornitori: perArticolo.get(i.id) })), searchQuery);
+  }, [codici.data, linkedItem, stockItems, searchQuery, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
   const nellaZona = useCallback((i: StockItem) => sectionFilter === "all" || (sectionFilter === "none" ? !i.section_id : i.section_id === sectionFilter), [sectionFilter]);
 
   // Chi cerca un nome o usa un filtro vuole vedere tutto ciò che corrisponde, zeri compresi
@@ -854,7 +863,8 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           </DropdownMenu>{sottoViste}</>}>
             <div className={cn(RICERCA_ELENCO, "max-sm:flex-auto max-sm:basis-1/2")}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
+              {searchQuery.trim() && codici.isError && <p role="alert" className="text-xs text-destructive">{t("Ricerca per codice fornitore non disponibile")}</p>}
+              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Nome, codice interno o del fornitore")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
             </div>
             {/* In magazzino si cerca inquadrando il codice: da telefono sta accanto alla ricerca, non nel menu. */}
             <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0 md:hidden" aria-label={t("Cerca con QR / barcode")} title={t("Cerca con QR / barcode")} onClick={() => setQuickScanOpen(true)}><ScanLine className="h-4 w-4" /></Button>

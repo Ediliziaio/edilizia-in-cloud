@@ -1,3 +1,4 @@
+import { daCodiceFornitore, leggiCodiciRicezione, type CodiciRicezione } from "./codiciFornitore";
 /**
  * La merce della bolla entra in magazzino quando la bolla si salva (12/11/2026).
  *
@@ -89,6 +90,7 @@ export function preparaCarico(p: {
   /** La bolla è legata a un ordine d'acquisto: le righe vanno abbinate prima. */
   odaSullaBolla: boolean;
   giaConsegnate: ReadonlySet<string>;
+  codici?: CodiciRicezione;
   articoli: ReadonlyArray<ArticoloStock>;
   righeOrdine?: ReadonlyMap<string, RigaOrdine>;
 }): { invio: RigaCarico[]; escluse: RigaEsclusa[] } {
@@ -125,13 +127,15 @@ export function preparaCarico(p: {
     } else if (p.odaSullaBolla && r.abbinamento !== "manuale") {
       escludi(r, "da abbinare all'ordine"); continue;
     }
-    const articolo = articoloCerto(r, p.articoli) as ArticoloStock | null;
+    const esterno = daCodiceFornitore(r, p.articoli, p.codici);
+    if (esterno === "verifica") { escludi(r, "codice articolo da verificare"); continue; }
+    const articolo = esterno ?? (articoloCerto(r, p.articoli) as ArticoloStock | null);
     if (!articolo) { escludi(r, "articolo da riconoscere"); continue; }
     // Se il documento riporta un codice, un nome uguale non basta a confermare
     // l'identità: potrebbe riferirsi a un articolo diverso dello stesso tipo.
     const normalizzaCodice = (v: string | null | undefined) => (v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
     const codice = normalizzaCodice(r.codice_articolo);
-    if (codice && codice !== normalizzaCodice(articolo.internal_code) && codice !== normalizzaCodice(articolo.barcode)) {
+    if (!esterno && codice && codice !== normalizzaCodice(articolo.internal_code) && codice !== normalizzaCodice(articolo.barcode)) {
       escludi(r, "codice articolo da verificare"); continue;
     }
     if (articolo?.tracking_mode === "serialized") { escludi(r, "articolo con numeri di serie"); continue; }
@@ -181,7 +185,7 @@ export async function caricaAlSalvataggio(ddtId: string, db: Db = documentiDb): 
   try {
     const { data: ddt, error } = await db
       .from("ddt_ricezione")
-      .select("id, company_id, warehouse_id, destinazione, purchase_order_id")
+      .select("id, company_id, supplier_id, warehouse_id, destinazione, purchase_order_id")
       .eq("id", ddtId)
       .single();
     if (error || !ddt) throw error ?? new Error("Bolla non trovata");
@@ -199,7 +203,8 @@ export async function caricaAlSalvataggio(ddtId: string, db: Db = documentiDb): 
     const elenco = (righe.data ?? []) as RigaSalvata[];
     if (!elenco.length) return { stato: "niente", righe: 0, escluse: [] };
     const idsOrdine = [...new Set(elenco.map((r) => r.purchase_order_item_id).filter(Boolean))] as string[];
-    const [articoli, ordine] = await Promise.all([
+    const [codici, articoli, ordine] = await Promise.all([
+      ddt.supplier_id && elenco.some(r => r.codice_articolo) ? leggiCodiciRicezione(db, ddt.company_id, [ddtId]) : [],
       loadCatalogPages<ArticoloStock>((da, a) =>
         db.from("warehouse_stock")
           .select("id, name, internal_code, barcode, unita_misura, tracking_mode")
@@ -215,6 +220,7 @@ export async function caricaAlSalvataggio(ddtId: string, db: Db = documentiDb): 
     if (ordine.error) throw ordine.error;
     const { invio, escluse } = preparaCarico({
       righe: elenco,
+      codici: new Map(codici.map(c => [c.id, c])),
       warehouseId: ddt.warehouse_id,
       odaSullaBolla: !!ddt.purchase_order_id,
       giaConsegnate: new Set(((consegne.data ?? []) as { riga_id: string }[]).map((c) => c.riga_id)),
