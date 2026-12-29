@@ -22,6 +22,8 @@ export const CATEGORIE: Array<{ valore: CategoriaRiga; titolo: string; unita: st
 
 export interface RendicontoGiornaliero {
   /** La versione letta: chi ricontrolla deve avere davanti l'ultima. */
+  /** Quando è stato inserito: può essere un mese diverso da quello del lavoro. */
+  created_at?: string | null;
   updated_at?: string | null;
   id: string;
   order_id: string;
@@ -175,7 +177,7 @@ async function chiama<T>(funzione: string, args: object): Promise<T> {
   return data as T;
 }
 
-export const COLONNE_TESTATA = "id, order_id, data, numero, stato, descrizione_lavori, note, rapportino_id, righe, totale, senza_prezzo, sal_id, sal_stato, rapportini, rapportini_nuovi, rapportini_ritirati, n_manodopera, n_mezzi, n_trasporti, n_materiali, n_voci, updated_at";
+export const COLONNE_TESTATA = "id, order_id, data, numero, stato, descrizione_lavori, note, rapportino_id, righe, totale, senza_prezzo, sal_id, sal_stato, rapportini, rapportini_nuovi, rapportini_ritirati, n_manodopera, n_mezzi, n_trasporti, n_materiali, n_voci, created_at, updated_at";
 const COLONNE_RIGHE = "id, prelievo_stock_id, consumo_id, categoria, descrizione, unita_misura, quantita, prezzo_unitario, prezzo_a_mano, prezzo_fonte, listino_voce_id, tariffa_id, employee_id, subappaltatore_id, mezzo_id, fase_id, da_rapportino_id, maggiorazione_pct, note, viaggio, ordine, voce_computo_id, extra_contratto";
 
 const comeNumero = (x: unknown) => (x == null ? 0 : Number(x));
@@ -184,7 +186,7 @@ export function leggiTestata(r: Record<string, unknown>): RendicontoGiornaliero 
   return {
     id: String(r.id), order_id: String(r.order_id), data: String(r.data), numero: comeNumero(r.numero),
     stato: r.stato as StatoRendiconto, descrizione_lavori: (r.descrizione_lavori as string | null) ?? null,
-    note: (r.note as string | null) ?? null, updated_at: (r.updated_at as string | null) ?? null, rapportino_id: (r.rapportino_id as string | null) ?? null,
+    note: (r.note as string | null) ?? null, created_at: (r.created_at as string | null) ?? null, updated_at: (r.updated_at as string | null) ?? null, rapportino_id: (r.rapportino_id as string | null) ?? null,
     righe: comeNumero(r.righe), totale: comeNumero(r.totale), senza_prezzo: comeNumero(r.senza_prezzo),
     sal_id: (r.sal_id as string | null) ?? null,
     sal_stato: (r.sal_stato as StatoSal | null) ?? null,

@@ -21,8 +21,10 @@ interface Props extends LaborReviewRequest {
   onReject?: () => void;
   /** Precedente/Successivo quando il popup scorre un elenco. */
   testata?: ReactNode;
+  /** Il pulsante quando si passa da solo al documento dopo: «Controlla e continua». */
+  azione?: string;
 }
-export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReject, testata, ...request}: Props) {
+export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReject, testata, azione, ...request}: Props) {
   const t = useT();
   const qc = useQueryClient();
   const { canEditOrders } = usePermissions();
@@ -119,7 +121,7 @@ export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReje
         <Button variant="outline" className={onReject ? "hidden" : undefined} disabled={busy} onClick={onClose}>{t("Annulla")}</Button>
         {onReject && <Button variant="destructive" disabled={busy} onClick={onReject}>{t("Rifiuta")}</Button>}
         {onApprove && <Button disabled={!ready || busy} onClick={() => review && onApprove(review.fingerprint, acknowledged)}>
-          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}{t("Conferma approvazione")}
+          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}{azione ?? t("Conferma approvazione")}
         </Button>}
       </DialogFooter>
     </DialogContent>

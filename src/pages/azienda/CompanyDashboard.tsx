@@ -12,6 +12,7 @@ import { format, parseISO } from "date-fns";
 import { CalendarDays, ClipboardCheck, Clock, HardHat, Headset, ListChecks, PackageX, Truck } from "lucide-react";
 import { alPosto, type PropsArea } from "@/components/dashboard/areaPronta";
 import { PaginaCruscotto } from "@/components/dashboard/PaginaCruscotto";
+import { ControlliArretrati } from "@/components/dashboard/ControlliArretrati";
 import { AvvisoDati, DaGuardare, DatoNonLetto, NumeroChiave, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { SenzaAzienda } from "@/components/dashboard/SenzaAzienda";
 import { OnboardingChecklist } from "@/components/onboarding/OnboardingChecklist";
@@ -177,6 +178,7 @@ function RegiaOperativa({ incorporata, children }: PropsArea) {
               onRiprova={riprovaQui(["commesse"])}
             />
           ),
+          controlli: permessi.canViewOrders && <ControlliArretrati />,
         },
       })}
     </>

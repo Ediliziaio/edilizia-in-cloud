@@ -93,7 +93,7 @@ describe("come sta un blocco nella pagina", () => {
 
   it("le pagine di partenza si dispongono come il loro registro", () => {
     for (const scheda of Object.keys(PANNELLI) as IdScheda[]) {
-      const attesi = disponiPannelli(PANNELLI[scheda].filter((d) => !d.spento)).map((b) => [b.tipo, b.sinistra.map((d) => d.id), b.destra.map((d) => d.id)]);
+      const attesi = disponiPannelli(PANNELLI[scheda].filter((d) => !d.spento && !d.aScelta)).map((b) => [b.tipo, b.sinistra.map((d) => d.id), b.destra.map((d) => d.id)]);
       const senzaArea = (id: string) => id.replace(`${scheda}:`, "");
       const veri = disponiPannelli(blocchiStandard(scheda).map((b) => formaBlocco(b))).map((b) => [b.tipo, b.sinistra.map((d) => senzaArea(d.id)), b.destra.map((d) => senzaArea(d.id))]);
       expect(veri, scheda).toEqual(attesi);
