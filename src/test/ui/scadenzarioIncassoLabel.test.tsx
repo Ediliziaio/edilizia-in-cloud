@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import MarkPaidDialog from '@/components/scadenzario/MarkPaidDialog';
@@ -22,4 +22,21 @@ it('UX-82: distingue incasso e pagamento senza registrare movimenti', () => {
  expect(screen.getByRole('heading',{name:'Registra pagamento'})).toBeInTheDocument();
  expect(screen.getByLabelText('Importo pagato')).toHaveValue("10");
  expect(confirm).not.toHaveBeenCalled(); cleanup();
+});
+
+it("non conferma bonifici senza data o futuri", () => {
+ const confirm=vi.fn();
+ render(<MarkPaidDialog open scadenza={base} onOpenChange={vi.fn()} onConfirm={confirm} isPending={false}/>,{wrapper:wrap});
+ const data=screen.getByLabelText(/Data incasso/);
+ const registra=screen.getByRole('button',{name:'Registra'});
+ for(const value of ["","2099-01-02"]){
+   fireEvent.change(data,{target:{value}});
+   expect(registra).toBeDisabled();
+   fireEvent.click(registra);
+ }
+ expect(confirm).not.toHaveBeenCalled();
+ fireEvent.change(data,{target:{value:"2025-12-28"}});
+ fireEvent.click(registra);
+ expect(confirm).toHaveBeenCalledWith(expect.objectContaining({paymentDate:"2025-12-28",accountLabel:"banca"}));
+ cleanup();
 });

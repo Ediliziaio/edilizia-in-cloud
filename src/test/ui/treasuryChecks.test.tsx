@@ -61,3 +61,16 @@ it("un abbinamento parziale richiede conferma e si annulla senza scrivere",()=>{
  fireEvent.click(screen.getByRole("button",{name:"Conferma"}));
  expect(abbina).toHaveBeenCalledExactlyOnceWith(c);
 });
+
+it("segnala anche uno scoperto iniziale coperto oggi e rispetta la finestra", () => {
+  const today = "2026-12-01";
+  const receipt = { ...movements[0], date: today, direction: "in" as const, cents: 150000 };
+  const timely = { ...scenario, delayDays: 0 };
+  const view = render(<LiquidityWindows movements={[receipt]} opening={-100000} today={today} scenario={timely} partial={false} select={vi.fn()} />);
+  expect(screen.getAllByText(/Primo saldo negativo il 01\/12\/2026/)).toHaveLength(3);
+  view.unmount();
+  const expense = { ...receipt, date: "2026-12-31", direction: "out" as const };
+  expect(liquidityWindows([expense], 0, today, timely).map(w => w.firstNegative))
+    .toEqual([undefined, expense.date, expense.date]);
+  expect(liquidityWindows([receipt], null, today, timely)[0].firstNegative).toBeUndefined();
+});

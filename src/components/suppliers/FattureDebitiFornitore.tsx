@@ -17,6 +17,8 @@ import { readAllPages } from "@/lib/personale/readAllPages";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import {
   ETICHETTA_STATO_PAGAMENTO,
+  creditoNoteNonUsato,
+  eNotaCredito,
   estrattoConto,
   restoIgnoto,
   restoRata,
@@ -26,6 +28,7 @@ import {
   type FatturaFornitore,
   type RataFornitore,
   type StatoPagamento,
+  type StornoNota,
 } from "@/lib/fornitori/estrattoConto";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -113,7 +116,20 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
           .abortSignal(signal) as never);
         for (const r of letti) residui.set(r.id, r.residuo);
       }
-      return { fatture, rate: rate.map((r) => ({ ...r, residuo: residui.get(r.id) })) };
+      // Quanto di ogni nota di credito è già stato usato su una fattura.
+      const storni: StornoNota[] = [];
+      const note = fatture.filter(eNotaCredito).map((f) => f.id);
+      for (let i = 0; i < note.length; i += 150) {
+        storni.push(...await readAllPages<StornoNota>((from, to) => db
+          .from("note_credito_storni")
+          .select("nota_id,importo,credito_residuo")
+          .eq("company_id", companyId!)
+          .in("nota_id", note.slice(i, i + 150))
+          .order("id")
+          .range(from, to)
+          .abortSignal(signal) as never));
+      }
+      return { fatture, storni, rate: rate.map((r) => ({ ...r, residuo: residui.get(r.id) })) };
     },
   });
 
@@ -121,6 +137,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
   const righe = useMemo(() => (q.data ? statoFatture(q.data.fatture, q.data.rate, giorno) : []), [q.data, giorno]);
   const totali = useMemo(() => totaliFornitore(righe, giorno), [righe, giorno]);
   const conto = useMemo(() => estrattoConto(righe), [righe]);
+  const credito = useMemo(() => creditoNoteNonUsato(righe, q.data?.storni ?? []), [righe, q.data]);
   const ignoto = (q.data?.rate ?? []).some(restoIgnoto);
   const aperte = useMemo(
     () => (q.data?.rate ?? []).filter((r) => r.stato !== "pagata" && r.stato !== "stornata" && !(r.residuo != null && Number(r.residuo) <= 0)).sort((a, b) => (a.scadenza ?? "9999").localeCompare(b.scadenza ?? "9999")),
@@ -144,7 +161,8 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
           {[
             { nome: t("Fatturato"), valore: totali.fatturato },
             { nome: t("Pagato"), valore: ignoto ? null : totali.pagato, tinta: "text-emerald-700" },
-            { nome: "Fatture da pagare", valore: ignoto ? null : totali.daPagare, scaduto: ignoto ? 0 : totali.scaduto },
+            { nome: "Fatture da pagare", valore: ignoto ? null : totali.daPagare, scaduto: ignoto ? 0 : totali.scaduto,
+              netto: !ignoto && credito > 0 && totali.daPagare > 0 ? Math.max(0, totali.daPagare - credito) : null },
             // Le note di credito compaiono solo quando ci sono; «da registrare» lo dice l'avviso qui sotto.
             ...(totali.noteCredito !== 0 ? [{ nome: t("Note di credito"), valore: totali.noteCredito }] : []),
           ].map((r) => (
@@ -154,6 +172,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
                 {!!r.scaduto && <span className="text-red-700 max-[1359px]:hidden"> · {Math.round(r.scaduto).toLocaleString("it-IT", { useGrouping: true })} € scaduti</span>}
               </p>
               <p className={`text-base font-semibold tabular-nums ${r.tinta ?? ""}`}>{r.valore === null ? "—" : formatCurrency(r.valore)}</p>
+              {r.netto != null && <p className="text-xs text-muted-foreground">{t("Tolte le note di credito: {importo}", { importo: formatCurrency(r.netto) })}</p>}
             </div>
           ))}
         </div>

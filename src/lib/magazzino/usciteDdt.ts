@@ -36,6 +36,7 @@ export function uscitaPerDdt(u: UscitaRow): UscitaPerDdt {
     destinatario_tipo: u.destinatario_tipo,
     destinatario: destinatarioLabel(u),
     righe: Array.isArray(u.righe) ? u.righe.length : 0,
+    reso_fornitore: !!u.destinatario_libero?.reso_fornitore,
   };
 }
 

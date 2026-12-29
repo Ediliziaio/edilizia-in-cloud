@@ -72,6 +72,12 @@ export function totaliIva(tutte: readonly RigaIva[]): TotaliIva {
   };
 }
 
+function aliquotaONatura(r: RigaIva): string {
+  const rate = r.rate && /^\d+(?:\.\d+)?$/.test(r.rate) ? String(Number(r.rate)) : r.rate;
+  if (!rate || (r.nature && Number(rate) === 0)) return r.nature;
+  return r.nature ? `${rate}% · ${r.nature}` : `${rate}%`;
+}
+
 /**
  * Il riepilogo per aliquota, che è la parte che il commercialista guarda per
  * prima. Dove l'aliquota manca comanda la natura: un'operazione esente non è
@@ -81,7 +87,7 @@ export function perAliquota(tutte: readonly RigaIva[]): GruppoAliquota[] {
   const righe = tutte.filter((r) => !r.synthetic);
   const mappa = new Map<string, GruppoAliquota>();
   for (const r of righe) {
-    const chiave = r.nature ? [r.rate && Number(r.rate) > 0 ? `${r.rate}%` : "", r.nature].filter(Boolean).join(" · ") : r.rate ? `${r.rate}%` : "Senza aliquota";
+    const chiave = aliquotaONatura(r) || "Senza aliquota";
     const g = mappa.get(chiave) ?? { chiave, imponibile: 0, imposta: 0, righe: 0 };
     g.imponibile = Math.round((g.imponibile + inEuro(r.base)) * 100) / 100;
     g.imposta = Math.round((g.imposta + inEuro(r.tax)) * 100) / 100;
@@ -92,7 +98,7 @@ export function perAliquota(tutte: readonly RigaIva[]): GruppoAliquota[] {
   return [...mappa.values()].sort((a, b) => {
     const na = Number.parseFloat(a.chiave), nb = Number.parseFloat(b.chiave);
     const aNum = Number.isFinite(na), bNum = Number.isFinite(nb);
-    if (aNum && bNum) return nb - na;
+    if (aNum && bNum) return nb - na || a.chiave.localeCompare(b.chiave, "it");
     if (aNum) return -1;
     if (bNum) return 1;
     return a.chiave.localeCompare(b.chiave, "it");
@@ -184,7 +190,7 @@ export function htmlRegistroIva(d: {
       ...(d.lato === "tutti" ? [{ intestazione: "Registro", valore: (r: RigaIva) => (r.side === "vendite" ? "Vendite" : "Acquisti"), larghezza: "9%" }] : []),
       { intestazione: "Imponibile", valore: (r) => euro(inEuro(r.base)), allinea: "destra" as const, compatta: true, larghezza: "12%" },
       { intestazione: "Imposta", valore: (r) => euro(inEuro(r.tax)), allinea: "destra" as const, compatta: true, larghezza: "11%" },
-      { intestazione: "Aliq./Nat.", valore: (r) => (r.rate ? `${r.rate}%` : r.nature), compatta: true, larghezza: conTitolo ? "6%" : "8%" },
+      { intestazione: "Aliq./Nat.", valore: aliquotaONatura, compatta: true, larghezza: conTitolo ? "6%" : "8%" },
       // In luogo dell'imposta, il titolo con la norma (artt. 23 c. 3 e 25 c. 1).
       ...(conTitolo
         ? [{ intestazione: "Titolo di inapplicabilità", valore: (r: RigaIva) => (r.synthetic ? "" : titoli.get(r)!.testo), larghezza: "13%" }]

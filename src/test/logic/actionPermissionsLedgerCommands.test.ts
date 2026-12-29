@@ -154,6 +154,9 @@ INSERT INTO public.prima_nota_entries(company_id,cost_id,direction,amount,entry_
     expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE reversal_of IS NOT NULL")).toBe(1);
   }));
   it("checks both PN reversal and independent source payment authority", run(async () => {
+    // The captured payment function checks CURRENT_DATE while the ledger
+    // command defaults to the Rome date. Keep both on the same business day.
+    await db.exec("SET LOCAL TIME ZONE 'Europe/Rome'");
     await db.exec(`INSERT INTO public.company_costs(id,company_id,name,amount,is_paid) VALUES('${request}','${A}','Costo',25,true);
 INSERT INTO public.prima_nota_entries(company_id,cost_id,direction,amount,entry_date,is_auto,auto_source) VALUES('${A}','${request}','uscita',25,'2026-01-03',true,'company_cost_payment')`);
     await policy({ "can_view_prima_nota.1": "allow", "can_view_prima_nota.4": "deny" });

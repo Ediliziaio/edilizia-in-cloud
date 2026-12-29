@@ -139,3 +139,15 @@ describe("Il foglio Excel", () => {
     expect(typeof righe[0].imponibile).toBe("number");
   });
 });
+
+it("unisce aliquote equivalenti anche dopo storno e mantiene distinte le nature", () => {
+  const righe = [r(), r({rate:"22.00",base:-100000,tax:-22000}), r({rate:"22.0",nature:"N6.7"})];
+  expect(perAliquota(righe)).toEqual(perAliquota([...righe].reverse()));
+  expect(perAliquota(righe)).toHaveLength(2);
+  expect(perAliquota(righe)).toContainEqual({chiave:"22%",imponibile:0,imposta:0,righe:2});
+});
+
+it("stampa la natura nel dettaglio anche con aliquota zero", () => {
+  const html = htmlRegistroIva({ azienda, righe:[r({rate:"0",nature:"N4",tax:0})], lato:"vendite", dal:"2026-01-01", al:"2026-03-31" });
+  expect(html).toMatch(/<td[^>]*>N4<\/td>/);
+});

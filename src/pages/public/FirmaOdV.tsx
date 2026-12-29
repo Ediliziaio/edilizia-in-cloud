@@ -53,40 +53,43 @@ interface OdVData {
 
 export default function FirmaOdV() {
   const { token } = useParams<{ token: string }>();
-  const [pageStatus, setPageStatus] = useState<PageStatus>("loading");
+  return <PropostaCliente key={token} token={token} />;
+}
+
+function PropostaCliente({ token }: { token?: string }) {
+  const [pageStatus, setPageStatus] = useState<PageStatus>(token ? "loading" : "error");
   const [odv, setOdv] = useState<OdVData | null>(null);
   const [firmatoDa, setFirmatoDa] = useState("");
   const [hasDrawn, setHasDrawn] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [documentBusy,setDocumentBusy] = useState(false);
-  const loadEpoch = useRef(0);
+  const [reload, setReload] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawingRef = useRef(false);
-
-  useEffect(() => {
-    if (!token) { setPageStatus("error"); return; }
-    setOdv(null);setAccepted(false);setHasDrawn(false);setFirmatoDa("");setPageStatus("loading");
-    void loadOdv();
-    return () => {loadEpoch.current++;};
-  }, [token]);
 
   // Si passa dalla RPC e non dalla tabella: la policy anon che permetteva la
   // lettura diretta ("firma_token IS NOT NULL") esponeva TUTTE le varianti in
   // attesa, non solo la propria — la RLS non vede il .eq() del client. Stesso
   // schema dei SAL (sal_view_by_token).
-  const loadOdv = async () => {
-    const epoch = ++loadEpoch.current;
-    const { data, error } = await supabase.rpc("odv_view_by_token" as never, {
-      p_token: token!,
-    } as never);
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    async function loadOdv() {
+      const { data, error } = await supabase.rpc("odv_view_by_token" as never, {
+        p_token: token,
+      } as never);
+      if (!active) return;
+      const res = data as (OdVData & { valid?: boolean; gia_firmato?: boolean }) | null;
+      if (error || !res?.valid) { setPageStatus("error"); return; }
+      if (res.status === "rifiutato") { setPageStatus("rejected"); return; }
+      if (res.gia_firmato) { setPageStatus("already_done"); return; }
+      setOdv(res);
+      setPageStatus("ready");
+    }
+    void loadOdv().catch(() => { if (active) setPageStatus("error"); });
+    return () => { active = false; };
+  }, [token, reload]);
 
-    const res = data as { valid?: boolean; gia_firmato?: boolean } | null;
-    if(epoch!==loadEpoch.current)return;
-    if (error || !res?.valid) { setPageStatus("error"); return; }
-    if (res.gia_firmato) { setPageStatus("already_done"); return; }
-    setOdv(res as unknown as OdVData);
-    setPageStatus("ready");
-  };
   const openPublicDocument = async (fileId = "proposal") => {
     if(documentBusy || !token)return;
     setDocumentBusy(true);
@@ -177,7 +180,7 @@ export default function FirmaOdV() {
 
     if (error || !data?.success) {
       toast.error("Esito della firma non confermato. Verifico lo stato del lavoro extra.");
-      await loadOdv();
+      setReload(value => value + 1);
       return;
     }
 
@@ -240,8 +243,8 @@ export default function FirmaOdV() {
   );
 
   if (pageStatus === "already_done") {
-    return esito(<CheckCircle2 className="h-8 w-8 text-slate-600" />, "Già firmato",
-      "Questi lavori extra sono già stati firmati o annullati. Puoi chiudere la pagina.", "bg-slate-100");
+    return esito(<CheckCircle2 className="h-8 w-8 text-slate-600" />, "Proposta conclusa",
+      "Questa proposta è già stata chiusa. Puoi chiudere la pagina.", "bg-slate-100");
   }
   if (pageStatus === "approved") {
     return esito(<CheckCircle2 className="h-8 w-8 text-emerald-600" />, "Grazie, è approvato",

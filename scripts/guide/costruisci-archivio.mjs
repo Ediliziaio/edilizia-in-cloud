@@ -104,7 +104,7 @@ for (const c of cards) {
   if (!percorso) throw new Error(`Guida ${id} senza pagina`);
   const a = c.aiuto ?? {};
   const base = (c.video ?? []).map(k => approvati.get(k)).find(Boolean);
-  const filmato = (sostituti[id] && video("guide", sostituti[id])) || (base ? video("guide", `Impostazioni/Procedure/${base}.mp4`) : undefined);
+  const filmato = sostituti[id] === "" ? undefined : (sostituti[id] && video("guide", sostituti[id])) || (base ? video("guide", `Impostazioni/Procedure/${base}.mp4`) : undefined);
   guide.push({
     indice: { id, titolo: c.titolo, percorso, domande: a.termini ? [a.termini] : [], faq: (a.faq ?? []).map(f => f[0]), testo: breve([a.scopo, ...c.passi].join(" "), 500), verificata: esiti.get(id) === true },
     dettaglio: {
@@ -139,6 +139,9 @@ for (const { indice, dettaglio } of guide) {
 
 // Due guide per lo stesso lavoro: resta una sola, e chi rimandava alla vecchia arriva a quella.
 const doppioni = JSON.parse(readFileSync(new URL("./doppioni.json", import.meta.url), "utf8"));
+// Pubblicate per decisione del titolare (29/12) anche senza la prova completa: l'ultimo passo chiede banca, pagamenti, invii o dati che la Demo non ha.
+const decise = new Set(JSON.parse(readFileSync(new URL("./pubblicate-su-decisione.json", import.meta.url), "utf8")));
+for (const g of guide) if (decise.has(g.indice.id)) g.indice.verificata = true;
 const rimaste = new Set(guide.filter(g => prova || g.indice.verificata).map(g => g.indice.id));
 const tolte = new Map(Object.entries(doppioni).filter(([, nuova]) => rimaste.has(nuova)));
 const scelte = guide.filter(g => rimaste.has(g.indice.id) && !tolte.has(g.indice.id));

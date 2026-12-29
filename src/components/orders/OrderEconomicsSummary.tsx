@@ -5,7 +5,7 @@ import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { Flussi, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { QuadroCantiere } from "./QuadroCantiere";
 import { LottiCommessa } from "./LottiCommessa";
-import { confrontoSal, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
+import { confrontoSal, quotaSimulata, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
 import { useImpegniAcquisti } from "@/hooks/useImpegniAcquisti";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -816,8 +816,7 @@ function ScenarioStruttura({ margine, mesi, mensile, sal }: { sal: number; margi
   const percentuale = criterio === "Percentuale personalizzata";
   const denominatore = percentuale ? 100 : importo(totale);
   const numeratore = importo(parte);
-  const riparto = denominatore > 0 && numeratore <= denominatore && mesi > 0
-    ? Math.round(importo(azienda) * 100 * numeratore / denominatore) / 100 / mesi : NaN;
+  const riparto = quotaSimulata(importo(azienda), numeratore, denominatore) / mesi;
   const base = simulaStruttura(margine, mensile ?? NaN, mesi, 0);
   const scenario = simulaStruttura(margine, !storico ? riparto : quota === "" ? mensile ?? NaN : importo(quota), mesi, importo(extra));
   const delta = scenario && base ? Math.round((scenario.residuo - base.residuo) * 100) / 100 : null;

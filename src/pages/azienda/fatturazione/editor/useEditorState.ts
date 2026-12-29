@@ -1,6 +1,7 @@
 import { normalizzaSede } from "../../../../../supabase/functions/_shared/sedeFiscale";
 import { normalizzaCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { useCallback, useMemo, useReducer, useEffect, useRef, useState } from "react";
+import { bozzaSenzaContenuto } from "@/lib/fatturazione/bozzaVuota";
 import type {
   DocumentoFiscale,
   RigaDocumento,
@@ -671,12 +672,17 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined, editAll
   const puoSalvare = editAllowed && !!state.id && inCorrezione(state);
   useEffect(() => {
     if (!isDirty || !puoSalvare || conflitto || illeggibile) return;
+    // Difetto 48: aperta e non toccata, la bozza non si salva da sola. Un salvataggio la faceva
+    // sembrare voluta, e uscendo restava tra le bozze. A mano si salva anche vuota.
+    const nata = originaleRef.current;
+    if (confermato?.data === null && state.stato === "bozza" && !!nata?.created_at && nata.updated_at === nata.created_at
+      && bozzaSenzaContenuto(state)) return;
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       void salva(state, contenuto).catch(() => { /* La mutation mostra l'errore. */ });
     }, 2000);
     return annullaAutosave;
-  }, [annullaAutosave, contenuto, isDirty, puoSalvare, conflitto, illeggibile, salva, state]);
+  }, [annullaAutosave, confermato, contenuto, isDirty, puoSalvare, conflitto, illeggibile, salva, state]);
 
   const saveNow = useCallback(async () => {
     annullaAutosave();

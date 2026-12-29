@@ -79,3 +79,11 @@ export function simulaStruttura(margine: number, mensile: number, mesi: number, 
   const residuo = cents(margine) - quota - cents(extra);
   return Number.isSafeInteger(residuo) ? { quota: quota / 100, residuo: residuo / 100 } : null;
 }
+
+/** Importo e pesi inseriti con al massimo due decimali. Arrotonda la quota del periodo una sola volta. */
+export function quotaSimulata(importo: number, parte: number, totale: number): number {
+  const valori = [importo, parte, totale].map(cents);
+  if (!valori.every(Number.isSafeInteger) || importo < 0 || parte < 0 || parte > totale || valori[2] <= 0) return NaN;
+  const [spesa, peso, base] = valori.map(BigInt);
+  return Number((spesa * peso + base / 2n) / base) / 100;
+}

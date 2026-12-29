@@ -84565,5 +84565,6 @@ const dizionario: Dizionario = {
   "Importa comunque": "استورد واخا هكاك",
   "Non riesco a leggere tutti i dati: i numeri che mancano non sono zero.": "ما قدرتش نقرا كاع المعطيات: الأرقام اللي ناقصة ماشي صفر.",
   "La bolla non è confermata: c’è merce arrivata senza bolla. Apri l’ordine per collegarla o segnare che è un’altra consegna, poi conferma di nuovo.": "بون التسليم ما تأكدش: كاينة سلعة وصلات بلا بون. حل الطلبية باش تربطها ولا تبين بلي هي تسليمة خرى، ومن بعد أكد عاوتاني.",
+  "Tolte le note di credito: {importo}": "من بعد خصم إشعارات الدائن: {importo}"
 };
 export default dizionario;
