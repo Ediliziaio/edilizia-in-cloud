@@ -90,8 +90,16 @@ export function Guida({ voce, archivio, vicine, apri, chiudi, assistenza, avvia,
     if (!punto) return;
     if (punto instanceof HTMLDetailsElement) punto.open = true;
     punto.dataset.trovato = "si";
-    punto.scrollIntoView?.({ block: "center" });
-    return () => { delete punto.dataset.trovato; };
+    // Subito e non «morbido»: le schermate che arrivano allungano la pagina e lo scorrimento animato si perderebbe.
+    const vai = () => punto.scrollIntoView?.({ block: "center", behavior: "instant" });
+    vai();
+    // Finché le schermate si caricano il punto resta in vista; al primo gesto si lascia fare a chi legge.
+    const misura = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(vai);
+    if (foglio.current) misura?.observe(foglio.current);
+    const gesti = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const lascia = () => { misura?.disconnect(); gesti.forEach(g => window.removeEventListener(g, lascia)); };
+    gesti.forEach(g => window.addEventListener(g, lascia, { passive: true }));
+    return () => { lascia(); delete punto.dataset.trovato; };
   }, [d, dove]);
   const correlate = (d?.correlate ?? []).flatMap(id => vicine.filter(v => v.id === id)).slice(0, 4);
   return (

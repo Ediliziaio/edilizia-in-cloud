@@ -58,7 +58,7 @@ export default function GuideContenuto() {
     if (corsoNuovo) p.set("corso", corsoNuovo); else p.delete("corso");
     if (lezione) p.set("guida", lezione.id); else p.delete("guida");
     cambiaIndirizzo(p);
-    window.scrollTo?.(0, 0);
+    window.scrollTo?.({ top: 0, behavior: "instant" });
   }
   const vai = (v?: VoceArchivio, dove?: Dove) => { segnaPunto(v && dove ? { id: v.id, dove } : undefined); naviga(corsoAperto, v); };
   /** Dai risultati della ricerca: fuori dal corso in cui si era. */
