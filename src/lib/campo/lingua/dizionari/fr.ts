@@ -23847,6 +23847,8 @@ const dizionario: Dizionario = {
   "CTA copiata": "CTA copié",
   "Script completo copiato negli appunti": "Script complet copié dans le presse-papiers",
   "Copia script completo": "Copier le script complet",
+  "Libreria asset non disponibile.": "Bibliothèque de médias indisponible.",
+  "La libreria e i filtri considerano solo i 48 file più recenti.": "La bibliothèque et les filtres prennent en compte uniquement les 48 fichiers les plus récents.",
   "Libreria asset": "Bibliothèque d’assets",
   "Nessun asset ancora · genera o carica": "Aucun asset pour l’instant · génère ou importe",
   "{n} asset · {n2} AI · {n3} upload": "{n} assets · {n2} AI · {n3} importés",
