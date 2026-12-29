@@ -5,6 +5,7 @@
  * permesso «Operai» e restituiscono solo i campi che servono ai cantieri: le
  * tabelle del Personale (IBAN, PIN, contatti privati) restano chiuse.
  */
+import { ricordaAccesso } from "@/lib/utenti/accessoAppenaCreato";
 import { chiaveCostiOrariPersone } from "@/hooks/useCostiOrariPersone";
 import type { LivelloMagazzinoCampo } from "../../shared/campo-magazzino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -201,8 +202,8 @@ export function useSalvaOperaio() {
 export function useDaiAccessoApp() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ employeeId, email, magazzino }: {
-      employeeId: string; email: string; magazzino: LivelloMagazzinoCampo;
+    mutationFn: async ({ employeeId, email, magazzino, chiaveAccesso, nome }: {
+      employeeId: string; email: string; magazzino: LivelloMagazzinoCampo; chiaveAccesso: string; nome: string;
     }) => {
       const { data, error } = await supabase.functions.invoke("create-employee-user", {
         body: { employee_id: employeeId, email, permissions: { magazzino_campo: magazzino } },
@@ -216,6 +217,8 @@ export function useDaiAccessoApp() {
         throw new Error(corpo?.error ?? "Non sono riuscito a creare l'accesso. Riprova tra qualche secondo.");
       }
       if (!data?.success) throw new Error(data?.error ?? "Non sono riuscito a creare l'accesso.");
+      // La password si ricorda subito: la pagina può ricrearsi appena nasce l'utente.
+      if (data.temp_password) ricordaAccesso({ chiave: chiaveAccesso, nome, cognome: "", email, ruolo: "operaio", password: data.temp_password });
       return data as { success: true; temp_password?: string; message?: string };
     },
     onSuccess: () => {
