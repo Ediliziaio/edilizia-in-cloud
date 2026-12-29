@@ -96,6 +96,8 @@ export interface FatturaLetta {
   righe: RigaFattura[];
   riepilogoIva?: RiepilogoIvaLetto[];
   tipoDocumentoSdi?: string;
+  /** Solo note di credito: le fatture che il file dice di stornare (DatiFattureCollegate). */
+  fattureCollegate?: { numero: string; data: string | null }[];
 }
 
 function primo(el: ElementoXml | DocumentoXml | null | undefined, tag: string): ElementoXml | null {
@@ -193,6 +195,18 @@ function scadenzaRata(el: ElementoXml): string | null {
   const d = new Date(`${riferimento}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + Number(giorni || 0));
   return d.toISOString().slice(0, 10);
+}
+
+/** Numero così com'è scritto; una data impossibile resta null, non si indovina. I doppioni contano una volta. */
+function leggiFattureCollegate(body: ElementoXml): { numero: string; data: string | null }[] {
+  const trovate = new Map<string, { numero: string; data: string | null }>();
+  for (const el of Array.from(body.getElementsByTagName("DatiFattureCollegate"))) {
+    const numero = testo(el, "IdDocumento");
+    if (!numero) continue;
+    const data = dataVera(testo(el, "Data").slice(0, 10));
+    trovate.set(`${numero}|${data ?? ""}`, { numero, data });
+  }
+  return [...trovate.values()];
 }
 
 function leggiRate(body: ElementoXml): RataLetta[] {
@@ -333,6 +347,8 @@ export function leggiFatturaPA(
     };
   });
 
+  const collegate = tipoDocumento(tipoDocumentoSdi) === "credit_note" ? leggiFattureCollegate(body) : [];
+
   return {
     cedentePiva: anagCedente.piva,
     cedenteNome: anagCedente.nome,
@@ -356,5 +372,6 @@ export function leggiFatturaPA(
     rate,
     condizioniPagamento: testo(primo(body, "DatiPagamento"), "CondizioniPagamento") || null,
     righe, riepilogoIva, tipoDocumentoSdi,
+    ...(collegate.length ? { fattureCollegate: collegate } : {}),
   };
 }
