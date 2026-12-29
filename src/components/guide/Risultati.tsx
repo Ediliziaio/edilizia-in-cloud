@@ -23,11 +23,11 @@ export function usePassaggi(archivio: Archivio | null | undefined, guide: VoceAr
     if (!archivio || !serve || !firma || pronto?.firma === firma) return;
     let vivo = true;
     // Chi sta ancora scrivendo non deve sentire il lavoro in sottofondo.
-    const attesa = setTimeout(() => void preparaPassaggi(archivio, elenco.current, () => vivo).then(m => {
+    const attesa = setTimeout(() => { void preparaPassaggi(archivio, elenco.current, () => vivo).then(m => {
       if (!vivo) return;
       if (m.completo) pronto = { firma, motore: m };
       segna({ firma, motore: m });
-    }), 300);
+    }); }, 300);
     return () => { vivo = false; clearTimeout(attesa); };
   }, [archivio, firma, serve]);
   const trovati = useMemo(() => serve && motore ? motore.cerca(domanda) : [], [motore, serve, domanda]);
