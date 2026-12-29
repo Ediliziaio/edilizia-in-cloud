@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const selezioni: Record<string, string> = {};
 const chiamate: Array<{ nome: string; args: unknown }> = [];
+const errori: Record<string, Error> = {};
 const interruttore = { acceso: false };
 const righe: Record<string, unknown[]> = {
   fattura_ricevuta_mezzi: [{ id: "l1", mezzo_id: "m1", importo: 120, confermata: false, mezzi: { nome: "Gru", targa: "AB123CD" } }],
@@ -38,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       for (const m of ["eq", "neq", "is", "not", "in", "or", "order", "limit"]) q[m] = () => q;
       q.maybeSingle = () => ({ then: (ok: (v: unknown) => unknown) => ok({ data: (righe[t] ?? [])[0] ?? null, error: null }) });
       q.select = (colonne: string) => { selezioni[t] = colonne; return q; };
-      q.then = (ok: (v: unknown) => unknown) => ok({ data: righe[t] ?? [], error: null });
+      q.then = (ok: (v: unknown) => unknown) => ok({ data: errori[t] ? null : righe[t] ?? [], error: errori[t] ?? null });
       return q;
     },
   },
@@ -77,6 +78,32 @@ describe("Collegamenti della fattura, come righe del riepilogo", () => {
     expect(screen.queryByText("DDT-6")).toBeNull();
     expect(screen.getByRole("button", { name: "Altri 2" })).toBeTruthy();
     expect(await screen.findByRole("link", { name: "NC-7" })).toBeTruthy();
+  });
+
+  it("una nota non collegata lo dice e porta alla scelta della fattura; se è collegata si cambia", async () => {
+    const originali = righe.note_credito_storni, scegli = vi.fn();
+    try {
+      righe.note_credito_storni = [];
+      const { unmount } = monta(true, null, { notaDiCredito: true, onCollegaNota: scegli });
+      expect(await screen.findByText("Nessuna fattura")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Collega alla fattura" }));
+      expect(scegli).toHaveBeenCalledOnce();
+      unmount();
+      righe.note_credito_storni = [{ fattura_id: "f0", nota_id: "f1", importo: 50 }];
+      monta(true, null, { notaDiCredito: true, onCollegaNota: scegli });
+      expect(await screen.findByRole("button", { name: "Cambia la fattura stornata" })).toBeVisible();
+      expect(screen.queryByText("Nessuna fattura")).toBeNull();
+    } finally { righe.note_credito_storni = originali; }
+  });
+
+  it("se gli storni non si leggono non dice che la nota è scollegata", async () => {
+    const originali = righe.note_credito_storni;
+    try {
+      errori.note_credito_storni = new Error("rete");
+      monta(true, null, { notaDiCredito: true, onCollegaNota: vi.fn() });
+      expect(await screen.findByText(/Collegamenti non disponibili/)).toBeVisible();
+      expect(screen.queryByText("Nessuna fattura")).toBeNull();
+    } finally { righe.note_credito_storni = originali; delete errori.note_credito_storni; }
   });
 
   it("propone il contratto del fornitore: la ditta sta in subappaltatori_sicurezza, P.IVA pulita", async () => {

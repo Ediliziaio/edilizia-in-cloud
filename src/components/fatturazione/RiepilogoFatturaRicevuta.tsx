@@ -101,6 +101,8 @@ export interface AzioniRiepilogo {
   onCollegaCommesse?: () => void;
   /** Contabilizza: la fattura diventa un costo. */
   onContabilizza?: () => void;
+  /** Nota di credito: apre la scelta della fattura che storna, o la cambia. */
+  onCollegaNota?: () => void;
   /** La versione completa dall'XML (stampa, PDF del fornitore): solo se l'XML c'è. */
   onVersioneCompleta?: () => void;
   /** Scarica l'XML originale. */
@@ -781,7 +783,7 @@ function ContenutoRiepilogo({
                   <CollegamentiFattura fatturaId={String(f.id)} companyId={companyId} puoModificare={!permessi.solaLettura} fornitoreId={d.fornitore?.id}
                     numeroContratto={d.subappalto?.numero_contratto} contrattoId={f.contratto_subappalto_id ? String(f.contratto_subappalto_id) : null}
                     salId={f.sal_subappaltatore_id ? String(f.sal_subappaltatore_id) : null} cedentePiva={f.cedente_piva ? String(f.cedente_piva) : null}
-                    notaDiCredito={isNotaCreditoRicevuta(String(f.tipo_documento ?? ""))}
+                    notaDiCredito={isNotaCreditoRicevuta(String(f.tipo_documento ?? ""))} onCollegaNota={f.stato !== "rifiutata" ? azioni.onCollegaNota : undefined}
                     targheXml={[...new Set(xmlFattura?.righeXml.flatMap(r => r.targhe ?? []) ?? [])]}
                     primaNotaId={f.prima_nota_id ? String(f.prima_nota_id) : null} costoId={f.company_cost_id ? String(f.company_cost_id) : null}
                     vaiPrimaNota={permessi.canViewPrimaNota} vaiTesoreria={permessi.canViewTesoreria} vaiEmail={permessi.canViewMarketingEmail} />
