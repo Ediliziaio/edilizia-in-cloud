@@ -89,6 +89,12 @@ export function scartoDalCosto(prezzoDitta: number | null | undefined, costoNost
   return Math.round(((prezzoDitta - costoNostro) / costoNostro) * 1000) / 10;
 }
 
+/** Quanto resta a noi, in % sul prezzo di vendita, se la voce la fa la ditta al suo prezzo. */
+export function margineConDitta(vendita: number | null | undefined, prezzoDitta: number | null | undefined): number | null {
+  if (!vendita || prezzoDitta == null) return null;
+  return Math.round(((vendita - prezzoDitta) / vendita) * 1000) / 10;
+}
+
 /** Confronto ottimistico anche quando non esiste ancora un prezzo. */
 export function conPrezzoAtteso(riga: RigaListinoDitta, prezzi: ReadonlyMap<string, PrezziVoce>) {
   const p = prezzi.get(riga.tariffa_id)?.principale;

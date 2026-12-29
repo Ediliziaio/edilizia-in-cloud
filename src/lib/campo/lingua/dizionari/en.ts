@@ -84615,5 +84615,16 @@ const dizionario: Dizionario = {
   "Alcune vengono dalla banca: sono spese vere, e il loro movimento resterebbe senza uscita.": "Some come from the bank: they are real expenses, and their transaction would be left without an expense.",
   "Per toglierle solo dalla vista scegli «Nascondi fino a {soglia} €».": "To remove them only from view, choose “Hide up to €{soglia}”.",
   "Commesse scelte ma nascoste dai filtri, non esportate: {n}": "Selected jobs hidden by the filters, not exported: {n}",
+  "Ordina il menu": "Arrange the menu",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Drag the items into the order you prefer. Only your own menu changes.",
+  "Sempre in cima": "Always at the top",
+  "Sposta su: {nome}": "Move up: {nome}",
+  "Sposta giù: {nome}": "Move down: {nome}",
+  "Torna all'ordine iniziale": "Restore the original order",
+  "Prezzo nostro": "Our price",
+  "Il prezzo a cui la vendiamo al cliente": "The price we charge the customer",
+  "Quanto costa a noi farla": "What it costs us to do it",
+  "% sul costo": "% vs cost",
+  "Quanto resta a noi se la fa la ditta": "What we keep if the contractor does it",
 };
 export default dizionario;

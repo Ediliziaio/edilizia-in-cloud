@@ -84897,5 +84897,16 @@ const dizionario: Dizionario = {
   "Alcune vengono dalla banca: sono spese vere, e il loro movimento resterebbe senza uscita.": "Unele vin de la bancă: sunt cheltuieli reale, iar mișcarea lor ar rămâne fără cheltuială.",
   "Per toglierle solo dalla vista scegli «Nascondi fino a {soglia} €».": "Ca să le scoți doar din listă, alege «Ascunde până la {soglia} €».",
   "Commesse scelte ma nascoste dai filtri, non esportate: {n}": "Lucrări selectate, dar ascunse de filtre, neexportate: {n}",
+  "Ordina il menu": "Ordonează meniul",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Trage elementele în ordinea preferată. Se schimbă doar meniul tău.",
+  "Sempre in cima": "Mereu sus",
+  "Sposta su: {nome}": "Mută în sus: {nome}",
+  "Sposta giù: {nome}": "Mută în jos: {nome}",
+  "Torna all'ordine iniziale": "Revino la ordinea inițială",
+  "Prezzo nostro": "Prețul nostru",
+  "Il prezzo a cui la vendiamo al cliente": "Prețul la care o vindem clientului",
+  "Quanto costa a noi farla": "Cât ne costă pe noi să o facem",
+  "% sul costo": "% față de cost",
+  "Quanto resta a noi se la fa la ditta": "Cât ne rămâne dacă o face firma",
 };
 export default dizionario;

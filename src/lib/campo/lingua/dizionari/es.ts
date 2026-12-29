@@ -84615,5 +84615,16 @@ const dizionario: Dizionario = {
   "Alcune vengono dalla banca: sono spese vere, e il loro movimento resterebbe senza uscita.": "Algunos vienen del banco: son gastos reales, y su movimiento quedaría sin gasto.",
   "Per toglierle solo dalla vista scegli «Nascondi fino a {soglia} €».": "Para quitarlos solo de la vista, elige «Ocultar hasta {soglia} €».",
   "Commesse scelte ma nascoste dai filtri, non esportate: {n}": "Obras seleccionadas pero ocultas por los filtros, no exportadas: {n}",
+  "Ordina il menu": "Ordenar el menú",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Arrastra los elementos en el orden que prefieras. Solo cambia tu menú.",
+  "Sempre in cima": "Siempre arriba",
+  "Sposta su: {nome}": "Subir: {nome}",
+  "Sposta giù: {nome}": "Bajar: {nome}",
+  "Torna all'ordine iniziale": "Volver al orden inicial",
+  "Prezzo nostro": "Nuestro precio",
+  "Il prezzo a cui la vendiamo al cliente": "El precio al que la vendemos al cliente",
+  "Quanto costa a noi farla": "Lo que nos cuesta hacerla",
+  "% sul costo": "% sobre el coste",
+  "Quanto resta a noi se la fa la ditta": "Lo que nos queda si la hace la empresa",
 };
 export default dizionario;

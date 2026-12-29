@@ -84615,5 +84615,16 @@ const dizionario: Dizionario = {
   "Alcune vengono dalla banca: sono spese vere, e il loro movimento resterebbe senza uscita.": "شي وحدين جايين من البنك: مصاريف حقيقية، والحركة ديالهم غادي تبقى بلا مصروف.",
   "Per toglierle solo dalla vista scegli «Nascondi fino a {soglia} €».": "باش تحيّدهم غير من العرض ختار «خبّي حتى ل {soglia} €».",
   "Commesse scelte ma nascoste dai filtri, non esportate: {n}": "أشغال مختارة ولكن مخبية بالفلاتر، ما تصدراتش: {n}",
+  "Ordina il menu": "رتّب القائمة",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "جرّ العناصر للترتيب اللي بغيتي. غير القائمة ديالك اللي كتبدّل.",
+  "Sempre in cima": "ديما الفوق",
+  "Sposta su: {nome}": "طلّع: {nome}",
+  "Sposta giù: {nome}": "هبّط: {nome}",
+  "Torna all'ordine iniziale": "رجع للترتيب الأول",
+  "Prezzo nostro": "الثمن ديالنا",
+  "Il prezzo a cui la vendiamo al cliente": "الثمن اللي كنبيعوها بيه للكليان",
+  "Quanto costa a noi farla": "شحال كتكلفنا",
+  "% sul costo": "% على التكلفة",
+  "Quanto resta a noi se la fa la ditta": "شحال كيبقى لينا إلا دارتها الشركة",
 };
 export default dizionario;

@@ -84877,5 +84877,16 @@ const dizionario: Dizionario = {
   "Alcune vengono dalla banca: sono spese vere, e il loro movimento resterebbe senza uscita.": "Disa vijnë nga banka: janë shpenzime të vërteta dhe lëvizja e tyre do të mbetej pa shpenzim.",
   "Per toglierle solo dalla vista scegli «Nascondi fino a {soglia} €».": "Për t'i hequr vetëm nga pamja, zgjidh «Fshih deri në {soglia} €».",
   "Commesse scelte ma nascoste dai filtri, non esportate: {n}": "Punime të zgjedhura por të fshehura nga filtrat, të paeksportuara: {n}",
+  "Ordina il menu": "Rendit menynë",
+  "Trascina le voci nell'ordine che preferisci. Cambia solo il tuo menu.": "Tërhiqi zërat në radhën që preferon. Ndryshon vetëm menyja jote.",
+  "Sempre in cima": "Gjithmonë në krye",
+  "Sposta su: {nome}": "Zhvendos lart: {nome}",
+  "Sposta giù: {nome}": "Zhvendos poshtë: {nome}",
+  "Torna all'ordine iniziale": "Kthehu te radha fillestare",
+  "Prezzo nostro": "Çmimi ynë",
+  "Il prezzo a cui la vendiamo al cliente": "Çmimi me të cilin ia shesim klientit",
+  "Quanto costa a noi farla": "Sa na kushton ne ta bëjmë",
+  "% sul costo": "% mbi koston",
+  "Quanto resta a noi se la fa la ditta": "Sa na mbetet nëse e bën firma",
 };
 export default dizionario;
