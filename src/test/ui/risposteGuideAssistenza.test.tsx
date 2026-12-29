@@ -44,6 +44,6 @@ it("dentro la commessa la scheda aperta decide quale guida viene prima", async (
 it("chi non può aprire una pagina non ne vede nemmeno i titoli", async () => {
   vietati.percorsi = ["/azienda/documenti"];
   apri("il cliente mi ha pagato", "/azienda/ordini");
-  expect((await screen.findAllByRole("button")).length).toBeGreaterThan(0);
+  expect(await screen.findByText(/una pagina che il tuo accesso non apre/)).toBeTruthy();
   expect(screen.queryByText("Come registro un incasso?")).toBeNull();
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { creaRicerca, eVaga, type EsitoRicerca, type GuidaIndicizzata } from "@/lib/guide/ricerca";
+import { creaRicerca, eVaga, perAccesso, type EsitoRicerca, type GuidaIndicizzata } from "@/lib/guide/ricerca";
 import prove from "../fixtures/guideDomandeAssistenza.json";
 
 /**
@@ -49,4 +49,10 @@ it("i dati di un altro visti da un cliente non diventano una guida: ci si ferma 
     expect(cerca(d), d).toMatchObject({ tipo: "nessuna", vicine: [], chiedi: expect.stringContaining("Fermati") });
   }
   for (const d of ["vedo i dati del cliente sbagliati", "come vedo le fatture di un cliente"]) expect(cerca(d), d).not.toHaveProperty("chiedi");
+});
+
+it("a chi non apre la pagina giusta non viene data con sicurezza un'altra guida", () => {
+  const soloCommesse = (g: { percorso: string }) => g.percorso === "/azienda/ordini";
+  expect(perAccesso(cerca("come registro un incasso"), soloCommesse)).toMatchObject({ tipo: "nessuna", vicine: [], chiedi: expect.stringContaining("il tuo accesso non apre") });
+  expect(perAccesso(cerca("come registro un incasso"), () => true)).not.toHaveProperty("chiedi");
 });

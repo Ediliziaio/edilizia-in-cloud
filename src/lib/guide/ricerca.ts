@@ -219,7 +219,7 @@ export function creaRicerca(guide: GuidaIndicizzata[]) {
     const scritta = alla_lettera.get(frase(domanda));
     if (scritta) return { tipo: "trovata", guida: scritta, altre: punteggi(risolvi(domanda)).map(r => r.guida).filter(g => g !== scritta).slice(0, 4) };
     const domandaPrima = daChiedere(domanda);
-    if (domandaPrima) return { tipo: "nessuna", vicine: domandaPrima.guide.flatMap(id => perId.get(id) ?? []), chiedi: domandaPrima.chiedi };
+    if (domandaPrima) return { tipo: "nessuna", vicine: domandaPrima.guide.map(id => perId.get(id)).filter(g => !!g), chiedi: domandaPrima.chiedi };
     const l = risolvi(domanda);
     const termini = insieme(l);
     if (!termini.size) return { tipo: "nessuna", vicine: [] };
@@ -246,4 +246,16 @@ export function creaRicerca(guide: GuidaIndicizzata[]) {
     return { tipo: "scegli", guide: elenco.filter(r => r.voto >= prima.voto * 0.7).slice(0, 5).map(r => r.guida) };
   }
   return { cerca, elenco: (d: string) => punteggi(risolvi(d)) };
+}
+
+/**
+ * Si cerca fra tutte le guide e poi si toglie ciò che la persona non può aprire: cercando solo fra le sue, a chi non
+ * vede le fatture «come registro un incasso» apriva con sicurezza un'altra guida. I titoli tolti non si mostrano.
+ */
+export function perAccesso(esito: EsitoRicerca, ammessa: (g: GuidaIndicizzata) => boolean): EsitoRicerca {
+  const negata: EsitoRicerca = { tipo: "nessuna", vicine: [], chiedi: "Questo lavoro si fa in una pagina che il tuo accesso non apre. Chiedi a chi gestisce gli utenti nella tua azienda." };
+  if (esito.tipo === "trovata") return ammessa(esito.guida) ? { ...esito, altre: esito.altre.filter(ammessa) } : negata;
+  if (esito.tipo === "nessuna") return { ...esito, vicine: esito.vicine.filter(ammessa) };
+  const guide = esito.guide.filter(ammessa);
+  return guide.length ? { ...esito, guide } : negata;
 }

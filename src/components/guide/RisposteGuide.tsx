@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, Play } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
-import { apribile, caricaArchivio, creaRicerca, filtroPermessi, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
+import { apribile, caricaArchivio, creaRicerca, filtroPermessi, perAccesso, type Archivio, type DettaglioGuida, type VoceArchivio } from "@/lib/guide/archivio";
 import { guideDiTuttiIGiorni } from "@/lib/guide/categorie";
 import { macroAreas } from "@/lib/sidebarConfig";
 import { haPuntatore, type Procedura } from "./ancore";
@@ -152,8 +152,11 @@ export default function RisposteGuide({ ricerca, vociMenu, chiudi, assistenza, a
   const domanda = ricerca.trim();
   // L'indice si costruisce alla prima ricerca, non all'apertura del pannello.
   const cercando = domanda.length >= 3;
-  const motore = useMemo(() => cercando ? creaRicerca(guide) : undefined, [guide, cercando]);
-  const esito = useMemo(() => motore?.cerca(domanda), [motore, domanda]);
+  const motore = useMemo(() => cercando && archivio ? creaRicerca(archivio.guide) : undefined, [archivio, cercando]);
+  const esito = useMemo(() => {
+    const mie = new Set(guide.map(g => g.id));
+    return motore && perAccesso(motore.cerca(domanda), g => mie.has(g.id));
+  }, [motore, domanda, guide]);
 
   const { pathname, search } = useLocation();
   // La guida aperta vale per la domanda fatta, o per la pagina in cui si è se non si è chiesto niente.
