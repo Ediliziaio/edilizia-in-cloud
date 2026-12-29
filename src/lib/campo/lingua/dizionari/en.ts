@@ -18866,6 +18866,7 @@ const dizionario: Dizionario = {
   "Es. inizio a marzo, il cliente vuole giocare entro giugno": "E.g. start in March, the customer wants to use it by June",
   "Rifallo con Silvio": "Redo it with Silvio",
   "Proposta di Silvio": "Silvio's proposal",
+  "Le fasi dei capitoli sostituiranno quelle attuali e le relative note. Cambierà anche la nota sotto il cronoprogramma. La data di inizio resterà invariata e il cronoprogramma sarà incluso nel PDF.": "Stages from the chapters will replace the current stages and their notes. The note below the schedule will also change. The start date will stay the same and the schedule will be included in the PDF.",
   "Parti dai capitoli": "Start from the chapters",
   "{avviso} Questa nota la vedi solo tu, nel PDF non esce.": "{avviso} Only you can see this note, it doesn't appear in the PDF.",
   "Scrivi la data come 15/03/2027.": "Write the date as 15/03/2027.",

@@ -18943,6 +18943,7 @@ const dizionario: Dizionario = {
   "Es. inizio a marzo, il cliente vuole giocare entro giugno": "Ex. începem în martie, clientul vrea să se bucure de casă până în iunie",
   "Rifallo con Silvio": "Refă-l cu Silvio",
   "Proposta di Silvio": "Propunerea lui Silvio",
+  "Le fasi dei capitoli sostituiranno quelle attuali e le relative note. Cambierà anche la nota sotto il cronoprogramma. La data di inizio resterà invariata e il cronoprogramma sarà incluso nel PDF.": "Etapele din capitole vor înlocui etapele actuale și notele acestora. Se va schimba și nota de sub graficul de lucrări. Data de începere va rămâne aceeași, iar graficul va fi inclus în PDF.",
   "Parti dai capitoli": "Pornește de la capitole",
   "{avviso} Questa nota la vedi solo tu, nel PDF non esce.": "{avviso} Această notă o vezi doar tu, nu apare în PDF.",
   "Scrivi la data come 15/03/2027.": "Scrie data ca 15/03/2027.",

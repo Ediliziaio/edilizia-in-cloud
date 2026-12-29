@@ -18866,6 +18866,7 @@ const dizionario: Dizionario = {
   "Es. inizio a marzo, il cliente vuole giocare entro giugno": "مثلا: البداية فمارس، الكليان باغي يدخل قبل يونيو",
   "Rifallo con Silvio": "عاودها مع Silvio",
   "Proposta di Silvio": "الاقتراح ديال Silvio",
+  "Le fasi dei capitoli sostituiranno quelle attuali e le relative note. Cambierà anche la nota sotto il cronoprogramma. La data di inizio resterà invariata e il cronoprogramma sarà incluso nel PDF.": "المراحل ديال الأبواب غادي تعوّض المراحل الحالية والملاحظات ديالها. حتى الملاحظة اللي تحت الجدول الزمني غادي تبدّل. تاريخ البداية غادي يبقى كيف ما هو والجدول الزمني غادي يدخل فملف PDF.",
   "Parti dai capitoli": "بدا من الأبواب",
   "{avviso} Questa nota la vedi solo tu, nel PDF non esce.": "{avviso} هاد الملاحظة كتشوفها غير نتا، ما كتخرجش فالـPDF.",
   "Scrivi la data come 15/03/2027.": "كتب التاريخ بحال 15/03/2027 (النهار/الشهر/العام).",

@@ -18866,6 +18866,7 @@ const dizionario: Dizionario = {
   "Es. inizio a marzo, il cliente vuole giocare entro giugno": "z. B. Beginn im März, der Kunde will bis Juni einziehen",
   "Rifallo con Silvio": "Mit Silvio neu machen",
   "Proposta di Silvio": "Vorschlag von Silvio",
+  "Le fasi dei capitoli sostituiranno quelle attuali e le relative note. Cambierà anche la nota sotto il cronoprogramma. La data di inizio resterà invariata e il cronoprogramma sarà incluso nel PDF.": "Die Phasen aus den Kapiteln ersetzen die aktuellen Phasen und deren Notizen. Auch die Notiz unter dem Zeitplan ändert sich. Das Startdatum bleibt gleich und der Zeitplan wird in die PDF-Datei aufgenommen.",
   "Parti dai capitoli": "Von den Kapiteln ausgehen",
   "{avviso} Questa nota la vedi solo tu, nel PDF non esce.": "{avviso} Diese Notiz siehst nur du, im PDF erscheint sie nicht.",
   "Scrivi la data come 15/03/2027.": "Schreib das Datum als 15/03/2027.",
