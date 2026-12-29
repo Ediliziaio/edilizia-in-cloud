@@ -12,4 +12,9 @@ describe("Verbale SAL: il nome della fase ha il suo spazio", () => {
     expect(num(/\.sal-draft-dialog \.sal-phase-table \{ min-width: (\d+)px/) - fisse).toBeGreaterThanOrEqual(200);
     expect(num(/\.sal-draft-dialog \.sal-phase-table\[data-confronto="true"\] \{ min-width: (\d+)px/) - fisse - col("previous")).toBeGreaterThanOrEqual(200);
   });
+  it("il pulsante delle voci non mangia lo spazio del nome: va sotto quando non ci sta", () => {
+    expect(css).toMatch(/\.sal-phase-nome \{ display: flex; flex-wrap: wrap/);
+    expect(css).toMatch(/\.sal-phase-nome > textarea \{ flex: 1 1 180px; min-width: 0; \}/);
+    expect(css).not.toMatch(/sal-phase-description \{ padding-right/);
+  });
 });

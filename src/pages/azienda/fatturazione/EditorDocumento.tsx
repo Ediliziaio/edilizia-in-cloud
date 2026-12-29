@@ -28,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
+import { bozzaSenzaContenuto } from "@/lib/fatturazione/bozzaVuota";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { PERCORSO_FATTURE_IN_BOZZA, TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 import { useInvioSdi, useAggiornaStatoSdi } from "@/hooks/useInvioSdi";
@@ -278,11 +279,6 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   const aziendaAllegati = useEffectiveCompanyId();
   const { data: aziendaAnagrafica } = useAnagraficaAzienda();
 
-  // 2026-05-27 (Form UX audit): warn su chiusura tab / Cmd+W / F5 quando ci
-  // sono modifiche non salvate. Prima esisteva solo un dialog sulla freccia
-  // back; tutti gli altri path (refresh, link sidebar, close tab) facevano
-  // perdere le modifiche fatte negli ultimi 2s (autosave window).
-  useBeforeUnload(modificabile && (isDirty || isSaving));
   const [isConvertLoading, setIsConvertLoading] = useState(false);
 
   // Con un numero che non si legge non si salva, e quello che parte dalla versione salvata (PDF, XML,
@@ -411,29 +407,17 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   // L'editor crea sempre un draft su mount per assegnare l'ID. Se l'utente
   // La bozza creata aprendo l'editor si rimuove se resta vuota e non viene
   // mai salvata. Un salvataggio aggiorna updated_at anche dopo la riapertura.
-  const isEmpty = useMemo(() => {
-    if (!state || !state._initialized) return false;
-    const cs = (state.cliente_snapshot ?? {}) as Record<string, unknown>;
-    const hasCliente =
-      !!state.anagrafica_id ||
-      !!(cs.ragione_sociale || cs.business_name || cs.name || cs.nome || cs.cognome);
-    const hasRighe = (state.righe ?? []).some((r) =>
-      !!(r?.descrizione?.trim?.()) || (r?.quantita ?? 0) > 0 || (r?.prezzo_unitario ?? 0) > 0,
-    );
-    const hasDdtFields =
-      !!state.ddt_causale_trasporto ||
-      !!state.ddt_aspetto_beni ||
-      !!state.ddt_mezzo_trasporto ||
-      !!state.ddt_peso ||
-      !!(state.ddt_numero_colli && state.ddt_numero_colli > 0);
-    return !hasCliente && !hasRighe && !hasDdtFields && !(
-      state.note_documento?.trim() || state.note_interne?.trim() ||
-      state.causale?.some((voce) => typeof voce === "string" && voce.trim()) || state.ordine_id
-    );
-  }, [state]);
+  const isEmpty = useMemo(() => bozzaSenzaContenuto(state), [state]);
 
   const giaSalvata = !!lastSaved || !!(state.created_at && state.updated_at && state.updated_at !== state.created_at);
-  const bozzaVuotaDaRimuovere = isBozza && isEmpty && !giaSalvata && !isDirty && !isSaving;
+  // Le modifiche non salvate non contano: se è vuota, sono solo le proposte del programma.
+  const bozzaVuotaDaRimuovere = isBozza && isEmpty && !giaSalvata && !isSaving;
+
+  // 2026-05-27 (Form UX audit): warn su chiusura tab / Cmd+W / F5 quando ci
+  // sono modifiche non salvate. Prima esisteva solo un dialog sulla freccia
+  // back; tutti gli altri path (refresh, link sidebar, close tab) facevano
+  // perdere le modifiche fatte negli ultimi 2s (autosave window).
+  useBeforeUnload(modificabile && (isSaving || (isDirty && !bozzaVuotaDaRimuovere)));
 
   // Ref per cleanup di unmount — useEffect cleanup non vede lo state corrente.
   const cleanupRef = useRef<string | null>(null);

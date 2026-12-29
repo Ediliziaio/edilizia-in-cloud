@@ -111,20 +111,16 @@
   .dark .sal-draft-dialog .sal-phase-main .sal-phase-description { color: hsl(var(--foreground)); }
   .sal-draft-dialog .sal-phase-main :is(.sal-phase-description, [id^="sal-amount-"]):is(:hover, :focus) { border-color: hsl(var(--border)); background: hsl(var(--background)); }
   .sal-draft-dialog .sal-phase-nav button { height: 32px; min-height: 32px; }
-  /* «Chiudi le voci» sta accanto al nome, non sotto: la fase resta su una riga. */
-  .sal-draft-dialog .sal-phase-main > td:first-child:has(.sal-phase-sotto) { position: relative; }
-  .sal-draft-dialog .sal-phase-main > td:first-child:has(.sal-phase-sotto) .sal-phase-description { padding-right: 170px; }
-  .sal-draft-dialog .sal-phase-sotto { position: absolute; top: 50%; right: 10px; flex-wrap: nowrap; margin: 0; padding: 0; transform: translateY(-50%); }
+  /* «Chiudi le voci» sta accanto al nome solo se al nome restano 180 punti: se no va sotto da sé,
+     qualunque sia la larghezza della finestra e la lingua del pulsante. */
+  .sal-draft-dialog .sal-phase-nome { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+  .sal-draft-dialog .sal-phase-nome > textarea { flex: 1 1 180px; min-width: 0; }
+  .sal-draft-dialog .sal-phase-sotto { flex-wrap: nowrap; margin: 0; white-space: nowrap; }
   .sal-draft-dialog .sal-phase-azioni { opacity: .55; flex-wrap: nowrap; }
   .sal-draft-dialog tr:is(:hover, :focus-within) .sal-phase-azioni { opacity: 1; }
   .sal-draft-dialog .sal-subphase-row > td:first-child { padding-left: 24px; font-size: 13px; }
   .sal-draft-dialog .sal-phase-table th { font-size: 12px; }
   [role="dialog"].dialog-readable.sal-draft-dialog fieldset [data-ui="button"], [role="dialog"].dialog-readable.sal-draft-dialog .sal-phase-tools input { min-height: 34px; height: 34px; font-size: 13px; }
-}
-/* Su tablet la colonna del nome è stretta: «Chiudi le voci» torna sotto, così il nome non si spezza. */
-@media (min-width: 640px) and (max-width: 1099px) and (pointer: fine) {
-  .sal-draft-dialog .sal-phase-main > td:first-child:has(.sal-phase-sotto) .sal-phase-description { padding-right: 8px; }
-  .sal-draft-dialog .sal-phase-sotto { position: static; margin-top: 1px; padding-left: 8px; transform: none; }
 }
 /* Con posto a sufficienza nota e cestino stanno affiancati; sotto, uno sull'altro. */
 @media (min-width: 1000px) {
