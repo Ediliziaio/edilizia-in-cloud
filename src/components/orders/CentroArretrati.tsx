@@ -136,7 +136,7 @@ export function CentroArretrati({ tipo, voci, oggi, isError, onRiprova, filtri, 
     </ElencoTelefono>
   ) : (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[56rem] table-fixed border-collapse text-xs" aria-label={t("Arretrati")}>
+      <table className="w-full min-w-[60rem] table-fixed border-collapse text-xs" aria-label={t("Arretrati")}>
         <thead className="border-b bg-slate-50 text-left text-[11px] text-slate-500">
           <tr>
             <th scope="col" className="w-9 px-2 py-1.5"><Checkbox aria-label={t("Seleziona quelli mostrati")} disabled={!righe.some((v) => selezionabile.has(v.id))}
@@ -144,11 +144,11 @@ export function CentroArretrati({ tipo, voci, oggi, isError, onRiprova, filtri, 
               onCheckedChange={(si) => { const ids = righe.filter((v) => selezionabile.has(v.id)).map((v) => v.id); scegli(si ? [...scelti, ...ids] : [...scelti].filter((x) => !ids.includes(x))); }} /></th>
             <th scope="col" className="w-24 px-2 py-1.5 font-medium">{t("Giorno")}</th>
             <th scope="col" className="px-2 py-1.5 font-medium">{t("Cantiere")}</th>
-            <th scope="col" className="w-40 px-2 py-1.5 font-medium">{t("Committente")}</th>
+            <th scope="col" className="w-36 px-2 py-1.5 font-medium">{t("Committente")}</th>
             <th scope="col" className={cn("px-2 py-1.5 font-medium", rendiconti ? "w-16" : "w-44")}>{rendiconti ? t("Numero") : t("Persone")}</th>
             <th scope="col" className="w-24 px-2 py-1.5 text-right font-medium">{rendiconti ? t("Totale") : t("Ore")}</th>
             <th scope="col" className="w-24 px-2 py-1.5 text-right font-medium">{t("Arretrato da")}</th>
-            <th scope="col" className="w-72 px-2 py-1.5 font-medium">{t("Stato")}</th>
+            <th scope="col" className="w-80 px-2 py-1.5 font-medium">{t("Stato")}</th>
             <th scope="col" className="w-24 px-2 py-1.5"><span className="sr-only">{t("Azioni")}</span></th>
           </tr>
         </thead>
@@ -214,11 +214,12 @@ export function CentroArretrati({ tipo, voci, oggi, isError, onRiprova, filtri, 
             options={[{ value: "vecchi", label: t("Prima i più vecchi") }, { value: "recenti", label: t("Prima i più recenti") }, { value: "attesa", label: t("In attesa da più tempo") }, { value: "committente", label: t("Committente") }, { value: "cantiere", label: t("Cantiere") }, { value: "persona", label: rendiconti ? t("Dipendente") : t("Lavoratore") },
               { value: "inserimento", label: t("Ultimi inseriti") }, { value: "modifica", label: t("Ultimi modificati") }, ...(rendiconti ? [{ value: "importo", label: t("Importo più alto") }] : [])]} />
         </>}
-        sotto={<p className="flex flex-wrap items-center gap-x-3 pt-2 text-xs text-slate-600">
+        sotto={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-slate-600">
+          {extra.length > 0 && <OperationalExtraFilters count={nExtra}><div className="grid gap-2 sm:grid-cols-2">{extra}</div></OperationalExtraFilters>}
           <span>{t("{n} arretrati su {totale}", { n: n(filtrate.length), totale: n(tutte.length) })} · {t("il periodo scelto prima non conta qui")}</span>
           {!intervallo && <span role="status" className="text-amber-700">{t("Scegli una data iniziale e una finale valide.")}</span>}
           {attivi && <button type="button" className="ml-auto inline-flex items-center gap-1 font-medium text-slate-700 underline-offset-2 hover:underline" onClick={() => imposta({ ...FILTRI_ARRETRATI_VUOTI, ordine: filtri.ordine, gruppo: filtri.gruppo })}><X className="h-3 w-3" aria-hidden="true" />{t("Azzera filtri")}</button>}
-        </p>}>
+        </div>}>
         <div className={cn(RICERCA_ELENCO, "max-sm:basis-full min-[1440px]:basis-32")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input value={filtri.q} onChange={(e) => imposta({ q: e.target.value })} placeholder={t("Cerca negli arretrati")} aria-label={t("Cerca negli arretrati")} className="h-10 w-full pl-8 text-base sm:h-8 sm:text-xs" />
@@ -235,7 +236,6 @@ export function CentroArretrati({ tipo, voci, oggi, isError, onRiprova, filtri, 
           options={[{ value: "", label: t("Ogni stato") }, { value: "mai", label: t("Mai controllati") }, { value: "ricontrollo", label: t("Modificati dopo il controllo") }, { value: "anomalie", label: t("Con anomalie") }, { value: "ritardo", label: t("Inseriti in ritardo") }]} />
         <OfficeSelect label={t("Committente")} value={filtri.committente} onValueChange={(v) => imposta({ committente: v, cantiere: v && filtri.cantiere && !tutte.some((x) => x.orderId === filtri.cantiere && x.committente.chiave === v) ? "" : filtri.cantiere })} options={scelte("committente", (v) => [v.committente], t("Committenti"))} className={FILTRO} />
         <OfficeSelect label={t("Cantiere")} value={filtri.cantiere} onValueChange={(v) => imposta({ cantiere: v })} options={scelte("cantiere", (v) => [{ chiave: v.orderId, nome: v.cantiere }], t("Cantieri"))} className={FILTRO} />
-        {extra.length > 0 && <OperationalExtraFilters count={nExtra}><div className="grid gap-2 sm:grid-cols-2">{extra}</div></OperationalExtraFilters>}
       </BarraElenco>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">

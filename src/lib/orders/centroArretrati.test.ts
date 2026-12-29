@@ -87,6 +87,7 @@ describe("il riepilogo dei mesi", () => {
     const m = mesiDelRiepilogo([{ chiave: "2026-11", totali: 262, controllati: 261, da_controllare: 1, da_ricontrollare: 0, riaperto: false }], "2026-10-01", "2026-11-30");
     expect(m.map((x) => [x.chiave, x.vuoto])).toEqual([["2026-11", false], ["2026-10", true]]);
     expect(percentoControllato(261, 262)).toBe(99.6);
+    expect(percentoControllato(18, 42)).toBe(42.9);
     expect(percentoControllato(9999, 10000)).toBeLessThan(100);
     expect(percentoControllato(0, 0)).toBe(0);
   });

@@ -232,8 +232,8 @@ export function scelteArretrati(voci: readonly Arretrato[], di: (v: Arretrato) =
 }
 
 export interface ConteggioMese { chiave: string; totali: number; controllati: number; da_controllare: number; da_ricontrollare: number; riaperto: boolean }
-/** Una cifra dopo la virgola, per difetto: 100% solo quando non resta davvero niente. */
-export const percentoControllato = (controllati: number, totali: number) => (totali ? Math.floor((controllati / totali) * 1000) / 10 : 0);
+/** Una cifra dopo la virgola: 100% solo quando non resta davvero niente. */
+export const percentoControllato = (controllati: number, totali: number) => (!totali ? 0 : controllati === totali ? 100 : Math.min(99.9, Math.round((controllati / totali) * 1000) / 10));
 /** Tutti i mesi dell'intervallo, dal più recente: quello senza documenti resta, e non è un mese completato. */
 export function mesiDelRiepilogo(conteggi: readonly ConteggioMese[], da: string, a: string): Array<ConteggioMese & { vuoto: boolean }> {
   const per = new Map(conteggi.map((c) => [c.chiave, c]));
