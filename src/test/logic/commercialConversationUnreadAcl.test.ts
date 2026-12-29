@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const migration = 'supabase/migrations/20290808160000_conversazioni_non_lette_invoker_acl.sql';
@@ -245,4 +245,37 @@ it('counts conversation keys once across channels and respects last_read_at', as
   await owner();
   await query("INSERT INTO conversazioni(company_id,entita_tipo,entita_id,last_read_at)VALUES($1,'contatto',$2,now()+interval '1 minute')", [C, CONTACT]);
   await actor(); expect(await count()).toBe(0);
+});
+
+// 29/12/2026: il permesso si controllava su ogni messaggio WhatsApp, spediti compresi, in tre letture separate.
+it('reads inbound WhatsApp messages once and keeps the same count and the same denials', async () => {
+  const nome = 'conversazioni_non_lette_arrivo_una_volta.sql';
+  const pubblicata = readdirSync('supabase/migrations').find((f) => f.endsWith(`_${nome}`));
+  const veloce = readFileSync(pubblicata ? `supabase/migrations/${pubblicata}` : `supabase/migrations-pending/${nome}`, 'utf8');
+  await owner();
+  await query("INSERT INTO marketing_contacts(id,company_id,email,phone) VALUES($1,$3,'wa1@example.test',NULL),($2,$3,'wa2@example.test','+39 333 1112223')", [id(70), id(71), C]);
+  await query(`INSERT INTO whatsapp_messages(id,company_id,contact_id,direction,from_phone,to_phone,created_at,commercial_pipeline_id) VALUES
+    ($1,$7,$5,'inbound','393330000001','390000',now(),NULL),
+    ($2,$7,NULL,'inbound','393331112223','390000',now(),NULL),
+    ($3,$7,$5,'outbound','390000','393330000001',now(),NULL),
+    ($4,$7,$6,'inbound','393330000009','390000',now(),$8)`, [id(72), id(73), id(74), id(75), id(70), SECRET, C, PIPE]);
+  const conteggi = async () => {
+    await actor(); const staff = await count();
+    await actor(ADMIN); const admin = await count();
+    await owner(); return { staff, admin };
+  };
+  const metadati = (await invokerMetadata()).rows;
+  const prima = await conteggi();
+  expect(prima.staff).toBeGreaterThan(0);
+  await db.exec(veloce);
+  expect(await conteggi()).toEqual(prima);
+  expect((await invokerMetadata()).rows).toEqual(metadati);
+  const corpo = () => query("SELECT prosrc FROM pg_proc WHERE proname='commercial_rls_rpc_'||'public.conversazioni_non_lette(uuid)'::regprocedure::oid");
+  const dopo = (await corpo()).rows;
+  await db.exec(veloce);
+  expect((await corpo()).rows).toEqual(dopo);
+  await actor(); await expect(count(FOREIGN)).rejects.toMatchObject({ code: '42501' });
+  await owner();
+  await query('DELETE FROM whatsapp_messages WHERE id=$1', [id(72)]);
+  expect((await conteggi()).staff).toBe(prima.staff - 1);
 });

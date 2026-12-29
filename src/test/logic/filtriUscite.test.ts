@@ -75,6 +75,13 @@ describe("filtri delle uscite senza fattura", () => {
     expect(filtriAttivi(f({ anno: "2026", cerca: " " }))).toBe(1);
     expect(opzioniUscite(dati)).toMatchObject({ anni: ["2026", "2025"], daClassificare: 1, senzaCommessa: 1 });
   });
+  it("le spese piccole si nascondono o si vedono da sole; uno storno grande non è piccolo", () => {
+    const righe = [...dati, riga({ name: "Storno", amount: -500 }), riga({ name: "Giusto alla soglia", amount: 5 })];
+    expect(filtraUscite(righe, f({ piccole: "nascondi" })).map((r) => r.name).sort()).toEqual(["Bollo furgone", "Imposta di bollo", "Storno"]);
+    expect(filtraUscite(righe, f({ piccole: "solo" })).map((r) => r.name).sort()).toEqual(["Commissioni bonifico", "Giusto alla soglia"]);
+    expect(filtraUscite(righe, f({ piccole: "" }))).toHaveLength(5);
+    expect(opzioniUscite(righe).piccole).toBe(2);
+  });
   it("il CSV ha le colonne giuste e gli importi all'italiana", () => {
     const righe = csvUscite(filtraUscite(dati, f({ origine: "banca" })), (id) => id).split("\r\n");
     expect(righe[0]).toBe("Data;Descrizione;Conto di costo;Imponibile;Fornitore o ente;Commesse;Mezzo;Riferimento;Origine;Pagamento;Protocollo interno;IVA;Totale;Scadenza;Pagata il;Competenza;Prima nota;Saldo prima nota;Contabilità generale;Prot. cantiere;Pagato;Residuo;Modalità;Stato;Lettura;Verifica;Allegati;Scritture");
