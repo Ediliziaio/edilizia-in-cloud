@@ -7,7 +7,7 @@ import {orderPaymentTiming} from "@/lib/orders/listPayments";
 import React, { useState, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, Pencil, Trash2, X, ChevronDown, ChevronRight, HardHat, Layers, MoreVertical } from "lucide-react";
+import { Download, Eye, Pencil, Trash2, X, ChevronDown, ChevronRight, HardHat, Layers, MoreVertical, Users } from "lucide-react";
 import { raggruppaGenerali, sommaFiglie, type RigaAlbero } from "@/lib/orders/listaGenerali";
 import { nettoUnitaInLordo } from "@/lib/orders/incassiCommessa";
 import { unitaInVendita, type MappaGenerali } from "@/hooks/useCommesseGenerali";
@@ -84,6 +84,10 @@ interface OrdersTableProps {
   onBulkStatusChange?: (orderIds: string[], statusId: string) => void;
   canChangeStatus?: (orderId:string,statusId:string)=>boolean;
   onBulkDelete?: (orderIds: string[]) => void;
+  /** Se c'è, sulle commesse scelte (o su una sola, dal menu della riga) si può assegnare il personale. */
+  onAssegnaPersonale?: (orderIds: string[]) => void;
+  /** Se c'è, le commesse scelte si scaricano in Excel, anche se stanno su pagine diverse. */
+  onEsportaScelte?: (orderIds: string[]) => void;
   isBulkUpdating?: boolean;
   visibleColumns?: Set<string>;
   columnOrder?: string[];
@@ -164,6 +168,8 @@ export const OrdersTable = React.memo(function OrdersTable({
   onBulkStatusChange,
   canChangeStatus,
   onBulkDelete,
+  onAssegnaPersonale,
+  onEsportaScelte,
   isBulkUpdating = false,
   visibleColumns = new Set(["date"]),
   columnOrder,
@@ -380,6 +386,13 @@ export const OrdersTable = React.memo(function OrdersTable({
             {t(selectedIds.size === 1 ? "{n} selezionato" : "{n} selezionati", { n: selectedIds.size })}
           </Badge>
 
+          {onAssegnaPersonale && (
+            <Button variant="outline" size="sm" onClick={() => onAssegnaPersonale(Array.from(selectedIds))}>
+              <Users className="h-4 w-4 mr-1" />
+              {t("Assegna personale")}
+            </Button>
+          )}
+
           {statuses.length > 0 && onBulkStatusChange && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -436,6 +449,13 @@ export const OrdersTable = React.memo(function OrdersTable({
             <Button variant="outline" size="sm" onClick={() => onRaggruppa(raggruppabili)}>
               <Layers className="h-4 w-4 mr-1" />
               {t("Raggruppa in una generale")}
+            </Button>
+          )}
+
+          {onEsportaScelte && (
+            <Button variant="outline" size="sm" onClick={() => onEsportaScelte(Array.from(selectedIds))}>
+              <Download className="h-4 w-4 mr-1" />
+              {t("Esporta selezionate")}
             </Button>
           )}
 
@@ -816,6 +836,9 @@ export const OrdersTable = React.memo(function OrdersTable({
                         <DropdownMenuItem onClick={() => navigate(`/azienda/ordini/${order.id}/modifica`)}>
                           <Pencil className="h-4 w-4 mr-2" />{t("Modifica")}
                         </DropdownMenuItem>
+                        {onAssegnaPersonale && <DropdownMenuItem onClick={() => onAssegnaPersonale([order.id])}>
+                          <Users className="h-4 w-4 mr-2" />{t("Assegna personale")}
+                        </DropdownMenuItem>}
                         {canDelete && <DropdownMenuSeparator />}
                         {canDelete &&
                         <DropdownMenuItem

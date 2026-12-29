@@ -32,16 +32,28 @@ export function erroreIncarichi(e: unknown): string {
   if (err?.code === "PT409") return "Le assegnazioni sono cambiate nel frattempo. Aggiorna l’anteprima prima di confermare.";
   return err?.message || "Non riesco a completare l’operazione. Riprova.";
 }
-export async function leggiCantieri(companyId: string, filtri: FiltriCantieri, offset: number, signal?: AbortSignal): Promise<ElencoCantieri> {
+export async function leggiCantieri(companyId: string, filtri: FiltriCantieri, offset: number, signal?: AbortSignal, limite = PAGINA_CANTIERI): Promise<ElencoCantieri> {
   signal?.throwIfAborted();
-  const request = db.rpc("programmazione_cantieri_elenco", { p_company_id: companyId, p_filtri: filtri, p_offset: offset, p_limit: PAGINA_CANTIERI }).setHeader("x-azienda-scheda", companyId);
+  const request = db.rpc("programmazione_cantieri_elenco", { p_company_id: companyId, p_filtri: filtri, p_offset: offset, p_limit: limite }).setHeader("x-azienda-scheda", companyId);
   const { data, error } = await (signal ? request.abortSignal(signal) : request);
   signal?.throwIfAborted();
   if (error) throw error;
   if (!elencoCantieriValido(data)) throw new Error("Elenco cantieri non valido. Riprova.");
   return data;
 }
-export function useAssegnazioniCantieri(filtri: FiltriCantieri, pagina: number) {
+/** Tutti i cantieri aperti, a blocchi da 200 (il tetto del server): serve a chi arriva da un altro elenco con le sue righe scelte. */
+export async function leggiTuttiICantieri(companyId: string, filtri: FiltriCantieri, signal?: AbortSignal): Promise<ElencoCantieri> {
+  const blocco = 200;
+  const primo = await leggiCantieri(companyId, filtri, 0, signal, blocco);
+  const tutti = new Map(primo.cantieri.map(c => [c.id, c]));
+  for (let offset = blocco; offset < primo.totale; offset += blocco) {
+    for (const c of (await leggiCantieri(companyId, filtri, offset, signal, blocco)).cantieri) tutti.set(c.id, c);
+  }
+  if (tutti.size !== primo.totale) throw new Error("L’elenco dei cantieri è cambiato mentre lo leggevo. Riprova.");
+  return { ...primo, cantieri: [...tutti.values()] };
+}
+/** `leggi = false`: servono solo le operazioni, l'elenco lo ha già chi chiama. */
+export function useAssegnazioniCantieri(filtri: FiltriCantieri, pagina: number, leggi = true) {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   const auth = useAuth();
@@ -52,7 +64,7 @@ export function useAssegnazioniCantieri(filtri: FiltriCantieri, pagina: number) 
   const authority = [auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions)];
   const elenco = useQuery({
     queryKey: ["programmazione-incarichi", companyId, ...authority, filtri, pagina],
-    enabled,
+    enabled: enabled && leggi,
     queryFn: ({ signal }) => leggiCantieri(companyId!, filtri, pagina * PAGINA_CANTIERI, signal),
     staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always", refetchOnWindowFocus: "always",
     refetchInterval: 60_000, refetchIntervalInBackground: false,
