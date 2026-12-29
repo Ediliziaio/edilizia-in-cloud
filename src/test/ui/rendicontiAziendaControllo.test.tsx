@@ -9,11 +9,16 @@ import type { RendicontoAzienda } from "@/lib/rendiconti/rendicontiAzienda";
 const stato = vi.hoisted(() => ({ righe: [] as unknown[], voci: [] as unknown[], modifica: false, conferma: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, user: { id: "u" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrderAmounts: true, canEditOrders: stato.modifica }) }));
-vi.mock("@/hooks/useCentroArretrati", async (orig) => ({ ...(await orig<object>()), useConteggiControllo: () => ({ data: [] }),
+vi.mock("@/hooks/useCentroArretrati", async (orig) => ({ ...(await orig<object>()), useConteggiControllo: () => ({ data: [] as unknown[] }),
   useCentroArretrati: () => ({ voci: stato.voci, oggi: "2026-12-28", isError: false, isLoading: false, refetch: vi.fn() }) }));
 vi.mock("@/lib/rendiconti/confermaMolti", () => ({ confermaScelto: stato.conferma }));
-vi.mock("@/lib/campo/workDay", async (orig) => ({ ...(await orig<object>()), campoWorkDay: () => "2026-12-28" }));
+vi.mock("@/lib/campo/workDay", async (orig) => {
+  const vero = await orig<typeof import("@/lib/campo/workDay")>();
+  // Ferma solo «oggi»: una data passata a mano resta la sua.
+  return { ...vero, campoWorkDay: (d?: Date) => (d ? vero.campoWorkDay(d) : "2026-12-28") };
+});
 vi.mock("@/lib/rendiconti/rendicontiAzienda", async (orig) => ({ ...(await orig<object>()), elencoRendicontiAzienda: async () => stato.righe }));
+import { COLONNE_TESTATA, leggiTestata } from "@/lib/rendiconti/rendicontiGiornalieri";
 import RendicontiAzienda from "@/components/orders/RendicontiAzienda";
 
 const r = (id: string, o: Partial<RendicontoAzienda>): RendicontoAzienda => ({
@@ -121,4 +126,14 @@ it("le righe senza prezzo stanno sotto il totale, non in una voce in più", asyn
   await apri();
   expect(within(screen.getByRole("region", { name: "Rendiconti" })).getByText("2 senza prezzo")).toBeInTheDocument();
   expect(screen.queryByText("Righe senza prezzo")).not.toBeInTheDocument();
+});
+
+it("un rendiconto di un mese passato inserito dopo dice di quanti giorni è in ritardo", async () => {
+  // La data di inserimento deve arrivare dalla lettura vera: senza colonna l'etichetta non compare mai.
+  expect(COLONNE_TESTATA.split(", ")).toContain("created_at");
+  expect(leggiTestata({ id: "1", created_at: "2026-12-10T09:00:00Z" }).created_at).toBe("2026-12-10T09:00:00Z");
+  stato.righe = [r("1", { data: "2026-11-20", created_at: "2026-12-10T09:00:00Z" }), r("2", { numero: 2, created_at: "2026-12-12T09:00:00Z" })];
+  await apri();
+  expect(screen.getAllByText(/Inserito in ritardo/)).toHaveLength(1);
+  expect(screen.getByText(/Inserito in ritardo/).textContent).toContain("20 giorni");
 });

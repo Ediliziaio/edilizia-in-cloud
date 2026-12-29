@@ -45,16 +45,18 @@ export function useConteggiControllo<T extends ConteggioMese = ConteggioMese>(ti
   });
 }
 
+interface Giro { coda: string[]; voci: ReadonlyMap<string, Arretrato>; fatti: string[]; saltati: string[]; corrente: string | null }
+
 /**
  * Il giro guidato: una coda fissata alla partenza (filtri e ordine di quel momento), scorsa un documento alla volta. Un
  * documento è verificato quando non è più fra gli arretrati, chiunque l'abbia controllato; saltato resta arretrato.
  */
 export function useSmaltimento(voci: readonly Arretrato[] | undefined, onGiaFatto?: () => void) {
-  const [giro, setGiro] = useState<{ coda: string[]; voci: ReadonlyMap<string, Arretrato>; fatti: string[]; saltati: string[]; corrente: string | null } | null>(null);
+  const [giro, setGiro] = useState<Giro | null>(null);
   const vivi = useMemo(() => new Set((voci ?? []).map((v) => v.id)), [voci]);
-  const resta = useCallback((g: NonNullable<typeof giro>) => g.coda.filter((id) => vivi.has(id) && !g.fatti.includes(id)), [vivi]);
+  const resta = useCallback((g: Giro) => g.coda.filter((id) => vivi.has(id) && !g.fatti.includes(id)), [vivi]);
   /** Il primo dopo quello aperto, poi da capo; i saltati non si ripropongono finché non lo si chiede. */
-  const prossimo = useCallback((g: NonNullable<typeof giro>) => {
+  const prossimo = useCallback((g: Giro) => {
     const dopo = g.corrente ? g.coda.indexOf(g.corrente) : -1, aperti = resta(g).filter((id) => id !== g.corrente && !g.saltati.includes(id));
     return aperti.find((id) => g.coda.indexOf(id) > dopo) ?? aperti[0] ?? null;
   }, [resta]);
@@ -63,7 +65,7 @@ export function useSmaltimento(voci: readonly Arretrato[] | undefined, onGiaFatt
   const salta = () => setGiro((g) => { if (!g?.corrente) return g; const n = { ...g, saltati: [...g.saltati, g.corrente] }; return { ...n, corrente: prossimo(n) }; });
   const interrompi = () => setGiro((g) => (g ? { ...g, corrente: null } : g));
   /** Riparte dal primo rimasto, saltati compresi. */
-  const riprendi = () => setGiro((g) => { if (!g) return g; const n = { ...g, saltati: [], corrente: null }; const primo = resta(n)[0] ?? null; return primo ? { ...n, corrente: primo } : null; });
+  const riprendi = () => setGiro((g) => { if (!g) return g; const n: Giro = { ...g, saltati: [], corrente: null }; const primo = resta(n)[0] ?? null; return primo ? { ...n, corrente: primo } : null; });
   const chiudi = () => setGiro(null);
   const avvisa = useRef(onGiaFatto);
   useEffect(() => { avvisa.current = onGiaFatto; });

@@ -220,7 +220,7 @@ export function raggruppaArretrati(voci: readonly Arretrato[], per: GruppoArretr
   }
   const elenco = [...gruppi.values()];
   if (per === "mese") return elenco.sort((a, b) => a.chiave.localeCompare(b.chiave));
-  if (per === "eta") return FASCE_ETA.flatMap((f) => gruppi.get(f.chiave) ?? []);
+  if (per === "eta") return FASCE_ETA.map((f) => gruppi.get(f.chiave)).filter((g): g is GruppoDiArretrati => !!g);
   return elenco.sort((a, b) => b.voci.length - a.voci.length || a.nome.localeCompare(b.nome, "it"));
 }
 
