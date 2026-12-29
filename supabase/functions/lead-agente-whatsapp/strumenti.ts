@@ -469,7 +469,8 @@ async function prenota(ctx: CtxAgente, p: {
     if (esito.ok === true) { calendarioUsato = calendarId; break; }
     if (esito.motivo !== "non_libero" && esito.motivo !== "calendario_non_valido") break;
   }
-  if (!esito || esito.ok === false) return { ok: false, errore: esito?.motivo ?? "non_libero", messaggio: esito?.messaggio ?? "Questo orario non è più libero." };
+  if (!esito) return { ok: false, errore: "non_libero", messaggio: "Questo orario non è più libero." };
+  if (esito.ok === false) return { ok: false, errore: esito.motivo, messaggio: esito.messaggio ?? "Questo orario non è più libero." };
   ctx.prenotazioniNelGiro++;
 
   // Da qui in poi l'appuntamento ESISTE: è nel calendario di EiC e
