@@ -2021,7 +2021,7 @@ export default function FattureRicevutePage() {
                       {f.cedente_ragione_sociale}
                     </button>
                   </TableCell>
-                  {colonne.has("conto") && <TableCell key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "ricevuta" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>}
+                  {colonne.has("conto") && <TableCell key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "ricevuta" && d.id === f.id)} loading={contiDocumenti.isLoading} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>}
                   {colonne.has("arrivo") && <TableCell key="arrivo" className="whitespace-nowrap">
                     <DataArrivo f={f} />
                   </TableCell>}

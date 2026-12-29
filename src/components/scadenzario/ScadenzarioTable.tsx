@@ -37,7 +37,7 @@ import { EmailAlCliente } from "@/components/fatturazione/StoricoEmailDocumento"
 interface Props {
   scadenze: Scadenza[];
   aziendaConti?: string | null;
-  contiDocumenti?: { data?: ContoDocumento[]; isFetching: boolean; isError: boolean; refetch: () => unknown };
+  contiDocumenti?: { data?: ContoDocumento[]; isLoading: boolean; isError: boolean; refetch: () => unknown };
   /** Elenco vuoto ma altrove ci sono righe: un rimando invece del solo «Nessuna scadenza». */
   rimandoVuoto?: { testo: string; onClick: () => void };
   onMarkPaid: (s: Scadenza) => void;
@@ -321,7 +321,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 </td>,
                     controparte: <td key="controparte"><span className="block max-w-[220px] truncate" title={controparte ?? undefined}>{controparte ?? <span className="text-muted-foreground">—</span>}</span></td>,
                     descrizione: <td key="descrizione" className="w-full min-w-[360px] max-w-0"><span className="flex min-w-0 items-center gap-1.5">{onRowClick ? <button type="button" className="block min-w-0 truncate text-left font-medium hover:underline" title={s.description} onClick={e => { e.stopPropagation(); onRowClick(s); }}>{s.description}</button> : <span className="block min-w-0 truncate font-medium" title={s.description}>{s.description}</span>}<BadgeEffetti effetti={effettiRiga} /></span></td>,
-                    conto: <td key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" ? d.id === s.invoice_id : d.id === s.fattura_ricevuta_id || (!!s.cost_id && d.costo_id === s.cost_id))} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></td>,
+                    conto: <td key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" ? d.id === s.invoice_id : d.id === s.fattura_ricevuta_id || (!!s.cost_id && d.costo_id === s.cost_id))} loading={contiDocumenti.isLoading} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></td>,
                     documento: <td key="documento">
                   <span className="block max-w-[300px] truncate text-xs" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
                     {[commesse, documento].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}

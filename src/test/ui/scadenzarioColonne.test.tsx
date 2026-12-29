@@ -119,6 +119,6 @@ it("opens desktop rows and keyboard-accessible descriptions without conflating p
 });
 
  it("mostra il conto autorevole della fattura collegata al costo, distinto dalla modalità", () => {
-  render(<ScadenzarioTable scadenze={[{...riga,cost_id:"cost"}]} onMarkPaid={vi.fn()} onCancel={vi.fn()} contiDocumenti={{data:[{id:"received",tipo:"ricevuta",costo_id:"cost",conto:{id:"account",codice:"30.03",descrizione:"Servizi"}}],isFetching:false,isError:false,refetch:vi.fn()}} />);
+  render(<ScadenzarioTable scadenze={[{...riga,cost_id:"cost"}]} onMarkPaid={vi.fn()} onCancel={vi.fn()} contiDocumenti={{data:[{id:"received",tipo:"ricevuta",costo_id:"cost",conto:{id:"account",codice:"30.03",descrizione:"Servizi"}}],isLoading:false,isError:false,refetch:vi.fn()}} />);
   expect(screen.getByText("30.03 · Servizi")).toBeInTheDocument();
  });
