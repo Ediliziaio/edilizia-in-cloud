@@ -266,6 +266,7 @@ export function useUpsertProgetto() {
     },
     onSuccess: (row) => {
       void qc.invalidateQueries({ queryKey: K.progetti(companyId) });
+      void qc.invalidateQueries({ queryKey: ["unified-prev-termoidraulico", companyId] });
       if (row?.id) void qc.invalidateQueries({ queryKey: K.progetto(row.id) });
     },
   });

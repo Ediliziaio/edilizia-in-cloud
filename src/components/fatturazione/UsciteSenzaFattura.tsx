@@ -1,3 +1,4 @@
+import { raccogliALotti } from "@/lib/lottiDiId";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { colonneEssenziali, leggiColonneUscite } from "@/lib/costi/colonneUscite";
@@ -11,7 +12,7 @@ import { SelettoreContoPiano } from "./SelettoreContoPiano";
  * Le uscite senza fattura: bollo, tassa, F24 di un cantiere. Stanno accanto alle fatture dei fornitori con
  * un'etichetta chiara, ma non sono fatture: fuori dal registro IVA e dai totali dei documenti.
  */
-import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Check, ChevronDown, Landmark, ChevronLeft, ChevronRight, Columns3, Download, Paperclip, Pencil, Search, SlidersHorizontal, Plus, Receipt, X } from "lucide-react";
 import { toast } from "sonner";
@@ -21,7 +22,8 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
 import { scaricaCsv } from "@/lib/csv";
-import { confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, SOGLIA_PICCOLE, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
+import { numeroScritto } from "@/lib/parseDecimalIT";
+import { leggiImportiUscite, confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, SOGLIA_PICCOLE, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
 import { verificaUscita, type Riscontro } from "@/lib/costi/riscontroUscite";
 import { creaProposte } from "@/lib/costi/tipiUscita";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -242,15 +244,15 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
     enabled: (aperto || !!dettaglio) && !!uscite.length,
     retry: false, staleTime: 0, gcTime: 0,
     queryFn: async () => {
-      const risultato = new Map<string, Riscontro>();
-      for (let i = 0; i < uscite.length; i += 200) {
-        const ids = uscite.slice(i, i + 200).map(u => u.id);
+      // Il saldo di ogni uscita costa 20-40 ms: duecento insieme superavano gli 8 secondi concessi e tornava un errore.
+      const righe = await raccogliALotti(uscite.map(u => u.id), async (ids) => {
         const { data, error } = await db.rpc("riscontro_uscite", { p_company: companyId, p_ids: ids });
         if (error) throw error;
-        for (const r of data as Riscontro[]) risultato.set(r.costo, r);
-        if (ids.some(id => !risultato.has(id))) throw new Error("Riscontro incompleto");
-      }
-      return risultato;
+        const lette = data as Riscontro[];
+        if (ids.some(id => !lette.some(r => r.costo === id))) throw new Error("Riscontro incompleto");
+        return lette;
+      }, 40, 3);
+      return new Map(righe.map(r => [r.costo, r]));
     },
   });
   const riscontri = controlli.isError ? undefined : controlli.data;
@@ -274,11 +276,21 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
   const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
   const totale = totaliVista(uscite).totale;
   // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
-  const [filtri, setFiltri] = useState<FiltriUscite>(FILTRI_VUOTI);
+  const chiaveImporti = chiave.replace("uscite-colonne-v1:", "uscite-importi-v1:");
+  const [filtri, setFiltri] = useState<FiltriUscite>(() => ({ ...FILTRI_VUOTI, ...leggiImportiUscite(chiaveImporti) }));
+  useEffect(() => {
+    try { localStorage.setItem(chiaveImporti, JSON.stringify({ importoDa: filtri.importoDa ?? "", importoA: filtri.importoA ?? "" })); } catch { /* Solo sessione */ }
+  }, [chiaveImporti, filtri.importoDa, filtri.importoA]);
+  const impostaImporto = (campo: "importoDa" | "importoA", testo: string) => setFiltri((f) => ({ ...f, [campo]: testo, piccole: false }));
   const imposta = <K extends keyof FiltriUscite>(k: K, v: FiltriUscite[K]) => setFiltri((f) => ({ ...f, [k]: v }));
   const nomeCommessaCorto = (id: string) => nomiCommesse.get(id) ?? "";
   const confronti = useMemo(() => confrontaDocumenti(uscite, fatture ?? []), [uscite, fatture]);
   const visibili = useMemo(() => filtraUscite(classificate, filtri, nomeCommessaCorto).filter(u => !filtri.doppioni || confronti.has(u.id)), [classificate, filtri, nomiCommesse, confronti]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Quelle che mancano SOLO per l'importo: si dicono sempre, perché il filtro resta anche al giro dopo.
+  const perImporto = useMemo(() => {
+    const viste = new Set(visibili.map(u => u.id));
+    return filtraUscite(classificate, { ...filtri, importoDa: "", importoA: "" }, nomeCommessaCorto).filter(u => !viste.has(u.id) && (!filtri.doppioni || confronti.has(u.id)));
+  }, [classificate, filtri, nomiCommesse, confronti, visibili]); // eslint-disable-line react-hooks/exhaustive-deps
   const opzioni = useMemo(() => opzioniUscite(classificate), [classificate]);
   const nFiltri = filtriAttivi(filtri);
   const [selezionate, setSelezionate] = useState<Set<string>>(new Set());
@@ -498,9 +510,15 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
             <Button type="button" size="sm" variant="outline" className={rapido(filtri.soloDaClassificare)} title={t("Senza conto")} aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
               {t("Da classificare")} <span className="tabular-nums opacity-70">{opzioni.daClassificare}</span>
             </Button>
-            {opzioni.piccole > 0 && <Button type="button" size="sm" variant="outline" className={rapido(!!filtri.piccole)} aria-pressed={!!filtri.piccole} onClick={() => imposta("piccole", !filtri.piccole)}>
+            {opzioni.piccole > 0 && <Button type="button" size="sm" variant="outline" className={rapido(!!filtri.piccole)} aria-pressed={!!filtri.piccole} onClick={() => setFiltri(f => ({ ...f, piccole: !f.piccole, importoDa: "", importoA: "" }))}>
               {t("Fino a {soglia} €", { soglia: SOGLIA_PICCOLE })} <span className="tabular-nums opacity-70">{opzioni.piccole}</span>
             </Button>}
+            <div role="group" aria-label={t("Importo")} title={t("Totale")} className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              {([["importoDa", "Da €", "Importo minimo"], ["importoA", "A €", "Importo massimo"]] as const).map(([campo, testo, nome]) => <label key={campo} className="flex items-center gap-1 whitespace-nowrap">
+                {t(testo)}<Input aria-label={t(nome)} inputMode="decimal" className={`h-8 w-16 px-2 text-xs tabular-nums ${filtri[campo] ? "border-primary bg-primary/5 font-medium text-primary" : ""}`}
+                  aria-invalid={Number.isNaN(numeroScritto(filtri[campo] ?? "")) || undefined} value={filtri[campo] ?? ""} onChange={e => impostaImporto(campo, e.target.value)} />
+              </label>)}
+            </div>
             <Popover>
               <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className={rapido(accesi.length > 0)}>
                 <SlidersHorizontal className="h-3.5 w-3.5" />{t("Filtri")}{accesi.length > 0 && <span className="tabular-nums">{accesi.length}</span>}
@@ -530,6 +548,10 @@ function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, var
           {/* Una riga sola: compare solo ciò che ha un numero da dire. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span role="status" title={t("Imponibile")}>{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
+            {perImporto.length > 0 && <span className="inline-flex items-center gap-2 rounded bg-amber-100 px-2 py-0.5 text-amber-900">
+              {t("{n} nascoste per importo · {totale}", { n: perImporto.length, totale: formatCurrency(totaliVista(perImporto).totale) })}
+              <button type="button" className="font-medium underline" onClick={() => setFiltri(f => ({ ...f, importoDa: "", importoA: "" }))}>{t("Mostra tutte")}</button>
+            </span>}
             {somme.iva !== 0 && <span className="tabular-nums">{t("IVA")} {formatCurrency(somme.iva)} · {t("Totale")} {formatCurrency(somme.totale)}</span>}
             {(["netto", "pagato", "residuo"] as const).map(c => sommaRiscontro(c) !== "—" && <span key={c} className="tabular-nums">{t(c === "netto" ? "Prima nota" : c === "pagato" ? "Pagato" : "Residuo")} <b className="font-medium text-foreground">{sommaRiscontro(c)}</b></span>)}
             {(confronti.size > 0 || filtri.doppioni) && <button className="text-amber-800 underline" aria-pressed={!!filtri.doppioni} onClick={() => imposta("doppioni", !filtri.doppioni)}>{t("Possibili doppioni con fatture")} · {periodo} ({confronti.size})</button>}

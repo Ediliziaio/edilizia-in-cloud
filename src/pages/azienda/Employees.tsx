@@ -1,3 +1,5 @@
+import { rileggiProfili } from "@/hooks/useOrganigramma";
+import { chiaviOperai } from "@/hooks/useOperai";
 import { MagazzinoCampoPermission } from "@/components/users/MagazzinoCampoPermission";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -179,11 +181,15 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
 
   const deleteEmployeeMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("employees").delete().eq("id", id).eq("company_id", effectiveCompanyId!);
+      const { data, error } = await supabase.from("employees").delete()
+        .eq("id", id).eq("company_id", effectiveCompanyId!).select("id").maybeSingle();
       if (error) throw error;
+      if (!data) throw new Error(t("Dipendente non trovato o permessi insufficienti."));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
+      rileggiProfili(queryClient, effectiveCompanyId);
+      void queryClient.invalidateQueries({ queryKey: chiaviOperai.tutti });
       toast.success(t("Dipendente eliminato"), { description: t("Il dipendente è stato rimosso.") });
     },
     onError: (err: Error) => {

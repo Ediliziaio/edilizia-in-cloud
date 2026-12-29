@@ -20,10 +20,12 @@ export function CommesseGeneraliCruscotto() {
   const { data, isLoading, error, attiva, refetch } = useCruscottoGenerali();
   if (!attiva) return null;
   if (isLoading) return <Pannello icona={FileSignature} titolo={t("Commesse generali")}><Attesa righe={3} /></Pannello>;
-  if (error && !data) {
+  // Una rilettura fallita può lasciare in cache i numeri precedenti.
+  const senzaRighe = !data || (data.appalti.length === 0 && data.operazioni.length === 0);
+  if (error || (senzaRighe && data && data.nonLette > 0)) {
     return <Pannello icona={FileSignature} titolo={t("Commesse generali")}><DatoNonLetto testo={t("Le commesse generali non sono state lette.")} onRiprova={() => void refetch()} /></Pannello>;
   }
-  if (!data || (data.appalti.length === 0 && data.operazioni.length === 0)) return null;
+  if (senzaRighe) return null;
   return (
     <div className="space-y-3">
       {data.appalti.length > 0 && <PortafoglioContratti dati={data} />}

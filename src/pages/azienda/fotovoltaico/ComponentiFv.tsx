@@ -162,7 +162,7 @@ export default function ComponentiFv() {
   const gestore = role === "company_admin" || role === "super_admin";
   const puoModificare =
     gestore || permessi.canEditMarketingOpportunities || permessi.canEditSettingsPricing || permessi.canViewBilling;
-  const { data: componenti = [], isLoading } = useArticoliFvCatalogo();
+  const { data: componenti = [], isPending, isError, isFetching, refetch } = useArticoliFvCatalogo();
   const upsert = useUpsertArticoloFv();
   const toggle = useToggleArticoloFv();
   const syncListino = useSyncListinoFv();
@@ -364,7 +364,14 @@ export default function ComponentiFv() {
           </div>
         )}
 
-        {isLoading ? (
+        {isError ? (
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+            <p role="alert">{tr("Non riesco a caricare il catalogo dei componenti FV.")}</p>
+            <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+              {tr("Riprova")}
+            </Button>
+          </Card>
+        ) : isPending ? (
           <p className="text-sm text-slate-500">{tr("Caricamento…")}</p>
         ) : (
           grouped.map(({ tipo, items }) => {

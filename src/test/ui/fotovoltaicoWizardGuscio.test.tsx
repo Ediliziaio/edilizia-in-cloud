@@ -354,6 +354,23 @@ describe("Preventivo fotovoltaico senza mappa", () => {
 });
 
 
+it("dopo la creazione da Immobile rilegge la lista FV senza attendere la scadenza della cache", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } });
+  const queryKey = ["unified-prev-fv", "c1"];
+  const altraAzienda = ["unified-prev-fv", "c2"];
+  client.setQueryData(queryKey, []);
+  client.setQueryData(altraAzienda, []);
+  apiInvoke.mockResolvedValue({ data: { progetto_id: "bozza-locale" }, error: null });
+  seminaBozza(2, {});
+  render(<QueryClientProvider client={client}><FotovoltaicoWizard /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: /^Avanti/ }));
+  await waitFor(() => expect(apiInvoke).toHaveBeenCalledWith("fv-onboarding-cliente", expect.anything()));
+  await waitFor(() => expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true));
+  expect(client.getQueryState(altraAzienda)?.isInvalidated).toBe(false);
+  const lista = await client.fetchQuery({ queryKey, queryFn: async () => [{ id: "bozza-locale" }] });
+  expect(lista).toEqual([{ id: "bozza-locale" }]);
+});
+
 it("il nuovo progetto comunica al salvataggio iniziale la scelta senza mappa", async () => {
   apiInvoke.mockResolvedValue({ data: { progetto_id: "bozza-locale" }, error: null });
   seminaBozza(2, { latitudine: 42.56, longitudine: 12.64 });

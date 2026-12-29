@@ -839,7 +839,9 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                 dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: !state.bollo_virtuale });
               }}
             >
-              {state.bollo_virtuale ? t("✓ Bollo a carico del cliente") : t("+ Bollo a carico del cliente")}
+              {["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo)
+                ? <>{state.bollo_virtuale ? "✓ " : "+ "}{t("Bollo virtuale")}</>
+                : state.bollo_virtuale ? t("✓ Bollo a carico del cliente") : t("+ Bollo a carico del cliente")}
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1">

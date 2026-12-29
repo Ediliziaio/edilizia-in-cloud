@@ -48,6 +48,7 @@ const state = vi.hoisted(() => ({
   exportCsv: vi.fn(),
   role: "employee",
   permessi: {} as Record<string, boolean>,
+  negate: [] as string[],
   fornitori: [] as Array<Record<string, unknown>>,
   ordini: [] as Array<Record<string, unknown>>,
   scadenze: [] as Array<Record<string, unknown>>,
@@ -79,7 +80,11 @@ vi.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ isLoading: false, ...state.permessi }),
+  usePermissions: () => ({
+    isLoading: false,
+    ...state.permessi,
+    actionPolicy: { actions: Object.fromEntries(state.negate.map((id) => [id, { decision: "deny" }])) },
+  }),
 }));
 vi.mock("sonner", () => ({
   toast: {
@@ -299,6 +304,7 @@ afterAll(() => {
 
 beforeEach(() => {
   state.role = "employee";
+  state.negate = [];
   state.permessi = {
     canViewSettingsSuppliers: true,
     canEditSettingsSuppliers: true,
@@ -481,6 +487,37 @@ describe("Fornitori: codici a barre", () => {
     expect(Object.keys(aggiornamenti[0].payload as object)).not.toContain(
       "default_qr_format",
     );
+  });
+});
+
+describe.each([1280, 390])("Fornitori: comandi per riga a %i px", (larghezza) => {
+  beforeEach(() => { vi.stubGlobal("innerWidth", larghezza); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("nega archiviazione e mantiene la modifica", async () => {
+    state.negate = ["can_manage_suppliers.4"];
+    montaAnagrafica();
+    await screen.findByRole("button", { name: "Modifica Bianchi Materiali" });
+    expect(screen.queryByRole("button", { name: "Elimina Bianchi Materiali" })).toBeNull();
+  });
+
+  it("nega modifica e mantiene il controllo dei collegamenti", async () => {
+    state.negate = ["can_manage_suppliers.3"];
+    montaAnagrafica();
+    const elimina = await screen.findByRole("button", { name: "Elimina Bianchi Materiali" });
+    expect(screen.queryByRole("button", { name: "Modifica Bianchi Materiali" })).toBeNull();
+    fireEvent.click(elimina);
+    const dialog = await screen.findByRole("alertdialog", { name: "Eliminare il fornitore?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Annulla" }));
+    expect(state.scritture).toHaveLength(0);
+  });
+
+  it("senza azioni sulla riga non lascia una colonna vuota", async () => {
+    state.negate = ["can_manage_suppliers.3", "can_manage_suppliers.4"];
+    montaAnagrafica();
+    await screen.findByText("Bianchi Materiali");
+    expect(screen.queryByRole("columnheader", { name: "Azioni" })).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /^(Modifica|Elimina) Bianchi Materiali$/ })).toHaveLength(0);
   });
 });
 
