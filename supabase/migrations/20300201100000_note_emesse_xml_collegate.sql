@@ -1,5 +1,3 @@
--- NON APPLICATA. Sta qui apposta: in supabase/migrations/ andrebbe in produzione al primo push.
---
 -- Note di credito EMESSE importate da XML: collegarle alla fattura che stornano.
 --
 -- Oggi l'import non legge DatiFattureCollegate: la nota entra, la fattura resta da incassare per intero e
