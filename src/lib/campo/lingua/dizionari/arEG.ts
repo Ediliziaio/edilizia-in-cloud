@@ -75344,6 +75344,7 @@ const dizionario: Dizionario = {
   "Sposta a sinistra": "نقل إلى اليسار",
   "Annulla ultima assegnazione": "إلغاء آخر تعيين",
   "Le uscite nascoste dai filtri sono escluse.": "تُستبعد المصروفات التي تخفيها الفلاتر.",
+  "{n} nascoste per importo · {totale}": "{n} مخفية حسب المبلغ · {totale}",
   "Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.": "مصروفات بلا حساب تكلفة محدد. افتح صفًا لتعيينه.",
   "Verifica fattura": "راجع الفاتورة",
   "Stesso fornitore, data e importo": "نفس المورّد والتاريخ والمبلغ",

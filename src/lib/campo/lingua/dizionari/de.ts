@@ -75344,6 +75344,7 @@ const dizionario: Dizionario = {
   "Sposta a sinistra": "Nach links verschieben",
   "Annulla ultima assegnazione": "Letzte Zuordnung rückgängig machen",
   "Le uscite nascoste dai filtri sono escluse.": "Durch Filter ausgeblendete Ausgaben sind ausgeschlossen.",
+  "{n} nascoste per importo · {totale}": "{n} nach Betrag ausgeblendet · {totale}",
   "Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.": "Ausgaben ohne bestimmtes Aufwandskonto. Zur Zuordnung eine Zeile öffnen.",
   "Verifica fattura": "Rechnung prüfen",
   "Stesso fornitore, data e importo": "Gleicher Lieferant, gleiches Datum und gleicher Betrag",

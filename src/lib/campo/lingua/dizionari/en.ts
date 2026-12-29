@@ -75344,6 +75344,7 @@ const dizionario: Dizionario = {
   "Sposta a sinistra": "Move left",
   "Annulla ultima assegnazione": "Undo last assignment",
   "Le uscite nascoste dai filtri sono escluse.": "Filtered-out expenses are excluded.",
+  "{n} nascoste per importo · {totale}": "{n} hidden by amount · {totale}",
   "Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.": "Expenses without a specific expense account. Open a row to assign one.",
   "Verifica fattura": "Check invoice",
   "Stesso fornitore, data e importo": "Same supplier, date and amount",

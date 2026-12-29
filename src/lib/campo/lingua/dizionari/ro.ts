@@ -75648,6 +75648,7 @@ const dizionario: Dizionario = {
   "Sposta a sinistra": "Mută la stânga",
   "Annulla ultima assegnazione": "Anulează ultima atribuire",
   "Le uscite nascoste dai filtri sono escluse.": "Cheltuielile ascunse de filtre sunt excluse.",
+  "{n} nascoste per importo · {totale}": "{n} ascunse după sumă · {totale}",
   "Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.": "Cheltuieli fără un cont de cheltuieli specific. Deschide un rând pentru a-l atribui.",
   "Verifica fattura": "Verifică factura",
   "Stesso fornitore, data e importo": "Același furnizor, aceeași dată și sumă",

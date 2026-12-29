@@ -42,11 +42,13 @@ const Azione = forwardRef<HTMLButtonElement, ComponentProps<typeof Button>>(func
   return <Button ref={ref} variant="link" size="sm" className="h-auto min-h-0 min-w-0 p-0 text-xs" {...props}>{children}</Button>;
 });
 
-export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numeroContratto, contrattoId, salId, cedentePiva, notaDiCredito,
+export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numeroContratto, contrattoId, salId, cedentePiva, notaDiCredito, onCollegaNota,
   primaNotaId, costoId, vaiPrimaNota, vaiTesoreria, vaiEmail, fornitoreId, targheXml = [] }: {
   fatturaId: string; companyId: string; puoModificare: boolean;
   numeroContratto?: string | null; contrattoId?: string | null; salId?: string | null; cedentePiva?: string | null; notaDiCredito: boolean;
   primaNotaId?: string | null; costoId?: string | null;
+  /** Solo per una nota di credito: apre la scelta della fattura stornata. */
+  onCollegaNota?: () => void;
   fornitoreId?: string | null;
   targheXml?: string[];
   /** Chi non può aprire quelle pagine vede il testo, senza link. */
@@ -67,9 +69,11 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
       ]);
       if (m.error) throw m.error;
       if (d.error) throw d.error;
+      if (s.error) throw s.error;
       const storni = (s.data ?? []) as Storno[];
       const altri = [...new Set(storni.map((x) => (x.fattura_id === fatturaId ? x.nota_id : x.fattura_id)))];
-      const { data: numeri } = altri.length ? await db.from("fatture_ricevute").select("numero_fattura").in("id", altri) : { data: [] };
+      const { data: numeri, error: erroreNumeri } = altri.length ? await db.from("fatture_ricevute").select("numero_fattura").in("id", altri) : { data: [], error: null };
+      if (erroreNumeri) throw erroreNumeri;
       return {
         mezzi: (m.data ?? []) as LegameMezzo[], ddt: (d.data ?? []) as LegameDdt[],
         storni: ((numeri ?? []) as Array<{ numero_fattura: string }>).map((n) => n.numero_fattura),
@@ -356,11 +360,13 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
         </>
       )}
 
-      {!!data?.storni.length && (
+      {!!data && (data.storni.length > 0 || notaDiCredito) && (
         <>
           <dt className="text-muted-foreground">{notaDiCredito ? t("Storna") : t("Nota di credito")}</dt>
           <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {data.storni.map((n) => <Link key={n} className="underline underline-offset-2" to={`/azienda/documenti/fatture-ricevute?cerca=${encodeURIComponent(n)}`}>{n}</Link>)}
+            {!data.storni.length && <span className="text-muted-foreground">{t("Nessuna fattura")}</span>}
+            {notaDiCredito && onCollegaNota && <Azione onClick={onCollegaNota}>{data.storni.length ? t("Cambia la fattura stornata") : t("Collega alla fattura")}</Azione>}
           </dd>
         </>
       )}

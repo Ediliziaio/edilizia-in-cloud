@@ -505,6 +505,33 @@ describe("Uscite piccole e ripetute", () => {
     expect(screen.getByText("Affitto")).toBeVisible();
   });
 
+  it("nasconde le uscite sotto un importo, dice quante sono e le rimette", async () => {
+    await apriElenco();
+    fireEvent.change(screen.getByLabelText("Importo minimo"), { target: { value: "40" } });
+    expect(screen.getByRole("status")).toHaveTextContent("1 di 5 uscite");
+    expect(screen.queryByText("Imposta di bollo")).toBeNull();
+    expect(screen.getByText(/4 nascoste per importo · 4,00/)).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Seleziona tutte le uscite filtrate"));
+    fireEvent.change(await screen.findByLabelText("Assegna conto di costo"), { target: { value: "spese_bancarie" } });
+    await waitFor(() => expect(stato.gruppi).toEqual([["b"]]));
+    fireEvent.click(screen.getByRole("button", { name: "Mostra tutte" }));
+    expect(screen.getByText("Imposta di bollo")).toBeVisible();
+    expect(screen.queryByText(/nascoste per importo/)).toBeNull();
+  });
+
+  it("l'importo minimo resta alla riapertura, con l'avviso; «Azzera i filtri» lo toglie", async () => {
+    await apriElenco();
+    fireEvent.change(screen.getByLabelText("Importo minimo"), { target: { value: "40" } });
+    cleanup();
+    await apriElenco();
+    expect(screen.getByLabelText("Importo minimo")).toHaveValue("40");
+    expect(screen.getByText(/4 nascoste per importo/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera i filtri" }));
+    cleanup();
+    await apriElenco();
+    expect(screen.getByLabelText("Importo minimo")).toHaveValue("");
+  });
+
   it("i filtri del menu si vedono come etichette e si tolgono con un clic", async () => {
     await apriElenco();
     fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
