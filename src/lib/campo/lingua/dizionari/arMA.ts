@@ -67189,6 +67189,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "اربط من لائحة الأثمنة",
   "Aggiungi componente": "زيد عنصر",
   "Nessun componente «{tipo}» nel catalogo.": "ما كاين حتى عنصر «{tipo}» فالكاطالوگ.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "تعذر تحميل كتالوج مكونات الطاقة الشمسية الكهروضوئية.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "زيد واحد باش يولي كيتختار فالـ wizard.",
   "Modifica componente": "بدّل العنصر",
   "Nuovo componente FV": "عنصر FV جديد",

@@ -67189,6 +67189,7 @@ const dizionario: Dizionario = {
   "Collega dal listino": "Aus der Preisliste verknüpfen",
   "Aggiungi componente": "Komponente hinzufügen",
   "Nessun componente «{tipo}» nel catalogo.": "Keine Komponente «{tipo}» im Katalog.",
+  "Non riesco a caricare il catalogo dei componenti FV.": "Der Katalog der PV-Komponenten konnte nicht geladen werden.",
   "Aggiungine uno per renderlo selezionabile nel wizard.": "Füge eine hinzu, damit sie im Assistenten auswählbar wird.",
   "Modifica componente": "Komponente bearbeiten",
   "Nuovo componente FV": "Neue PV-Komponente",
