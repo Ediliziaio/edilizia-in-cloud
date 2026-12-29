@@ -1142,6 +1142,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     queryKey: ["prossimo-numero-commessa", effectiveCompany?.id],
     enabled: !!effectiveCompany?.id && !createdOrderId,
     staleTime: 0,
+    // Senza memoria: alla seconda commessa usciva il codice appena usato, prima della rilettura.
+    gcTime: 0,
     queryFn: async (): Promise<string | null> => {
       if (!effectiveCompany?.id) return null;
       const { data, error } = await supabase.rpc(

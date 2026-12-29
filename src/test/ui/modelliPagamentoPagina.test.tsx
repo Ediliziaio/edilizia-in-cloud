@@ -332,6 +332,40 @@ describe("Modelli: confronto e simulazione", () => {
     const finestra = screen.getByRole("dialog", { name: "Due rate" });
     expect(within(finestra).getByRole("region", { name: "Anteprima del modello" })).toHaveTextContent("5.000,00");
   });
+  it("mostra l’unico risultato per collaudo senza spostare la stella", () => {
+    state.predefinito = mio.id;
+    state.modelli = [mio, { ...senzaSal, nome: "Saldo al collaudo" }];
+    apri();
+    const cerca = screen.getByRole("textbox", { name: "Cerca modelli di pagamento" });
+    const anteprima = () => screen.getByRole("region", { name: "Anteprima del modello" });
+    expect(anteprima()).toHaveTextContent("Tre rate");
+
+    fireEvent.change(cerca, { target: { value: "collaudo" } });
+    expect(anteprima()).toHaveTextContent("Saldo al collaudo");
+    expect(anteprima()).toHaveTextContent("5.000,00");
+    expect(screen.getByRole("button", { name: "Anteprima Saldo al collaudo" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Usa Saldo al collaudo per le commesse nuove" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.change(cerca, { target: { value: "" } });
+    expect(anteprima()).toHaveTextContent("Tre rate");
+    expect(screen.getByRole("button", { name: "Togli Tre rate dalle commesse nuove" })).toHaveAttribute("aria-pressed", "true");
+    expect(state.impostazioni).not.toHaveBeenCalled();
+    expect(state.salva).not.toHaveBeenCalled();
+  });
+
+  it("ripristina l’anteprima scelta a mano quando torna visibile dopo il filtro SAL", () => {
+    state.predefinito = mio.id;
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Anteprima Due rate" }));
+    const filtro = screen.getByRole("combobox", { name: "Filtra modelli per SAL" })
+      .parentElement!.querySelector("select[data-uniform-select-native]")!;
+    fireEvent.change(filtro, { target: { value: "sal" } });
+    expect(screen.getByRole("region", { name: "Anteprima del modello" })).toHaveTextContent("Tre rate");
+    fireEvent.change(filtro, { target: { value: "tutti" } });
+    expect(screen.getByRole("region", { name: "Anteprima del modello" })).toHaveTextContent("Due rate");
+    expect(state.impostazioni).not.toHaveBeenCalled();
+  });
+
   it("trova i modelli per momento d'incasso e filtra quelli con SAL", () => {
     apri();
     fireEvent.change(
@@ -348,7 +382,9 @@ describe("Modelli: confronto e simulazione", () => {
     expect(
       screen.getByText("Nessun modello corrisponde alla ricerca."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Anteprima del modello" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Azzera i filtri" }));
+    expect(screen.getByRole("region", { name: "Anteprima del modello" })).toHaveTextContent("Tre rate");
     expect(
       screen.getByRole("button", { name: "Anteprima Due rate" }),
     ).toBeInTheDocument();
