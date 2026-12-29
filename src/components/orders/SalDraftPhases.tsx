@@ -164,13 +164,13 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
             const notaAperta = noteAperte[key] ?? !!v.note;
             return <Fragment key={key}>
               <tr className="sal-phase-main">
-                <td>
+                <td><div className="sal-phase-nome">
                   <Label htmlFor={`sal-desc-${i}`} className="sr-only">{t("Descrizione *")}</Label><Textarea id={`sal-desc-${i}`} value={v.descrizione} onChange={e => onChange(i, "descrizione", e.target.value)} placeholder={t("Descrizione della lavorazione")} rows={1} className="sal-phase-description min-h-0 resize-none" />
                   {(sottofasi.length > 0 || !v.fase_id) && <small className="sal-phase-sotto">
                     {sottofasi.length > 0 && <button type="button" aria-expanded={open} aria-label={open ? t("Chiudi le voci di {nome}", { nome }) : t("Apri le voci di {nome}", { nome })}
                       onClick={() => setExpansion(current => ({ ...current, [key]: !open }))}>{open ? t("Chiudi le voci") : `${t("Apri le voci")} (${sottofasi.length})`}</button>}
                     {!v.fase_id && <span>{t("Voce libera")}</span>}
-                  </small>}</td>
+                  </small>}</div></td>
                 <td />
                 {confronto && <td data-etichetta={colonnaPrima} className={`sal-prima ${regression ? "text-orange-800" : "text-muted-foreground"}`}>{before !== null ? `${virgola(before)}%` : "—"}</td>}
                 <td data-etichetta={t("% a oggi")}><Label htmlFor={`sal-pct-${i}`} className="sr-only">{t("Avanzamento cumulativo (%)")}</Label><div className="sal-percent-field"><Input id={`sal-pct-${i}`} inputMode="decimal" value={virgola(v.percentuale_avanzamento)} onChange={e => onChange(i, "percentuale_avanzamento", e.target.value)} readOnly={!!sottofasi.length} title={sottofasi.length ? t("Calcolato dalle voci qui sotto") : undefined} aria-invalid={pctSbagliata || undefined} className="h-8 text-right" /><span>%</span></div>

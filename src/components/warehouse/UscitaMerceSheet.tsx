@@ -374,6 +374,11 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
     setStep("review");
   };
 
+  /** Un fornitore scelto dall'elenco: il nome riscritto a mano dopo la scelta non è più lui. */
+  function versoFornitore() {
+    return destTipo === "libero" && !!fornitoreId && fornitori.data?.find((f) => f.id === fornitoreId)?.name === liberoRagione;
+  }
+
   function buildDestinatario(): UscitaDestinatario {
     if (destTipo === "cliente" && selectedAnagrafica) {
       return {
@@ -402,6 +407,8 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
         ragione_sociale: liberoRagione.trim(),
         indirizzo: liberoIndirizzo.trim() || undefined,
         partita_iva: liberoPiva.trim() || undefined,
+        // Resta sull'uscita: anche «Crea bolla» fatto più tardi deve proporre «Reso».
+        reso_fornitore: versoFornitore() || undefined,
       },
       cliente_snapshot: {
         ragione_sociale: liberoRagione.trim(),
@@ -477,8 +484,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
         id: res.uscita_id,
         numero: res.numero,
         destinatario_tipo: destinatario.tipo,
-        // Il nome riscritto a mano dopo la scelta non è più quel fornitore.
-        reso_fornitore: destTipo === "libero" && !!fornitoreId && fornitori.data?.find((f) => f.id === fornitoreId)?.name === liberoRagione,
+        reso_fornitore: versoFornitore(),
         destinatario: destinatario.cliente_snapshot?.ragione_sociale || "il destinatario",
         righe: res.created_movements,
       });
