@@ -81,7 +81,7 @@ export interface RapportinoCompleto extends RapportinoRiga {
  * a pagine. Il costo si chiede solo a chi può vederlo. Le commesse nel cestino non
  * sono cantieri al lavoro, e una commessa che l'utente non può vedere non si elenca.
  */
-export async function leggiRapportiniMese(companyId: string, periodo: string | IntervalloRapportini, conCosti: boolean, signal?: AbortSignal): Promise<RapportinoCompleto[]> {
+export async function leggiRapportiniMese(companyId: string, periodo: string | IntervalloRapportini, conCosti: boolean, signal?: AbortSignal, soloId?: string): Promise<RapportinoCompleto[]> {
   const giorni = typeof periodo === "string" ? giorniDelMese(periodo) : null;
   const intervallo = giorni ? { da: giorni[0], a: giorni[giorni.length - 1] } : periodo as IntervalloRapportini;
   const righe: RapportinoCompleto[] = [];
@@ -98,6 +98,7 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
       .select(CAMPI)
       .eq("company_id", companyId)
       .is("annullato_at", null);
+    if (soloId) query = query.eq("id", soloId);
     if (intervallo.da) query = query.gte("data_lavoro", intervallo.da);
     if (intervallo.a) query = query.lte("data_lavoro", intervallo.a);
     if (cursore) query = query.or(`data_lavoro.lt.${cursore.data},and(data_lavoro.eq.${cursore.data},id.gt.${cursore.id})`);
@@ -124,7 +125,7 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
       righe.map((r) => r.order_id as string), signal),
     perChiave<{ id: string; first_name?: string | null; last_name?: string | null }>("profiles", "id, first_name, last_name", righe.flatMap((r) => [r.user_id ?? "", r.approvato_da ?? ""]), signal),
     perChiave<{ id: string }>("employees", "id, first_name, last_name", righe.map((r) => r.ufficio_employee_id ?? ""), signal),
-    conCosti ? leggiCostiRapportini(intervallo, signal) : null,
+    conCosti ? leggiCostiRapportini(soloId ? { da: righe[0].data_lavoro, a: righe[0].data_lavoro, orderId: righe[0].order_id } : intervallo, signal) : null,
     correzioniDopo(companyId, righe, signal),
   ]);
   const daRivedere = ricontrolli(righe, correzioni);
@@ -161,6 +162,17 @@ export function useRapportiniMese(companyId: string | null | undefined, periodo:
     staleTime: 30_000,
     retry: false,
     queryFn: ({ signal }) => withAbortableClientTimeout(requestSignal => leggiRapportiniMese(companyId!, periodo!, conCosti, requestSignal), "Caricamento rapportini", 20_000, signal),
+  });
+}
+
+/** Un rapportino solo, di qualunque giorno: gli arretrati si aprono senza leggere il loro mese. `null`: non c'è più, o non si vede. */
+export function useRapportino(companyId: string | null | undefined, id: string | null | undefined, conCosti: boolean) {
+  return useQuery({
+    queryKey: ["commesse-rapportini", companyId, "uno", id, conCosti],
+    enabled: !!companyId && !!id,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) => (await withAbortableClientTimeout(s => leggiRapportiniMese(companyId!, {}, conCosti, s, id!), "Caricamento rapportino", 20_000, signal))[0] ?? null,
   });
 }
 

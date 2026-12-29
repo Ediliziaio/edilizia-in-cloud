@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RapportinoCompleto } from "@/hooks/useRapportiniMese";
+import { arretrato } from "@/test/fixtures/arretrati";
 import type { GiornaleRiga } from "@/lib/orders/documentiCantiere";
 
 const stato = vi.hoisted(() => ({
@@ -26,7 +27,10 @@ const stato = vi.hoisted(() => ({
   pdf: vi.fn(),
   toastErrore: vi.fn(),
   esporta: vi.fn(),
-  arretrati: null as { quanti: number; dal: string; al: string } | null,
+  voci: [] as unknown[] | undefined,
+  erroreArretrati: false,
+  conteggi: [] as unknown[],
+  uno: null as unknown,
   chiamateArretrati: [] as unknown[][],
   approva: vi.fn(),
 }));
@@ -40,26 +44,27 @@ vi.mock("@/hooks/useGiornaliPeriodo", () => ({ useGiornaliPeriodo: (...args: unk
   return { data: stato.giornali, isLoading: false, isError: stato.erroreGiornali, isFetching: false, refetch: stato.refetchGiornali };
 } }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.isMobile }));
-vi.mock("@/lib/campo/workDay", async (orig) => ({ ...(await orig<object>()), campoWorkDay: () => "2026-09-30" }));
+vi.mock("@/lib/campo/workDay", async (orig) => ({ ...(await orig<object>()), campoWorkDay: (d?: Date) => (d ? d.toISOString().slice(0, 10) : "2026-09-30") }));
 vi.mock("@/hooks/useRapportiniMese", () => ({
   useRapportiniMese: (...args: unknown[]) => {
     stato.chiamate.push(args);
     // Un errore alla prima lettura non ha dati: con dati già letti la vista resta su quelli (18/12/2026).
     return { data: stato.isError ? undefined : stato.righe, isLoading: stato.isLoading, isError: stato.isError, isFetching: false, refetch: stato.refetch };
   },
+  useRapportino: (_c: unknown, id: string | null) => ({ data: id ? stato.uno && { ...(stato.uno as object), id } : undefined, isLoading: false, isError: false, refetch: vi.fn() }),
   useNomiFasiCommessa: () => ({ data: new Map() }),
   useNomiVociCommessa: () => ({ data: new Map() }),
   usePrevistoMateriali: () => ({ data: new Map() }),
 }));
 vi.mock("@/lib/campo/rapportinoPdf", () => ({ openRapportinoPdf: stato.pdf }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: stato.esporta }));
-vi.mock("sonner", () => ({ toast: { error: stato.toastErrore } }));
+vi.mock("sonner", () => ({ toast: { error: stato.toastErrore, info: vi.fn() } }));
 vi.mock("@/components/orders/LaborApprovalDialog", () => ({ LaborApprovalDialog: (p: { reportId: string; onReject?: () => void }) => <div role="dialog">Controllo di {p.reportId}<button onClick={p.onReject}>Rifiuta</button></div> }));
 vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () => <div>Blocchi del rapportino</div> }));
 vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
-vi.mock("@/hooks/useArretratiControllo", () => ({ useArretratiControllo: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { data: stato.arretrati }; },
-  useArretratiPerMese: () => ({ data: [{ mese: "2026-08", rapportini: 9, rendiconti: 0 }, { mese: "2026-07", rapportini: 3, rendiconti: 5 }], isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useCentroArretrati", async (orig) => ({ ...(await orig<object>()), useConteggiControllo: () => ({ data: stato.conteggi }),
+  useCentroArretrati: (...a: unknown[]) => { stato.chiamateArretrati.push(a); return { voci: stato.voci, oggi: "2026-09-30", isError: stato.erroreArretrati, isLoading: false, refetch: vi.fn() }; } }));
 vi.mock("@/lib/campo/approvaMolti", async (orig) => ({ ...(await orig<object>()), approvaRapportini: stato.approva }));
 
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";
@@ -86,7 +91,10 @@ beforeEach(() => {
   // invece entra dall'indirizzo nudo.
   sessionStorage.clear();
   localStorage.clear();
-  stato.arretrati = null;
+  stato.voci = [];
+  stato.erroreArretrati = false;
+  stato.conteggi = [];
+  stato.uno = null;
   stato.chiamateArretrati = [];
   stato.ruolo = undefined;
   stato.canViewCosts = true;
@@ -502,12 +510,12 @@ describe("Controllo del periodo (28/12/2026)", () => {
     return screen.getAllByRole("option").map((o) => o.textContent);
   };
 
-  it("«Solo da approvare» lascia nelle tendine chi ha ancora qualcosa in attesa, col numero", () => {
+  it("«Da controllare» lascia nelle tendine chi ha ancora qualcosa in attesa, col numero", () => {
     apri("?tab=rapportini");
     expect(menu("Cantiere")).toEqual(["Cantieri", "Rossi · ORD-1", "Verdi"]);
     cleanup();
     apri("?tab=rapportini");
-    fireEvent.click(screen.getByRole("switch", { name: "Solo da approvare" }));
+    fireEvent.click(screen.getByRole("button", { name: "Da controllare (1)" }));
     expect(indirizzo()).toContain("rap_stato=inviato");
     expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
     expect(menu("Cantiere")).toEqual(["Cantieri", "Verdi (1)"]);
@@ -542,25 +550,17 @@ describe("Controllo del periodo (28/12/2026)", () => {
     expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
   });
 
-  it("dice quanti ne restano prima del periodo e li apre, solo quelli da approvare", () => {
-    stato.arretrati = { quanti: 12, dal: "2026-07-04", al: "2026-08-31" };
-    apri("?tab=rapportini&rap_cantiere=o1");
-    expect(stato.chiamateArretrati[0]).toEqual(["rapportini", expect.objectContaining({ companyId: "c1", primaDi: "2026-09-01" })]);
-    fireEvent.click(riepilogo().getByRole("button", { name: "Mesi precedenti 12" }));
-    fireEvent.click(screen.getByRole("button", { name: "Aprili tutti insieme" }));
-    expect(stato.chiamate.at(-1)?.[1]).toEqual({ da: "2026-07-04", a: "2026-08-31" });
-    expect(indirizzo()).toContain("rap_stato=inviato");
-    expect(indirizzo()).not.toContain("rap_cantiere");
-  });
-
-  it("gli arretrati si aprono anche mese per mese", () => {
-    stato.arretrati = { quanti: 12, dal: "2026-07-04", al: "2026-08-31" };
-    apri("?tab=rapportini&rap_cantiere=o1");
-    fireEvent.click(riepilogo().getByRole("button", { name: "Mesi precedenti 12" }));
-    fireEvent.click(screen.getByRole("button", { name: "Rapportini, Agosto 2026: 9" }));
-    expect(stato.chiamate.at(-1)?.[1]).toBe("2026-08");
-    expect(indirizzo()).toContain("rap_stato=inviato");
-    expect(indirizzo()).not.toContain("rap_cantiere");
+  it("«Da ricontrollare» è una parte di «Da controllare», e «Controllati» non la conta", () => {
+    stato.righe = [riga({ id: "r1", descrizione_lavori: "Cambiato dopo", da_ricontrollare: { da: "Mara Lodi", il: "2026-09-04T08:00:00Z" } }), riga({ id: "r2", stato: "inviato", descrizione_lavori: "Mai visto" }), riga({ id: "r4", descrizione_lavori: "A posto" })];
+    apri("?tab=rapportini");
+    for (const nome of ["Tutti (3)", "Da controllare (2)", "Da ricontrollare (1)", "Controllati (1)"]) expect(screen.getByRole("button", { name: nome })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Da ricontrollare (1)" }));
+    expect(indirizzo()).toContain("rap_stato=ricontrollo");
+    expect(screen.getByText("Cambiato dopo")).toBeInTheDocument();
+    expect(screen.queryByText("Mai visto")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Controllati (1)" }));
+    expect(screen.getByText("A posto")).toBeInTheDocument();
+    expect(screen.queryByText("Cambiato dopo")).not.toBeInTheDocument();
   });
 
   it("l'avanzamento mostra solo gli approvati, e di nuovo tutti", () => {
@@ -613,5 +613,120 @@ describe("Controllo del periodo (28/12/2026)", () => {
       expect(stato.approva).toHaveBeenCalledTimes(2);
       expect(within(screen.getByRole("list", { name: "Rapportini lasciati in attesa" })).getByText("Rete assente")).toBeInTheDocument();
     });
+  });
+});
+
+describe("Arretrati di tutti i mesi (29/12/2026)", () => {
+  const OGGI = "2026-09-30";
+  const tre = () => [
+    arretrato("v1", { data: "2025-12-20", orderId: "o2", cantiere: "Como", committente: { chiave: "k2", nome: "Beta" } }, OGGI),
+    arretrato("v2", { data: "2026-06-10", inseritoIl: "2026-08-15T10:00:00Z" }, OGGI),
+    arretrato("v3", { data: "2026-08-20", motivo: "ricontrollo", correttoDa: "Mara Lodi" }, OGGI),
+  ];
+  const tabella = () => within(screen.getByRole("table", { name: "Arretrati" }));
+  const righe = () => tabella().getAllByRole("row").slice(1);
+  beforeEach(() => { stato.ruolo = "company_admin"; stato.voci = tre(); });
+
+  it("l'avviso c'è anche guardando il mese in corso; un clic apre tutti gli anni, e spegnendo si torna al periodo di prima", () => {
+    apri("?tab=rapportini&rap_mese=2026-08&rap_cantiere=o1");
+    const avviso = within(screen.getByRole("region", { name: "Arretrati" }));
+    expect(avviso.getByText("Hai 3 arretrati dei mesi precedenti.")).toBeInTheDocument();
+    expect(avviso.getByText(/Mesi: 3 · Cantieri: 2 · Committenti: 2 · Il più vecchio: 284 giorni/)).toBeInTheDocument();
+    expect(avviso.getByText("Priorità molto alta")).toBeInTheDocument();
+    const prima = indirizzo();
+    fireEvent.click(avviso.getByRole("button", { name: "Visualizza arretrati" }));
+    expect(righe()).toHaveLength(3);
+    expect(righe()[0]).toHaveTextContent("20/12/2025");
+    expect(screen.getByText(/il periodo scelto prima non conta qui/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Arretrati 3" }));
+    expect(indirizzo()).toBe(prima);
+  });
+
+  it("l'avviso ridotto resta ridotto finché non arriva un arretrato nuovo, e a zero sparisce", () => {
+    apri("?tab=rapportini");
+    fireEvent.click(screen.getByRole("button", { name: "Riduci l'avviso" }));
+    expect(screen.queryByRole("button", { name: "Visualizza arretrati" })).not.toBeInTheDocument();
+    cleanup(); apri("?tab=rapportini");
+    expect(screen.queryByRole("button", { name: "Visualizza arretrati" })).not.toBeInTheDocument();
+    cleanup(); stato.voci = [...tre(), arretrato("v4", { data: "2026-07-01", inseritoIl: "2026-09-29T10:00:00Z" }, OGGI)]; apri("?tab=rapportini");
+    expect(screen.getByRole("button", { name: "Visualizza arretrati" })).toBeInTheDocument();
+    cleanup(); stato.voci = []; apri("?tab=rapportini");
+    expect(screen.queryByRole("region", { name: "Arretrati" })).not.toBeInTheDocument();
+  });
+
+  it("gli indicatori filtrano, i ritardi si leggono, «Azzera filtri» rimette tutto", () => {
+    apri("?tab=rapportini&rap_ambito=arretrati");
+    expect(tabella().getByText("Inserito in ritardo · 66 giorni")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Oltre 30 giorni 3" }));
+    expect(indirizzo()).toContain("arr_eta=oltre-30");
+    fireEvent.click(screen.getByRole("button", { name: "Più dettagli" }));
+    fireEvent.click(screen.getByRole("button", { name: /Inseriti in ritardo/ }));
+    expect(righe()).toHaveLength(1);
+    expect(screen.getByText(/1 arretrati su 3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    expect(righe()).toHaveLength(3);
+  });
+
+  it("per committente: i gruppi si aprono, e chi non ha più niente non c'è", () => {
+    apri("?tab=rapportini&rap_ambito=arretrati&arr_gruppo=committente");
+    expect(screen.queryByRole("table", { name: "Arretrati" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Beta 1/ }));
+    expect(righe()).toHaveLength(1);
+    cleanup(); stato.voci = tre().slice(1); apri("?tab=rapportini&rap_ambito=arretrati&arr_gruppo=committente");
+    expect(screen.queryByRole("button", { name: /^Beta/ })).not.toBeInTheDocument();
+  });
+
+  it("in blocco si scelgono solo i mai controllati, e solo quelli che si vedono coi filtri", () => {
+    apri("?tab=rapportini&rap_ambito=arretrati");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona quelli mostrati" }));
+    expect(screen.getByRole("button", { name: "Approva 2 rapportini" })).toBeInTheDocument();
+  });
+
+  it("il giro guidato parte dal più vecchio, salta senza segnare niente e torna all'elenco", () => {
+    stato.uno = riga({ id: "x", stato: "inviato", user_id: "operaio" });
+    apri("?tab=rapportini");
+    fireEvent.click(screen.getByRole("button", { name: "Inizia controllo" }));
+    expect(screen.getByText("Controllo di v1")).toBeInTheDocument();
+    cleanup();
+    apri("?tab=rapportini&rap_ambito=arretrati");
+    fireEvent.click(screen.getByRole("button", { name: "Controlla: Monza, 10/06/2026" }));
+    expect(indirizzo()).toContain("rap_id=v2");
+    expect(screen.getByText("Controllo di v2")).toBeInTheDocument();
+  });
+
+  it("chi non può approvare vede e filtra, ma non ha caselle né giro", () => {
+    stato.ruolo = undefined;
+    apri("?tab=rapportini");
+    expect(screen.queryByRole("button", { name: "Inizia controllo" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Visualizza arretrati" }));
+    expect(screen.queryByRole("button", { name: "Inizia controllo arretrati" })).not.toBeInTheDocument();
+    expect(tabella().queryAllByRole("checkbox", { name: /^Seleziona:/ })).toHaveLength(0);
+    expect(tabella().getAllByRole("button", { name: /^Controlla:/ })[0]).toHaveTextContent("Apri");
+  });
+
+  it("nessun arretrato e lettura fallita sono due cose diverse", () => {
+    stato.voci = []; apri("?tab=rapportini&rap_ambito=arretrati");
+    expect(screen.getByText("Nessun arretrato: i mesi precedenti sono tutti controllati.")).toBeInTheDocument();
+    cleanup(); stato.voci = undefined; stato.erroreArretrati = true; apri("?tab=rapportini&rap_ambito=arretrati");
+    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere gli arretrati.");
+  });
+
+  it("riepilogo mensile: il mese vuoto non è completato, un mese con residui apre i suoi arretrati", () => {
+    stato.conteggi = [
+      { chiave: "2026-08", totali: 262, controllati: 261, da_controllare: 1, da_ricontrollare: 1, riaperto: true },
+      { chiave: "2026-07", totali: 10, controllati: 10, da_controllare: 0, da_ricontrollare: 0, riaperto: false },
+    ];
+    apri("?tab=rapportini");
+    fireEvent.click(screen.getByRole("button", { name: "Riepilogo mensile" }));
+    const mesi = within(screen.getByRole("table", { name: "Riepilogo mensile" }));
+    const rigaDi = (mese: string) => mesi.getByText(mese).closest("tr")!;
+    expect(rigaDi("Agosto 2026")).toHaveTextContent("99,6%");
+    expect(rigaDi("Agosto 2026")).toHaveTextContent("Da rivedere di nuovo");
+    expect(within(rigaDi("Luglio 2026")).getByLabelText("Completato")).toBeInTheDocument();
+    expect(rigaDi("Giugno 2026")).toHaveTextContent("Nessun documento");
+    fireEvent.click(mesi.getByRole("button", { name: "Agosto 2026" }));
+    expect(indirizzo()).toContain("rap_ambito=arretrati");
+    expect(indirizzo()).toContain("arr_periodo=m%3A2026-08");
+    expect(righe()).toHaveLength(1);
   });
 });

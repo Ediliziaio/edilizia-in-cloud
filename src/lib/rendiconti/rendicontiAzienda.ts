@@ -50,7 +50,7 @@ export function arricchisciRendiconto(r: RendicontoGiornaliero, commessa: Commes
 
 /** `fatturazione`: a che punto è col committente (bozza, da mettere nel SAL, nel SAL da fatturare, fatturato). */
 export interface FiltriRendicontiAzienda {
-  cantiere: string; committente: string; stato: "" | StatoRendiconto; fatturazione: "" | FiltroFatturazione;
+  cantiere: string; committente: string; stato: "" | StatoRendiconto | "ricontrollo"; fatturazione: "" | FiltroFatturazione;
   /** «trasporti» = il rendiconto ha almeno una riga di trasporto; «lavori» = nessuna. */
   tipo: "" | "lavori" | "trasporti";
   cerca: string;
@@ -65,7 +65,8 @@ export function filtraRendicontiAzienda(righe: readonly RendicontoAzienda[], f: 
   return righe.filter((r) => {
     if (f.cantiere && r.order_id !== f.cantiere) return false;
     if (f.committente && chiaveCommittente(r) !== f.committente) return false;
-    if (f.stato && (f.stato === "bozza" ? !rendicontoDaControllare(r) : r.stato !== f.stato)) return false;
+    // Un confermato da ricontrollare è «da controllare», non «controllato»: gli stessi conti dell'avanzamento.
+    if (f.stato && (f.stato === "bozza" ? !rendicontoDaControllare(r) : f.stato === "ricontrollo" ? !r.da_ricontrollare : r.stato !== f.stato || (f.stato === "confermato" && !!r.da_ricontrollare))) return false;
     if (f.fatturazione && !rispettaFatturazione(r, f.fatturazione)) return false;
     if (f.tipo && (r.n_trasporti > 0) !== (f.tipo === "trasporti")) return false;
     if (parole.length) {

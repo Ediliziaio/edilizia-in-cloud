@@ -58,6 +58,13 @@ it("Social e Pubblicità: motivi, errori, scelte e cose che mancano passati per 
   }
 });
 
+it("centro arretrati: scelte, priorità, anomalie e gruppi passati per variabile sono tradotti", () => {
+  const frasi = ["CentroArretrati", "FiltriControllo", "RiepilogoMensile"].flatMap((f) => [...readFileSync(`src/components/orders/${f}.tsx`, "utf8").matchAll(/(?:nome|label|testo|aiuto): "([^"]+)"|\["[\w-]*", "([^"]+)"/g)].map((m) => m[1] ?? m[2]))
+    .concat(["Senza ore", "Persona non indicata", "Senza righe", "Righe senza prezzo", "Fino a 30 giorni", "Da 61 a 90 giorni", "Nessuna persona indicata", "Controlli e arretrati"]).filter((f) => /^[A-Z]/.test(f));
+  expect(frasi.length).toBeGreaterThan(10);
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+});
+
 it("firma elettronica: eventi della cronologia ed errori dei campi sono tradotti in tutte le lingue", () => {
   const frasi = [
     ...Object.values(EVENTI_FIRMA).map((e) => e.testo),
@@ -3389,6 +3396,13 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/lib/cruscotto/marketing.ts",
     "src/lib/regia/daFareAdesso.ts",
     "src/pages/azienda/DashboardCreata.tsx",
+  ],  "Centro arretrati": [
+    "src/components/dashboard/ControlliArretrati.tsx",
+    "src/components/orders/CentroArretrati.tsx",
+    "src/components/orders/EtichettaRitardo.tsx",
+    "src/components/orders/FiltriControllo.tsx",
+    "src/components/orders/RendicontiAzienda.tsx",
+    "src/components/orders/RiepilogoMensile.tsx",
   ],
 };
 

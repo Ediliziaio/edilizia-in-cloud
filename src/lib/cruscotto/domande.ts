@@ -31,6 +31,7 @@ export const DOMANDE: Readonly<Record<string, string>> = {
   "operativo:programma": "Cosa succede nei prossimi giorni?",
   "operativo:da-fare": "Cosa devo sistemare oggi in cantiere?",
   "operativo:commesse": "Quali commesse devo seguire per prime?",
+  "operativo:controlli": "Quanti rapportini e rendiconti sono rimasti indietro?",
   "numero:marketing:lead": "Quanti lead sono arrivati?",
   "numero:marketing:appuntamenti": "Quanti appuntamenti abbiamo preso?",
   "numero:marketing:contratti": "Quanti contratti abbiamo firmato?",

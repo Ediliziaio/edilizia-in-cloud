@@ -15,11 +15,15 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { BarraElenco, ColonneInBarra, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
-import { BarraAvanzamento, ControlloFinito, SoloDaControllare } from "@/components/orders/ControlloPeriodo";
+import { BarraAvanzamento, ControlloFinito } from "@/components/orders/ControlloPeriodo";
 import { IconaStato } from "@/components/orders/IconaStato";
-import { ArretratiPerMese } from "@/components/orders/ArretratiPerMese";
+import { AvvisoArretrati, FiltriRapidi, type FiltroRapido } from "@/components/orders/FiltriControllo";
+import { CentroArretrati, TestataSmaltimento } from "@/components/orders/CentroArretrati";
+import { RiepilogoMensile } from "@/components/orders/RiepilogoMensile";
 import { ChiHaApprovato } from "@/components/orders/ChiHaApprovato";
-import { useArretratiControllo } from "@/hooks/useArretratiControllo";
+import { useCentroArretrati, useSmaltimento } from "@/hooks/useCentroArretrati";
+import { PARAMETRI_AMBITO, useAmbitoControllo } from "@/hooks/useAmbitoControllo";
+import { ordinaArretrati, type Arretrato } from "@/lib/orders/centroArretrati";
 import { useControlloInDiretta } from "@/hooks/useControlloInDiretta";
 import { avanzamentoControllo, opzioniControllo, prossimoDaControllare, type VoceControllo } from "@/lib/orders/avanzamentoControllo";
 import { PeriodoDocumenti } from "@/components/orders/PeriodoDocumenti";
@@ -42,7 +46,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { TabellaDocumentiCantiere } from "@/components/orders/TabellaDocumentiCantiere";
 import { documentiCantiere } from "@/lib/orders/documentiCantiere";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useNomiFasiCommessa, useNomiVociCommessa, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
+import { useNomiFasiCommessa, useNomiVociCommessa, useRapportino, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
@@ -103,8 +107,9 @@ const voceControllo = (r: RapportinoRiga): VoceControllo => {
   return { cantiere: r.order_id, nomeCantiere: codice ? `${nome} · ${codice}` : nome, committente: committente.chiave, nomeCommittente: committente.nome,
     esito: daControllare(r) ? "attesa" : stato === "approvato" ? "fatto" : null };
 };
-/** Gli arretrati si aprono senza altri filtri addosso: se no il numero dell'elenco non sarebbe quello cliccato. */
-const SOLO_ATTESA: Record<string, string | null> = { rap_stato: "inviato", rap_giorno: null, rap_cantiere: null, rap_committente: null, rap_persona: null, rap_q: null, rap_vista: null };
+/** Un mese dal riepilogo si apre senza altri filtri addosso: se no il numero dell'elenco non sarebbe quello cliccato. */
+const SENZA_FILTRI: Record<string, string | null> = { rap_stato: null, rap_arretrato: null, rap_giorno: null, rap_cantiere: null, rap_committente: null, rap_persona: null, rap_q: null, rap_vista: null, rap_periodo: null, rap_da: null, rap_a: null };
+const STATO_RAPIDO: Record<Exclude<FiltroRapido, "arretrati">, string | null> = { tutti: null, attesa: "inviato", ricontrollo: "ricontrollo", fatti: "approvato" };
 const RAPPORTINI_VUOTI: RapportinoCompleto[] = [];
 const ORE_CELLA = ["", "bg-blue-100 text-blue-900", "bg-blue-200 text-blue-950", "bg-blue-500 text-white", "bg-blue-700 text-white"];
 
@@ -167,8 +172,9 @@ export default function RapportiniCommesse() {
       "rap_sezione", "rap_vista", "rap_periodo", "rap_mese", "rap_da", "rap_a",
       "rap_giorno", "rap_cantiere", "rap_committente", "rap_persona", "rap_stato", "rap_q", "rap_arretrato", "rap_origine",
       "rap_r_cantiere", "rap_r_committente", "rap_r_stato", "rap_r_tipo", "rap_r_fatturazione", "rap_r_q",
+      ...PARAMETRI_AMBITO,
     ],
-    { nonRipristinare: { rap_arretrato: ["1"] } },
+    { nonRipristinare: { rap_arretrato: ["1"] }, nonRicordare: PARAMETRI_AMBITO },
   );
   const puoVedereGiornale = !!canViewGiornaleLavori && !isScopriPlan && (accessoGiornale.isEnabled || accessoGiornale.isPreview);
   // «Rapportini | Rendiconti | Giornale»: tre sezioni della stessa scheda, scelta nell'URL
@@ -262,9 +268,13 @@ function Pagina({ companyId }: { companyId?: string }) {
   const aperto = params.get("rap_id");
   const arretrato = params.get("rap_arretrato") === "1" && (!stato || stato === "inviato");
   const { canApprove, puoDecidereSu } = useDecisioneRapportino("");
-  const { canViewOrderAmounts } = usePermissions();
   const [lottoInCorso, setLottoInCorso] = useState(false);
-  const [arretratiAperti, setArretratiAperti] = useState(false);
+  // Gli arretrati di tutti i mesi prima, il riepilogo dei mesi e il giro guidato.
+  const soloDi = reportAuthorization.others ? null : user?.id ?? null;
+  const centro = useAmbitoControllo("rapportini");
+  const arretrati = useCentroArretrati("rapportini", companyId, soloDi);
+  const giro = useSmaltimento(arretrati.voci, () => toast.info(t("Questo documento l'ha già controllato un collega: passo al prossimo.")));
+  const puoControllare = (v: Arretrato) => canApprove && puoDecidereSu(v.userId);
   useControlloInDiretta(companyId, lottoInCorso);
   const [scelta, setScelta] = useState<{ chiave: string; ids: Set<string> }>({ chiave: "", ids: new Set() });
 
@@ -314,7 +324,6 @@ function Pagina({ companyId }: { companyId?: string }) {
   // L'avanzamento conta sempre anche gli approvati: con «Solo da approvare» il totale non deve ridursi a chi resta.
   const soloAttesa = stato === "inviato";
   const avanzamento = useMemo(() => avanzamentoControllo(senzaStato.map(voceControllo)), [senzaStato]);
-  const arretratiPrima = useArretratiControllo("rapportini", { companyId, primaDi: intervallo?.da, soloDi: reportAuthorization.others ? null : user?.id ?? null }).data;
   const filtrate = useMemo(() => giorno ? filtraRapportini(senzaGiorno, { giorno }) : senzaGiorno, [senzaGiorno, giorno]);
   const documenti = useMemo(() => vista === "elenco" ? documentiCantiere(filtrate, [], "rapportino") : [], [filtrate, vista]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
@@ -360,7 +369,13 @@ function Pagina({ companyId }: { companyId?: string }) {
   const schedaPersona = persone.find((p) => p.chiave === personaAperta) ?? null;
   const elencoNavigabile = useMemo(() => dettaglioAperto ? giorni.flatMap((g) => g.righe) : [], [giorni, dettaglioAperto]);
   const indiceAperto = aperto ? elencoNavigabile.findIndex((r) => r.id === aperto) : -1;
-  const selezionato = aperto ? righe.find((r) => r.id === aperto) ?? null : null;
+  // Nel giro degli arretrati, e per un documento di un altro mese, si legge solo quello aperto (e il prossimo, già pronto).
+  const apertoId = giro.corrente ?? aperto;
+  const nelPeriodo = apertoId ? righe.find((r) => r.id === apertoId) ?? null : null;
+  const letturaUno = useRapportino(companyId, nelPeriodo || (!giro.corrente && isLoading) ? null : apertoId, canViewCosts);
+  useRapportino(companyId, giro.corrente ? giro.successivo : null, canViewCosts);
+  const uno = letturaUno.data && (reportAuthorization.others || letturaUno.data.user_id === user?.id) ? letturaUno.data : null;
+  const selezionato = nelPeriodo ?? uno;
   // La selezione vive finché non cambiano filtri o periodo; poi si svuota da sola.
   const chiaveFiltri = [periodo, periodoLabel, giorno, cantiere, committente, persona, stato, testo, arretrato].join("|");
   const selezionabili = useMemo(() => canApprove ? filtrate.filter((r) => selezionabile(r, puoDecidereSu)) : [], [canApprove, filtrate, puoDecidereSu]);
@@ -395,14 +410,6 @@ function Pagina({ companyId }: { companyId?: string }) {
       evidenza: nArretrato > 0,
       attivo: arretrato,
       onClick: () => imposta(arretrato ? { rap_arretrato: null, rap_stato: null } : { rap_arretrato: "1", rap_stato: "inviato" }),
-    }] : []),
-    ...(arretratiPrima ? [{
-      label: periodo === "mese" ? t("Mesi precedenti") : t("Periodi precedenti"),
-      valore: arretratiPrima.quanti.toLocaleString(intlCampo()),
-      nota: t("Ancora da approvare fino al {data}", { data: format(parseISO(arretratiPrima.al), "dd/MM/yyyy") }),
-      evidenza: true,
-      attivo: false,
-      onClick: () => setArretratiAperti(true),
     }] : []),
     ...(canViewCosts ? [{
       label: t("Manodopera"),
@@ -444,6 +451,22 @@ function Pagina({ companyId }: { companyId?: string }) {
         </>}
       />
 
+      <FiltriRapidi ambito={centro.ambito} arretrati={arretrati.voci?.length}
+        scelto={!stato ? "tutti" : stato === "inviato" ? "attesa" : stato === "approvato" ? "fatti" : stato === "ricontrollo" ? "ricontrollo" : null}
+        conteggi={conNumeri ? { tutti: avanzamento?.totale ?? 0, attesa: avanzamento?.attesa ?? 0, fatti: avanzamento?.fatti ?? 0, ricontrollo: senzaStato.filter((r) => r.da_ricontrollare).length } : {}}
+        onMesi={() => centro.vai(centro.ambito === "mesi" ? "periodo" : "mesi")}
+        onScegli={(f) => (f === "arretrati" ? centro.vai(centro.ambito === "arretrati" ? "periodo" : "arretrati") : centro.vai("periodo", {}, { rap_stato: STATO_RAPIDO[f], rap_arretrato: null }))} />
+      {centro.ambito === "periodo" && <AvvisoArretrati tipo="rapportini" companyId={companyId} voci={arretrati.voci} soloDi={soloDi} onVedi={() => centro.vai("arretrati")} onMese={(m) => centro.vai("arretrati", { periodo: `m:${m}` })}
+        onInizia={arretrati.voci?.some(puoControllare) ? () => { centro.vai("arretrati"); giro.avvia(ordinaArretrati(arretrati.voci!, "").filter(puoControllare).map((v) => v.id)); } : undefined} />}
+      {centro.ambito === "arretrati" && <CentroArretrati tipo="rapportini" voci={arretrati.voci} oggi={arretrati.oggi} isError={arretrati.isError} onRiprova={() => void arretrati.refetch()} filtri={centro.filtri} imposta={centro.imposta}
+        puoControllare={puoControllare} giro={giro} conCosti={canViewCosts} onApri={(v) => imposta({ rap_id: v.id }, false)}
+        barra={(scelti, svuota, tutti) => canApprove && <BarraApprovazioneMultipla scelti={scelti.map((v) => ({ id: v.id, orderId: v.orderId, etichetta: `${v.cantiere} · ${format(parseISO(v.data), "dd/MM/yyyy")}` }))} onSvuota={svuota} tutti={tutti}
+          onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void arretrati.refetch()} onInCorso={setLottoInCorso} risolto={(id) => !!arretrati.voci && !arretrati.voci.some((v) => v.id === id)} />} />}
+      {centro.ambito === "mesi" && <RiepilogoMensile tipo="rapportini" companyId={companyId} oggi={oggi} soloDi={soloDi} onMese={(m, x) => (x.resta && x.passato
+        ? centro.vai("arretrati", { periodo: `m:${m}`, cantiere: x.cantiere, committente: x.committente })
+        : centro.vai("periodo", {}, { ...SENZA_FILTRI, rap_mese: m, rap_cantiere: x.cantiere ?? null, rap_committente: x.committente ?? null, rap_stato: x.resta ? "inviato" : null }))} />}
+
+      {centro.ambito === "periodo" && <>
       <section className={cn(statisticheAperte && conNumeri && "overflow-hidden rounded-xl border border-slate-200 bg-white")}>
         <OperationalSummary embedded={statisticheAperte && conNumeri} label={t("Riepilogo rapportini")} icon={NotebookPen}
           prima={conNumeri && avanzamento ? <BarraAvanzamento a={avanzamento} frase={t("{fatti} di {totale} approvati", { fatti: avanzamento.fatti.toLocaleString(intlCampo()), totale: avanzamento.totale.toLocaleString(intlCampo()) })}
@@ -540,7 +563,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   { key: "rap_cantiere", value: cantiere, label: opzioniCantieri.find((v) => v.value === cantiere)?.label },
                   { key: "rap_committente", value: committente, label: opzioniCommittenti.find((v) => v.value === committente)?.label },
                   { key: "rap_persona", value: persona, label: opzioniPersone.find((v) => v.value === persona)?.label },
-                  { key: "rap_stato", value: stato, label: t(STATI[stato as StatoRapportino]?.label ?? "") },
+                  { key: "rap_stato", value: stato, label: stato === "ricontrollo" ? t("Da ricontrollare") : t(STATI[stato as StatoRapportino]?.label ?? "") },
                   { key: "rap_q", value: testo, label: t("Ricerca: {testo}", { testo }) },
                   { key: "rap_arretrato", value: arretrato ? "1" : "", label: t("Fermi da oltre {n} giorni", { n: GIORNI_ARRETRATO }) },
                 ].filter((f) => f.value).map((f) => <button key={f.key} type="button" aria-label={t("Togli filtro: {filtro}", { filtro: String(f.label ?? "") })} onClick={() => imposta({ [f.key]: null })}
@@ -562,8 +585,7 @@ function Pagina({ companyId }: { companyId?: string }) {
           <OfficeSelect label={t("Committente")} value={committente} onValueChange={(v) => imposta({ rap_committente: v || null, rap_cantiere: !v || righe.some((r) => r.order_id === cantiere && committenteDi(r).chiave === v) ? cantiere || null : null })} options={opzioniCommittenti} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
           <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-24 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2" />
           <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className="h-8 w-32 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-[1_1_28%] max-sm:px-2"
-            options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
-          <SoloDaControllare etichetta={t("Solo da approvare")} attivo={soloAttesa} onCambia={(v) => imposta({ rap_stato: v ? "inviato" : null })} />
+            options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "ricontrollo", label: t("Da ricontrollare") }, { value: "bozza", label: t("Bozza") }]} />
         </BarraElenco>
       )}
 
@@ -595,7 +617,7 @@ function Pagina({ companyId }: { companyId?: string }) {
               tutti={{ quanti: selezionabili.length, onScegli: () => setScelta({ chiave: chiaveFiltri, ids: new Set(idSelezionabili) }) }} />}
             {filtrate.length === 0 && soloAttesa && avanzamento && !arretrato && !testo && !persona && !giorno ? (
               <ControlloFinito prossimo={prossimoCantiere ?? prossimoCommittente} onProssimo={(p) => imposta(prossimoCommittente ? { rap_committente: p.value } : { rap_cantiere: p.value, ...(committente ? { rap_committente: p.committente } : {}) })} onMostraTutti={() => imposta({ rap_stato: null })}
-                arretrati={arretratiPrima ? { etichetta: `${periodo === "mese" ? t("Mesi precedenti") : t("Periodi precedenti")} (${arretratiPrima.quanti.toLocaleString(intlCampo())})`, apri: () => setArretratiAperti(true) } : null}
+                arretrati={arretrati.voci?.length ? { etichetta: `${t("Arretrati")} (${arretrati.voci.length.toLocaleString(intlCampo())})`, apri: () => centro.vai("arretrati") } : null}
                 frase={cantiere ? t("Cantiere completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : committente ? t("Committente completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : t("Niente da approvare in questo periodo.")} />
             ) : filtrate.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>
@@ -648,20 +670,21 @@ function Pagina({ companyId }: { companyId?: string }) {
         </section>
       )}
 
-      <DettaglioRapportino r={selezionato as RapportinoCompleto | null} conCosti={canViewCosts} navigazione={indiceAperto >= 0 ? <div className="mb-1 flex items-center justify-between gap-2 border-b border-slate-100 pb-3 pr-8">
+      </>}
+
+      <DettaglioRapportino r={selezionato as RapportinoCompleto | null} conCosti={canViewCosts}
+        attesa={apertoId && !selezionato && (giro.corrente || !isLoading) ? { errore: letturaUno.isError, riprova: () => void letturaUno.refetch(), carica: letturaUno.isLoading } : null}
+        azione={giro.corrente ? t("Controlla e continua") : undefined}
+        navigazione={giro.corrente ? <TestataSmaltimento giro={giro} /> : indiceAperto >= 0 && centro.ambito === "periodo" ? <div className="mb-1 flex items-center justify-between gap-2 border-b border-slate-100 pb-3 pr-8">
         <Button variant="outline" size="sm" disabled={indiceAperto === 0} onClick={() => imposta({ rap_id: elencoNavigabile[indiceAperto - 1].id })}><ChevronLeft className="mr-1 h-4 w-4" />{t("Precedente")}</Button>
         <span className="text-xs tabular-nums text-slate-500">{t("{n} di {totale}", { n: indiceAperto + 1, totale: elencoNavigabile.length })}</span>
         <Button variant="outline" size="sm" disabled={indiceAperto === elencoNavigabile.length - 1} onClick={() => imposta({ rap_id: elencoNavigabile[indiceAperto + 1].id })}>{t("Successivo")}<ChevronRight className="ml-1 h-4 w-4" /></Button>
-      </div> : null} onChiudi={() => imposta({ rap_id: null }, false)} onDeciso={() => {
-        // Approvato o rifiutato: si passa al prossimo da approvare, senza riaprire l'elenco.
-        const prossimo = [...elencoNavigabile.slice(indiceAperto + 1), ...elencoNavigabile.slice(0, Math.max(0, indiceAperto))].find((x) => daControllare(x));
+      </div> : null} onChiudi={() => (giro.corrente ? giro.interrompi() : imposta({ rap_id: null }, false))} onDeciso={() => {
+        if (giro.corrente) { giro.fatto(giro.corrente); return; }
+        // Approvato o rifiutato: si passa al prossimo da approvare, senza riaprire l'elenco. Dagli arretrati si torna lì.
+        const prossimo = centro.ambito === "periodo" ? [...elencoNavigabile.slice(indiceAperto + 1), ...elencoNavigabile.slice(0, Math.max(0, indiceAperto))].find((x) => daControllare(x)) : null;
         imposta({ rap_id: prossimo?.id ?? null }, false);
       }} />
-      {arretratiAperti && intervallo?.da && <ArretratiPerMese companyId={companyId} primaDi={intervallo.da} soloDi={reportAuthorization.others ? null : user?.id ?? null} conRendiconti={canViewOrderAmounts}
-        onChiudi={() => setArretratiAperti(false)}
-        onMese={(sezione, m) => { setArretratiAperti(false); imposta({ rap_periodo: null, rap_mese: m, rap_da: null, rap_a: null,
-          ...(sezione === "rapportini" ? SOLO_ATTESA : { rap_sezione: "rendiconti", rap_rvista: null, rap_r_stato: "bozza", rap_r_cantiere: null, rap_r_committente: null, rap_r_tipo: null, rap_r_fatturazione: null, rap_r_q: null }) }); }}
-        onTutti={() => { setArretratiAperti(false); if (arretratiPrima) imposta({ ...SOLO_ATTESA, rap_periodo: "personalizzato", rap_mese: null, rap_da: arretratiPrima.dal, rap_a: arretratiPrima.al }); }} />}
       {schedaPersona && (
         <GiornatePersonaPopup persona={schedaPersona} righe={righe} puoScrivere={canEditOrders} onChiudi={() => setPersonaAperta(null)}
           onApriRapportino={(id) => { setPersonaAperta(null); imposta({ rap_id: id }, false); }}
@@ -1006,7 +1029,7 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
   );
 }
 
-function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: { navigazione?: ReactNode; r: RapportinoCompleto | null; conCosti: boolean; onChiudi: () => void; onDeciso: () => void }) {
+function DettaglioRapportino({ r, conCosti, navigazione, azione, attesa, onChiudi, onDeciso }: { navigazione?: ReactNode; azione?: string; attesa?: { errore: boolean; carica: boolean; riprova: () => void } | null; r: RapportinoCompleto | null; conCosti: boolean; onChiudi: () => void; onDeciso: () => void }) {
   const t = useT();
   const { data: nomiFasi } = useNomiFasiCommessa(r?.order_id);
   const { data: nomiVoci } = useNomiVociCommessa(r?.order_id);
@@ -1017,8 +1040,19 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
   const { puoDecidereSu, nativeCanApprove: puoModificare } = useDecisioneRapportino(r?.order_id ?? "");
   // Da approvare: un popup solo, con i dettagli e la decisione.
   if (r && stato === "inviato" && puoDecidereSu(r.user_id)) {
-    return <ApprovaRapportinoPopup key={r.id} orderId={r.order_id} reportId={r.id} originale={r} testata={navigazione} onClose={onChiudi} onDeciso={onDeciso} />;
+    return <ApprovaRapportinoPopup key={r.id} orderId={r.order_id} reportId={r.id} originale={r} testata={navigazione} azione={azione} onClose={onChiudi} onDeciso={onDeciso} />;
   }
+  if (!r && attesa) return (
+    <Dialog open onOpenChange={(o) => { if (!o) onChiudi(); }}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-6xl">
+        {navigazione}
+        <DialogHeader><DialogTitle className="text-base">{t("Rapportino")}</DialogTitle></DialogHeader>
+        {attesa.carica ? <div aria-label={t("Caricamento…")}><Skeleton className="h-64 w-full rounded-xl" /></div>
+          : <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">{attesa.errore ? t("Non riesco ad aprire questo rapportino.") : t("Questo rapportino non c'è più.")}
+            {attesa.errore && <Button variant="outline" size="sm" onClick={attesa.riprova}>{t("Riprova")}</Button>}</div>}
+      </DialogContent>
+    </Dialog>
+  );
   return (
     <>
       <Dialog open={!!r} onOpenChange={(o) => { if (!o) onChiudi(); }}>

@@ -173,7 +173,8 @@ export function filtraRapportini(righe: readonly RapportinoRiga[], f: FiltriRapp
     if (f.giorno && r.data_lavoro !== f.giorno) return false;
     if (f.cantiere && r.order_id !== f.cantiere) return false;
     if (f.committente && committenteDi(r).chiave !== f.committente) return false;
-    if (f.stato && (f.stato === "inviato" ? !daControllare(r) : statoDi(r) !== f.stato)) return false;
+    // Un approvato da ricontrollare è «da controllare», non «controllato»: gli stessi conti dell'avanzamento.
+    if (f.stato && (f.stato === "inviato" ? !daControllare(r) : f.stato === "ricontrollo" ? !r.da_ricontrollare : statoDi(r) !== f.stato || (f.stato === "approvato" && !!r.da_ricontrollare))) return false;
     if (f.persona && !personeDi(r).some((p) => p.chiave === f.persona)) return false;
     if (testo && !(pronti ? ricerca.matchesPrepared(pronti.get(r.id) ?? []) : ricerca.matches(campiRicercaRapportino(r)))) return false;
     return true;
