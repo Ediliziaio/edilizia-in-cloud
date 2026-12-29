@@ -49,9 +49,9 @@ afterAll(() => db.close());
 it("legge per conto dell'amministratore e poi rimette le intestazioni com'erano", async () => {
   const r = await db.transaction(async (t) => {
     await t.exec(`set local role service_role; select set_config('request.headers', '{"user-agent":"pg_net"}', true)`);
-    const { rows } = await t.query<{ j: Record<string, never> }>(`select generali_avvisi_contesto('${G}') j`);
+    const { rows } = await t.query<{ j: { riepilogo: { sub: string }; contratto: string } }>(`select generali_avvisi_contesto('${G}') j`);
     const dopo = await t.query<{ h: string }>("select current_setting('request.headers', true) h");
-    return { j: rows[0].j as { riepilogo: { sub: string }; contratto: string }, h: dopo.rows[0].h };
+    return { j: rows[0].j, h: dopo.rows[0].h };
   });
   expect(r.j.riepilogo.sub).toBe(A);
   expect(r.j.contratto).toBe(A);
