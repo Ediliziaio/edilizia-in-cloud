@@ -32,6 +32,7 @@ vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => stato.confe
 vi.mock("@/components/notifications/AvvisiPerEvento", () => ({
   AvvisiPerEvento: () => <section id="avvisi"><h2>Avvisi</h2></section>,
 }));
+vi.mock("@/components/notifications/ChiRiceveEmailGenerali", () => ({ ChiRiceveEmailGenerali: (): null => null }));
 vi.mock("@/components/automazioni/BulkScheduleWizard", () => ({ BulkScheduleWizard: (): null => null }));
 vi.mock("sonner", () => ({ toast: { success: stato.successo, error: stato.errore } }));
 vi.mock("@/integrations/supabase/client", () => ({

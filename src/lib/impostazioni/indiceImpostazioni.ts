@@ -215,6 +215,7 @@ export const SETTINGS_INDEX: VoceIndice[] = [
   // Le sezioni di Notifiche (ognuna con la sua àncora). I messaggi programmati sono dell'amministratore e non ci sono da telefono.
   { title: "Notifiche · Orari di silenzio", url: `${BASE}/notifiche#orari-di-silenzio`, parent: "notifiche", description: "La fascia in cui non vuoi essere disturbato", keywords: ["silenzio", "orari di silenzio", "non disturbare", "quiet hours", "fascia oraria", "notte"] },
   { title: "Notifiche · Messaggi automatici", url: `${BASE}/notifiche#messaggi-automatici`, parent: "notifiche", description: "Su quali canali ti scrive Silvio con briefing e promemoria, e in che ordine", keywords: ["messaggi automatici", "canali", "telegram", "ordine di preferenza", "chat silvio", "briefing", "promemoria", "fallback"] },
+  { title: "Notifiche · Email delle commesse generali", url: `${BASE}/notifiche#email-commesse-generali`, parent: "notifiche", description: "Scegli chi riceve per email le scadenze delle commesse generali", keywords: ["email commesse generali", "scadenze", "destinatari", "chi riceve", "fine lavori", "garanzie", "documenti mancanti"] },
   { title: "Notifiche · Messaggi programmati", url: `${BASE}/notifiche#messaggi-programmati`, parent: "notifiche", description: "I messaggi che l'amministratore manda a orari fissi a operai, staff e colleghi", keywords: ["messaggi programmati", "pianificati", "orari fissi", "briefing del mattino", "promemoria agli operai", "messaggio agli operai", "invio programmato"], desktopOnly: true },
 ];
 

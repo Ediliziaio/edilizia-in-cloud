@@ -165962,6 +165962,11 @@ export type Database = {
         Args: { p_company_id: string; p_user_id: string }
         Returns: Json
       }
+      generali_email_imposta: {
+        Args: { p_attiva: boolean; p_company: string; p_user: string }
+        Returns: boolean
+      }
+      generali_email_persone: { Args: { p_company: string }; Returns: Json }
       generali_rimetti_utente: { Args: { p_prima: Json }; Returns: undefined }
       generali_trova: {
         Args: { p_cerca: string; p_dati: Json }
