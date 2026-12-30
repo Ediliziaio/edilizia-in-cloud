@@ -34,6 +34,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 
+import { restrictedColumns } from "@/integrations/supabase/columnAccess";
 import { supabase } from '@/integrations/supabase/client';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
 import { useFirmaElettronicaAuthorization } from '@/hooks/useFirmaElettronicaAuthorization';
@@ -319,12 +320,19 @@ function ArchivioAzienda() {
           ),
           readOptionalRows<QuoteSignatureRow>(
             shouldFetchLegacyQuotes
-              ? supabase
+              ? (restrictedColumns
+                ? supabase
+                  .from("quotes")
+                  .select("id, quote_number, client_name, client_email, title, status, sent_at, created_at, signed_at, expires_at, refused_at, total")
+                  .eq("company_id", companyId!)
+                  .in("status", legacyQuoteStatuses)
+                  .filter("has_signature_token", "eq", "true")
+                : supabase
                   .from("quotes")
                   .select("id, quote_number, client_name, client_email, title, status, signature_token, sent_at, created_at, signed_at, expires_at, refused_at, total")
                   .eq("company_id", companyId!)
                   .in("status", legacyQuoteStatuses)
-                  .not("signature_token", "is", null)
+                  .not("signature_token", "is", null))
                   .order("created_at", { ascending: false })
                   .order("id", { ascending: false }).range(offset, offset + SIGNATURE_ARCHIVE_PAGE_SIZE)
                   .abortSignal(optionalTimeout.signal) as unknown as PromiseLike<{ data: QuoteSignatureRow[] | null; error?: unknown }>

@@ -128,7 +128,7 @@ export function useMyTimbratureMese(profiloId: string | undefined, mese: string)
       const end = format(endOfMonth(new Date(Number(y), Number(m) - 1)), "yyyy-MM-dd");
       const { data, error } = await supabase
         .from("hr_timbrature")
-        .select("*")
+        .select("id,company_id,profilo_id,tipo,timestamp,data_evento,ora_evento")
         .eq("profilo_id", profiloId!)
         .gte("data_evento", start)
         .lte("data_evento", end)
