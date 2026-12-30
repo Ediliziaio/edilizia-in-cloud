@@ -24,7 +24,7 @@ export type EsitoRicerca =
 
 export function normalizza(testo: string): string {
   return testo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/e-mail/g, "email").replace(/%/g, " per cento ").replace(/[^a-z0-9]+/g, " ").trim();
+    .replace(/\b(nn)\b/g, "non").replace(/\b(xke|xche|xk)\b/g, "perche").replace(/e-mail/g, "email").replace(/%/g, " per cento ").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 /** Toglie la desinenza: fattura/fatture, scartata/scartato, cliente/clienti. Le parole corte restano intere. */
@@ -39,9 +39,9 @@ const radici = (testo: string) => normalizza(testo).split(" ").filter(Boolean).m
 
 const FRASI = CONCETTI.flatMap(c => c.frasi.map(f => ({ id: "#" + c.id, frase: radici(f) })))
   .sort((a, b) => b.frase.length - a.frase.length);
-/** Le frasi per prima parola: leggere un testo non deve provarle tutte, sono migliaia per ventimila testi. */
-const PER_PRIMA = new Map<string, number[]>();
-FRASI.forEach(({ frase }, i) => { const p = frase.split(" ")[0]; PER_PRIMA.set(p, [...(PER_PRIMA.get(p) ?? []), i]); });
+/** Le frasi per le prime due parole: leggere un testo non deve provarle tutte, sono migliaia per ventimila testi. */
+const PER_INIZIO = new Map<string, number[]>();
+FRASI.forEach(({ frase }, i) => { const k = frase.split(" ", 2).join(" "); const elenco = PER_INIZIO.get(k); if (elenco) elenco.push(i); else PER_INIZIO.set(k, [i]); });
 const VERBI = new Map(Object.entries(AZIONI).flatMap(([azione, parole]) => parole.map(p => [p, azione] as const)));
 
 export interface Lettura { concetti: Set<string>; parole: string[]; azioni: Set<string> }
@@ -61,8 +61,13 @@ export function leggi(testo: string): Lettura {
   const frase = ` ${radici(pulito.replace(/\b(?:mi |ci )?dev(?:o|i|e|ono)(?: ancora)? (?!pagare|saldare|incassare|prendere|ricevere|avere)(?=\w+(?:are|ere|ire|armi|irmi|ermi)\b)/g, ""))} `;
   const concetti = new Set<string>();
   let resto = frase;
-  const possibili = [...new Set(frase.trim().split(" "))].flatMap(p => PER_PRIMA.get(p) ?? []).sort((a, b) => a - b);
-  for (const f of possibili.map(i => FRASI[i])) {
+  const scritte = frase.trim().split(" ");
+  const possibili = new Set<number>();
+  scritte.forEach((p, i) => {
+    for (const n of PER_INIZIO.get(p) ?? []) possibili.add(n);
+    if (i + 1 < scritte.length) for (const n of PER_INIZIO.get(`${p} ${scritte[i + 1]}`) ?? []) possibili.add(n);
+  });
+  for (const f of [...possibili].sort((a, b) => a - b).map(i => FRASI[i])) {
     if (!frase.includes(` ${f.frase} `)) continue;
     concetti.add(f.id);
     resto = resto.split(` ${f.frase} `).join("  ");
@@ -109,6 +114,13 @@ const PRIMA_DI_RISPONDERE: { se: RegExp; chiedi: string; guide: string[] }[] = [
     chiedi: "Lo cerchi dal computer o dal telefono? Dal computer togli prima i filtri e scegli «Tutti gli anni». Dal telefono si vedono solo i lavori assegnati a te.", guide: ["comm-azzerare-filtri-ricerca", "comm-squadra-pubblica", "acc-decidere-permessi"] },
   { se: /^(il |i )?(cost[oi]|margine|guadagno) (della |del |di una |di un )?(commessa|cantiere|lavoro) (e |sono |mi sembra )?(sbagliat[oi]|non torna(no)?|errat[oi]|stran[oi])$/,
     chiedi: "Quale numero non torna: materiali, manodopera, ditte esterne o il totale? Apri la voce e guarda da quale documento arriva.", guide: ["comm-guadagno", "acq-fattura-confronto-ordine", "cant-rapportino-ufficio"] },
+  // Guai tecnici senza una guida: meglio una risposta breve che una guida di un altro lavoro.
+  { se: /\b(pagina|schermata|schermo) (e |resta |rimane )?(tutt[oa] )?bianc[oa]\b|\b(programma|gestionale|sito|app|pagina)\b.*\b(lent[oa]|non (si )?(carica|apre))\b|^(e )?(tutto )?(molto )?lent[oa]$/,
+    chiedi: "Ricarica la pagina (Ctrl+R, sul Mac ⌘+R). Se resta così prova un’altra connessione, poi scrivi all’assistenza indicando pagina e ora.", guide: [] },
+  { se: /\b(install\w+|scaric\w+|mett\w+)\b.*\b(telefono|cellulare|smartphone|iphone|android)\b|\b(install\w+|scaric\w+) (l )?app\b/,
+    chiedi: "Apri il gestionale dal browser del telefono. Su iPhone: Condividi, poi «Aggiungi alla schermata Home». Su Android: menu del browser, poi «Installa app».", guide: ["cant-foto-telefono"] },
+  { se: /\b(non (vedo|trovo|c e|mi compare|compare|appare)|manca|sparit[oa])\b.*\b(pulsante|bottone|tasto|voce (di|del) menu)\b/,
+    chiedi: "Di solito è un permesso: chiedi a chi gestisce gli utenti nella tua azienda. Sul telefono controlla anche in fondo alla pagina.", guide: ["acc-decidere-permessi"] },
 ];
 
 function daChiedere(domanda: string): { chiedi: string; guide: string[] } | undefined {
@@ -125,7 +137,15 @@ const SPECIFICI = new Set([...FATTI, "#notacredito", "#proforma", "#bozza", "#fo
 const CONTORNO = new Set(CONCETTI.filter(c => c.contorno).map(c => "#" + c.id));
 const insieme = (l: Lettura) => new Set([...l.concetti, ...l.parole]);
 
+const PRONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
+/** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
 export function creaRicerca(guide: GuidaIndicizzata[]) {
+  let motore = PRONTI.get(guide);
+  if (!motore) PRONTI.set(guide, motore = prepara(guide));
+  return motore;
+}
+
+function prepara(guide: GuidaIndicizzata[]) {
   const presenze = new Map<string, number>();
   const voci: Voce[] = guide.map(guida => {
     const pesi = new Map<string, number>();

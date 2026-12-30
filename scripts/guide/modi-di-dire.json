@@ -13,7 +13,8 @@
   "dove carico il logo per i documenti",
   "mettere il logo sul preventivo",
   "cambiare intestazione dei documenti",
-  "carta intestata della ditta"
+  "carta intestata della ditta",
+  "aggiungere il mio logo sul preventivo"
  ],
  "19": [
   "invitare un cliente nel portale e verificare cosa vede",
@@ -21,7 +22,10 @@
   "controllare cosa vede il cliente nel portale",
   "dare al cliente l'accesso",
   "area riservata del cliente",
-  "invitare il cliente"
+  "invitare il cliente",
+  "portale per il cliente",
+  "il cliente può vedere il suo lavoro online",
+  "come vede il cliente l'avanzamento"
  ],
  "46": [
   "trasferire attività e responsabilità a un collega?",
@@ -88,7 +92,9 @@
  "159": [
   "quanti crediti mi restano",
   "consumo dell'intelligenza artificiale",
-  "crediti finiti"
+  "crediti finiti",
+  "ricaricare i crediti",
+  "comprare altri crediti"
  ],
  "160": [
   "aggiungere una fase di lavoro a una commessa esistente",
@@ -193,7 +199,9 @@
   "La fattura è arrivata al commercialista ma qui non la vedo. Cosa verifico?",
   "il commercialista ha la fattura e io no",
   "fattura del fornitore che non vedo",
-  "non mi arriva la fattura elettronica"
+  "non mi arriva la fattura elettronica",
+  "non mi arriva la fattura del fornitore",
+  "la fattura del fornitore non si vede"
  ],
  "393": [
   "impostare numerazione e serie dei documenti",
@@ -210,7 +218,9 @@
   "collegare la banca e verificare il primo aggiornamento?",
   "collegare la banca",
   "agganciare il conto corrente",
-  "vedere i movimenti in automatico"
+  "vedere i movimenti in automatico",
+  "collegare il conto della banca",
+  "collegare il mio conto corrente"
  ],
  "426": [
   "rinnovare un collegamento bancario scaduto",
@@ -303,7 +313,9 @@
  "536": [
   "gestire carburante, chilometri e spese del mezzo",
   "dove metto rifornimenti e litri del furgone?",
-  "registrare il gasolio dei mezzi"
+  "registrare il gasolio dei mezzi",
+  "spese carburante del furgone",
+  "rifornimenti del furgone"
  ],
  "565": [
   "configurare una campagna e fare un invio di prova",
@@ -412,7 +424,9 @@
  "910": [
   "controllare crediti e consumi AI",
   "quanti crediti AI mi restano",
-  "dove vedo quanto sto consumando con l'intelligenza artificiale"
+  "dove vedo quanto sto consumando con l'intelligenza artificiale",
+  "quanti crediti ai mi restano",
+  "quanto credito mi resta"
  ],
  "936": [
   "Il prezzo 12,50 risulta 1.250. Come fermo e correggo l’importazione?",
@@ -989,7 +1003,8 @@
   "inserisco un privato con indirizzo del cantiere diverso",
   "cliente privato con cantiere a un altro indirizzo",
   "la casa da ristrutturare non è la residenza",
-  "aggiungere un cliente"
+  "aggiungere un cliente",
+  "registrare un nuovo cliente in anagrafica"
  ],
  "cli-importa-excel": [
   "ho la lista dei clienti su excel",
@@ -1072,7 +1087,10 @@
   "copiare un'offerta",
   "nuova versione del preventivo",
   "cambiare il preventivo senza perdere il primo",
-  "revisione dell'offerta"
+  "revisione dell'offerta",
+  "modificare un preventivo già inviato",
+  "cambiare un preventivo che ho già mandato",
+  "copiare un preventivo già fatto"
  ],
  "VEN-1829": [
   "preparare l offerta da firmare",
@@ -1088,7 +1106,8 @@
   "controllare il preventivo prima di spedirlo",
   "preventivo firmato su carta",
   "segnare accettato il preventivo",
-  "allegare la copia firmata"
+  "allegare la copia firmata",
+  "mandare il preventivo da firmare"
  ],
  "VEN-1837": [
   "il cliente dice che non gli è arrivato il preventivo",
@@ -1161,7 +1180,8 @@
   "aprire una commessa direttamente senza preventivo?",
   "creare la commessa a mano",
   "nuova commessa",
-  "aprire un lavoro senza preventivo"
+  "aprire un lavoro senza preventivo",
+  "aprire una nuova commessa di lavoro"
  ],
  "comm-fasi": [
   "dividere il lavoro in fasi",
@@ -1239,7 +1259,11 @@
   "sostituire un operaio assente senza perdere il turno?",
   "operaio malato chi metto",
   "sostituire uno che manca",
-  "cambiare persona nel turno"
+  "cambiare persona nel turno",
+  "assegnare gli operai a un cantiere",
+  "mettere gli operai su un cantiere",
+  "spostare un operaio su un altro cantiere",
+  "chi mando in cantiere domani"
  ],
  "comm-squadra-pubblica": [
   "avvisare la squadra di dove andare",
@@ -1346,7 +1370,10 @@
   "correggere le ore di uno solo",
   "rettificare una voce del rapportino",
   "ore sul cantiere sbagliato",
-  "spostare le ore su un altro cantiere"
+  "spostare le ore su un altro cantiere",
+  "correggere le ore di un operaio",
+  "ore sbagliate di un operaio",
+  "l'operaio ha segnato ore sbagliate"
  ],
  "pers-ferie-malattia": [
   "un dipendente è in malattia",
@@ -1358,7 +1385,9 @@
   "inserire malattia e permessi",
   "segnare le ferie",
   "operaio in malattia",
-  "permesso di mezza giornata"
+  "permesso di mezza giornata",
+  "richiesta permesso",
+  "chiedere un permesso"
  ],
  "comm-sal": [
   "fare il sal",
@@ -1421,7 +1450,8 @@
   "calcolare la marginalità prevista a fine lavori?",
   "quanto guadagnerò alla fine",
   "margine previsto",
-  "come chiudo il cantiere"
+  "come chiudo il cantiere",
+  "il cantiere è in perdita come lo capisco"
  ],
  "comm-foto-documenti": [
   "dove metto le foto del lavoro",
@@ -1568,7 +1598,11 @@
   "correggere una fattura trasmessa",
   "emettere una nota di credito totale o parziale?",
   "fare una nota di credito",
-  "stornare tutta la fattura"
+  "stornare tutta la fattura",
+  "ho sbagliato l'importo in fattura",
+  "importo sbagliato in una fattura già mandata",
+  "fattura sbagliata",
+  "ho una fattura sbagliata"
  ],
  "fatt-bozza-correggi-elimina": [
   "ho sbagliato una fattura non ancora mandata",
@@ -1586,7 +1620,8 @@
   "modificare come paga il cliente nella bozza",
   "eliminare una bozza",
   "cancellare fattura",
-  "eliminare una fattura"
+  "eliminare una fattura",
+  "ho sbagliato l'importo nella bozza della fattura"
  ],
  "fatt-pagare-fornitore": [
   "devo pagare il fornitore",
@@ -1596,7 +1631,8 @@
   "registro il pagamento a un fornitore",
   "ho pagato il fornitore",
   "segnare pagata una fattura fornitore",
-  "registrare un pagamento"
+  "registrare un pagamento",
+  "pagare il subappaltatore"
  ],
  "scad-da-pagare": [
   "cosa devo pagare questo mese",
@@ -1613,7 +1649,11 @@
   "fornitori da pagare entro venerdì",
   "chi pago per primo",
   "piano dei pagamenti",
-  "preparare i bonifici ai fornitori"
+  "preparare i bonifici ai fornitori",
+  "dove vedo le fatture che devo pagare",
+  "fatture ancora da pagare",
+  "quali fatture devo pagare ai fornitori",
+  "scadenze di questo mese"
  ],
  "fatt-importare-fattura-fornitore": [
   "è arrivata la fattura del grossista",
@@ -1633,7 +1673,9 @@
   "Dove scarico la prima nota da dare al commercialista?",
   "dare la prima nota al commercialista",
   "scaricare i dati per lo studio",
-  "documenti per il commercialista"
+  "documenti per il commercialista",
+  "esportare le fatture per il commercialista",
+  "mandare le fatture al commercialista"
  ],
  "acq-ordine-fornitore": [
   "ordinare materiale",
@@ -1655,7 +1697,9 @@
   "comprare materiale per la commessa",
   "mandare l'ordine al fornitore",
   "il fornitore ha confermato",
-  "segnare la conferma d'ordine"
+  "segnare la conferma d'ordine",
+  "ordinare materiale al fornitore",
+  "fare un ordine al fornitore"
  ],
  "acq-bolla-ricevuta": [
   "è arrivato il camion con la merce",
@@ -1683,7 +1727,8 @@
   "trasformare una foto di un DDT in una bozza da verificare?",
   "foto della bolla letta da sola",
   "dalla foto alla bolla",
-  "la bolla la compila lui"
+  "la bolla la compila lui",
+  "è arrivata la merce con la bolla"
  ],
  "mag-carico": [
   "mettere in magazzino quello che è arrivato",
@@ -1697,7 +1742,9 @@
   "prima giacenza",
   "caricare materiale in magazzino",
   "è arrivata roba da mettere a deposito",
-  "carico di magazzino"
+  "carico di magazzino",
+  "è arrivata la merce",
+  "è arrivato il materiale"
  ],
  "mag-scarico-commessa": [
   "ho portato del materiale in cantiere",
@@ -1713,7 +1760,9 @@
   "scaricare materiale su una commessa e verificarne il costo?",
   "scaricare materiale sul cantiere",
   "prendere roba dal magazzino",
-  "quanto costa il materiale usato"
+  "quanto costa il materiale usato",
+  "spostare materiale dal magazzino al cantiere",
+  "portare materiale in cantiere dal magazzino"
  ],
  "mag-reso-cantiere": [
   "è avanzata roba dal cantiere",
@@ -1750,7 +1799,10 @@
   "correggere le quantità dopo l'inventario",
   "i pezzi contati sono diversi",
   "fare l'inventario",
-  "correggere la quantità in magazzino"
+  "correggere la quantità in magazzino",
+  "inventario magazzino",
+  "quanto materiale ho in magazzino",
+  "contare la merce in magazzino"
  ],
  "fatt-creare-stampare-ddt": [
   "documento di trasporto per il furgone",
@@ -1780,7 +1832,9 @@
   "distinguere utente, dipendente e operatore esterno?",
   "differenza tra utente e dipendente",
   "devo fare utente o dipendente",
-  "operatore esterno cos'è"
+  "operatore esterno cos'è",
+  "dare l'accesso al mio geometra",
+  "dare l'accesso a un collaboratore"
  ],
  "acc-decidere-permessi": [
   "consentire all’operaio di vedere solo i cantieri assegnati",
@@ -1885,7 +1939,9 @@
   "assumo un operaio e gli do l'accesso",
   "assumere un operaio",
   "nuovo dipendente",
-  "collegare il dipendente al suo utente"
+  "collegare il dipendente al suo utente",
+  "aggiungere un nuovo dipendente",
+  "inserire un operaio assunto"
  ],
  "cassa-contanti": [
   "inserire manualmente un’entrata in prima nota",
@@ -1970,7 +2026,8 @@
   "cambiato cellulare non mi entra più",
   "il codice arriva sul telefono vecchio",
   "ho perso il telefono e non accedo",
-  "rifare la password"
+  "rifare la password",
+  "dimenticata la password"
  ],
  "sede-aggiungi-seconda": [
   "configurare sedi e depositi",
@@ -2365,7 +2422,9 @@
   "aggiorno solo il listino di un subappaltatore?",
   "aggiornare i prezzi di una ditta",
   "il subappaltatore ha cambiato i prezzi",
-  "listino nuovo della ditta esterna"
+  "listino nuovo della ditta esterna",
+  "listino prezzi aggiornare",
+  "aggiornare i prezzi del listino"
  ],
  "costi-listino-ditta-errata": [
   "correggere un listino associato alla ditta sbagliata",
@@ -2472,7 +2531,8 @@
   "calcolare sfrido e arrotondare alle confezioni?",
   "calcolare lo sfrido",
   "dieci per cento in più di piastrelle",
-  "arrotondare alle scatole"
+  "arrotondare alle scatole",
+  "calcolare i metri quadri delle piastrelle"
  ],
  "VEN-computo-voce-libera": [
   "creare una lavorazione a corpo o a misura?",
@@ -2579,7 +2639,9 @@
   "trovare costi duplicati tra ordini, DDT, rapportini e fatture?",
   "costo contato due volte",
   "stesso materiale in bolla e fattura",
-  "costi doppi nella commessa"
+  "costi doppi nella commessa",
+  "il prezzo del fornitore è diverso dall'ordine",
+  "il fornitore mi ha fatto pagare un prezzo diverso"
  ],
  "cant-stimare-ore-squadra": [
   "stimare le ore necessarie e il costo della squadra?",
@@ -2635,7 +2697,9 @@
  "mezzi-chi-lo-guida": [
   "dov'è il furgone",
   "chi sta guidando",
-  "trovare un mezzo"
+  "trovare un mezzo",
+  "chi ha il furgone",
+  "chi sta usando il furgone"
  ],
  "mezzi-viaggio-gasolio": [
   "gasolio del furgone",
@@ -2758,12 +2822,80 @@
   "cosa controllo a fine lavori",
   "chiudere la commessa",
   "margine finale del cantiere",
-  "lavoro finito cosa faccio"
+  "lavoro finito cosa faccio",
+  "chiudere una commessa",
+  "chiudere il cantiere",
+  "il lavoro è finito come chiudo la commessa"
  ],
  "pers-corsi-scadenza": [
   "associare attestati e idoneità ai lavoratori?",
   "corso sicurezza dell'operaio",
   "attestato scaduto",
   "idoneità del medico"
+ ],
+ "pers-chi-lavora-oggi": [
+  "chi lavora oggi",
+  "dove sono gli operai oggi"
+ ],
+ "cli-doppio-con-fatture": [
+  "cliente doppio come li unisco",
+  "unire due clienti uguali"
+ ],
+ "251": [
+  "caricare il listino del fornitore",
+  "importare il listino del fornitore"
+ ],
+ "1510": [
+  "disegnare la planimetria",
+  "disegnare la pianta di una casa",
+  "fare la piantina"
+ ],
+ "514": [
+  "collegare whatsapp",
+  "collegare il mio numero whatsapp"
+ ],
+ "497": [
+  "collegare google ads"
+ ],
+ "1435": [
+  "richiedere recensioni",
+  "chiedere una recensione al cliente",
+  "come ottengo le recensioni"
+ ],
+ "158": [
+  "disdire l'abbonamento",
+  "annullare l'abbonamento",
+  "non voglio più rinnovare"
+ ],
+ "125": [
+  "cancellare il mio account",
+  "chiudere il mio account"
+ ],
+ "124": [
+  "backup dei miei dati",
+  "scaricare tutti i miei dati",
+  "copia di sicurezza dei dati"
+ ],
+ "3": [
+  "cambiare partita iva"
+ ],
+ "fatt-numero-di-partenza": [
+  "numerazione fatture da 150",
+  "far partire le fatture dal numero 150"
+ ],
+ "1383": [
+  "contratto da far firmare",
+  "far firmare il contratto al cliente"
+ ],
+ "1062": [
+  "cedolini ai dipendenti",
+  "dove vedo le buste paga"
+ ],
+ "1818": [
+  "punto di pareggio",
+  "quanto devo fatturare per non perdere"
+ ],
+ "iva-quanto-versare": [
+  "quanto iva devo pagare questo mese"
  ]
 }
