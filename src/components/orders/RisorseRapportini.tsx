@@ -1,12 +1,28 @@
+import { Building2, Ruler, Search, Truck, UsersRound } from "lucide-react";
+import { SezioneCantiere } from "./SezioneCantiere";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { nomeCantiere, personeDi, statoDi, type RapportinoRiga } from "@/lib/orders/rapportiniMese";
+import {
+  nomeCantiere,
+  personeDi,
+  statoDi,
+  type RapportinoRiga,
+} from "@/lib/orders/rapportiniMese";
 import { leggiValori } from "../../../supabase/functions/_shared/moduliCantiere";
-import { conImpieghi, colonneImpieghi, type Impiego } from "../../../supabase/functions/_shared/mezziGiornale";
+import {
+  conImpieghi,
+  colonneImpieghi,
+  type Impiego,
+} from "../../../supabase/functions/_shared/mezziGiornale";
 
-type Voce = { tipo: string; nome: string; quantita: number | null; unita: string };
+type Voce = {
+  tipo: string;
+  nome: string;
+  quantita: number | null;
+  unita: string;
+};
 function risorse(r: RapportinoRiga): Voce[] {
   const voci: Voce[] = personeDi(r).map((p) => ({
     tipo: p.ditta ? "Ditte" : "Persone",
@@ -16,10 +32,17 @@ function risorse(r: RapportinoRiga): Voce[] {
   }));
   for (const m of Array.isArray(r.mezzi_usati) ? r.mezzi_usati : []) {
     if (m?.nome)
-      voci.push({ tipo: "Mezzi", nome: m.nome, quantita: m.ore == null ? null : Number(m.ore), unita: "h" });
+      voci.push({
+        tipo: "Mezzi",
+        nome: m.nome,
+        quantita: m.ore == null ? null : Number(m.ore),
+        unita: "h",
+      });
   }
   for (const f of Array.isArray(r.fasi_lavorate) ? r.fasi_lavorate : []) {
-    for (const v of Array.isArray(f?.sottofasi_avanzate) ? f.sottofasi_avanzate : []) {
+    for (const v of Array.isArray(f?.sottofasi_avanzate)
+      ? f.sottofasi_avanzate
+      : []) {
       if (v?.quantita != null)
         voci.push({
           tipo: "Lavorazioni",
@@ -45,7 +68,9 @@ export function RisorseRapportini({
   const [aperto, mostra] = useState(false);
   const [tipo, scegli] = useState("Persone");
   const [filtro, cerca] = useState("");
-  const validi = righe.filter((r) => ["inviato", "approvato"].includes(statoDi(r)));
+  const validi = righe.filter((r) =>
+    ["inviato", "approvato"].includes(statoDi(r)),
+  );
   const registro = useQuery({
     queryKey: ["rapportini-impieghi", azienda, validi.map((r) => r.id)],
     enabled: aperto && tipo === "Mezzi" && !!azienda,
@@ -72,45 +97,70 @@ export function RisorseRapportini({
   });
   const righeVisibili = aperto
     ? conImpieghi(validi, registro.data ?? []).flatMap((r) => {
-        const stato = leggiValori(r.campi_extra).find((c) => c.chiave === "stato_lavoro")?.valore;
-        const autore = r.compilatore || [r.operaio?.first_name, r.operaio?.last_name].filter(Boolean).join(" ");
+        const stato = leggiValori(r.campi_extra).find(
+          (c) => c.chiave === "stato_lavoro",
+        )?.valore;
+        const autore =
+          r.compilatore ||
+          [r.operaio?.first_name, r.operaio?.last_name]
+            .filter(Boolean)
+            .join(" ");
         return risorse(r)
           .filter(
             (v) =>
-              v.tipo === tipo && v.nome.toLocaleLowerCase("it").includes(filtro.trim().toLocaleLowerCase("it")),
+              v.tipo === tipo &&
+              v.nome
+                .toLocaleLowerCase("it")
+                .includes(filtro.trim().toLocaleLowerCase("it")),
           )
           .map((v) => ({ r, v, autore, stato }));
       })
     : [];
   return (
-    <details onToggle={(e) => mostra(e.currentTarget.open)} className="rounded-xl border bg-card px-4">
-      <summary className="cursor-pointer py-3 text-sm font-semibold">
-        {t("Persone, ditte, mezzi e quantità")}
-      </summary>
+    <SezioneCantiere
+      icona={UsersRound}
+      titolo={t("Persone, ditte, mezzi e quantità")}
+      onToggle={mostra}
+    >
       {aperto && (
-        <div className="space-y-3 pb-3">
+        <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            {["Persone", "Ditte", "Mezzi", "Lavorazioni"].map((k) => (
-              <button
-                type="button"
-                key={k}
-                aria-pressed={tipo === k}
-                className="rounded-full border px-3 py-2 text-xs font-medium aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
-                onClick={() => {
-                  scegli(k);
-                  cerca("");
-                }}
-              >
-                {t(k)}
-              </button>
-            ))}
-            <input
-              aria-label={t("Cerca risorsa")}
-              placeholder={t("Cerca per nome")}
-              value={filtro}
-              onChange={(e) => cerca(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm max-sm:basis-full"
-            />
+            <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:w-auto sm:grid-cols-4 dark:bg-muted">
+              {Object.entries({
+                Persone: UsersRound,
+                Ditte: Building2,
+                Mezzi: Truck,
+                Lavorazioni: Ruler,
+              }).map(([k, Icona]) => (
+                <button
+                  type="button"
+                  key={k}
+                  aria-pressed={tipo === k}
+                  className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-1.5 text-xs font-medium text-slate-600 hover:bg-card aria-pressed:bg-orange-50 aria-pressed:font-semibold aria-pressed:text-[color:var(--blu)] aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-orange-200 aria-pressed:[&_svg]:text-orange-600 dark:text-white dark:aria-pressed:bg-background dark:aria-pressed:text-white"
+                  onClick={() => {
+                    scegli(k);
+                    cerca("");
+                  }}
+                >
+                  <Icona aria-hidden className="size-4 shrink-0" />
+                  {t(k)}
+                </button>
+              ))}
+            </div>
+            <label className="relative flex min-w-0 flex-1 items-center max-sm:basis-full sm:min-w-44">
+              <Search
+                aria-hidden
+                className="absolute left-3 size-4 text-slate-500"
+              />
+              <input
+                type="search"
+                aria-label={t("Cerca risorsa")}
+                placeholder={t("Cerca per nome")}
+                value={filtro}
+                onChange={(e) => cerca(e.target.value)}
+                className="h-11 w-full rounded-xl border bg-background pl-9 pr-2 text-base sm:text-sm"
+              />
+            </label>
           </div>
           {tipo === "Mezzi" && registro.isError ? (
             <button type="button" onClick={() => void registro.refetch()}>
@@ -119,28 +169,44 @@ export function RisorseRapportini({
           ) : tipo === "Mezzi" && registro.isLoading ? (
             <p role="status">{t("Caricamento…")}</p>
           ) : !righeVisibili.length ? (
-            <p className="text-sm">{t("Nessuna voce nei rapportini inviati o approvati.")}</p>
+            <p role="status" className="rounded-lg bg-muted p-3 text-sm">
+              {filtro.trim()
+                ? t("Nessun risultato")
+                : t("Nessuna voce nei rapportini inviati o approvati.")}
+            </p>
           ) : (
-            <div className="max-h-80 divide-y overflow-auto">
+            <div className="max-h-80 divide-y overflow-auto border-t">
               {righeVisibili.map(({ r, v, autore, stato }, i) => (
                 <button
                   key={r.id + i}
                   type="button"
                   onClick={() => apri(r.id)}
-                  className="grid w-full grid-cols-[1fr_auto] items-center gap-3 p-2 text-left text-sm hover:bg-muted"
+                  className="grid w-full grid-cols-[minmax(0,1fr)_fit-content(45%)] items-center gap-2 px-1 py-3 text-left text-sm hover:bg-muted"
                 >
                   <span className="min-w-0 break-words">
-                    <strong>{v.nome}</strong> · {nomeCantiere(r)}
+                    <strong className="font-semibold text-[color:var(--blu)] dark:text-white">
+                      {v.nome}
+                    </strong>
+                    <span className="block text-xs leading-5">
+                      {nomeCantiere(r)} ·{" "}
+                      {r.data_lavoro.split("-").reverse().join("/")}
+                    </span>
                     <span className="block text-xs text-muted-foreground">
-                      {r.data_lavoro.split("-").reverse().join("/")} · {t("Compilato da")} {autore || "—"}{" "}
+                      {t("Compilato da")} {autore || "—"}{" "}
                       {typeof stato === "string" && " · " + stato}
                     </span>
                   </span>
-                  <span className="text-right font-semibold tabular-nums">
+                  <span className="min-w-0 break-words text-right font-semibold tabular-nums">
                     {v.quantita == null || !Number.isFinite(v.quantita)
                       ? "—"
-                      : v.quantita.toLocaleString("it-IT", { maximumFractionDigits: 4 }) + " " + v.unita}
-                    <span className="block text-xs font-normal">
+                      : v.quantita.toLocaleString("it-IT", {
+                          maximumFractionDigits: 4,
+                        }) +
+                        " " +
+                        v.unita}
+                    <span
+                      className={`mt-1 block rounded-md px-2 py-1 text-[11px] font-medium leading-tight ${r.da_ricontrollare ? "bg-orange-100 text-orange-900" : statoDi(r) === "approvato" ? "bg-emerald-50 text-emerald-800" : "bg-blue-50 text-blue-800"}`}
+                    >
                       {t(
                         r.da_ricontrollare
                           ? "Da ricontrollare"
@@ -156,6 +222,6 @@ export function RisorseRapportini({
           )}
         </div>
       )}
-    </details>
+    </SezioneCantiere>
   );
 }

@@ -216,6 +216,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   });
   const orders = rawOrders.filter((o) => o?.id && typeof o.id === "string" && o.id.length > 0);
 
+  const nomiCommesse = new Map(orders.map(o => [o.id, [o.order_code, o.description].filter(Boolean).join(" · ")]));
+
   // Fetch giornale entries
   const { data: entries = [], isLoading, isError: entriesError } = useQuery({
     queryKey: ["giornale-lavori", companyId, selectedOrderId, paginaDaAprire, dal, al],
@@ -909,9 +911,9 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         </Button>
       )}
       {canEditGiornale && (
-        <Button size="sm" className={orderIdFisso ? undefined : "bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600"} onClick={openNew}>
-          <Plus className="h-4 w-4" />
-          <span className={orderIdFisso ? undefined : "hidden sm:inline ml-1"}>{tr("Report")}</span>
+        <Button size="sm" className={BOTTONE_NUOVO} onClick={openNew}>
+          <NotebookPen aria-hidden className="size-4" />
+          {tr("Scrivi report")}
         </Button>
       )}
     </div>
@@ -959,11 +961,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
-      ) : entries.length === 0 && orderIdFisso ? (
+      ) : entriesError && !nelPeriodo.length ? null : entries.length === 0 && orderIdFisso ? (
         <EmptyRow icon={NotebookPen}>{tr("Nessun report giornaliero")}</EmptyRow>
       ) : !periodoValido ? (
         <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
-      ) : entries.length === 0 && incorporata ? (
+      ) : nelPeriodo.length === 0 && incorporata ? (
         !entriesError && <DocumentiVuoti icona={NotebookPen} mesePrima={periodo.mesePrima} tuttiIPeriodi={periodo.tuttiIPeriodi}>{tr("Nessun report giornaliero")}</DocumentiVuoti>
       ) : entries.length === 0 ? (
         <Card>
@@ -986,10 +988,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         <GiornaleTabella righe={entries as Parameters<typeof GiornaleTabella>[0]["righe"]} onApri={openEdit} />
       ) : (
         <div className="space-y-3">
-          {entries.map((entry: any) => (
+          {nelPeriodo.map((entry: any) => (
             <GiornaleCard
               key={entry.id}
               entry={entry}
+              commessa={nomiCommesse.get(entry.order_id)}
               onClick={() => openEdit(entry)}
             />
           ))}
@@ -1023,21 +1026,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         </OperationalSummary>
       )}
       {/* Header */}
-      {!incorporata && !orderIdFisso && (isMobile ? <TestataScheda titolo={tr("Giornale dei Lavori")} icona={NotebookPen}
-        nuovo={canEditGiornale ? { etichetta: tr("Scrivi report"), onClick: openNew } : undefined} /> : <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
-              <NotebookPen className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold text-slate-950 sm:text-2xl">{tr("Giornale dei Lavori")}</h1>
-              <p className="text-xs text-slate-600 sm:text-sm">{tr("Diario ufficiale del cantiere")}</p>
-            </div>
-          </div>
-          {azioni}
-        </div>
-      </div>)}
+      {!incorporata && !orderIdFisso && (
+        <TestataScheda titolo={tr("Giornale dei Lavori")} icona={NotebookPen}
+          azioni={isMobile ? undefined : azioni}
+          nuovo={isMobile && canEditGiornale ? { etichetta: tr("Scrivi report"), onClick: openNew } : undefined} />
+      )}
 
       {/* Order selector */}
       {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>
@@ -1055,8 +1048,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       <Sheet open={sheetOpen} onOpenChange={(open) => { if (!open) resetForm(); setSheetOpen(open); }}>
         <SheetContent side="bottom" className="h-[95dvh] overflow-y-auto px-4 sm:px-8 lg:px-[max(2rem,calc((100vw-960px)/2))]">
           <SheetHeader className="pb-4">
-            <SheetTitle className="flex items-center gap-2">
-              <NotebookPen className="h-5 w-5" />
+            <SheetTitle className="flex flex-wrap items-center gap-2 pr-7 text-left text-[color:var(--blu)] dark:text-white">
+              <NotebookPen aria-hidden className="size-5 shrink-0 text-orange-600" />
               {!editingEntry?.id ? tr("Report Giornaliero") : solaLettura ? tr("Pagina del giornale") : tr("Correggi il report")}
               {editingEntry?.id && (regole.stato === "firmata" ? (
                 <Badge variant="secondary" className="bg-green-100 text-green-700">
@@ -1647,19 +1640,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         />
       )}
 
-      {/* Mobile FAB — fixed above bottom nav */}
-      {canEditGiornale && (
-      <button
-        onClick={openNew}
-        className="md:hidden fixed right-4 z-40 flex items-center justify-center h-14 w-14 rounded-full bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-lg active:scale-95 transition-all"
-        aria-label={tr("Nuovo report giornaliero")}
-        // safe-area sull'OFFSET, non come padding interno: il padding schiacciava
-        // il content-box del cerchio h-14 e l'icona finiva decentrata/clippata
-        style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
-      >
-        <Plus className="h-7 w-7" aria-hidden="true" />
-      </button>
-      )}
+
 
       <AlertDialog open={!!bozzaDaScegliere} onOpenChange={(o) => { if (!o) setBozzaDaScegliere(null); }}>
         <AlertDialogContent>

@@ -1,3 +1,4 @@
+import "./rendicontiAzienda.css";
 import { usePreferenzeDocumentiCantiere } from "@/hooks/usePreferenzeDocumentiCantiere";
 import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 /**
@@ -220,7 +221,7 @@ export default function RendicontiAzienda() {
     { chiave: "numero", titolo: tr("N."), valore: (r) => r.numero, destra: true, classe: "w-10" },
     { chiave: "cantiere", titolo: tr("Cantiere"), valore: (r) => r.commessa_nome },
     { chiave: "committente", titolo: tr("Committente"), valore: (r) => r.committente_nome, classe: "w-36 max-md:hidden" },
-    { chiave: "contenuto", titolo: tr("Contenuto"), classe: "w-36 max-lg:hidden" },
+    { chiave: "contenuto", titolo: tr("Contenuto"), classe: "w-36" },
     { chiave: "righe", titolo: tr("Righe"), valore: (r) => r.righe, destra: true, classe: "w-12 max-xl:hidden" },
     { chiave: "fatturazione", titolo: tr("Fatturazione"), classe: "w-40 max-lg:hidden" },
     { chiave: "totale", titolo: tr("Totale"), valore: (r) => r.totale, destra: true, classe: "w-24" },
@@ -294,7 +295,7 @@ export default function RendicontiAzienda() {
 
   const voceGiro = giro.voce;
 
-  const viste = <VisteElenco valore={vista} onCambia={setVista} label={tr("Dividi i rendiconti")}
+  const viste = <VisteElenco className="max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&_button]:h-9 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:px-1" valore={vista} onCambia={setVista} label={tr("Dividi i rendiconti")}
     viste={[{ id: "elenco", nome: tr("Elenco") }, { id: "committenti", nome: tr("Per committente") }, { id: "dafatturare", nome: tr("Da fatturare") }, { id: "storico", nome: tr("Storico mensili") }]} />;
   const elencoRendiconti = !intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
                 : lettura.isLoading ? <Skeleton className="h-64 w-full rounded-xl" />
@@ -316,8 +317,8 @@ export default function RendicontiAzienda() {
               )
               : filtrati.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun rendiconto con questi filtri.")}</DocumentiVuoti>
               : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full table-fixed border-collapse text-xs max-sm:min-w-[41rem]">
+                <div className="rendiconti-elenco overflow-x-auto rounded-xl border border-slate-200 bg-card">
+                  <table className="w-full table-fixed border-collapse text-xs">
                     <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                     <thead>
                       <tr className="border-b bg-slate-50 text-left text-[11px] text-slate-500">
@@ -335,15 +336,15 @@ export default function RendicontiAzienda() {
                             onCheckedChange={() => scegli(sceltiIds.has(r.id) ? [...sceltiIds].filter((x) => x !== r.id) : [...sceltiIds, r.id])} />}</td>}
                           {tab.celle({
                             giorno: (
-                          <td className="whitespace-nowrap px-3 py-1.5">
+                          <td data-voce="giorno" className="whitespace-nowrap px-3 py-1.5">
                             <button type="button" onClick={() => apri(r)} className="text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{fmtSafeDate(r.data, "dd/MM/yyyy")}</button>
                           </td>
                             ),
                             numero: (
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-slate-500">{r.numero}</td>
+                          <td data-voce="numero" className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-slate-500"><span className="numero-prefisso">{tr("N.")} </span>{r.numero}</td>
                             ),
                             cantiere: (
-                          <td className="overflow-hidden px-2 py-1.5">
+                          <td data-voce="cantiere" className="overflow-hidden px-2 py-1.5">
                             <div className="flex min-w-0 items-center gap-1.5">
                               <button type="button" onClick={() => apri(r)} className="min-w-0 truncate text-left font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" title={r.descrizione_lavori ?? undefined}>
                                 {r.commessa_nome}{r.commessa_codice ? <span className="font-normal text-muted-foreground"> · {r.commessa_codice}</span> : null}
@@ -353,10 +354,10 @@ export default function RendicontiAzienda() {
                           </td>
                             ),
                             committente: (
-                          <td className="truncate px-2 py-1.5 text-xs text-slate-600 max-md:hidden">{r.committente_nome}</td>
+                          <td data-voce="committente" className="truncate px-2 py-1.5 text-xs text-slate-600 max-md:hidden">{r.committente_nome}</td>
                             ),
                             contenuto: (
-                          <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
+                          <td data-voce="contenuto" className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600">
                             {canEditOrders && !r.sciolte && rendicontoDaControllare(r) ?
                               <button type="button" className="font-medium text-primary hover:underline" onClick={()=>apri(r)}>
                                 {tr(r.da_ricontrollare ? "Ricontrolla" : !r.righe ? "Aggiungi voci" : r.senza_prezzo ? "Completa prezzi" : "Verifica e conferma")}
@@ -366,21 +367,21 @@ export default function RendicontiAzienda() {
                           </td>
                             ),
                             righe: (
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-slate-600 max-xl:hidden">{r.righe}</td>
+                          <td data-voce="righe" className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-slate-600 max-xl:hidden">{r.righe}</td>
                             ),
                             fatturazione: (
-                          <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs max-lg:hidden">{cellaFatturazione(r)}</td>
+                          <td data-voce="fatturazione" className="truncate whitespace-nowrap px-2 py-1.5 text-xs max-lg:hidden">{cellaFatturazione(r)}</td>
                             ),
                             totale: (
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
+                          <td data-voce="totale" className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
                             ),
                             stato: (
-                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium", r.da_ricontrollare ? "bg-orange-100 text-orange-900" : COLORE[r.stato])}
+                          <td data-voce="stato" className="whitespace-nowrap px-2 py-1.5"><span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium", r.da_ricontrollare ? "bg-orange-100 text-orange-900" : COLORE[r.stato])}
                             title={r.da_ricontrollare?.da ? tr("Corretto da {nome} dopo la conferma, il {data}: riguardalo.", { nome: r.da_ricontrollare.da, data: fmtSafeDate(r.da_ricontrollare.il, "dd/MM/yyyy HH:mm") }) : undefined}>
                             <IconaStato stato={r.da_ricontrollare ? "ricontrollo" : r.stato === "bozza" ? "attesa" : r.stato} />{r.da_ricontrollare ? tr("Da ricontrollare") : nomeStato[r.stato]}</span></td>
                             ),
                             pdf: (
-                          <td className="whitespace-nowrap px-2 py-1 text-right">
+                          <td data-voce="pdf" className="whitespace-nowrap px-2 py-1 text-right">
                             {canEditOrders && r.stato !== "annullato" && <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={e => { e.stopPropagation(); setSposta(r); }}>{tr("Sposta")}</Button>}
                             {r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-6 gap-1 px-2 text-xs" />}</td>
                             ),
@@ -458,7 +459,7 @@ export default function RendicontiAzienda() {
           </CorniceRendiconti>
         ) : (
           <CorniceRendiconti
-            viste={<><SceltaColonne colonne={tab.scelta} compatto />{viste}</>}
+            viste={<div className="flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full"><SceltaColonne colonne={tab.scelta} />{viste}</div>}
             periodo={comandoPeriodo}
             avanzamento={caricato && avanzamento ? <BarraAvanzamento a={avanzamento} frase={tr("{fatti} di {totale} confermati", { fatti: avanzamento.fatti.toLocaleString(intlCampo()), totale: avanzamento.totale.toLocaleString(intlCampo()) })}
               attivo={filtri.stato === "confermato"} onClick={() => setFiltri({ stato: filtri.stato === "confermato" ? "" : "confermato" })} /> : undefined}

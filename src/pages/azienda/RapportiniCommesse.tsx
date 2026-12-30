@@ -204,7 +204,7 @@ export default function RapportiniCommesse() {
     : puoAssistenze && canViewManutenzione && params.get("rap_origine") === "manutenzioni" ? "manutenzioni" : "commesse";
   // Il titolo segue la sezione aperta, anche da un collegamento diretto.
   return (
-    <div className="space-y-3">
+    <div className="documenti-cantiere space-y-3">
       <TestataConSezioni titolo={t(sezione === "rendiconti" ? "Rendiconti" : sezione === "giornale" ? "Giornale lavori" : "Rapportini")} icona={NotebookPen} sezioni={<>
         {selettore}
         {puoAssistenze && (
@@ -476,8 +476,8 @@ function Pagina({ companyId }: { companyId?: string }) {
           destra={<>
             {conNumeri && (
               <Button type="button" variant="outline" size="sm" aria-expanded={statisticheAperte} aria-label={periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")} title={periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}
-                className={cn("h-8 gap-1.5 px-2.5 text-xs shadow-none [&_svg]:size-3.5", statisticheAperte && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")}
-                onClick={() => setStatisticheAperte((v) => !v)}><BarChart3 aria-hidden="true" /><span className="max-2xl:sr-only">{t("Statistiche")}</span></Button>
+                className={cn("h-8 gap-1.5 px-2.5 text-xs shadow-none max-sm:order-last max-sm:flex-auto [&_svg]:size-3.5", statisticheAperte && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")}
+                onClick={() => setStatisticheAperte((v) => !v)}><BarChart3 aria-hidden="true" /><span>{t("Statistiche")}</span></Button>
             )}
             <PeriodoDocumenti periodo={periodo} mese={mese} nomeMese={etichettaMese(mese)} meseCorrente={meseCorrente} spostaMese={spostaMese}
               da={params.get("rap_da") ?? ""} a={params.get("rap_a") ?? ""} imposta={imposta} />
@@ -549,7 +549,7 @@ function Pagina({ companyId }: { companyId?: string }) {
         <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
           destra={<>
             <span ref={setPostoColonne} className="shrink-0 empty:hidden max-sm:hidden" />
-            <VisteElenco comeSchede valore={vista} onCambia={(v) => imposta({ rap_vista: v === "elenco" ? null : v })} label={t("Dividi i rapportini")} viste={visteDisponibili.map((v) => ({ id: v.id, nome: t(v.label) }))} />
+            <VisteElenco comeSchede className="max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&_button]:h-9" valore={vista} onCambia={(v) => imposta({ rap_vista: v === "elenco" ? null : v })} label={t("Dividi i rapportini")} viste={visteDisponibili.map((v) => ({ id: v.id, nome: t(v.label) }))} />
           </>}
           sotto={<>
             {erroriRicerca.length > 0 && <p role="status" className="pt-2 text-xs text-amber-700">{erroriRicerca.map(e => t(e)).join(" ")}</p>}
@@ -834,7 +834,7 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
   );
   return (
     <div className="overflow-x-auto">
-      <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
+      <ColonneInBarra conEtichetta colonne={tab.scelta} posto={postoColonne} />
       <table className="w-full min-w-[46rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
@@ -925,7 +925,7 @@ function TabellaPersone({ righe, onScegli, postoColonne }: { postoColonne: HTMLE
   );
   return (
     <div className="overflow-x-auto">
-      <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
+      <ColonneInBarra conEtichetta colonne={tab.scelta} posto={postoColonne} />
       <table className="w-full min-w-[36rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>

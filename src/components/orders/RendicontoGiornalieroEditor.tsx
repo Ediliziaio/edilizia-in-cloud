@@ -15,7 +15,7 @@ import { PrelievoRendiconto } from "./PrelievoRendiconto";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
+import { ChevronDown, Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -752,8 +752,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                     onClick={() => setConStraord((x) => new Set(x).add(r.chiave))}>{tr("+% straord.")}</button>
                                 )}
                               </span>
-                              {r.da_rapportino_id && <details className="mt-1 text-xs text-muted-foreground">
-                                <summary className="cursor-pointer font-medium text-primary">{tr("Confronta col rapportino")}</summary>
+                              {r.da_rapportino_id && <details className="group/fonte mt-1 text-xs text-muted-foreground">
+                                <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 font-semibold text-[color:var(--blu)] dark:text-white [&::-webkit-details-marker]:hidden"><ChevronDown aria-hidden className="size-4 shrink-0 text-orange-600 group-open/fonte:rotate-180" />{tr("Confronta col rapportino")}</summary>
                                 {(() => {
                                   const fonte=origine.data?.get(r.da_rapportino_id);
                                   if(!fonte) return <p>{tr(origine.isLoading ? "Caricamento…" : "Fonte non disponibile")}</p>;
