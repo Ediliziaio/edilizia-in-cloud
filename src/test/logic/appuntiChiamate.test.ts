@@ -6,7 +6,7 @@ import { firmaNota } from "@/lib/marketing/autoreNota";
 it("mantiene ora e autore, distingue tentativi ripetuti e integra l'appunto automatico una sola volta", () => {
   const chiamata = {
     id: "a", started_at: "2026-12-23T09:15:00Z", user_id: "u", profiles: { first_name: "Anna", last_name: "Rossi" },
-    notes: null, commercial_opportunity_id: "o", outcome: "no_answer",
+    notes: null as string | null, commercial_opportunity_id: "o", outcome: "no_answer",
   };
   const automatico = { id: "a", created_at: "2026-12-23T10:00:00Z", automatica: true, content: "Chiamata · Non risposto" };
   const esiti = { no_answer: "Non ha risposto" };

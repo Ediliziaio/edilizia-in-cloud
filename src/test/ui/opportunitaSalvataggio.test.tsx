@@ -312,7 +312,7 @@ it("mantiene l’esito reale quando si programma un altro tentativo",async()=>{
 });
 
 it("mostra gli esiti anche senza testo e conserva una sola copia della nota corretta",()=>{
- const base={started_at:"2026-12-14T08:30:00Z",user_id:"u",commercial_opportunity_id:"o",outcome:"no_answer",notes:null};
+ const base={started_at:"2026-12-14T08:30:00Z",user_id:"u",commercial_opportunity_id:"o",outcome:"no_answer",notes:null as string | null};
  x.chiamate=[
   {...base,id:"1"},
   {...base,id:"2",outcome:"answered",notes:"Prima versione"},

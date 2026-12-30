@@ -20775,6 +20775,7 @@ export type Database = {
       }
       call_logs: {
         Row: {
+          commercial_opportunity_id: string | null
           company_id: string
           contact_id: string | null
           created_at: string
@@ -20787,6 +20788,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          commercial_opportunity_id?: string | null
           company_id: string
           contact_id?: string | null
           created_at?: string
@@ -20799,6 +20801,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          commercial_opportunity_id?: string | null
           company_id?: string
           contact_id?: string | null
           created_at?: string
