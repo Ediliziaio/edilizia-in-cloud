@@ -206,6 +206,19 @@ it("nel portale cliente non interroga la revisione finanziaria riservata all’u
   expect(state.rpc).toHaveBeenCalledWith("finanza_revisione", { p_company_id: "a" });
 });
 
+it.each(["employee", "subcontractor"])("in Campo (%s) chiude la revisione di ufficio anche con dati in cache", async (role) => {
+  const hook = renderHook(useFinancialLive, { wrapper });
+  await advance();
+  expect(state.rpc).toHaveBeenCalled();
+  state.rpc.mockClear();
+  state.role = role;
+  state.billing = true;
+  hook.rerender();
+  await advance(30_000);
+  expect(state.remove).toHaveBeenCalled();
+  expect(state.rpc).not.toHaveBeenCalled();
+});
+
 it("lo staff attiva la revisione solo con permesso e smette alla revoca", async () => {
   state.role = "company_staff";
   const hook = renderHook(useFinancialLive, { wrapper });
