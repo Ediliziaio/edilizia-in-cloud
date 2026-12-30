@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Users, Plus, Shield, ShieldOff, Trash2, Loader2, ShieldCheck, Search,
   MoreHorizontal, Lock, LockOpen, UserCheck, Phone, TrendingUp, Wifi, AlertTriangle, Download, Upload, CheckSquare,
-  HardHat, Building2, ArrowRightLeft,
+  HardHat, Building2, ArrowRightLeft, Eye,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -60,6 +60,7 @@ import { COLONNE_DEL_FILE, leggiCsvUtenti } from "@/lib/users/importaUtentiCsv";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useVediCome } from "@/components/visita/useVediCome";
 type EffectiveRole = "company_admin" | "company_staff" | "salesperson" | "call_center" | "employee" | "subcontractor";
 type StatusFilter = "all" | ChiaveStato;
 
@@ -367,6 +368,7 @@ function DeleteUserDialog({
 // ─── Main Component ───────────────────────────────────────────────────
 export function UsersConfig() {
   const tr = useT();
+  const vediCome = useVediCome();
   const isMobile = useIsMobile();
   const confirm = useConfirm();
   const { user, effectiveCompany, profile, role } = useAuth();
@@ -1179,6 +1181,7 @@ export function UsersConfig() {
   // ─── RENDER ─────────────────────────────────────────────────────────
   return (
     <div className="space-y-4 max-sm:space-y-2">
+      {vediCome.finestre}
       {/* Mobile: ricerca con il pannello filtri (ruoli e stati sono lì) e «+». */}
       <div className="flex items-center gap-2 sm:hidden">
         <CercaConFiltri
@@ -1342,6 +1345,12 @@ export function UsersConfig() {
                     {tr("Nuovo utente")}
                   </Button>
                 </NuovoInTestata>
+              )}
+              {vediCome.disponibile && (
+                <Button variant="outline" size="sm" onClick={vediCome.apriRegistro} title={tr("Chi ha visto il gestionale come un'altra persona, e quando.")}>
+                  <Eye className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                  {tr("Registro «Vedi come»")}
+                </Button>
               )}
               {/* Niente export su telefono. */}
               {!isMobile && (
@@ -1517,6 +1526,11 @@ export function UsersConfig() {
                             <DropdownMenuItem onClick={() => navigate(`/azienda/impostazioni/utenti/${u.id}`)}>
                               <Shield className="h-4 w-4 mr-2" aria-hidden="true" /> {canManageUsers ? tr("Gestisci") : tr("Apri la scheda")}
                             </DropdownMenuItem>
+                            {vediCome.puoVedere(u) && (
+                              <DropdownMenuItem onClick={() => vediCome.apri({ id: u.id, nome: `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim(), ruolo: u.effectiveRole })}>
+                                <Eye className="h-4 w-4 mr-2" aria-hidden="true" /> {tr("Vedi come")}
+                              </DropdownMenuItem>
+                            )}
                             {u.effectiveRole !== "company_admin" && (
                               <DropdownMenuItem onClick={() => navigate(`/azienda/impostazioni/utenti/${u.id}?tab=permissions`)}>
                                 <Shield className="h-4 w-4 mr-2" aria-hidden="true" /> {tr("Permessi")}

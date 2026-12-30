@@ -148,7 +148,7 @@ describe("il lucchetto della sessione fra le schede", () => {
 
   it("il client dell'app li usa tutti e due", () => {
     const client = readFileSync(resolve(process.cwd(), "src/integrations/supabase/client.ts"), "utf8");
-    expect(client).toMatch(/lock: bloccoSessione,/);
+    expect(client).toMatch(/lock: visitaInCorso\(\) \? .* : bloccoSessione,/);
     expect(client).toMatch(/creaFetchRinnovoUnico\(.*, authStorage\)/);
   });
 });
