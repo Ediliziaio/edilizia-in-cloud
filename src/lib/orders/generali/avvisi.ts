@@ -333,6 +333,15 @@ export interface AvvisoInEmail {
   titolo: string;
   testo: string;
   link: string;
+  /** Quando è nato l'avviso: serve a riportare a oggi i giorni scritti nel testo. */
+  creato_il?: string | null;
+}
+
+/** Il cantiere dietro il codice: chi legge riconosce «Ufficio Nuovo», non «0001-0004». */
+export interface LuogoGenerale {
+  nome?: string | null;
+  committente?: string | null;
+  indirizzo?: string | null;
 }
 
 /** Il riepilogo parte il lunedì; un avviso urgente non aspetta e parte il giorno stesso, con gli altri. */
@@ -343,53 +352,150 @@ function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch] as string));
 }
 
+const DATA_E_QUANDO = /(\d{2})\/(\d{2})\/(\d{4}) \((?:oggi|domani|tra \d+ giorni)\)/;
+
+/**
+ * Il testo di un avviso nasce il giorno in cui si apre, l'email può partire dopo (il lunedì, o
+ * quando l'invio riesce): «tra 7 giorni» va ricontato sul giorno dell'invio.
+ */
+export function testoAdOggi(a: Pick<AvvisoInEmail, "testo" | "creato_il">, oggi: string): { testo: string; quando: string | null } {
+  let quando: string | null = null;
+  let testo = a.testo.replace(DATA_E_QUANDO, (_tutto, g: string, m: string, anno: string) => {
+    const mancano = giorniTra(oggi, `${anno}-${m}-${g}`);
+    quando = mancano >= 0 ? traGiorni(mancano) : `${giorniDi(-mancano)} fa`;
+    return `${g}/${m}/${anno} (${quando})`;
+  });
+  if (a.creato_il) {
+    const passati = Math.max(0, giorniTra(adessoARoma(new Date(a.creato_il)).oggi, oggi));
+    testo = testo.replace(/è aperta da (\d+) giorn[oi]/, (_t, n: string) => `è aperta da ${giorniDi(Number(n) + passati)}`);
+  }
+  return { testo, quando };
+}
+
+const unaRiga = (v: string | null | undefined, massimo: number) => {
+  const t = (v ?? "").replace(/\s+/g, " ").trim();
+  return t.length > massimo ? `${t.slice(0, massimo - 1).trimEnd()}…` : t;
+};
+
+/** «Fine lavori vicina» + «domani» → «Fine lavori domani»; «Polizza CAR in scadenza» → «Polizza CAR: scade domani». */
+const titoloConQuando = (titolo: string, quando: string | null) => {
+  const base = titolo.split(" · ")[0];
+  if (!quando || quando.endsWith(" fa")) return base;
+  return base.replace(/ vicina$/, ` ${quando}`).replace(/ in scadenza$/, `: scade ${quando}`);
+};
+
+const etichettaLink = (link: string) =>
+  link.includes("scheda=contratto") ? "Apri il contratto" : link.includes("scheda=documenti") ? "Apri i documenti" : "Apri la commessa";
+
+/** Che cosa fare, per l'unico avviso che dà la data e basta. */
+const cosaFare = (titolo: string) =>
+  titolo.startsWith("Fine lavori vicina")
+    ? "Se i lavori sono finiti, segna la data di ultimazione. Se c'è una proroga, registrala nel contratto."
+    : null;
+
 /** L'email di una persona: gli avvisi raggruppati per generale, gli urgenti prima. */
-export function emailAvvisi(p: { nome: string | null; avvisi: readonly AvvisoInEmail[]; appUrl: string }): { oggetto: string; html: string; testo: string } {
-  const urgenti = p.avvisi.filter((a) => a.urgente).length;
-  const oggetto = urgenti > 0
-    ? `Commesse generali: ${urgenti === 1 ? "una cosa urgente" : `${urgenti} cose urgenti`} da guardare`
-    : `Commesse generali: ${p.avvisi.length === 1 ? "una cosa" : `${p.avvisi.length} cose`} da guardare questa settimana`;
-  const perGenerale = new Map<string, AvvisoInEmail[]>();
-  for (const a of p.avvisi) perGenerale.set(a.generale_id, [...(perGenerale.get(a.generale_id) ?? []), a]);
-  const gruppi = [...perGenerale.values()].map((lista) => [...lista].sort((a, b) => Number(b.urgente) - Number(a.urgente)));
+export function emailAvvisi(p: {
+  nome: string | null;
+  avvisi: readonly AvvisoInEmail[];
+  appUrl: string;
+  /** Il giorno dell'invio (AAAA-MM-GG, Roma). */
+  oggi?: string;
+  luoghi?: ReadonlyMap<string, LuogoGenerale>;
+  azienda?: { nome?: string | null; logoUrl?: string | null };
+}): { oggetto: string; html: string; testo: string } {
+  const oggi = p.oggi ?? adessoARoma().oggi;
   const url = p.appUrl.replace(/\/$/, "");
+  const avvisi = p.avvisi.map((a) => {
+    const { testo, quando } = testoAdOggi(a, oggi);
+    return { ...a, testo, titolo: titoloConQuando(a.titolo, quando), fare: cosaFare(a.titolo) };
+  });
+  const perGenerale = new Map<string, typeof avvisi>();
+  for (const a of avvisi) perGenerale.set(a.generale_id, [...(perGenerale.get(a.generale_id) ?? []), a]);
+  const urgentiIn = (l: typeof avvisi) => l.filter((a) => a.urgente).length;
+  // Prima le commesse con qualcosa di urgente, e dentro ognuna gli urgenti in testa.
+  const gruppi = [...perGenerale.values()]
+    .map((lista) => [...lista].sort((a, b) => Number(b.urgente) - Number(a.urgente)))
+    .sort((a, b) => Number(urgentiIn(b) > 0) - Number(urgentiIn(a) > 0));
+
+  const luogoDi = (a: AvvisoInEmail) => {
+    const l = p.luoghi?.get(a.generale_id);
+    const nome = unaRiga(l?.nome, 60);
+    const codice = unaRiga(a.generale, 60);
+    const diverso = !!nome && nome !== codice;
+    return {
+      titolo: diverso ? nome : codice,
+      breve: diverso ? `${nome} (${codice})` : codice,
+      sotto: [diverso ? `Commessa ${codice}` : "", unaRiga(l?.committente, 60), unaRiga(l?.indirizzo, 90)].filter(Boolean),
+    };
+  };
+
+  const urgenti = urgentiIn(avvisi);
+  const primo = gruppi[0]?.[0];
+  const altri = avvisi.length - 1;
+  const oggetto = !primo
+    ? "Commesse generali"
+    : urgenti > 0 || altri === 0
+      ? `${primo.titolo} · ${luogoDi(primo).breve}${altri > 0 ? ` e ${altri === 1 ? "un altro avviso" : `altri ${altri} avvisi`}` : ""}`
+      : `${avvisi.length} cose da sistemare questa settimana · ${gruppi.length === 1 ? luogoDi(primo).breve : `${gruppi.length} commesse`}`;
+
+  const nome = unaRiga(p.nome, 40);
+  const saluto = nome ? `Ciao ${nome},` : "Ciao,";
+  const apertura = urgenti > 0
+    ? urgenti === 1 ? "c'è una cosa urgente da sistemare." : `ci sono ${urgenti} cose urgenti da sistemare.`
+    : avvisi.length === 1 ? "c'è una cosa da sistemare questa settimana." : `ci sono ${avvisi.length} cose da sistemare questa settimana.`;
 
   const blocchi = gruppi.map((lista) => {
+    const luogo = luogoDi(lista[0]);
     const righe = lista.slice(0, 12).map((a) => `
-        <li style="margin:0 0 8px 0;">
-          ${a.urgente ? '<span style="color:#B91C1C;font-weight:600;">Urgente</span> · ' : ""}<strong>${esc(a.titolo.split(" · ")[0])}</strong><br>
-          <span style="color:#374151;">${esc(a.testo)}</span>
-          ${url ? `<br><a href="${esc(url + a.link)}" style="color:#1D4ED8;font-size:13px;">Apri</a>` : ""}
-        </li>`).join("");
-    const altri = lista.length > 12 ? `<p style="margin:4px 0 0 0;color:#6B7280;font-size:13px;">…e altri ${lista.length - 12}.</p>` : "";
+          <tr><td style="padding:16px 20px;border-top:1px solid #E5E7EB;">
+            ${a.urgente ? '<span style="display:inline-block;background:#FEE2E2;color:#B91C1C;font-size:12px;font-weight:bold;padding:3px 8px;border-radius:4px;">Urgente</span>' : ""}
+            <p style="margin:${a.urgente ? "8px" : "0"} 0 4px 0;font-size:16px;font-weight:bold;color:#111827;">${esc(a.titolo)}</p>
+            <p style="margin:0;font-size:14px;line-height:21px;color:#374151;">${esc(a.testo)}</p>
+            ${a.fare ? `<p style="margin:8px 0 0 0;font-size:14px;line-height:21px;color:#374151;"><strong>Cosa fare:</strong> ${esc(a.fare)}</p>` : ""}
+            ${url ? (a.urgente
+              ? `<p style="margin:14px 0 0 0;"><a href="${esc(url + a.link)}" style="display:inline-block;background:#1D4ED8;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none;padding:11px 18px;border-radius:6px;">${etichettaLink(a.link)}</a></p>`
+              : `<p style="margin:8px 0 0 0;"><a href="${esc(url + a.link)}" style="color:#1D4ED8;font-size:14px;font-weight:bold;">${etichettaLink(a.link)}</a></p>`) : ""}
+          </td></tr>`).join("");
+    const resto = lista.length > 12
+      ? `<tr><td style="padding:12px 20px;border-top:1px solid #E5E7EB;color:#6B7280;font-size:13px;">…e altri ${lista.length - 12}.</td></tr>` : "";
     return `
-      <div style="margin:0 0 22px 0;">
-        <h3 style="margin:0 0 8px 0;font-size:15px;color:#1E3A5F;">${esc(lista[0].generale)}</h3>
-        <ul style="margin:0;padding-left:18px;font-size:14px;color:#111827;">${righe}</ul>
-        ${altri}
-      </div>`;
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px 0;border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;">
+          <tr><td style="padding:14px 20px;background:#F3F6FB;border-radius:8px 8px 0 0;">
+            <p style="margin:0;font-size:16px;font-weight:bold;color:#1E3A5F;">${esc(luogo.titolo)}</p>
+            ${luogo.sotto.length ? `<p style="margin:3px 0 0 0;font-size:13px;line-height:19px;color:#4B5563;">${luogo.sotto.map(esc).join(" · ")}</p>` : ""}
+          </td></tr>${righe}${resto}
+        </table>`;
   }).join("");
 
+  const logo = p.azienda?.logoUrl && /^https:\/\//i.test(p.azienda.logoUrl) ? p.azienda.logoUrl : null;
+  const nomeAzienda = unaRiga(p.azienda?.nome, 60);
+  const testata = logo
+    ? `<img src="${esc(logo)}" alt="${esc(nomeAzienda)}" height="44" style="display:block;height:44px;width:auto;max-width:220px;border:0;margin:0 0 20px 0;">`
+    : nomeAzienda ? `<p style="margin:0 0 20px 0;font-size:16px;font-weight:bold;color:#1E3A5F;">${esc(nomeAzienda)}</p>` : "";
+
   const html = `
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#111827;">
-      <h2 style="margin:0 0 4px 0;font-size:19px;color:#1E3A5F;">Le tue commesse generali</h2>
-      <p style="margin:0 0 18px 0;color:#6B7280;font-size:14px;">
-        Ciao ${esc(p.nome ?? "")}, ${urgenti > 0 ? "c'è qualcosa che non può aspettare." : "ecco cosa guardare questa settimana."}
-      </p>
+    <div style="display:none;max-height:0;overflow:hidden;">${esc(primo?.testo ?? "")}</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px 16px;color:#111827;">
+      ${testata}
+      <p style="margin:0 0 18px 0;font-size:16px;line-height:24px;">${esc(saluto)}<br>${esc(apertura)}</p>
       ${blocchi}
-      <p style="margin:22px 0 0 0;color:#9CA3AF;font-size:12px;">
-        Ricevi questo messaggio perché gestisci queste commesse o amministri l'azienda. Ogni avviso arriva una volta sola.
+      <p style="margin:20px 0 0 0;color:#6B7280;font-size:12px;line-height:18px;">
+        Ricevi questa email perché gestisci queste commesse o amministri l'azienda. Ogni avviso arriva una volta sola.
         Puoi spegnere queste email da Impostazioni → Notifiche.
       </p>
     </div>`;
 
   const testo = [
-    `Le tue commesse generali — ${oggetto}`,
-    ...gruppi.map((lista) => [
-      "",
-      lista[0].generale,
-      ...lista.map((a) => `- ${a.urgente ? "[Urgente] " : ""}${a.testo}${url ? ` ${url}${a.link}` : ""}`),
-    ].join("\n")),
+    saluto,
+    apertura,
+    ...gruppi.map((lista) => {
+      const luogo = luogoDi(lista[0]);
+      return [
+        "",
+        [luogo.titolo, ...luogo.sotto].join(" · "),
+        ...lista.map((a) => `- ${a.urgente ? "[Urgente] " : ""}${a.titolo}: ${a.testo}${a.fare ? ` ${a.fare}` : ""}${url ? ` ${url}${a.link}` : ""}`),
+      ].join("\n");
+    }),
     "",
     "Puoi spegnere queste email da Impostazioni → Notifiche.",
   ].join("\n");

@@ -46,6 +46,7 @@ import {
   emailAvvisi,
   emailDaMandareOggi,
   type AvvisoInEmail,
+  type LuogoGenerale,
 } from "../../../src/lib/orders/generali/avvisi.ts";
 
 const GENERALI_PER_GIRO = 20;
@@ -132,7 +133,7 @@ serveConMetricheRapida("generali-avvisi", async (req) => {
   // ── 3. Le email ─────────────────────────────────────────────────────────
   if (anteprima || roma.ora >= ORA_DELLE_EMAIL) {
     try {
-      await mandaEmail(admin, roma.giornoSettimana, anteprima, esito);
+      await mandaEmail(admin, roma.oggi, roma.giornoSettimana, anteprima, esito);
     } catch (e) {
       esito.errori.push(`email: ${e instanceof Error ? e.message : String(e)}`.slice(0, 240));
     }
@@ -142,8 +143,30 @@ serveConMetricheRapida("generali-avvisi", async (req) => {
   return json({ success: esito.errori.length === 0, ...esito });
 });
 
+/**
+ * Nome del cantiere, committente e indirizzo delle commesse citate; nome e logo delle aziende.
+ * Rendono l'email leggibile ma non la fermano: se la lettura non riesce, parte col solo codice.
+ */
+async function datiPerLeEmail(admin: SupabaseClient, persone: PersonaDaAvvisare[]) {
+  const luoghi = new Map<string, LuogoGenerale>();
+  const aziende = new Map<string, { nome: string | null; logoUrl: string | null }>();
+  const generali = [...new Set(persone.flatMap((p) => (Array.isArray(p.avvisi) ? p.avvisi : []).map((a) => a.generale_id)))];
+  const idAziende = [...new Set(persone.map((p) => p.company_id))];
+  if (!generali.length) return { luoghi, aziende };
+  const [commesse, anagrafiche] = await Promise.all([
+    admin.from("orders").select("id, description, client_name, work_address").in("id", generali),
+    admin.from("companies").select("id, name, logo_url").in("id", idAziende),
+  ]);
+  if (commesse.error) console.error("generali-avvisi: nomi dei cantieri non letti:", commesse.error.message);
+  if (anagrafiche.error) console.error("generali-avvisi: nomi delle aziende non letti:", anagrafiche.error.message);
+  for (const o of commesse.data ?? []) luoghi.set(o.id, { nome: o.description, committente: o.client_name, indirizzo: o.work_address });
+  for (const a of anagrafiche.data ?? []) aziende.set(a.id, { nome: a.name, logoUrl: a.logo_url });
+  return { luoghi, aziende };
+}
+
 async function mandaEmail(
   admin: SupabaseClient,
+  oggi: string,
   giornoSettimana: number,
   anteprima: boolean,
   esito: { email_inviate: number; email_rimandate: number; errori: string[]; dettaglio: Array<Record<string, unknown>> },
@@ -152,13 +175,14 @@ async function mandaEmail(
   if (error) throw new Error(error.message);
   const persone = (Array.isArray(data) ? data : []) as PersonaDaAvvisare[];
   const branding = new Map<string, Awaited<ReturnType<typeof getBrandingForCompany>>>();
+  const { luoghi, aziende } = await datiPerLeEmail(admin, persone);
 
   for (const p of persone) {
     const avvisi = Array.isArray(p.avvisi) ? p.avvisi : [];
     if (!emailDaMandareOggi(avvisi, giornoSettimana)) { esito.email_rimandate++; continue; }
     if (!branding.has(p.company_id)) branding.set(p.company_id, await getBrandingForCompany(admin, p.company_id));
     const appUrl = branding.get(p.company_id)?.siteUrl || Deno.env.get("SITE_URL") || "";
-    const email = emailAvvisi({ nome: p.nome, avvisi, appUrl });
+    const email = emailAvvisi({ nome: p.nome, avvisi, appUrl, oggi, luoghi, azienda: aziende.get(p.company_id) });
     if (anteprima) {
       esito.dettaglio.push({ email_a: p.email, oggetto: email.oggetto, avvisi: avvisi.length });
       continue;
