@@ -16,6 +16,13 @@ import type { SottofasePerSal, VoceCommessaPerSal } from "./salSottofasi";
 
 const PAGINA = 1000;
 
+/** Il venduto di una fase: quello scritto o, se manca, la somma delle sue voci. Vale per il SAL e per la fattura. */
+export function vendutoDellaFase(scritto: number | null | undefined, sommaVoci: number): number | null {
+  if (Number(scritto) > 0) return Number(scritto);
+  const dalleVoci = Math.round(sommaVoci * 100) / 100;
+  return dalleVoci > 0 ? dalleVoci : null;
+}
+
 /** Legge tutte le righe a pagine: PostgREST ne restituisce al più mille per chiamata. */
 async function tutte<T>(pagina: (da: number, a: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -70,8 +77,7 @@ export async function leggiFasiPerSal(client: SupabaseClient<Database>, orderId:
   }
 
   return fasi.map((f) => {
-    const dalleVoci = f.id ? Math.round((importoPerFase.get(f.id) ?? 0) * 100) / 100 : 0;
-    const venduto = f.importo_venduto != null && Number(f.importo_venduto) > 0 ? f.importo_venduto : dalleVoci > 0 ? dalleVoci : null;
+    const venduto = vendutoDellaFase(f.importo_venduto, f.id ? importoPerFase.get(f.id) ?? 0 : 0);
     return {
       ...f,
       importo_venduto: venduto,

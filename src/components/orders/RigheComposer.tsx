@@ -65,6 +65,13 @@ export function buildRigaFromItem(item: RigaComposerItem, defaultVat: number): R
   });
 }
 
+/** Sul telefono le colonne non ci stanno: quantità, prezzo e IVA vanno sotto la descrizione. */
+const contiSulTelefono = (r: RigaDocumento) => (
+  <span className="block tabular-nums text-muted-foreground sm:hidden">
+    {testoDelNumero(r.quantita)} × {fmt(r.prezzo_unitario)}{r.sconto_percentuale ? ` −${testoDelNumero(r.sconto_percentuale)}%` : ""} · IVA {r.aliquota_iva}%
+  </span>
+);
+
 interface FreeLine {
   id: string;
   descrizione: string;
@@ -215,13 +222,13 @@ export function useRigheComposer({
                   return (
                     <label
                       key={item.id}
-                      className={`grid grid-cols-[22px_1fr_44px_74px_40px_74px] gap-1 px-3 py-2 text-xs items-start cursor-pointer transition-colors hover:bg-muted/30 ${included ? "" : "opacity-45"}`}
+                      className={`grid grid-cols-[22px_minmax(0,1fr)_auto] sm:grid-cols-[22px_1fr_44px_74px_40px_74px] gap-1 px-3 py-2 text-xs items-start cursor-pointer transition-colors hover:bg-muted/30 ${included ? "" : "opacity-45"}`}
                     >
                       <Checkbox checked={included} onCheckedChange={() => toggleItem(item.id)} className="mt-0.5" />
-                      <span className="leading-tight line-clamp-2 text-gray-800">{riga.descrizione}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{testoDelNumero(riga.quantita)}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{fmt(riga.prezzo_unitario)}{!!riga.sconto_percentuale && <span className="block text-[10px]">−{testoDelNumero(riga.sconto_percentuale)}%</span>}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{riga.aliquota_iva}%</span>
+                      <span className="min-w-0 leading-tight"><span className="line-clamp-2 text-gray-800">{riga.descrizione}</span>{contiSulTelefono(riga)}</span>
+                      <span className="hidden text-right tabular-nums text-muted-foreground sm:block">{testoDelNumero(riga.quantita)}</span>
+                      <span className="hidden text-right tabular-nums text-muted-foreground sm:block">{fmt(riga.prezzo_unitario)}{!!riga.sconto_percentuale && <span className="block text-[10px]">−{testoDelNumero(riga.sconto_percentuale)}%</span>}</span>
+                      <span className="hidden text-right tabular-nums text-muted-foreground sm:block">{riga.aliquota_iva}%</span>
                       <span className="text-right tabular-nums font-medium">{fmt(riga.totale_riga)}</span>
                     </label>
                   );
@@ -248,11 +255,11 @@ export function useRigheComposer({
                 {freeLines.map((fl) => {
                   const riga = freeLineToRiga(fl, defaultVat);
                   return (
-                    <div key={fl.id} className="grid grid-cols-[1fr_44px_74px_40px_74px_26px] gap-1 px-3 py-2 text-xs items-center">
-                      <span className="leading-tight line-clamp-2 text-gray-800">{riga.descrizione}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{testoDelNumero(riga.quantita)}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{fmt(riga.prezzo_unitario)}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{riga.aliquota_iva}%</span>
+                    <div key={fl.id} className="grid grid-cols-[minmax(0,1fr)_auto_26px] sm:grid-cols-[1fr_44px_74px_40px_74px_26px] gap-1 px-3 py-2 text-xs items-center">
+                      <span className="min-w-0 leading-tight"><span className="line-clamp-2 text-gray-800">{riga.descrizione}</span>{contiSulTelefono(riga)}</span>
+                      <span className="hidden text-right tabular-nums text-muted-foreground sm:block">{testoDelNumero(riga.quantita)}</span>
+                      <span className="hidden text-right tabular-nums text-muted-foreground sm:block">{fmt(riga.prezzo_unitario)}</span>
+                      <span className="hidden text-right tabular-nums text-muted-foreground sm:block">{riga.aliquota_iva}%</span>
                       <span className="text-right tabular-nums font-medium">{fmt(riga.totale_riga)}</span>
                       <button type="button" onClick={() => removeFreeLine(fl.id)} className="justify-self-end text-muted-foreground hover:text-red-600" title={t("Rimuovi riga")}>
                         <Trash2 className="h-3.5 w-3.5" />
@@ -262,13 +269,13 @@ export function useRigheComposer({
                 })}
               </div>
             )}
-            <div className="grid grid-cols-[1fr_52px_72px_52px_auto] sm:grid-cols-[1fr_72px_92px_52px_auto] gap-1.5 border-t bg-background p-2 items-start">
+            <div className="grid grid-cols-[52px_minmax(0,1fr)_52px_auto] sm:grid-cols-[1fr_72px_92px_52px_auto] gap-1.5 border-t bg-background p-2 items-start">
               <Input
                 value={draft.descrizione}
                 onChange={(e) => setDraft((d) => ({ ...d, descrizione: e.target.value }))}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFreeLine(e.currentTarget.parentElement); } }}
                 placeholder={t("Descrizione (es. Manodopera, Sopralluogo…)")}
-                className="h-8 text-xs"
+                className="h-8 text-xs max-sm:col-span-full"
               />
               <div><CampoNumeroIT testo={draft.quantita} onTesto={(quantita) => setDraft((d) => ({ ...d, quantita }))} placeholder={t("Qtà")} className="h-8 px-2 text-right text-xs md:text-xs" title={t("Quantità")} /></div>
               <div><CampoNumeroIT testo={draft.prezzo} onTesto={(prezzo) => setDraft((d) => ({ ...d, prezzo }))} placeholder={t("Prezzo")} className="h-8 px-2 text-right text-xs md:text-xs" title={t("Prezzo unitario (netto)")} /></div>

@@ -1,5 +1,6 @@
 import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
 import { articoliOltreContratto } from "@/lib/orders/scontoContratto";
+import { vendutoDellaFase } from "@/lib/orders/leggiFasiPerSal";
 import { fasiEntroContratto, vociInProporzione } from "@/lib/orders/salEntroContratto";
 import { percentualiPrecedenti, type SalPerPrecedente } from "@/lib/orders/salDaFasi";
 import { calcolaRiga } from "@/lib/fatturazione/calcoli";
@@ -124,6 +125,10 @@ interface FaseRow {
   percentuale: number | null;
   importo_venduto: number | null;
 }
+
+/** Sempre lo stesso elenco vuoto: uno nuovo a ogni disegno rifarebbe i conti. */
+const NESSUNA_FASE: FaseRow[] = [];
+const NESSUNA_VOCE: VoceRow[] = [];
 
 interface VoceRow {
   id: string;
@@ -478,8 +483,8 @@ export function CreaFatturaDialog({
   });
 
   // ── Fasi, voci del computo, SAL e fatture già fatte sulla commessa ───
-  // importo_venduto è null per chi non può vedere gli importi: le fasi non si propongono.
-  const { data: fasi = [], isLoading: fasiLoading, isLoadingError: fasiNonLette } = useQuery({
+  // Chi non può vedere gli importi non riceve né il venduto né gli importi delle voci: le fasi non si propongono.
+  const { data: fasiLette = NESSUNA_FASE, isLoading: fasiLoading, isLoadingError: fasiNonLette } = useQuery({
     queryKey: ["order-fasi-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -492,7 +497,7 @@ export function CreaFatturaDialog({
       return (data || []) as unknown as FaseRow[];
     },
   });
-  const { data: voci = [], isLoadingError: vociNonLette } = useQuery({
+  const { data: voci = NESSUNA_VOCE, isLoading: vociLoading, isLoadingError: vociNonLette } = useQuery({
     queryKey: ["order-voci-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -505,6 +510,12 @@ export function CreaFatturaDialog({
       return (data || []) as VoceRow[];
     },
   });
+  // Senza venduto scritto vale la somma delle voci, come nel SAL: altrimenti la fattura non proponeva le lavorazioni.
+  const fasi = useMemo(() => {
+    const somme = new Map<string, number>();
+    for (const v of voci) somme.set(v.phase_id, (somme.get(v.phase_id) ?? 0) + (Number(v.importo) || 0));
+    return fasiLette.map((f) => ({ ...f, importo_venduto: vendutoDellaFase(f.importo_venduto, somme.get(f.id) ?? 0) }));
+  }, [fasiLette, voci]);
   // SAL non letti non è «nessun SAL»: la rata di un verbale si fatturerebbe a importo, senza le sue righe e le sue trattenute.
   const { data: salList = [], isLoading: salLoading, isLoadingError: salNonLetti } = useQuery({
     queryKey: ["order-sal-for-invoice", orderId],
@@ -683,7 +694,7 @@ export function CreaFatturaDialog({
   const salRichiesto = rataRichiesta ? salDisponibili.find((s) => s.installment_id === rataRichiesta) ?? null : null;
   const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salRichiesto ?? salPredefinito;
 
-  const caricamento = itemsLoading || fasiLoading || salLoading || documentiLoading;
+  const caricamento = itemsLoading || fasiLoading || vociLoading || salLoading || documentiLoading;
   const suggerito: ModoFattura = rataRichiesta ? (salRichiesto ? "sal" : "importo") : modoSuggerito({
     salDaFatturare: salDaFatturare.length > 0 && residuoContratto > 0,
     fasiConQuota: fasiVendute.some((f) => f.calcolato > 0),

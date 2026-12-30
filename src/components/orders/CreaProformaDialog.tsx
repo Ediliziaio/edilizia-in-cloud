@@ -204,7 +204,7 @@ export function CreaProformaDialog({
         {/* ── Composizione righe (articoli selezionabili + righe libere) ── */}
         {composerNode}
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter className="gap-2 max-sm:[&>*]:flex-auto sm:gap-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("Annulla")}
           </Button>

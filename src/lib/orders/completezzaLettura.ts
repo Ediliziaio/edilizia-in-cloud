@@ -1,4 +1,4 @@
-import type { ContractExtract } from "./contractExtract";
+import { scontoGlobaleDaApplicare, type ContractExtract } from "./contractExtract";
 const N = "(?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,\\d{1,2})";
 const numero = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
 const normalizza = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
@@ -27,7 +27,7 @@ export function avvisiCoperturaLettura(e: ContractExtract): string[] {
   const totale = e.importo_totale_eur ?? e.dati_appalto?.stima_eur;
   if (!(totale != null && totale > 0)) return [];
   if (!e.voci.length) return ["Lettura incompleta: il documento ha un importo ma nessuna voce. Completa la lettura prima di generare fasi e acquisti."];
-  const somma = cent(e.voci.reduce((s, v) => s + (v.importo_eur ?? v.quantita * v.prezzo_unitario_eur), 0) * (1 - (e.sconto_globale_pct ?? 0) / 100)
+  const somma = cent(e.voci.reduce((s, v) => s + (v.importo_eur ?? v.quantita * v.prezzo_unitario_eur), 0) * (1 - (scontoGlobaleDaApplicare(e) ?? 0) / 100)
     + e.altri_costi.reduce((s, c) => s + c.importo_eur, 0));
   if (Math.abs(somma - totale) <= 0.05) return [];
   if (somma === 0) return ["Il prezzo complessivo non è ripartito sulle voci: i prezzi zero indicano inclusioni nel forfait, non materiali gratuiti. Verifica che tutte le voci siano presenti."];
