@@ -528,5 +528,15 @@
   "comm-lavori-gia-avviati": "P1/comm-lavori-gia-avviati.mp4",
   "comm-istruzioni-squadra": "P1/comm-istruzioni-squadra.mp4",
   "comm-riduzione-lavori": "P1/comm-riduzione-lavori.mp4",
-  "comm-chiusa-saldo-aperto": "P1/comm-chiusa-saldo-aperto.mp4"
+  "comm-chiusa-saldo-aperto": "P1/comm-chiusa-saldo-aperto.mp4",
+  "cli-doppio-con-fatture": "P1/cli-doppio-con-fatture.mp4",
+  "VEN-listino-nuovo-preventivi-vecchi": "P1/VEN-listino-nuovo-preventivi-vecchi.mp4",
+  "acq-sub-affidare": "P1/acq-sub-affidare.mp4",
+  "acq-richiesta-non-ordine": "P1/acq-richiesta-non-ordine.mp4",
+  "acq-chiudere-ordine-parziale": "P1/acq-chiudere-ordine-parziale.mp4",
+  "acq-ordine-due-cantieri": "P1/acq-ordine-due-cantieri.mp4",
+  "acq-bolla-doppia": "P1/acq-bolla-doppia.mp4",
+  "mag-spostare-altro-cantiere": "P1/mag-spostare-altro-cantiere.mp4",
+  "mag-giacenza-sbagliata": "P1/mag-giacenza-sbagliata.mp4",
+  "comm-rinviare-lavoro-fase": "P1/comm-rinviare-lavoro-fase.mp4"
 }
