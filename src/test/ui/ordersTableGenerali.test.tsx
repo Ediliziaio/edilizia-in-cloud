@@ -35,6 +35,20 @@ const disegna = () => render(
 const tabella = () => screen.getByRole("table");
 
 describe("assegna personale dalle righe", () => {
+  it("da telefono apre la scelta libera o parte dalla singola commessa senza seguire il link", () => {
+    const assegna = vi.fn();
+    const props = { orders: [riga("a", "A1", 100), riga("b", "B1", 200)], onDelete: vi.fn(), isDeleting: false, orderCosts: new Map() };
+    const { rerender } = render(<MemoryRouter><OrdersTable {...props} onAssegnaPersonale={assegna} /></MemoryRouter>);
+    const lista = within(screen.getByRole("list", { name: "Commesse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assegna personale" }));
+    const azione = lista.getByRole("button", { name: "Assegna personale · B1" });
+    expect(azione.closest("a")).toBeNull();
+    fireEvent.click(azione);
+    expect(assegna.mock.calls).toEqual([[[]], [["b"]]]);
+    rerender(<MemoryRouter><OrdersTable {...props} /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /Assegna personale/ })).toBeNull();
+  });
+
   it("dalla selezione passa le commesse scelte; senza permesso il pulsante non c'è", () => {
     const assegna = vi.fn();
     const props = { orders: [riga("a", "A1", 100), riga("b", "B1", 200), riga("n", "N1", 300)], onDelete: vi.fn(), isDeleting: false, orderCosts: new Map() };
@@ -42,7 +56,7 @@ describe("assegna personale dalle righe", () => {
     const caselle = within(tabella()).getAllByRole("checkbox");
     fireEvent.click(caselle[1]);
     fireEvent.click(caselle[3]);
-    fireEvent.click(screen.getByRole("button", { name: "Assegna personale" }));
+    fireEvent.click(within(tabella().closest<HTMLElement>(".md\\:block")!).getByRole("button", { name: "Assegna personale" }));
     expect(assegna.mock.calls).toEqual([[["a", "n"]]]);
     rerender(<MemoryRouter><OrdersTable {...props} /></MemoryRouter>);
     expect(screen.queryByRole("button", { name: "Assegna personale" })).toBeNull();

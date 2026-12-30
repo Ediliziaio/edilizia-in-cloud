@@ -330,6 +330,14 @@ export const OrdersTable = React.memo(function OrdersTable({
   return (
     <Card>
       {/* Le schede solo da telefono: dal tablet in su c'è la tabella con le sue colonne (24/12/2026). */}
+      {onAssegnaPersonale && (
+        <div className="border-b p-2 md:hidden">
+          <Button type="button" variant="outline" className="h-11 w-full" onClick={() => onAssegnaPersonale([])}>
+            <Users aria-hidden="true" className="size-4" />
+            {t("Assegna personale")}
+          </Button>
+        </div>
+      )}
       <ElencoTelefono etichetta={t("Commesse")} className="md:hidden">
         {righe.map((riga) => {
           const order = riga.order;
@@ -356,6 +364,13 @@ export const OrdersTable = React.memo(function OrdersTable({
                 >
                   {aperta ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 </button>
+              )}
+              azioni={onAssegnaPersonale && (
+                <Button type="button" variant="ghost" size="icon" className="size-11"
+                  aria-label={note(t("Assegna personale"), order.order_code || order.description || order.id)}
+                  onClick={() => onAssegnaPersonale([order.id])}>
+                  <Users aria-hidden="true" className="size-5" />
+                </Button>
               )}
               href={`/azienda/ordini/${order.id}`}
               titolo={order.description || "—"}
