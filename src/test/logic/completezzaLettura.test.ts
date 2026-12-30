@@ -13,6 +13,14 @@ it("recupera il costo esplicito della manodopera senza trasformare quattro opera
 it("non ricostruisce costi se il valore non coincide con percentuale e base stampate", () => {
   expect(integraCostiEspliciti(parseContractExtract({ voci: [] }), [testo.replace("31.683,82", "41.683,82")]).voci).toHaveLength(0);
 });
+it("con i prezzi già scontati non toglie lo sconto un'altra volta, ma una voce mancante la dice", () => {
+  const con = (prezzo: number) => avvisiCoperturaLettura(parseContractExtract({
+    importo_totale_eur: 9000, sconto_globale_pct: 10, voci: [{ descrizione: "Lavori", quantita: 1, prezzo_unitario_eur: prezzo }],
+  }));
+  expect(con(9000)).toEqual([]);
+  expect(con(10000)).toEqual([]);
+  expect(con(7000)[0]).toMatch(/Completezza da verificare/);
+});
 it("segnala la risposta vuota e la mancata quadratura senza correggere gli importi", () => {
   expect(avvisiCoperturaLettura(parseContractExtract({ dati_appalto: { stima_eur: 100 }, voci: [] }))[0]).toMatch(/incompleta/);
   const e = parseContractExtract({ importo_totale_eur: 10500, voci: [{ descrizione: "Impianto a corpo", quantita: 1, prezzo_unitario_eur: 7100 }] });

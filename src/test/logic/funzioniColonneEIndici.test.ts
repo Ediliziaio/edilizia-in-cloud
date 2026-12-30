@@ -142,6 +142,8 @@ describe("controllo AI del contratto", () => {
   beforeEach(() => {
     db.tabelle.contratti_documents = [{ id: "k1", company_id: A, order_id: "o1", numero_contratto: "1", contenuto_md: "testo" }];
     db.tabelle.orders = [{ id: "o1", company_id: A, description: "Bagno", total_amount: 1000 }];
+    // Dal 27/12 la funzione chiede se chi la chiama vede la commessa.
+    db.tabelle.orders_visibili = [{ id: "o1", company_id: A }];
     db.tabelle.computo_uploads = [
       { id: "cu1", company_id: A, order_id: "o1", stato: "contrattuale", created_at: "2026-01-01T00:00:00Z" },
       { id: "cu2", company_id: A, order_id: "o2", stato: "contrattuale", created_at: "2026-02-01T00:00:00Z" },

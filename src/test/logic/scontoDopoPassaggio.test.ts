@@ -39,8 +39,8 @@ import { ricavoNettoPreventivo } from "@/lib/preventivi/ricavoNetto";
 import { contrattoPreventivo } from "../../../supabase/functions/_shared/destinazioneVocePreventivo";
 
 const A = "20000000-0000-0000-0000-000000000001", Q = "30000000-0000-0000-0000-000000000001";
-const invia = (subtotal: number, vatAmount: number, total: number) => upsertModuleQuote({
-  companyId: A, userId: "u", moduleKey: "bagni", progettoId: Q, titolo: "Bagno", clientName: "Prova",
+const invia = (subtotal: number, vatAmount: number, total: number, progettoId = Q) => upsertModuleQuote({
+  companyId: A, userId: "u", moduleKey: "bagni", progettoId, titolo: "Bagno", clientName: "Prova",
   subtotal, vatAmount, total, validityDays: 30, pdfBlob: new Blob(["x"]),
 });
 const riga = async () => {
@@ -105,5 +105,14 @@ describe("preventivo classico scontato, rimandato dal preventivatore", () => {
     await classico(10, 12000);
     await invia(0, 0, 0);
     expect(await riga()).toMatchObject({ subtotal: 0, discount_amount: 0, total: 0, prezzo_manuale: null });
+  });
+
+  it("collegato a una copia che c'era già (id diverso): le voci di prima si tolgono lo stesso", async () => {
+    const copia = "40000000-0000-0000-0000-000000000001";
+    await classico(10, null);
+    await s.db.query("update quotes set source=$1 where id=$2", [`modulo:bagni:${copia}`, Q]);
+    await invia(9000, 900, 9900, copia);
+    expect((await s.db.query("select 1 from quote_items where quote_id=$1", [Q])).rows).toHaveLength(0);
+    expect(await riga()).toMatchObject({ subtotal: 9000, discount_amount: 0, vat_amount: 900, total: 9900 });
   });
 });

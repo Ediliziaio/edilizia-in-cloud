@@ -53,7 +53,7 @@ const apri = (installments: Installment[] = [], customerId: string | null = null
     </MemoryRouter>
   </QueryClientProvider>,
 );
-const fase = (id: string, name: string, percentuale: number, importo_venduto: number) => ({ id, name, status: "in_corso", percentuale, importo_venduto });
+const fase = (id: string, name: string, percentuale: number, importo_venduto: number | null) => ({ id, name, status: "in_corso", percentuale, importo_venduto });
 const righeCreate = () => (mocks.crea.mock.calls[0][0] as { righe: Righe }).righe;
 /** Il riquadro delle fasi si apre dalla scelta già attiva. */
 const apriFasi = async () => { fireEvent.click(await screen.findByRole("button", { name: "Fasi", pressed: true })); };
@@ -124,6 +124,25 @@ describe("Crea fattura: cosa fatturi", () => {
     fireEvent.click(screen.getByLabelText("In fattura: Tramezzi"));
     await creaFattura();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "fase:f1:voce:v1", prezzo_unitario: 3000, descrizione: "Opere murarie: Massetto (100 mq) — quota del 60%" })]);
+  });
+
+  it("senza venduto scritto la fase vale la somma delle sue voci, come nel SAL", async () => {
+    mocks.tabelle.order_work_phases = [fase("f1", "Opere murarie", 50, null)];
+    mocks.tabelle.order_work_phase_voci = [
+      { id: "v1", phase_id: "f1", descrizione: "Massetto", unita: "mq", quantita: 100, importo: 5000 },
+      { id: "v2", phase_id: "f1", descrizione: "Tramezzi", unita: "mq", quantita: 50, importo: 15000 },
+    ];
+    apri();
+    await apriFasi();
+    expect(await screen.findByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("10.000,00");
+  });
+
+  it("chi non riceve né il venduto né gli importi delle voci non vede proposte le fasi", async () => {
+    mocks.tabelle.order_work_phases = [fase("f1", "Opere murarie", 50, null)];
+    mocks.tabelle.order_work_phase_voci = [{ id: "v1", phase_id: "f1", descrizione: "Massetto", unita: "mq", quantita: 100, importo: null }];
+    apri();
+    await screen.findByRole("button", { name: /Crea fattura/ });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Fasi" })).not.toBeInTheDocument());
   });
 
   it("un importo scritto a mano vale per quella fase", async () => {

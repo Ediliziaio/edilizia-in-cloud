@@ -124,9 +124,10 @@ export async function upsertModuleQuote(input: ModuleQuoteInput): Promise<Module
   const { quoteNumber, patch } = await preparaDatiModuleQuote(input, existing);
 
   if (existing) {
-    // Nato classico e portato nel preventivatore (stesso id): le voci di prima non seguono le modifiche e
-    // il cliente le vedrebbe nella pagina di firma accanto al totale nuovo. Quelle vere sono nel progetto.
-    if (existing.id === input.progettoId) await togliVociSuperate(input.companyId, existing.id);
+    // Nato classico e portato nel preventivatore, con lo stesso id o collegato a una copia che c'era già: le voci
+    // di prima non seguono le modifiche e il cliente le vedrebbe nella pagina di firma accanto al totale nuovo.
+    // Quelle vere sono nel progetto. Il computo scrive da sé le sue voci sulla riga: quelle non si toccano.
+    if (input.moduleKey !== "computo") await togliVociSuperate(input.companyId, existing.id);
     await togliScontoSuperato(input, existing.id);
     const { data, error } = await supabase
       .from("quotes")
@@ -174,15 +175,19 @@ async function togliScontoSuperato(input: ModuleQuoteInput, quoteId: string) {
   if (error) throw new Error(error.message);
 }
 
-/** Le voci di prima non seguono le modifiche fatte nel progetto. */
+/** Le voci di prima non seguono le modifiche fatte nel progetto. Una riga nata nel preventivatore non ne ha. */
 async function togliVociSuperate(companyId: string, quoteId: string) {
+  const quante = async () => {
+    const { count, error } = await supabase.from("quote_items")
+      .select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("quote_id", quoteId);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  };
+  if (!(await quante())) return;
   const { error } = await supabase.from("quote_items").delete().eq("company_id", companyId).eq("quote_id", quoteId);
   if (error) throw new Error(error.message);
   // Senza permesso la cancellazione non dà errore: meglio fermarsi che mandare voci vecchie.
-  const { count, error: erroreConta } = await supabase.from("quote_items")
-    .select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("quote_id", quoteId);
-  if (erroreConta) throw new Error(erroreConta.message);
-  if (count) throw new Error("Non hai i permessi per aggiornare le voci di questo preventivo: chiedi a un amministratore di inviarlo.");
+  if (await quante()) throw new Error("Non hai i permessi per aggiornare le voci di questo preventivo: chiedi a un amministratore di inviarlo.");
 }
 
 /** Il numero scritto sul documento è già di un altro preventivo: `numero` è quello nuovo, da scrivere prima sul documento. */
