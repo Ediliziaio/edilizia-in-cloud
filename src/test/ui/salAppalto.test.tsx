@@ -254,3 +254,13 @@ it("blocca le confermate senza prezzo e indica il rimedio", () => {
   expect(screen.getByText(/2 senza prezzo/)).toBeVisible();
   expect(screen.getByRole("button", {name:"Crea e salva bozza"})).toBeDisabled();
 });
+
+it("collega la stessa fattura a un secondo cantiere del committente", () => {
+  m.sal = [doc({id: "s2", order_id: "o2", stato: "approvato"})];
+  m.documenti = [{id: "d9", numero: "FT-90", tipo: "fattura_riepilogativa", stato: "emessa", data_emissione: "2026-09-30", totale_documento: 2000}];
+  draw({orderId: "o2"});
+  fireEvent.click(screen.getByRole("button", {name: /Collega una fattura già fatta/}));
+  expect(screen.getByText(/più rendiconti dello stesso committente/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name: /FT-90/}));
+  expect(m.componi).toHaveBeenCalledWith({salId: "s2", documentoId: "d9"});
+});

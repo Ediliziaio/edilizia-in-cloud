@@ -1,0 +1,49 @@
+-- Solo database locale vuoto. Eseguire con psql -X -f, senza dati aziendali.
+\set ON_ERROR_STOP on
+begin;
+create schema extensions;
+create schema auth;
+create function auth.uid() returns uuid language sql as 'select gen_random_uuid()';
+create function public.get_my_company_id() returns uuid language sql as 'select md5(''azienda'')::uuid';
+create function public.utente_bloccato() returns boolean language sql as 'select false';
+create function public.utente_e_cliente_esterno() returns boolean language sql as 'select false';
+create function public.has_permission_for_company(uuid,text,uuid) returns boolean language sql as 'select true';
+create function public.puo_vedere_commessa(uuid) returns boolean language sql as 'select true';
+create table public.orders(id uuid, customer_id uuid, company_id uuid, order_type text, deleted_at date);
+create table public.appalto_rendiconto_righe(order_id uuid,id uuid,stato text,importo numeric,costo_interno numeric,margine numeric,data date);
+create table public.profiles(id uuid,business_name text,first_name text,last_name text);
+create table public.appalto_sal(company_id uuid,committente_id uuid,documento_fiscale_id uuid,periodo_al date,totale numeric,ritenuta numeric,order_id uuid);
+create unique index appalto_sal_un_documento on public.appalto_sal(documento_fiscale_id);
+create table public.documenti_fiscali(id uuid,company_id uuid,totale_da_pagare numeric,importo_pagato numeric,deleted_at date,stato text);
+create role anon;
+create role authenticated;
+create role service_role;
+\ir ../migrations/20281028170000_appalto_i_numeri_per_committente.sql
+\ir ../migrations/20300204120000_rendiconti_fattura_cumulativa.sql
+\ir ../migrations/20300204120000_rendiconti_fattura_cumulativa.sql
+do $$
+declare
+  a uuid := public.get_my_company_id();
+  c uuid := gen_random_uuid();
+  d uuid := gen_random_uuid();
+  e uuid := gen_random_uuid();
+  r record;
+begin
+  insert into public.profiles(id) values(c);
+  insert into public.documenti_fiscali values(d,a,100,30,null,'emessa'),(e,a,100,30,null,'emessa');
+  insert into public.appalto_sal values(a,c,d,current_date,60,0,null),(a,c,d,current_date,40,0,null),(a,c,e,current_date,100,0,null);
+  select * into strict r from public.appalto_conti_committente();
+  assert r.rendiconti = 3 and r.fatturato = 200 and r.incassato = 60 and r.da_incassare = 140;
+  begin
+    insert into public.appalto_sal values(a,gen_random_uuid(),d);
+    raise exception 'Committente diverso accettato';
+  exception when exclusion_violation then null; end;
+  begin
+    insert into public.appalto_sal values(gen_random_uuid(),c,d);
+    raise exception 'Azienda diversa accettata';
+  exception when exclusion_violation then null; end;
+  update public.appalto_sal set documento_fiscale_id=null where totale=40;
+  select * into strict r from public.appalto_conti_committente();
+  assert r.fatturato = 200 and r.incassato = 60;
+end $$;
+rollback;

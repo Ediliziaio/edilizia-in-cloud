@@ -455,7 +455,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         .select("id, numero, tipo, stato, data_emissione, totale_documento")
         .is("deleted_at", null)
         .in("anagrafica_id", ids)
-        .in("tipo", ["fattura", "fattura_pa", "proforma", "parcella", "reverse_charge_interno"])
+        .in("tipo", ["fattura", "fattura_pa", "fattura_riepilogativa", "proforma", "parcella", "reverse_charge_interno"])
         .neq("stato", "annullata")
         .order("data_emissione", { ascending: false })
         .limit(50);
@@ -474,7 +474,8 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
     onSuccess: () => {
       setDaCollegare(null);
       queryClient.invalidateQueries({ queryKey: ["appalto-sal"] });
-      toast({ title: t("Fattura agganciata"), description: t("Il rendiconto passerà a «fatturato» quando la fattura viene emessa.") });
+      void queryClient.invalidateQueries({ queryKey: ["appalto-conti", companyId] });
+      toast({ title: t("Fattura agganciata"), description: t("Per includere altri cantieri, collega la stessa fattura ai rispettivi rendiconti.") });
     },
     onError: (e) => toast({ title: t("Non agganciata"), description: e instanceof Error ? e.message : t("Riprova"), variant: "destructive" }),
   });
@@ -486,7 +487,8 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appalto-sal"] });
-      toast({ title: t("Fattura staccata"), description: t("Lo stato del rendiconto non torna indietro: può averla emessa il committente.") });
+      void queryClient.invalidateQueries({ queryKey: ["appalto-conti", companyId] });
+      toast({ title: t("Fattura staccata"), description: t("Lo stato del rendiconto resta invariato. La fattura rimane collegata agli eventuali altri rendiconti.") });
     },
     onError: (e) => toast({ title: t("Non staccata"), description: e instanceof Error ? e.message : t("Riprova"), variant: "destructive" }),
   });
@@ -815,7 +817,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           <DialogHeader>
             <DialogTitle>{t("Collega una fattura al rendiconto n. {numero}", { numero: daCollegare?.numero ?? "" })}</DialogTitle>
             <DialogDescription>
-              {t("Una fattura aggancia un solo rendiconto: lo stesso incasso non si conta due volte. Se la fattura è ancora una bozza, il rendiconto passerà a «fatturato» quando la emetti.")}
+              {t("Puoi collegare la stessa fattura a più rendiconti dello stesso committente, anche di cantieri diversi. Ripeti il collegamento per ogni rendiconto. Se la fattura è in bozza, i rendiconti passeranno a «fatturato» quando la emetti.")}
             </DialogDescription>
           </DialogHeader>
           {collegabili.isLoading ? (
