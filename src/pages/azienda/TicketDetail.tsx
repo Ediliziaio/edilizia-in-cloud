@@ -237,7 +237,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     setBozzaIntervento((bozza) => ({ ...bozza, [chiave]: valore }));
   };
 
-  const { messages, refetch: refetchMessages } = useTicketMessages(id, queryKeys.adminTicketMessages.byTicket(id));
+  const { messages, refetch: refetchMessages, olderMessages, isError: erroreMessaggi } =
+    useTicketMessages(id, queryKeys.adminTicketMessages.byTicket(id), effectiveCompany?.id);
 
   // Staff members for assignment dropdown — use staff_permissions (company-level RLS)
   const { data: staffMembers = [] } = useQuery({
@@ -531,6 +532,11 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
 
   const statusColor = getTicketStatusColor(ticket.status);
   const priorityColor = getTicketPriorityColor(ticket.priority);
+  // Il portale salva la richiesta iniziale fra i messaggi, senza compilare descrizione.
+  const richiesteCliente = messages.filter((m) =>
+    ticket.customer_id && m.sender_id === ticket.customer_id &&
+    m.message?.trim() && m.message.trim() !== ticket.descrizione?.trim()
+  );
   const emailCliente=emailVera(ticket.customer?.email);
   const inizio=istanteRoma(campiIntervento.data);
   const fineMs=inizio ? Date.parse(inizio)+Number(campiIntervento.durata)*3600000 : NaN;
@@ -1154,7 +1160,23 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
 
         {/* Informazioni operative e attività collegate all'intervento. */}
         <div hidden={sezione !== "panoramica"} className="min-w-0 space-y-4">
-          {ticket.descrizione && <Card><CardContent className="p-4"><h2 className="mb-3 text-sm font-semibold">{tr("Richiesta del cliente")}</h2><p className="whitespace-pre-wrap break-words text-sm leading-6">{ticket.descrizione}</p></CardContent></Card>}
+          {(ticket.descrizione || richiesteCliente.length > 0 || olderMessages || erroreMessaggi) && (
+            <Card><CardContent className="space-y-3 p-4">
+              <h2 className="text-sm font-semibold">{tr("Richiesta del cliente")}</h2>
+              {ticket.descrizione && <p className="whitespace-pre-wrap break-words text-sm leading-6">{ticket.descrizione}</p>}
+              {olderMessages && (
+                <Button variant="outline" size="sm" disabled={olderMessages.refreshing} onClick={() => void olderMessages.load()}>
+                  {olderMessages.error ? tr("Riprova") : tr("Carica messaggi precedenti")}
+                </Button>
+              )}
+              {richiesteCliente.map((m) => (
+                <p key={m.id} className="whitespace-pre-wrap break-words text-sm leading-6">{m.message}</p>
+              ))}
+              {erroreMessaggi && (
+                <Button variant="outline" size="sm" onClick={() => void refetchMessages()}>{tr("Riprova")}</Button>
+              )}
+            </CardContent></Card>
+          )}
           {sezione === "panoramica" && <LinkedTasks ticketId={ticket.id} category="assistenza" companyId={effectiveCompany?.id} editable={puoModificare} title={tr("Attività dell'intervento")} description={tr("Attività da svolgere e completate, collegate a questa assistenza.")} />}
           {effectiveCompany?.id && <TicketAIActivity companyId={effectiveCompany.id} ticketId={ticket.id}/>}
         </div>

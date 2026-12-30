@@ -17,3 +17,9 @@ it("identifica la commessa, conserva il meteo libero e mostra anche le coordinat
   fireEvent.click(screen.getByRole("button", { name: /C01 · Milano.*2026/ }));
   expect(apri).toHaveBeenCalledTimes(1);
 });
+
+it("usa il singolare per una sola presenza", () => {
+  render(<GiornaleCard entry={{ id: "2", data_lavori: "2026-12-27", condizioni_meteo: "nuvoloso",
+    lavorazioni_eseguite: "Prova di posa", personale_presente: 1 }} />);
+  expect(screen.getByText(/1 operaio/)).toBeVisible();
+});

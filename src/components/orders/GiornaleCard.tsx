@@ -83,7 +83,7 @@ export const GiornaleCard = memo(function GiornaleCard({ entry, onClick, compact
         </div>
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {MeteoIcon && <MeteoIcon aria-hidden className={`size-4 ${meteo.color}`} />}
-          {meteo ? t(meteo.label) : entry.condizioni_meteo || t("Meteo non indicato")} · {t("{n} operai", { n: entry.personale_presente ?? 0 })}
+          {meteo ? t(meteo.label) : entry.condizioni_meteo || t("Meteo non indicato")} · {entry.personale_presente === 1 ? t("1 operaio") : t("{n} operai", { n: entry.personale_presente ?? 0 })}
         </p>
 
         {/* Lavorazioni */}

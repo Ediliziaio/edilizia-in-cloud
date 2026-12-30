@@ -53,3 +53,17 @@ it("legge gli identificativi storici e distingue ore sconosciute, zero e doppion
 it("mostra separatamente le ore ordinarie e lo straordinario del rapportino", () => {
   expect(datoDichiarato({...riga, categoria:"manodopera"}, fonte)).toBe("8 h + 2 h");
 });
+
+it("riconosce una presenza manuale univoca senza attribuire ore di omonimi o ditte", () => {
+  const lavoro: Parameters<typeof datoDichiarato>[0] = { ...riga, categoria: "manodopera", descrizione: "Operaio prova", mezzo_id: null };
+  const manuale = { nome: "Operaio prova", ore: 7 };
+  const dipendente = { ...manuale, employee_id: "e", ore: 5 };
+  const leggi = (...presenze: unknown[]) => datoDichiarato(lavoro, { ...fonte, presenze });
+  expect(leggi(manuale)).toBe("7 h");
+  expect(leggi(manuale, { ...manuale, nome: "Altro" })).toBe("7 h");
+  expect(leggi(manuale, manuale)).toBeNull();
+  expect(leggi(dipendente)).toBeNull();
+  expect(leggi(manuale, dipendente)).toBeNull();
+  expect(leggi({ ...manuale, subappaltatore_id: "d" })).toBeNull();
+  expect(datoDichiarato({ ...lavoro, employee_id: "e" }, { ...fonte, presenze: [manuale, dipendente] })).toBe("5 h");
+});

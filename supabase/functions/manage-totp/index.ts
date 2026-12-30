@@ -1,3 +1,4 @@
+import { servizioAuthIndisponibile } from "../_shared/erroreServizioAuth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 
@@ -13,7 +14,7 @@ function generateSecret(length = 20): string {
   return Array.from(array, (b) => chars[b % chars.length]).join("");
 }
 
-function base32Decode(encoded: string): Uint8Array {
+function base32Decode(encoded: string) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   const clean = encoded.replace(/[=\s]/g, "").toUpperCase();
   let bits = "";
@@ -29,7 +30,7 @@ function base32Decode(encoded: string): Uint8Array {
   return bytes;
 }
 
-async function hmacSha1(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function hmacSha1(key: Uint8Array<ArrayBuffer>, data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const cryptoKey = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", cryptoKey, data);
   return new Uint8Array(sig);
@@ -107,6 +108,9 @@ serveConMetriche("manage-totp", async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: { user }, error: userError } = await supabaseAnon.auth.getUser();
+    if (servizioAuthIndisponibile(userError)) {
+      return errorResponse("Verifica della sessione temporaneamente non disponibile", 503, corsHeaders);
+    }
     if (userError || !user) return errorResponse("Unauthorized", 401, corsHeaders);
 
     const supabase = createClient(supabaseUrl, serviceKey, {
@@ -243,6 +247,10 @@ serveConMetriche("manage-totp", async (req) => {
             .maybeSingle(),
         ]);
 
+        // Nessuna configurazione è un risultato valido solo dopo una lettura riuscita.
+        if (totpResult.error || backupResult.error || profileResult.error) {
+          return errorResponse("Stato della verifica in due passaggi non disponibile", 503, corsHeaders);
+        }
         const totpRow = totpResult.data;
         const backupCodes = backupResult.data;
         const profile = profileResult.data;

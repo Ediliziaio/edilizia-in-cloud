@@ -127,6 +127,7 @@ export async function upsertModuleQuote(input: ModuleQuoteInput): Promise<Module
     // Nato classico e portato nel preventivatore (stesso id): le voci di prima non seguono le modifiche e
     // il cliente le vedrebbe nella pagina di firma accanto al totale nuovo. Quelle vere sono nel progetto.
     if (existing.id === input.progettoId) await togliVociSuperate(input.companyId, existing.id);
+    await togliScontoSuperato(input, existing.id);
     const { data, error } = await supabase
       .from("quotes")
       .update(patch)
@@ -152,6 +153,28 @@ export async function upsertModuleQuote(input: ModuleQuoteInput): Promise<Module
   return data as ModuleQuoteRow;
 }
 
+/**
+ * L'importo del progetto è già scontato: lo sconto del preventivo classico, se resta sulla riga, viene tolto un'altra
+ * volta da chi fa imponibile meno sconto (margine, commessa, pagina di firma).
+ * Cambiare lo sconto fa ricalcolare i totali al database, dalle voci o dal prezzo a mano: col prezzo a mano uguale al
+ * netto non finiscono a zero. L'IVA al centesimo la rimette l'aggiornamento che segue.
+ */
+async function togliScontoSuperato(input: ModuleQuoteInput, quoteId: string) {
+  const { data: riga, error: erroreLettura } = await supabase.from("quotes")
+    .select("discount_percent, discount_amount, prezzo_manuale").eq("company_id", input.companyId).eq("id", quoteId).single();
+  if (erroreLettura) throw new Error(erroreLettura.message);
+  if (!Number(riga.discount_percent) && !Number(riga.discount_amount) && !Number(riga.prezzo_manuale)) return;
+  const netto = Math.round(input.subtotal * 100) / 100;
+  const { error } = await supabase.from("quotes").update({
+    discount_percent: 0, discount_amount: 0,
+    prezzo_manuale: netto > 0 ? netto : null,
+    prezzo_manuale_iva_pct: netto > 0 ? Math.round((input.vatAmount / netto) * 10_000) / 100 : null,
+    prezzo_manuale_iva_mista: null,
+  }).eq("company_id", input.companyId).eq("id", quoteId);
+  if (error) throw new Error(error.message);
+}
+
+/** Le voci di prima non seguono le modifiche fatte nel progetto. */
 async function togliVociSuperate(companyId: string, quoteId: string) {
   const { error } = await supabase.from("quote_items").delete().eq("company_id", companyId).eq("quote_id", quoteId);
   if (error) throw new Error(error.message);

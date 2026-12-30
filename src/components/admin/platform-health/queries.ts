@@ -238,6 +238,8 @@ export function useSalutePiattaforma(ogni = OGNI) {
   const email = useInviiEmail(ogni);
   const incomplete = { segnalazioni: segnalazioni.isError, schermate: schermate.isError, ai: allarmi.isError, email: email.isError || !!email.data?.incompleto };
   return {
+    // Le schede riusano le letture del riepilogo, senza un secondo timer.
+    letture: { piattaforma: segnalazioni, schermate, invii: email },
     salute, email: email.data, incomplete,
     problemi: salute.data
       ? trovaProblemi({ salute: salute.data, segnalazioni: segnalazioni.data, schermate: schermate.data, allarmi: allarmi.data, email: email.data }) : [],
