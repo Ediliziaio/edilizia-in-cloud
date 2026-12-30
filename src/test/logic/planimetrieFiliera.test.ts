@@ -141,3 +141,40 @@ it("unisce due spostamenti di oggetti distinti della stessa variante e protegge 
   for(const d of [base,l,r])d.livelli[0].proposte[0].tracciatiImpianti=[{linea:"elettrica",daId:"a",aId:"b",vertici:[]}];
   expect(()=>unisciPiani(base,l,r)).toThrow(/sovrapposte/);
 });
+
+it("ricostruisce un pavimento RoomPlan e tiene l'altezza stimata",()=>{
+  const w={dimensions:[4,2.7,0],transform:[1,0,0,0,0,1,0,0,0,0,1,0,2,1.35,0,1]};
+  const dati={walls:[w],pavimentiEic:[[[0,0],[4,0],[4,3],[0,3],[0,0]]]};
+  const piano=importaModello("p.json",JSON.stringify(dati)).livelli[0];
+  expect(piano.fatto.locali[0]).toMatchObject({altezza:270,origineMisure:{altezza:"stimata"}});
+  expect(piano.fatto.locali[0].contorno).toHaveLength(4);
+  expect(piano.riscontroScala?.stato).toBe("da_verificare");
+  expect(()=>importaModello("p.json",JSON.stringify({...dati,pavimentiEic:[[[0,0],[1,1],[2,2]]]}))).toThrow();
+});
+it("unisce modifiche distinte dello stesso testo e muri indipendenti",()=>{
+  const b=nuovaPlanimetria();
+  const piano=b.livelli[0].fatto;
+  piano.testi=[{id:"t",testo:"A",posizione:{x:0,y:0}}];
+  for(const x of [0,400])piano.muri.push({id:"m"+x,p1:{x,y:0},p2:{x,y:300},tipo:"tramezzo",spessore:10,altezza:270,origine:"da_documento",stato:"esistente"});
+  const a=structuredClone(b),c=structuredClone(b);
+  a.livelli[0].fatto.testi[0].testo="B";
+  c.livelli[0].fatto.testi[0].posizione.x=100;
+  a.livelli[0].fatto.muri[0].spessore=12;
+  c.livelli[0].fatto.muri[1].altezza=300;
+  const esito=unisciPiani(b,a,c).livelli[0].fatto;
+  expect(esito.testi[0]).toMatchObject({testo:"B",posizione:{x:100}});
+  expect(esito.muri.map(m=>m.altezza*m.spessore)).toEqual([3240,3000]);
+  c.livelli[0].fatto.muri[1].p1={x:0,y:0};
+  expect(()=>unisciPiani(b,a,c)).toThrow(/sovrapposte/);
+});
+it("legge profili IFC rettangolari in millimetri e scrive quantità nette",async()=>{
+  const doc=nuovaPlanimetria();
+  doc.livelli[0].fatto.muri=[{id:"m",p1:{x:0,y:0},p2:{x:400,y:0},spessore:10,altezza:270,tipo:"tramezzo",stato:"esistente",origine:"da_documento"}];
+  const file=await ifcModello(modelloScambio(doc,"fatto"),"prova","Prova");
+  expect(file).toContain("Qto_WallBaseQuantities");
+  expect(file).toContain("IFCQUANTITYVOLUME('NetVolume',$,$,1.080000");
+  const mm=file.replace(".LENGTHUNIT.,$",".LENGTHUNIT.,.MILLI.")
+    .replace(/IFCARBITRARYCLOSEDPROFILEDEF.*;/,"IFCRECTANGLEPROFILEDEF(.AREA.,$,$,4000.,100.);")
+    .replace(/(IFCEXTRUDEDAREASOLID.*),[^,]+;/,"$1,2700.);");
+  expect(importaModello("x.ifc",mm).livelli[0].fatto.muri[0]).toMatchObject({altezza:270,spessore:10,p1:{x:-200},p2:{x:200}});
+});

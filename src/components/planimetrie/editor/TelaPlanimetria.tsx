@@ -1,3 +1,5 @@
+import { CursoriPianta } from "./CursoriPianta";
+import { SessionePianta } from "./sessionePianta";
 import { OpereSuPianta } from "./OpereSuPianta";
 import type { InterventoEdilizio } from "../../../../shared/planimetrie/interventiEdilizi";
 /**
@@ -5,7 +7,7 @@ import type { InterventoEdilizio } from "../../../../shared/planimetrie/interven
  * `data-tipo` e `data-id`, e l'editor capisce dal bersaglio cosa è stato toccato.
  */
 import { segmentiBattiscopa } from "../../../../shared/planimetrie/battiscopa.ts";
-import { forwardRef, useMemo, type ReactNode, type SVGProps } from "react";
+import { forwardRef, useContext, useMemo, type ReactNode, type SVGProps } from "react";
 import { quoteNellaVista, type ElementoLavoro, type DatiVista, type Muro, type Pianta, type Punto, type TipoApertura } from "./adattatore";
 import { visibile, type LatiModificabili, type Vista } from "./comandi";
 import { NOMI_AREA, origineMisura } from "../../../../shared/planimetrie/modello.ts";
@@ -176,6 +178,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
         .map(v => somma(e.centro, ruota(v, e.rotazione))));
     }).concat((riquadriInAttesa ?? []).map(v => riquadroDi(riquadroSigla(v.sigla).angoli))), [elementiVisibili, riquadriInAttesa]);
     const istantanea = useMemo(() => ({ pianta, locali }), [pianta, locali]);
+    const sessione=useContext(SessionePianta);
     const nelGruppo = (tipo: Selezione["tipo"], id: string) =>
       !!gruppo && (tipo === "elemento" ? gruppo.elementi : tipo === "quota" ? gruppo.quote : tipo === "testo" ? gruppo.testi : []).includes(id);
     const sel = (tipo: Selezione["tipo"], id: string) => (selezione?.tipo === tipo && selezione.id === id) || nelGruppo(tipo, id);
@@ -807,6 +810,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
           {sovrapposizioni.cad && <AnteprimaModificaCad {...sovrapposizioni.cad} px={px} />}
           {confrontoTramezzo && <AnteprimaTramezzo confronto={confrontoTramezzo} px={px} />}
           {sovrapposizioni.aggancio && sovrapposizioni.aggancio.guida !== "griglia" && <IndicatoreAggancio aggancio={sovrapposizioni.aggancio} px={px} />}
+          {sessione && <CursoriPianta key={sessione} scala={camera.s}/>}
         </g>
       </svg>
     );
