@@ -65309,6 +65309,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "The queue is empty.",
   "Non ci sono richiami da gestire.": "There are no call-backs to handle.",
   "Contattato": "Contacted",
+  "Non ha risposto": "No answer",
+  "Storico chiamate non disponibile": "Call history unavailable",
   "Non risponde": "Doesn't answer",
   "Identità da verificare con il cliente": "Identity to be checked with the customer",
   "Prossimo passo:": "Next step:",
