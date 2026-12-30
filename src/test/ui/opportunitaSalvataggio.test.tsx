@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import {vi,it,expect,afterEach} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {OpportunityDetailDialog} from '@/components/opportunities/OpportunityDetailDialog';
-const x=vi.hoisted(()=>({nota:vi.fn(),note:[] as Record<string,unknown>[],condivisi:vi.fn(),attivita:0,rpc:vi.fn(),centralino:false,close:vi.fn(),write:vi.fn(),opp:vi.fn(),other:vi.fn(),success:vi.fn(),tags:vi.fn(),cf:vi.fn(),edit:true}));
+const x=vi.hoisted(()=>({nota:vi.fn(),chiamate:[] as Record<string,unknown>[],note:[] as Record<string,unknown>[],condivisi:vi.fn(),attivita:0,rpc:vi.fn(),centralino:false,close:vi.fn(),write:vi.fn(),opp:vi.fn(),other:vi.fn(),success:vi.fn(),tags:vi.fn(),cf:vi.fn(),edit:true}));
 vi.mock('sonner',()=>({toast:{info:vi.fn(),success:x.success,error:vi.fn()}}));
 vi.mock('react-router-dom',()=>({useNavigate:()=>vi.fn()}));
 vi.mock('@/hooks/useMarketingRoutePrefix',()=>({useMarketingRoutePrefix:()=>'/azienda/marketing'}));
@@ -13,7 +13,7 @@ vi.mock('@/hooks/useFeatureFlags',()=>({useFeatureFlags:()=>({isFeatureEnabled:(
 vi.mock('@/hooks/useLossReasons',()=>({useLossReasons:()=>({motivi:[] as unknown[]})}));
 vi.mock('@/components/telephony/SoftphoneProvider',()=>({useSoftphoneOptional:()=>({status:"idle",startCall:vi.fn()})}));
 vi.mock('@/hooks/useSalesOS',()=>({useUpdateOpportunityMutation:()=>({mutate:x.other})}));
-vi.mock('@tanstack/react-query',()=>({useQuery:({queryKey}:{queryKey:string[]})=>queryKey[0]==='opp-telefono'?{data:x.centralino}:queryKey[0]==='opportunita-catena'?{data:{preventivoAccettato:{quote_number:'P1'}}}:{},useQueryClient:()=>({invalidateQueries:vi.fn()})}));
+vi.mock('@tanstack/react-query',()=>({useQuery:({queryKey}:{queryKey:string[]})=>queryKey[0]==='opp-telefonate'?{data:{storico:x.chiamate}}:queryKey[0]==='opp-telefono'?{data:x.centralino}:queryKey[0]==='opportunita-catena'?{data:{preventivoAccettato:{quote_number:'P1'}}}:{},useQueryClient:()=>({invalidateQueries:vi.fn()})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:x.rpc,from:()=>({upsert:x.condivisi,select:()=>({eq:()=>({eq:()=>({neq:async()=>({count:x.attivita})})})}),update:(d:unknown)=>{x.tags(d);return {eq:()=>({eq:()=>Promise.resolve({})})}}})}}));
 vi.mock('@/hooks/useTagSync',()=>({syncTagsToContact:vi.fn(),removeTagFromContact:vi.fn()}));
 vi.mock('@/hooks/useOpportunitiesData',()=>({
@@ -24,7 +24,7 @@ vi.mock('@/hooks/useOpportunityDetailData',()=>({
 }));
 const record={id:'o',company_id:'a',name:'Tetto',status:'open',contact_id:'c',pipeline_id:'p',stage_id:'s',value:1000,marketing_contacts:{id:'c',first_name:'Mario',phone:'3331234567',email:'m@example.test'}};
 function popup(o=record){return <OpportunityDetailDialog opportunity={o} open onOpenChange={x.close} stages={[{id:'s',name:'Nuovo'},{id:'v',name:'Vinta',auto_status:'won'}]}/>;}
-afterEach(()=>{cleanup();vi.clearAllMocks();x.note=[];x.attivita=0;x.edit=true;x.centralino=false});
+afterEach(()=>{cleanup();vi.clearAllMocks();x.note=[];x.chiamate=[];x.attivita=0;x.edit=true;x.centralino=false});
 vi.mock('@/components/opportunities/ServizioAedixFields',()=>({ServizioAedixFields:():null=>null}));
 vi.mock('@/components/opportunities/ConvertiClienteServizioDialog',()=>({ConvertiClienteServizioDialog:():null=>null}));
 vi.mock('@/components/marketing/preventivi/NewPreventivoMenu',()=>({NewPreventivoMenu:():null=>null}));
@@ -309,4 +309,25 @@ it("mantiene l’esito reale quando si programma un altro tentativo",async()=>{
  fireEvent.click(screen.getByRole("button",{name:"Salva chiamata e richiamo"}));
  await waitFor(()=>expect(x.rpc).toHaveBeenCalledOnce());
  expect(x.rpc.mock.calls[0][1]).toMatchObject({p_outcome:"no_answer",p_time:"10:00",p_owner:"u",p_minutes:30});
+});
+
+it("mostra gli esiti anche senza testo e conserva una sola copia della nota corretta",()=>{
+ const base={started_at:"2026-12-14T08:30:00Z",user_id:"u",commercial_opportunity_id:"o",outcome:"no_answer",notes:null as string | null};
+ x.chiamate=[
+  {...base,id:"1"},
+  {...base,id:"2",outcome:"answered",notes:"Prima versione"},
+  {...base,id:"3",commercial_opportunity_id:null,notes:"Provare domani"},
+  {...base,id:"4",commercial_opportunity_id:"altra",notes:"Altra trattativa"}
+ ];
+ x.note=[{id:"2",content:"Versione corretta",opportunity_id:"o",callback_source:"chiamata",created_at:base.started_at}];
+ render(popup());
+ fireEvent.click(screen.getByRole("button",{name:"Appunti (4)"}));
+ fireEvent.change(screen.getByLabelText("Filtra appunti"),{target:{value:"chiamata"}});
+ expect(screen.getByText("Non ha risposto")).toBeVisible();
+ expect(screen.getByText(/Provare domani/)).toBeVisible();
+ expect(screen.getByText("Versione corretta")).toBeVisible();
+ expect(screen.queryByText(/Prima versione|Altra trattativa/)).toBeNull();
+ fireEvent.change(screen.getByLabelText("Cerca negli appunti"),{target:{value:"Elisa Villa"}});
+ expect(screen.getByText("Non ha risposto")).toBeVisible();
+ expect(screen.queryByText("Versione corretta")).toBeNull();
 });

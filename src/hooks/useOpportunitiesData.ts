@@ -1025,33 +1025,22 @@ export function useCompanyStaffByArea(area?: string | string[]) {
   });
 }
 
-export function useOpportunityNotes(opportunityId: string | null, contactId?: string | null) {
-  const { effectiveCompany } = useAuth();
+export function useOpportunityNotes(opportunityId: string | null, contactId?: string | null, includiChiamate = false) {
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
   const companyId = effectiveCompany?.id;
 
   return useQuery({
-    queryKey: queryKeys.marketingContacts.notes(contactId, opportunityId),
+    queryKey: [...queryKeys.marketingContacts.notes(contactId, opportunityId), companyId, user?.id, viewAsUserId, includiChiamate],
     queryFn: async () => {
-      if (!contactId) {
-        // Fallback: only notes linked to this opportunity
-        const { data, error } = await supabase
-          .from("marketing_contact_notes")
-          .select("*, profiles!fk_notes_created_by(first_name, last_name)")
-          .eq("company_id", companyId!)
-          .eq("opportunity_id", opportunityId!)
-          .eq("automatica", false)
-          .order("created_at", { ascending: false });
-        if (error) throw error;
-        return data;
-      }
-      // Get all notes for the contact (both generic and opportunity-specific)
-      const { data, error } = await supabase
-        .from("marketing_contact_notes")
+      const query = supabase.from("marketing_contact_notes")
         .select("*, profiles!fk_notes_created_by(first_name, last_name)")
         .eq("company_id", companyId!)
-        .eq("contact_id", contactId)
-        .eq("automatica", false)
-        .order("created_at", { ascending: false });
+        .eq(contactId ? "contact_id" : "opportunity_id", contactId || opportunityId!);
+      // Solo gli esiti telefonici fanno eccezione al filtro delle note automatiche.
+      const visibili = includiChiamate
+        ? query.or("automatica.eq.false,callback_source.eq.chiamata")
+        : query.eq("automatica", false);
+      const { data, error } = await visibili.order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },

@@ -65309,6 +65309,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "La file est vide.",
   "Non ci sono richiami da gestire.": "Il n’y a aucun rappel à traiter.",
   "Contattato": "Contacté",
+  "Non ha risposto": "Sans réponse",
+  "Storico chiamate non disponibile": "Historique des appels indisponible",
   "Non risponde": "Ne répond pas",
   "Identità da verificare con il cliente": "Identité à vérifier avec le client",
   "Prossimo passo:": "Prochaine étape :",

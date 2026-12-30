@@ -65405,6 +65405,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "Coada este goală.",
   "Non ci sono richiami da gestire.": "Nu există reapelări de gestionat.",
   "Contattato": "Contactat",
+  "Non ha risposto": "Nu a răspuns",
+  "Storico chiamate non disponibile": "Istoricul apelurilor nu este disponibil",
   "Non risponde": "Nu răspunde",
   "Identità da verificare con il cliente": "Identitate de verificat cu clientul",
   "Prossimo passo:": "Pasul următor:",

@@ -65309,6 +65309,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "الطابور فاضي.",
   "Non ci sono richiami da gestire.": "مفيش معاودات اتصال محتاجة متابعة.",
   "Contattato": "اتواصلنا معاه",
+  "Non ha risposto": "ما ردّش",
+  "Storico chiamate non disponibile": "سجل المكالمات مش متاح",
   "Non risponde": "مش بيرد",
   "Identità da verificare con il cliente": "الهوية محتاجة تأكيد مع العميل",
   "Prossimo passo:": "الخطوة الجاية:",
