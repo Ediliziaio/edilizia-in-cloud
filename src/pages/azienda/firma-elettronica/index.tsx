@@ -101,7 +101,7 @@ interface QuoteSignatureRow {
   client_email: string | null;
   title: string | null;
   status: string | null;
-  signature_token: string | null;
+  signature_token?: string | null;
   sent_at: string | null;
   created_at: string;
   signed_at: string | null;
@@ -143,6 +143,19 @@ const SIGNATURE_OPTIONAL_LOOKUP_TIMEOUT_MS = 4_000;
 type PaginaFirma = { righe: SignatureRequestRow[]; incompleto: boolean; ancora: boolean };
 const VUOTO: SignatureRequestRow[] = [];
 const SIGNATURE_ARCHIVE_PAGE_SIZE = 100;
+
+function legacySignatureRequests(companyId: string, statuses: readonly string[], offset: number, signal: AbortSignal) {
+  const columns: string = restrictedColumns
+    ? "id, quote_number, client_name, client_email, title, status, sent_at, created_at, signed_at, expires_at, refused_at, total"
+    : "id, quote_number, client_name, client_email, title, status, signature_token, sent_at, created_at, signed_at, expires_at, refused_at, total";
+  const request = supabase.from("quotes").select(columns)
+    .eq("company_id", companyId).in("status", [...statuses]);
+  if (restrictedColumns) request.filter("has_signature_token", "eq", "true");
+  else request.not("signature_token", "is", null);
+  return request.order("created_at", { ascending: false })
+    .order("id", { ascending: false }).range(offset, offset + SIGNATURE_ARCHIVE_PAGE_SIZE)
+    .abortSignal(signal) as unknown as PromiseLike<{ data: QuoteSignatureRow[] | null; error?: unknown }>;
+}
 
 // Solo per query SECONDARIE (dettagli ordini/preventivi/sessioni, legacy quotes):
 // null distingue una lettura fallita da una lista vuota.
@@ -320,22 +333,7 @@ function ArchivioAzienda() {
           ),
           readOptionalRows<QuoteSignatureRow>(
             shouldFetchLegacyQuotes
-              ? (restrictedColumns
-                ? supabase
-                  .from("quotes")
-                  .select("id, quote_number, client_name, client_email, title, status, sent_at, created_at, signed_at, expires_at, refused_at, total")
-                  .eq("company_id", companyId!)
-                  .in("status", legacyQuoteStatuses)
-                  .filter("has_signature_token", "eq", "true")
-                : supabase
-                  .from("quotes")
-                  .select("id, quote_number, client_name, client_email, title, status, signature_token, sent_at, created_at, signed_at, expires_at, refused_at, total")
-                  .eq("company_id", companyId!)
-                  .in("status", legacyQuoteStatuses)
-                  .not("signature_token", "is", null))
-                  .order("created_at", { ascending: false })
-                  .order("id", { ascending: false }).range(offset, offset + SIGNATURE_ARCHIVE_PAGE_SIZE)
-                  .abortSignal(optionalTimeout.signal) as unknown as PromiseLike<{ data: QuoteSignatureRow[] | null; error?: unknown }>
+              ? legacySignatureRequests(companyId!, legacyQuoteStatuses, offset, optionalTimeout.signal)
               : null,
             "Preventivi legacy firma",
           ),

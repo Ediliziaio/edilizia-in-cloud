@@ -173,7 +173,9 @@ export function useCaselleDelTeam() {
         .order("status", { ascending: true })
         .order("last_synced_at", { ascending: false });
       if (error) throw error;
-      const righe = (data || []).map(row => ("last_sync_error" in row ? row : { ...row, last_sync_error: null })) as Array<Omit<CasellaDelTeam, "profile"> & { user_id: string | null }>;
+      type Casella = Omit<CasellaDelTeam, "profile" | "last_sync_error"> & { last_sync_error?: string | null };
+      const caselle = (data ?? []) as unknown as Casella[];
+      const righe = caselle.map(row => ({ ...row, last_sync_error: row.last_sync_error ?? null }));
       const userIds = [...new Set(righe.map((r) => r.user_id).filter((x): x is string => !!x))];
       const profili = new Map<string, CasellaDelTeam["profile"]>();
       if (userIds.length > 0) {
