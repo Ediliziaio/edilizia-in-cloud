@@ -176,6 +176,7 @@ export function EditorConSalvataggio({
   const { user, effectiveCompany } = useAuth();
   const [conflitto, setConflitto] = useState<string | null>(null);
   const [unione,impostaUnione]=useState<{doc:Planimetria;numero:number}>();
+  const [live, cambiaLive] = useState(false);
   const [unendo,attendiUnione]=useState(false);
   const versioneBase = useRef(versioneAttesa);
   const [versioneSalvata, setVersioneSalvata] = useState(versioneAttesa);
@@ -368,14 +369,26 @@ export function EditorConSalvataggio({
     }
   };
 
+  const sincronizza = useRef<()=>void>(()=>{});
   const salvaCorrente = useRef<(() => void) | undefined>(undefined);
   useEffect(() => { salvaCorrente.current = () => {
-    if (modificata && !nuova && !nelComputo && !onSalvata && !tornaDopo && !altraScheda && !conflitto) void salva();
+    if (modificata && !nuova && !nelComputo && !onSalvata && !tornaDopo && (!altraScheda||live) && !conflitto && !unendo) void salva();
   }; });
   useEffect(() => {
-    const t = window.setInterval(() => salvaCorrente.current?.(), 60000);
-    return () => window.clearInterval(t);
-  }, []);
+    if(!live){
+      const t=window.setInterval(()=>salvaCorrente.current?.(),60000);
+      return ()=>window.clearInterval(t);
+    }
+    let ultimo=Date.now();
+    const attivita=()=>{ultimo=Date.now();};
+    const eventi=["pointerdown","pointerup","keydown","input"] as const;
+    eventi.forEach(e=>window.addEventListener(e,attivita,true));
+    const t=window.setInterval(()=>{
+      if(Date.now()-ultimo<1500||document.hidden||document.querySelector("input:focus,textarea:focus,[contenteditable=true]:focus,[role=dialog],:active:is(canvas,svg,svg *)"))return;
+      sincronizza.current();
+    },3000);
+    return ()=>{window.clearInterval(t);eventi.forEach(e=>window.removeEventListener(e,attivita,true));};
+  }, [live]);
 
   // Dal totale e dagli interventi si va ai costi con lo stesso salvataggio e gli stessi motivi di attesa.
   const passaggioCosti: PassaggioCosti | undefined = effectiveCompany?.id === companyId && !nelComputo && !onSalvata && puoModificareDisegno && canViewPreventivi && canEditPreventivi && user ? {
@@ -387,7 +400,15 @@ export function EditorConSalvataggio({
     continua: destinazione => void salva(destinazione),
   } : undefined;
 
-  async function integra(){
+  const possibileLive=!!idDiApertura && !nelComputo && !onSalvata && !tornaDopo && puoModificareDisegno;
+  useEffect(()=>{
+    sincronizza.current=()=>{
+      if(!possibileLive || !live || anteprimaChat || unendo || salvando || salvataggioInCorso.current || bloccoSalvataggio)return;
+      if(conflitto)void integra(true);
+      else salvaCorrente.current?.();
+    };
+  });
+  async function integra(automatica=false){
     const corrente=documento.current;
     const base=salvataNellEditor.current;
     if(!planimetriaId||!corrente||!base||salvando||unendo||!versioneBase.current)return;
@@ -398,15 +419,19 @@ export function EditorConSalvataggio({
       if(riga.company_id!==companyId||versione.numero<=versioneBase.current||documento.current!==corrente||base!==salvataNellEditor.current){
         throw new Error("Versione o disegno cambiati. Riprova il confronto.");
       }
-      const doc=unisciPiani(JSON.parse(base),corrente,versione.documento);
+      if(automatica && (salvataggioInCorso.current || document.querySelector("input:focus,textarea:focus,[role=dialog]")))return;
+      const doc=modificata ? unisciPiani(JSON.parse(base),corrente,versione.documento) : versione.documento;
       salvataNellEditor.current=JSON.stringify(versione.documento);
       versioneBase.current=versione.numero;
       setVersioneSalvata(versione.numero);
       impostaUnione({doc,numero:versione.numero});
       setConflitto(null);
       suCambio(doc);
-      toast.success("Unione aperta nell’editor. Verifica e salva le modifiche.");
-    }catch(e){toast.error(e instanceof Error?e.message:"Impossibile rileggere il progetto.");}
+      if(!automatica)toast.success("Unione aperta nell’editor. Verifica e salva le modifiche.");
+    }catch(e){
+      if(automatica)cambiaLive(false);
+      toast.error(e instanceof Error?e.message:"Impossibile rileggere il progetto.");
+    }
     finally{attendiUnione(false);}
   }
   const statoPianta = anteprimaChat ? tr("Anteprima della chat") : modificata ? tr("Modifiche da salvare") : nuova ? "" : tr("Versione salvata");
@@ -445,8 +470,13 @@ export function EditorConSalvataggio({
         <Box className="h-4 w-4" aria-hidden="true" /> <span className="max-md:hidden">{tr("Anteprima 3D")}</span>
       </Button>
       {nelComputo?.annulla && modificata && <Button type="button" variant="ghost" size="sm" className="max-md:min-h-10" disabled={salvando || anteprimaChat} onClick={nelComputo.annulla}>{tr("Annulla modifiche")}</Button>}
+      {possibileLive && <Button size="sm" variant={live?"default":"outline"} aria-pressed={live} disabled={unendo}
+        title="Salva e integra le revisioni dopo una pausa. Ogni unione riapre il disegno e azzera Annulla."
+        onClick={()=>{if(!live)toast.info("Modifica simultanea attiva. Le revisioni vengono salvate e unite dopo una pausa. L’unione azzera la cronologia locale di Annulla.");cambiaLive(!live);}}>
+        {live ? "In diretta · v"+versioneSalvata : "Modifica simultanea"}
+      </Button>}
       {!nelComputo && statoPianta && <StatoSalvataggio stato={anteprimaChat ? "chat" : salvando ? "salvando" : modificata ? "modificata" : "salvata"} testo={salvando ? tr("Salvataggio in corso…") : statoPianta} />}
-      {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={salvando || !!conflitto || !!bloccoSalvataggio || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
+      {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={unendo || salvando || !!conflitto || !!bloccoSalvataggio || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
         title={anteprimaChat ? tr("Applica o scarta la proposta prima di salvare") : bloccoSalvataggio ? tr(bloccoSalvataggio) : undefined}>
         {salvando ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Save className="h-4 w-4" />}
         {nelComputo ? tr("Salva pianta") : tr("Salva")}
@@ -465,7 +495,7 @@ export function EditorConSalvataggio({
           sottotitolo={creataQui ? undefined : sottotitoloPagina || undefined} azioni={azioni} />
       </div>}
 
-      {altraScheda && !conflitto && <p role="status" className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">{tr("Questo progetto è aperto in un’altra scheda. Il salvataggio automatico è sospeso.")}</p>}
+      {altraScheda && !live && !conflitto && <p role="status" className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">{tr("Questo progetto è aperto in un’altra scheda. Il salvataggio automatico è sospeso.")}</p>}
       {conflitto && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -476,7 +506,7 @@ export function EditorConSalvataggio({
               const {scaricaBlob}=await import("@/components/orders/generali/vendita/scarica");
               if(documento.current)scaricaBlob(new Blob([JSON.stringify(documento.current)],{type:"application/json"}),"pianta-locale-v"+versioneSalvata+".json");
             }}>Scarica copia locale</Button>
-            <p className="text-xs">L’unione riapre il disegno e azzera la cronologia locale di Annulla. Se entrambi avete modificato la stessa variante, le modifiche restano separate.</p>
+            <p className="text-xs">L’unione riapre il disegno e azzera la cronologia locale di Annulla. Oggetti distinti sulla stessa variante si possono unire. Modifiche allo stesso oggetto, alla stessa parete o alla stessa rete richiedono una verifica.</p>
           </>}
           <Button size="sm" variant="outline" disabled={unendo} onClick={() => window.location.reload()}>
             <RotateCcw className="mr-2 h-4 w-4" /> {tr("Ricarica")}

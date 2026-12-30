@@ -1,3 +1,4 @@
+import { operazioneDwg } from "@/lib/planimetrie/operazioneDwg";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
@@ -12,7 +13,8 @@ export function ImportaModello({apri,occupato}:{apri:(doc:Planimetria,avvisi:str
   const [errore,segnala]=useState("");
   const [doc,mostra]=useState<Planimetria>();
   const tipo=file?.name.split(".").pop()?.toLowerCase();
-  const nota=tipo==="ifc"?"IFC4 in metri con profili poligonali estrusi verticalmente e assi non ruotati, come nell’esportazione EIC. Muri, vani, ambienti, pilastri, travi e solai rettangolari. Tetti e reti esclusi. Verifica tipi, aperture e destinazioni.":
+  const [dettagli,info]=useState("");
+  const nota=tipo==="dwg"?"DWG locale. LINE orizzontali come muri, LWPOLYLINE chiuse senza archi come locali. Per gli altri DWG verifica spessori e altezze stimati (10 e 270 cm). Blocchi, testi e curve esclusi. "+dettagli:tipo==="ifc"?"IFC4 in metri con profili poligonali estrusi verticalmente e assi non ruotati, come nell’esportazione EIC. Muri, vani, ambienti, pilastri, travi e solai rettangolari. Tetti e reti esclusi. Verifica tipi, aperture e destinazioni.":
     tipo==="json"?"RoomPlan JSON con walls, transform e dimensions in metri. Pareti, porte, finestre e varchi. Spessore stimato 10 cm. Conferma la scala e disegna i locali.":
     "DXF di un singolo piano. Le LINE diventano muri da 10 cm, le polilinee chiuse rettilinee diventano locali. Altezza ipotizzata 270 cm. Altre entità e quote verticali escluse.";
   async function analizza(sorgente=file){
@@ -21,6 +23,12 @@ export function ImportaModello({apri,occupato}:{apri:(doc:Planimetria,avvisi:str
     try{
       const {limiteFile,importaModello}=await import("@/lib/planimetrie/importaModello");
       if(sorgente.size>limiteFile)throw new Error("File oltre 5 MB.");
+      if(sorgente.name.toLowerCase().endsWith(".dwg")){
+        const r=await operazioneDwg({buffer:await sorgente.arrayBuffer(),nome:sorgente.name,scala});
+        info("Entità escluse "+r.esclusi+" · 1 unità = "+r.scala+" cm.");
+        mostra(r.documento);
+        return;
+      }
       mostra(importaModello(sorgente.name,await sorgente.text(),scala));
     }catch(e){segnala(e instanceof Error && !(e instanceof SyntaxError || e instanceof TypeError)?e.message:"File non leggibile. Verifica il formato.");}
     finally{attendi(false);}
@@ -36,12 +44,12 @@ export function ImportaModello({apri,occupato}:{apri:(doc:Planimetria,avvisi:str
     finally{attendi(false);}
   }
   return <details className="rounded-xl border p-3 text-sm">
-    <summary className="cursor-pointer font-medium">Importa IFC4, DXF o rilievo LiDAR · JSON</summary>
+    <summary className="cursor-pointer font-medium">Importa IFC4, DXF, DWG o rilievo LiDAR · JSON</summary>
     <fieldset disabled={occupato||attesa} className="mt-3 min-w-0 space-y-3">
       <p>Anteprima locale fino a 5 MB. Prima del salvataggio verifica una misura nota, gli elementi esclusi e le stime.</p>
       {Capacitor.isPluginAvailable("RilievoLiDAR") && <Button type="button" onClick={()=>void rileva()}>Rileva stanza con LiDAR</Button>}
-      <input type="file" aria-label="Modello da importare" className="max-w-full" accept=".ifc,.dxf,.json" onChange={e=>{scegli(e.target.files?.[0]);mostra(undefined);segnala("");}}/>
-      {tipo==="dxf" && <label className="block">Unità del DXF <select className="border bg-background p-1" value={scala} onChange={e=>{imposta(Number(e.target.value));mostra(undefined);}}>
+      <input type="file" aria-label="Modello da importare" className="max-w-full" accept=".ifc,.dxf,.dwg,.json" onChange={e=>{info("");scegli(e.target.files?.[0]);mostra(undefined);segnala("");}}/>
+      {(tipo==="dxf"||tipo==="dwg") && <label className="block">{tipo==="dwg"?"Unità DWG se non specificata nel file":"Unità del DXF"} <select className="border bg-background p-1" value={scala} onChange={e=>{info("");imposta(Number(e.target.value));mostra(undefined);}}>
         <option value="100">Metri</option><option value="1">Centimetri</option><option value="0.1">Millimetri</option>
       </select></label>}
       {file && <><p>{nota}</p><Button type="button" size="sm" variant="outline" onClick={()=>void analizza()}>{attesa?"Lettura…":"Controlla modello"}</Button></>}

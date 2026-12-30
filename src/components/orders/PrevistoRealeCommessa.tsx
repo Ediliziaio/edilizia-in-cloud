@@ -36,7 +36,7 @@ function MargineCommessa({ orderId, economia, chiusa, costo }: { orderId: string
   return <div className="rounded-lg border p-3 text-sm tabular-nums">
     <strong>{chiusa && quality.status === "ready" ? "Margine consuntivo" : "Margine parziale"} di commessa · {euro.format(actual.margin)} ({actual.marginPct.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%)</strong>
     <p>Ricavi con varianti approvate {euro.format(actual.revenue)} − costi registrati {euro.format(actual.costs)}</p>
-    {quality.issues.map(i => <p key={i.code}>{i.label}</p>)}
+    {quality.issues.map(i => <p key={i.code}>{i.code==="labor_without_budget"?"Budget del personale incompleto. Verifica le assegnazioni nella sezione Tracciabilità.":i.label}</p>)}
   </div>;
 }
 

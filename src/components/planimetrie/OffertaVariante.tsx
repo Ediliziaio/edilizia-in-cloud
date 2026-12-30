@@ -135,7 +135,7 @@ export function OffertaVariante(p:Props) {
       </div>)}
     </details>}
     {p.modifica && !blocco && <PreventivoDaPiantaDialog versione={p.versione} key={JSON.stringify([p.variante,ambito])} aperto={dialogo} onChiudi={()=>apri(false)}
-      acquisti={acquisti}
+      acquisti={acquisti} varianteId={p.variante}
       fabbisogno={dialogo && acquisti && ambito==="tutto" && <FabbisognoMateriali rimani
         documento={p.documento} ambito={"progetto:"+p.variante} fonte={acquisti} titolo="Stima materiali della variante"/>}
       mostraMargini={p.mostraMargini} limite={limite} parziale={!!escluse.length} daVariante={righe} titolo={titolo} planimetriaId={p.pianta} contactId={p.cliente}/>}

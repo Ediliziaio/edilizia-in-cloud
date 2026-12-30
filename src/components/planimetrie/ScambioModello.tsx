@@ -1,3 +1,4 @@
+import { operazioneDwg } from "@/lib/planimetrie/operazioneDwg";
 import { useState } from "react";
 import { Box } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,14 +13,14 @@ export function ScambioModello({documento, id, versione, ambito, verifica}: {
   const [attesa, attendi] = useState(false);
   const [errore, segnala] = useState("");
   const variante = documento.livelli.flatMap(l=>l.proposte).find(p=>"progetto:"+p.id===ambito);
-  async function scarica(tipo:"ifc"|"dxf") {
+  async function scarica(tipo:"ifc"|"dxf"|"dwg") {
     attendi(true);
     segnala("");
     try {
       const {modelloScambio,ifcModello,dxfModello}=await import("@/lib/planimetrie/scambio3d");
       const livelli=modelloScambio(documento,ambito);
       const nome = [documento.titolo,variante?.nome ?? "Stato di fatto","v"+versione].join(" - ");
-      const file = tipo==="ifc" ? await ifcModello(livelli,id,nome) : dxfModello(livelli);
+      const file = tipo==="dwg" ? await operazioneDwg({livelli}) : tipo==="ifc" ? await ifcModello(livelli,id,nome) : dxfModello(livelli);
       scaricaBlob(new Blob([file],{type:"application/octet-stream"}),nome.replace(/[^\p{L}\p{N} _.-]/gu,"_").slice(0,140)+"."+tipo);
     } catch (e) {
       segnala(e instanceof Error ? e.message : "Esportazione non riuscita.");
@@ -36,6 +37,8 @@ export function ScambioModello({documento, id, versione, ambito, verifica}: {
       </li>)}</ul>
       <Button disabled={attesa} onClick={()=>void scarica("ifc")}>IFC4 · Solidi e superfici degli ambienti</Button>
       <Button variant="outline" disabled={attesa} onClick={()=>void scarica("dxf")}>DXF 3D · Facce e contorni per piano</Button>
+      <Button variant="outline" disabled={attesa} onClick={()=>void scarica("dwg")}>DWG 2000 · Pianta modificabile in metri</Button>
+      <p className="text-xs">Il DWG contiene assi dei muri, vani e contorni dei locali su layer distinti. Mantieni i nomi dei layer per reimportare le aperture. Le altre entità del file originale non sono incluse.</p>
       {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
     </DialogContent></Dialog>
   </>;
