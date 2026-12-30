@@ -167,13 +167,13 @@ function ControlliVisivi({ risorse, pagina, avvio, disponibile, ricerca, guide, 
     elenco(dedicati ? undefined : [...trovati]);
     vai(0);
   }
-  if (disponibile && !passo && !(offerta && indice === -1)) return <div data-silvio-ui data-silvio-navigazione={navigazione} style={spazioPiede ? {bottom: `max(6rem, ${spazioPiede}px)`} : undefined} className="fixed bottom-24 right-3 z-30 max-w-[85vw] rounded-xl border bg-background text-sm shadow-md">
+  if (disponibile && !passo && !(offerta && indice === -1)) return <div data-silvio-ui data-silvio-navigazione={navigazione} style={spazioPiede ? {bottom: `max(6rem, ${spazioPiede}px)`} : undefined} className="hidden md:block fixed bottom-24 right-3 z-30 max-w-[85vw] rounded-xl border bg-background text-sm shadow-md">
     {indice === 0 && <p role="status" className="px-3 pt-2">Nessun controllo disponibile in questa vista.</p>}
     <button type="button" data-silvio-avvio="" className="min-h-11 px-3 font-medium" onClick={avvia}>{indice === 0 ? "Riprova" : "Mostrami dove"}</button>
     {guide}
     {indice === 0 && <button type="button" className="px-3" onClick={() => vai(-2)}>Chiudi</button>}
   </div>;
-  if (offerta && indice === -1) return <aside className="fixed bottom-3 left-3 z-40 rounded-lg border bg-background p-3 shadow-lg">
+  if (offerta && indice === -1) return <aside className="hidden md:block fixed bottom-3 left-3 z-40 rounded-lg border bg-background p-3 shadow-lg">
     <button type="button" className="underline" onClick={() => vai(0)}>Serve aiuto con i campi?</button>
     <button type="button" className="ml-3" onClick={() => vai(-2)}>Ignora</button>
   </aside>;

@@ -79,6 +79,7 @@ const dizionario: Dizionario = {
   "Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.": "Trimite o sesizare tehnică echipei de asistență. Sistemul va încerca să anunțe echipa și prin e-mail.",
   "Dati condivisi con il team": "Date partajate cu echipa",
   "Impossibile visualizzare la pagina": "Pagina nu poate fi afișată",
+  "La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.": "Notificarea conține doar detaliile tehnice afișate aici și numărul sesizării.",
   "Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.": "Dacă ești autentificat, echipa primește și numele, e-mailul și compania din profilul tău.",
   "Includi la sezione": "Include secțiunea",
   "Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.": "Înregistrarea solicitării nu a fost confirmată. Contactează asistența pe WhatsApp.",

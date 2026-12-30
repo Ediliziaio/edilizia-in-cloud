@@ -75,3 +75,36 @@ it("conferma entrambi gli esiti e scarta query e frammento", async () => {
   expect(JSON.stringify(mocks.insert.mock.calls)).not.toContain("secret=test");
   expect(mocks.notify.mock.calls[0][0].html).not.toContain("secret=test");
 });
+
+it("invia dal browser alla mail solo messaggio, pagina e cinque frame filtrati", async () => {
+  const prior = window.location.href;
+  try {
+    window.history.replaceState(null, "", "/azienda/ordini/123?token=segreto#demo");
+    const error = new TypeError("Cannot read properties of undefined (reading 'map') demo@example.com");
+    error.stack = [error.message, " at segreto (https://demo.invalid/assets/Orders-abc.js:15:24)",
+      " at demo@example.com (https://demo.invalid/segreto.js:23:44)",
+      ...Array(6).fill(" at https://demo.invalid/index.js:2:3")].join("\n");
+    const boundary = new ErrorBoundary({ children: null });
+    boundary.setState = update => { Object.assign(boundary.state, update); };
+    Object.assign(boundary.state, ErrorBoundary.getDerivedStateFromError(error));
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      expect(init.body).not.toMatch(/segreto|example|123|abc|demo/);
+      const body = JSON.parse(String(init.body));
+      body.error_message += " demo@example.com";
+      body.url += "/123?token=segreto";
+      body.stack = "Bearer segreto\n" + body.stack;
+      body.user_email = "demo@example.com";
+      return handler(new Request("https://demo.invalid", { ...init, body: JSON.stringify(body) }));
+    });
+    await boundary.handleSendTicket();
+    expect(boundary.state.ticketState).toBe("success");
+    const mail = mocks.notify.mock.calls[0][0];
+    expect(mail.html).toContain("Cannot read properties of undefined");
+    expect(mail.html).toContain("map");
+    expect(mail.html).toContain("/azienda/ordini");
+    expect(mail.html).toContain("Orders.js:15:24");
+    expect(mail).not.toHaveProperty("replyTo");
+    expect(mocks.insert.mock.calls[0][0].metadata.stack.split("\n")).toHaveLength(5);
+    expect(JSON.stringify([mail, mocks.insert.mock.calls])).not.toMatch(/segreto|example\.com|Bearer|token=|ordini\/123/);
+  } finally { window.history.replaceState(null, "", prior); }
+});

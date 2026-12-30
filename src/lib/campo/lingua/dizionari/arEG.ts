@@ -79,6 +79,7 @@ const dizionario: Dizionario = {
   "Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.": "ابعت بلاغ فني للدعم. النظام هيحاول كمان يبلغ الفريق بالإيميل.",
   "Dati condivisi con il team": "البيانات اللي اتشاركت مع الفريق",
   "Impossibile visualizzare la pagina": "مش قادرين نعرض الصفحة",
+  "La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.": "الإشعار فيه بس التفاصيل الفنية المعروضة هنا ورقم البلاغ.",
   "Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.": "لو سجلت الدخول، الفريق هيستلم كمان الاسم والإيميل والشركة من ملفك الشخصي.",
   "Includi la sezione": "ضمّن القسم",
   "Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.": "تسجيل الطلب مش مؤكد. اتواصل مع الدعم على واتساب.",
