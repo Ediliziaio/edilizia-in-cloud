@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica delle quantità non disponibile.": "Verificarea cantităților nu este disponibilă.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Revizie creată. Actualizarea nu este confirmată. Verifică cantitățile din noua schiță.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} pe poziții, fără TVA)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "Debifează pozițiile fără cantitate pozitivă sau corectează măsurătorile din plan.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "Vizita s-a încheiat. Folosești din nou accesul tău.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "„Vezi ca” nu este disponibil acum. Folosești accesul tău.",
   "Sei tornato al tuo accesso.": "Ai revenit la accesul tău.",

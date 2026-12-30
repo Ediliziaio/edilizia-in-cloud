@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica delle quantità non disponibile.": "مراجعة الكميات مش متاحة.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "تم إنشاء نسخة جديدة. التحديث مش مؤكد، راجع الكميات في المسودة الجديدة.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} على البنود من غير ضريبة القيمة المضافة)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "شيل علامة الاختيار من البنود اللي كميتها مش أكبر من صفر أو صحح المقاسات في المخطط.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "الزيارة خلصت. إنت دلوقتي على حسابك تاني.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "«شوف زي» مش متاح دلوقتي. إنت على حسابك.",
   "Sei tornato al tuo accesso.": "رجعت لحسابك.",

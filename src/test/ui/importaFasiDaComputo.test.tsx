@@ -220,3 +220,28 @@ it("trova un preventivo oltre il limite storico e riparte dalla prima pagina dop
   fireEvent.change(screen.getByLabelText("Cerca un computo o un preventivo"),{target:{value:"P-424"}});
   expect(screen.getByText("Lotto 424")).toBeVisible();
 });
+
+it.each([false, true])("legge tutte le righe senza importare documenti parziali (errore seconda pagina %s)", async errore => {
+  const origine = m.from.getMockImplementation()!;
+  const righe = Array.from({length: 1001}, (_, i) => ({
+    name: "Riga " + i, quantity: 1, unit_price: 10, line_total: 10, unit_of_measure: "mq",
+  }));
+  m.from.mockImplementation((t: string) => {
+    if (t !== "quote_items") return origine(t);
+    const c = catena({data: []});
+    c.range = (da: number, a: number) => Promise.resolve(errore && da === 200
+      ? {data: null, error: new Error("Rete assente")}
+      : {data: righe.slice(da, a + 1), error: null});
+    return c;
+  });
+  const scelto = apri();
+  fireEvent.click(await screen.findByRole("button", {name: "Importa da preventivo Bagno Bianchi"}));
+  if (errore) {
+    await waitFor(() => expect(m.err).toHaveBeenCalled());
+    expect(scelto).not.toHaveBeenCalled();
+  } else {
+    await waitFor(() => expect(scelto).toHaveBeenCalledTimes(1));
+    expect(scelto.mock.calls[0][0]).toHaveLength(1001);
+    expect(scelto.mock.calls[0][0][1000].descrizione).toBe("Riga 1000");
+  }
+});

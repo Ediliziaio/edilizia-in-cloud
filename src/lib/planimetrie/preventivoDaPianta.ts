@@ -1,3 +1,4 @@
+import { arrotondaDecimale } from "@/lib/computo/editorNativo";
 /**
  * Dalla pianta al preventivo: i lavori del prima e dopo (lavoriDaPianta) diventano righe di un
  * preventivo nuovo, stanza per stanza. Funzioni pure: il dialogo fa gli insert (stessi passi di
@@ -35,7 +36,7 @@ export function righeDaLavori(l: RiepilogoLavori): RigaProposta[] {
     stanza: s.stanza,
     genere: x.genere,
     nome: x.descrizione,
-    quantita: Math.round(x.quantita * 100) / 100,
+    quantita: arrotondaDecimale(x.quantita),
     unita: x.unita === "n" ? "pz" : x.unita,
     prezzo: x.prezzo ?? 0,
     ...(x.fonte ? { fonte: x.fonte } : {}),
@@ -45,13 +46,13 @@ export function righeDaLavori(l: RiepilogoLavori): RigaProposta[] {
 
 /** Il payload di save_quote_items_atomic: una riga per lavoro, il nome con la stanza davanti. */
 export function itemsPreventivo(righe: RigaProposta[], ivaPercento: number) {
-  return righe.filter((r) => r.inclusa && r.quantita > 0).map((r, i) => {
+  return righe.filter(inPreventivo).map((r, i) => {
     const opera = r.genere === "lavorazione" || r.genere === "posa" || r.genere === "demolizione" || r.genere === "costruzione" || r.genere === "serramenti";
     return {
       name: `${r.stanza} — ${r.nome}`.slice(0, 250),
       description: r.fase ? [r.stanza,r.fase,r.stimata ? "Quantità stimata" : ""].filter(Boolean).join(" · ") : `Dalla pianta: ${r.stanza}`,
       quantity: r.quantita,
-      unit_price: Math.round(r.prezzo * 100) / 100,
+      unit_price: arrotondaDecimale(r.prezzo),
       vat_rate: ivaPercento,
       unit_of_measure: r.unita,
       item_category: opera ? ("posa" as const) : ("prodotto" as const),
@@ -63,4 +64,11 @@ export function itemsPreventivo(righe: RigaProposta[], ivaPercento: number) {
   });
 }
 
-export const totaleRighe = (righe: RigaProposta[]) => righe.filter((r) => r.inclusa).reduce((t, r) => t + Math.round(r.quantita * r.prezzo * 100), 0) / 100;
+const inPreventivo = (r: RigaProposta) => r.inclusa && Number.isFinite(r.quantita) && r.quantita > 0;
+
+// Prima il prezzo salvato, poi l'importo di ogni riga, come nel preventivo.
+export const importoRigaPianta = (r: RigaProposta) =>
+  arrotondaDecimale(r.quantita * arrotondaDecimale(r.prezzo));
+
+export const totaleRighe = (righe: RigaProposta[]) =>
+  righe.filter(inPreventivo).reduce((t, r) => t + Math.round(importoRigaPianta(r) * 100), 0) / 100;

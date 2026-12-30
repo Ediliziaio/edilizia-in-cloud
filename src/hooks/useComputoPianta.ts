@@ -21,7 +21,7 @@ import type { VoceComputo } from "@/lib/computo/alberoComputo";
 import { caricaVersione, chiaviPlanimetrie } from "@/lib/planimetrie/archivio";
 import { scriviMisureAtomiche } from "@/lib/planimetrie/aggiornaMisureAtomiche";
 import {
-  confrontaRighe, esigiUnitaRighePianta, valoreChiavi, voceDopo,
+  confrontaRighe, verificaMisureDaPianta, valoreChiavi, voceDopo,
   type ConfrontoRiga, type MisuraConPianta, type RigaDaPianta,
 } from "@/lib/planimetrie/computo";
 import type { Origine } from "../../shared/planimetrie/modello.ts";
@@ -137,7 +137,7 @@ export function useAggiungiMisureDaPianta(uploadId: string | undefined) {
       if (!righe.length) throw new Error("Scegli almeno un locale.");
       const documento = (await caricaVersione(planimetriaId, versione)).documento;
       esigiVerificaDocumento(documento, "computo");
-      esigiUnitaRighePianta(voce.unita_misura, righe, calcolaQuantita(documento));
+      verificaMisureDaPianta(voce.unita_misura, righe, calcolaQuantita(documento), voce.is_detrazione);
       const da = Math.max(0, ...voce.misure.map(m => m.ordine)) + 1;
       const { data, error } = await supabase.from("computo_voci_misure").insert(righe.map((r, i) => ({
         company_id: companyId, voce_id: voce.id, ordine: da + i, descrizione: r.descrizione, quantita: r.quantita,

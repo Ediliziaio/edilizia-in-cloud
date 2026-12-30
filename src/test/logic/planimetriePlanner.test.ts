@@ -481,6 +481,9 @@ it("due bagni su piani diversi, importi e righe senza duplicazioni",()=>{
     {...r,id:"n",quantita:null},{...r,id:"nuovo",prezzo:undefined}],{},nomi);
   const fine=offertaVariante([{...r,quantita:100,prezzo:{...r.prezzo!,importo:12.345}}],{},nomi);
   expect(fine.arrotondamento).toBe(0.5);
+  const decimali = offertaVariante([{...r,quantita:10,prezzo:{...r.prezzo!,importo:1.005}}],{},nomi);
+  expect(decimali.totale).toBe(10.1);
+  expect(decimali.arrotondamento).toBe(0.05);
   expect(parziale.mancanti).toBe(1);
   expect(parziale.escluse).toHaveLength(4);
   expect(parziale.righe).toHaveLength(2);

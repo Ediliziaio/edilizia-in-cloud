@@ -6,7 +6,7 @@ import { BudgetOfferta } from "./BudgetOfferta";
  * sono di mercato) e l'IVA; poi il preventivo nasce con gli stessi passi del QuoteBuilder e la
  * pianta resta collegata.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { chiaviPlanimetrie } from "@/lib/planimetrie/archivio";
 import type { RiepilogoLavori } from "@/lib/planimetrie/primaEDopo";
 import { fonteDaConfermare } from "@/lib/planimetrie/prezziProposti";
-import { leggiPrezzoEuro, itemsPreventivo, righeDaLavori, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
+import { importoRigaPianta, leggiPrezzoEuro, itemsPreventivo, righeDaLavori, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -42,29 +42,33 @@ interface Props {
 
 const euro = (v: number) => v.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 
-export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante, limite, parziale, mostraMargini, titolo, planimetriaId, contactId }: Props) {
+type Bozza = { id: string; azienda: string; pianta: string };
+
+// Mantieni la bozza da recuperare e l'IVA tra due aperture. I campi di
+// modifica ripartono invece dai dati correnti della pianta a ogni apertura.
+export function PreventivoDaPiantaDialog(props: Props) {
+  const [bozza, setBozza] = useState<Bozza>();
+  const [iva, setIva] = useState("10");
+  return props.aperto ? <OffertaPianta {...props} bozza={bozza} setBozza={setBozza} iva={iva} setIva={setIva} /> : null;
+}
+
+function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, limite, parziale, mostraMargini, titolo, planimetriaId, contactId }: Props & {
+  bozza?: Bozza;
+  setBozza: (valore: Bozza | undefined) => void;
+  iva: string;
+  setIva: (valore: string) => void;
+}) {
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const iniziali = useMemo(() => daVariante ?? (lavori ? righeDaLavori(lavori) : []), [lavori, daVariante]);
   const [righe, setRighe] = useState<RigaProposta[]>(iniziali);
-  const [iva, setIva] = useState("10");
   const [nome, setNome] = useState(`Lavori — ${titolo}`);
-  const [origine, setOrigine] = useState(iniziali);
-  const [bozza, setBozza] = useState<{id:string; azienda:string; pianta:string}>();
+  const [origine] = useState(iniziali);
   const [inputPrezzi, setInputPrezzi] = useState<Record<string,string>>({});
   const [soloMancanti,filtra]=useState(false);
   const [inCorso, setInCorso] = useState(false);
-  useEffect(() => {
-    if (!aperto) {
-      setOrigine(iniziali);
-      setInputPrezzi({});
-      filtra(false);
-      setRighe(iniziali);
-      setNome(`Lavori — ${titolo}`);
-    }
-  }, [aperto, iniziali, titolo]);
   const cambiato = origine !== iniziali && JSON.stringify(origine) !== JSON.stringify(iniziali);
 
   const cambia = (chiave: string, campi: Partial<RigaProposta>) => setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...campi } : r)));
@@ -75,12 +79,13 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
   // Mantieni visibile il campo in modifica anche dopo la prima cifra valida.
   const [inModifica,modifica]=useState<string>();
   const visibili=soloMancanti?righe.filter(r=>!(r.prezzo>0)||r.chiave===inModifica):righe;
+  const senzaMisura = righe.some(r => r.inclusa && !(Number.isFinite(r.quantita) && r.quantita > 0));
   const errate = righe.some(r => r.inclusa && (r.prezzo <= 0 || !Number.isFinite(r.prezzo)));
   const riprendi = bozza && bozza.azienda === effectiveCompany?.id && bozza.pianta === planimetriaId ? bozza : null;
 
   const crea = async () => {
     const companyId = effectiveCompany?.id;
-    if (!companyId || !user?.id || cambiato || errate || inCorso) return;
+    if (!companyId || !user?.id || cambiato || senzaMisura || errate || inCorso) return;
     const items = itemsPreventivo(righe, Number(iva));
     if (!items.length) { toast.error(tr("Nessuna riga da mettere nel preventivo.")); return; }
     setInCorso(true);
@@ -151,6 +156,7 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
         </div>
         {cambiato && <p role="alert">{tr("Il progetto è cambiato. Le tue modifiche sono ancora visibili. Riapri il preventivo per caricare le nuove quantità.")}</p>}
         {riprendi && <p role="status">{tr("Bozza già creata. Riprova a salvare le righe senza creare un altro preventivo.")}</p>}
+        {senzaMisura && <p role="alert" className="text-sm text-destructive">{tr("Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.")}</p>}
         {errate && <p role="alert" className="text-sm text-destructive">{tr("Inserisci un prezzo positivo per ogni voce inclusa o deselezionala.")}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span aria-live="polite">{tr("Voci incluse")} {incluse}/{righe.length} · {tr("Da quotare")} {mancanti.length}</span>
@@ -182,7 +188,7 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
                         cambia(r.chiave,{prezzo:v,inclusa:r.inclusa || v>0,fonte:undefined});
                       }} />
                   </td>
-                  <td className="whitespace-nowrap p-2 text-right tabular-nums">{r.prezzo>0?euro(r.quantita * r.prezzo):tr("Da quotare")}</td>
+                  <td className="whitespace-nowrap p-2 text-right tabular-nums">{r.prezzo>0?euro(importoRigaPianta(r)):tr("Da quotare")}</td>
                 </tr>
               ))}
             </tbody>
@@ -194,7 +200,7 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
         {aperto && mostraMargini && <SimulazioneMargine righe={righe}/>}
         <DialogFooter>
           <Button variant="outline" onClick={onChiudi} disabled={inCorso}>{tr("Annulla")}</Button>
-          <Button onClick={crea} disabled={inCorso || cambiato || errate || imponibile <= 0}>{inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{riprendi ? tr("Riprova salvataggio") : tr("Crea il preventivo")}</Button>
+          <Button onClick={crea} disabled={inCorso || cambiato || senzaMisura || errate || imponibile <= 0}>{inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{riprendi ? tr("Riprova salvataggio") : tr("Crea il preventivo")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

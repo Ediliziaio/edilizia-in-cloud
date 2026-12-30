@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Verifica delle quantità non disponibile.": "Mengenprüfung nicht verfügbar.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Revision erstellt. Aktualisierung nicht bestätigt. Prüfen Sie die Mengen im neuen Entwurf.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} für die Positionen, ohne MwSt.)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "Entfernen Sie die Auswahl für Positionen ohne positive Menge oder korrigieren Sie die Maße im Plan.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "Der Besuch ist beendet. Sie nutzen wieder Ihren eigenen Zugang.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "„Ansicht als“ ist gerade nicht verfügbar. Sie nutzen Ihren eigenen Zugang.",
   "Sei tornato al tuo accesso.": "Sie sind wieder in Ihrem eigenen Zugang.",

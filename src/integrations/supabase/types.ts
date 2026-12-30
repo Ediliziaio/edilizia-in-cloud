@@ -157809,6 +157809,10 @@ export type Database = {
       }
     }
     Functions: {
+      aggiorna_quantita_da_computo: {
+        Args: { p_company_id: string; p_quote_id: string; p_variazioni: Json }
+        Returns: number
+      }
       attivita_collegamenti: {
         Args: { p_company: string; p_kind: string; p_id?: string | null; p_search?: string }
         Returns: Json

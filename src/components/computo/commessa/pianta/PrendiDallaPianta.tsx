@@ -9,7 +9,7 @@ import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
  * quale quantità → quali locali → le righe che nasceranno, con il totale della voce
  * prima e dopo. Niente si scrive finché non si preme «Aggiungi».
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2, Map as IconaPianta } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +43,7 @@ export default function PrendiDallaPianta({ voce, uploadId, companyId, orderId, 
   const piantaId = piantaScelta ?? delComputo[0]?.id ?? diCommessa[0]?.id ?? (piante.length === 1 ? piante[0].id : null);
   const { data: pianta, isLoading: piantaInCaricamento, error: errorePianta } = usePlanimetria(piantaId);
   const documento = pianta?.versione.documento;
-  const mappa = documento ? calcolaQuantita(documento) : null;
+  const mappa = useMemo(() => documento ? calcolaQuantita(documento) : null, [documento]);
 
   const stati = documento ? statiDellaPianta(documento) : [];
   const [statoScelto, setStatoScelto] = useState<string | null>(null);

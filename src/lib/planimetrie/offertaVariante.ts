@@ -1,3 +1,4 @@
+import { arrotondaDecimale } from "@/lib/computo/editorNativo";
 import type { RigaStudio } from "./studioImmobiliare";
 import { totaleRighe, type RigaProposta } from "./preventivoDaPianta";
 import { fonteDaConfermare } from "./prezziProposti";
@@ -23,7 +24,7 @@ export function offertaVariante(voci: RigaStudio[], filtro: Perimetro, nomi: Map
     const q = v.quantita;
     const motivo = v.aParte ? "A parte" : v.riscontroScaduto ? "Misura da aggiornare" :
       v.pavimento?.cambiato ? "Materiale da riconfermare" :
-      v.quantificazioneSospesa || q === null || !Number.isFinite(q) || Math.round(q*100) <= 0 ? "Misura da verificare" :
+      v.quantificazioneSospesa || q === null || !Number.isFinite(q) || arrotondaDecimale(q) <= 0 ? "Misura da verificare" :
       viste.has(chiave) ? "Identificativo duplicato" : "";
     if (motivo || q === null) {
       escluse.push({ voce:v, motivo });
@@ -35,9 +36,9 @@ export function offertaVariante(voci: RigaStudio[], filtro: Perimetro, nomi: Map
     const stanza = locale && nomi.get(JSON.stringify([v.livelloId,locale]));
     righe.push({
       chiave, stanza: [v.piano, stanza || v.gruppo].filter(Boolean).join(" · "),
-      nome: v.descrizione, quantita: Math.round(q*100)/100, unita: unita[v.unita],
-      genere: v.pavimento?.tipo ?? (v.id.startsWith("pacchetto-") && v.id.endsWith("-fornitura") ? "fornitura" : "lavorazione"), prezzo: Math.round(prezzo*100)/100,
-      inclusa: Math.round(prezzo*100)>0, fase: v.fase, stimata:v.stimata, ...(prezzo > 0 && v.prezzo ? { fonte: v.prezzo.fonte } : {}),
+      nome: v.descrizione, quantita: arrotondaDecimale(q), unita: unita[v.unita],
+      genere: v.pavimento?.tipo ?? (v.id.startsWith("pacchetto-") && v.id.endsWith("-fornitura") ? "fornitura" : "lavorazione"), prezzo: arrotondaDecimale(prezzo),
+      inclusa: arrotondaDecimale(prezzo)>0, fase: v.fase, stimata:v.stimata, ...(prezzo > 0 && v.prezzo ? { fonte: v.prezzo.fonte } : {}),
     });
   }
   const totale = totaleRighe(righe);
