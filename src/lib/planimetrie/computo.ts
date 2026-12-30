@@ -231,10 +231,10 @@ export function voceDopo(v: VoceDaRicalcolare, differenzaRighe: number) {
 /** Unità del computo nella forma della pianta, o null se non si riconosce (a corpo, kg…). */
 export function unitaComputo(u: string | null | undefined): UnitaQuantita | null {
   const s = (u ?? "").toLowerCase().replace(/[\s.]/g, "").replace("²", "2").replace("³", "3");
-  if (["mq", "m2", "metriquadri", "metroquadro"].includes(s)) return "mq";
-  if (["mc", "m3", "metricubi", "metrocubo"].includes(s)) return "mc";
-  if (["m", "ml", "metri", "metrolineare", "metrilineari"].includes(s)) return "ml";
-  if (["n", "nr", "num", "cad", "cadauno", "pz", "pezzi"].includes(s)) return "n";
+  if (["mq", "m2", "metriquadri", "metroquadro", "metriquadrati", "metroquadrato", "m^2"].includes(s)) return "mq";
+  if (["mc", "m3", "metricubi", "metrocubo", "metricubici", "metrocubico", "m^3"].includes(s)) return "mc";
+  if (["m", "ml", "mt", "metro", "metri", "metrolineare", "metrilineari"].includes(s)) return "ml";
+  if (["n", "n°", "nº", "nr", "num", "cad", "cadauno", "pz", "pezzo", "pezzi"].includes(s)) return "n";
   return null;
 }
 
@@ -248,8 +248,26 @@ export function avvisoUnita(unitaVoce: string | null | undefined, scelta: Scelta
 /** Ricontrolla le unità delle quantità salvate prima di inserire righe nella voce. */
 export function esigiUnitaRighePianta(unitaVoce: string | null | undefined, righe: readonly Pick<RigaDaPianta, "chiavi">[], mappa: MappaQuantita): void {
   const unita = unitaComputo(unitaVoce);
-  if (unita && righe.some((r) => r.chiavi.some((k) => mappa[k] && mappa[k].unita !== unita))) {
-    throw new Error("Le quantità della pianta hanno un'unità diversa dalla voce del computo. Scegli una quantità compatibile prima di aggiungerle.");
+  const viste = new Set<string>();
+  for (const { chiavi } of righe) {
+    if (!chiavi.length) throw new Error("Misura senza riferimento alla pianta.");
+    for (const k of chiavi) {
+      if (!mappa[k] || !Number.isFinite(mappa[k].valore)) throw new Error("Misura non disponibile. Riapri la pianta e verifica le quantità.");
+      if (viste.has(k)) throw new Error("La stessa misura è stata selezionata due volte.");
+      viste.add(k);
+      if (unita && mappa[k].unita !== unita) {
+        throw new Error("Le quantità della pianta hanno un'unità diversa dalla voce del computo. Scegli una quantità compatibile prima di aggiungerle.");
+      }
+    }
+  }
+}
+
+export function verificaMisureDaPianta(unita: string | null | undefined, righe: readonly RigaDaPianta[], mappa: MappaQuantita, negativa = false) {
+  esigiUnitaRighePianta(unita, righe, mappa);
+  for (const r of righe) {
+    if (valoreChiavi(mappa, r.chiavi, negativa).valore !== r.quantita) {
+      throw new Error("Le quantità sono cambiate. Riapri la pianta e controlla le misure prima di aggiungerle.");
+    }
   }
 }
 

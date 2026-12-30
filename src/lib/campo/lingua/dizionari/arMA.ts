@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "اختار بند بالمتر أو المتر المربع أو المكعب أو بالقطعة.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "القياسات الموجودة ما داخلاش فالمجموع اللي غادي يتزاد.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "الحفظ ما تأكدش. عاود حاول باش تراجع المسودة.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "المسودة محفوظة من قبل. راجع البنود قبل ما تبدلها.",
+  "Verifica delle quantità non disponibile.": "التحقق من الكميات ما متاحش.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "تصايبات نسخة جديدة. التحديث ما تأكدش، راجع الكميات فالمسودة الجديدة.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} فالبنود بلا الضريبة على القيمة المضافة)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "حيّد الاختيار من البنود اللي الكمية ديالها ما كبرش من صفر أو صحّح القياسات فالتصميم.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "سالات الزيارة. راك كتستعمل الحساب ديالك من جديد.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "«شوف بحال» ما متوفرش دابا. راك كتستعمل الحساب ديالك.",
   "Sei tornato al tuo accesso.": "رجعتي للحساب ديالك.",

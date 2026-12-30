@@ -136,16 +136,17 @@ describe("«Prendi dalla pianta»", () => {
     expect(within(finestra).getByLabelText("1. Quale pianta")).toHaveValue("p1");
     // La voce è in mq: si propone il pavimento.
     expect(within(finestra).getByLabelText("3. Quale quantità")).toHaveValue("pavimento_mq");
-    expect(within(finestra).getByText("Righe che verranno aggiunte (6)")).toBeInTheDocument();
+    expect(within(finestra).getByText("Righe che verranno aggiunte (5)")).toBeInTheDocument();
     fireEvent.click(within(finestra).getByRole("button", { name: "Nessuna" }));
-    fireEvent.click(within(finestra).getByRole("checkbox", { name: /^Bagno/ }));
+    expect(within(finestra).getByRole("checkbox", { name: /^Bagno/ })).toBeDisabled();
+    fireEvent.click(within(finestra).getByRole("checkbox", { name: /^Cucina/ }));
     expect(within(finestra).getByText(/La voce passa da/)).toHaveTextContent(/da 5,00 a \d+,\d\d mq/);
     fireEvent.click(within(finestra).getByRole("button", { name: "Aggiungi 1 riga" }));
     expect(aggiungi).toHaveBeenCalledTimes(1);
     const [arg] = aggiungi.mock.calls[0];
     expect(arg).toMatchObject({ planimetriaId: "p1", versione: 3, companyId: "c1" });
     expect(arg.voce.id).toBe("v2");
-    expect(arg.righe).toEqual([expect.objectContaining({ descrizione: "Bagno — pavimento", chiavi: ["fatto:locale:bagno.pavimento_mq"], origine: "rilevata" })]);
+    expect(arg.righe).toEqual([expect.objectContaining({ descrizione: "Cucina — pavimento", chiavi: ["fatto:locale:cucina.pavimento_mq"], origine: "rilevata" })]);
   });
 
   it("avvisa e impedisce di sommare quantità in un'unità diversa dalla voce", () => {

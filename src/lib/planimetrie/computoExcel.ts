@@ -48,6 +48,25 @@ export async function computoExcel(c: ComputoPlanimetriaExport) {
   const superficie = foglio("Ambienti",["Ambiente","Piano","Tipo","Superficie m²","Perimetro m","Stato"],[32,24,16,19,18,24]);
   const verifica = foglio("Verifiche",["Tipo","Dettaglio"],[26,95]);
   const tutte = c.capitoli.flatMap(g=>g.righe);
+  const perAmbiente = foglio("Per ambiente", ["Piano","Ambiente o gruppo","Tipo","Opzione","Voci","Da misurare",
+    ...(prezzi ? ["Da quotare","Importo quotato"] : [])], [22,36,22,14,12,16,...(prezzi ? [16,24] : [])], [8]);
+  const nomi = new Map((c.riferimentiStampa ?? []).filter(r => r.tipo === "locale")
+    .map(r => [JSON.stringify([r.livelloId,r.fatto,r.id]), r.nome]));
+  const gruppi = new Map<string, { nome: string; locale: boolean; righe: typeof tutte }>();
+  for (const r of tutte) {
+    const locale = r.riferimento?.tipo === "locale";
+    const rif = JSON.stringify([r.livelloId,!!r.riferimento?.fatto,r.riferimento?.id]);
+    const chiave = JSON.stringify([r.livelloId,locale,locale ? rif : r.gruppo,!!r.aParte]);
+    const gruppo = gruppi.get(chiave);
+    if (gruppo) gruppo.righe.push(r);
+    else gruppi.set(chiave,{nome: (locale && nomi.get(rif)) || r.gruppo, locale, righe:[r]});
+  }
+  for (const {nome,locale,righe} of gruppi.values()) {
+    const prima = righe[0];
+    const tot = importiLavorazioni(righe);
+    perAmbiente([prima.piano,nome,locale ? "Ambiente" : "Gruppo",prima.aParte ? "Sì" : "No",
+      righe.length,tot.daMisurare,...(prezzi ? [tot.daQuotare,tot.importo] : [])]);
+  }
   const riepiloga = (nome:string, righe:typeof tutte) => {
     const tot = importiLavorazioni(righe);
     sintesi([nome,righe.length,tot.daMisurare,...(prezzi ? [tot.daQuotare,tot.importo] : [])]);

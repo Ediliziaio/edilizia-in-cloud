@@ -98820,6 +98820,12 @@ export type Database = {
           },
         ]
       }
+      planimetrie_commenti: {
+        Row: { id: string; planimetria_id: string; versione: number; autore: string; contesto: string; testo: string; creato: string }
+        Insert: { planimetria_id: string; versione: number; contesto: string; testo: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
       planimetrie: {
         Row: {
           company_id: string
@@ -157812,6 +157818,18 @@ export type Database = {
       }
     }
     Functions: {
+      planimetria_inserisci_misure: {
+        Args: { p_company_id: string; p_upload_id: string; p_voce_id: string; p_pianta_id: string; p_versione: number; p_attesa: Json; p_righe: Json }
+        Returns: number
+      }
+      planimetria_crea_preventivo: {
+        Args: { p_company_id: string; p_pianta_id: string; p_versione: number; p_quote_id: string; p_titolo: string; p_contatto: string | null; p_items: Json }
+        Returns: Json
+      }
+      aggiorna_quantita_da_computo: {
+        Args: { p_company_id: string; p_quote_id: string; p_variazioni: Json }
+        Returns: number
+      }
       attivita_collegamenti: {
         Args: { p_company: string; p_kind: string; p_id?: string | null; p_search?: string }
         Returns: Json
