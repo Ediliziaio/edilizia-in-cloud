@@ -246,6 +246,10 @@ function stessoValore(a: unknown, b: unknown): boolean {
   return (a ?? false) === (b ?? false);
 }
 
+const PARTENZA_OPERATORE: Partial<StaffPermissions> = {
+  can_view_warehouse: true, can_manage_warehouse_items: true, can_manage_suppliers: true,
+};
+
 export function UserRolesPermissionsTab({
   user,
   onSave,
@@ -333,7 +337,7 @@ export function UserRolesPermissionsTab({
     if (!pendingRoleChange) return;
     const newRole = pendingRoleChange;
     const preset = ROLE_PRESETS[newRole];
-    const permessiDelRuolo =
+    const permessiDelRuolo: StaffPermissions | null =
       applyPreset && newRole !== "company_admin" && preset && Object.keys(preset).length > 0
         ? {
             ...DEFAULT_PERMISSIONS,
@@ -344,7 +348,11 @@ export function UserRolesPermissionsTab({
             magazzino_campo: newRole === "employee" ? permissions.magazzino_campo ?? "nessuno" : null,
             ...preset,
           }
-        : null;
+        // Anche tenendo i permessi attuali, chi diventa Operatore parte con fornitori
+        // e magazzino come un Operatore appena creato.
+        : newRole === "company_staff"
+          ? { ...originalPermissions, magazzino_campo: null, ...PARTENZA_OPERATORE }
+          : null;
     onChangeRole?.(newRole, permessiDelRuolo);
   };
 

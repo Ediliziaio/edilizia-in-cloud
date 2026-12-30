@@ -20,6 +20,9 @@ import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { riempiCampi } from "@/lib/indirizzi/ricercaIndirizzi";
 import { Loader2, UserCheck, AlertTriangle } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisoClienteEsistente } from "@/components/clients/AvvisoClienteEsistente";
+import { useClientiSimili } from "@/hooks/useClientiSimili";
+import { descriviMotivi } from "@/lib/clienti/duplicati";
 
 interface ConvertToCustomerDialogProps {
   campi?: Campo[]; valori?: Record<string,string>; pronti?: boolean;
@@ -121,6 +124,12 @@ export function ConvertToCustomerDialog({
   const [step, setStep] = useState<Step>("form");
   const [esito, setEsito] = useState("");
   const [createdCustomerId, setCreatedCustomerId] = useState("");
+  // Il server si ferma solo sulla stessa email: telefono, nome, P.IVA e codice fiscale si guardano qui, come in «Nuovo cliente».
+  const { simili } = useClientiSimili({
+    companyId: open && step === "form" ? companyId : null,
+    vatNumber: iva, fiscalCode, phone, email,
+    nome: azienda.trim() || `${firstName} ${lastName}`,
+  });
   const handleConvert = async () => {
     if (lock.current || !pronti || profilo.isError || profilo.isLoading || conflitto || mancanti.length) return;
     if ((portaleAttivo || email.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -237,6 +246,9 @@ export function ConvertToCustomerDialog({
                 </p>
               </div>
             )}
+
+            {simili.length > 0 && <AvvisoClienteEsistente
+              simili={simili.slice(0, 4).map(({ cliente, motivi }) => ({ cliente, motivo: descriviMotivi(motivi, t) }))} />}
 
             <div className="space-y-3">
               <Label htmlFor="cc-azienda">Ragione sociale</Label>

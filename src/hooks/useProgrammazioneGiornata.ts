@@ -163,6 +163,48 @@ function daProporre(righe: RigaCommessa[], giorno: string, fasi: string[]): [Rig
 
 const NESSUNO: string[] = [];
 
+interface PrevistoDaFase { orderId: string; employeeId: string; dal: string; al: string }
+
+/**
+ * Le fasi con una data che tocca il periodo e una persona sopra: quella persona lì è prevista, anche se la commessa
+ * non ha date sue né un incarico generale. Fino al 29/12/2026 la giornata non le proponeva.
+ */
+async function previstiDalleFasi(companyId: string, dal: string, al: string): Promise<PrevistoDaFase[]> {
+  const fasi = righeDi(await supabase.from("order_work_phases").select("id, order_id, start_date, end_date")
+    .eq("company_id", companyId).neq("status", "completata").lte("start_date", al)
+    .or(`end_date.gte.${dal},and(end_date.is.null,start_date.gte.${dal})`).order("start_date").order("id").limit(500)
+    .setHeader("x-azienda-scheda", companyId));
+  if (!fasi.length) return [];
+  const periodo = new Map(fasi.map((f) => [f.id, f]));
+  const persone: { phase_id: string | null; employee_id: string | null }[] = [];
+  const ids = [...periodo.keys()];
+  for (let i = 0; i < ids.length; i += 100) persone.push(...righeDi(await supabase.from("order_employees").select("phase_id, employee_id")
+    .in("phase_id", ids.slice(i, i + 100)).not("employee_id", "is", null).order("id").setHeader("x-azienda-scheda", companyId)));
+  return persone.flatMap((r) => {
+    const f = periodo.get(r.phase_id ?? "");
+    return f?.start_date && r.employee_id ? [{ orderId: f.order_id, employeeId: r.employee_id, dal: f.start_date, al: f.end_date ?? f.start_date }] : [];
+  });
+}
+
+/** Le persone previste dalle fasi in un giorno, col loro id del Personale quando lo si può leggere. */
+function usePrevistiDalleFasi(companyId: string | null, giorno: string) {
+  return useQuery({
+    queryKey: ["programmazione", "previsti-fasi", companyId, giorno],
+    queryFn: async (): Promise<{ orderId: string; personaId: string | null }[]> => {
+      const righe = await previstiDalleFasi(companyId!, giorno, giorno);
+      if (!righe.length) return [];
+      const dipendenti = [...new Set(righe.map((r) => r.employeeId))];
+      // Di contorno: senza l'abbinamento il cantiere si propone lo stesso, senza il nome.
+      const { data } = await supabase.from("hr_profili").select("id, employee_id").eq("company_id", companyId!).in("employee_id", dipendenti.slice(0, 200));
+      const persona = new Map((data ?? []).map((h) => [h.employee_id, h.id]));
+      return righe.map((r) => ({ orderId: r.orderId, personaId: persona.get(r.employeeId) ?? null }));
+    },
+    enabled: !!companyId,
+    staleTime: 60_000,
+    ...FONTE,
+  });
+}
+
 /** La prima lettura. Dopo un errore react-query torna «in caricamento» a ogni tentativo: la pagina sparirebbe ogni volta. */
 const primaLettura = (q: Lettura) => q.isLoading && !q.isFetched;
 
@@ -781,6 +823,7 @@ export function useDatiGiornata(giorno: string) {
   const merceQ = useMerceDelGiorno(companyId, giorno);
   const extraQ = usePersoneExtra(companyId);
   const operaiQ = useOperai();
+  const fasiPersoneQ = usePrevistiDalleFasi(companyId, giorno);
   const conConsuntivo = giorno <= oggiRoma();
 
   const personeBase = useMemo(() => {
@@ -810,6 +853,9 @@ export function useDatiGiornata(giorno: string) {
     const documenti = new Map((operaiQ.data ?? []).map((o) => [o.id, { scaduti: o.documenti_scaduti ?? 0, prossima: o.prossima_scadenza ?? null }]));
     const schedaOperaio = new Map((operaiQ.data ?? []).map((o) => [o.id, o]));
     const extra = extraQ.data;
+    // Un incarico o la squadra vengono prima; chi non ne ha va sulla fase che ha quel giorno.
+    const dallaFase = new Map<string, string>();
+    for (const r of fasiPersoneQ.data ?? []) if (r.personaId && !dallaFase.has(r.personaId)) dallaFase.set(r.personaId, r.orderId);
     return personeBase
       .map(({ p, g }): PersonaGiorno => {
         const stato = g ? statoNoto(g.stato) : null;
@@ -823,7 +869,7 @@ export function useDatiGiornata(giorno: string) {
           operaio,
           ruolo: ruoloPersona(operaio, p.mansione, conUscite.has(p.id)),
           squadraId: g?.squadra_id ?? null,
-          previstoOrderId: g?.previsto_id ?? null,
+          previstoOrderId: g?.previsto_id ?? dallaFase.get(p.id) ?? null,
           assenza: stato === "assente" || stato === "riposo" ? etichettaGiornata(g?.stato, g?.assenza) : null,
           documenti: documenti.get(p.id) ?? null,
           abilitazioni: extra?.get(p.id)?.abilitazioni ?? [],
@@ -838,7 +884,7 @@ export function useDatiGiornata(giorno: string) {
         };
       })
       .sort((a, b) => `${a.nome} ${a.cognome}`.localeCompare(`${b.nome} ${b.cognome}`, "it"));
-  }, [personeBase, uscite, operaiQ.data, conConsuntivo, extraQ.data]);
+  }, [personeBase, uscite, operaiQ.data, conConsuntivo, extraQ.data, fasiPersoneQ.data]);
 
   const squadre = useMemo<SquadraGiorno[]>(
     () => (squadreQ.data ?? []).map((s) => ({
@@ -857,10 +903,11 @@ export function useDatiGiornata(giorno: string) {
     [mezziQ.data],
   );
 
-  const previste = useMemo(() => [...new Set(persone.map((p) => p.previstoOrderId).filter((x): x is string => !!x))], [persone]);
+  const previste = useMemo(() => [...new Set([...persone.map((p) => p.previstoOrderId), ...(fasiPersoneQ.data ?? []).map((r) => r.orderId)]
+    .filter((x): x is string => !!x))], [persone, fasiPersoneQ.data]);
   const commesseQ = useCommesseDelGiorno(companyId, giorno, previste);
 
-  const caricamento = [oggi, tutte, squadreQ, mezziQ, commesseQ, usciteQ.sopralluoghi, usciteQ.assistenze, serverQ].some(primaLettura);
+  const caricamento = [oggi, tutte, squadreQ, mezziQ, commesseQ, fasiPersoneQ, usciteQ.sopralluoghi, usciteQ.assistenze, serverQ].some(primaLettura);
 
   const commesse = useMemo(() => commesseQ.data?.commesse ?? [], [commesseQ.data]);
   const capiQ = useCapiCommesse(companyId, commesse.map((c) => c.id));
@@ -868,7 +915,7 @@ export function useDatiGiornata(giorno: string) {
   const fonti: [nome: string, lettura: Lettura][] = [
     ["persone", oggi], ["cantieri", commesseQ], ["sopralluoghi", usciteQ.sopralluoghi], ["assistenze", usciteQ.assistenze],
     ["squadre", squadreQ], ["mezzi", mezziQ], ["capicantiere", capiQ], ["subappaltatori", esterniQ], ["merce in arrivo", merceQ],
-    ["documenti del personale", operaiQ], ["abilitazioni", extraQ], ["elenco del personale", tutte],
+    ["documenti del personale", operaiQ], ["abilitazioni", extraQ], ["elenco del personale", tutte], ["persone sulle fasi", fasiPersoneQ],
   ];
   const letture: Lettura[] = [serverQ, ...fonti.map(([, q]) => q)];
   const guasti = useGuasti(letture);
@@ -1520,7 +1567,7 @@ export function useProposteGiorni(companyId: string | null, dal: string, al: str
       const da = `${spostaGiorno(dal, -1)}T00:00:00Z`;
       const a = `${spostaGiorno(al, 2)}T00:00:00Z`;
       const fasi = await fasiChiuseDi(client, companyId!);
-      const [ord, sop, ass, inc, squ] = await Promise.all([
+      const [ord, sop, ass, inc, squ, sulleFasi] = await Promise.all([
         cantieriFra(companyId!, "id, status, current_status_id, fulfillment_status, work_start_date, work_end_date", fasi, dal, al).limit(1000),
         supabase.from("surveys").select("id, scheduled_at").eq("company_id", companyId!).is("deleted_at", null)
           .neq("status", "cancelled").gte("scheduled_at", da).lt("scheduled_at", a).limit(500),
@@ -1530,12 +1577,14 @@ export function useProposteGiorni(companyId: string | null, dal: string, al: str
           .or(`data_inizio.is.null,data_inizio.lte.${al}`).or(`data_fine_prevista.is.null,data_fine_prevista.gte.${dal}`).limit(1000),
         supabase.from("squadre_commesse").select("order_id, dal, al").eq("company_id", companyId!)
           .or(`dal.is.null,dal.lte.${al}`).or(`al.is.null,al.gte.${dal}`).limit(1000),
+        previstiDalleFasi(companyId!, dal, al).catch((): PrevistoDaFase[] => []),
       ]);
       if (ord.error) throw ord.error;
       const righe = (ord.data ?? []) as RigaCommessa[];
       const periodi = [
         ...(inc.error ? [] : inc.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.data_inizio as string | null, al: x.data_fine_prevista as string | null })),
         ...(squ.error ? [] : squ.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.dal as string | null, al: x.al as string | null })),
+        ...sulleFasi.map((x) => ({ id: x.orderId, dal: x.dal as string | null, al: x.al as string | null })),
       ];
       // Un incarico non dice se la commessa è ancora aperta: di quelle fuori dal calendario lo si va a guardare.
       const note = new Map(righe.map((r) => [r.id, r]));

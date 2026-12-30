@@ -122,6 +122,7 @@ it("combina tutti o almeno uno dei tag senza perdere i filtri storici", () => {
     contains(key: string, value: string[]) { calls.push(["all", key, value]); return this; },
     overlaps(key: string, value: string[]) { calls.push(["any", key, value]); return this; },
     eq(key: string, value: string) { calls.push([key, value]); return this; },
+    in(key: string, value: string[]) { calls.push(["in", key, value]); return this; },
   };
   const tags = ["posa", "finestre"];
   applyAudience(query, readAudience({ tags, tag_match: "all", source: "web" }), readAudience({ tags: ["nord"] }, true));
@@ -140,11 +141,26 @@ it("richiede almeno un tag di ogni gruppo e blocca gruppi vuoti", () => {
     contains() { return this; },
     overlaps(_: string, tags: string[]) { calls.push(tags); return this; },
     eq() { return this; },
+    in() { return this; },
   };
   const groups = [["nord", "centro"], ["cliente", "lead"]];
   applyAudience(query, readAudience({ groups }), {});
   expect(calls).toEqual(groups);
   for (const invalid of [[], [[]], [[""]], [1], Array(5).fill(["a"])]) {
     expect(() => readAudience({ groups: invalid })).toThrow();
+  }
+});
+
+it("il filtro «Cliente» trova sia «cliente» sia «customer»", () => {
+  for (const contact_type of ["customer", "cliente"]) {
+    const calls: unknown[] = [];
+    const query = {
+      contains() { return this; },
+      overlaps() { return this; },
+      eq(key: string, value: string) { calls.push([key, value]); return this; },
+      in(key: string, value: string[]) { calls.push([key, value]); return this; },
+    };
+    applyAudience(query, readAudience({ contact_type }), {});
+    expect(calls).toEqual([["contact_type", ["cliente", "customer"]]]);
   }
 });

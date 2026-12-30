@@ -196,3 +196,13 @@ it("separa i pezzi senza moltiplicare il prezzo per i pezzi",async()=>{
     ...[7,2,4].map(quantity=>expect.objectContaining({quantity,unit_price:0,price_pending:false}))
   ]));
 });
+
+it("«Segna ordine come ricevuto» su un ordine arrivato in parte chiede conferma prima di registrare il resto", async () => {
+ m.status="parziale";m.ricevuti=1200;m.conferma.mockReset().mockResolvedValue(false);apri();
+ azioneMenu("Segna ordine come ricevuto");
+ await waitFor(()=>expect(m.conferma).toHaveBeenCalledTimes(1));
+ expect(m.cambiaStato).not.toHaveBeenCalled();
+ m.conferma.mockResolvedValue(true);
+ azioneMenu("Segna ordine come ricevuto");
+ await waitFor(()=>expect(m.cambiaStato).toHaveBeenCalledTimes(1));
+});

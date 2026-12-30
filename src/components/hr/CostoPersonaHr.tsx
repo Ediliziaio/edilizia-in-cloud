@@ -130,6 +130,9 @@ function ModuloCosto({ profiloId, permissions, inScheda }: { inScheda?: boolean;
               ? t("I rapportini dal {dal} prendono il costo nuovo quando vengono approvati; quelli già approvati restano come sono.", { dal: formatDateShort(dal) })
               : t("Vale per il lavoro da oggi. Per un aumento con decorrenza passata scegli la data.")}
           </p>
+          {data?.valido_dal && (dal || oggi) < data.valido_dal.slice(0, 10) && (
+            <p role="alert" className="pb-2 text-xs text-amber-800">{t("C'è un costo più recente, dal {data}: salvando da prima, le variazioni successive vengono sostituite.", { data: formatDateShort(data.valido_dal) })}</p>
+          )}
         </div>
       )}
       {data?.valido_dal && (

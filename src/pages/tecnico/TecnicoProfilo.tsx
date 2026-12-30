@@ -1,3 +1,4 @@
+import { ambitoUscita } from "@/lib/auth/uscita";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -15,7 +16,7 @@ export default function TecnicoProfilo() {
   const [isAcceptingConsent, setIsAcceptingConsent] = useState(false);
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: ambitoUscita() });
     if (error) {
       toast.error("Errore nel logout");
     } else {

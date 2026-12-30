@@ -162,7 +162,9 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
             { nome: t("Fatturato"), valore: totali.fatturato },
             { nome: t("Pagato"), valore: ignoto ? null : totali.pagato, tinta: "text-emerald-700" },
             { nome: "Fatture da pagare", valore: ignoto ? null : totali.daPagare, scaduto: ignoto ? 0 : totali.scaduto,
-              netto: !ignoto && credito > 0 && totali.daPagare > 0 ? Math.max(0, totali.daPagare - credito) : null },
+              netto: !ignoto && credito > 0 && totali.daPagare > 0 ? Math.max(0, totali.daPagare - credito) : null,
+              // Note più alte di quanto resta da pagare (anche tutto saldato): il credito va detto.
+              aCredito: !ignoto && credito > totali.daPagare ? Math.round((credito - totali.daPagare) * 100) / 100 : null },
             // Le note di credito compaiono solo quando ci sono; «da registrare» lo dice l'avviso qui sotto.
             ...(totali.noteCredito !== 0 ? [{ nome: t("Note di credito"), valore: totali.noteCredito }] : []),
           ].map((r) => (
@@ -173,6 +175,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
               </p>
               <p className={`text-base font-semibold tabular-nums ${r.tinta ?? ""}`}>{r.valore === null ? "—" : formatCurrency(r.valore)}</p>
               {r.netto != null && <p className="text-xs text-muted-foreground">{t("Tolte le note di credito: {importo}", { importo: formatCurrency(r.netto) })}</p>}
+              {r.aCredito != null && <p className="text-xs font-medium text-emerald-700">{t("Credito a tuo favore: {importo}", { importo: formatCurrency(r.aCredito) })}</p>}
             </div>
           ))}
         </div>

@@ -735,10 +735,13 @@ export function PianoMezziCantiere({
                     )
                     .map((m) => ({
                       value: m.id,
-                      label: `${m.nome} · ${m.tipo === "attrezzatura" ? "Attrezzatura" : "Mezzo"} · ${POSSESSI.find((x) => x.value === m.possesso)?.label ?? ""}`,
+                      label: `${m.nome} · ${m.tipo === "attrezzatura" ? "Attrezzatura" : "Mezzo"} · ${POSSESSI.find((x) => x.value === m.possesso)?.label ?? ""}${m.stato === "in_officina" ? ` · ${tr("In officina")}` : ""}`,
                     })),
                 ]}
               />
+              {asset?.stato === "in_officina" && (
+                <p className="text-xs text-amber-800 dark:text-amber-200">{tr("Risulta in officina.")}</p>
+              )}
               {nuovoNoleggio && <div className="grid gap-3 pt-1 sm:grid-cols-2">
                 <div className="space-y-1 sm:col-span-2">
                   <Label htmlFor="noleggio-nome">{tr("Nome del mezzo o dell’attrezzatura")}</Label>
