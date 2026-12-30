@@ -270,7 +270,7 @@ it("esporta i dati: elenchi, gruppi e periodi arrivano a t() da variabile e sono
   const frasi = [...TABELLE_EXPORT.map((x) => x.etichetta), ...GRUPPI_EXPORT, ...PERIODI_EXPORT.map((x) => x.etichetta),
     // Gli errori che la pagina riceve dalla edge function `esporta-tutto`.
     "Il servizio che prepara l'archivio non risponde. Riprova fra poco.", "Operazione non riuscita. Riprova fra poco.",
-    "Archivio non più disponibile", "Solo un amministratore dell'azienda può preparare l'archivio completo"];
+    "Archivio cambiato. Aggiorna la pagina e riprova.", "Archivio non più disponibile", "Solo un amministratore dell'azienda può preparare l'archivio completo"];
   for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
     for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }

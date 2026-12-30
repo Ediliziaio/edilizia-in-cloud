@@ -1,15 +1,20 @@
 /** Impostazioni → Esporta i dati → «Tutto, ma proprio tutto»: gli stati che si vedono. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const s = vi.hoisted(() => ({ ora: null as unknown, errore: null as unknown, chiamate: [] as Array<Record<string, unknown>> }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { functions: { invoke: async (_n: string, { body }: { body: Record<string, unknown> }) => {
     s.chiamate.push(body);
+    if (["annulla_verificata", "avvia_verificata"].includes(String(body.azione))
+      && ((s.ora as { id: string } | null)?.id ?? null) !== body.id) {
+      return { data: null, error: { context: { status: 409, json: async () => ({ error: "Archivio cambiato. Aggiorna la pagina e riprova." }) } } };
+    }
+    if (body.azione === "annulla_verificata") s.ora = { ...base, stato: "annullata" };
     if (s.errore) return { data: null as unknown, error: s.errore };
     if (body.azione === "link") return { data: { url: `https://x/${body.parte}` }, error: null };
-    if (body.azione === "avvia") s.ora = { ...base, stato: "in_corso" };
+    if (body.azione === "avvia_verificata") s.ora = { ...base, stato: "in_corso" };
     return { data: { esportazione: s.ora }, error: null };
   } } },
 }));
@@ -22,7 +27,7 @@ const base = {
   righe: 347008, elenchi_incompleti: 0, file_attesi: 10, file_fatti: 9, mancanti_totali: 1, mancanti: [{ file: "documenti/x.pdf", motivo: "non letto (404)" }],
   parti: [{ nome: "Dati 1.zip", byte: 30_000_000, tipo: "dati" }, { nome: "File 1.zip", byte: 90_000_000, tipo: "file" }],
 };
-const apri = () => render(<QueryClientProvider client={new QueryClient()}><ConfirmProvider><ArchivioCompleto companyId="c1" /></ConfirmProvider></QueryClientProvider>);
+const apri = (client = new QueryClient()) => render(<QueryClientProvider client={client}><ConfirmProvider><ArchivioCompleto companyId="c1" /></ConfirmProvider></QueryClientProvider>);
 let click: ReturnType<typeof vi.spyOn>;
 beforeEach(() => { s.ora = null; s.errore = null; s.chiamate = []; click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {}); });
 afterEach(() => { cleanup(); click.mockRestore(); });
@@ -32,7 +37,8 @@ it("si avvia, dice a che punto è e che la pagina si può chiudere", async () =>
   fireEvent.click(await screen.findByRole("button", { name: "Prepara l'archivio completo" }));
   expect(await screen.findByText("Raccolgo i dati: 250 elenchi su 1.000")).toBeTruthy();
   expect(screen.getByText(/Puoi chiudere la pagina/)).toBeTruthy();
-  expect(s.chiamate.map((c) => c.azione)).toEqual(["stato", "avvia"]);
+  expect(s.chiamate.map((c) => c.azione)).toEqual(["stato", "avvia_verificata"]);
+  expect(s.chiamate.at(-1)).toMatchObject({ id: null });
 });
 
 it("pronto: mostra zip, scadenza e file mancanti, e scarica con un collegamento nuovo", async () => {
@@ -88,6 +94,42 @@ it("un archivio pronto non si sostituisce senza conferma", async () => {
   await waitFor(() => expect(screen.queryByText("Sostituire l'archivio pronto?")).toBeNull());
   expect(s.chiamate.map((c) => c.azione)).toEqual(["stato"]);
   fireEvent.click(screen.getByRole("button", { name: "Preparane uno nuovo" }));
+  expect(await screen.findByText(/non è più scaricabile da questa pagina/)).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Sostituisci" }));
-  await waitFor(() => expect(s.chiamate.map((c) => c.azione)).toEqual(["stato", "avvia"]));
+  await waitFor(() => expect(s.chiamate.map((c) => c.azione)).toEqual(["stato", "avvia_verificata"]));
+  expect(s.chiamate.at(-1)).toMatchObject({ id: base.id });
+});
+
+it("Ferma invia l’identificativo visualizzato", async () => {
+  s.ora = { ...base, stato: "in_corso" };
+  apri();
+  fireEvent.click(await screen.findByRole("button", { name: "Ferma" }));
+  expect(await screen.findByRole("button", { name: "Prepara l'archivio completo" })).toBeTruthy();
+  expect(s.chiamate.at(-1)).toEqual({ azione: "annulla_verificata", id: base.id, azienda: "c1" });
+});
+
+it("dopo un conflitto aggiorna il pannello senza fermare il nuovo lavoro", async () => {
+  s.ora = { ...base, stato: "in_corso" };
+  apri();
+  const ferma = await screen.findByRole("button", { name: "Ferma" });
+  s.ora = { ...base, id: "e2", stato: "in_corso", elenchi_fatti: 42 };
+  fireEvent.click(ferma);
+  expect(await screen.findByText("Raccolgo i dati: 42 elenchi su 1.000")).toBeTruthy();
+  expect(s.chiamate.map(c => c.azione)).toEqual(["stato", "annulla_verificata", "stato"]);
+  expect(s.chiamate[1].id).toBe("e1");
+});
+
+it("Sostituisci mantiene l’ID di apertura anche se la copia cambia durante la conferma", async () => {
+  s.ora = base;
+  const client = new QueryClient();
+  apri(client);
+  fireEvent.click(await screen.findByRole("button", { name: "Preparane uno nuovo" }));
+  const conferma = await screen.findByRole("button", { name: "Sostituisci" });
+  s.ora = { ...base, id: "e2", righe: 38 };
+  await act(async () => { client.setQueryData(["esporta-tutto", "c1"], s.ora); });
+  expect(await screen.findByText(/38 righe e 9 file/)).toBeTruthy();
+  fireEvent.click(conferma);
+  await waitFor(() => expect(s.chiamate.map(c => c.azione)).toEqual(["stato", "avvia_verificata", "stato"]));
+  expect(s.chiamate[1].id).toBe("e1");
+  expect(screen.getByText(/38 righe e 9 file/)).toBeTruthy();
 });

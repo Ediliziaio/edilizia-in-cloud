@@ -63,13 +63,22 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
     retry: false,
   });
   const azione = useMutation({
-    mutationFn: async (quale: "avvia" | "annulla") =>
-      (await chiedi<{ esportazione: ArchivioServer | null }>({ azione: quale, azienda: companyId })).esportazione,
-    onSuccess: (nuovo) => { setPresi([]); coda.setQueryData(chiave, nuovo); },
-    onError: (e) => toast.error(tr((e as Error).message)),
+    retry: false,
+    mutationFn: async (comando: { azione: "avvia_verificata"; id: string | null } | { azione: "annulla_verificata"; id: string }) =>
+      (await chiedi<{ esportazione: ArchivioServer | null }>({ ...comando, azienda: companyId })).esportazione,
+    onSuccess: async (nuovo) => {
+      // Una risposta tardiva del controllo periodico non deve riaprire la vecchia vista.
+      await coda.cancelQueries({ queryKey: chiave, exact: true });
+      setPresi([]);
+      coda.setQueryData(chiave, nuovo);
+    },
+    onError: async (e) => {
+      toast.error(tr((e as Error).message));
+      await stato.refetch();
+    },
   });
 
-  const a = stato.data;
+  const a = stato.isSuccess ? stato.data : null;
   const pronta = a?.stato === "pronta";
   const inCorso = a?.stato === "in_corso";
 
@@ -100,13 +109,14 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
       : a.fase === "file" ? 20 + (a.file_attesi ? Math.min(1, a.file_fatti / a.file_attesi) * 78 : 0) : 99;
 
   const prepara = async () => {
-    // Avviarne uno nuovo cancella subito quello pronto.
+    // È questa la copia che la persona sta confermando, anche se cambia lo stato.
+    const atteso = pronta ? a.id : null;
     if (pronta && !(await conferma({
       title: tr("Sostituire l'archivio pronto?"),
-      description: tr("Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti."),
+      description: tr("Quando parte la nuova preparazione, la copia attuale non è più scaricabile da questa pagina. Il nuovo archivio può richiedere diversi minuti."),
       confirmLabel: tr("Sostituisci"), variant: "destructive",
     }))) return;
-    azione.mutate("avvia");
+    azione.mutate({ azione: "avvia_verificata", id: atteso });
   };
 
   const avvia = (testo: string, variante: "default" | "outline" = "default") => (
@@ -149,7 +159,7 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
                 : tr("Preparo l'archivio…")}
           </p>
           <p className="text-sm text-muted-foreground">{tr("Puoi chiudere la pagina: ricevi un avviso quando è pronto.")}</p>
-          <Button variant="outline" size="sm" onClick={() => azione.mutate("annulla")} disabled={azione.isPending}>{tr("Ferma")}</Button>
+          <Button variant="outline" size="sm" onClick={() => azione.mutate({ azione: "annulla_verificata", id: a.id })} disabled={azione.isPending}>{tr("Ferma")}</Button>
         </div>
       )}
 
