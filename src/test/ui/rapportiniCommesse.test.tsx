@@ -136,6 +136,7 @@ describe("Commesse → Rapportini", () => {
     try {
       const { container } = apri();
       const statistiche = screen.getByRole("button", { name: "Statistiche del mese" });
+      expect(statistiche).toHaveTextContent("Statistiche");
       expect(container.querySelector(".recharts-responsive-container")).toBeNull();
       fireEvent.click(statistiche);
       expect(statistiche).toHaveAttribute("aria-expanded", "true");
@@ -729,4 +730,21 @@ describe("Arretrati di tutti i mesi (29/12/2026)", () => {
     expect(indirizzo()).toContain("arr_periodo=m%3A2026-08");
     expect(righe()).toHaveLength(1);
   });
+});
+
+it("il pannello risorse filtra le persone, azzera la ricerca al cambio categoria e si richiude", async () => {
+  apri();
+  const titolo = screen.getByText("Persone, ditte, mezzi e quantità");
+  const pannello = within(titolo.closest("details")!);
+  fireEvent.click(titolo);
+  const cerca = await pannello.findByRole("searchbox", { name: "Cerca risorsa" });
+  expect(pannello.getByText("Anna Blu")).toBeVisible();
+  fireEvent.change(cerca, { target: { value: "bruno" } });
+  expect(pannello.queryByText("Anna Blu")).toBeNull();
+  expect(pannello.getByText("Bruno Neri")).toBeVisible();
+  fireEvent.click(pannello.getByRole("button", { name: "Ditte" }));
+  expect(cerca).toHaveValue("");
+  expect(pannello.getByRole("button", { name: "Ditte" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(titolo);
+  await waitFor(() => expect(pannello.queryByRole("searchbox", { hidden: true })).toBeNull());
 });

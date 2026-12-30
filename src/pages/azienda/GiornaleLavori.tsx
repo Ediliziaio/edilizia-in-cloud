@@ -1,3 +1,4 @@
+import { usePreferenzeDocumentiCantiere } from "@/hooks/usePreferenzeDocumentiCantiere";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useEffect, useState, useRef, useId } from "react";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -52,7 +53,8 @@ import {
 } from "@/lib/campo/preparaFoto";
 import { messaggioErroreGiornale, paginaDelGiorno, regoleGiornale, statoGiornale } from "@/lib/campo/statoGiornale";
 import { oreLeggibili, personeDelGiorno, type RapportinoPresenze } from "@/lib/campo/presenzeGiornale";
-import { leggiBozzaGiornale, type BozzaLetta } from "@/lib/campo/leggiBozzaGiornale";
+import { leggiPagine } from "@/lib/campo/pagineGiornale";
+import { leggiBozzaGiornale, collegaDipendenti, type BozzaLetta } from "@/lib/campo/leggiBozzaGiornale";
 import {
   applicaBozza, testoGiaScritto, unisciFonti, type FontiBozza, type ModoBozza,
 } from "../../../supabase/functions/_shared/bozzaGiornale";
@@ -122,6 +124,7 @@ interface RigaGiornale {
   pm_signed_at?: string | null;
   pm_signed_by?: string | null;
   dl_notified_at?: string | null;
+  versioni_rapportini?: Record<string,string>;
   source_rapportini_ids?: string[] | null;
   source_ddt_ids?: string[] | null;
   source_segnalazioni_ids?: string[] | null;
@@ -155,6 +158,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const formId = useId();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const preferenze = usePreferenzeDocumentiCantiere(companyId);
   const permissions = usePermissions();
   const reportAuthorization = useWorkReportAuthorization();
   const canEditGiornale = reportAuthorization.journal && (permissions.isAdmin || permissions.canEditGiornaleLavori);
@@ -183,7 +187,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasFirma, setHasFirma] = useState(false);
-  const [visibileCliente, setVisibileCliente] = useState(true);
+  const [visibileCliente, setVisibileCliente] = useState(false);
   const [fotoPreview, setFotoPreview] = useState<FotoPreview[]>([]);
   const [fotoProgresso, setFotoProgresso] = useState<string | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -192,10 +196,10 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   // Form state
   const [formData, setFormData] = useState({
     data_lavori: format(new Date(), "yyyy-MM-dd"),
-    condizioni_meteo: "soleggiato",
+    condizioni_meteo: "",
     lavorazioni_eseguite: "",
     materiali_utilizzati: "",
-    personale_presente: 1,
+    personale_presente: 0,
     note: "",
     avanzamento_percentuale: 0,
     temperatura: "",
@@ -204,41 +208,32 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
   // Fetch orders — filter out any with missing/empty id to prevent Radix SelectItem crash
   const { data: rawOrders = [], isError: ordersError } = useQuery({
-    queryKey: ["orders-attivi", companyId],
-    queryFn: async () => {
-      // 2026-05-27 (UX audit fix): rimosso .limit(50) — l'impresa con 50+
-      // cantieri vedeva il 51° in poi sparire dal dropdown senza errore
-      // visibile, impossibile registrare giornale lavori su cantieri vecchi.
-      // Alzato a 500: copre tutte le imprese reali; per chi supera, va aggiunto
-      // un combobox cercabile (TODO).
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, description, order_code")
-        .eq("company_id", companyId!)
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (error) throw error;
-      return data || [];
-    },
+    queryKey: ["giornale-commesse", companyId],
+    queryFn: ({signal}) => leggiPagine((da,a)=>supabase.from("orders")
+      .select("id, description, order_code").eq("company_id",companyId!)
+      .order("created_at",{ascending:false}).order("id").range(da,a).abortSignal(signal)),
     enabled: reportAuthorization.journal && !!companyId,
   });
-  const orders = rawOrders.filter((o: any) => o?.id && typeof o.id === "string" && o.id.length > 0);
+  const orders = rawOrders.filter((o) => o?.id && typeof o.id === "string" && o.id.length > 0);
+
+  const nomiCommesse = new Map(orders.map(o => [o.id, [o.order_code, o.description].filter(Boolean).join(" · ")]));
 
   // Fetch giornale entries
   const { data: entries = [], isLoading, isError: entriesError } = useQuery({
     queryKey: ["giornale-lavori", companyId, selectedOrderId, paginaDaAprire, dal, al],
     queryFn: async ({ signal }) => {
+      const data = await leggiPagine((da,a)=>{
       let q = supabase
         .from("giornale_lavori")
         .select("*, giornale_foto(id, url, storage_path)")
         .eq("company_id", companyId!)
         .order("data_lavori", { ascending: false })
-        .limit(200);
+        .order("id");
       if (selectedOrderId) q = q.eq("order_id", selectedOrderId);
       if (dal) q = q.gte("data_lavori", dal);
       if (al) q = q.lte("data_lavori", al);
-      const { data, error } = await q;
-      if (error) throw error;
+      return q.range(da,a).abortSignal(signal);
+      });
       if (paginaDaAprire && !(data ?? []).some((r) => r.id === paginaDaAprire) && (!selectedOrderId || selectedOrderId === searchParams.get("ordine"))) {
         const pagina = await leggiPaginaGiornale(companyId!, paginaDaAprire, selectedOrderId || undefined, signal);
         if (!pagina) throw new Error(tr("La pagina richiesta non è disponibile per questa commessa."));
@@ -277,7 +272,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const [firmaDaConfermare, setFirmaDaConfermare] = useState(false);
   const [esitoBozza, setEsitoBozza] = useState<EsitoBozza | null>(null);
   /** Le fonti da registrare al salvataggio: ci sono solo se la proposta è entrata nel modulo. */
-  const [fontiApplicate, setFontiApplicate] = useState<{ orderId: string; data: string; fonti: FontiBozza } | null>(null);
+  const [fontiApplicate, setFontiApplicate] = useState<{ orderId: string; data: string; versioni:Record<string,string>; fonti: FontiBozza } | null>(null);
   const [bozzaDaScegliere, setBozzaDaScegliere] = useState<(BozzaLetta & { orderId: string; data: string }) | null>(null);
   const [nuovaAnnotazione, setNuovaAnnotazione] = useState("");
   /** Consegne e segnalazioni proposte: si scrivono come eventi al salvataggio della pagina. */
@@ -285,17 +280,17 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
   // Chi ha lavorato quel giorno su quel cantiere, dai rapportini. Il numero di operai resta la correzione a mano.
   const orderDelGiorno: string = editingEntry?.order_id ?? selectedOrderId;
-  const { data: rapportiniGiorno = [] } = useQuery({
+  const { data: rapportiniGiorno = [], isLoading: caricaRisorse, isError: erroreRisorse, refetch: riprovaRisorse } = useQuery({
     queryKey: ["giornale-rapportini-giorno", companyId, orderDelGiorno, formData.data_lavori],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("campo_rapportini")
-        .select("id, user_id, stato, ore_lavorate, ore_straordinario, presenze, autore:profiles!campo_rapportini_user_id_fkey(first_name, last_name)")
+        .select("id, user_id, updated_at, stato, ore_lavorate, ore_straordinario, presenze, mezzi_usati, autore:profiles!campo_rapportini_user_id_fkey(first_name, last_name)")
         .eq("company_id", companyId!)
         .eq("order_id", orderDelGiorno)
-        .eq("data_lavoro", formData.data_lavori);
+        .eq("data_lavoro", formData.data_lavori).in("stato",["inviato","approvato"]);
       if (error) throw error;
-      return (data ?? []) as unknown as Array<RapportinoPresenze & { autore?: { first_name?: string | null; last_name?: string | null } | null }>;
+      return collegaDipendenti(supabase,companyId!, (data ?? []) as unknown as Array<RapportinoPresenze & { updated_at?:string; mezzi_usati?:unknown; autore?: { first_name?: string | null; last_name?: string | null } | null }>);
     },
     enabled: reportAuthorization.journal && sheetOpen && !!companyId && !!orderDelGiorno && !!formData.data_lavori,
   });
@@ -304,6 +299,12 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     Object.fromEntries(rapportiniGiorno.filter((r) => r.user_id).map((r) => [r.user_id as string, nomeProfilo(r.autore)])),
   );
 
+  const versioni:Record<string,string> = fontiApplicate?.orderId===orderDelGiorno && fontiApplicate.data===formData.data_lavori
+    ? fontiApplicate.versioni : editingEntry?.versioni_rapportini ?? {};
+  const modificatiDopoFirma = editingEntry?.pm_signed_at ? rapportiniGiorno.filter(r=>r.updated_at &&
+    Date.parse(r.updated_at)>Date.parse(editingEntry.pm_signed_at)) : [];
+  const ditteGiorno = rapportiniGiorno.flatMap(r=>Array.isArray(r.presenze) ? r.presenze.filter(p=>p?.subappaltatore_id && !p.employee_id) : []);
+  const mezziGiorno = rapportiniGiorno.flatMap(r=>Array.isArray(r.mezzi_usati) ? r.mezzi_usati.filter(m=>m?.nome) : []);
   // Una pagina per cantiere e per giorno: su «Nuovo» con un giorno già scritto si apre quella.
   const nuovaPagina = sheetOpen && !editingEntry?.id;
   const { data: paginaEsistente } = useQuery({
@@ -378,10 +379,10 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const resetForm = () => {
     setFormData({
       data_lavori: format(new Date(), "yyyy-MM-dd"),
-      condizioni_meteo: "soleggiato",
+      condizioni_meteo: "",
       lavorazioni_eseguite: "",
       materiali_utilizzati: "",
-      personale_presente: 1,
+      personale_presente: 0,
       note: "",
       avanzamento_percentuale: 0,
       temperatura: "",
@@ -393,7 +394,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       return [];
     });
     setHasFirma(false);
-    setVisibileCliente(true);
+    setVisibileCliente(preferenze.data?.giornale_cliente_default === true);
     setEditingEntry(null);
     azzeraBozza();
     // Clear canvas
@@ -425,7 +426,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       condizioni_meteo: entry.condizioni_meteo ?? "",
       lavorazioni_eseguite: entry.lavorazioni_eseguite ?? "",
       materiali_utilizzati: entry.materiali_utilizzati ?? "",
-      personale_presente: Number(entry.personale_presente ?? 1),
+      personale_presente: Number(entry.personale_presente ?? 0),
       note: entry.note ?? "",
       avanzamento_percentuale: Number(entry.avanzamento_percentuale ?? 0),
       temperatura: entry.temperatura != null ? String(entry.temperatura) : "",
@@ -436,7 +437,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       return [];
     });
     setHasFirma(false);
-    setVisibileCliente(entry.visibile_cliente !== false);
+    setVisibileCliente(entry.visibile_cliente === true);
     setNuovaAnnotazione("");
     setFirmaDaConfermare(false);
     azzeraBozza();
@@ -588,7 +589,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         visibile_cliente: visibileCliente,
         firmato_da: formData.firmato_da || null,
         // Da quali rapportini, bolle e segnalazioni arriva il testo; se nel frattempo è cambiato il giorno non valgono più.
-        ...(fontiApplicate?.orderId === selectedOrderId && fontiApplicate.data === formData.data_lavori ? fontiApplicate.fonti : {}),
+        ...(fontiApplicate?.orderId === selectedOrderId && fontiApplicate.data === formData.data_lavori ? {...fontiApplicate.fonti,versioni_rapportini:fontiApplicate.versioni} : {}),
       };
 
       // Correzione di un report esistente: si aggiorna, non se ne crea un altro.
@@ -762,7 +763,10 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     const giaRegistrate = fontiApplicate?.orderId === orderId && fontiApplicate.data === data
       ? fontiApplicate.fonti
       : (editingEntry as RigaGiornale | null) ?? undefined;
-    setFontiApplicate({ orderId, data, fonti: modo === "sostituisci" ? bozza.fonti : unisciFonti(giaRegistrate, bozza.fonti) });
+    const precedenti = fontiApplicate?.orderId===orderId && fontiApplicate.data===data
+      ? fontiApplicate.versioni : editingEntry?.versioni_rapportini;
+    const versioni = modo === "sostituisci" ? bozza.versioni ?? {} : {...precedenti,...bozza.versioni};
+    setFontiApplicate({ orderId, data, versioni, fonti: modo === "sostituisci" ? bozza.fonti : unisciFonti(giaRegistrate, bozza.fonti) });
     setEventiProposti((p) => ({
       orderId,
       data,
@@ -843,6 +847,26 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     onError: (err: Error) => toast.error(tr("Annotazione non salvata"), { description: err.message }),
   });
 
+  const nelPeriodo = entries.filter(r=>(!dal || r.data_lavori>=dal) && (!al || r.data_lavori<=al));
+  const periodoPdfErrato = !!(esporta?.dal && esporta.al && esporta.dal > esporta.al);
+  const conteggioPdf = useQuery({
+    queryKey: ["giornale-conteggio-pdf",companyId,selectedOrderId,esporta],
+    enabled: !!esporta && !periodoPdfErrato && !!companyId && reportAuthorization.journal,
+    queryFn: async () => {
+      const conta = async (firmate:boolean)=>{
+        let q = dbSenzaTipi.from("giornale_lavori").select("id",{count:"exact",head:true}).eq("company_id",companyId);
+        if(selectedOrderId) q=q.eq("order_id",selectedOrderId);
+        if(esporta?.dal) q=q.gte("data_lavori",esporta.dal);
+        if(esporta?.al) q=q.lte("data_lavori",esporta.al);
+        if(firmate) q=q.eq("stato","firmata");
+        const {count,error}=await q;
+        if(error || count===null) throw error ?? new Error("Conteggio non disponibile");
+        return count;
+      };
+      const [totale,firmate]=await Promise.all([conta(false),conta(true)]);
+      return {pagine:esporta?.soloFirmate ? firmate : totale, bozze:esporta?.soloFirmate ? 0 : totale-firmate};
+    },
+  });
   const handleExportPdf = async () => {
     if (!companyId) return;
     const scelte = esporta;
@@ -881,15 +905,15 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       {/* Su telefono niente export: qui era icon-only, ma un pulsante che
           scarica un PDF resta un download anche senza etichetta. */}
       {!isMobile && (
-        <Button variant="outline" size="sm" className={orderIdFisso ? undefined : "border-slate-200 bg-white/80 hover:bg-white"} onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+        <Button variant="outline" size="sm" className={orderIdFisso ? undefined : "border-slate-200 bg-white/80 hover:bg-white"} onClick={() => setEsporta({ dal: dal ?? "", al: al ?? "", soloFirmate: preferenze.data?.giornale_pdf_firmate !== false })} disabled={isExporting}>
           {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
         </Button>
       )}
       {canEditGiornale && (
-        <Button size="sm" className={orderIdFisso ? undefined : "bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600"} onClick={openNew}>
-          <Plus className="h-4 w-4" />
-          <span className={orderIdFisso ? undefined : "hidden sm:inline ml-1"}>{tr("Report")}</span>
+        <Button size="sm" className={BOTTONE_NUOVO} onClick={openNew}>
+          <NotebookPen aria-hidden className="size-4" />
+          {tr("Scrivi report")}
         </Button>
       )}
     </div>
@@ -907,7 +931,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="__all__">{tr("Tutte le commesse")}</SelectItem>
-        {orders.map((o: any) => (
+        {orders.map((o) => (
           <SelectItem key={o.id} value={o.id}>
             {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
           </SelectItem>
@@ -937,11 +961,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
-      ) : entries.length === 0 && orderIdFisso ? (
+      ) : entriesError && !nelPeriodo.length ? null : entries.length === 0 && orderIdFisso ? (
         <EmptyRow icon={NotebookPen}>{tr("Nessun report giornaliero")}</EmptyRow>
       ) : !periodoValido ? (
         <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
-      ) : entries.length === 0 && incorporata ? (
+      ) : nelPeriodo.length === 0 && incorporata ? (
         !entriesError && <DocumentiVuoti icona={NotebookPen} mesePrima={periodo.mesePrima} tuttiIPeriodi={periodo.tuttiIPeriodi}>{tr("Nessun report giornaliero")}</DocumentiVuoti>
       ) : entries.length === 0 ? (
         <Card>
@@ -964,10 +988,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         <GiornaleTabella righe={entries as Parameters<typeof GiornaleTabella>[0]["righe"]} onApri={openEdit} />
       ) : (
         <div className="space-y-3">
-          {entries.map((entry: any) => (
+          {nelPeriodo.map((entry: any) => (
             <GiornaleCard
               key={entry.id}
               entry={entry}
+              commessa={nomiCommesse.get(entry.order_id)}
               onClick={() => openEdit(entry)}
             />
           ))}
@@ -983,7 +1008,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         <TestataScheda
           titolo={tr("Giornale dei Lavori")}
           azioni={isExporting ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={tr("Generazione...")} /> : undefined}
-          altre={!isMobile ? [{ etichetta: tr("Esporta PDF"), icona: Download, disabled: isExporting, onSelect: () => setEsporta({ dal: "", al: "", soloFirmate: false }) }] : undefined}
+          altre={!isMobile ? [{ etichetta: tr("Esporta PDF"), icona: Download, disabled: isExporting, onSelect: () => setEsporta({ dal: dal ?? "", al: al ?? "", soloFirmate: preferenze.data?.giornale_pdf_firmate !== false }) }] : undefined}
           nuovo={canEditGiornale ? (
             <Button size="sm" className={BOTTONE_NUOVO} aria-label={tr("Scrivi report")} onClick={openNew}>
               <NotebookPen className="h-3.5 w-3.5" /><span className="testo-intero">{tr("Scrivi report")}</span><span className="testo-minimo">{tr("Scrivi")}</span>
@@ -994,28 +1019,18 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       {incorporata && (
         <OperationalSummary label={tr("Giornale")} title={tr("Giornale")} icon={NotebookPen} destra={periodo.comando}>
           {!isLoading && !entriesError && periodoValido && <>
-            <OperationalSummaryMetric label={tr("Report")} value={entries.length} />
-            <OperationalSummaryMetric label={tr("Commesse")} value={new Set(entries.map((e) => e.order_id)).size} />
-            <OperationalSummaryMetric label={tr("Da firmare")} value={entries.filter((e) => statoGiornale(e) === "bozza").length} tone="amber" />
+            <OperationalSummaryMetric label={tr("Report")} value={nelPeriodo.length} />
+            <OperationalSummaryMetric label={tr("Commesse")} value={new Set(nelPeriodo.map((e) => e.order_id)).size} />
+            <OperationalSummaryMetric label={tr("Da firmare")} value={nelPeriodo.filter((e) => statoGiornale(e) === "bozza").length} tone="amber" />
           </>}
         </OperationalSummary>
       )}
       {/* Header */}
-      {!incorporata && !orderIdFisso && (isMobile ? <TestataScheda titolo={tr("Giornale dei Lavori")} icona={NotebookPen}
-        nuovo={canEditGiornale ? { etichetta: tr("Scrivi report"), onClick: openNew } : undefined} /> : <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
-              <NotebookPen className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold text-slate-950 sm:text-2xl">{tr("Giornale dei Lavori")}</h1>
-              <p className="text-xs text-slate-600 sm:text-sm">{tr("Diario ufficiale del cantiere")}</p>
-            </div>
-          </div>
-          {azioni}
-        </div>
-      </div>)}
+      {!incorporata && !orderIdFisso && (
+        <TestataScheda titolo={tr("Giornale dei Lavori")} icona={NotebookPen}
+          azioni={isMobile ? undefined : azioni}
+          nuovo={isMobile && canEditGiornale ? { etichetta: tr("Scrivi report"), onClick: openNew } : undefined} />
+      )}
 
       {/* Order selector */}
       {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>
@@ -1031,10 +1046,10 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
       {/* ───── Sheet inserimento ───── */}
       <Sheet open={sheetOpen} onOpenChange={(open) => { if (!open) resetForm(); setSheetOpen(open); }}>
-        <SheetContent side="bottom" className="h-[95dvh] overflow-y-auto">
+        <SheetContent side="bottom" className="h-[95dvh] overflow-y-auto px-4 sm:px-8 lg:px-[max(2rem,calc((100vw-960px)/2))]">
           <SheetHeader className="pb-4">
-            <SheetTitle className="flex items-center gap-2">
-              <NotebookPen className="h-5 w-5" />
+            <SheetTitle className="flex flex-wrap items-center gap-2 pr-7 text-left text-[color:var(--blu)] dark:text-white">
+              <NotebookPen aria-hidden className="size-5 shrink-0 text-orange-600" />
               {!editingEntry?.id ? tr("Report Giornaliero") : solaLettura ? tr("Pagina del giornale") : tr("Correggi il report")}
               {editingEntry?.id && (regole.stato === "firmata" ? (
                 <Badge variant="secondary" className="bg-green-100 text-green-700">
@@ -1069,13 +1084,43 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
               </Alert>
             )}
 
+            <fieldset disabled={solaLettura} className="grid gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-[1fr_auto]">
+            {selectedOrderId && <div className="self-center text-sm font-semibold">{orders.find(o=>o.id===selectedOrderId)?.description ?? tr("Commessa selezionata")}</div>}
+            {/* Ordine (se non già selezionato) */}
+            {!selectedOrderId && (
+              <div className="space-y-2">
+                <Label htmlFor={`${formId}-commessa`}>{tr("Cantiere / Ordine *")}</Label>
+                <Select value={selectedOrderId || undefined} onValueChange={setSelectedOrderId}>
+                  <SelectTrigger id={`${formId}-commessa`}><SelectValue placeholder={tr("Seleziona ordine")} /></SelectTrigger>
+                  <SelectContent>
+                    {orders.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* Data */}
+            <div className="space-y-2">
+              <Label htmlFor={`${formId}-data`}>{tr("Data lavori")}</Label>
+              <Input id={`${formId}-data`}
+                type="date"
+                value={formData.data_lavori}
+                onChange={(e) => setFormData((p) => ({ ...p, data_lavori: e.target.value }))}
+              />
+            </div>
+
+            </fieldset>
             {/* Chi ha lavorato quel giorno, dai rapportini */}
             {orderDelGiorno && formData.data_lavori && (
               <div className="rounded-lg border p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-sm font-medium">
                     <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    {tr("Presenze dai rapportini")}
+                    {tr("Presenze dai rapportini")} · {personeGiorno.length} · {oreLeggibili(personeGiorno.reduce((n,p)=>n+p.ore,0))}
                   </p>
                   {rapportiniGiorno.length > 0 && (
                     <Link
@@ -1086,7 +1131,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
                     </Link>
                   )}
                 </div>
-                {personeGiorno.length === 0 ? (
+                {caricaRisorse ? <p role="status">{tr("Caricamento presenze…")}</p> : erroreRisorse ? <button type="button" className="text-sm text-destructive underline" onClick={()=>void riprovaRisorse()}>{tr("Presenze non disponibili. Riprova")}</button> : rapportiniGiorno.length === 0 ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-xs text-muted-foreground">{tr("Nessun rapportino per questo giorno su questo cantiere.")}</p>
                     {/* Senza rapportino il giorno restava vuoto e non c'era modo di dire chi c'era
@@ -1104,6 +1149,26 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
                     ))}
                   </ul>
                 )}
+                {ditteGiorno.length>0 && <p className="text-sm"><strong>{tr("Ditte")}</strong> · {ditteGiorno.map(d=>[d.nome,oreLeggibili(Number(d.ore)||0)].join(" ")).join(" · ")}</p>}
+                {mezziGiorno.length>0 && <p className="text-sm"><strong>{tr("Mezzi")}</strong> · {mezziGiorno.map(m=>[m.nome,m.ore!=null ? oreLeggibili(Number(m.ore)) : ""].join(" ")).join(" · ")}</p>}
+                {personeGiorno.some(p=>p.rapportiniIds.length>1) && <p className="text-xs text-amber-800">{tr("Presenze su più rapportini. Verifica eventuali ore sovrapposte.")}</p>}
+                {Object.keys(versioni).length>0 && <details className="text-xs">
+                  <summary className="cursor-pointer py-1 font-medium">{tr("Versioni dei rapportini utilizzati")} · {Object.keys(versioni).length}</summary>
+                  {Object.entries(versioni).map(([id,quando])=>{
+                    const attuale=rapportiniGiorno.find(r=>r.id===id);
+                    return <p key={id} className="py-1">
+                      <a target="_blank" rel="noopener noreferrer" className="text-primary underline" href={`/azienda/ordini?tab=rapportini&rap_periodo=mese&rap_mese=${formData.data_lavori.slice(0,7)}&rap_id=${encodeURIComponent(id)}`}>{tr("Rapportino")} · {id.slice(0,8)}</a>
+                      {" · "}{dataOra(quando)}
+                      {!caricaRisorse && !erroreRisorse && (!attuale ? " · "+tr("Fonte non disponibile") : attuale.updated_at && Date.parse(attuale.updated_at)!==Date.parse(quando) ? " · "+tr("Modificato il")+" "+dataOra(attuale.updated_at) : "")}
+                    </p>;
+                  })}
+                </details>}
+                {modificatiDopoFirma.length>0 && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+                  {tr("Rapportini aggiornati dopo la firma")} · {modificatiDopoFirma.length}
+                  {canEditGiornale && <button className="ml-2 underline" type="button" onClick={()=>document.getElementById("nuova_annotazione")?.focus()}>{tr("Aggiungi annotazione")}</button>}
+                </div>}
+                {solaLettura ? <p className="text-xs">{tr("Dati attuali dei rapportini, separati dalla pagina salvata.")}</p> :
+                  personeGiorno.length>0 && formData.personale_presente!==personeGiorno.length && <button type="button" className="rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary" onClick={()=>setFormData(p=>({...p,personale_presente:personeGiorno.length}))}>{tr("Usa il numero dei presenti")} · {personeGiorno.length}</button>}
               </div>
             )}
 
@@ -1115,7 +1180,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
             {/* Proposta dai dati del giorno, senza AI: riempie il modulo, si salva solo quando lo decide chi scrive. */}
             {regole.puoModificare && orderDelGiorno && formData.data_lavori && !paginaGiaScritta && (
               <div className="rounded-lg border p-3 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-3">
                   <p className="text-xs text-muted-foreground">{tr("Riporta rapportini, bolle e segnalazioni del giorno. Controlla il testo prima di salvare.")}</p>
                   <Button type="button" size="sm" variant="outline" onClick={() => preparaBozza.mutate()} disabled={preparaBozza.isPending || saveEntry.isPending}>
                     {preparaBozza.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" aria-hidden="true" />}
@@ -1145,33 +1210,6 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
             {/* In sola lettura (firmata o senza permesso) i campi restano visibili ma spenti. */}
             <fieldset disabled={solaLettura} className="min-w-0 space-y-5">
-            {/* Ordine (se non già selezionato) */}
-            {!selectedOrderId && (
-              <div className="space-y-2">
-                <Label htmlFor={`${formId}-commessa`}>{tr("Cantiere / Ordine *")}</Label>
-                <Select value={selectedOrderId || undefined} onValueChange={setSelectedOrderId}>
-                  <SelectTrigger id={`${formId}-commessa`}><SelectValue placeholder={tr("Seleziona ordine")} /></SelectTrigger>
-                  <SelectContent>
-                    {orders.map((o: any) => (
-                      <SelectItem key={o.id} value={o.id}>
-                        {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {/* Data */}
-            <div className="space-y-2">
-              <Label htmlFor={`${formId}-data`}>{tr("Data lavori")}</Label>
-              <Input id={`${formId}-data`}
-                type="date"
-                value={formData.data_lavori}
-                onChange={(e) => setFormData((p) => ({ ...p, data_lavori: e.target.value }))}
-              />
-            </div>
-
             {/* Meteo */}
             <div className="space-y-2">
               <Label>{tr("Condizioni meteo")}</Label>
@@ -1602,19 +1640,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         />
       )}
 
-      {/* Mobile FAB — fixed above bottom nav */}
-      {canEditGiornale && (
-      <button
-        onClick={openNew}
-        className="md:hidden fixed right-4 z-40 flex items-center justify-center h-14 w-14 rounded-full bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-lg active:scale-95 transition-all"
-        aria-label={tr("Nuovo report giornaliero")}
-        // safe-area sull'OFFSET, non come padding interno: il padding schiacciava
-        // il content-box del cerchio h-14 e l'icona finiva decentrata/clippata
-        style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
-      >
-        <Plus className="h-7 w-7" aria-hidden="true" />
-      </button>
-      )}
+
 
       <AlertDialog open={!!bozzaDaScegliere} onOpenChange={(o) => { if (!o) setBozzaDaScegliere(null); }}>
         <AlertDialogContent>
@@ -1647,6 +1673,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
               {tr("Dopo la firma non si potrà più modificare: si potranno solo aggiungere annotazioni. Prima della firma si salva quello che c'è nel modulo.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="max-h-[45vh] overflow-auto rounded-xl border p-4 text-sm">
+            <strong>{formData.data_lavori} · {tr("Operai")} {formData.personale_presente} · {formData.avanzamento_percentuale}%</strong>
+            <p className="font-medium text-primary">{tr(visibileCliente ? "Visibile al cliente" : "Pagina interna")}</p>
+            {[formData.lavorazioni_eseguite,formData.materiali_utilizzati,formData.note].map((v,i)=>v && <p key={i} className="mt-2 whitespace-pre-wrap break-words">{v}</p>)}
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={firmaPagina.isPending}>{tr("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
@@ -1711,10 +1742,13 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
                 onChange={(e) => setEsporta((v) => (v ? { ...v, soloFirmate: e.target.checked } : v))} />
               {tr("Solo le pagine firmate")}
             </label>
+            <p className="text-sm font-medium">{orders.find(o=>o.id===selectedOrderId)?.description ?? (selectedOrderId ? tr("Commessa selezionata") : tr("Tutte le commesse"))}</p>
+            <p role="status" className="rounded-lg bg-muted p-3 text-sm">{periodoPdfErrato ? tr("Controlla le date") : conteggioPdf.isError ? tr("Conteggio non disponibile") : conteggioPdf.data ?
+              tr("{n} pagine · {b} bozze · Nessun invio automatico",{n:conteggioPdf.data.pagine,b:conteggioPdf.data.bozze}) : tr("Conteggio in corso…")}</p>
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleExportPdf(); }}>{tr("Esporta")}</AlertDialogAction>
+            <AlertDialogAction disabled={periodoPdfErrato || !conteggioPdf.data?.pagine || conteggioPdf.isError} onClick={(e) => { e.preventDefault(); void handleExportPdf(); }}>{tr("Esporta")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

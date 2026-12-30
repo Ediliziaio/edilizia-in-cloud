@@ -1,3 +1,5 @@
+import { leggiFontiRendiconto } from "@/lib/rendiconti/fontiRendiconto";
+import { datoDichiarato } from "@/lib/rendiconti/datoDichiarato";
 import { notaSconto, senzaNotaSconto } from "@/lib/rendiconti/notaSconto";
 import { possibiliDuplicati } from "@/lib/rendiconti/controlliRighe";
 import { ScontoRigaRendiconto } from "./ScontoRigaRendiconto";
@@ -13,7 +15,7 @@ import { PrelievoRendiconto } from "./PrelievoRendiconto";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
+import { ChevronDown, Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -127,6 +129,21 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const { employees } = useOrderWorkPhases(orderId);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const fonti = [...new Set(righe.flatMap(r=>r.da_rapportino_id ? [r.da_rapportino_id] : []))].sort();
+  const origine = useQuery({
+    queryKey:["rendiconto-fonti",companyId,orderId,fonti],
+    enabled:!!companyId && permessi.canViewOrderAmounts && fonti.length>0,
+    queryFn: ({ signal }) => leggiFontiRendiconto(companyId!, orderId, fonti, signal),
+  });
+  const margini = useQuery({
+    queryKey:["appalto-rendiconto",orderId,"margine-salvato",companyId,id,permessi.canViewMargins],
+    enabled:!!companyId && !!id && permessi.canViewMargins && permessi.canViewOrderAmounts,
+    queryFn:async()=>{
+      const {data,error,count}=await supabase.from("appalto_rendiconto_righe_visibili").select("margine",{count:"exact"}).eq("company_id",companyId!).eq("order_id",orderId).eq("rendiconto_giornaliero_id",id!);
+      if(error) throw error;
+      return data?.length && count===data.length && data.every(x=>x.margine!=null) ? data.reduce((s,x)=>s+Number(x.margine),0) : null;
+    },
+  });
   // Le ditte della commessa in testa, poi le altre dell'azienda: al committente si
   // rendiconta anche la ditta chiamata per un giorno, che nessuno ha assegnato al
   // cantiere. Stessi due gruppi dei mezzi nel rapportino dell'ufficio (27/11/2026).
@@ -729,6 +746,21 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                     onClick={() => setConStraord((x) => new Set(x).add(r.chiave))}>{tr("+% straord.")}</button>
                                 )}
                               </span>
+                              {r.da_rapportino_id && <details className="group/fonte mt-1 text-xs text-muted-foreground">
+                                <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 font-semibold text-[color:var(--blu)] dark:text-white [&::-webkit-details-marker]:hidden"><ChevronDown aria-hidden className="size-4 shrink-0 text-orange-600 group-open/fonte:rotate-180" />{tr("Confronta col rapportino")}</summary>
+                                {(() => {
+                                  const fonte=origine.data?.get(r.da_rapportino_id);
+                                  if (origine.isError) return <button type="button" className="underline" onClick={() => void origine.refetch()}>{tr("Riprova")}</button>;
+                                  if(!fonte) return <p>{tr(origine.isLoading ? "Caricamento…" : "Fonte non disponibile")}</p>;
+                                  const q=datoDichiarato(r,fonte);
+                                  return <div className="my-2 space-y-1 rounded-lg bg-muted p-2">
+                                    <a className="underline" target="_blank" rel="noopener noreferrer" href={`/azienda/ordini?tab=rapportini&rap_periodo=mese&rap_mese=${fonte.data_lavoro.slice(0,7)}&rap_id=${encodeURIComponent(fonte.id)}`}>{tr("Apri il rapportino")} · {fonte.stato}</a>
+                                    <p>{tr("Dichiarato")} {q ?? "—"} · {tr("Addebitato")} {r.quantita} {r.unita}</p>
+                                    {modificabile && <label className="block">{tr("Motivo della differenza · nota visibile nel documento")}
+                                      <Input value={r.note??""} onChange={e=>aggiorna(r.chiave,{note:e.target.value})}/></label>}
+                                  </div>;
+                                })()}
+                              </details>}
                               {duplicati.has(r.chiave) && <span className="text-xs font-medium text-amber-700">{tr("Possibile duplicato")}</span>}
                               {r.categoria === "materiale" && companyId && (
                                 <PrelievoRendiconto riga={r} azienda={companyId} confermato={stato === "confermato"}
@@ -956,6 +988,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             </div>
           )}
           <p className="mr-auto min-w-0 text-sm max-sm:!flex-none max-sm:w-full">
+            {permessi.canViewMargins && margini.data!=null && <span className="text-xs">{tr("Margine salvato")} {formatCurrency(margini.data)}</span>}
             <span className="font-semibold">{tr("Totale")} <span className="tabular-nums">{formatCurrency(conIva.totale)}</span></span>
             {senza > 0 && <span className="ml-3 text-[13px] font-medium text-orange-700 dark:text-orange-300">{tr("{n} senza prezzo", { n: senza })}</span>}
           </p>

@@ -51,10 +51,10 @@ describe("componiBozzaGiornale", () => {
     expect(b.campi.materiali_utilizzati.split("\n")).toEqual(["Cemento: 3,5 sacchi", "Ferro: 10 kg", "Cemento: 3 pz", "Silicone"]);
   });
 
-  it("giornata vuota: nessun testo da scrivere, anche se ci sono foto o solo le ore", () => {
+  it("prepara anche la giornata con sole ore", () => {
     expect(componiBozzaGiornale({ rapportini: [] }).vuota).toBe(true);
     const b = componiBozzaGiornale({ rapportini: [rap("a", { ore_lavorate: 8 })], fotoIds: ["f1"] });
-    expect(b.vuota).toBe(true);
+    expect(b.vuota).toBe(false);
     expect(b.fonti.source_foto_ids).toEqual(["f1"]);
   });
 

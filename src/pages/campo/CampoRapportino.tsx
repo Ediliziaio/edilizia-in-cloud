@@ -687,6 +687,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const campiSulRapportino = campiModulo.filter(c => c.livello === "rapportino" || (c.livello === "fase" && fasiPerCampi.length === 0));
   const campiDiFase = parti.fasi && fasiPerCampi.length > 0 ? campiDelLivello(campiModulo, "fase") : [];
   const mancantiRapportino = mancanti(campiSulRapportino, campiValori);
+  if (campiValori.stato_lavoro === "Fermo") {
+    for (const campo of campiSulRapportino) {
+      if (["impedimento","responsabile_ripresa","verifica_ripresa"].includes(campo.chiave)
+          && !String(campiValori[campo.chiave] ?? "").trim() && !mancantiRapportino.includes(campo.etichetta)) {
+        mancantiRapportino.push(campo.etichetta);
+      }
+    }
+  }
   const mancantiFase = mancanti(campiDiFase, campiValori, fasiPerCampi);
   const campiMancanti = [...mancantiRapportino, ...mancantiFase];
   const valoriDaRivedere = componiValori(campiModulo, campiValori, [], fasiPerCampi);
@@ -1059,6 +1067,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         fotoFase,
         base: fasiLavorateDelRapportino(fasiDichiarate, sottofasiDi, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate),
       });
+      for (const fase of fasiLavorate) {
+        for (const voce of fase.sottofasi_avanzate ?? []) {
+          const nome = sottofasiDi.get(fase.phase_id)?.find(s=>s.id===voce.id)?.name;
+          const unita = quantitaSottofasi.data?.get(voce.id)?.unita;
+          if (nome && unita && voce.quantita) Object.assign(voce,{nome,unita});
+        }
+      }
       const progressDaInviare = confermaCliente || !(parti.avanzamento || daRifare) ? 0 : percentuale;
       if (!confermaCliente && progressPermissions.guardRequired) {
         assertReportProgressPermissions({ phases: fasiLavorate, orderPercentage: progressDaInviare,
@@ -1074,7 +1089,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         ? { id: rapportinoGiaOggi.id, versione: rapportinoGiaOggi.updated_at ?? null } : undefined;
       const presenzeCorrette = daRifare && puoScriverePresenze
         ? correggiPresenzeRapportino(rapportinoGiaOggi?.presenze, squadra, presenzeSel, presenzeModificate) : undefined;
-      const righeMezzi = !parti.mezzi || confermaCliente || workDay < shiftWorkDay(campoWorkDay(), -1) ? [] : righeDaSalvare(mezziSel, moduloCantiere.rilevazioni_mezzi);
+      const righeMezzi = !parti.mezzi || confermaCliente ? [] : righeDaSalvare(mezziSel, moduloCantiere.rilevazioni_mezzi, workDay < shiftWorkDay(campoWorkDay(), -1));
       const payload: RapportoInCoda = {
         company_id: companyId,
         user_id: user.id,
@@ -1872,10 +1887,10 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     mezzi={(mezziPerArrivo.data ?? []).filter(mezzoStradale)} caricamento={mezziPerArrivo.isLoading}
     suggeriti={(mezziPerArrivo.data ?? []).filter(m => mezziSel[m.id]?.usato || (workDay === campoWorkDay() && m.dove_ora === "con_te")).map(m => m.id)}
     errore={mezziPerArrivo.isError} riprova={() => void mezziPerArrivo.refetch()} />;
-  const bloccoMezzi = orderId && mezziAmmessi ? <>
-    <MezziFineGiornata orderId={orderId} companyId={companyId ?? undefined} valori={mezziSel} onChange={setMezziSel} rilevazioni={moduloCantiere.rilevazioni_mezzi} />
+  const bloccoMezzi = orderId ? <>
+    <MezziFineGiornata storico={!mezziAmmessi} orderId={orderId} companyId={companyId ?? undefined} valori={mezziSel} onChange={setMezziSel} rilevazioni={moduloCantiere.rilevazioni_mezzi} />
     {/* Il mezzo preso al volo dal deposito (24/11/2026). */}
-    <MezzoAlVolo orderId={orderId} onUsato={id => setMezziSel(p => ({ ...p, [id]: { ...(p[id] ?? { dove: "invariato" as const }), usato: true } }))} />
+    {mezziAmmessi && <MezzoAlVolo orderId={orderId} onUsato={id => setMezziSel(p => ({ ...p, [id]: { ...(p[id] ?? { dove: "invariato" as const }), usato: true } }))} />}
   </> : null;
   const bloccoCampiFase = campiDiFase.length > 0 ? fasiPerCampi.map(f => (
     <div key={f.id} className="space-y-2 rounded-2xl border bg-background p-4 shadow-sm">
@@ -2046,7 +2061,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     queryFn: async (): Promise<UltimoRapportino | null> => {
       const { data, error } = await supabase.from("campo_rapportini")
         .select("data_lavoro, ore_lavorate, presenze, fasi_lavorate")
-        .eq("order_id", orderId!).eq("user_id", user!.id).lt("data_lavoro", workDay).is("annullato_at", null)
+        .eq("order_id", orderId!).eq("user_id", user!.id).lt("data_lavoro", workDay).is("annullato_at", null).in("stato", ["inviato","approvato"])
         .order("data_lavoro", { ascending: false }).limit(1).maybeSingle();
       if (error || !data) return null;
       const mezzi = await supabase.from("mezzi_giornate").select("mezzo_id")
@@ -2557,6 +2572,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               )}
             </BloccoRiepilogo>
 
+            {!confermaCliente && parti.mezzi && numeroMezziUsati>0 && <BloccoRiepilogo titolo={t("Mezzi e attrezzature")}>
+              {!mezziAmmessi && <p className="text-xs text-muted-foreground">{t("Viene registrato solo l’utilizzo, senza spostare i mezzi.")}</p>}
+              {Object.entries(mezziSel).filter(([,v])=>v.usato).map(([id,v])=><p key={id} className="text-sm">
+                {[(mezziPerArrivo.data??[]).find(m=>m.id===id)?.nome ?? t("Mezzo dichiarato"),
+                  v.ore_lavorate && moduloCantiere.rilevazioni_mezzi?.ore && v.ore_lavorate+" h",
+                  v.litri_consumati && moduloCantiere.rilevazioni_mezzi?.consumo && v.litri_consumati+" l"].filter(Boolean).join(" · ")}
+              </p>)}
+            </BloccoRiepilogo>}
             {fasiSelezionate.map(f => {
               const materialiFase = Object.values(materialiSel).filter(m => faseDiAppartenenza(m.faseId, idsFasiDichiarate) === f.id);
               const fotoFaseConto = fotoUrls.filter(u => faseDiAppartenenza(fotoFase[u], idsFasiDichiarate) === f.id).length;

@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { MapPin, Camera, CloudRain, Sun, Cloud, Snowflake, Wind } from "lucide-react";
+import { CheckCircle2, ChevronRight, MapPin, Camera, CloudRain, Sun, Cloud, Snowflake, Wind } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { CELLA_VUOTA, StatoPill, TabellaCommessa } from "./TabellaCommessa";
@@ -37,54 +37,57 @@ interface GiornaleCardProps {
   entry: GiornaleEntry;
   onClick?: () => void;
   compact?: boolean;
+  commessa?: string;
 }
 
-export const GiornaleCard = memo(function GiornaleCard({ entry, onClick, compact = false }: GiornaleCardProps) {
+export const GiornaleCard = memo(function GiornaleCard({ entry, onClick, compact = false, commessa }: GiornaleCardProps) {
   const t = useT();
-  const meteo = METEO_CONFIG[entry.condizioni_meteo] || METEO_CONFIG.soleggiato;
-  const MeteoIcon = meteo.icon;
+  const meteo = METEO_CONFIG[entry.condizioni_meteo];
+  const MeteoIcon = meteo?.icon;
   const fotoCount = entry.giornale_foto?.length || 0;
   const firmata = entry.stato === "firmata";
 
+  const data = entry.data_lavori ? parseISO(entry.data_lavori) : null;
+  const giorno = data && !Number.isNaN(data.getTime())
+    ? format(data, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }) : "—";
+
   return (
     <Card
-      className={`${onClick ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}
-      onClick={onClick}
+      className={`relative rounded-xl shadow-none ${onClick ? "hover:border-orange-300 focus-within:ring-2 focus-within:ring-orange-500" : ""}`}
     >
       <CardContent className={`${compact ? "p-3" : "p-4"} space-y-2`}>
-        {/* Header row */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <MeteoIcon className={`h-4 w-4 shrink-0 ${meteo.color}`} />
-            <div>
-              <p className="font-semibold text-sm">
-                {entry.data_lavori && !Number.isNaN(parseISO(entry.data_lavori).getTime())
-                  ? format(parseISO(entry.data_lavori), "EEEE d MMMM", { locale: dateFnsCampo() })
-                  : "—"}
-              </p>
-              <p className="text-xs text-muted-foreground">{entry.condizioni_meteo ? t(meteo.label) : t("Meteo non indicato")} · {t("{n} operai", { n: entry.personale_presente ?? 0 })}</p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-auto basis-40 break-words">
+            <p className="text-sm font-semibold text-[color:var(--blu)] dark:text-white">
+              {onClick ? (
+                <button type="button" onClick={onClick} aria-label={[commessa, giorno].filter(Boolean).join(" · ")}
+                  className="text-left after:absolute after:inset-0 after:z-10 after:rounded-xl focus-visible:outline-none">
+                  {commessa || giorno}
+                </button>
+              ) : commessa || giorno}
+            </p>
+            {commessa && <p className="text-xs text-muted-foreground">{giorno}</p>}
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="ml-auto flex items-center gap-1.5">
             {fotoCount > 0 && (
-              <Badge variant="outline" className="text-xs gap-1">
-                <Camera className="h-3 w-3" />{fotoCount}
+              <Badge variant="outline" className="gap-1 text-xs">
+                <Camera aria-hidden className="size-3" /><span className="sr-only">{t("Foto")}</span>{fotoCount}
               </Badge>
             )}
-            {firmata ? (
-              <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">
-                ✓ {t("Firmata")}
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="text-xs text-muted-foreground">
-                {t("Bozza")}
-              </Badge>
-            )}
+            <Badge variant="secondary" className={firmata ? "gap-1 bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}>
+              {firmata && <CheckCircle2 aria-hidden className="size-3" />}
+              {firmata ? t("Firmata") : t("Bozza")}
+            </Badge>
+            {onClick && <ChevronRight aria-hidden className="size-4 text-slate-400" />}
           </div>
         </div>
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {MeteoIcon && <MeteoIcon aria-hidden className={`size-4 ${meteo.color}`} />}
+          {meteo ? t(meteo.label) : entry.condizioni_meteo || t("Meteo non indicato")} · {t("{n} operai", { n: entry.personale_presente ?? 0 })}
+        </p>
 
         {/* Lavorazioni */}
-        <p className={`text-sm ${compact ? "line-clamp-2" : ""} text-foreground`}>
+        <p className={`break-words text-sm ${compact ? "line-clamp-2" : ""} text-foreground`}>
           {entry.lavorazioni_eseguite}
         </p>
 
@@ -100,7 +103,7 @@ export const GiornaleCard = memo(function GiornaleCard({ entry, onClick, compact
         )}
 
         {/* GPS coords */}
-        {entry.latitude && entry.longitude && !compact && (
+        {entry.latitude != null && entry.longitude != null && !compact && (
           <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="h-3 w-3" />
             <span>{entry.latitude.toFixed(4)}, {entry.longitude.toFixed(4)}</span>
@@ -109,7 +112,7 @@ export const GiornaleCard = memo(function GiornaleCard({ entry, onClick, compact
 
         {/* Note */}
         {entry.note && !compact && (
-          <p className="text-xs text-muted-foreground italic">{entry.note}</p>
+          <p className="break-words text-xs text-muted-foreground italic">{entry.note}</p>
         )}
       </CardContent>
     </Card>
@@ -132,7 +135,8 @@ export function GiornaleTabella({ righe, onApri }: { righe: GiornaleEntry[]; onA
       } },
       { titolo: t("Meteo"), cella: (r) => {
         if (!r.condizioni_meteo) return CELLA_VUOTA;
-        const meteo = METEO_CONFIG[r.condizioni_meteo] || METEO_CONFIG.soleggiato;
+        const meteo = METEO_CONFIG[r.condizioni_meteo];
+        if (!meteo) return r.condizioni_meteo;
         const Icona = meteo.icon;
         return <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground"><Icona className={`size-4 shrink-0 ${meteo.color}`} aria-hidden="true" />{t(meteo.label)}</span>;
       } },

@@ -29623,6 +29623,9 @@ export type Database = {
           fv_setup_completato: boolean | null
           fv_setup_step: number | null
           giornale_auto_enabled: boolean
+          giornale_cliente_default: boolean
+          giornale_pdf_firmate: boolean
+          rendiconto_indicatori: boolean
           giornale_auto_hour: number
           giornale_auto_notify_dl: boolean
           id: string
@@ -29803,6 +29806,9 @@ export type Database = {
           fv_setup_completato?: boolean | null
           fv_setup_step?: number | null
           giornale_auto_enabled?: boolean
+          giornale_cliente_default?: boolean
+          giornale_pdf_firmate?: boolean
+          rendiconto_indicatori?: boolean
           giornale_auto_hour?: number
           giornale_auto_notify_dl?: boolean
           id?: string
@@ -29983,6 +29989,9 @@ export type Database = {
           fv_setup_completato?: boolean | null
           fv_setup_step?: number | null
           giornale_auto_enabled?: boolean
+          giornale_cliente_default?: boolean
+          giornale_pdf_firmate?: boolean
+          rendiconto_indicatori?: boolean
           giornale_auto_hour?: number
           giornale_auto_notify_dl?: boolean
           id?: string
@@ -63157,6 +63166,7 @@ export type Database = {
           source_ddt_ids: string[] | null
           source_foto_ids: string[] | null
           source_rapportini_ids: string[] | null
+          versioni_rapportini: Json
           source_segnalazioni_ids: string[] | null
           stato: string
           temperatura: string | null
@@ -63196,6 +63206,7 @@ export type Database = {
           source_ddt_ids?: string[] | null
           source_foto_ids?: string[] | null
           source_rapportini_ids?: string[] | null
+          versioni_rapportini?: Json
           source_segnalazioni_ids?: string[] | null
           stato?: string
           temperatura?: string | null
@@ -63235,6 +63246,7 @@ export type Database = {
           source_ddt_ids?: string[] | null
           source_foto_ids?: string[] | null
           source_rapportini_ids?: string[] | null
+          versioni_rapportini?: Json
           source_segnalazioni_ids?: string[] | null
           stato?: string
           temperatura?: string | null
