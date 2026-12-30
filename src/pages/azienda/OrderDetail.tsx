@@ -119,6 +119,7 @@ const RendicontoAppalto = lazy(() => import("@/components/orders/RendicontoAppal
 const SicurezzaCommessa = lazy(() => import("@/components/sicurezza/SicurezzaCommessa").then((m) => ({ default: m.SicurezzaCommessa })));
 const PianoMezziCantiere = lazy(() => import("@/components/mezzi/PianoMezziCantiere").then((m) => ({ default: m.PianoMezziCantiere })));
 const CantiereLogistica = lazy(() => import("@/components/orders/CantiereLogistica").then((m) => ({ default: m.CantiereLogistica })));
+const TracciaCommessa = lazy(() => import("@/components/orders/TracciaCommessa"));
 const PrevistoRealeCommessa = lazy(() => import("@/components/orders/PrevistoRealeCommessa").then((m) => ({ default: m.PrevistoRealeCommessa })));
 const OrderEconomicsSummary = lazy(() => import("@/components/orders/OrderEconomicsSummary").then((m) => ({ default: m.OrderEconomicsSummary })));
 const OrderAcceptanceReports = lazy(() => import("@/components/orders/OrderAcceptanceReports").then((m) => ({ default: m.OrderAcceptanceReports })));
@@ -2290,6 +2291,14 @@ function OrderDetailInner() {
                 {contoEconomico}
               </ErrorBoundary>
             )}
+            {activeEconomiaView === "margini" && permissions.canViewCosts && permissions.canViewPreventivi && permissions.canViewWarehouse &&
+              permissions.canViewOrderAmounts && permissions.canViewOrderPayables && !costiNegati && !riepilogoNegato && companyId && user && (
+                <ErrorBoundary fallback={<p role="alert">Tracciabilità non disponibile.</p>}>
+                  <TracciaCommessa key={id} azienda={companyId} utente={user.id} ordine={id!}
+                    gestisci={permissions.canViewEmployees && !consultazioneNegata(permissions,"can_view_costs.3")
+                      ? ()=>navigateTo({tab:"cantiere",cantiereView:"lavorazioni"}) : undefined} />
+                </ErrorBoundary>
+              )}
             {/* Previsione dei lavori dalla pianta, salvata con la commessa, contro costi e giorni veri (24/11/2026). */}
             {activeEconomiaView === "margini" && permissions.canViewCosts && !costiNegati && (
               <ErrorBoundary fallback={null}>

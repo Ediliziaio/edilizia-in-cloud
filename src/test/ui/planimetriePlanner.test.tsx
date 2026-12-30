@@ -184,6 +184,7 @@ it("offerta per ambiente con posa e fornitura, differenza e imponibile", async()
   const items = f.rpc.mock.calls[0][1].p_items;
   expect(items).toHaveLength(2);
   expect(items[1]).toMatchObject({quantity:27.5,unit_price:35,prezzo_acquisto:0});
+  expect(items[1].origine_pianta.chiave).toBeTruthy();
   expect(f.rpc.mock.calls[0][0]).toBe("planimetria_crea_preventivo");
   expect(f.rpc.mock.calls[0][1].p_versione).toBe(2);
   expect(f.rpc.mock.calls[0][1].p_titolo).toContain("Sala · v2");

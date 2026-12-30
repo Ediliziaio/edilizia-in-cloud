@@ -33,6 +33,7 @@ interface Props {
   onChiudi: () => void;
   lavori?: RiepilogoLavori;
   daVariante?: RigaProposta[];
+  varianteId?: string;
   limite?: number | null;
   parziale?: boolean;
   acquisti?: FonteRichiestaPianta;
@@ -57,7 +58,7 @@ export function PreventivoDaPiantaDialog(props: Props) {
   return props.aperto ? <OffertaPianta {...props} bozza={bozza} setBozza={setBozza} iva={iva} setIva={setIva} /> : null;
 }
 
-function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, limite, parziale, acquisti, fabbisogno, mostraMargini, titolo, planimetriaId, versione, contactId }: Props & {
+function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, varianteId, limite, parziale, acquisti, fabbisogno, mostraMargini, titolo, planimetriaId, versione, contactId }: Props & {
   bozza?: Tentativo;
   setBozza: (valore: Tentativo | undefined) => void;
   iva: string;
@@ -99,7 +100,9 @@ function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori,
   const crea = async () => {
     const companyId = effectiveCompany?.id;
     if (!companyId || !user?.id || cambiato || senzaMisura || errate || incompleto || occupato.current) return;
-    const items = itemsPreventivo(righe, Number(iva));
+    const items = itemsPreventivo(righe, Number(iva)).map((item,i)=>({
+      ...item,origine_pianta:{chiave:selezionate[i].chiave,gruppo:selezionate[i].gruppoId??null,variante:varianteId??null},
+    }));
     if(conCosti) items.forEach((v,i)=>{v.prezzo_acquisto=costoUnitario(costi,selezionate[i].chiave)??0;});
     if (!items.length) { toast.error(tr("Nessuna riga da mettere nel preventivo.")); return; }
     occupato.current = true;

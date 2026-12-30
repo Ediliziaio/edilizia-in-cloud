@@ -128,3 +128,16 @@ it("riconosce differenze di misura e unità senza modificare lo storico",()=>{
   expect(verificaArchivio({c:q},{})).toHaveLength(1);
   expect(q.valore).toBe(7);
 });
+
+it("unisce due spostamenti di oggetti distinti della stessa variante e protegge le reti condivise",()=>{
+  const base=nuovaPlanimetria();
+  const v={...statoVuoto(),id:"A",nome:"Variante"};
+  base.livelli[0].proposte=[v];
+  v.elementi=["a","b"].map((id,i)=>({id,tipo:"presa",posizione:{x:50+i*100,y:50},rotazione:0,larghezza:10,profondita:10,origine:"rilevata"}));
+  const l=structuredClone(base),r=structuredClone(base);
+  l.livelli[0].proposte[0].elementi[0].posizione.x=30;
+  r.livelli[0].proposte[0].elementi[1].posizione.x=170;
+  expect(unisciPiani(base,l,r).livelli[0].proposte[0].elementi.map(e=>e.posizione.x)).toEqual([30,170]);
+  for(const d of [base,l,r])d.livelli[0].proposte[0].tracciatiImpianti=[{linea:"elettrica",daId:"a",aId:"b",vertici:[]}];
+  expect(()=>unisciPiani(base,l,r)).toThrow(/sovrapposte/);
+});
