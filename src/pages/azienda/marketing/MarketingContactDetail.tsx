@@ -19,7 +19,8 @@ import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWha
 import { useState, useMemo, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
 import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
-import { CustomFieldValueEditor } from "@/components/shared/CustomFieldValueEditor";
+import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
+import { useBozzaCampiContatto } from "@/hooks/useBozzaCampiContatto";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
@@ -778,20 +779,32 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     onError: (e: any) => toast.error(e.message),
   });
 
-  // ── Update custom field value ──
-  const updateCustomField = useMutation({
-    mutationFn: async ({ fieldId, value }: { fieldId: string; value: string }) => {
-      if (!contactAccess.nativeModify) throw new Error("Non hai i permessi per modificare i campi del contatto");
-      const { data, error } = await supabase
-        .from("marketing_contact_field_values")
-        .upsert({ contact_id: id!, field_id: fieldId, value }, { onConflict: "contact_id,field_id" }).select("field_id").single();
-      if (error) throw error;
-      if (!data) throw new Error("Il server non ha confermato il salvataggio.");
-    },
-    onSuccess: () => {
-      void refreshCrmContacts(queryClient, companyId, id);
-    },
-    onError: (e: any) => toast.error(e.message),
+  const valoriPerId = new Map(fieldValues.map(fv => [fv.field_id, fv.value]));
+  const bozza = useBozzaCampiContatto(scope + id, customFields, valoriPerId);
+  const modificaCampi = canEditContacts && contactAccess.nativeModify;
+  const lasciaScheda = (destinazione: string) => {
+    if (bozza.pending) return;
+    if (bozza.totale && !window.confirm(tr("Modifiche non salvate") + ". " + tr("Esci senza salvare") + "?")) return;
+    navigate(destinazione);
+  };
+  const salvaCampi = () => bozza.salva(async righe => {
+    if (!modificaCampi || !id) throw new Error("Accesso negato");
+    const { data, error } = await supabase
+      .from("marketing_contact_field_values")
+      .upsert(righe.map(r => ({ ...r, contact_id: id })), { onConflict: "contact_id,field_id" })
+      .select("*");
+    if (error || !data || data.length !== righe.length || righe.some(r => !data.some(d => d.field_id === r.field_id))) {
+      throw error ?? new Error("Salvataggio incompleto");
+    }
+    const queryKey = ["marketing_contact_field_values", id, scope];
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<typeof fieldValues>(queryKey, prev => {
+      const aggiornati = new Map((prev ?? fieldValues).map(r => [r.field_id, r]));
+      for (const r of data) aggiornati.set(r.field_id, r);
+      return Array.from(aggiornati.values());
+    });
+    void refreshCrmContacts(queryClient, companyId, id);
+    toast.success(tr("Modifiche salvate"));
   });
 
   // ── Add note ──
@@ -878,7 +891,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const fullName = `${contact.first_name} ${contact.last_name || ""}`.trim();
   const initials = `${contact.first_name?.[0] || ""}${contact.last_name?.[0] || ""}`.toUpperCase();
 
-  const valoriPerId = new Map(fieldValues.map(fv => [fv.field_id, fv.value]));
+
   const getFieldValue = (fieldId: string) => valoriPerId.get(fieldId) ?? "";
 
   const baseCampi: Record<string, unknown> = {
@@ -901,20 +914,19 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     "Sito web": contact.website
   };
   const corrisponde = (nome: string) => trova(fieldSearch, tr(nome), baseCampi[nome]);
-  const perSezione = campiPerSezione(customFields, getFieldValue, baseCampi);
-  const visibili = new Set(Object.values(perSezione).flat().filter(c => trova(fieldSearch, c.name, regole(c).gruppo, getFieldValue(c.id))));
+  const perSezione = campiPerSezione(customFields, bozza.valore, baseCampi);
+  const visibili = new Set(Object.values(perSezione).flat().filter(c => trova(fieldSearch, c.name, regole(c).gruppo, bozza.valore(c.id))));
   const campiPronti = definizioni.isSuccess && letturaCampi.isSuccess;
   const campiDi = (sezione: SezioneCampi | "altri") => campiPronti && perSezione[sezione].map(cf => (
-    <div key={cf.id} hidden={!visibili.has(cf)}><CustomFieldValueEditor
+    <div key={cf.id} hidden={!visibili.has(cf)} className="space-y-1 py-1 [&_label]:text-xs [&_label]:font-normal [&_label]:leading-tight [&_label]:text-muted-foreground lg:[&_input:not([type=checkbox])]:h-8 lg:[&_input]:text-xs lg:[&_[role=combobox]]:h-8 lg:[&_[role=combobox]]:text-xs lg:[&_textarea]:text-xs"><CustomFieldInput
       key={scope + id + cf.id}
-      compatto
       fieldId={cf.id}
       label={[regole(cf).gruppo, cf.name].filter(Boolean).join(" · ")} required={cf.is_required} helpText={cf.help_text}
-      value={getFieldValue(cf.id)}
-      onSave={(v) => updateCustomField.mutateAsync({ fieldId: cf.id, value: v })}
+      value={bozza.valore(cf.id)}
+      onChange={v => bozza.cambia(cf.id, v)}
       type={cf.field_type}
       options={cf.options}
-      disabled={!canEditContacts}
+      disabled={!modificaCampi || bozza.pending}
     /></div>
   ));
   // Group activities by date for date separators
@@ -1196,6 +1208,17 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                   </GruppoAnagrafica>
                 ))}
 
+                {modificaCampi && bozza.totale > 0 && (
+                  <div className="sticky bottom-0 z-10 space-y-1 border-t bg-background py-2">
+                    {bozza.errore && <p role="alert" className="text-xs text-destructive">{bozza.errore}</p>}
+                    <div className="flex flex-wrap gap-1">
+                      <Button type="button" size="sm" disabled={bozza.pending || !campiPronti} onClick={() => void salvaCampi()}>
+                        {bozza.pending ? tr("Salvataggio…") : tr("Salva modifiche")} ({bozza.totale})
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" disabled={bozza.pending} onClick={bozza.annulla}>{tr("Annulla")}</Button>
+                    </div>
+                  </div>
+                )}
                 {!!fieldSearch.trim() && !visibili.size && !Object.keys(baseCampi).some(corrisponde) && definizioni.isSuccess && letturaCampi.isSuccess && <p role="status">{tr("Nessun campo trovato")}</p>}
                 <div hidden={!!fieldSearch.trim()}>
                 {/* Collapsible: Lead Score */}
@@ -1888,7 +1911,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             Score/Opp./Appunt./Attività: numeri che le sezioni ripetono. ─── */}
         <div className="lg:hidden space-y-2 px-3 pb-2 pt-1 max-md:space-y-3 max-md:px-0 max-md:pt-0">
           {telefono ? (
-            <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => navigate(`${routePrefix}/contatti`) }}
+            <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => lasciaScheda(`${routePrefix}/contatti`) }}
               azioni={<><LogCallButton companyId={companyId} contactId={id} userId={user?.id} />{menuContatto}</>}
               nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} opportunityId={kpis?.opportunitaUnica} size="sm" label={tr("Nuovo preventivo")} />} />
           ) : (
@@ -1922,7 +1945,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             naviga={linkNaviga({ via: contact.address, citta: contact.city, cap: contact.postal_code, provincia: contact.province })}
             onWhatsApp={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}
             onEmail={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}
-            onAppuntamento={!isPlatformContext && permissions.canViewMarketingAppointments && !permissions.solaLettura ? () => navigate(`${routePrefix}/calendario?fissa=${contact.id}`) : undefined} />
+            onAppuntamento={!isPlatformContext && permissions.canViewMarketingAppointments && !permissions.solaLettura ? () => lasciaScheda(`${routePrefix}/calendario?fissa=${contact.id}`) : undefined} />
           : <div className="flex gap-1.5">
             {contact.phone && (
               <Button asChild variant="outline" className={AZIONE_TELEFONO}>
@@ -1981,7 +2004,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         {/* ─── COMPUTER ─── */}
         {!compatta && <div>
           <TestataPersona
-            onIndietro={() => navigate(`${routePrefix}/contatti`)}
+            onIndietro={() => lasciaScheda(`${routePrefix}/contatti`)}
             etichettaIndietro={tr("Torna ai contatti")}
             iniziali={initials || "?"}
             nome={fullName || tr("Senza nome")}
@@ -2007,7 +2030,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 )}
                 {contact.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 shrink-0" />{contact.city}</span>}
                 {contact.customer_profile_id && (
-                  <button type="button" className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => navigate(`/azienda/clienti/${contact.customer_profile_id}`)}>
+                  <button type="button" className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => lasciaScheda(`/azienda/clienti/${contact.customer_profile_id}`)}>
                     <UserCheck className="h-3 w-3 shrink-0" />{tr("Già cliente: apri la scheda")}
                   </button>
                 )}
@@ -2017,9 +2040,9 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               <>
                 {totalContacts > 1 && (
                   <div className="mr-1 flex items-center">
-                    <Button variant="ghost" size="icon" className="h-9 w-7" disabled={!prevId} aria-label={tr("Contatto precedente")} onClick={() => prevId && navigate(`${routePrefix}/contatti/${prevId}`)}><ChevronLeft className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-7" disabled={!prevId} aria-label={tr("Contatto precedente")} onClick={() => prevId && lasciaScheda(`${routePrefix}/contatti/${prevId}`)}><ChevronLeft className="h-4 w-4" /></Button>
                     <span className="text-[11px] tabular-nums text-muted-foreground">{currentIdx >= 0 ? currentIdx + 1 : "?"}/{totalContacts}</span>
-                    <Button variant="ghost" size="icon" className="h-9 w-7" disabled={!nextId} aria-label={tr("Contatto successivo")} onClick={() => nextId && navigate(`${routePrefix}/contatti/${nextId}`)}><ChevronRight className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-7" disabled={!nextId} aria-label={tr("Contatto successivo")} onClick={() => nextId && lasciaScheda(`${routePrefix}/contatti/${nextId}`)}><ChevronRight className="h-4 w-4" /></Button>
                   </div>
                 )}
                 {contact.phone && (
@@ -2095,7 +2118,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               sinistra={<UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
               titolo={tr("Scheda cliente")}
               className="py-3.5"
-              onClick={() => navigate(`/azienda/clienti/${contact.customer_profile_id}`)}
+              onClick={() => lasciaScheda(`/azienda/clienti/${contact.customer_profile_id}`)}
             />
           )}
           {([
