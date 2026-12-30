@@ -56,7 +56,8 @@ it("mostra entrambe le fatture distinte anche se condividono l'UUID", () => {
 });
 
 it("il nome porta al costo e alla commessa; le altre fonti restano testo", () => {
-  const riga = { data: "2026-01-03", controparte: null, voce_chiave: null, categoria: null, importo: 10 };
+  const vuoto: string | null = null;
+  const riga = { data: "2026-01-03", controparte: vuoto, voce_chiave: vuoto, categoria: vuoto, importo: 10 };
   dettaglio.righe = [
     { ...riga, id: "c1", source_table: "company_costs", descrizione: "Affitto" },
     { ...riga, id: "o1", source_table: "orders", descrizione: "Bagno Rossi" },

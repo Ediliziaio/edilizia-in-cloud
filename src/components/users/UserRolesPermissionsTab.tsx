@@ -337,7 +337,7 @@ export function UserRolesPermissionsTab({
     if (!pendingRoleChange) return;
     const newRole = pendingRoleChange;
     const preset = ROLE_PRESETS[newRole];
-    const permessiDelRuolo =
+    const permessiDelRuolo: StaffPermissions | null =
       applyPreset && newRole !== "company_admin" && preset && Object.keys(preset).length > 0
         ? {
             ...DEFAULT_PERMISSIONS,

@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TimelineItem } from "@/pages/azienda/StoricoImpianto";
+import type { VoceStorico } from "@/lib/manutenzione/storico";
 
 afterEach(cleanup);
 
-const riga = {
+const riga: Omit<VoceStorico, "firma_tecnico_url" | "firma_cliente"> = {
   id: "r1", ticket_id: "t1", created_at: "2026-12-01T08:00:00Z", stato: null, stato_chiusura: null,
   note_chiusura: null, ore_lavoro: null, ore_lavoro_effettive: null, foto_chiusura: null, foto_urls: null,
 };
