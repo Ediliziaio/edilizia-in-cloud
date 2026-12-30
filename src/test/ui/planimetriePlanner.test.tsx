@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -204,4 +205,29 @@ it("esclude un ambiente intero senza togliere la stanza omonima di un altro pian
   fireEvent.click(screen.getByText("Crea il preventivo"));
   await waitFor(()=>expect(f.success).toHaveBeenCalledOnce());
   expect(f.rpc.mock.calls[0][1].p_items).toEqual([expect.objectContaining({ name:"Primo · Bagno — Posa" })]);
+});
+
+it("trasferisce solo la fornitura residua nella RdO e salva separatamente il costo interno su scelta esplicita",async()=>{
+  const acquisti={pianta:"pi",versione:2,variante:"A",commessa:"c",verificata:true};
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <PreventivoDaPiantaDialog aperto onChiudi={()=>{}} mostraMargini acquisti={acquisti} versione={2} titolo="Test" planimetriaId="pi"
+      daVariante={[{gruppoId:'["p","locale","sala"]',chiave:"a",nome:"Rovere",stanza:"Sala",genere:"fornitura",inclusa:true,prezzo:35,quantita:27.5,unita:"mq"}]}/>
+  </QueryClientProvider></MemoryRouter>);
+  fireEvent.click(screen.getByText(/Simula il margine/));
+  fireEvent.click(screen.getByLabelText(/Salva i costi/));
+  expect(screen.getByText("Crea il preventivo")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/^Costo unitario/),{target:{value:"15"}});
+  fireEvent.click(screen.getByText(/Intermedia ·/));
+  expect(screen.getByLabelText("Prezzo · Rovere")).toHaveValue("20");
+  fireEvent.click(screen.getByText("Prepara richiesta d’offerta"));
+  fireEvent.change(screen.getByLabelText(/Disponibile assegnato/),{target:{value:"2,5"}});
+  fireEvent.change(screen.getByLabelText(/Già ordinato/),{target:{value:"1"}});
+  f.rpc.mockResolvedValueOnce({data:"00000000-0000-4000-8000-000000000001"});
+  fireEvent.click(screen.getByText(/Crea o apri richiesta/));
+  await screen.findByText(/Apri ultima richiesta/);
+  expect(f.rpc.mock.calls[0][1].p_righe).toEqual([{descrizione:"Rovere",unita:"m²",quantita:24,sku:""}]);
+  f.rpc.mockImplementationOnce(async (_,args)=>({data:{id:args.p_quote_id,collegato:true}}));
+  fireEvent.click(screen.getByText("Crea il preventivo"));
+  await waitFor(()=>expect(f.rpc).toHaveBeenCalledTimes(2));
+  expect(f.rpc.mock.calls[1][1].p_items[0]).toMatchObject({quantity:27.5,prezzo_acquisto:15,unit_price:20});
 });
