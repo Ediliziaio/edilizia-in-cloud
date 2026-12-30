@@ -69,7 +69,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   const aperta = useRef<string | null>(null);
   const markerKey = `${storageKey}:supabase`;
   /** La copia di emergenza di questa apertura, e quelle lasciate da aperture interrotte. */
-  const miaCopia = useRef(crypto.randomUUID());
+  const miaCopia = useRef<string>(crypto.randomUUID());
   const [interrotte, setInterrotte] = useState<CopiaEmergenza[]>([]);
   const [erroreRipresa, setErroreRipresa] = useState("");
   /** Da quando si prova a salvare senza riuscirci. */
