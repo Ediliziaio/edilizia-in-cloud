@@ -755,7 +755,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                   const q=datoDichiarato(r,fonte);
                                   return <div className="my-2 space-y-1 rounded-lg bg-muted p-2">
                                     <a className="underline" target="_blank" rel="noopener noreferrer" href={`/azienda/ordini?tab=rapportini&rap_periodo=mese&rap_mese=${fonte.data_lavoro.slice(0,7)}&rap_id=${encodeURIComponent(fonte.id)}`}>{tr("Apri il rapportino")} · {fonte.stato}</a>
-                                    <p>{tr("Dichiarato")} {q ?? "—"} · {tr("Addebitato")} {r.quantita} {r.unita}</p>
+                                    <p>{tr("Dichiarato")} {q ?? "—"} · {tr("Addebitato")} {Number(r.quantita).toLocaleString("it-IT", { maximumFractionDigits: 4 })} {r.unita === "ora" ? "h" : r.unita}</p>
                                     {modificabile && <label className="block">{tr("Motivo della differenza · nota visibile nel documento")}
                                       <Input value={r.note??""} onChange={e=>aggiorna(r.chiave,{note:e.target.value})}/></label>}
                                   </div>;

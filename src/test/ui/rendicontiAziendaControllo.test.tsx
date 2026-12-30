@@ -121,6 +121,14 @@ it("finito il periodo propone gli arretrati, solo se ce ne sono", async () => {
   expect(within(screen.getByRole("table", { name: "Arretrati" })).getAllByRole("row")).toHaveLength(3);
 });
 
+it("il committente scelto nell'elenco resta aprendo gli arretrati", async () => {
+  stato.voci = [arretrato("a1", { data: "2026-10-03", importi: true }), arretrato("a2", { data: "2026-11-30", importi: true })];
+  await apri("?rap_r_committente=k2");
+  fireEvent.click(screen.getByRole("button", { name: /^Arretrati/ }));
+  expect(indirizzo()).toContain("rap_r_ambito=arretrati");
+  expect(indirizzo()).toContain("arr_r_committente=k2");
+});
+
 it("le righe senza prezzo stanno sotto il totale, non in una voce in più", async () => {
   stato.righe = [r("1", { senza_prezzo: 2 })];
   await apri();

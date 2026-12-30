@@ -43,11 +43,13 @@ export function ClienteCombobox({ id, clienti, value, onChange, onNuovo }: Props
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[min(40rem,calc(100vw-2rem))] min-w-[var(--radix-popover-trigger-width)] p-0"
+        collisionPadding={8}
+        // Mai più alto dello spazio libero: il campo di ricerca deve restare sullo schermo.
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(40rem,calc(100vw-2rem))] min-w-[var(--radix-popover-trigger-width)] flex-col overflow-hidden p-0"
       >
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} className="min-h-0">
           <CommandInput value={testo} onValueChange={setTesto} placeholder={t("Cerca per nome, telefono, indirizzo, email o P.IVA…")} className="h-12 text-base" />
-          <CommandList className="max-h-[min(28rem,60vh)]">
+          <CommandList className="max-h-[min(28rem,60vh)] min-h-0 flex-1">
             <CommandEmpty className="px-3 py-6 text-center text-sm text-muted-foreground">
               {testo.trim() ? t("Nessun cliente trovato per «{testo}».", { testo: testo.trim() }) : t("Nessun cliente trovato.")}
             </CommandEmpty>

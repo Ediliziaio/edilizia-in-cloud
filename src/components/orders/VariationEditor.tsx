@@ -75,7 +75,7 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
         <Input id="variation-estimated-cost" {...errato("variation-estimated-cost")} className={rosso("variation-estimated-cost", draft.pricing === "voci" ? "sm:max-w-xs" : "")} inputMode="decimal" value={draft.estimatedCost} onChange={e=>set("estimatedCost",e.target.value)} onBlur={pulisci("estimatedCost")} placeholder={t("Facoltativo, es. 350,00")}/>
         <p className="text-xs text-muted-foreground">{draft.pricing === "voci" && draft.lines.length > 0 && costoVoci === null && cost === null
           ? t("Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.")
-          : t("Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.")}</p>
+          : t("Serve a vedere il margine. Il cliente non lo vede. Quando accetta diventa il costo previsto delle lavorazioni, non una spesa già fatta.")}</p>
       </div>;
   const phaseEnd = (draft.phaseId ? phases.find(p => p.id === draft.phaseId) : phases.filter(p => p.name === draft.phase).length === 1 ? phases.find(p => p.name === draft.phase) : undefined)?.end_date;
   const ultima = phases.map(p=>p.end_date??"").sort().at(-1)??"";

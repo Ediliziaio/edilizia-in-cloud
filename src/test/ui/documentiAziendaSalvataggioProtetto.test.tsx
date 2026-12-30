@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { DocumentoAzienda } from "@/types/documentiAzienda";
+import { toast } from "sonner";
 const state = vi.hoisted(() => ({ save: vi.fn(), readError: false, retry: vi.fn(), documenti: null as DocumentoAzienda[] | null,
   carica: vi.fn(), togli: vi.fn(), leggi: vi.fn(), blocco: vi.fn() }));
 const documento: DocumentoAzienda = {
@@ -190,4 +191,15 @@ it("«Completa le carte»: date e file in una finestra sola, il file su una cart
   const righe = state.blocco.mock.calls[0][0].righe;
   expect(righe[0]).toMatchObject({ documento: { id: "soa" }, scadenza: "2028-05-01", file: undefined, rinnovo: false });
   expect(righe[1]).toMatchObject({ documento: { id: "documento-demo" }, scadenza: undefined, rinnovo: true });
+});
+
+it("«Sostituisci il file» dice che la scadenza resta quella di prima", async () => {
+  const avviso = vi.spyOn(toast, "info");
+  state.documenti = [{ ...documento, file_path: "demo/vecchio.pdf", file_name: "vecchio.pdf" }];
+  state.save.mockImplementation((_v, opzioni) => opzioni.onSuccess({ path: "demo/nuovo.pdf" }));
+  render(<SettingsDocumentiAzienda />);
+  fireEvent.click(screen.getByText("Documento demo"));
+  fireEvent.change(screen.getAllByLabelText("Carica il file")[0], { target: { files: [new File(["x"], "nuovo.pdf", { type: "application/pdf" })] } });
+  fireEvent.click(await screen.findByRole("button", { name: "Sostituisci il file" }));
+  expect(avviso).toHaveBeenCalledWith(expect.stringContaining("La scadenza resta il"), expect.anything());
 });

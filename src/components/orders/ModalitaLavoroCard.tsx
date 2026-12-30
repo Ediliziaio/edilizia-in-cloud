@@ -44,6 +44,21 @@ const clienteTipato = supabase as unknown as {
   rpc: (nome: string, args: Record<string, unknown>) => Promise<{ data: Quadro | null; error: { message: string } | null }>;
 };
 
+/**
+ * `ha_computo` del database conta qualunque voce con una quantità, anche quelle nate da un lavoro extra o dal
+ * listino. «Ha un computo» si scrive solo se le voci vengono davvero da un computo o dal preventivo.
+ */
+const ORIGINI_DI_COMPUTO = ["computo", "computo_rst", "preventivo"];
+async function haUnComputoVero(orderId: string): Promise<boolean> {
+  const fasi = await supabase.from("order_work_phases").select("id").eq("order_id", orderId).limit(500);
+  if (fasi.error) throw fasi.error;
+  if (!fasi.data?.length) return false;
+  const voci = await supabase.from("order_work_phase_voci").select("id")
+    .in("phase_id", fasi.data.map((f) => f.id)).in("origine", ORIGINI_DI_COMPUTO).gt("quantita", 0).limit(1);
+  if (voci.error) throw voci.error;
+  return (voci.data?.length ?? 0) > 0;
+}
+
 const scriviLaModalita = (orderId: string, modalita: ModalitaLavoro) =>
   (supabase.from("orders") as unknown as {
     update: (valori: Record<string, unknown>) => {
@@ -64,6 +79,11 @@ export function ModalitaLavoroCard({ orderId, puoModificare }: { orderId: string
       return data as Quadro;
     },
   });
+  const computo = useQuery({
+    queryKey: ["commessa-modalita", orderId, "computo-vero"],
+    queryFn: () => haUnComputoVero(orderId),
+    enabled: !!quadro.data?.ha_computo,
+  });
   const salva = useMutation({
     mutationFn: async (modalita: ModalitaLavoro) => {
       // Colonne esplicite nella select dopo la scrittura: su `orders` un `.select()` vuoto
@@ -83,9 +103,11 @@ export function ModalitaLavoroCard({ orderId, puoModificare }: { orderId: string
   if (quadro.isError || !quadro.data) return null;
   const q = quadro.data;
   const scelta = modalitaValida(q.modalita);
-  const suggerita = modalitaValida(q.suggerita);
+  // Finché le voci non sono lette (o se non si leggono) di computo non si parla.
+  const haComputo = q.ha_computo && computo.data === true;
+  const suggerita = haComputo || !q.ha_computo ? modalitaValida(q.suggerita) : modalitaValida(q.ha_economia ? "economia" : "semplice");
   const descrizione = MODALITA_LAVORO.find((m) => m.value === scelta)?.description ?? "";
-  const suggerimentoDaMostrare = suggerita !== scelta && q.si_puo_cambiare && puoModificare;
+  const suggerimentoDaMostrare = suggerita !== scelta && q.si_puo_cambiare && puoModificare && !(q.ha_computo && computo.isLoading);
 
   return (
     // Una scelta che si fa una volta: una riga dei dati della commessa.
@@ -113,9 +135,9 @@ export function ModalitaLavoroCard({ orderId, puoModificare }: { orderId: string
         {suggerimentoDaMostrare && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-foreground">
             <span>
-              {q.ha_computo && q.ha_economia
+              {haComputo && q.ha_economia
                 ? t("Questa commessa ha un computo e un listino: di solito si lavora col SAL sul computo e il rendiconto per gli extra.")
-                : q.ha_computo
+                : haComputo
                   ? t("Questa commessa ha un computo: di solito si misura sulle sue voci.")
                   : t("Questa commessa ha un listino o un contratto d'appalto: di solito si rendiconta a listino.")}
             </span>

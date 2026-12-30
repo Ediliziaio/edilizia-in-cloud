@@ -20,6 +20,7 @@
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
+import { formatDateShort } from '@/lib/formatters';
 import {
   AlertTriangle, ChevronDown, ChevronRight, FileText, FolderDown, FolderUp, ListChecks, Loader2, Lock,
   Paperclip, Pencil, Plus, RotateCw, Search, Trash2, Upload, X,
@@ -778,6 +779,10 @@ function CaricaQui({ documento, ha, onRinnova }: {
 
   const carica = (file: File) => allega.mutate({ documento, file }, {
     onSuccess: (caricato) => {
+      // Sostituire il file non tocca la scadenza: si dice quale resta, perché il file nuovo può averne un'altra.
+      if (ha && documento.data_scadenza) {
+        toast.info(t("La scadenza resta il {data}: se il file nuovo ne ha un'altra, correggila.", { data: formatDateShort(documento.data_scadenza) }), { duration: 10_000 });
+      }
       if (documento.data_scadenza || !caricato) return;
       setDaLeggere(daFarLeggere([cartaDaLeggere(documento, caricato, file.type)]));
     },
