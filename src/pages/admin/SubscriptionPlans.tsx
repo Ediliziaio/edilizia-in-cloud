@@ -507,7 +507,6 @@ export default function SubscriptionPlans() {
   // leggono, non aprire un modulo con valori vuoti che le sovrascriverebbe.
   const richiestaPiano = useRef(0);
   const [collegamenti, setCollegamenti] = useState<Pick<typeof emptyForm, "stripe_product_id" | "stripe_price_monthly_id" | "stripe_price_yearly_id"> | null>(null);
-  useEffect(() => () => { richiestaPiano.current++; }, [user?.id]);
   const openEdit = async (riga: NonNullable<typeof plans>[0]) => {
     const n = ++richiestaPiano.current;
     const { data, error } = await supabase.from("subscription_plans")
@@ -547,6 +546,8 @@ export default function SubscriptionPlans() {
     setFeaturesText(features.join("\n"));
     setDialogOpen(true);
   };
+
+  useEffect(() => () => { richiestaPiano.current++; }, [user?.id]);
 
   // Auto-open edit dialog from ?edit=<id>
   useEffect(() => {
