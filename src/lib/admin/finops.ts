@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sogliaSpesa } from "./budgetServizi";
 
 const n = z.number().finite().nonnegative().max(1e12);
 const label = z.string().trim().min(1).max(80);
@@ -133,16 +134,15 @@ export function bilancio(p: Period) {
     throw Error("Ricavi fuori scala");
   const proiezione = Math.round((totale * days(p.mese)) / p.giorni);
   const soglia = p.budget === null ? null : cents(p.budget);
-  const avviso =
-    soglia === null
-      ? null
-      : totale > soglia
-        ? "Budget superato"
-        : proiezione > soglia
-          ? "Superamento previsto"
-          : totale >= 0.8 * soglia && soglia > 0
-            ? "Raggiunto l’80% del budget"
-            : null;
+  const livello = sogliaSpesa(totale, soglia);
+  let avviso: string | null = null;
+  if (soglia !== null) {
+    if (totale > soglia) avviso = "Budget superato";
+    else if (livello === 100) avviso = "Budget raggiunto";
+    else if (proiezione > soglia) avviso = "Superamento previsto";
+    else if (livello === 80) avviso = "Raggiunto l’80% del budget";
+    else if (livello === 50) avviso = "Raggiunto il 50% del budget";
+  }
   return {
     accounts,
     plans,

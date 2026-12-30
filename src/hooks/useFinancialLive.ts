@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient, type Query } from "@tanstack/react-query";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { APERTURA_PAGINA_MS, aperturaSulServer, fermoDaPrima, ripresoDaPrima } from "@/lib/aperturaPagina";
@@ -14,8 +15,19 @@ let progressivoCanale = 0;
 const nuovoSuffissoCanale = () => `${Date.now().toString(36)}-${(progressivoCanale++).toString(36)}`;
 
 export function useFinancialLive() {
-  const { effectiveCompany } = useAuth();
-  const companyId = effectiveCompany?.id;
+  const { effectiveCompany, role } = useAuth();
+  // Il portale legge le proprie rate, ma la revisione aziendale è riservata all’ufficio.
+  const permessi = usePermissions();
+  // Stessi domini di puo_vedere_scadenze. Il controllo definitivo resta sul server.
+  const staffAutorizzato = !permessi.isLoading && (
+    permessi.canViewBilling || permessi.canViewScadenzario || permessi.canViewTesoreria ||
+    permessi.canViewPrimaNota || permessi.canViewForecast || permessi.canViewCruscotto ||
+    permessi.canViewControlloGestione || permessi.canManagePayments || permessi.canViewCosts ||
+    permessi.canViewFinancialReports || permessi.canViewTickets || permessi.canManageSuppliers ||
+    permessi.canEditSettingsSuppliers
+  );
+  const companyId = !role || role === "customer" || (role === "company_staff" && !staffAutorizzato)
+    ? undefined : effectiveCompany?.id;
   const client = useQueryClient();
   useEffect(() => {
     if (!companyId) return;
