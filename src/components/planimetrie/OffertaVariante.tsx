@@ -1,3 +1,4 @@
+import { FabbisognoMateriali } from "./FabbisognoMateriali";
 import { ConfrontoVisteVarianti } from "./ConfrontoVisteVarianti";
 import { BudgetOfferta } from "./BudgetOfferta";
 import { importoRigaPianta, leggiPrezzoEuro } from "@/lib/planimetrie/preventivoDaPianta";
@@ -78,6 +79,7 @@ export function OffertaVariante(p:Props) {
   const {righe,totale,mancanti,daConfermare,escluse,fuori} = offerta;
   const blocco = !!p.companyId && pronte===false || !p.verificato || !!studio.bagniDaRivedere.length || !!studio.cucineDaRivedere.length;
   const parziale = mancanti + escluse.length > 0;
+  const acquisti = p.commessaAcquisti ? {aziendaScorte:p.leggiScorte?p.companyId:undefined,pianta:p.pianta,versione:p.versione,variante:p.variante,commessa:p.commessaAcquisti,verificata:!blocco}:undefined;
   const titolo = [p.titolo,dati.varianti.get(p.variante),ambito==="locale" && dati.piano?.nome,scelta.nome,"v"+p.versione].filter(Boolean).join(" · ");
   return <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 text-sm" aria-label={t("Offerta dalla variante")}>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -133,7 +135,9 @@ export function OffertaVariante(p:Props) {
       </div>)}
     </details>}
     {p.modifica && !blocco && <PreventivoDaPiantaDialog versione={p.versione} key={JSON.stringify([p.variante,ambito])} aperto={dialogo} onChiudi={()=>apri(false)}
-      acquisti={p.commessaAcquisti ? {aziendaScorte:p.leggiScorte?p.companyId:undefined,pianta:p.pianta,versione:p.versione,variante:p.variante,commessa:p.commessaAcquisti,verificata:!blocco}:undefined}
+      acquisti={acquisti}
+      fabbisogno={dialogo && acquisti && ambito==="tutto" && <FabbisognoMateriali rimani
+        documento={p.documento} ambito={"progetto:"+p.variante} fonte={acquisti} titolo="Stima materiali della variante"/>}
       mostraMargini={p.mostraMargini} limite={limite} parziale={!!escluse.length} daVariante={righe} titolo={titolo} planimetriaId={p.pianta} contactId={p.cliente}/>}
   </section>;
 }

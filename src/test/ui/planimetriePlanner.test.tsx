@@ -231,3 +231,15 @@ it("trasferisce solo la fornitura residua nella RdO e salva separatamente il cos
   await waitFor(()=>expect(f.rpc).toHaveBeenCalledTimes(2));
   expect(f.rpc.mock.calls[1][1].p_items[0]).toMatchObject({quantity:27.5,prezzo_acquisto:15,unit_price:20});
 });
+
+it("separa la stima di pianta dalle lavorazioni senza ordinare automaticamente",()=>{
+  const acquisti={pianta:"pi",versione:2,variante:"A",commessa:"c",verificata:true};
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <PreventivoDaPiantaDialog aperto onChiudi={()=>{}} acquisti={acquisti} versione={2} titolo="Test" planimetriaId="pi"
+      fabbisogno={<p>Stima da controllare</p>}
+      daVariante={[{chiave:"a",nome:"Posa",stanza:"Sala",genere:"posa",inclusa:true,prezzo:35,quantita:27.5,unita:"mq"}]}/>
+  </QueryClientProvider></MemoryRouter>);
+  fireEvent.click(screen.getByText(/Nessuna fornitura esplicita/));
+  expect(screen.getByText("Stima da controllare")).toBeVisible();
+  expect(f.rpc).not.toHaveBeenCalled();
+});
