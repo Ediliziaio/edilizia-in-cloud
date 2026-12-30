@@ -31,7 +31,7 @@ export function SilvioEsempi({ mode = "azienda", context = null, onScegli, class
   const t = useT();
   const { pathname } = useLocation();
   const area = areaSilvio(pathname, context?.route_label, mode);
-  const suScheda = !!context && ["order", "quote", "customer", "warehouse_overview"].includes(String(context.entity_type));
+  const suScheda = !!context && ["order", "quote", "customer", "warehouse_overview", "scadenzario_overview", "cantiere_overview"].includes(String(context.entity_type));
   const iniziale = suScheda ? "pagina" : LINGUETTE.some(l => l.area === area) ? area : "home";
   const [scelta, setScelta] = useState<string | null>(null);
   const attiva = scelta === "pagina" && !suScheda ? iniziale : scelta ?? iniziale;

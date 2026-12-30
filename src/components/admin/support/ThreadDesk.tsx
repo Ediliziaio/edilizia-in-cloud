@@ -1,3 +1,4 @@
+import { AssistenzaDesktop } from "./AssistenzaDesktop";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, Search, Send, Video } from "lucide-react";
@@ -10,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSupportThreads } from "@/hooks/useSupportThreads";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CannedResponsesPicker } from "./CannedResponsesPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { SupportMessageBody } from "@/components/SupportMeeting";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
@@ -22,7 +24,7 @@ import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { SupportDraft } from "./SupportDraft";
 import { ThreadFile, ThreadUpload } from "./ThreadUpload";
 import { acceptFile, bucket } from "./threadFiles";
-import { supportPriorityLabels } from "./supportInbox";
+import { sogliaRisposta, supportPriorityLabels } from "./supportInbox";
 import styles from "./SupportDesk.module.css";
 
 type Company = { id: string; name: string };
@@ -57,12 +59,12 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
   const resolved = rows.filter((r) => r.resolved_at);
   const ratings = rows.flatMap((r) => (r.rating ? [r.rating] : []));
   const waiting = new Set(rows.filter(
-    (r) => r.status === "open" && query.dataUpdatedAt - Date.parse(r.updated_at) >= 14400000,
+    (r) => r.status === "open" && sogliaRisposta(r.updated_at, query.dataUpdatedAt)?.oltre,
   ));
   const filtered = rows.filter(
     (r) =>
       (filter === "all" ||
-        (filter === "overdue"
+        (filter === "unclaimed" ? r.status === "open" && !r.owner_id : filter === "overdue"
           ? waiting.has(r)
           : filter === "mine"
             ? r.owner_id === user?.id
@@ -74,6 +76,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
     <>
       <option value="all">Tutte ({rows.length})</option>
       {admin && <option value="overdue">Oltre 4 ore ({waiting.size})</option>}
+      {admin && <option value="unclaimed">Aperte da assegnare</option>}
       {admin && <option value="mine">In carico a me</option>}
       {Object.entries(status).map(([k, v]) => (
         <option key={k} value={k}>
@@ -192,7 +195,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                 onClick={() => setSelected(r.id)}
                 className={cn(
                   "flex w-full items-center gap-2 border-l-2 px-3 text-left hover:bg-muted/50",
-                  compact ? "h-11" : "h-16",
+                  compact ? "h-11" : admin ? "min-h-20 py-2" : "h-16",
                   selected === r.id ? "border-l-primary bg-primary/10" : "border-l-transparent",
                 )}
               >
@@ -217,6 +220,12 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                   {!compact && (
                     <span className="block truncate text-xs text-muted-foreground">
                       {admin ? r.subject : when(r.updated_at)}
+                    </span>
+                  )}
+                  {admin && !compact && (
+                    <span className="block truncate text-[11px] text-muted-foreground" title={"Ultimo aggiornamento " + when(r.updated_at)}>
+                      {supportPriorityLabels[r.priority]} · {r.owner_id ? r.owner_id === user?.id ? "A me" : "A un collega" : "Da assegnare"}
+                      {r.status === "open" && <> · {sogliaRisposta(r.updated_at, query.dataUpdatedAt)?.testo ?? "Tempo non disponibile"}</>}
                     </span>
                   )}
                 </span>
@@ -370,7 +379,7 @@ function ThreadChat({
   edit: (text: string) => void;
   onRequested?: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
@@ -603,6 +612,18 @@ function ThreadChat({
             <fieldset disabled={busy} className="flex items-center">
               <ThreadUpload onFile={pick} onRecording={setRecording} />
             </fieldset>
+            {user && !busy && !recording && <AssistenzaDesktop
+              key={[ticket.company_id, ticket.id, ticket.version, ticket.owner_id, user.id, admin].join(":")}
+              ticket={ticket} operatore={admin} utente={user.id}
+              verifica={async () => {
+                const sessione = await supabase.auth.getUser();
+                if (sessione.error || sessione.data.user?.id !== user.id || !ticket.owner_id) return false;
+                const esito = await supabase.from("platform_support_threads").select("id")
+                  .eq("company_id", ticket.company_id).eq("id", ticket.id)
+                  .eq("owner_id", ticket.owner_id).eq("version", ticket.version)
+                  .neq("status", "resolved").maybeSingle();
+                return !esito.error && esito.data?.id === ticket.id;
+              }} />}
             {admin && (
               <a
                 className="flex items-center gap-1"
@@ -613,6 +634,12 @@ function ThreadChat({
                 <Video size={16} /> Crea Meet
               </a>
             )}
+            {admin && role === "super_admin" && !blocked && !busy &&
+              <CannedResponsesPicker key={ticket.id} onSelect={text => {
+                const proposta = [draft, text].filter(Boolean).join("\n");
+                if (proposta.length <= 8000) edit(proposta);
+                else toast.error("La risposta supera 8.000 caratteri.");
+              }} />}
             {admin && messages.length > 1 && (
               <SupportDraft
                 summary

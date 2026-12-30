@@ -143,6 +143,7 @@ import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementM
 import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+const CursoreAzienda = lazyWithRetry(() => import("@/components/silvio/CursoreModuli"));
 const SupportChatSheet = lazyWithRetry(() => import("./SupportChatSheet"));
 const SupportChannelDialog = lazyWithRetry(() => import("./SupportChannelDialog"));
 const CommandPalette = lazyWithRetry(() => import("@/components/CommandPalette"));
@@ -1458,6 +1459,10 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
       assistenzaAperta={!!(channelDialogOpen || supportOpen)}
       apriCanali={() => setChannelDialogOpen(true)}
     >
+    {["https://ojjgctdghqlenokuzxnm.supabase.co", "https://rsbrguhkodgnqfomrevo.supabase.co"].includes(import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "")) && !isCommercialistaMode &&
+      location.pathname.split("/")[1] === "azienda" && !channelDialogOpen && !supportOpen && (
+        <Suspense fallback={null}><CursoreAzienda guide={<PulsanteGuide />} /></Suspense>
+      )}
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
         chi tiene il menu fisso lo trova stretto; riaperto a mano resta aperto finché si resta in quella vista. */}
