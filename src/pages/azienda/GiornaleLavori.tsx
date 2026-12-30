@@ -53,6 +53,7 @@ import {
 } from "@/lib/campo/preparaFoto";
 import { messaggioErroreGiornale, paginaDelGiorno, regoleGiornale, statoGiornale } from "@/lib/campo/statoGiornale";
 import { oreLeggibili, personeDelGiorno, type RapportinoPresenze } from "@/lib/campo/presenzeGiornale";
+import { letturaGiornale } from "@/lib/campo/letturaGiornale";
 import { leggiPagine } from "@/lib/campo/pagineGiornale";
 import { leggiBozzaGiornale, collegaDipendenti, type BozzaLetta } from "@/lib/campo/leggiBozzaGiornale";
 import {
@@ -223,9 +224,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     queryKey: ["giornale-lavori", companyId, selectedOrderId, paginaDaAprire, dal, al],
     queryFn: async ({ signal }) => {
       const data = await leggiPagine((da,a)=>{
-      let q = supabase
-        .from("giornale_lavori")
-        .select("*, giornale_foto(id, url, storage_path)")
+      let q = letturaGiornale()
         .eq("company_id", companyId!)
         .order("data_lavori", { ascending: false })
         .order("id");
@@ -310,9 +309,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const { data: paginaEsistente } = useQuery({
     queryKey: ["giornale-pagina-del-giorno", companyId, selectedOrderId, formData.data_lavori],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("giornale_lavori")
-        .select("*, giornale_foto(id, url, storage_path)")
+      const { data, error } = await letturaGiornale()
         .eq("company_id", companyId!)
         .eq("order_id", selectedOrderId)
         .eq("data_lavori", formData.data_lavori)
