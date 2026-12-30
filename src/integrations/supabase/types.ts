@@ -98817,6 +98817,12 @@ export type Database = {
           },
         ]
       }
+      planimetrie_commenti: {
+        Row: { id: string; planimetria_id: string; versione: number; autore: string; contesto: string; testo: string; creato: string }
+        Insert: { planimetria_id: string; versione: number; contesto: string; testo: string }
+        Update: Record<string, never>
+        Relationships: []
+      }
       planimetrie: {
         Row: {
           company_id: string
