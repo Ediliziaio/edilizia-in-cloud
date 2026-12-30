@@ -152,12 +152,13 @@ export class ErrorBoundary extends React.Component<Props, State> {
       // destinate a fallire; il reporter Sentry indipendente è chiamato sopra.
       const { data } = await supabase.auth.getSession();
       if (!data.session?.user?.id) return;
-      const dati = diagnosticaPagina(error.name, null, error.message, [error.stack, errorInfo.componentStack].join("\n"));
+      const dati = diagnosticaPagina(error.name, window.location.pathname, error.message, [error.stack, errorInfo.componentStack].join("\n"));
       const { error: reportError } = await supabase.from("system_health_metrics").insert({
         metric_type: "client_error",
         function_name: "ErrorBoundary",
         error_message: `${dati.error_name}: ${dati.error_message}`,
         metadata: {
+          url: dati.url,
           stack: dati.stack,
           timestamp: new Date().toISOString(),
         },

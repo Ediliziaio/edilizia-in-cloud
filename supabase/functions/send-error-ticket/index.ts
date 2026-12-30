@@ -27,6 +27,16 @@ Deno.serve(async (req) => {
     }
     const body = diagnosticaPagina(input.error_name, input.url, input.error_message, input.stack);
 
+    // L’errore può precedere il login. Una sessione presentata va verificata,
+    // senza associare il profilo al ticket o riportarlo nella notifica.
+    const auth = req.headers.get("Authorization");
+    if (auth !== null) {
+      const token = /^Bearer ([^\s]+)$/i.exec(auth)?.[1];
+      if (!token) return json({ error: "invalid_session" }, 401, corsHeaders);
+      const { data, error } = await supabase.auth.getUser(token);
+      if (error || !data.user) return json({ error: "invalid_session" }, 401, corsHeaders);
+    }
+
     const timestamp = new Date().toISOString();
     // ─── Log su system_health_metrics ─────────────────────────────────────
     let ticketId: string | null = null;

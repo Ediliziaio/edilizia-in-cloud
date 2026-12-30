@@ -1,13 +1,13 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), notify: vi.fn(), insert: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getUser: vi.fn(), save: vi.fn(), notify: vi.fn(), insert: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null as null } }) } },
 }));
 vi.mock("@/lib/velocity/sentry", () => ({ captureVelocityError: vi.fn() }));
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({
-  createClient: () => ({ from: () => ({ insert: mocks.insert }) }),
+  createClient: () => ({ auth: { getUser: mocks.getUser }, from: () => ({ insert: mocks.insert }) }),
 }));
 vi.mock("../../../supabase/functions/_shared/sendEmailUnified.ts", () => ({ sendEmailUnified: mocks.notify }));
 vi.mock("../../../supabase/functions/_shared/headers.ts", () => ({ getCorsHeaders: () => ({}) }));
@@ -107,4 +107,20 @@ it("invia dal browser alla mail solo messaggio, pagina e cinque frame filtrati",
     expect(mocks.insert.mock.calls[0][0].metadata.stack.split("\n")).toHaveLength(5);
     expect(JSON.stringify([mail, mocks.insert.mock.calls])).not.toMatch(/segreto|example\.com|Bearer|token=|ordini\/123/);
   } finally { window.history.replaceState(null, "", prior); }
+});
+
+it("rifiuta sessioni non valide e non riporta il profilo di quelle valide", async () => {
+  const request = () => handler(new Request("https://demo.invalid", {
+    method: "POST", headers: { Authorization: "Bearer privato" },
+    body: JSON.stringify({ error_message: "Failed to fetch", url: "/azienda/ordini" }),
+  }));
+  mocks.getUser.mockResolvedValueOnce({ data: { user: null }, error: new Error("expired") });
+  expect((await request()).status).toBe(401);
+  expect(mocks.insert).not.toHaveBeenCalled();
+  expect(mocks.notify).not.toHaveBeenCalled();
+  mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "riservato", email: "nome@example.com" } } });
+  expect((await request()).status).toBe(200);
+  expect(mocks.getUser).toHaveBeenCalledWith("privato");
+  expect(mocks.notify).toHaveBeenCalledOnce();
+  expect(JSON.stringify([mocks.notify.mock.calls, mocks.insert.mock.calls])).not.toMatch(/privato|riservato|nome@example/);
 });
