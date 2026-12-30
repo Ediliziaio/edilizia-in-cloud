@@ -27,6 +27,27 @@ const verbale = (voci: string[]): ModuloSchema => ({ ...SCHEMA_COME_OGGI, voci, 
 const DOCUMENTI = "Documenti e istruzioni consegnati";
 const PULIZIA = "Pulizia e ripristino degli ambienti";
 
+const statoLavoro = () => [
+  campo("stato_lavoro", "Stato del lavoro", "select", {opzioni:["In corso","Fermo","Completato"]}),
+  campo("impedimento", "Motivo del fermo", "textarea"),
+  campo("responsabile_ripresa", "Chi segue la ripresa", "text"),
+  campo("verifica_ripresa", "Prossima verifica", "date"),
+];
+
+export const PROFILI_OPERATIVI: PresetModulo[] = [
+  {id:"artigiano_rapido", nome:"Artigiano · giornata rapida", descrizione:"Ore, descrizione e foto. Attiva le altre sezioni solo se servono.",
+    schema:{...rapportino([]),blocchi:{fasi:false,materiali:false,mezzi:false,foto:true,straordinario:false,avanzamento:false}}},
+  {id:"squadra_economia",nome:"Squadra in economia",descrizione:"Per chi registra i presenti. Imposta chi compila nelle regole delle presenze.",
+    schema:{...rapportino([campo("referente_turno","Referente del turno","text"),campo("extra_autorizzati","Lavori extra autorizzati","textarea")]),blocchi:{...SCHEMA_COME_OGGI.blocchi,avanzamento:false}}},
+  {id:"posa_misura",nome:"Posa a misura",descrizione:"Quantità sulle voci misurabili, zona di posa e lavori fuori contratto.",
+    schema:{...rapportino([campo("zona_posa","Zona di posa","text",{livello:"fase"}),campo("extra_posa","Extra da autorizzare","textarea")]),avanzamento:{quantita_obbligatoria:true}}},
+  {id:"scavi_macchine",nome:"Scavi e ore macchina",descrizione:"Ore, rifornimenti e consumi per macchina, viaggi e materiali.",
+    schema:{...rapportino([campo("viaggi_scavo","Viaggi effettuati","number"),campo("mc_trasportati","Volume trasportato","number",{unita:"m³"})]),rilevazioni_mezzi:{ore:true,litri:true,consumo:true}}},
+  {id:"appalto_corpo",nome:"Appalto a corpo",descrizione:"Fasi, avanzamento, fotografie e controlli in caso di fermo.",schema:rapportino(statoLavoro())},
+  {id:"coordinamento_ditte",nome:"Coordinamento subappalti",descrizione:"Referente, attività affidate e responsabilità di ripresa per le squadre esterne.",
+    schema:rapportino([campo("referente_ditta","Referente della ditta","text"),campo("attivita_affidate","Attività affidate","textarea",{livello:"fase"}),...statoLavoro()])},
+];
+
 export const PRESET_RAPPORTINO: PresetModulo[] = [
   { id: "edile", nome: "Edile e ristrutturazioni", settori: ["ristrutturazioni", "altro"],
     descrizione: "Sicurezza del cantiere e problemi del giorno: il minimo che serve a chi legge il rapportino domani.",
@@ -98,6 +119,7 @@ export const PRESET_RAPPORTINO: PresetModulo[] = [
       campo("intervento_risolutivo", "Problema risolto", "boolean"),
       campo("note_ritorno", "Note per il prossimo intervento", "textarea"),
     ]) },
+  ...PROFILI_OPERATIVI,
 ];
 
 export const PRESET_VERBALE: PresetModulo[] = [

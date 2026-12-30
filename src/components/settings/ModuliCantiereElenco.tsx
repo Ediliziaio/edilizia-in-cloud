@@ -108,11 +108,12 @@ export function ElencoModuli({ tipo, moduli, assegnazioni, companyId, apertoId, 
       {puoModificare && (
         <details>
           <summary className="cursor-pointer py-1 text-sm font-medium">{t("Nuovo modulo da un modello pronto")}</summary>
-          <div className="flex flex-wrap gap-2 py-2">
+          <div className="grid gap-2 py-3 sm:grid-cols-2 xl:grid-cols-3">
           {preset.map(p => (
-            <Button key={p.id} type="button" size="sm" variant="outline" className="h-8" disabled={bloccato}
+            <Button key={p.id} type="button" size="sm" variant="outline" className="h-auto min-h-16 flex-col items-start justify-start gap-1 whitespace-normal rounded-xl p-3 text-left hover:border-primary/60" disabled={bloccato}
               aria-label={t("Nuovo modulo da {nome}", { nome: t(p.nome) })} onClick={() => onNuovo(p)}>
-              <Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}
+              <span className="flex items-center gap-1.5 font-semibold"><Plus className="size-4 shrink-0 text-primary" />{t(p.nome)}</span>
+              {p.descrizione && <span className="text-xs font-normal leading-relaxed text-muted-foreground">{t(p.descrizione)}</span>}
             </Button>
           ))}
           </div>

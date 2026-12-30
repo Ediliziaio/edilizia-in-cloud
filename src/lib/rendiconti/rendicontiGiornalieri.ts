@@ -5,6 +5,7 @@
  * (cantiere → listino committente → listino generale → a mano): qui si scrive e si rilegge.
  * Le funzioni nuove non sono ancora nei tipi generati: si chiamano con un cast stretto.
  */
+import { calcolaIva, importoDecimale } from "./decimali";
 import { supabase } from "@/integrations/supabase/client";
 
 export type CategoriaRiga = "manodopera" | "mezzo" | "trasporto" | "materiale" | "voce";
@@ -334,7 +335,7 @@ export const rendicontiDaRapportini = (orderId: string, prova: boolean, dal: str
   chiama<EsitoDaRapportini>("rendiconti_giornalieri_da_rapportini", { p_order_id: orderId, p_dal: dal, p_al: al, p_prova: prova });
 
 export const importoRiga = (r: Pick<RigaRendiconto, "quantita" | "prezzo_unitario"> & { maggiorazione_pct?: number | null }) =>
-  Math.round((r.quantita || 0) * (r.prezzo_unitario ?? 0) * (1 + (r.maggiorazione_pct ?? 0) / 100) * 100) / 100;
+  importoDecimale(Number(r.quantita || 0), Number(r.prezzo_unitario ?? 0), Number(r.maggiorazione_pct ?? 0));
 
 export const rendicontoCopia = (origine: string, data: string, destinazione?: string) =>
   chiama<{ id: string; numero: number; stato: StatoRendiconto; copiate: number }>("rendiconto_giornaliero_copia", { p_origine: origine, p_data: data, ...(destinazione ? { p_destinazione: destinazione } : {}) });
@@ -400,10 +401,10 @@ export function totaleConIva(somma: number, iva: IvaRendiconto | null | undefine
   const pct = iva && !iva.inversione ? iva.iva_pct : null;
   if (pct == null) return { imponibile: somma, iva: 0, totale: somma };
   if (iva!.iva_compresa) {
-    const imponibile = Math.round((somma / (1 + pct / 100)) * 100) / 100;
+    const imponibile = calcolaIva(somma, pct, true);
     return { imponibile, iva: Math.round((somma - imponibile) * 100) / 100, totale: somma };
   }
-  const q = Math.round(somma * pct) / 100;
+  const q = calcolaIva(somma, pct, false);
   return { imponibile: somma, iva: q, totale: Math.round((somma + q) * 100) / 100 };
 }
 

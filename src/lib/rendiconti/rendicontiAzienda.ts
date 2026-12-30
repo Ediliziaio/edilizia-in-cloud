@@ -80,6 +80,7 @@ export function filtraRendicontiAzienda(righe: readonly RendicontoAzienda[], f: 
 
 type Esito<T> = PromiseLike<{ data: T | null; error: unknown }>;
 interface Q {
+  not: (c:string,op:string,v:null)=>Q;
   select: (c: string) => Q; eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q; gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q;
   in: (c: string, v: string[]) => Q; order: (c: string, o?: { ascending: boolean }) => Q; range: (da: number, a: number) => Q; then: Esito<unknown[]>["then"];
 }
@@ -161,15 +162,25 @@ export async function righeSciolteAzienda(companyId: string): Promise<Rendiconto
   });
 }
 
-/** Chi ha corretto cosa dopo la conferma. Una lettura che non riesce non ferma l'elenco: manca solo il segno. */
+/** Non presentare una correzione non verificata come un documento definitivo. */
 async function correttiDopo(companyId: string, da: string | null, a: string | null): Promise<Map<string, Ricontrollo>> {
-  let q = db.from("rendiconti_giornalieri").select("id, corretto_da, corretto_il").eq("company_id", companyId).gte("corretto_il", "2026-01-01");
-  if (da) q = q.gte("data", da);
-  if (a) q = q.lte("data", a);
-  const { data, error } = await (q.order("id").range(0, PAGINA - 1) as unknown as Esito<Array<{ id: string; corretto_da: string | null; corretto_il: string }>>);
-  if (error || !data?.length) return new Map();
-  const chi = [...new Set(data.map((r) => r.corretto_da).filter((x): x is string => !!x))];
-  const profili = chi.length ? (await (db.from("profiles").select("id, first_name, last_name").in("id", chi) as unknown as Esito<ProfiloCommittente[]>)).data ?? [] : [];
+  type Correzione = { id: string; corretto_da: string | null; corretto_il: string };
+  const data: Correzione[] = [];
+  for (let inizio=0; ; inizio+=PAGINA) {
+    let q = db.from("rendiconti_giornalieri").select("id, corretto_da, corretto_il").eq("company_id", companyId).not("corretto_il","is",null);
+    if (da) q = q.gte("data", da);
+    if (a) q = q.lte("data", a);
+    const pagina = await (q.order("id").range(inizio,inizio+PAGINA-1) as unknown as Esito<Correzione[]>);
+    if (pagina.error) throw new Error("Verifica delle correzioni non disponibile. Riprova.");
+    data.push(...(pagina.data ?? []));
+    if ((pagina.data?.length ?? 0) < PAGINA) break;
+  }
+  const chi = [...new Set(data.flatMap(r=>r.corretto_da ? [r.corretto_da] : []))];
+  const profili: ProfiloCommittente[] = [];
+  for (let i=0;i<chi.length;i+=BLOCCO) {
+    const letti = await (db.from("profiles").select("id, first_name, last_name").in("id", chi.slice(i,i+BLOCCO)) as unknown as Esito<ProfiloCommittente[]>);
+    profili.push(...(letti.data ?? []));
+  }
   const nomi = new Map(profili.map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
   return new Map(data.map((r) => [r.id, { da: (r.corretto_da && nomi.get(r.corretto_da)) || null, il: r.corretto_il }]));
 }

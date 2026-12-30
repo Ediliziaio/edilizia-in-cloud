@@ -1,12 +1,13 @@
 /**
  * Chi ha lavorato su un cantiere in un giorno, letto dai rapportini: per la
  * testata della pagina del giornale. Stessa regola di `orePersoneRapportino`:
- * se il rapportino ha le presenze contano quelle (con un dipendente), se no
+ * se il rapportino ha le presenze contano quelle (ditte escluse), se no
  * conta l'autore con le sue ore (straordinario compreso).
  */
 export interface RapportinoPresenze {
   id: string;
   user_id?: string | null;
+  dipendente_autore?: string;
   stato?: string | null;
   ore_lavorate?: unknown;
   ore_straordinario?: unknown;
@@ -27,7 +28,7 @@ const numero = (v: unknown) => {
 };
 
 /** I rapportini rifiutati non dicono chi c'era. */
-const contaRapportino = (r: RapportinoPresenze) => r.stato !== "rifiutato";
+const contaRapportino = (r: RapportinoPresenze) => r.stato == null || r.stato === "inviato" || r.stato === "approvato";
 
 export function personeDelGiorno(
   rapportini: RapportinoPresenze[],
@@ -46,15 +47,17 @@ export function personeDelGiorno(
     if (!contaRapportino(r)) continue;
     const presenze = Array.isArray(r.presenze) ? (r.presenze as Array<Record<string, unknown>>) : [];
     if (presenze.length > 0) {
-      for (const p of presenze) {
-        if (!p || typeof p.employee_id !== "string" || !p.employee_id) continue;
+      for (const [indice,p] of presenze.entries()) {
+        if (!p || (!p.employee_id && p.subappaltatore_id)) continue;
+        // Gli omonimi senza anagrafica rimangono distinti, anche fra due rapporti.
+        if (!p.employee_id && !String(p.nome ?? "").trim() && !numero(p.ore)) continue;
         const nome = typeof p.nome === "string" && p.nome.trim() ? p.nome.trim() : "Senza nome";
-        aggiungi(`dip:${p.employee_id}`, nome, numero(p.ore), r.id);
+        aggiungi(p.employee_id ? `dip:${p.employee_id}` : `manuale:${r.id}:${indice}`, nome, numero(p.ore), r.id);
       }
       continue;
     }
     if (!r.user_id) continue;
-    aggiungi(`utente:${r.user_id}`, nomiAutori[r.user_id]?.trim() || "Senza nome",
+    aggiungi(r.dipendente_autore ? `dip:${r.dipendente_autore}` : `utente:${r.user_id}`, nomiAutori[r.user_id]?.trim() || "Senza nome",
       numero(r.ore_lavorate) + numero(r.ore_straordinario), r.id);
   }
 
@@ -66,4 +69,11 @@ export function personeDelGiorno(
 /** «8 h», «2,5 h». */
 export function oreLeggibili(ore: number): string {
   return `${ore.toLocaleString("it-IT", { maximumFractionDigits: 2 })} h`;
+}
+
+/** Collega soltanto identità univoche, già limitate all’azienda dal chiamante. */
+export function collegaAutori<T extends RapportinoPresenze>(righe: T[], dipendenti: {id:string; user_id:string|null}[]): T[] {
+  const indice = new Map<string,string | undefined>();
+  for (const d of dipendenti) if (d.user_id) indice.set(d.user_id, indice.has(d.user_id) ? undefined : d.id);
+  return righe.map(r => ({...r, dipendente_autore: r.user_id ? indice.get(r.user_id) : undefined}));
 }

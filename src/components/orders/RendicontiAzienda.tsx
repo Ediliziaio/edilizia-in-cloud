@@ -1,3 +1,4 @@
+import { usePreferenzeDocumentiCantiere } from "@/hooks/usePreferenzeDocumentiCantiere";
 import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 /**
  * Commesse → Rapportini → Rendiconti: i rendiconti giornalieri di TUTTE le commesse, senza entrare
@@ -94,6 +95,7 @@ export default function RendicontiAzienda() {
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const preferenze = usePreferenzeDocumentiCantiere(companyId);
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
   const [params] = useSearchParams();
   const { intervallo: intervalloScelto, imposta, comando: comandoPeriodo, mesePrima, tuttiIPeriodi } = usePeriodoDocumenti();
@@ -197,13 +199,18 @@ export default function RendicontiAzienda() {
   const prossimoCommittente = useMemo(() => soloAttesa && filtri.committente && !filtri.cantiere ? prossimoDaControllare(opzioniControllo(vociMenu, "committente", true, filtri.committente), filtri.committente) : null, [vociMenu, soloAttesa, filtri.committente, filtri.cantiere]);
 
   const tot = useMemo(() => {
-    let euro = 0, bozze = 0, senzaPrezzo = 0, vivi = 0;
+    let confermati = 0, verifica = 0, daFatturare = 0, euro = 0, bozze = 0, senzaPrezzo = 0, vivi = 0;
     for (const r of filtrati) {
       if (r.stato !== "annullato") { euro += r.totale; vivi += 1; }
-      if (rendicontoDaControllare(r)) bozze += 1;
-      if (r.stato !== "annullato") senzaPrezzo += r.senza_prezzo;
+      if (r.stato === "annullato") continue;
+      if (rendicontoDaControllare(r)) { bozze += 1; verifica += r.totale; }
+      else {
+        confermati += r.totale;
+        if (situazioneFatturazione(r) === "da_sal") daFatturare += r.totale;
+      }
+      senzaPrezzo += r.senza_prezzo;
     }
-    return { euro, bozze, senzaPrezzo, vivi };
+    return { euro, bozze, senzaPrezzo, vivi, confermati, verifica, daFatturare };
   }, [filtrati]);
 
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
@@ -350,7 +357,10 @@ export default function RendicontiAzienda() {
                             ),
                             contenuto: (
                           <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
-                            {riassuntoTestata(r, tr)}
+                            {canEditOrders && !r.sciolte && rendicontoDaControllare(r) ?
+                              <button type="button" className="font-medium text-primary hover:underline" onClick={()=>apri(r)}>
+                                {tr(r.da_ricontrollare ? "Ricontrolla" : !r.righe ? "Aggiungi voci" : r.senza_prezzo ? "Completa prezzi" : "Verifica e conferma")}
+                              </button> : riassuntoTestata(r, tr)}
                             {!!ritardoInserimento(r.data, r.created_at) && <span className="ml-2"><EtichettaRitardo giorni={ritardoInserimento(r.data, r.created_at)!} /></span>}
                             {r.senza_prezzo > 0 && <span className="ml-2 font-medium text-amber-700">{tr("{n} senza prezzo", { n: r.senza_prezzo })}</span>}
                           </td>
@@ -455,6 +465,9 @@ export default function RendicontiAzienda() {
             numeri={caricato ? [
               { etichetta: tr("Rendiconti"), valore: tot.vivi, attivo: false, onClick: filtri.stato ? () => setFiltri({ stato: "" }) : undefined },
               { etichetta: tr("Totale"), valore: formatCurrency(tot.euro), nota: tot.senzaPrezzo > 0 ? tr("{n} senza prezzo", { n: tot.senzaPrezzo.toLocaleString(intlCampo()) }) : undefined },
+              preferenze.data?.rendiconto_indicatori !== false && { etichetta: tr("Confermati"), valore: formatCurrency(tot.confermati) },
+              preferenze.data?.rendiconto_indicatori !== false && { etichetta: tr("In verifica"), valore: formatCurrency(tot.verifica) },
+              preferenze.data?.rendiconto_indicatori !== false && { etichetta: tr("Da inserire in SAL"), valore: formatCurrency(tot.daFatturare) },
               (tot.bozze > 0 || soloAttesa) && { etichetta: tr("Da confermare"), valore: tot.bozze, tono: "ambra", attivo: soloAttesa, onClick: () => setFiltri({ stato: soloAttesa ? "" : "bozza" }) },
             ] : undefined}
             filtri={<>
@@ -465,7 +478,7 @@ export default function RendicontiAzienda() {
               <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri({ cantiere: v })} options={opzioniCantieri} className="h-8 w-32 text-xs max-sm:min-w-0 max-sm:flex-[1_1_40%]" />
               <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri({ committente: v, cantiere: !v || righe.some(r => r.order_id === filtri.cantiere && chiaveCommittente(r) === v) ? filtri.cantiere : "" })} options={opzioniCommittenti} className="h-8 w-32 text-xs max-sm:min-w-0 max-sm:flex-[1_1_40%]" />
               <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri({ stato: v as FiltriRendicontiAzienda["stato"] })} className="h-8 w-28 text-xs max-sm:min-w-0 max-sm:flex-[1_1_28%]"
-                options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Da confermare") }, { value: "ricontrollo", label: tr("Da ricontrollare") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
+                options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Da confermare") }, { value: "ricontrollo", label: tr("Da ricontrollare") }, { value: "confermato", label: tr("Confermati senza modifiche") }, { value: "annullato", label: tr("Annullato") }]} />
               <OperationalExtraFilters count={(filtri.tipo ? 1 : 0) + (filtri.fatturazione ? 1 : 0)}>
               <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri({ tipo: v as FiltriRendicontiAzienda["tipo"] })} className="h-8 w-32 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Tipo") }, { value: "lavori", label: tr("Solo lavori") }, { value: "trasporti", label: tr("Solo trasporti") }]} />

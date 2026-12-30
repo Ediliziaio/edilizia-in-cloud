@@ -46,7 +46,8 @@ export function useMezziDellaGiornata(orderId: string | undefined) {
 }
 
 /** Le righe da salvare: solo quello che l'operaio ha toccato. */
-export function righeDaSalvare(valori: Record<string, RigaMezzoGiornata>, rilevazioni: OpzioniRilevazioniMezzi = {}) {
+export function righeDaSalvare(valori: Record<string, RigaMezzoGiornata>, rilevazioni: OpzioniRilevazioniMezzi = {}, storico = false) {
+  if (storico) valori = Object.fromEntries(Object.entries(valori).map(([id,v]):[string,RigaMezzoGiornata]=>[id,{...v, dove:"invariato", contatore:undefined, su_mezzo_id:null}]));
   if (Object.values(valori).some(v => v.dove === "furgone" && !v.su_mezzo_id)) {
     throw new Error("Scegli il mezzo su cui caricare ogni attrezzatura.");
   }
@@ -75,8 +76,9 @@ export function MezziFineGiornata({
   valori,
   onChange,
   companyId,
-  rilevazioni = {},
+  rilevazioni = {}, storico = false,
 }: {
+  storico?: boolean;
   orderId: string;
   valori: Record<string, RigaMezzoGiornata>;
   onChange: (v: Record<string, RigaMezzoGiornata>) => void;
@@ -100,13 +102,6 @@ export function MezziFineGiornata({
   const cambia = (m: MezzoDellaGiornata, patch: Partial<RigaMezzoGiornata>) =>
     onChange({ ...valori, [m.id]: { ...riga(m), ...patch } });
 
-  const opzioni = (m: MezzoDellaGiornata) => [
-    { key: "cantiere" as const, label: t("In cantiere") },
-    ...(mieiVeicoli.length > 0 || m.dove_ora === "a_bordo" ? [{ key: "furgone" as const, label: t("A bordo di un mezzo") }] : []),
-    { key: "magazzino" as const, label: t("In magazzino") },
-    { key: "con_me" as const, label: t("Lo tengo io") },
-  ];
-
   const gruppi = [
     { titolo: t("Mezzi in cantiere"), risorse: macchine, icona: Construction, rileva: true, vuoto: t("Escavatori, sollevatori, betoniere… Nessuno assegnato a te o a questo cantiere.") },
     { titolo: t("Attrezzature"), risorse: attrezzi, icona: Wrench, rileva: false, vuoto: t("Trapani, demolitori, ponteggi… Nessuna assegnata a te o a questo cantiere.") },
@@ -114,12 +109,12 @@ export function MezziFineGiornata({
 
   return (
     <div className="rounded-xl border bg-background p-4 shadow-sm">
-      <p className="text-[15px] font-semibold text-foreground">{t("Mezzi e attrezzature di oggi")}</p>
-      <p className="mb-3 text-xs text-muted-foreground">{t("Tocca quelli usati e dove restano stasera.")}</p>
+      <p className="text-[15px] font-semibold text-foreground">{t(storico ? "Mezzi della giornata" : "Mezzi e attrezzature di oggi")}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{t(storico ? "Giornata passata. Registra solo utilizzo e consumi. Posizione e contatore restano invariati." : "Tocca quelli usati e dove restano stasera.")}</p>
 
       <div className="space-y-2">
         {veicoli.length > 0 && <div className="divide-y rounded-lg border">
-          <p className="flex items-center gap-2 bg-muted/40 px-3 py-2 text-xs font-semibold"><Truck className="size-4" /> {t("Mezzi di trasporto · km a fine giornata")}</p>
+          <p className="flex items-center gap-2 bg-muted/40 px-3 py-2 text-xs font-semibold"><Truck className="size-4" /> {t(storico ? "Mezzi di trasporto" : "Mezzi di trasporto · km a fine giornata")}</p>
           {veicoli.map((m) => {
           const r = riga(m);
           return (
@@ -136,10 +131,10 @@ export function MezziFineGiornata({
                 <span className="min-w-0 truncate">{m.nome}{m.targa ? ` · ${m.targa}` : ""}</span>
                 <span className={cn("shrink-0 rounded-full border px-2.5 py-1 text-xs",
                   r.usato ? "border-teal-300 bg-teal-50 text-teal-800" : "text-muted-foreground")}>
-                  {r.usato ? t("Usato oggi") : t("Non usato")}
+                  {r.usato ? t(storico ? "Usato" : "Usato oggi") : t("Non usato")}
                 </span>
               </button>
-              {r.usato && <>
+              {r.usato && !storico && <>
                 <label className="mt-2 flex items-center justify-between gap-3 text-sm">
                   <span className="text-muted-foreground">{m.contatore_unita === "ore" ? "Ore motore" : "Km"} a fine giornata</span>
                   <input
@@ -164,18 +159,17 @@ export function MezziFineGiornata({
             {risorse.length === 0 && <p className="px-3 py-2.5 text-xs text-muted-foreground">{vuoto} {t("Li assegna l'ufficio dalla scheda Mezzi.")}</p>}
             {risorse.map(m => {
               const r = riga(m);
-              const ubicazione = r.dove === "invariato" ? QUI[m.dove_ora] : r.dove;
               return <div key={m.id} className="space-y-2 px-3 py-2">
                 <div className="flex min-h-10 items-center justify-between gap-2">
                   <div className="min-w-0 text-sm">
                     <p className="break-words font-medium">{m.nome}</p>
-                    {r.dove === "invariato" && <p className="text-xs text-muted-foreground">{m.su_mezzo ? t("A bordo di {mezzo}", { mezzo: m.su_mezzo }) : t("Ora {dove}", { dove: t(ORA[m.dove_ora]) })}</p>}
+                    {!storico && r.dove === "invariato" && <p className="text-xs text-muted-foreground">{m.su_mezzo ? t("A bordo di {mezzo}", { mezzo: m.su_mezzo }) : t("Ora {dove}", { dove: t(ORA[m.dove_ora]) })}</p>}
                   </div>
                   <button type="button" aria-pressed={r.usato} aria-label={t("Usato oggi · {nome}", { nome: m.nome })}
                     onClick={() => cambia(m, { usato: !r.usato })}
                     className={cn("min-h-10 shrink-0 rounded-full border px-3 text-xs",
                       r.usato ? "border-teal-300 bg-teal-50 font-semibold text-teal-800" : "text-muted-foreground")}>
-                    {r.usato ? t("Usato oggi") : t("Usato?")}
+                    {r.usato ? t(storico ? "Usato" : "Usato oggi") : t("Usato?")}
                   </button>
                 </div>
                 {r.usato && rileva && campiAttivi.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
@@ -200,7 +194,7 @@ export function MezziFineGiornata({
                 </div>}
                 {/* «Dove resta» a bottoni (24/11/2026): un tocco invece di due tendine. Toccare il posto dove sta già
                     non sposta niente. */}
-                {(() => {
+                {!storico && (() => {
                   const scelte: { key: string; label: string; dove: DoveStasera; su?: string | null }[] = [
                     { key: "cantiere", label: t("In cantiere"), dove: "cantiere" },
                     ...(m.dove_ora === "a_bordo" && m.su_mezzo && !mieiVeicoli.some(v => v.nome === m.su_mezzo)
