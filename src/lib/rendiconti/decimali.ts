@@ -26,3 +26,15 @@ export function calcolaIva(totale: number, aliquota: number, compresa: boolean) 
   const [p, b] = frazione(aliquota);
   return compresa ? euro(n * 100n * b, d * (100n * b + p)) : euro(n * p, d * 100n * b);
 }
+
+/** Editor e stampa partono dalla somma delle righe già arrotondate ai centesimi. */
+export function riepilogoIva(somma: number, pct: number | null, compresa: boolean) {
+  const centesimi = Math.round(somma * 100);
+  const base = centesimi / 100;
+  if (pct == null) return { imponibile: base, iva: 0, totale: base };
+  const quota = calcolaIva(base, pct, compresa);
+  const centQuota = Math.round(quota * 100);
+  return compresa
+    ? { imponibile: quota, iva: (centesimi - centQuota) / 100, totale: base }
+    : { imponibile: base, iva: quota, totale: (centesimi + centQuota) / 100 };
+}

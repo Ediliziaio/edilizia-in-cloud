@@ -5,7 +5,7 @@ const righe = (v: unknown): Record<string, unknown>[] =>
 
 /** Non attribuire la quantità di una riga arbitraria se ci sono più corrispondenze. */
 export function datoDichiarato(
-  r: RigaRendiconto,
+  r: Pick<RigaRendiconto, "categoria" | "employee_id" | "subappaltatore_id" | "mezzo_id" | "fase_id" | "descrizione" | "unita">,
   fonte: {
     presenze: unknown;
     mezzi_usati: unknown;
@@ -15,11 +15,19 @@ export function datoDichiarato(
   },
 ) {
   const ora = (v: unknown) =>
-    v != null && Number.isFinite(Number(v)) ? Number(v).toLocaleString("it-IT") + " h" : null;
+    v != null && String(v).trim() !== "" && Number.isFinite(Number(v)) ? Number(v).toLocaleString("it-IT") + " h" : null;
   if (r.categoria === "manodopera") {
     const presenti = righe(fonte.presenze);
-    if (!presenti.length && !r.subappaltatore_id && fonte.ore_lavorate != null)
-      return ora(Number(fonte.ore_lavorate) + Number(fonte.ore_straordinario ?? 0));
+    if (!presenti.length && !r.subappaltatore_id) {
+      // La tariffa può generare due righe. Mostra le componenti, senza imputare il totale a ciascuna.
+      const ordinarie = ora(fonte.ore_lavorate);
+      const extra = ora(fonte.ore_straordinario);
+      if (Number(fonte.ore_straordinario) > 0) {
+        if (!extra) return null;
+        return ordinarie ? ordinarie + " + " + extra : extra;
+      }
+      return ordinarie;
+    }
     const persone = presenti.filter((p) =>
       r.employee_id
         ? p.employee_id === r.employee_id
@@ -28,7 +36,7 @@ export function datoDichiarato(
     if (persone.length === 1) return ora(persone[0].ore);
   }
   if (r.categoria === "mezzo" && r.mezzo_id) {
-    const mezzi = righe(fonte.mezzi_usati).filter((m) => m.mezzo_id === r.mezzo_id);
+    const mezzi = righe(fonte.mezzi_usati).filter((m) => (m.mezzo_id ?? m.id) === r.mezzo_id);
     if (mezzi.length === 1) return ora(mezzi[0].ore);
   }
   if (r.categoria === "materiale") {

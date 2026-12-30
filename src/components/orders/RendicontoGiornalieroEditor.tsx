@@ -1,4 +1,4 @@
-import { conImpieghi, colonneImpieghi, type Impiego } from "../../../supabase/functions/_shared/mezziGiornale";
+import { leggiFontiRendiconto } from "@/lib/rendiconti/fontiRendiconto";
 import { datoDichiarato } from "@/lib/rendiconti/datoDichiarato";
 import { notaSconto, senzaNotaSconto } from "@/lib/rendiconti/notaSconto";
 import { possibiliDuplicati } from "@/lib/rendiconti/controlliRighe";
@@ -133,13 +133,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const origine = useQuery({
     queryKey:["rendiconto-fonti",companyId,orderId,fonti],
     enabled:!!companyId && permessi.canViewOrderAmounts && fonti.length>0,
-    queryFn:async()=>{
-      const {data,error}=await supabase.from("campo_rapportini").select("id,data_lavoro,stato,presenze,mezzi_usati,ore_lavorate,ore_straordinario,materiali_usati").eq("company_id",companyId!).eq("order_id",orderId).in("id",fonti);
-      if(error) throw error;
-      const impieghi=await supabase.from("mezzi_giornate").select(colonneImpieghi).eq("company_id",companyId!).eq("order_id",orderId).eq("usato",true).in("rapportino_id",fonti);
-      if(impieghi.error) throw impieghi.error;
-      return new Map(conImpieghi(data??[],(impieghi.data??[]) as unknown as Impiego[]).map(r=>[r.id,r]));
-    },
+    queryFn: ({ signal }) => leggiFontiRendiconto(companyId!, orderId, fonti, signal),
   });
   const margini = useQuery({
     queryKey:["appalto-rendiconto",orderId,"margine-salvato",companyId,id,permessi.canViewMargins],
@@ -756,6 +750,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 font-semibold text-[color:var(--blu)] dark:text-white [&::-webkit-details-marker]:hidden"><ChevronDown aria-hidden className="size-4 shrink-0 text-orange-600 group-open/fonte:rotate-180" />{tr("Confronta col rapportino")}</summary>
                                 {(() => {
                                   const fonte=origine.data?.get(r.da_rapportino_id);
+                                  if (origine.isError) return <button type="button" className="underline" onClick={() => void origine.refetch()}>{tr("Riprova")}</button>;
                                   if(!fonte) return <p>{tr(origine.isLoading ? "Caricamento…" : "Fonte non disponibile")}</p>;
                                   const q=datoDichiarato(r,fonte);
                                   return <div className="my-2 space-y-1 rounded-lg bg-muted p-2">

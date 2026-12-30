@@ -5,7 +5,7 @@
  * (cantiere → listino committente → listino generale → a mano): qui si scrive e si rilegge.
  * Le funzioni nuove non sono ancora nei tipi generati: si chiamano con un cast stretto.
  */
-import { calcolaIva, importoDecimale } from "./decimali";
+import { riepilogoIva, importoDecimale } from "./decimali";
 import { supabase } from "@/integrations/supabase/client";
 
 export type CategoriaRiga = "manodopera" | "mezzo" | "trasporto" | "materiale" | "voce";
@@ -399,13 +399,7 @@ export const salvaIvaRendiconto = (orderId: string, pct: number | null, compresa
 /** Il totale che il committente legge, con la scelta dell'IVA applicata. */
 export function totaleConIva(somma: number, iva: IvaRendiconto | null | undefined) {
   const pct = iva && !iva.inversione ? iva.iva_pct : null;
-  if (pct == null) return { imponibile: somma, iva: 0, totale: somma };
-  if (iva!.iva_compresa) {
-    const imponibile = calcolaIva(somma, pct, true);
-    return { imponibile, iva: Math.round((somma - imponibile) * 100) / 100, totale: somma };
-  }
-  const q = calcolaIva(somma, pct, false);
-  return { imponibile: somma, iva: q, totale: Math.round((somma + q) * 100) / 100 };
+  return riepilogoIva(somma, pct, iva?.iva_compresa === true);
 }
 
 export const salvaPrezzoPerCommittente = (orderId: string, listinoVoceId: string, prezzo: number, unita?: string, descrizione?: string) =>
