@@ -1,7 +1,7 @@
 -- «Vedi come»: l'amministratore vede il gestionale come una persona della sua azienda, in sola lettura.
 --
--- PROPOSTA, NON APPLICATA. Prima questa, poi 20300202100100 (l'interruttore). Fuori dalla fascia 07:00-09:30 UTC:
--- i CREATE POLICY tengono un lock su auth per la durata della transazione (meno di un secondo).
+-- Applicata in produzione il 30/12/2026. Prima questa, poi 20300202100100 (l'interruttore). Da rilanciare solo fuori
+-- dalla fascia 07:00-09:30 UTC: i CREATE POLICY tengono un lock su auth per la durata della transazione.
 --
 -- Come funziona. L'amministratore continua a usare il SUO token. Ogni richiesta porta l'intestazione `x-visita`
 -- (numero e segreto della visita). Prima di eseguirla il database controlla che la visita sia aperta, sua e verso
