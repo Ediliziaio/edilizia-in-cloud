@@ -414,6 +414,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
   let posizioniLed: ReturnType<typeof sorgentiLed> = [];
   const luceVano = new THREE.RectAreaLight();
   luceVano.name = "Luce diffusa dal vano";
+  const bulbi = Array.from({ length: 2 }, () => new THREE.PointLight("#ffca87", 0, 2.6, 2));
   const luciLed = Array.from({ length: 3 }, () => new THREE.RectAreaLight("#ffd8a8", 0, 1, .12));
   let raggioPrato = 0;
   let tramaPrato: THREE.Texture | null = null;
@@ -579,7 +580,15 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       chiome2.setColorAt(i, colore);
     });
     // Piccoli gruppi irregolari sul profilo, con un solo disegno aggiuntivo per l'intero giardino.
-    const foglie = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 1 }), posti.length * 52 + 180);
+    const corona = new THREE.IcosahedronGeometry(1, 1);
+    const vertici = corona.getAttribute("position");
+    for (let i = 0; i < vertici.count; i++) {
+      const x = vertici.getX(i), y = vertici.getY(i), z = vertici.getZ(i);
+      const volume = 1 + .16 * Math.sin(9 * x + 17 * z) * Math.cos(11 * y - 4 * x);
+      vertici.setXYZ(i, x * volume, y * volume, z * volume);
+    }
+    corona.computeVertexNormals();
+    const foglie = new THREE.InstancedMesh(corona, new THREE.MeshStandardMaterial({ roughness: 1 }), posti.length * 52 + 180);
     const rnd = generatore(819);
     posti.forEach((a, i) => {
       for (let j = 0; j < 52; j++) {
@@ -721,6 +730,15 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         luceVano.intensity = sera ? .65 : diffusa ? 3.2 : 4.5;
         if (!luceVano.parent) scene.add(luceVano);
       } else luceVano.removeFromParent();
+      // Solo i diffusori compatti emettono anche lateralmente. Le strisce restano direzionali.
+      const puntuali = vicine.filter(v => v.lunghezza < .18);
+      bulbi.forEach((bulbo, i) => {
+        const fonte = puntuali[i];
+        if (!fonte) { bulbo.removeFromParent(); return; }
+        bulbo.position.copy(fonte.posizione);
+        bulbo.intensity = sera ? 1.65 : diffusa ? .52 : .28;
+        if (!bulbo.parent) scene.add(bulbo);
+      });
       luciLed.forEach((lampada, i) => {
         const led = vicine[i];
         if (!led) { scene.remove(lampada); return; }
@@ -866,6 +884,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       tramaPrato?.dispose();
       materiali.forEach((m) => { if (!m.userData.mappeCondivise) m.map?.dispose(); m.dispose(); });
       luceVano.removeFromParent();
+      bulbi.forEach(b => b.removeFromParent());
       luciLed.forEach(luce => scene.remove(luce));
       if (cielo) { cielo.geometry.dispose(); (cielo.material as THREE.Material).dispose(); }
       if (ambienteCielo) ambienteCielo.dispose();

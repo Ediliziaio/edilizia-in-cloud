@@ -26,6 +26,7 @@ export async function filmatoCasa(
   hd = false,
   schede = false,
   luce?: LuceRenderLocale,
+  dissolvenza = false,
 ) {
   const prompt = istruzioniVideo(scene, formato);
   const [lato, corto] = video && !hd ? [640, 360] : [1280, 720];
@@ -33,6 +34,16 @@ export async function filmatoCasa(
     formato === "16:9" ? [lato, corto] : [corto, lato];
   const zip = video ? null : new (await import("jszip")).default();
   const frame: ArrayBuffer[] = [];
+  const sfuma = dissolvenza && video && scene.length > 1;
+  function superficie() {
+    const tela = document.createElement("canvas");
+    tela.width = larghezza;
+    tela.height = altezza;
+    return tela.getContext("2d");
+  }
+  // Memoria costante indipendente dalla durata. Si conserva soltanto l'ultimo fotogramma.
+  const precedente = sfuma ? superficie() : null;
+  const ctx = video && (schede || precedente) ? superficie() : null;
   const fps = hd ? 24 : fpsCasa;
   const quanti = (fps * durataCasa(scene.length)) / scene.length;
   for (let i = 0; i < scene.length; i++) {
@@ -64,9 +75,6 @@ export async function filmatoCasa(
     await riprendiStanza(richiesta, async (origine, disegna) => {
       // Per le riprese consecutive dello stesso ambiente cambiano solo camera e movimento.
       const inizio = i;
-      const composito = schede ? document.createElement("canvas") : undefined;
-      if (composito) { composito.width = larghezza; composito.height = altezza; }
-      const ctx = composito?.getContext("2d");
       do {
         const t = scene[i];
         const scheda = ctx && schedaStanza(t, larghezza, altezza);
@@ -83,11 +91,18 @@ export async function filmatoCasa(
               larghezza / altezza,
             ),
           );
-          if (ctx && scheda) {
+          if (ctx) {
             ctx.drawImage(origine, 0, 0);
-            ctx.drawImage(scheda, 0, Math.round(altezza * .035));
+            if (scheda) ctx.drawImage(scheda, 0, Math.round(altezza * .035));
+            if (precedente && i > 0 && j < fps * .4) {
+              const u = (j + 1) / (Math.ceil(fps * .4) + 1);
+              ctx.globalAlpha = 1 - u * u * (3 - 2 * u);
+              ctx.drawImage(precedente.canvas, 0, 0);
+              ctx.globalAlpha = 1;
+            }
+            if (precedente && j === quanti - 1) precedente.drawImage(ctx.canvas, 0, 0);
           }
-          const uscita = ctx && scheda ? ctx.canvas : origine;
+          const uscita = ctx?.canvas ?? origine;
           const webp = await new Promise<Blob>((ok, ko) =>
             uscita.toBlob(
               (b) => (b ? ok(b) : ko(Error("Fotogramma non disponibile."))),

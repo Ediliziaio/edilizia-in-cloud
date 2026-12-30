@@ -102,3 +102,22 @@ export function istruzioniVideo(
     stabilita,
   ].join("\n");
 }
+
+/** Inizia dagli ambienti principali, poi evita di mostrare due volte la stessa destinazione. */
+export function tourAutomatico(stanze: ScenaCasa[], selezione: ScenaCasa[]) {
+  const categoria = (s: ScenaCasa) => s.pianta.locali.find(l => l.id === s.locale)?.destinazione ?? "";
+  const ordine = ["soggiorno", "cucina", "camera", "bagno", "studio", "ingresso"];
+  const risultato = [...selezione];
+  const restanti = stanze.filter(s => !selezione.some(t => t.id === s.id));
+  const peso = (s: ScenaCasa) => {
+    const indice = ordine.indexOf(categoria(s));
+    return (indice < 0 ? ordine.length : indice)
+      + (risultato.some(t => categoria(t) === categoria(s)) ? 10 : 0);
+  };
+  while (risultato.length < massimoScene && restanti.length) {
+    restanti.sort((a, b) => peso(a) - peso(b));
+    const s = restanti.shift()!;
+    risultato.push({ ...s, movimento: risultato.length % 2 ? "sinistra" : "destra" });
+  }
+  return risultato;
+}

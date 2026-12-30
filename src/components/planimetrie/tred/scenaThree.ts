@@ -27,9 +27,12 @@ function materialeThree(m: Materiale3D | undefined, tessiture: ReturnType<typeof
     side: trasparente || m.doppioLato ? THREE.DoubleSide : THREE.FrontSide,
     depthWrite: !trasparente,
   };
-  const mat = m.velluto || m.speculare ? new THREE.MeshPhysicalMaterial({
+  // La lucentezza delle fibre è un effetto di anteprima, senza estensioni GLB aggiuntive.
+  const velluto = m.velluto ?? (m.tessitura?.trama === "boucle" || m.tessitura?.trama === "lino"
+    ? { colore: "#433932", ruvidita: .74 } : undefined);
+  const mat = velluto || m.speculare ? new THREE.MeshPhysicalMaterial({
     ...parametri,
-    ...(m.velluto ? { sheen: 1, sheenColor: new THREE.Color(m.velluto.colore), sheenRoughness: m.velluto.ruvidita } : {}),
+    ...(velluto ? { sheen: 1, sheenColor: new THREE.Color(velluto.colore), sheenRoughness: velluto.ruvidita } : {}),
     ...(m.speculare ? { specularColor: new THREE.Color(m.speculare.colore), specularIntensity: m.speculare.intensita } : {}),
   }) : new THREE.MeshStandardMaterial(parametri);
   if (m.finituraProgetto) mat.userData.finitura = true;

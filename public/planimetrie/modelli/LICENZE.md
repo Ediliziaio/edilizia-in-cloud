@@ -85,3 +85,10 @@ L’utente ha dichiarato in chat il 30/11/2026 di possedere l’autorizzazione d
 Le texture colore Muuto sono originali; i canali neutri di normale e rugosità sono adattamenti tecnici esplicitati nella provenienza. I CAD Bette/Kaldewei non forniscono UV o texture: lo smalto bianco, il metallo e gli elementi di scarico sono materiali impostati per la visualizzazione, senza fotografie inventate.
 
 Per `poltrona-scocca` è stata verificata separatamente la fonte Poly Haven/Vibrant Nordic e la licenza CC0. Il buffer geometrico originale è rimasto identico; la miniatura è un render locale originale della geometria, non un’immagine del sito Poly Haven. Il relativo manifest conserva hash del download ufficiale e mappe PBR.
+
+## Tessuti degli interni
+
+Campioni di ambientCG, [CC0 1.0](https://docs.ambientcg.com/license/). Per ciascuno sono state ridotte a 512 × 512 le mappe Color, NormalGL e Roughness del pacchetto 1K-JPG.
+
+- `lino-*` da [Fabric 036](https://ambientcg.com/view?id=Fabric036)
+- `boucle-*` da [Fabric 019](https://ambientcg.com/view?id=Fabric019)
