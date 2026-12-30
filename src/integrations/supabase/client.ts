@@ -10,6 +10,8 @@ import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import { authStorage } from "./authStorage";
 import { fetchWithTimeout } from "./timedFetch";
 import { creaFetchAuthConRipresa } from "./authFetch";
+import { bloccoSessione } from "./bloccoSessione";
+import { creaFetchRinnovoUnico } from "./rinnovoUnico";
 import { protectedBankUrl } from "@/lib/finance/protectedBankRequests";
 import { protectedOrderMoneyUrl } from "@/lib/orders/protectedOrderMoneyRequests";
 import { protectedOrderUrl } from "@/lib/orders/protectedOrderRequests";
@@ -33,7 +35,7 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-const fetchConRipresaAuth = creaFetchAuthConRipresa(fetchWithTimeout);
+const fetchConRipresaAuth = creaFetchRinnovoUnico(creaFetchAuthConRipresa(fetchWithTimeout), authStorage);
 
 function urlDi(input: RequestInfo | URL): string {
   return typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -107,5 +109,7 @@ export const supabase = createClient<AppDatabase>(SUPABASE_URL, SUPABASE_PUBLISH
     storage: authStorage,
     persistSession: true,
     autoRefreshToken: true,
+    // Una scheda ferma non blocca più le altre. Vedi bloccoSessione.
+    lock: bloccoSessione,
   }
 });
