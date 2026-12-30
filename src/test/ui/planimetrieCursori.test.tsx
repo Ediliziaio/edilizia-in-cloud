@@ -19,7 +19,7 @@ it("scambia cursori solo nel canale privato e nella vista attiva, poi li rimuove
     invia("piano",NaN);
     expect(screen.queryByText("Editor abcd")).toBeNull();
     invia("piano",20);
-    expect(screen.getByText("Editor abcd").parentElement).toHaveAttribute("transform","translate(20 5) scale(0.5)");
+    expect(screen.getByText("Editor abcd").parentElement?.getAttribute("transform")).toBe("translate(20 5) scale(0.5)");
     act(()=>{vi.advanceTimersByTime(6000);});
     expect(screen.queryByText("Editor abcd")).toBeNull();
     ui.unmount();
