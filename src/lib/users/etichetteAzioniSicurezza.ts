@@ -29,6 +29,7 @@ export const ETICHETTE_AZIONI_SICUREZZA: Record<string, string> = {
   session_revoked: "Sessione chiusa",
   all_sessions_revoked: "Tutte le sessioni chiuse",
   crm_exported: "Esportazione dati clienti",
+  two_factor_reset: "App dei codici azzerata",
   users_exported: "Elenco utenti esportato",
   personal_data_exported: "Copia dei propri dati scaricata",
   permission_template_created: "Modello di permessi creato",
@@ -80,6 +81,8 @@ export function descriviDettagliSicurezza(azione: string | null | undefined, det
       const parti = [testo(d.role) ? nomeRuolo(testo(d.role)) : null, testo(d.email)].filter(Boolean);
       return parti.length ? parti.join(" · ") : null;
     }
+    case "two_factor_reset":
+      return testo(d.target_email);
     case "user_deleted":
     case "company_access_revoked": {
       const ruoli = Array.isArray(d.roles) ? (d.roles as unknown[]).map((r) => nomeRuolo(String(r))).filter(Boolean) : [];

@@ -12,7 +12,7 @@ import { leggiMovimentiUnita, unitaInVendita, type StatoVenditaUnita } from "@/h
 import { caricaImportiFinanziari, type ImportiFinanziari } from "@/lib/orders/importiFinanziari";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { orderCreatedMonth } from "@/lib/orders/monthlyChart";
-import { getGrossOrderAmount, type OrderWithDetails } from "@/lib/orderUtils";
+import { contrattoPattuito, getGrossOrderAmount, type OrderWithDetails } from "@/lib/orderUtils";
 
 export type CommessaVenduta = Pick<OrderWithDetails, "id" | "created_at" | "total_amount" | "vat_rate" | "vat_breakdown" | "variazioni">
   & Omit<ImportiFinanziari, "order_type">
@@ -23,13 +23,36 @@ export interface RigaVenduto {
   creataIl: string;
   /** Contratto più varianti approvate, IVA inclusa. */
   lordo: number;
+  /** Lo stesso senza IVA; `null` se non è noto (a misura: si conoscono solo i totali delle fatture). */
+  netto?: number | null;
+}
+
+/** Totale, imponibile e IVA di un insieme di commesse. Se di una manca l'imponibile, imponibile e IVA non si dicono. */
+export function scomponiVenduto(righe: readonly RigaVenduto[]) {
+  let totale = 0, netto = 0, senzaImponibile = 0;
+  for (const r of righe) {
+    totale += Math.round(r.lordo * 100);
+    if (r.netto == null) senzaImponibile += 1;
+    else netto += Math.round(r.netto * 100);
+  }
+  return {
+    totale: totale / 100,
+    imponibile: senzaImponibile ? null : netto / 100,
+    iva: senzaImponibile ? null : (totale - netto) / 100,
+    senzaImponibile,
+  };
 }
 
 /** Le commesse che contano come vendute, una riga l'una. */
 export function righeVenduto(commesse: readonly CommessaVenduta[], statoVendita?: ReadonlyMap<string, StatoVenditaUnita>): RigaVenduto[] {
   return commesse
     .filter((c) => c.workflow_kind !== "generale" && !unitaInVendita(statoVendita?.get(c.id)))
-    .map((c) => ({ id: c.id, creataIl: c.created_at, lordo: getGrossOrderAmount(c as Parameters<typeof getGrossOrderAmount>[0]) }));
+    .map((c) => {
+      const lordo = getGrossOrderAmount(c as Parameters<typeof getGrossOrderAmount>[0]);
+      const aMisura = c.order_type === "appaltatore_lavoro" && c.valorizzazione === "a_misura";
+      const netto = lordo === 0 ? 0 : aMisura || c.total_amount == null ? null : contrattoPattuito(c as Parameters<typeof contrattoPattuito>[0]);
+      return { id: c.id, creataIl: c.created_at, lordo, netto };
+    });
 }
 
 /** Venduto fra due istanti, estremi compresi. */

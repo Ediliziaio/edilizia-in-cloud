@@ -6,14 +6,23 @@ import { BankStatementImportDialog } from "@/components/tesoreria/BankStatementI
 const mock = vi.hoisted(() => ({
   importRows: vi.fn(async () => undefined), confirm: vi.fn(async () => false),
   presenti: [] as { booking_date: string; amount: number; external_transaction_id: string | null }[],
+  azienda: undefined as string | undefined,
+  collegati: [] as { id: string; display_name: string; account_name: string | null }[],
+  inBanca: [] as { booking_date: string; amount: number; account_id: string }[],
 }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
-  const q: Record<string, unknown> = { range: async () => ({ data: mock.presenti, error: null as null }) };
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => {
+  let collegati = false;
+  const q: Record<string, unknown> = {
+    range: async () => ({ data: collegati ? mock.inBanca : mock.presenti, error: null as null }),
+    // La lista dei conti collegati si aspetta senza `range`.
+    then: (ok: (v: unknown) => unknown) => ok({ data: tabella === "bank_accounts" ? mock.collegati : [], error: null }),
+  };
   for (const m of ["select", "eq", "gte", "lte", "order"]) q[m] = () => q;
+  q.in = () => { collegati = true; return q; };
   return q;
 } } }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => mock.confirm }));
-vi.mock("@/hooks/useManualTreasury", () => ({ useManualTreasury: () => ({ bulkInsert: { mutateAsync: mock.importRows } }) }));
+vi.mock("@/hooks/useManualTreasury", () => ({ useManualTreasury: () => ({ companyId: mock.azienda, bulkInsert: { mutateAsync: mock.importRows } }) }));
 
 it("legge la stessa data da una cella Excel nativa e da una cella testuale e segnala la riga non valida", async () => {
   const book = new ExcelJS.Workbook();
@@ -86,4 +95,28 @@ it("se il conto ha già gli stessi movimenti da un altro file chiede prima di im
   await waitFor(() => expect(mock.importRows).toHaveBeenCalledWith(expect.objectContaining({ rows: [
     expect.objectContaining({ amount: 100 }), expect.objectContaining({ amount: 1234 }),
   ] })));
+});
+
+it("avvisa senza bloccare se gli stessi movimenti sono già in un conto collegato alla banca", async () => {
+  mock.importRows.mockClear(); mock.confirm.mockReset(); mock.confirm.mockResolvedValue(false);
+  mock.presenti = [];
+  mock.azienda = "azienda";
+  mock.collegati = [{ id: "banca", display_name: "Banca collegata", account_name: null }];
+  mock.inBanca = [{ booking_date: "2026-11-20", amount: 100, account_id: "banca" }];
+  const file = new File([], "estratto.csv", { type: "text/csv" });
+  Object.defineProperty(file, "text", { value: async () => "Data;Descrizione;Importo\n20/11/2026;Bonifico;100\n21/11/2026;Altro;-20" });
+  const { baseElement } = render(<BankStatementImportDialog
+    account={{ id: "conto", display_name: "Conto a mano", account_name: null, currency: "EUR", iban: null, opening_balance: 0, current_balance: 0, is_active: true }}
+    open onOpenChange={() => undefined} onImported={() => undefined}
+  />);
+  fireEvent.change(baseElement.querySelector('input[accept^=".csv"]')!, { target: { files: [file] } });
+  fireEvent.click(await screen.findByRole("button", { name: "Importa 2 movimenti" }));
+  await waitFor(() => expect(mock.confirm).toHaveBeenCalledWith(expect.objectContaining({
+    title: "1 movimenti sono già in un conto collegato alla banca",
+    description: expect.stringContaining("«Banca collegata»"),
+  })));
+  expect(mock.importRows).not.toHaveBeenCalled();
+  mock.confirm.mockResolvedValueOnce(true);
+  fireEvent.click(screen.getByRole("button", { name: "Importa 2 movimenti" }));
+  await waitFor(() => expect(mock.importRows).toHaveBeenCalledTimes(1));
 });

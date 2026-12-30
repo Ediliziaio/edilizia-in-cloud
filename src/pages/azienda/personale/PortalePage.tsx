@@ -88,6 +88,8 @@ import {
   salvaModuliSpuntati,
 } from "@/lib/formazione/avanzamentoCorsi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useSpunteAccount } from "@/hooks/useSpunteAccount";
+import { leggiSpunteLocali, salvaSpunteAccount, scriviPreseVisione } from "@/lib/formazione/spunteAccount";
 
 type PortalCourseStatus = "bozza" | "pubblicato" | "revisione";
 type PortalArea = "sicurezza" | "procedure" | "commerciale" | "onboarding" | "tecnica";
@@ -2135,6 +2137,7 @@ function PortalPreview({
   // Prima i moduli non fatti valevano il loro `completedRate` — un dato del
   // corso — e la stessa persona vedeva 72% qui e 0% nell'altra pagina.
   const [versioneModuliSpuntati, setVersioneModuliSpuntati] = useState(0);
+  const versioneSpunte = useSpunteAccount(companyId, userId);
   const [avanzamentoSalvato, setAvanzamentoSalvato] = useState<Record<string, number>>({});
   const completedPreviewModules = useMemo(() => {
     const mappa: Record<string, boolean> = {};
@@ -2149,7 +2152,7 @@ function PortalPreview({
     }
     return mappa;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- versioneModuliSpuntati: rilettura dopo un salvataggio
-  }, [learnerCourses, companyId, userId, avanzamentoSalvato, versioneModuliSpuntati]);
+  }, [learnerCourses, companyId, userId, avanzamentoSalvato, versioneModuliSpuntati, versioneSpunte]);
   const [acknowledgedPreviewItems, setAcknowledgedPreviewItems] = useState<Record<string, string>>(
     () => loadPortalLearnerState(companyId, userId).acknowledgements,
   );
@@ -2380,6 +2383,11 @@ function PortalPreview({
       [item.id]: signedAt,
     }));
     if (item.asset) setActivePreviewAssetId(item.asset.id);
+    if (companyId && userId) {
+      const corso = activeLearnerCourse.id;
+      scriviPreseVisione(companyId, userId, corso, { ...leggiSpunteLocali(companyId, userId, corso).preseVisione, [item.id]: signedAt });
+      void salvaSpunteAccount(companyId, userId, corso);
+    }
     recordLearnerActivity(activeLearnerCourse, "acknowledgement_signed", {
       acknowledgementId: item.id,
       title: item.title,
@@ -2392,8 +2400,23 @@ function PortalPreview({
   useEffect(() => {
     // Dal vecchio stato locale del Portale si riprendono solo le prese visione:
     // i moduli spuntati ora stanno nell'archivio comune con «La mia formazione».
-    setAcknowledgedPreviewItems(loadPortalLearnerState(companyId, userId).acknowledgements);
-  }, [companyId, userId]);
+    const prese = { ...loadPortalLearnerState(companyId, userId).acknowledgements };
+    // Più quelle arrivate dall'account; quelle già fatte qui ci finiscono al primo allineamento.
+    if (companyId && userId) {
+      for (const item of learnerCourses) {
+        for (const [id, quando] of Object.entries(prese)) {
+          if (!id.startsWith(`${item.id}:`)) continue;
+          const salvate = leggiSpunteLocali(companyId, userId, item.id).preseVisione;
+          if (salvate[id]) continue;
+          scriviPreseVisione(companyId, userId, item.id, { ...salvate, [id]: quando });
+          void salvaSpunteAccount(companyId, userId, item.id);
+        }
+        Object.assign(prese, leggiSpunteLocali(companyId, userId, item.id).preseVisione);
+      }
+    }
+    // Stesso contenuto, stesso oggetto: `learnerCourses` può cambiare a ogni disegno.
+    setAcknowledgedPreviewItems((prima) => (JSON.stringify(prima) === JSON.stringify(prese) ? prima : prese));
+  }, [companyId, userId, learnerCourses, versioneSpunte]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -2512,6 +2535,7 @@ function PortalPreview({
     const nextProgress = avanzamentoCorso(idModuli.length, prossimi.length);
     const willCompleteCourse = prossimi.length >= idModuli.length;
     salvaModuliSpuntati(companyId, userId, activeLearnerCourse.id, prossimi);
+    void salvaSpunteAccount(companyId, userId, activeLearnerCourse.id);
     setVersioneModuliSpuntati((versione) => versione + 1);
     setAvanzamentoSalvato((prev) => ({
       ...prev,

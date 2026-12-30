@@ -36,6 +36,8 @@ import { unitaScritta } from "@/lib/ddt/unitaConfronto";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useAuthUser } from "@/contexts/AuthContext";
+import { RendiConsegna } from "@/components/ddt/RendiConsegna";
+import { leggiMatricole, matricoleGiuste } from "@/lib/ddt/matricole";
 import { articoloSimile, propostaConferma, riepilogoProposta, rigaNonMerce, type Proposta } from "@/lib/ddt/propostaConferma";
 import { chiaveOperazioneConsegna, leggiOperazioneConsegna, rimuoviOperazioneConsegna, salvaOperazioneConsegna, type OperazioneConsegnaPendente } from "@/lib/ddt/operazioneConsegnaPersistente";
 
@@ -50,6 +52,7 @@ interface Scelta {
   origine?: string;
   unita?: boolean;
   eccedenza?: boolean;
+  matricole?: string;
 }
 interface Articolo {
   id: string;
@@ -60,6 +63,7 @@ interface Articolo {
   product_code?: string | null;
   internal_code?: string | null;
   barcode?: string | null;
+  tracking_mode?: string | null;
 }
 const numero = (n: number) =>
   n.toLocaleString(intlCampo(), { maximumFractionDigits: 4, useGrouping: true });
@@ -208,7 +212,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
           ? loadCatalogPages<Articolo>((a, b) =>
               db
                 .from("warehouse_stock")
-                .select("id,name,warehouse_id,unita_misura,internal_code,barcode")
+                .select("id,name,warehouse_id,unita_misura,internal_code,barcode,tracking_mode")
                 .eq("company_id", ddt.company_id)
                 .in("warehouse_id", magazzini)
                 .order("id")
@@ -333,6 +337,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     return selezione.has(r.id) && (s.tipo ?? "ingresso") === "ingresso" && !articoloDi(r, s)
       && (articoloAltrove(r, s) || (!!rigaOrdineDi(r, s) && !!rigaNonMerce(r.descrizione)));
   }).length;
+  /** L'articolo di magazzino a matricola della riga (per il reso, quello della consegna resa). */
+  const aMatricola = (r: DDTRiga, s: Scelta) => {
+    const tipo = s.tipo ?? "ingresso";
+    if (tipo === "servizio" || destinazioneDi(s) !== "magazzino") return false;
+    const id = tipo === "reso" ? (origini.data ?? []).find((c) => c.id === s.origine)?.stock_item_id : articoloDi(r, s);
+    return !!id && catalogo.data?.stock.some((a) => a.id === id && a.tracking_mode === "serialized") === true;
+  };
   const righeDaInviare = aperte
     .filter((r) => selezione.has(r.id))
     .map((r) => {
@@ -361,6 +372,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         consegna_origine_id: s.origine ?? null,
         conferma_unita: !!s.unita && serveUnita(r, s),
         accetta_eccedenza: !!s.eccedenza && superaOrdine(r, s),
+        ...(aMatricola(r, s) ? { serial_numbers: leggiMatricole(s.matricole) } : {}),
       };
     });
   const erroriQuantita = new Map(righeDaInviare.flatMap((r) => {
@@ -374,6 +386,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         : null;
     return errore ? [[r.riga_id, errore] as const] : [];
   }));
+  const matricoleMancanti = righeDaInviare.some((r) => "serial_numbers" in r && !matricoleGiuste(r.serial_numbers as string[], r.quantita));
   const inviaOperazione = async (op: OperazioneConsegnaPendente) => {
     const { data, error } = await db.rpc("ddt_conferma_consegna", {
       p_id: op.id, p_ddt: ddt.id, p_righe: op.righe,
@@ -389,6 +402,98 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     }
     return { op, giaRegistrata: !!(data as { gia_registrata?: boolean } | null)?.gia_registrata };
   };
+  /** Una sola strada per mandare consegne e resi: l'operazione si conserva prima di inviarla. */
+  const registra = async (daInviare: OperazioneConsegnaPendente["righe"]) => {
+    if (!chiaveOperazione || !archivioCaricato || erroreArchivio) throw new Error(t("Impossibile conservare la conferma in modo sicuro. Ricarica e riprova."));
+    const esistente = leggiOperazioneConsegna(localStorage, chiaveOperazione);
+    if (esistente) { setPendente(esistente); throw new Error(t("Prima verifica la conferma precedente.")); }
+    const op = { id: crypto.randomUUID(), righe: daInviare };
+    salvaOperazioneConsegna(localStorage, chiaveOperazione, op);
+    setPendente(op);
+    return inviaOperazione(op);
+  };
+  const aggiorna = () => {
+    refreshMaterialQueries(qc);
+    void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+    void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
+    for (const chiave of ["ddt-consegne", "ddt-consegne-resi", "ddt-consegne-scorte", "ddt-consegne-matricole", "ddt-consegne-origini"]) {
+      void qc.invalidateQueries({ queryKey: [chiave] });
+    }
+  };
+  // «Rendi» sulla consegna (30/12/2026): una bolla confermata per intero non ha più righe aperte, e il
+  // reso non si poteva più registrare. Mai più del ricevuto (contando i resi fatti da qualsiasi bolla)
+  // e, in magazzino, mai la giacenza prenotata: come «Preleva».
+  const [rendo, setRendo] = useState<string | null>(null);
+  const ingressi = puoConfermare ? (consegne.data ?? []).filter((c) => c.tipo === "ingresso") : [];
+  const idIngressi = ingressi.map((c) => c.id);
+  const idScorte = [...new Set(ingressi.filter((c) => c.destinazione === "magazzino").map((c) => c.stock_item_id).filter(Boolean))] as string[];
+  const resi = useQuery<{ consegna_origine_id: string; quantita: number }[]>({
+    queryKey: ["ddt-consegne-resi", ddt.company_id, idIngressi],
+    enabled: idIngressi.length > 0,
+    queryFn: async () => {
+      const { data, error } = await db.from("ddt_consegne").select("consegna_origine_id,quantita")
+        .eq("company_id", ddt.company_id).in("consegna_origine_id", idIngressi);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const scorte = useQuery<{ id: string; quantity: number; quantity_reserved: number | null; tracking_mode: string | null }[]>({
+    queryKey: ["ddt-consegne-scorte", ddt.company_id, idScorte],
+    enabled: idScorte.length > 0,
+    queryFn: async () => {
+      const { data, error } = await db.from("warehouse_stock").select("id,quantity,quantity_reserved,tracking_mode")
+        .eq("company_id", ddt.company_id).in("id", idScorte);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const rendibile = (c: Consegna) => {
+    if (c.tipo !== "ingresso" || !puoConfermare || !resi.isSuccess) return null;
+    const residuo = Number(c.quantita) - resi.data.filter((x) => x.consegna_origine_id === c.id).reduce((n, x) => n + Number(x.quantita), 0);
+    if (residuo <= 0.000001) return null;
+    if (c.destinazione === "cantiere") return { massimo: residuo, scorta: null };
+    const scorta = scorte.data?.find((x) => x.id === c.stock_item_id);
+    if (!permessi.canEditWarehouse || !scorta) return null;
+    const libera = Math.max(0, Number(scorta.quantity) - Number(scorta.quantity_reserved ?? 0));
+    return { massimo: Math.min(residuo, libera), scorta };
+  };
+  const rendi = useMutation({
+    meta: { silent: true },
+    mutationFn: async ({ c, quantita, matricole }: { c: Consegna; quantita: number; matricole?: string[] }) => {
+      const riga = (righe.data ?? []).find((r) => r.id === c.riga_id);
+      return registra([{
+        riga_id: c.riga_id,
+        // La riga d'ordine è quella della consegna resa, anche se non ne aveva nessuna.
+        ...(c.purchase_order_item_id || riga?.purchase_order_item_id ? { purchase_order_item_id: c.purchase_order_item_id } : {}),
+        quantita,
+        residuo_atteso: residui.get(c.riga_id) ?? 0,
+        destinazione: c.destinazione,
+        order_id: c.order_id,
+        warehouse_id: c.warehouse_id,
+        tipo: "reso",
+        crea_articolo: false,
+        order_item_id: null,
+        stock_item_id: null,
+        consegna_origine_id: c.id,
+        conferma_unita: false,
+        accetta_eccedenza: false,
+        ...(matricole ? { serial_numbers: matricole } : {}),
+      }]);
+    },
+    onSuccess: ({ op, giaRegistrata }) => {
+      if (chiaveOperazione) rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
+      setPendente(null);
+      setRendo(null);
+      toast.success(giaRegistrata ? t("La conferma precedente era già stata registrata.") : t("Reso al fornitore registrato"));
+      aggiorna();
+    },
+    onError: (e: Error) => {
+      toast.error(t("Esito della consegna da verificare"), { description: messaggioErroreConsegna(e.message, nessunMagazzino) });
+      void consegne.refetch();
+      void resi.refetch();
+      void scorte.refetch();
+    },
+  });
   const salva = useMutation({
     meta: { silent: true }, // L’errore specifico è già gestito qui sotto.
     mutationFn: async () => {
@@ -396,6 +501,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         !confermo ||
         !righeDaInviare.length ||
         erroriQuantita.size > 0 ||
+        matricoleMancanti ||
         righeDaInviare.some(
           (r) => !Number.isFinite(r.quantita) || r.quantita <= 0,
         )
@@ -411,13 +517,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         throw new Error(
           t("Scegli la commessa di destinazione delle righe che vanno in cantiere"),
         );
-      if (!chiaveOperazione || !archivioCaricato || erroreArchivio) throw new Error(t("Impossibile conservare la conferma in modo sicuro. Ricarica e riprova."));
-      const esistente = leggiOperazioneConsegna(localStorage, chiaveOperazione);
-      if (esistente) { setPendente(esistente); throw new Error(t("Prima verifica la conferma precedente.")); }
-      const op = { id: crypto.randomUUID(), righe: righeDaInviare };
-      salvaOperazioneConsegna(localStorage, chiaveOperazione, op);
-      setPendente(op);
-      return inviaOperazione(op);
+      return registra(righeDaInviare);
     },
     onSuccess: ({ op, giaRegistrata }) => {
       if (chiaveOperazione) rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
@@ -426,9 +526,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       setScelte({});
       setConfermo(false);
       toast.success(giaRegistrata ? t("La conferma precedente era già stata registrata.") : t("Consegna confermata: aggiornate solo le quantità scelte"));
-      refreshMaterialQueries(qc);
-      void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
-      void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
+      aggiorna();
     },
     onError: (e: Error) => {
       toast.error(t("Esito della consegna da verificare"), {
@@ -451,7 +549,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       if (chiaveOperazione) rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
       setPendente(null); setSelezione(new Set()); setScelte({}); setConfermo(false);
       toast.success(giaRegistrata ? t("La conferma precedente era già stata registrata.") : t("Consegna precedente confermata."));
-      refreshMaterialQueries(qc); void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all }); void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
+      aggiorna();
     },
     onError: (e: Error) => { toast.error(t("Esito della consegna da verificare"), { description: e.message }); void consegne.refetch(); },
   });
@@ -671,10 +769,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                 className="divide-y rounded-md border bg-emerald-50/30"
                 aria-label={t("Consegne confermate")}
               >
-                {consegne.data.map((c) => (
+                {consegne.data.map((c) => {
+                  const reso = rendibile(c);
+                  const unita = unitaScritta(righe.data?.find((r) => r.id === c.riga_id)?.unita_misura, c.unita_misura);
+                  return (
                   <li
                     key={c.id}
-                    className="flex items-center gap-2 px-2.5 py-1.5 text-sm"
+                    className="flex flex-wrap items-center gap-2 px-2.5 py-1.5 text-sm"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                     <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5">
@@ -713,8 +814,19 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                       {c.tipo === "ingresso" && <MaterialeRicevutoListino
                         companyId={ddt.company_id} tipo="ddt" documento={ddt.id} fonte={c.id} />}
                     </div>
+                    {reso && (reso.massimo > 0.000001
+                      ? rendo !== c.id && <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs"
+                          aria-label={t("Rendi {descrizione}", { descrizione: String(righe.data?.find((r) => r.id === c.riga_id)?.descrizione ?? "") })}
+                          disabled={rendi.isPending || salva.isPending || !!pendente} onClick={() => setRendo(c.id)}>{t("Rendi")}</Button>
+                      : <span className="text-xs text-muted-foreground">{t("Niente da rendere: giacenza prenotata o già uscita")}</span>)}
+                    {reso && rendo === c.id && reso.massimo > 0.000001 && <RendiConsegna
+                      companyId={ddt.company_id} ddtId={ddt.id} massimo={reso.massimo} unita={unita}
+                      stockMatricolaId={reso.scorta?.tracking_mode === "serialized" ? c.stock_item_id : null}
+                      inCorso={rendi.isPending} onAnnulla={() => setRendo(null)}
+                      onConferma={(quantita, matricole) => rendi.mutate({ c, quantita, matricole })} />}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
             {puoConfermare && aperte.length > 0 && (
@@ -1030,6 +1142,17 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                 </button>
                               ) : null;
                             })()}
+                            {aMatricola(r, s) && (
+                              <label className="block space-y-1 text-xs">
+                                {t("Matricole, una per riga")}
+                                <textarea rows={3} className="w-full rounded-md border bg-background p-2 font-mono text-xs"
+                                  aria-label={t("Matricole di {descrizione}", { descrizione: String(r.descrizione ?? "") })}
+                                  value={s.matricole ?? ""} onChange={(e) => cambia(r.id, { matricole: e.target.value })} />
+                                <span className={matricoleGiuste(leggiMatricole(s.matricole), quantitaDi(r, s)) ? "text-muted-foreground" : "text-orange-800"}>
+                                  {t("{lette} di {n} matricole, tutte diverse.", { lette: leggiMatricole(s.matricole).length, n: numero(quantitaDi(r, s) || 0) })}
+                                </span>
+                              </label>
+                            )}
                             {catalogo.isError && (
                               <p
                                 role="alert"
@@ -1088,7 +1211,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                         type="checkbox"
                         className="mt-0.5 h-4 w-4"
                         checked={confermo}
-                        disabled={!righeDaInviare.length || erroriQuantita.size > 0 || salva.isPending}
+                        disabled={!righeDaInviare.length || erroriQuantita.size > 0 || matricoleMancanti || salva.isPending}
                         onChange={(e) => setConfermo(e.target.checked)}
                       />
                       {t("Ho controllato quantità, destinazione e articoli delle righe selezionate.")}
@@ -1120,6 +1243,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                           !confermo ||
                           !righeDaInviare.length ||
                           erroriQuantita.size > 0 ||
+                          matricoleMancanti ||
                           salva.isPending ||
                           riprendi.isPending || !!pendente || erroreArchivio || !archivioCaricato || !chiaveOperazione ||
                           !catalogo.isSuccess

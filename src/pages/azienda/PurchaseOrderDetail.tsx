@@ -790,6 +790,7 @@ function ContenutoPurchaseOrderDetail() {
                           residuiDestinazioni={residuiDestinazioni?.[item.id]}
                           isEditable={isEditable}
                           quantitaBloccata={order.status === "ricevuto"}
+                          rettifica={{ righe: items, sconto: { tipo: order.order_discount_type ?? "none", valore: Number(order.order_discount_value ?? 0) }, updatedAt: order.updated_at }}
                           inversioneContabile={!!documentoInvio.inversioneContabile}
                           showReceived={mostraRicezione}
                           onUpdate={(updates) => updateItem.mutateAsync({ id: item.id, updates })}

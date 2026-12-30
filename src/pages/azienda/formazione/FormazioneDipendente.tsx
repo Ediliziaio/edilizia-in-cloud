@@ -72,6 +72,8 @@ import {
   type PortalLearningEnrollment,
 } from "@/lib/portalLearningApi";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useSpunteAccount } from "@/hooks/useSpunteAccount";
+import { salvaSpunteAccount } from "@/lib/formazione/spunteAccount";
 import { VisoreContenuto } from "@/components/formazione/VisoreContenuto";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
@@ -206,6 +208,8 @@ export default function FormazioneDipendente() {
     [coursesQuery.data, enrollmentByCourse, gruppo, gestisce],
   );
 
+  const versioneSpunte = useSpunteAccount(companyId, userId);
+
   // Regola comune (lib/formazione/avanzamentoCorsi): il massimo tra
   // i moduli spuntati su questo dispositivo e l'avanzamento salvato. `selectedId`
   // tra le dipendenze: tornando dal corso i moduli spuntati sono cambiati.
@@ -219,7 +223,7 @@ export default function FormazioneDipendente() {
     }
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedId: rilettura dopo il player
-  }, [published, enrollmentByCourse, companyId, userId, selectedId]);
+  }, [published, enrollmentByCourse, companyId, userId, selectedId, versioneSpunte]);
   const avanzamentoDi = (courseId: string) => avanzamentoPerCorso.get(courseId) ?? 0;
 
   const filtered = useMemo(() => {
@@ -538,6 +542,18 @@ function CoursePlayer({
   );
   const [saving, setSaving] = useState(false);
   const [viewed, setViewed] = useState<string[]>(() => loadViewed(companyId, userId, course.id));
+  // Le spunte fatte su un altro dispositivo arrivano dall'account anche a corso già aperto.
+  const versioneSpunte = useSpunteAccount(companyId, userId);
+  const [versioneLetta, setVersioneLetta] = useState(versioneSpunte);
+  if (versioneLetta !== versioneSpunte) {
+    setVersioneLetta(versioneSpunte);
+    setViewed(loadViewed(companyId, userId, course.id));
+    setCompleted(moduliDaMostrare(
+      leggiModuliSpuntati(companyId, userId, course.id),
+      avanzamentoSalvato,
+      course.modules.map((m) => m.id),
+    ));
+  }
   const [viewer, setViewer] = useState<{
     asset: PortalLearningAsset;
     url: string | null;
@@ -560,6 +576,7 @@ function CoursePlayer({
   const persist = async (ids: string[]) => {
     salvaModuliSpuntati(companyId, userId, course.id, ids);
     if (!companyId || !userId) return;
+    void salvaSpunteAccount(companyId, userId, course.id);
     const pct = avanzamentoCorso(totalModules, ids.length);
     setSaving(true);
     try {
@@ -595,6 +612,7 @@ function CoursePlayer({
     const nextViewed = [...viewed, asset.id];
     setViewed(nextViewed);
     saveViewed(companyId, userId, course.id, nextViewed);
+    void salvaSpunteAccount(companyId, userId, course.id);
     const mod = course.modules.find((m) => m.id === asset.moduleId);
     if (mod) {
       const modAssets = course.assets.filter((a) => a.moduleId === mod.id);

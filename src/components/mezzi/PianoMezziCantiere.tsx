@@ -4,6 +4,7 @@ import { SpesePianoMezzo } from "./SpesePianoMezzo";
 import { ViaggioSelect } from "./ViaggioSelect";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { useMezziPianoEconomia, usePersonePianoMezzi } from "@/hooks/useMezziPianoEconomia";
+import { leggiCantieriInConflitto } from "@/lib/mezzi/cantieriInConflitto";
 import { economiaPianiMezzi, statoCostoMezzo } from "@/lib/mezzi/economiaPiani";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -356,13 +357,7 @@ export function PianoMezziCantiere({
     retry: false,
     queryFn: async ({ signal }) => {
       if (!companyId || !draft.mezzo_id || !dalEffettivo || !/^\d{4}-\d{2}-\d{2}$/.test(dalEffettivo)) throw new Error("Periodo non valido");
-      let richiesta = supabase.from("mezzi_piani_cantiere").select("id", { count: "exact", head: true })
-        .eq("company_id", companyId).eq("mezzo_id", draft.mezzo_id).neq("order_id", orderId)
-        .eq("annullato", false).is("rientrato_il", null).or(`al.is.null,al.gte.${dalEffettivo}`);
-      if (draft.al) richiesta = richiesta.lte("dal", draft.al);
-      const { count, error } = await richiesta.abortSignal(signal);
-      if (error || count == null) throw error ?? new Error("Conteggio non disponibile");
-      return count;
+      return leggiCantieriInConflitto(supabase, { companyId, mezzoId: draft.mezzo_id, orderId, dal: dalEffettivo, al: draft.al }, signal);
     },
   });
   const verificaQuantita = !!(aperto && modifica && unita && !nuovoNoleggio && draft.mezzo_id &&
@@ -960,10 +955,11 @@ export function PianoMezziCantiere({
               {tr("Verifica negli altri cantieri non riuscita.")}
               <Button type="button" size="sm" variant="ghost" onClick={() => void altriCantieri.refetch()}>{tr("Riprova")}</Button>
             </div>}
-            {controlla && !altriCantieri.isError && (altriCantieri.data ?? 0) > 0 &&
-              <p role="status" className="rounded border border-amber-300 p-2 text-sm text-amber-800">
-                {tr("Mezzo già previsto in altri cantieri. Prenotazioni sovrapposte nel periodo selezionato ({n}).", { n: altriCantieri.data! })}
-              </p>}
+            {controlla && !altriCantieri.isError && (altriCantieri.data?.totale ?? 0) > 0 &&
+              <div role="status" className="rounded border border-amber-300 p-2 text-sm text-amber-800">
+                <p>{tr("Mezzo già previsto in altri cantieri. Prenotazioni sovrapposte nel periodo selezionato ({n}).", { n: altriCantieri.data!.totale })}</p>
+                {altriCantieri.data!.cantieri.map(c => <p key={c} className="break-words font-medium">{c}</p>)}
+              </div>}
             {sovrapposti.length > 0 && <div role="status" className="rounded border border-amber-300 p-2 text-sm text-amber-800">
               {tr("Mezzo già previsto in questa commessa. Controlla la prenotazione prima di aggiungerne un’altra.")}
               {sovrapposti.map(p => <p key={p.id}>{formatData(p.dal)} – {p.al ? formatData(p.al) : tr("senza fine")}</p>)}

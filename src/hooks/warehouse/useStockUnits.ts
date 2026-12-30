@@ -143,7 +143,25 @@ export function useStockUnitsMutations() {
     },
   });
 
-  return { create, updateStatus };
+  // «Difettoso» e «Smaltito»: il server toglie il pezzo dalla giacenza, una volta sola.
+  const fuoriUso = useMutation({
+    mutationFn: async (input: { id: string; stato: "defective" | "scrapped" }) => {
+      const { data, error } = await supabase.rpc("magazzino_matricola_fuori_uso" as never, { p_unit: input.id, p_stato: input.stato } as never);
+      if (error) {
+        if (error.code === "PGRST202" || error.code === "42883") throw new Error("Il comando non è ancora attivo: riprova dopo il prossimo aggiornamento.");
+        throw error;
+      }
+      return data as unknown as { scaricato: boolean };
+    },
+    onSuccess: (esito) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+      void qc.invalidateQueries({ queryKey: ["warehouse"] });
+      toast.success(esito?.scaricato ? "Pezzo tolto dalla giacenza" : "Stato aggiornato");
+    },
+    onError: (e: Error) => toast.error(e.message || "Errore"),
+  });
+
+  return { create, updateStatus, fuoriUso };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

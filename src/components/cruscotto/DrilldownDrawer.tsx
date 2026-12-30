@@ -13,7 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fmtCur } from "@/components/marketing/dashboard/utils";
 import { safeNumber } from "@/hooks/useCruscottoData";
-import type { RigaVenduto } from "@/lib/cruscotto/vendutoCommesse";
+import { scomponiVenduto, type RigaVenduto } from "@/lib/cruscotto/vendutoCommesse";
+import { TreImporti } from "@/components/cruscotto/TreImporti";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import type { OrderMarginRow } from "@/lib/orders/listScope";
@@ -45,6 +46,7 @@ export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, da
   const t = useT();
   const focusReturn = useDialogFocusReturn();
   if (!type) return null;
+  const totali = scomponiVenduto(acquisito);
 
   return (
     <Dialog open={!!type} onOpenChange={() => onClose()}>
@@ -53,7 +55,9 @@ export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, da
           <DialogTitle>{t(TITLES[type])}</DialogTitle>
           <DialogDescription>
             {type === "revenue"
-              ? <><span className="font-semibold tabular-nums text-foreground">{t(acquisito.length === 1 ? "{n} commessa" : "{n} commesse", { n: acquisito.length })} · {formatEuroRiquadro(acquisito.reduce((somma, r) => somma + r.lordo, 0))}</span> · {t("Contratto più lavori extra approvati, IVA inclusa.")}</>
+              ? <><span className="font-semibold tabular-nums text-foreground">{t(acquisito.length === 1 ? "{n} commessa" : "{n} commesse", { n: acquisito.length })} · {formatEuroRiquadro(totali.totale)}</span> · {t("Contratto più lavori extra approvati, IVA inclusa.")}
+                <TreImporti imponibile={totali.imponibile} iva={totali.iva} totale={totali.totale} />
+                {totali.senzaImponibile > 0 && <span className="block">{t("Imponibile non noto per {n} commesse a misura", { n: totali.senzaImponibile })}</span>}</>
               : t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}
           </DialogDescription>
         </DialogHeader>
@@ -118,7 +122,12 @@ function RevenueDrill({ acquisito }: { acquisito: readonly RigaVenduto[] }) {
                   <span className="block truncate font-semibold text-foreground">{o?.order_code || o?.description || t("Commessa")}</span>
                   <span className="block truncate text-xs text-muted-foreground">{new Date(r.creataIl).toLocaleDateString(intlCampo())} · {custName(o?.customer)}</span>
                 </span>
-                <span className="shrink-0 font-bold tabular-nums">{formatEuroRiquadro(r.lordo)}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className="block font-bold">{formatEuroRiquadro(r.lordo)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {r.netto == null ? t("imponibile non noto") : t("imponibile {a} · IVA {b}", { a: formatEuroRiquadro(r.netto), b: formatEuroRiquadro(r.lordo - r.netto) })}
+                  </span>
+                </span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />
               </Link>
             </li>

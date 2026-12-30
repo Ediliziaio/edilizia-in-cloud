@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { queryKeys } from "@/lib/queryKeys";
 import { userErrorMessage } from "@/lib/userErrorMessage";
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
+import { useAuth } from "@/contexts/AuthContext";
 import { format, differenceInDays } from "date-fns";
 import { Shield, ShieldOff, Key, Lock, LockOpen, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { BloccoAccessoCard } from "./BloccoAccessoCard";
@@ -48,6 +50,7 @@ export function UserSecurityTab({ userId, user, isAdmin, isCurrentUser, isTarget
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [require2fa, setRequire2fa] = useState(user.require_2fa || false);
+  const { effectiveCompany } = useAuth();
   const canBlockUser = isAdmin && !isCurrentUser && !isTargetAdmin;
 
   const isLocked = !!user.locked_until && new Date(user.locked_until) > new Date();
@@ -117,6 +120,32 @@ export function UserSecurityTab({ userId, user, isAdmin, isCurrentUser, isTarget
     },
     onError: (e: unknown) => {
       toast({ title: t("Non sono riuscito a mandare l'email"), description: userErrorMessage(e, "Riprova tra un attimo."), variant: "destructive" });
+    },
+  });
+
+  // Telefono perso o cambiato: l'amministratore azzera l'app dei codici. Il server controlla chi può, scrive il registro e avvisa.
+  const azzeraAppMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke("manage-totp", {
+        body: { action: "admin_reset", userId, company_id: effectiveCompany?.id },
+      });
+      if (error) throw new Error(await edgeErrorMessage(error, ""));
+      if (data?.error) throw new Error(data.error);
+      return data as { email_inviata?: boolean };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(userId) });
+      toast({
+        title: t("App dei codici azzerata"),
+        description: data.email_inviata ? t("La persona è stata avvisata per email.") : t("L'email di avviso non è partita: avvisa tu la persona."),
+      });
+    },
+    onError: (e: unknown) => {
+      toast({
+        title: t("Non sono riuscito ad azzerare l'app dei codici"),
+        description: e instanceof Error && e.message ? e.message : t("Riprova tra un attimo."),
+        variant: "destructive",
+      });
     },
   });
 
@@ -311,6 +340,30 @@ export function UserSecurityTab({ userId, user, isAdmin, isCurrentUser, isTarget
               disabled={!isAdmin || toggle2faMutation.isPending}
             />
           </div>
+          {isAdmin && !isCurrentUser && (
+            <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">
+              <p className="text-xs text-muted-foreground">{t("Ha perso il telefono o l'app dei codici?")}</p>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="shrink-0" disabled={azzeraAppMutation.isPending}>
+                    {t("Azzera l'app dei codici")}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t("Azzerare l'app dei codici?")}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t("I codici di prima e quelli di riserva smettono di valere. La persona riceve un avviso e resta traccia nel registro. Fallo solo se sei sicuro che la richiesta venga da lei.")}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => azzeraAppMutation.mutate()}>{t("Azzera")}</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

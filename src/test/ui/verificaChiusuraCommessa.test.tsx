@@ -5,7 +5,7 @@ import { VerificaChiusuraCommessa } from "@/components/orders/VerificaChiusuraCo
 const mock = vi.hoisted(() => ({ materiali: vi.fn(), fatture: vi.fn() }));
 vi.mock("@/hooks/useConsumiMateriali", () => ({ useConsumiMateriali: mock.materiali }));
 vi.mock("@/components/orders/OrderDocumentiFornitore", () => ({ useFattureFornitoriCommessa: mock.fatture }));
-vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, p?: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k) => p?.[k] ?? m) }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 const props = {
   orderId: "o", magazzino: true, costi: true, apri: vi.fn(),
@@ -67,4 +67,26 @@ it("47/48 · mostra prima gli scoperti anche dopo quattro saldi sospesi e conser
   expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Piastrelle · 1,25 mq da riconciliare");
   expect(screen.getAllByText(/Saldo da verificare/)).toHaveLength(4);
   expect(saldi.get("a")?.disponibili).toBe(-1.25);
+});
+
+it("il cliente deve ancora pagare: la cifra, anche senza altro da controllare", () => {
+  mock.materiali.mockReturnValue({ data: { saldi: new Map() } });
+  mock.fatture.mockReturnValue({ data: [] });
+  render(<VerificaChiusuraCommessa {...props} daIncassare={1250.5} />);
+  expect(screen.getByRole("status")).toHaveTextContent(/Restano da incassare 1\.?250,50\s€, IVA inclusa\./);
+});
+
+it("senza importi si chiede di controllare, senza cifre né zeri", () => {
+  mock.materiali.mockReturnValue({ data: { saldi: new Map() } });
+  mock.fatture.mockReturnValue({ data: [] });
+  render(<VerificaChiusuraCommessa {...props} daIncassare={null} />);
+  expect(screen.getByRole("status")).toHaveTextContent("Controlla che il cliente abbia saldato prima di chiudere.");
+  expect(screen.getByRole("status").textContent).not.toMatch(/\d|€/);
+});
+
+it("saldo a zero: nessun avviso sugli incassi", () => {
+  mock.materiali.mockReturnValue({ data: { saldi: new Map() } });
+  mock.fatture.mockReturnValue({ data: [] });
+  render(<VerificaChiusuraCommessa {...props} daIncassare={0} />);
+  expect(screen.queryByRole("status")).toBeNull();
 });

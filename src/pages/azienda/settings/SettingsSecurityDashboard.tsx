@@ -63,7 +63,7 @@ function SecurityKpi({ icon: Icon, label, value, nota, variant = "default" }: {
 // lo stesso della scheda utente. Le cancellazioni e i blocchi si notano.
 const AZIONI_DA_NOTARE = new Set([
   "user_deleted", "bulk_users_deleted", "company_access_revoked", "session_revoked", "all_sessions_revoked",
-  "user_locked", "account_locked",
+  "user_locked", "account_locked", "two_factor_reset",
 ]);
 const AZIONI_DI_ROUTINE = new Set(["user_created", "permission_template_created"]);
 

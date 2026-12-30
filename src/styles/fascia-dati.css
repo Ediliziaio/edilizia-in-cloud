@@ -57,6 +57,8 @@
 .dato-cifra :is(p, div) { display: inline; }
 .dato-extra { font-size: 0.75rem; font-weight: 500; letter-spacing: 0; color: var(--dati-nome); }
 .dato-nota { overflow: hidden; color: var(--dati-nome); font-size: 0.6875rem; line-height: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+/* Imponibile, IVA e totale vanno letti tutti: la nota va a capo invece di tagliarsi. */
+.dato .dato-nota:has(.dato-scomposto) { display: block; white-space: normal; }
 .dato[data-tono="fare"] .dato-cifra { color: var(--dati-fare); }
 .dato[data-tono="urgente"] .dato-cifra { color: var(--dati-urgente); }
 .dato-attesa { display: block; align-self: center; width: 3.25rem; height: 0.875rem; border-radius: 0.25rem; background: var(--dati-filo); }

@@ -386,7 +386,8 @@ export function NewDDTDialog({
   const doppione = useQuery({
     queryKey: ["ddt-stesso-numero", companyId, fornitoreDoppio, chiaveNumero],
     enabled: open && fase === "compila" && !!companyId && !!fornitoreDoppio && chiaveNumero.length >= 2,
-    staleTime: 30_000,
+    // Sempre riletto: la bolla appena registrata deve far comparire l'avviso se si riscrive lo stesso numero.
+    staleTime: 0,
     // Il confronto normalizza separatori e spazi: filtrare il numero normalizzato
     // con ILIKE sul valore originale perde, ad esempio, «379/MAG».
     queryFn: () => loadCatalogPages<{ id: string; numero_ddt: string; data_ricezione: string; note: string | null }>(

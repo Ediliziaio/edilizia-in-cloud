@@ -4,6 +4,7 @@ import { auditHeaders } from "../_shared/auditContext.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { isSuperAdminEmailAllowed } from "../_shared/auth.ts";
 import { conMetriche } from "../_shared/withMetrics.ts";
+import { motivoDocumentiCliente } from "../_shared/documentiCliente.ts";
 
 type SupabaseAdminClient = any;
 
@@ -329,6 +330,9 @@ Deno.serve(conMetriche("delete-company-user", async (req) => {
     if (!secondaryAccessOnly) {
       const bloccoOre = await motivoOreRegistrate(adminClient, userId);
       if (bloccoOre) return jsonResponse(req, { error: bloccoOre }, 409);
+      // Cliente o committente con commesse, fatture, preventivi o documenti: si blocca e si dice perché.
+      const bloccoDocumenti = await motivoDocumentiCliente(adminClient, userId);
+      if (bloccoDocumenti) return jsonResponse(req, { error: bloccoDocumenti }, 409);
     }
 
     // Un solo commit per anagrafiche, accessi, audit e identità Auth.
