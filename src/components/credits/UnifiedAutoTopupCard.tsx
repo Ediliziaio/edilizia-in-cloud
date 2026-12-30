@@ -15,6 +15,7 @@
 
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { restrictedColumns } from "@/integrations/supabase/columnAccess";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStartCardSetup } from "@/hooks/useBilling";
@@ -47,7 +48,8 @@ interface TopupRow {
   enabled: boolean;
   threshold_eur: number;
   topup_amount_eur: number;
-  stripe_payment_method_id: string | null;
+  stripe_payment_method_id?: string | null;
+  has_payment_method?: boolean;
   last_topup_at: string | null;
 }
 
@@ -69,7 +71,9 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
       const { data, error } = await supabase
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .from("company_auto_topup" as any)
-        .select("wallet_type, enabled, threshold_eur, topup_amount_eur, stripe_payment_method_id, last_topup_at")
+        .select(restrictedColumns
+          ? "wallet_type, enabled, threshold_eur, topup_amount_eur, has_payment_method, last_topup_at"
+          : "wallet_type, enabled, threshold_eur, topup_amount_eur, stripe_payment_method_id, last_topup_at")
         .eq("company_id", companyId!)
         .eq("wallet_type", RIGA_UNICA);
       if (error) throw error;
@@ -86,7 +90,7 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
 
   // Riga canonica: email (tutte vengono scritte identiche al salvataggio)
   const canonical = rows?.[0] ?? null;
-  const hasCard = (rows ?? []).some((r) => r.stripe_payment_method_id);
+  const hasCard = (rows ?? []).some((r) => r.has_payment_method ?? !!r.stripe_payment_method_id);
   const lastTopup = (rows ?? [])
     .map((r) => r.last_topup_at)
     .filter(Boolean)

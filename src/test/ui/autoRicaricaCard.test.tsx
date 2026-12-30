@@ -67,6 +67,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Ricarica automatica: nomi e titolo", () => {
+  it.each([true, false])("mostra lo stato della carta senza identificativo Stripe (%s)", async (presente) => {
+    const row: Record<string, unknown> = { ...RIGA, enabled: true, has_payment_method: presente };
+    delete row.stripe_payment_method_id;
+    stato.righe = [row];
+    apri();
+    await soglia();
+    expect(screen.getByText(presente ? "Attiva" : "Manca la carta")).toBeInTheDocument();
+    expect(stato.scritture).toHaveLength(0);
+  });
+
   it("il titolo è di secondo livello e non contiene comandi; l'interruttore ha un nome", async () => {
     apri();
     await soglia();
