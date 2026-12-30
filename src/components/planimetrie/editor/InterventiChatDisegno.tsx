@@ -4,7 +4,7 @@ import { Focus, MapPin, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { numeroEditor } from "@/lib/computo/editorNativo";
+import { numeroEditor, arrotondaDecimale } from "@/lib/computo/editorNativo";
 import { confrontoSuperficiProgetto } from "@/lib/computo/computoDallaPianta";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { differenzeLavorazioni, studioVariante, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
@@ -182,10 +182,13 @@ function CostiInterventi({ proposta, revisione, contesto, consentiListino, onMod
   };
   const valori = righe.map(({ prima, dopo }) => {
     const prezzo = dopo?.prezzo ?? prima?.prezzo;
-    const p1 = prima ? prima.quantita : 0, p2 = dopo ? dopo.quantita : 0;
-    const compatibile = !prima || !dopo || prima.unita === dopo.unita;
-    const differenza = prezzo && p1 !== null && p2 !== null && compatibile
-      ? (Math.round(p2 * prezzo.importo * 100) - Math.round(p1 * prezzo.importo * 100)) / 100 : null;
+    const centesimi=(v?:RigaStudio)=>{
+      if(!v)return 0;
+      if(!v.prezzo || v.prezzo.unita!==v.unita || v.quantita===null || v.quantificazioneSospesa || v.riscontroScaduto || v.aParte)return null;
+      return Math.round(arrotondaDecimale(arrotondaDecimale(v.quantita)*arrotondaDecimale(v.prezzo.importo))*100);
+    };
+    const a=centesimi(prima), b=centesimi(dopo);
+    const differenza = a!==null && b!==null && (!prima||!dopo||prima.unita===dopo.unita) ? (b-a)/100 : null;
     return { prima, dopo, prezzo, differenza };
   });
   const incomplete = valori.filter(v => v.differenza === null).length;
@@ -193,6 +196,7 @@ function CostiInterventi({ proposta, revisione, contesto, consentiListino, onMod
   const quantita = (r?: RigaStudio) => !r ? "—" : r.quantita === null ? t("Da misurare") : numero.format(r.quantita);
   return <div className="space-y-2">
     <h4 ref={titolo} tabIndex={-1} className="text-sm font-semibold focus-visible:outline-primary">{t("Effetto sul computo")}</h4>
+    {consentiListino && <p className="text-xs">Confronto ai prezzi delle rispettive versioni · {valori.filter(v=>v.dopo?.stimata).length} quantità stimate · {valori.filter(v=>v.dopo?.prezzo?.fonte?.endsWith("da confermare")).length} prezzi da confermare</p>}
     {!!grezze.superfici.length && <table className="w-full tabular-nums" aria-label={t("Superfici dei locali")}>
       <thead><tr className="text-left text-muted-foreground"><th className="font-medium">{t("Pavimento (m²)")}</th><th className="px-1 font-medium">{t("Prima")}</th><th className="font-medium">{t("Dopo")}</th></tr></thead>
       <tbody className="divide-y">{grezze.superfici.map(r => <tr key={r.id}>

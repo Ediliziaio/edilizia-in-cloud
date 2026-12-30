@@ -90,12 +90,12 @@ export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, 
     setTentativi(0);
     segnala(false);
     annullato.current = false;
-    setScelte(new Set(soloStanza ? [chiaveStanza(livelloId,soloStanza)] : stanzePiano.map(keyOf)));
+    setScelte(new Set(soloStanza ? [chiaveStanza(livelloId,soloStanza)] : stanzePiano.map(s=>chiaveStanza(livelloId,s.id))));
     setRipeti(new Set(soloStanza ? [chiaveStanza(livelloId, soloStanza)] : []));
     setIdee([IDEE_PRONTE[0].id]);
     setTuttiIPiani(false);
     setPausa(false);
-  }, [aperto, soloStanza, stanze, livelloId]);
+  }, [aperto, soloStanza, stanzePiano, livelloId]);
 
   const crediti = useQuery({
     queryKey: ["render-credits", companyId],
@@ -228,6 +228,10 @@ export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, 
             )}
             <div className="space-y-2">
               <Label className="text-sm font-semibold">{tr("Stile")} {soloStanza ? tr("(fino a {MAX_IDEE}, da confrontare)", { MAX_IDEE: String(MAX_IDEE ?? "") }) : tr("— uno per tutta la casa, o fino a {MAX_IDEE} per confrontarli", { MAX_IDEE: String(MAX_IDEE ?? "") })}</Label>
+              <Button type="button" size="sm" variant="outline" onClick={()=>setIdee(["scandinavo_caldo","japandi","industriale"])}>
+                Confronta tre stili
+              </Button>
+              <p className="text-xs" role="status">{selezionate.length} ambienti · {idee.length} stili · {costo} render previsti</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {IDEE_PRONTE.filter((i) => !i.stanze).map((idea) => {
                   const on = idee.includes(idea.id);

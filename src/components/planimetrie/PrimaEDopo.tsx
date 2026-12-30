@@ -268,6 +268,16 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
             <p className="text-sm font-semibold">{tr("Lavori del {piano}, stanza per stanza", { piano: livello.nome.toLowerCase() })}</p>
             {prezzi && <p className="text-sm">{tr("Stima del piano")} <span className="font-semibold">{lavori.totale>0?eur(lavori.totale):tr("Da quotare")}</span> <span className="text-xs text-muted-foreground">{tr("Solo voci con prezzo · IVA esclusa")}</span></p>}
           </div>
+          {mostraOpere && <div className="grid gap-2 text-xs sm:grid-cols-2">
+            {(["demolizione","costruzione"] as const).map(g=>{
+              const voci=visibili.flatMap(s=>s.lavori.filter(l=>l.genere===g));
+              const mancanti=voci.filter(l=>l.daQuantificare||l.prezzo===null).length;
+              return <div key={g} className={g==="demolizione"?"border-l-4 border-yellow-400 pl-2":"border-l-4 border-red-500 pl-2"}>
+                <b>{g==="demolizione"?"Demolizioni":"Costruzioni"} · {voci.length}</b>
+                {prezzi && <p>{eur(voci.reduce((s,l)=>s+(l.daQuantificare?0:Math.round(l.importo*100)),0)/100)} · da verificare {mancanti}</p>}
+              </div>;
+            })}
+          </div>}
           {lavori.stanze.length > 0 && (
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
