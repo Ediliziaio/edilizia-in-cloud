@@ -79,6 +79,7 @@ const dizionario: Dizionario = {
   "Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.": "Envía un informe técnico a soporte. El sistema también intentará avisar al equipo por correo.",
   "Dati condivisi con il team": "Datos compartidos con el equipo",
   "Impossibile visualizzare la pagina": "No se puede mostrar la página",
+  "La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.": "La notificación solo contiene los detalles técnicos que se muestran aquí y el número de incidencia.",
   "Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.": "Si has iniciado sesión, el equipo también recibe el nombre, el correo y la empresa de tu perfil.",
   "Includi la sezione": "Incluir la sección",
   "Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.": "No se ha confirmado el registro de la solicitud. Contacta con soporte por WhatsApp.",

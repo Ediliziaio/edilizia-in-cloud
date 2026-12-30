@@ -79,6 +79,7 @@ const dizionario: Dizionario = {
   "Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.": "Senden Sie dem Support eine technische Meldung. Das System versucht außerdem, das Team per E-Mail zu benachrichtigen.",
   "Dati condivisi con il team": "Mit dem Team geteilte Daten",
   "Impossibile visualizzare la pagina": "Seite kann nicht angezeigt werden",
+  "La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.": "Die Benachrichtigung enthält nur die hier angezeigten technischen Details und die Meldungsnummer.",
   "Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.": "Wenn Sie angemeldet sind, erhält das Team auch den Namen, die E-Mail-Adresse und das Unternehmen aus Ihrem Profil.",
   "Includi la sezione": "Bereich einbeziehen",
   "Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.": "Speichern der Anfrage nicht bestätigt. Kontaktieren Sie den Support über WhatsApp.",

@@ -16,6 +16,7 @@ export function ComandoLocale({ testo, apri }: { testo: string; apri: (url: stri
   const ordini = p.canViewOrders && piano.isModuleEnabled("orders");
   const comando = comandoLocale(testo, {
     scadenze: p.canViewScadenzario && accesso.getFeatureAccessLevel("fatturazione") !== "disabled",
+    automazioni: p.canViewAutomazioni,
     ordini, creazione: ordini && p.canEditOrders && !p.solaLettura,
     attivita: p.isAdmin || p.canViewTeamTasks, assistenza: !!supporto,
   });
@@ -30,5 +31,7 @@ export function ComandoLocale({ testo, apri }: { testo: string; apri: (url: stri
       {comando.id === "orders.prepare" ? "Scegli cliente e cantiere, poi controlla importi e rate prima di salvare." : "Crea un’attività e verifica a chi è assegnata e quando scade."}
     </details>
     <button className="shrink-0 underline" type="button" onClick={() => apri(comando.url, true)}>Mostrami dove</button>
-  </div>}</>;
+  </div>}
+  {comando.id === "flows.open" && <button type="button" className="mb-2 min-h-11 underline"
+    onClick={() => apri(comando.url, true)}>Mostrami le automazioni senza avviarle</button>}</>;
 }

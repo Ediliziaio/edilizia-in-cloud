@@ -32,7 +32,7 @@ export function useMetaPixelConfig(companyId: string | undefined) {
     queryFn: async (): Promise<MetaConversionPixelRow | null> => {
       if (!companyId) return null;
       const { data, error } = await pixelTable()
-        .select("*")
+        .select("id,company_id,ad_account_id,pixel_id,pixel_name,last_event_at,event_match_quality_score,events_last_7d,pixel_events_last_24h,capi_events_last_24h,deduplication_rate,is_active,created_at,updated_at")
         .eq("company_id", companyId)
         .eq("is_active", true)
         .maybeSingle();

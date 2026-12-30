@@ -79,6 +79,7 @@ const dizionario: Dizionario = {
   "Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.": "Dërgo një raport teknik te mbështetja. Sistemi do të përpiqet të njoftojë ekipin edhe me email.",
   "Dati condivisi con il team": "Të dhënat e ndara me ekipin",
   "Impossibile visualizzare la pagina": "Faqja nuk mund të shfaqet",
+  "La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.": "Njoftimi përmban vetëm detajet teknike të shfaqura këtu dhe numrin e raportimit.",
   "Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.": "Nëse ke hyrë në llogari, ekipi merr edhe emrin, emailin dhe kompaninë nga profili yt.",
   "Includi la sezione": "Përfshi seksionin",
   "Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.": "Regjistrimi i kërkesës nuk u konfirmua. Kontakto mbështetjen në WhatsApp.",

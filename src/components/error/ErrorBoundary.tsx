@@ -68,7 +68,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
       hasError: true,
       error,
       componentStack: null,
-      shareArea: false,
+      shareArea: true,
       reference: null,
       ticketState: "idle",
     };
@@ -106,7 +106,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   private invioInCorso = false;
   private diagnostic = (include = this.state.shareArea) =>
-    diagnosticaPagina(this.state.error?.name, include ? window.location.pathname : null);
+    diagnosticaPagina(this.state.error?.name, include ? window.location.pathname : null,
+      this.state.error?.message, [this.state.error?.stack, this.state.componentStack].join("\n"));
 
   handleSendTicket = async () => {
     if (this.invioInCorso || !["idle", "error"].includes(this.state.ticketState)) return;
@@ -151,15 +152,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
       // destinate a fallire; il reporter Sentry indipendente è chiamato sopra.
       const { data } = await supabase.auth.getSession();
       if (!data.session?.user?.id) return;
+      const dati = diagnosticaPagina(error.name, window.location.pathname, error.message, [error.stack, errorInfo.componentStack].join("\n"));
       const { error: reportError } = await supabase.from("system_health_metrics").insert({
         metric_type: "client_error",
         function_name: "ErrorBoundary",
-        error_message: `${error.name}: ${error.message}`.substring(0, 500),
+        error_message: `${dati.error_name}: ${dati.error_message}`,
         metadata: {
-          stack: error.stack?.substring(0, 1000),
-          componentStack: errorInfo.componentStack?.substring(0, 500),
-          url: window.location.origin + window.location.pathname,
-          userAgent: navigator.userAgent,
+          url: dati.url,
+          stack: dati.stack,
           timestamp: new Date().toISOString(),
         },
       });
@@ -389,8 +389,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
                 </p>
                 <div className="mb-3 rounded-md border p-3 text-left text-xs space-y-2">
                   <strong>{t("Dati condivisi con il team")}</strong>
-                  <p>{this.diagnostic().error_name} · {t("Impossibile visualizzare la pagina")}</p>
-                  <p>{t("Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.")}</p>
+                  <p>{this.diagnostic().error_name} · {this.diagnostic().error_message}</p>
+                  {this.diagnostic().stack && <pre className="whitespace-pre-wrap break-all">{this.diagnostic().stack}</pre>}
+                  <p>{t("La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.")}</p>
                   {this.diagnostic(true).url !== "Non condivisa" && (
                     <label className="flex items-center gap-2">
                       <input type="checkbox" checked={this.state.shareArea}

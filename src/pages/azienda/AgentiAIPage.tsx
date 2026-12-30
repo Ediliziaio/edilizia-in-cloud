@@ -90,7 +90,7 @@ export default function AgentiAIPage() {
     enabled: !!companyId,
     queryFn: async () => {
       const { data } = await supabase
-        .from("ai_elevenlabs_config_safe" as never)
+        .from("ai_elevenlabs_config" as never)
         .select("api_key_valida, crediti_rimanenti, piano")
         .eq("company_id", companyId!)
         .maybeSingle();

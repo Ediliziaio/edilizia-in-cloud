@@ -34,6 +34,11 @@ function actualHandler(file: string, name: string, context: Record<string, unkno
       ? String(testo).replace(/\{(\w+)\}/g, (tutto, nome: string) => (nome in valori ? String(valori[nome]) : tutto))
       : String(testo);
   for (const nome of ["t", "tr", "tTesto"]) context[nome] ??= traduttoreItaliano;
+  if (source.text.includes("const listaPreventivi = areaAdmin")) {
+    const route = source.text.match(/const listaPreventivi = (areaAdmin [^;]+);/)?.[1];
+    if (!route) throw new Error("Percorso preventivi mancante");
+    context.listaPreventivi = vm.runInNewContext(route, { areaAdmin: context.areaAdmin ?? false });
+  }
   vm.createContext(context); vm.runInContext(code, context);
   return context.handler as (...args: unknown[]) => Promise<void>;
 }
@@ -88,14 +93,14 @@ describe("QuoteBuilder: protezione locale reale", () => {
     actualHandler("src/pages/azienda/marketing/QuoteBuilder.tsx", "persistLocalDraft", context)();
     expect(context.localStorage.setItem).not.toHaveBeenCalled();
   });
-  it("trasferisce una creazione parziale recuperata nell'editor corretto conservando gli input", () => {
+  it.each(["azienda", "admin"])("trasferisce una creazione parziale recuperata nell’editor %s conservando gli input", area => {
     const storage = { setItem: vi.fn() }; const navigate = vi.fn();
-    const context = { JSON, companyId: "company-a", latestDraftSerializedRef: { current: JSON.stringify({ notes: "Da riprendere", selectedMaterials: ["scheda"], partialQuoteId: "quote-a" }) },
+    const context = { areaAdmin: area === "admin", JSON, companyId: "company-a", latestDraftSerializedRef: { current: JSON.stringify({ notes: "Da riprendere", selectedMaterials: ["scheda"], partialQuoteId: "quote-a" }) },
       localStorage: storage, serializeQuoteDraft, newQuoteCompletedRef: { current: false }, draftHandedOffRef: { current: false }, clearQuoteDraft: vi.fn(), navigate, setLocalDraftFailed: vi.fn(), toast: { error: vi.fn() } };
     actualHandler("src/pages/azienda/marketing/QuoteBuilder.tsx", "openCreatedQuoteWithDraft", context)("quote-a");
     expect(readQuoteDraft(storage.setItem.mock.calls[0][1])).toMatchObject({ notes: "Da riprendere", selectedMaterials: ["scheda"], partialQuoteId: null });
     expect(storage.setItem.mock.calls[0][0]).toBe("quote-draft-company-a-quote-a");
-    expect(navigate).toHaveBeenCalledWith("/azienda/marketing/preventivi/quote-a/modifica");
+    expect(navigate).toHaveBeenCalledWith(`/${area}/marketing/preventivi/quote-a/modifica`);
   });
 });
 function fixture(failAttachment: boolean, legacy = false, newQuote = false) {

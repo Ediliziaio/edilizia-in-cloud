@@ -1,3 +1,5 @@
+import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { ordine, percorsoModulo, riferimenti } from "@/lib/silvio/percorsiModuli";
 import { controlliPagina, utilizzabile, type PassoVisivo } from "@/lib/silvio/controlliPagina";
@@ -57,8 +59,28 @@ type Ascolto = {
   onend: () => void; onerror: () => void;
 };
 type Voce = new () => Ascolto;
-export function AssistenteVisivo({ pagina, avvio, disponibile, ricerca, guide, navigazione }: { navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean }) {
-  const spazioPiede = useSpazioPiede(!!disponibile && pagina.startsWith("/azienda/"));
+// Il disegno a schermo intero ha un proprio contesto di sovrapposizione.
+// Ospita il cursore dentro l’editor, lasciando i dialoghi in primo piano.
+export function AssistenteVisivo(props: PropsVisivo) {
+  const [editor, impostaEditor] = useState<HTMLElement | null>(null);
+  const sede = /^\/azienda\/planimetrie\/[^/]+\/modifica\/?$/.test(props.pagina) ? "planimetria"
+    : /^\/azienda\/sopralluoghi\/[^/]+\/firma\/?$/.test(props.pagina) ? "firma" : null;
+  useEffect(() => {
+    if (!sede) return;
+    const aggiorna = () => impostaEditor(document.querySelector<HTMLElement>(`[data-silvio-editor="${sede}"]`));
+    const osservatore = new MutationObserver(aggiorna);
+    osservatore.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-silvio-editor"] });
+    aggiorna();
+    return () => osservatore.disconnect();
+  }, [sede]);
+  const contenuto = <ControlliVisivi {...props} />;
+  return sede && editor?.isConnected && editor.dataset.silvioEditor === sede ? createPortal(contenuto, editor) : contenuto;
+}
+
+type PropsVisivo = { risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
+
+function ControlliVisivi({ risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
+  const spazioPiede = useSpazioPiede(!!disponibile && (pagina.startsWith("/azienda/") || pagina.startsWith("/admin/marketing/preventivi/")));
   const [locali, elenco] = useState<PassoVisivo[]>();
   const percorso = percorsoModulo(pagina, ricerca);
   const dedicati = Object.hasOwn(percorsi, pagina) ? percorsi[pagina as keyof typeof percorsi] : undefined;
@@ -145,13 +167,13 @@ export function AssistenteVisivo({ pagina, avvio, disponibile, ricerca, guide, n
     elenco(dedicati ? undefined : [...trovati]);
     vai(0);
   }
-  if (disponibile && !passo && !(offerta && indice === -1)) return <div data-silvio-ui data-silvio-navigazione={navigazione} style={spazioPiede ? {bottom: `max(6rem, ${spazioPiede}px)`} : undefined} className="fixed bottom-24 right-3 z-30 max-w-[85vw] rounded-xl border bg-background text-sm shadow-md">
+  if (disponibile && !passo && !(offerta && indice === -1)) return <div data-silvio-ui data-silvio-navigazione={navigazione} style={spazioPiede ? {bottom: `max(6rem, ${spazioPiede}px)`} : undefined} className="hidden md:block fixed bottom-24 right-3 z-30 max-w-[85vw] rounded-xl border bg-background text-sm shadow-md">
     {indice === 0 && <p role="status" className="px-3 pt-2">Nessun controllo disponibile in questa vista.</p>}
-    <button type="button" className="min-h-11 px-3 font-medium" onClick={avvia}>{indice === 0 ? "Riprova" : "Mostrami dove"}</button>
+    <button type="button" data-silvio-avvio="" className="min-h-11 px-3 font-medium" onClick={avvia}>{indice === 0 ? "Riprova" : "Mostrami dove"}</button>
     {guide}
     {indice === 0 && <button type="button" className="px-3" onClick={() => vai(-2)}>Chiudi</button>}
   </div>;
-  if (offerta && indice === -1) return <aside className="fixed bottom-3 left-3 z-40 rounded-lg border bg-background p-3 shadow-lg">
+  if (offerta && indice === -1) return <aside className="hidden md:block fixed bottom-3 left-3 z-40 rounded-lg border bg-background p-3 shadow-lg">
     <button type="button" className="underline" onClick={() => vai(0)}>Serve aiuto con i campi?</button>
     <button type="button" className="ml-3" onClick={() => vai(-2)}>Ignora</button>
   </aside>;
@@ -181,7 +203,28 @@ export function AssistenteVisivo({ pagina, avvio, disponibile, ricerca, guide, n
           avvisa("");
           ascolta(!ascolto);
         }}>{ascolto ? "Ferma ascolto" : "Ascolta un comando"}</button></>}
+      <CorrezioniPagina />
+      {risorse}
       <p role="status">{errore}</p>
     </aside>
   </>;
+}
+
+function CorrezioniPagina() {
+  const [numero, aggiorna] = useState(0);
+  useEffect(() => {
+    const conta = () => aggiorna(campiDaCorreggere().length);
+    const osservatore = new MutationObserver(conta);
+    osservatore.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-invalid", "hidden", "disabled"] });
+    document.addEventListener("change", conta, true);
+    conta();
+    return () => { osservatore.disconnect(); document.removeEventListener("change", conta, true); };
+  }, []);
+  if (!numero) return null;
+  return <button type="button" className="my-2 block rounded border p-2 text-left font-medium" onClick={() => {
+    const campo = campiDaCorreggere()[0];
+    if (!campo) { aggiorna(0); return; }
+    campo.scrollIntoView({ block: "center" });
+    campo.focus({ preventScroll: true });
+  }}>Vai al primo campo da correggere ({numero})</button>;
 }

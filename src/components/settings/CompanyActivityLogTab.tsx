@@ -85,7 +85,7 @@ export default function CompanyActivityLogTab() {
 
       let query = supabase
         .from("company_activity_log")
-        .select("*", { count: "exact" })
+        .select("id,company_id,action,description,target_label,target_id,details,created_at,user_id,actor_name,actor_user_id,target_type", { count: "exact" })
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
         .range(from, to);

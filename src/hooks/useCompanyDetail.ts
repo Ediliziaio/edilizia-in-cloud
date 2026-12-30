@@ -272,7 +272,7 @@ export function useCompanyDetail(id: string | undefined) {
     queryKey: queryKeys.companyDetail.plan(company?.subscription_plan_id),
     queryFn: async () => {
       if (!company?.subscription_plan_id) return null;
-      const { data } = await supabase.from("subscription_plans").select("*").eq("id", company.subscription_plan_id).single();
+      const { data } = await supabase.from("subscription_plans").select("id,name,slug,description,price_monthly,price_yearly,max_orders,max_users,max_storage_mb,features,is_active,position,created_at,included_modules,sla_response_hours,sla_resolution_hours,trial_days,produttore_id,email_monthly_included,email_overage_price_eur,price_per_extra_render_eur,is_full_plan,monthly_free_ai_eur").eq("id", company.subscription_plan_id).single();
       return data;
     },
     enabled: !!company?.subscription_plan_id,
@@ -313,7 +313,7 @@ export function useCompanyDetail(id: string | undefined) {
     queryFn: async () => {
       // Solo piani globali (no piani ad hoc dei produttori). produttore_id non nei tipi → cast.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase as any).from("subscription_plans").select("*").eq("is_active", true).is("produttore_id", null).order("position");
+      const { data } = await (supabase as any).from("subscription_plans").select("id,name,slug,description,price_monthly,price_yearly,max_orders,max_users,max_storage_mb,features,is_active,position,created_at,included_modules,sla_response_hours,sla_resolution_hours,trial_days,produttore_id,email_monthly_included,email_overage_price_eur,price_per_extra_render_eur,is_full_plan,monthly_free_ai_eur").eq("is_active", true).is("produttore_id", null).order("position");
       return data || [];
     },
   });

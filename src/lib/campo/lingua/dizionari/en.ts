@@ -79,6 +79,7 @@ const dizionario: Dizionario = {
   "Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.": "Send a technical report to support. We’ll also try to notify the team by email.",
   "Dati condivisi con il team": "Data shared with the team",
   "Impossibile visualizzare la pagina": "Unable to display the page",
+  "La notifica contiene solo i dettagli tecnici mostrati qui e il numero della segnalazione.": "The notification contains only the technical details shown here and the report number.",
   "Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.": "If you’re signed in, the team also receives your profile name, email and company.",
   "Includi la sezione": "Include the section",
   "Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.": "We couldn’t confirm that your request was saved. Contact support via WhatsApp.",

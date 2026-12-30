@@ -330,7 +330,7 @@ async function caricaGriglieFamiglie(ids: string[]): Promise<Record<string, Grid
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function QuoteBuilder({ localEditor }: { localEditor?: { initial: QuoteDraft; projectContext?: QuoteWizardProjectContext; onChange: (draft: QuoteDraft) => void; onBack: () => void } } = {}) {
+export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaAdmin?: boolean; localEditor?: { initial: QuoteDraft; projectContext?: QuoteWizardProjectContext; onChange: (draft: QuoteDraft) => void; onBack: () => void } } = {}) {
   const tr = useT();
   const formId = useId();
   const localEditorInitial = useRef(localEditor?.initial);
@@ -354,6 +354,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   }, [companyId, id]);
   const { bonusMultipli: bonusMultipliEnabled } = useBonusFiscaliFlags();
   const navigate = useNavigate();
+  const listaPreventivi = areaAdmin ? "/admin/marketing/preventivi" : "/azienda/marketing/preventivi";
   const queryClient = useQueryClient();
   // Gate PER-AZIENDA. Vista margini (link "Margini", margini inline legacy) →
   // canViewMargins/Costs; azioni sul preventivo (override PDF) → canEditPreventivi.
@@ -912,9 +913,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   useEffect(() => {
     if (isEdit && quoteError) {
       toast.error(tr("Preventivo non trovato o non più accessibile."));
-      navigate("/azienda/marketing/preventivi");
+      navigate(listaPreventivi);
     }
-  }, [isEdit, quoteError, navigate, tr]);
+  }, [isEdit, quoteError, navigate, tr, listaPreventivi]);
 
   // Fetch lista commerciali attivi (per picker)
   const { data: salespeople = [] } = useQuery({
@@ -1853,7 +1854,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       draftHandedOffRef.current = true;
       newQuoteCompletedRef.current = true;
       clearQuoteDraft();
-      navigate(`/azienda/marketing/preventivi/${quoteId}/modifica`);
+      navigate(`${listaPreventivi}/${quoteId}/modifica`);
     } catch {
       setLocalDraftFailed(true);
       toast.error(tr("Impossibile trasferire la bozza: conserva questa pagina aperta."));
@@ -2408,12 +2409,12 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           toast.error(tr("Anteprima non riuscita"), {
             description: messaggioErrore(ePrev),
           });
-          navigate(`/azienda/marketing/preventivi/${quoteId}`);
+          navigate(`${listaPreventivi}/${quoteId}`);
         } finally {
           setAnteprimaLoading(false);
         }
       } else {
-        navigate(`/azienda/marketing/preventivi/${quoteId}`);
+        navigate(`${listaPreventivi}/${quoteId}`);
       }
     } catch (err: unknown) {
       const conflitto = isConflittoModifica(err);
@@ -2610,7 +2611,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         className="testata-pagina"
         title={localEditor ? tr("Editor classico · bozza AI locale") : isEdit ? tr("Modifica preventivo") : tr("Nuovo preventivo")}
         subtitle={!isEdit && localDraftSaved && !localDraftFailed ? tr("Bozza su questo dispositivo") : undefined}
-        leading={<Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => localEditor ? localEditor.onBack() : navigate("/azienda/marketing/preventivi")}
+        leading={<Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => localEditor ? localEditor.onBack() : navigate(listaPreventivi)}
           aria-label={localEditor ? tr("Torna alla chat") : tr("Torna ai preventivi")} title={localEditor ? tr("Torna alla chat") : tr("Preventivi")}><ArrowLeft className="h-4 w-4" /></Button>}
         actions={
           <>
@@ -4177,7 +4178,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           flottante 80px, md:hidden, z-40) copriva la parte bassa dell'action
           bar — incluso il CTA "Avanti/Salva" → non tappabile su telefono. Da md
           in su la nav non c'è e l'action bar torna a bottom-0. */}
-      <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 xl:left-[280px] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
+      <div data-ui="piede-preventivatore" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-0 left-0 right-0 xl:left-[280px] z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
         <div className="max-w-[1600px] mx-auto px-2.5 sm:px-4 md:pr-36 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Stato salvataggio: solo da sm (su mobile è rumore, sotto c'è il totale) */}
@@ -4295,7 +4296,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           if (!o && anteprimaPdf) {
             setAnteprimaPdf(null);
             if (pendingEditNavId) {
-              navigate(`/azienda/marketing/preventivi/${pendingEditNavId}/modifica`, { replace: true });
+              navigate(`${listaPreventivi}/${pendingEditNavId}/modifica`, { replace: true });
               setPendingEditNavId(null);
             }
           }
@@ -4316,7 +4317,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                 </Button>
                 {canEditPreventivi && (!existingQuote || preventivoInviabile(existingQuote.status)) && (
                   <Button type="button" className="min-h-11" onClick={() => navigate(
-                    `/azienda/marketing/preventivi/${anteprimaPdf.quoteId}`, { state: { apriInvioFirma: true } },
+                    `${listaPreventivi}/${anteprimaPdf.quoteId}`, { state: { apriInvioFirma: true } },
                   )}>
                     {tr("Invia per firma")}
                   </Button>

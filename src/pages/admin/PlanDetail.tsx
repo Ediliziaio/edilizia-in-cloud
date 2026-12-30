@@ -39,7 +39,7 @@ export default function PlanDetail() {
       if (!id) return null;
       const { data, error } = await supabase
         .from("subscription_plans")
-        .select("*")
+        .select("id,name,slug,description,price_monthly,price_yearly,max_orders,max_users,max_storage_mb,features,is_active,position,created_at,included_modules,sla_response_hours,sla_resolution_hours,trial_days,produttore_id,email_monthly_included,email_overage_price_eur,price_per_extra_render_eur,is_full_plan,monthly_free_ai_eur")
         .eq("id", id)
         .single();
       if (error) throw error;

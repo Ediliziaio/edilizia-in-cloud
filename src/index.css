@@ -910,6 +910,13 @@ label:has(> input.sr-only) { position: relative; }
    Forziamo colori leggibili usando le CSS variable del tema ATTIVO → corretto
    sia in chiaro che in scuro. !important per battere la specificità di sonner.
    ────────────────────────────────────────────────────────────────────────── */
+/* Dopo un reindirizzamento l’avviso può restare sopra il comando del cursore.
+   Lascia libera la notifica, anche quando il puntatore ne sospende la chiusura. */
+body:has([data-sonner-toast]) [data-silvio-ui][data-silvio-navigazione]:not([data-silvio-editor="firma"] *) {
+  top: 5rem;
+  bottom: auto !important;
+}
+
 [data-sonner-toast] [data-title] {
   color: hsl(var(--foreground)) !important;
 }

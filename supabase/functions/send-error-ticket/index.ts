@@ -20,54 +20,24 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
 
   try {
-    // ─── Auth utente — opzionale ma preferita per identificare il segnalante ──
-    let userId: string | null = null;
-    let userEmail: string | null = null;
-    let userName: string | null = null;
-    let companyId: string | null = null;
-    let companyName: string | null = null;
-
-    const authHeader = req.headers.get("Authorization");
-    if (authHeader) {
-      const token = authHeader.replace("Bearer ", "");
-      const { data: userResp } = await supabase.auth.getUser(token);
-      if (userResp.user) {
-        userId = userResp.user.id;
-        userEmail = userResp.user.email ?? null;
-
-        // Profile + company name
-        const { data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("first_name, last_name, company_id")
-          .eq("id", userId)
-          .maybeSingle();
-        if (profileError) console.error("[send-error-ticket] profilo non leggibile");
-        if (profile) {
-          userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null;
-          companyId = profile.company_id as string | null;
-          if (companyId) {
-            const { data: comp } = await supabase
-              .from("companies")
-              .select("name")
-              .eq("id", companyId)
-              .maybeSingle();
-            companyName = (comp?.name as string | null) ?? null;
-          }
-        }
-      }
-    }
-
     // ─── Parse body ───────────────────────────────────────────────────────
     const input = await req.json();
     if (typeof input?.error_message !== "string" || !input.error_message || typeof input.url !== "string" || !input.url) {
       return json({ error: "invalid_ticket" }, 400, corsHeaders);
     }
-    const body = diagnosticaPagina(input.error_name, input.url);
+    const body = diagnosticaPagina(input.error_name, input.url, input.error_message, input.stack);
+
+    // L’errore può precedere il login. Una sessione presentata va verificata,
+    // senza associare il profilo al ticket o riportarlo nella notifica.
+    const auth = req.headers.get("Authorization");
+    if (auth !== null) {
+      const token = /^Bearer ([^\s]+)$/i.exec(auth)?.[1];
+      if (!token) return json({ error: "invalid_session" }, 401, corsHeaders);
+      const { data, error } = await supabase.auth.getUser(token);
+      if (error || !data.user) return json({ error: "invalid_session" }, 401, corsHeaders);
+    }
 
     const timestamp = new Date().toISOString();
-    const userLabel = userName || userEmail || "Utente anonimo";
-    const companyLabel = companyName || "Azienda sconosciuta";
-
     // ─── Log su system_health_metrics ─────────────────────────────────────
     let ticketId: string | null = null;
     try {
@@ -79,11 +49,7 @@ Deno.serve(async (req) => {
           error_message: `[TICKET] ${body.error_name || "Error"}: ${body.error_message.substring(0, 400)}`,
           metadata: {
             ticket_opened: true,
-            user_id: userId,
-            user_name: userName,
-            user_email: userEmail,
-            company_id: companyId,
-            company_name: companyName,
+            stack: body.stack,
             url: body.url,
             timestamp,
           },
@@ -107,12 +73,9 @@ Deno.serve(async (req) => {
     // ─── Email al super admin, dal mittente comune ────────────────────────
     let emailed = false;
     try {
-      const subject = `Errore EiC — ${companyLabel} — ${body.url}`;
+      const subject = `Errore EiC — ${body.error_name} — ${body.url}`;
       const html = buildEmailHtml({
-        userLabel,
-        userEmail,
-        companyLabel,
-        companyId,
+        stack: body.stack,
         url: body.url,
         errorName: body.error_name,
         errorMessage: body.error_message,
@@ -126,10 +89,9 @@ Deno.serve(async (req) => {
         to: [SUPER_ADMIN_EMAIL],
         subject,
         html,
-        replyTo: userEmail || undefined,
         templateName: "segnalazione_errore",
         adminClient: supabase,
-        metadata: { ticket_id: ticketId, company_id: companyId },
+        metadata: { ticket_id: ticketId },
       });
       emailed = inviata.ok;
       if (!inviata.ok) console.error("[send-error-ticket] email non inviata", inviata.status);
@@ -160,10 +122,7 @@ function escapeHtml(s: string): string {
 }
 
 interface EmailParams {
-  userLabel: string;
-  userEmail: string | null;
-  companyLabel: string;
-  companyId: string | null;
+  stack?: string;
   url: string;
   errorName: string;
   errorMessage: string;
@@ -173,7 +132,6 @@ interface EmailParams {
 
 function buildEmailHtml(p: EmailParams): string {
   const path = p.url;
-  const userEmailLine = p.userEmail ? ` (${escapeHtml(p.userEmail)})` : "";
   return `<!DOCTYPE html>
 <html lang="it">
 <head><meta charset="UTF-8"></head>
@@ -185,10 +143,6 @@ function buildEmailHtml(p: EmailParams): string {
     <p style="color:#6b7280;font-size:14px;margin:0 0 24px">Il bottone "Invia ticket" è stato cliccato dalla schermata di errore dell'app.</p>
 
     <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
-      <tr><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;color:#6b7280;width:140px;font-size:13px">Utente</td>
-          <td style="padding:8px 0;border-bottom:1px solid #f3f4f6;font-weight:600;font-size:14px">${escapeHtml(p.userLabel)}${userEmailLine}</td></tr>
-      <tr><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;color:#6b7280;font-size:13px">Azienda</td>
-          <td style="padding:8px 0;border-bottom:1px solid #f3f4f6;font-weight:600;font-size:14px">${escapeHtml(p.companyLabel)}${p.companyId ? ` <span style="color:#9ca3af;font-weight:400;font-family:monospace;font-size:11px">${escapeHtml(p.companyId.substring(0, 8))}…</span>` : ""}</td></tr>
       <tr><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;color:#6b7280;font-size:13px">Pagina</td>
           <td style="padding:8px 0;border-bottom:1px solid #f3f4f6;font-family:monospace;font-size:13px;color:#dc2626">${escapeHtml(path)}</td></tr>
       <tr><td style="padding:8px 0;border-bottom:1px solid #f3f4f6;color:#6b7280;font-size:13px">Quando</td>
@@ -198,6 +152,8 @@ function buildEmailHtml(p: EmailParams): string {
 
     <h2 style="font-size:14px;margin:24px 0 8px;color:#374151">Errore</h2>
     <pre style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:12px;color:#991b1b;font-size:12px;overflow-x:auto;margin:0;white-space:pre-wrap;word-break:break-word"><strong>${escapeHtml(p.errorName || "Error")}</strong>: ${escapeHtml(p.errorMessage)}</pre>
+
+    ${p.stack ? `<h2 style="font-size:14px">Stack tecnico</h2><pre style="white-space:pre-wrap">${escapeHtml(p.stack)}</pre>` : ""}
 
     <p style="font-size:11px;color:#9ca3af;margin:24px 0 0;text-align:center">Inviato automaticamente da EdiliziaInCloud · ErrorBoundary</p>
   </div>
