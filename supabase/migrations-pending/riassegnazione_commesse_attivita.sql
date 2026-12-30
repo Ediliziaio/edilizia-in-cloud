@@ -1,8 +1,68 @@
 -- «Riassegna i dati a un altro utente» eliminando una persona spostava solo venditore, dipendente e
 -- subappaltatore: commesse e attività restavano senza assegnatario.
--- IN ATTESA: non applicata.
+-- IN ATTESA: non applicata. Provata il 30/12 in una transazione annullata sulla Demo 2.
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '20s';
+
+CREATE OR REPLACE FUNCTION public.notify_task_assigned() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE
+  v_body text;
+  v_titolo text;
+  v_pref_enabled boolean;
+BEGIN
+  IF NEW.assigned_to IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  -- Passo del flusso non ancora sbloccato: ci pensa sblocca_task_a_catena.
+  IF NEW.status = 'in_attesa' THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.assigned_to IS NOT DISTINCT FROM NEW.assigned_to THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.assigned_to = COALESCE(NEW.created_by, NEW.assigned_to) AND TG_OP = 'INSERT' THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT task_assigned_in_app INTO v_pref_enabled
+  FROM public.user_notification_preferences
+  WHERE user_id = NEW.assigned_to;
+
+  IF v_pref_enabled IS NOT NULL AND v_pref_enabled = false THEN
+    RETURN NEW;
+  END IF;
+
+  v_body := NEW.title;
+  IF NEW.due_date IS NOT NULL THEN
+    v_body := v_body || ' — Scadenza: ' || to_char(NEW.due_date::date, 'DD/MM/YYYY');
+  END IF;
+  v_titolo := CASE WHEN TG_OP = 'UPDATE' THEN 'Attività riassegnata a te' ELSE 'Nuova attività assegnata' END;
+
+  -- Eliminazione di un utente: il destinatario è già stato controllato da elimina_account_azienda.
+  IF current_setting('app.riassegnazione_account', true) = 'si' THEN
+    INSERT INTO public.notifications(company_id, user_id, type, title, body, entity_type, entity_id, action_url)
+    VALUES (NEW.company_id, NEW.assigned_to, 'task_assigned', v_titolo, v_body, 'task', NEW.id, '/azienda/attivita');
+    RETURN NEW;
+  END IF;
+
+  PERFORM create_notification(
+    NEW.company_id,
+    NEW.assigned_to,
+    'task_assigned',
+    v_titolo,
+    v_body,
+    'task',
+    NEW.id,
+    '/azienda/attivita'
+  );
+
+  RETURN NEW;
+END;
+$function$;
 
 CREATE OR REPLACE FUNCTION private.elimina_account_azienda(
  p_company uuid, p_user uuid, p_actor uuid, p_reassign uuid DEFAULT NULL,
@@ -78,6 +138,9 @@ BEGIN
  -- Col destinatario scelto passano anche commesse e attività da chiudere: senza, il DELETE del
  -- profilo le lascia senza assegnatario (ON DELETE SET NULL). Quelle completate non si riattribuiscono.
  IF p_reassign IS NOT NULL THEN
+  -- create_notification dal ruolo di servizio rifiuta le aziende con regole sulle risorse commerciali:
+  -- per queste righe l'avviso lo scrive direttamente notify_task_assigned.
+  PERFORM set_config('app.riassegnazione_account','si',true);
   UPDATE public.orders SET assigned_to=p_reassign WHERE assigned_to=p_user AND company_id=p_company;
   UPDATE public.tasks SET assigned_to=p_reassign
    WHERE assigned_to=p_user AND company_id=p_company AND status IS DISTINCT FROM 'completata'
@@ -85,6 +148,7 @@ BEGIN
    -- altrimenti la cancellazione intera fallirebbe.
    AND (activity_scope IS DISTINCT FROM 'ufficio' OR (public.e_persona_ufficio(p_reassign,p_company)
     AND (order_id IS NULL OR private.commessa_dell_azienda(order_id,p_company))));
+  PERFORM set_config('app.riassegnazione_account','',true);
  END IF;
  UPDATE public.salespeople SET user_id=p_reassign WHERE user_id=p_user AND company_id=p_company;
  GET DIAGNOSTICS n_salespeople=ROW_COUNT;

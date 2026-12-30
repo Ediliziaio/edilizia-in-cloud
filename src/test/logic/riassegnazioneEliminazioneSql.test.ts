@@ -20,8 +20,18 @@ beforeAll(async () => {
     alter table tasks add column if not exists activity_scope text default 'generale', add column if not exists order_id uuid;
     create or replace function public.e_persona_ufficio(uuid,uuid) returns boolean language sql as 'select false';
     create schema if not exists private;
-    create or replace function private.commessa_dell_azienda(uuid,uuid) returns boolean language sql as 'select true';`);
+    create or replace function private.commessa_dell_azienda(uuid,uuid) returns boolean language sql as 'select true';
+    alter table tasks add column if not exists title text default 'Attività', add column if not exists due_date date, add column if not exists created_by uuid;
+    create table if not exists notifications(company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
+    alter table notifications add column if not exists company_id uuid, add column if not exists user_id uuid, add column if not exists type text,
+      add column if not exists title text, add column if not exists body text, add column if not exists entity_type text,
+      add column if not exists entity_id uuid, add column if not exists action_url text;
+    create table if not exists user_notification_preferences(user_id uuid,task_assigned_in_app boolean);
+    -- Come in produzione per il ruolo di servizio, nelle aziende con regole sulle risorse commerciali.
+    create or replace function public.create_notification(uuid,uuid,text,text,text,text,uuid,text) returns uuid language plpgsql
+      as $f$ begin raise exception 'Authenticated resource-aware reader required'; end $f$;`);
   await db.exec(`begin;\n${leggi("supabase/migrations-pending/riassegnazione_commesse_attivita.sql")}\ncommit;`);
+  await db.exec(`create trigger avviso_attivita after update on tasks for each row execute function public.notify_task_assigned();`);
 }, 30_000);
 afterAll(async () => db?.close());
 
@@ -37,4 +47,5 @@ it("col destinatario passano commesse e attività aperte, non quelle completate"
   expect(await righe("select assigned_to a from orders where assigned_to is not null")).toEqual([nuovo]);
   expect(await righe("select assigned_to a from tasks where status='da_fare'")).toEqual([nuovo]);
   expect(await righe("select assigned_to a from tasks where status='completata'")).toEqual([user]);
+  expect(await righe("select user_id a from notifications")).toEqual([nuovo]);
 });
