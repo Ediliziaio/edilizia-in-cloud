@@ -16,7 +16,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const fmt = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
 
-export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fonte, localeIniziale }: { fonte?:FonteRichiestaPianta; localeIniziale?:string; documento: Planimetria; ambito: string; titolo?: string }) {
+export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fonte, localeIniziale, rimani }: { rimani?:boolean; fonte?:FonteRichiestaPianta; localeIniziale?:string; documento: Planimetria; ambito: string; titolo?: string }) {
   const t = useT();
   const titolo = titoloDato ?? t("Materiali da comprare");
   const [esporta,setEsporta] = useState(false);
@@ -61,7 +61,7 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fon
           <p className="text-xs text-muted-foreground">{t("Scegli i lavori e le stanze: la lista si calcola dalle misure della pianta, nell’ordine del cantiere. Rese tipiche, da confermare con le schede dei prodotti.")}</p>
         </div>
         <Button size="sm" variant="outline" disabled={esporta || !righe.length} onClick={scarica}>{esporta ? t("Preparo Excel…") : t("Scarica Excel")}</Button>
-        {fonte && <RichiestaMaterialiPianta fonte={fonte} righe={righe} locali={scelte}/>}
+        {fonte && <RichiestaMaterialiPianta rimani={rimani} fonte={fonte} righe={righe} locali={scelte}/>}
         {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
       </div>
       <div className="space-y-2 rounded-lg border bg-muted/30 p-3">

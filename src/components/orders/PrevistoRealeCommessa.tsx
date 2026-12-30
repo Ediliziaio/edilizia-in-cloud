@@ -4,6 +4,9 @@
  * stata salvata, e solo a chi vede i costi. Dove il reale manca lo dice, senza stimarlo.
  * Il calcolo è in `lib/planimetrie/previstoReale.ts`.
  */
+import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
+import { useOrderEconomicsBase } from "@/hooks/useOrderEconomicsBase";
+import type { EconItem } from "@/lib/orders/economics";
 import { Scale } from "lucide-react";
 import { usePrevistoReale } from "@/hooks/usePrevisioneLavoriCommessa";
 import { cn } from "@/lib/utils";
@@ -12,7 +15,7 @@ import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { TestataSezione } from "./SezioneCommessa";
 
-const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 const gg = (n: number) => `${n.toLocaleString("it-IT")} gg`;
 const MANCA = <span className="text-muted-foreground">manca</span>;
 
@@ -22,8 +25,23 @@ function Scarto({ previsto, reale }: { previsto: number; reale: number | null })
   return <span className={cn("tabular-nums", pct > 10 ? "text-red-700 dark:text-red-300" : pct < -10 ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>{pct > 0 ? "+" : ""}{pct}%</span>;
 }
 
-export function PrevistoRealeCommessa({ orderId, workStartDate, workEndDate }: { orderId: string; workStartDate: string | null; workEndDate: string | null }) {
-  const { salvata, confronto: c, isLoading } = usePrevistoReale(orderId, true, { inizio: workStartDate, fine: workEndDate });
+type Economia = { totale: number; items: EconItem[] };
+
+function MargineCommessa({ orderId, economia, chiusa, costo }: { orderId: string; economia: Economia; chiusa: boolean; costo: number | null }) {
+  const { actual, quality, isPending, isError } = useOrderEconomicsBase(orderId, economia.totale, economia.items);
+  if (isPending) return <p role="status">Lettura del margine…</p>;
+  if (isError || !quality.canShowMargin || costo === null || Math.abs(costo - actual.costs) > 0.01
+    || Math.abs(actual.revenue - actual.costs - actual.margin) > 0.01)
+    return <p role="status">Margine non disponibile. Verifica ricavi e costi registrati nella commessa.</p>;
+  return <div className="rounded-lg border p-3 text-sm tabular-nums">
+    <strong>{chiusa && quality.status === "ready" ? "Margine consuntivo" : "Margine parziale"} di commessa · {euro.format(actual.margin)} ({actual.marginPct.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%)</strong>
+    <p>Ricavi con varianti approvate {euro.format(actual.revenue)} − costi registrati {euro.format(actual.costs)}</p>
+    {quality.issues.map(i => <p key={i.code}>{i.label}</p>)}
+  </div>;
+}
+
+export function PrevistoRealeCommessa({ orderId, workStartDate, workEndDate, chiusa, economia }: { chiusa?: boolean; economia?: Economia; orderId: string; workStartDate: string | null; workEndDate: string | null }) {
+  const { salvata, confronto: c, isLoading, isError } = usePrevistoReale(orderId, true, { inizio: workStartDate, fine: workEndDate, chiusa });
   const scarto = (r: RigaConfronto) => (r.reale === null || !r.previsto ? null : r.reale / r.previsto - 1);
   const tab = useTabellaAScelta<RigaConfronto>("commessa_previsto_reale", [
     { chiave: "fase", titolo: "Fase", prima: true, classe: "py-1 font-medium", valore: (r) => r.fase },
@@ -32,6 +50,7 @@ export function PrevistoRealeCommessa({ orderId, workStartDate, workEndDate }: {
     { chiave: "scarto", titolo: "Scarto", destra: true, valore: scarto },
     { chiave: "giorni", titolo: "Giorni", destra: true, valore: (r) => r.giorniReali ?? r.giorniPrevisti },
   ]);
+  if (isError) return <p role="status">Confronto non disponibile. Verifica la previsione, i costi e i rapportini.</p>;
   if (!salvata || !c) return null;
   const quando = new Date(salvata.created_at).toLocaleDateString("it-IT");
   const TD = "px-2 py-1.5 text-right tabular-nums";
@@ -40,14 +59,17 @@ export function PrevistoRealeCommessa({ orderId, workStartDate, workEndDate }: {
       <div>
         <TestataSezione livello="h3" icona={<Scale />} titolo="Previsto e reale" />
         <p className="text-xs text-muted-foreground">
-          Previsione dalla pianta{salvata.variante_nome ? ` (${salvata.variante_nome}` : " ("}{salvata.versione ? `, versione ${salvata.versione}` : ""}) salvata il {quando}, contro costi e giorni registrati sulla commessa.
+          Previsione dalla pianta{salvata.variante_nome && ` · ${salvata.variante_nome}`}{salvata.versione && ` · versione ${salvata.versione}`} salvata il {quando}, contro costi e giorni registrati sulla commessa.
           {!c.chiusa && " I lavori non risultano finiti: il reale è parziale e crescerà."}
+          {salvata.planimetria_id && salvata.versione && <a className="ml-1 underline" href={percorsiPlanimetrie.pianta(salvata.planimetria_id, undefined, salvata.variante_id ? "progetto:" + salvata.variante_id : "fatto") + "&versione=" + salvata.versione}>Apri la pianta usata per la previsione</a>}
           {isLoading && " Lettura del reale…"}
         </p>
       </div>
+      {economia && <MargineCommessa orderId={orderId} economia={economia} chiusa={c.chiusa} costo={c.totale.reale} />}
+      <p className="text-xs text-muted-foreground">La previsione riguarda le lavorazioni della pianta salvata. Il consuntivo comprende tutta la commessa, anche le voci extra.</p>
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
         <div className="rounded-lg border bg-muted/30 p-3">
-          <dt className="text-xs text-muted-foreground">Spesa</dt>
+          <dt className="text-xs text-muted-foreground">Previsione → costi registrati</dt>
           <dd className="font-semibold tabular-nums">{euro.format(c.totale.previsto)} → {c.totale.reale === null ? MANCA : euro.format(c.totale.reale)}</dd>
           <dd className="text-xs"><Scarto previsto={c.totale.previsto} reale={c.totale.reale} /></dd>
         </div>

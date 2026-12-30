@@ -36,6 +36,7 @@ interface Props {
   limite?: number | null;
   parziale?: boolean;
   acquisti?: FonteRichiestaPianta;
+  fabbisogno?: React.ReactNode;
   mostraMargini?: boolean;
   titolo: string;
   planimetriaId: string;
@@ -56,7 +57,7 @@ export function PreventivoDaPiantaDialog(props: Props) {
   return props.aperto ? <OffertaPianta {...props} bozza={bozza} setBozza={setBozza} iva={iva} setIva={setIva} /> : null;
 }
 
-function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, limite, parziale, acquisti, mostraMargini, titolo, planimetriaId, versione, contactId }: Props & {
+function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, limite, parziale, acquisti, fabbisogno, mostraMargini, titolo, planimetriaId, versione, contactId }: Props & {
   bozza?: Tentativo;
   setBozza: (valore: Tentativo | undefined) => void;
   iva: string;
@@ -225,6 +226,11 @@ function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori,
           <SimulazioneMargine righe={righe} costi={costi} imposta={imposta} salva={salvaCosti} conserva={conserva}
             applica={rs=>{setRighe(rs);setInputPrezzi({});filtra(false);}}/>
         </fieldset>}
+        {acquisti && fabbisogno && !materiali.length && !cambiato && !inCorso && !riprendi && <details className="space-y-2 rounded-lg border p-3 text-xs">
+          <summary className="cursor-pointer">Nessuna fornitura esplicita · verifica il fabbisogno della pianta</summary>
+          <p>Stima indipendente dalle righe incluse nel preventivo. Seleziona stanze e lavorazioni, controlla sfridi, scorte e acquisti già effettuati. La richiesta resta in bozza separata.</p>
+          {fabbisogno}
+        </details>}
         {acquisti && materiali.length>0 && !cambiato && !inCorso && !riprendi && <div className="space-y-2 rounded-lg border p-3 text-xs">
           <p>Forniture incluse con ambiente · {materiali.length}. Solo materiali, senza prezzi né posa. La richiesta resta in bozza separata anche se annulli il preventivo.</p>
           <RichiestaMaterialiPianta rimani fonte={acquisti} righe={materiali} locali={locali}/>

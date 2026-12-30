@@ -7,6 +7,7 @@ import VisionKit
 final class CampoBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(CampoDocumentScannerPlugin())
+        if #available(iOS 16.0, *) { bridge?.registerPluginInstance(RilievoLiDARPlugin()) }
     }
 }
 

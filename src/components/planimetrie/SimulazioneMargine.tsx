@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { scenario, type Costi } from "@/lib/planimetrie/filiera";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +7,9 @@ import { importoRigaPianta, leggiPrezzoEuro, totaleRighe, type RigaProposta } fr
 
 export function SimulazioneMargine({righe,costi,imposta,salva,conserva,applica}:{righe:RigaProposta[];costi:Costi;imposta:(c:Costi)=>void;salva:boolean;conserva:(v:boolean)=>void;applica:(rs:RigaProposta[])=>void}) {
   const t=useT();
+  const [alternative, memorizza]=useState<Record<string,{righe:RigaProposta[];costi:Costi}>>({});
+  const [voce,scegli]=useState("");
+  const [descrizione,scrivi]=useState("");
 
   const incluse=righe.filter(r=>r.inclusa&&r.quantita>0);
   const ricavo=totaleRighe(incluse);
@@ -15,6 +19,7 @@ export function SimulazioneMargine({righe,costi,imposta,salva,conserva,applica}:
   const importo=voci.reduce((s,{r,costo})=>s+Math.round(importoRigaPianta({...r, prezzo: costo ?? 0}) * 100),0)/100;
   const mancanti=voci.filter(v=>v.costo===null).length;
   const margine=(Math.round(ricavo*100)-Math.round(importo*100))/100;
+  const scelta=incluse.find(r=>r.chiave===voce);
   if(!incluse.length)return null;
   return <details className="space-y-2 rounded-lg border p-3 text-xs">
     <summary className="cursor-pointer font-medium">{t("Simula il margine lordo · uso interno")}</summary>
@@ -27,6 +32,34 @@ export function SimulazioneMargine({righe,costi,imposta,salva,conserva,applica}:
           onChange={e=>imposta({...costi,[r.chiave]:e.target.value})}/>
       </label>)}
     </div>
+    <details className="space-y-2 rounded border p-2">
+      <summary className="cursor-pointer">Confronta materiali e servizi alternativi</summary>
+      <p>Conserva fino a tre configurazioni durante questa apertura. Prima di cambiare materiale salva la configurazione corrente. Quantità e unità restano quelle del computo.</p>
+      <select aria-label="Voce da sostituire" className="w-full border bg-background p-2" value={scelta?.chiave??""} onChange={e=>{scegli(e.target.value);scrivi("");}}>
+        <option value="">Scegli una voce</option>
+        {incluse.map(r=><option key={r.chiave} value={r.chiave}>{r.stanza} · {r.nome}</option>)}
+      </select>
+      {scelta && <>
+        <Input aria-label="Materiale o servizio alternativo" placeholder="Descrizione alternativa" maxLength={150} value={descrizione} onChange={e=>scrivi(e.target.value)}/>
+        <Button type="button" size="sm" disabled={!descrizione.trim()} onClick={()=>{
+          applica(righe.map(r=>r===scelta?{...r,nome:descrizione.trim(),prezzo:0,fonte:undefined}:r));
+          imposta({...costi,[voce]:""});scegli("");scrivi("");
+        }}>Sostituisci e azzera prezzo e costo</Button>
+      </>}
+      {["Base","Intermedia","Premium"].map(nome=>{
+        const dati=alternative[nome];
+        const totale=dati && totaleRighe(dati.righe);
+        const costo=dati && dati.righe.filter(r=>r.inclusa).reduce((s,r)=>s+Math.round(importoRigaPianta({...r,prezzo:leggiPrezzoEuro(dati.costi[r.chiave])??0})*100),0)/100;
+        return <div key={nome} className="flex flex-wrap items-center gap-2">
+          <span>{nome}{dati && " · "+euro(totale)+" · margine "+euro(totale-costo)}</span>
+          <Button type="button" size="sm" variant="outline" aria-label={"Memorizza "+nome}
+            disabled={!!mancanti || incluse.some(r=>!(r.prezzo>0))}
+            onClick={()=>memorizza({...alternative,[nome]:{righe,costi}})}>{dati?"Aggiorna":"Memorizza"}</Button>
+          {dati && <Button type="button" size="sm" variant="outline" aria-label={"Ripristina "+nome}
+            onClick={()=>{imposta(dati.costi);applica(dati.righe);scegli("");scrivi("");}}>Ripristina</Button>}
+        </div>;
+      })}
+    </details>
     <label className="flex items-center gap-2"><input type="checkbox" checked={salva} onChange={e=>conserva(e.target.checked)}/>Salva i costi unitari interni nella bozza</label>
     {salva && mancanti>0 && <p role="alert">Completa i costi o disattiva il salvataggio. Inserisci 0 solo per costi nulli.</p>}
     {!mancanti && <>

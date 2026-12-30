@@ -45,7 +45,8 @@ export function istantaneaPrevisione(p: Previsione, extraAccesi: readonly string
 export function previsioneSalvata(valore: unknown): Previsione | null {
   if (!valore || typeof valore !== "object") return null;
   const p = valore as Partial<Previsione>;
-  if (!Array.isArray(p.fasi) || typeof p.totale !== "number") return null;
+  if (!Array.isArray(p.fasi) || ![p.totale, p.manodopera, p.giorniCalendario, p.giorniLavoro].every(Number.isFinite)
+    || !p.fasi.every(f => f && typeof f.fase === "string" && Number.isFinite(f.importo) && Number.isFinite(f.giorni))) return null;
   return p as Previsione;
 }
 
@@ -107,7 +108,7 @@ export interface ConfrontoPrevistoReale {
   manodopera: { previsto: number; reale: number | null };
   giorniLavoro: { previsto: number; reale: number | null };
   giorniCalendario: { previsto: number; reale: number | null; fonte: "date" | "rapportini" | null };
-  /** La commessa ha una data di fine lavori passata: il reale non crescerà più. */
+  /** Stato della commessa, con ripiego sulle date per i vecchi dati. */
   chiusa: boolean;
 }
 
@@ -129,6 +130,7 @@ export function confrontoPrevistoReale(input: {
   inizioLavori: string | null;
   fineLavori: string | null;
   oggi?: string;
+  chiusa?: boolean;
 }): ConfrontoPrevistoReale {
   const { previsione: p, fasiCommessa, costoPerFase, rapportini } = input;
   const abbinate = new Map<FasePrevisione, { id: string; name: string }[]>();
@@ -145,8 +147,8 @@ export function confrontoPrevistoReale(input: {
     giorniPerFase.set(id, s);
   }
   const costo = (ids: readonly { id: string }[]) => {
-    if (!costoPerFase || !ids.length) return null;
-    return Math.round(ids.reduce((s, f) => s + (costoPerFase.get(f.id) ?? 0), 0) * 100) / 100;
+    if (!costoPerFase || !ids.length || ids.some(f => !Number.isFinite(costoPerFase.get(f.id)))) return null;
+    return Math.round(ids.reduce((s, f) => s + costoPerFase.get(f.id)!, 0) * 100) / 100;
   };
   const righe: RigaConfronto[] = p.fasi.map((f) => {
     const fasi = abbinate.get(f.fase) ?? [];
@@ -156,7 +158,7 @@ export function confrontoPrevistoReale(input: {
   const consuntivo = input.totaleReale?.consuntivo ?? null;
   const date = [...new Set((rapportini ?? []).map((r) => r.data_lavoro.slice(0, 10)))].sort();
   let calendario: ConfrontoPrevistoReale["giorniCalendario"] = { previsto: p.giorniCalendario, reale: null, fonte: null };
-  if (input.inizioLavori && input.fineLavori && input.fineLavori >= input.inizioLavori) calendario = { ...calendario, reale: giorniTra(input.inizioLavori, input.fineLavori), fonte: "date" };
+  if (input.chiusa !== false && input.inizioLavori && input.fineLavori && input.fineLavori >= input.inizioLavori) calendario = { ...calendario, reale: giorniTra(input.inizioLavori, input.fineLavori), fonte: "date" };
   else if (date.length) calendario = { ...calendario, reale: giorniTra(date[0], date[date.length - 1]), fonte: "rapportini" };
   const oggi = input.oggi ?? new Date().toLocaleDateString("en-CA");
   return {
@@ -166,6 +168,6 @@ export function confrontoPrevistoReale(input: {
     manodopera: { previsto: p.manodopera, reale: input.totaleReale?.manodopera ?? null },
     giorniLavoro: { previsto: p.giorniLavoro, reale: rapportini ? (date.length || null) : null },
     giorniCalendario: calendario,
-    chiusa: !!input.fineLavori && input.fineLavori.slice(0, 10) <= oggi,
+    chiusa: input.chiusa ?? (!!input.fineLavori && input.fineLavori.slice(0, 10) <= oggi),
   };
 }

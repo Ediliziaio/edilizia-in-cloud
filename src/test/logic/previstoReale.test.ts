@@ -88,3 +88,14 @@ describe("confrontoPrevistoReale", () => {
     expect(c.giorniCalendario).toEqual({ previsto: 30, reale: 12, fonte: "rapportini" });
   });
 });
+
+it("non chiude la commessa per data prevista e distingue costi assenti e zero", () => {
+  const dati: Parameters<typeof confrontoPrevistoReale>[0] = { previsione, costoPerFase:null, fasiCommessa: [{id:"1",name:"Demolizioni"},{id:"2",name:"Demolizioni"}],
+    totaleReale: null, rapportini:null, inizioLavori:"2024-01-01", fineLavori:"2024-02-01", chiusa:false };
+  const c = confrontoPrevistoReale({...dati,costoPerFase:new Map([["1",500]])});
+  expect(c.chiusa).toBe(false);
+  expect(c.giorniCalendario.reale).toBeNull();
+  expect(c.righe[0].reale).toBeNull();
+  expect(confrontoPrevistoReale({...dati,costoPerFase:new Map([["1",500],["2",0]])}).righe[0].reale).toBe(500);
+  expect(previsioneSalvata({...previsione,fasi:[null]})).toBeNull();
+});
