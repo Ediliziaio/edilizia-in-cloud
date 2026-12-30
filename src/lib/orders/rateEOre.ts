@@ -22,8 +22,10 @@ export async function rateIncassateAzienda(companyId: string, dal: string): Prom
  */
 export async function oreCommesse(companyId: string, commesse: string[], signal?: AbortSignal): Promise<Map<string, number>> {
   if (commesse.length === 0) return new Map();
-  const richiesta = supabase.rpc("ore_commesse" as never, { p_company_id: companyId, p_commesse: commesse } as never);
+  signal?.throwIfAborted();
+  const richiesta = supabase.rpc("ore_commesse" as never, { p_company_id: companyId, p_commesse: [...new Set(commesse)] } as never);
   const { data, error } = await (signal ? richiesta.abortSignal(signal) : richiesta);
   if (error) throw error;
+  signal?.throwIfAborted();
   return new Map(Object.entries((data ?? {}) as unknown as Record<string, number | string>).map(([id, ore]) => [id, Number(ore)]));
 }

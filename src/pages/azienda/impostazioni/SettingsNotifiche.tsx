@@ -5,7 +5,8 @@
  *   1. Avvisi — la campanella e le email delle attività (si salvano da soli: vedi AvvisiPerEvento)
  *   2. Orari di silenzio — valgono per i messaggi programmati e per le notifiche sul dispositivo
  *   3. Messaggi automatici dell'amministratore — canali e ordine in cui arrivano (chiusa)
- *   4. Messaggi programmati — solo per gli amministratori, in fondo (chiusa)
+ *   4. Messaggi all'azienda — solo per gli amministratori: chi riceve le email delle commesse generali e i
+ *      messaggi programmati (chiusa)
  *
  * Tabella: user_messaging_channels (1 riga per utente, upsert).
  * Auth: self-only via RLS (umc_self_read + umc_self_write).
@@ -24,6 +25,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { AvvisiPerEvento } from "@/components/notifications/AvvisiPerEvento";
+import { ChiRiceveEmailGenerali } from "@/components/notifications/ChiRiceveEmailGenerali";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,7 +120,7 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
   // Con l'àncora (…/notifiche#messaggi-automatici) la sezione chiusa si apre già aperta.
   const { hash, search } = useLocation();
   const navigate = useNavigate();
-  const messaggiAziendali = isAdmin && (hash === "#messaggi-programmati" || new URLSearchParams(search).get("tab") === "azienda");
+  const messaggiAziendali = isAdmin && (hash === "#messaggi-programmati" || hash === "#email-commesse-generali" || new URLSearchParams(search).get("tab") === "azienda");
   const cambiaAmbito = (ambito: "personale" | "azienda") => {
     const next = new URLSearchParams(search);
     next.set("tab", ambito);
@@ -467,7 +469,8 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
 
       </div>
       {messaggiAziendali && (
-        <div>
+        <div className="space-y-3">
+          <ChiRiceveEmailGenerali evidenziata={evidenziata === "email-commesse-generali"} />
           <SezioneImpostazione
             id="messaggi-programmati"
             titolo={t("Messaggi programmati")}

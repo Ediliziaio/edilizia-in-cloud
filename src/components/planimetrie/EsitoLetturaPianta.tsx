@@ -23,6 +23,15 @@ export function EsitoLetturaPianta({ pianta, sorgente, avvisi = [] }: { pianta: 
     </div>
     </details>
     <div className="mt-2 flex flex-wrap gap-2 text-xs">{[`${locali.length} ${locali.length === 1 ? "ambiente" : "ambienti"}`, `${aperture.filter((a) => a.tipo === "porta" || a.tipo === "varco").length} porte / passaggi`, `${aperture.filter((a) => a.tipo === "finestra" || a.tipo === "portafinestra").length} finestre / portefinestre`, `${elementi.length} arredi / sanitari`, ...(daChiarire ? [daChiarire === 1 ? t("1 riquadro da chiarire") : t("{n} riquadri da chiarire", { n: daChiarire })] : [])].map((s) => <span key={s} className="rounded-md bg-muted px-2 py-1">{s}</span>)}</div>
+    <details className="mt-2 text-xs">
+      <summary className="cursor-pointer">Controlla il riconoscimento piano per piano</summary>
+      {pianta.livelli.map(p=>{
+        const {muri,locali,aperture}=p.fatto;
+        const stime=[...muri,...locali,...aperture].filter(o=>o.origine==="stimata"||Object.values(o.origineMisure??{}).includes("stimata")).length;
+        return <p className="mt-2" key={p.id}>{p.nome} · {muri.length} muri · {locali.length} locali · {aperture.length} aperture · {stime} elementi con stime
+          {(!muri.length||!locali.length||!aperture.length)&&" · Confronta gli elementi mancanti con il documento"}</p>;
+      })}
+    </details>
     {avvisi.length > 0 && <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-orange-950">
       <p className="font-semibold">{t("Da verificare sul documento")}</p>
       <p className="mt-1">{avvisi[0]}</p>

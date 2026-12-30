@@ -173,9 +173,18 @@ export function FunzioniMisurate({ funzioni, riferimento }: { funzioni: Funzione
 
 const origini: Record<string, string> = { edge: "Funzione", cron: "Lavoro automatico", commesse: "Commesse", schermata: "Schermata dell’utente" };
 
-export function ErroriRecenti({ filtroIniziale = "", ricercaIniziale = "" }: { filtroIniziale?: string; ricercaIniziale?: string }) {
+type FiltriErrori = { filtroIniziale?: string; ricercaIniziale?: string };
+
+export function ErroriRecenti(props: FiltriErrori) {
   const piattaforma = useSegnalazioni();
   const schermate = useSchermateInErrore();
+  return <ListaErrori {...props} piattaforma={piattaforma} schermate={schermate} />;
+}
+
+export function ListaErrori({ piattaforma, schermate, filtroIniziale = "", ricercaIniziale = "" }: FiltriErrori & {
+  piattaforma: ReturnType<typeof useSegnalazioni>;
+  schermate: ReturnType<typeof useSchermateInErrore>;
+}) {
   const { isLoading, error } = piattaforma;
   const segnalazioni = [...(piattaforma.data ?? []), ...(schermate.data ?? [])].sort((a, b) => b.avvenuto_il.localeCompare(a.avvenuto_il));
   const adesso = new Date(Math.max(piattaforma.dataUpdatedAt, schermate.dataUpdatedAt)).toISOString();
@@ -266,6 +275,10 @@ const statiEmail: Record<ServizioRiga["stato"], { nome: string; tono: TonoNumero
 
 export function InviiEmail() {
   const invii = useInviiEmail();
+  return <ListaInvii invii={invii} />;
+}
+
+export function ListaInvii({ invii }: { invii: ReturnType<typeof useInviiEmail> }) {
   const [filtro, filtra] = useState("tutte");
   const [visibili, mostra] = useState(pagina);
   const dati = invii.data && riepilogoEmail(invii.data);

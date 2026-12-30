@@ -1,4 +1,5 @@
-import { getCorsHeaders } from "../_shared/headers.ts";
+import { servizioAuthIndisponibile } from "../_shared/erroreServizioAuth.ts";
+import { errorResponse, getCorsHeaders } from "../_shared/headers.ts";
 import { conMetriche } from "../_shared/withMetrics.ts";
 
 Deno.serve(conMetriche("check-login-security", async (req) => {
@@ -56,11 +57,15 @@ Deno.serve(conMetriche("check-login-security", async (req) => {
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     // Find user by email
-    const { data: profile } = await supabaseAdmin
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("id, company_id, first_name")
       .eq("email", email)
       .maybeSingle();
+
+    if (profileError) {
+      return errorResponse("Verifica del profilo non disponibile", 503, getCorsHeaders(req));
+    }
 
     // ── Registrazione dell'esito di un tentativo ──────────────────────────
     if (action === "record_failure" || action === "record_success") {
@@ -83,9 +88,12 @@ Deno.serve(conMetriche("check-login-security", async (req) => {
         // anonimo poteva sbloccare / azzerare il contatore di email arbitrarie.
         const authHeader = req.headers.get("Authorization");
         const jwt = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : "";
-        const { data: authData } = jwt
+        const { data: authData, error: authError } = jwt
           ? await supabaseAdmin.auth.getUser(jwt)
-          : { data: { user: null } };
+          : { data: { user: null }, error: null };
+        if (servizioAuthIndisponibile(authError)) {
+          return errorResponse("Verifica della sessione non disponibile", 503, getCorsHeaders(req));
+        }
         if (!authData?.user || authData.user.id !== profile.id) {
           return new Response(
             JSON.stringify({ ok: false, error: "unauthorized" }),
@@ -137,14 +145,13 @@ Deno.serve(conMetriche("check-login-security", async (req) => {
     // Check IP allowlist if company has one configured
     // Soglia e durata del blocco non si leggono più qui: le applica
     // `stato_blocco_accesso` nel database, insieme al conteggio.
-    let company: { allowed_ips: string[] | null } | null = null;
     if (profile.company_id && ip_address) {
       const { data: companyRow } = await supabaseAdmin
         .from("companies")
         .select("allowed_ips")
         .eq("id", profile.company_id)
         .single();
-      company = companyRow as typeof company;
+      const company: { allowed_ips: string[] | null } | null = companyRow;
 
       if (company?.allowed_ips && company.allowed_ips.length > 0) {
         const isAllowed = company.allowed_ips.some((allowedIp: string) => {

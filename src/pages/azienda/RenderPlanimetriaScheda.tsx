@@ -423,6 +423,7 @@ export default function RenderPlanimetriaScheda() {
           documento={documento} variante={ambito.slice(9)} livello={pianoConfronto.id}
           locale={pianoConfronto.id===livello.id ? ambienteAttivo?.id : undefined}
           titolo={data.riga.titolo} versione={data.versione.numero} pianta={id} cliente={data.riga.contact_id}
+          leggiScorte={permessi.canViewWarehouse} commessaAcquisti={permessi.canManagePurchasing ? data.riga.order_id : null}
           mostraMargini={permessi.canViewCosts && permessi.canViewMargins} companyId={data.riga.company_id}
           modifica={!!permessi.canEditPreventivi && !sola} verificato={!!controlloViste?.ok}
           verifica={()=>vaiAllaScheda("verifica")} scegli={scegliVariante} />
@@ -748,7 +749,7 @@ export default function RenderPlanimetriaScheda() {
         <FabbisognoMateriali key={JSON.stringify([id, data.versione.numero,ambito,livello.id,selezionato])}
           documento={documento} ambito={ambito} localeIniziale={ambienteAttivo?.id}
           fonte={!sola && !bozzaInterni && conVariante && permessi.canManagePurchasing && data.riga.order_id
-            ? {pianta:id,versione:data.versione.numero,variante:ambito.slice(9),commessa:data.riga.order_id,verificata:!!controlloViste?.ok}
+            ? {aziendaScorte:permessi.canViewWarehouse?data.riga.company_id:undefined,pianta:id,versione:data.versione.numero,variante:ambito.slice(9),commessa:data.riga.order_id,verificata:!!controlloViste?.ok}
             : undefined} />
       </div>
 

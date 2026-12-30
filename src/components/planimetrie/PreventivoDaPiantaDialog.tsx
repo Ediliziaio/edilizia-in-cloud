@@ -1,3 +1,5 @@
+import { costoUnitario, fornitureOfferta, type Costi } from "@/lib/planimetrie/filiera";
+import { RichiestaMaterialiPianta, type FonteRichiestaPianta } from "./RichiestaMaterialiPianta";
 import { SimulazioneMargine } from "./SimulazioneMargine";
 import { BudgetOfferta } from "./BudgetOfferta";
 /**
@@ -33,6 +35,7 @@ interface Props {
   daVariante?: RigaProposta[];
   limite?: number | null;
   parziale?: boolean;
+  acquisti?: FonteRichiestaPianta;
   mostraMargini?: boolean;
   titolo: string;
   planimetriaId: string;
@@ -53,7 +56,7 @@ export function PreventivoDaPiantaDialog(props: Props) {
   return props.aperto ? <OffertaPianta {...props} bozza={bozza} setBozza={setBozza} iva={iva} setIva={setIva} /> : null;
 }
 
-function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, limite, parziale, mostraMargini, titolo, planimetriaId, versione, contactId }: Props & {
+function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori, daVariante, limite, parziale, acquisti, mostraMargini, titolo, planimetriaId, versione, contactId }: Props & {
   bozza?: Tentativo;
   setBozza: (valore: Tentativo | undefined) => void;
   iva: string;
@@ -65,6 +68,12 @@ function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori,
   const queryClient = useQueryClient();
   const iniziali = useMemo(() => daVariante ?? (lavori ? righeDaLavori(lavori) : []), [lavori, daVariante]);
   const [righe, setRighe] = useState<RigaProposta[]>(iniziali);
+  const [costi, imposta]=useState<Costi>({});
+  const [salvaCosti, conserva]=useState(false);
+  const conCosti=mostraMargini && salvaCosti;
+  const selezionate=righe.filter(r=>r.inclusa && r.quantita>0);
+  const incompleto=conCosti && selezionate.some(r=>costoUnitario(costi,r.chiave)===null);
+  const {materiali,locali}=fornitureOfferta(righe);
   const [nome, setNome] = useState(`Lavori — ${titolo}`);
   const [origine] = useState(iniziali);
   const [inputPrezzi, setInputPrezzi] = useState<Record<string,string>>({});
@@ -88,8 +97,9 @@ function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori,
 
   const crea = async () => {
     const companyId = effectiveCompany?.id;
-    if (!companyId || !user?.id || cambiato || senzaMisura || errate || occupato.current) return;
+    if (!companyId || !user?.id || cambiato || senzaMisura || errate || incompleto || occupato.current) return;
     const items = itemsPreventivo(righe, Number(iva));
+    if(conCosti) items.forEach((v,i)=>{v.prezzo_acquisto=costoUnitario(costi,selezionate[i].chiave)??0;});
     if (!items.length) { toast.error(tr("Nessuna riga da mettere nel preventivo.")); return; }
     occupato.current = true;
     setInCorso(true);
@@ -211,10 +221,17 @@ function OffertaPianta({ bozza, setBozza, iva, setIva, aperto, onChiudi, lavori,
         <p className="text-right text-sm">{tr("Imponibile")} <span className="font-semibold">{euro(imponibile)}</span> · IVA {iva}% {euro(imponibile * Number(iva) / 100)} · <span className="font-semibold">{tr("Totale {valore}", { valore: euro(imponibile * (1 + Number(iva) / 100)) })}</span></p>
         {daVariante && <p className="text-right text-xs" role="status">{tr("Imponibile iniziale")} {euro(totaleRighe(iniziali))} · {tr("Differenza")} {euro((Math.round(imponibile*100)-Math.round(totaleRighe(iniziali)*100))/100)}</p>}
         {!!limite && <BudgetOfferta limite={limite} importo={imponibile} incompleto={!!parziale || incluse<righe.length || errate}/>}
-        {aperto && mostraMargini && <SimulazioneMargine righe={righe}/>}
+        {aperto && mostraMargini && <fieldset disabled={inCorso} className="min-w-0">
+          <SimulazioneMargine righe={righe} costi={costi} imposta={imposta} salva={salvaCosti} conserva={conserva}
+            applica={rs=>{setRighe(rs);setInputPrezzi({});filtra(false);}}/>
+        </fieldset>}
+        {acquisti && materiali.length>0 && !cambiato && !inCorso && !riprendi && <div className="space-y-2 rounded-lg border p-3 text-xs">
+          <p>Forniture incluse con ambiente · {materiali.length}. Solo materiali, senza prezzi né posa. La richiesta resta in bozza separata anche se annulli il preventivo.</p>
+          <RichiestaMaterialiPianta rimani fonte={acquisti} righe={materiali} locali={locali}/>
+        </div>}
         <DialogFooter>
           <Button variant="outline" onClick={onChiudi} disabled={inCorso}>{tr("Annulla")}</Button>
-          <Button onClick={crea} disabled={inCorso || cambiato || senzaMisura || errate || imponibile <= 0}>{inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{riprendi ? tr("Riprova salvataggio") : tr("Crea il preventivo")}</Button>
+          <Button onClick={crea} disabled={inCorso || cambiato || senzaMisura || errate || incompleto || imponibile <= 0}>{inCorso && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{riprendi ? tr("Riprova salvataggio") : tr("Crea il preventivo")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

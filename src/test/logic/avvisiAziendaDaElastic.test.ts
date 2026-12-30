@@ -69,6 +69,12 @@ describe("gli avvisi dell'azienda ai suoi escono da Elastic, non da Resend", () 
     });
   }
 
+  it("gli avvisi delle commesse generali partono anche con il credito email a zero", () => {
+    const codice = leggi("generali-avvisi/index.ts");
+    expect(codice).toContain("skipCredits: true,");
+    expect(codice).not.toContain("skipCredits: false");
+  });
+
   it("notifiche delle automazioni: il ripiego usa il mittente verificato su Elastic", () => {
     const codice = leggi("process-automation/index.ts");
     expect(codice).toContain('resolveSender(null, "marketing", supabase, { senzaSuffisso: true })');

@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TestataPlanimetrie } from "@/components/planimetrie/render/TestataPlanimetrie";
-import { chiaviPlanimetrie, creaPlanimetria, salvaNuovaVersione, type AssociazioniPlanimetria, type OrigineVersione } from "@/lib/planimetrie/archivio";
+import { caricaPlanimetria, chiaviPlanimetrie, creaPlanimetria, salvaNuovaVersione, type AssociazioniPlanimetria, type OrigineVersione } from "@/lib/planimetrie/archivio";
 import { percorsoProgettoAssociato, percorsoVariantePlanimetria, percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import { apriComputoDaVariante } from "@/lib/planimetrie/computoDaVariante";
 import { useAuth } from "@/contexts/AuthContext";
@@ -175,6 +175,8 @@ export function EditorConSalvataggio({
   const puoModificareDisegno = !solaLettura && (nelComputo?.modifica ?? true);
   const { user, effectiveCompany } = useAuth();
   const [conflitto, setConflitto] = useState<string | null>(null);
+  const [unione,impostaUnione]=useState<{doc:Planimetria;numero:number}>();
+  const [unendo,attendiUnione]=useState(false);
   const versioneBase = useRef(versioneAttesa);
   const [versioneSalvata, setVersioneSalvata] = useState(versioneAttesa);
   const avvisaVersione = useCallback(()=>setConflitto(MESSAGGIO_CONFLITTO),[]);
@@ -385,6 +387,28 @@ export function EditorConSalvataggio({
     continua: destinazione => void salva(destinazione),
   } : undefined;
 
+  async function integra(){
+    const corrente=documento.current;
+    const base=salvataNellEditor.current;
+    if(!planimetriaId||!corrente||!base||salvando||unendo||!versioneBase.current)return;
+    attendiUnione(true);
+    try{
+      const {unisciPiani}=await import("@/lib/planimetrie/unisciPiani");
+      const {riga,versione}=await caricaPlanimetria(planimetriaId);
+      if(riga.company_id!==companyId||versione.numero<=versioneBase.current||documento.current!==corrente||base!==salvataNellEditor.current){
+        throw new Error("Versione o disegno cambiati. Riprova il confronto.");
+      }
+      const doc=unisciPiani(JSON.parse(base),corrente,versione.documento);
+      salvataNellEditor.current=JSON.stringify(versione.documento);
+      versioneBase.current=versione.numero;
+      setVersioneSalvata(versione.numero);
+      impostaUnione({doc,numero:versione.numero});
+      setConflitto(null);
+      suCambio(doc);
+      toast.success("Unione aperta nell’editor. Verifica e salva le modifiche.");
+    }catch(e){toast.error(e instanceof Error?e.message:"Impossibile rileggere il progetto.");}
+    finally{attendiUnione(false);}
+  }
   const statoPianta = anteprimaChat ? tr("Anteprima della chat") : modificata ? tr("Modifiche da salvare") : nuova ? "" : tr("Versione salvata");
   const azioni = (
     <>
@@ -446,7 +470,15 @@ export function EditorConSalvataggio({
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span className="flex-1">{conflitto}</span>
-          <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          {modificata && !nelComputo && !onSalvata && !creataQui && !anteprimaChat && puoModificareDisegno && <>
+            <Button size="sm" disabled={unendo||salvando} onClick={()=>void integra()}>Unisci piani o varianti distinti</Button>
+            <Button size="sm" variant="outline" onClick={async()=>{
+              const {scaricaBlob}=await import("@/components/orders/generali/vendita/scarica");
+              if(documento.current)scaricaBlob(new Blob([JSON.stringify(documento.current)],{type:"application/json"}),"pianta-locale-v"+versioneSalvata+".json");
+            }}>Scarica copia locale</Button>
+            <p className="text-xs">L’unione riapre il disegno e azzera la cronologia locale di Annulla. Se entrambi avete modificato la stessa variante, le modifiche restano separate.</p>
+          </>}
+          <Button size="sm" variant="outline" disabled={unendo} onClick={() => window.location.reload()}>
             <RotateCcw className="mr-2 h-4 w-4" /> {tr("Ricarica")}
           </Button>
         </div>
@@ -466,7 +498,7 @@ export function EditorConSalvataggio({
       {/* Rileggere o confermare la scala riapre l'editor da capo: mentre si salva non si può, o la pianta nascerebbe due volte. */}
       {!creataQui && sopra && <fieldset disabled={salvando} className="contents">{sopra}</fieldset>}
 
-      <EditorPlanimetria menuDiFianco={!nelComputo && !intero} impiantiIniziali={impiantiIniziali} companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1 md:min-h-[480px]"} piantaIniziale={iniziale} livelloIniziale={livelloIniziale} propostaIniziale={propostaIniziale}
+      <EditorPlanimetria key={unione?.numero??"inizio"} menuDiFianco={!nelComputo && !intero} impiantiIniziali={impiantiIniziali} companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1 md:min-h-[480px]"} piantaIniziale={unione?.doc??iniziale} livelloIniziale={unione?dove.livelloId:livelloIniziale} propostaIniziale={unione?(dove.ambito.startsWith("progetto:")?dove.ambito.slice(9):undefined):propostaIniziale}
         verificaIniziale={verificaIniziale} muroIniziale={muroIniziale} vistaIniziale={vistaIniziale}
         memoriaVista={planimetriaId && !nelComputo ? chiaveVista(companyId, planimetriaId) : undefined}
         onChange={suCambio} onContesto={cambiaContesto} onAnteprimaChat={cambiaStatoChat} ricalco={ricalcoEditor} sorgenteDocumento={sorgenteDocumento}

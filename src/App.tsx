@@ -1,6 +1,7 @@
 // Prima del router: vedi il commento nel file.
 import { FasciaVisitaDiRiserva, RitornoDallaVisita } from "@/components/visita/FasciaVisita";
 import "@/lib/guardiaIndietro";
+import { shouldRetryQuery } from "@/lib/queryRetryPolicy";
 import { ascoltaCalendario } from "@/lib/programmazione/aggiornaCalendario";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { FinancialRefreshBridge } from "@/components/orders/FinancialRefreshBridge";
@@ -376,36 +377,6 @@ const VsTeamSystem  = lazy(() => import("@/pages/confronto/VsTeamSystem"));
 const VsExcel       = lazy(() => import("@/pages/confronto/VsExcel"));
 const VsBuildertrend = lazy(() => import("@/pages/confronto/VsBuildertrend"));
 
-const isNonRetriableQueryError = (error: unknown) => {
-  // PostgREST restituisce anche oggetti semplici con messaggi tradotti.
-  // Non ripetere una query cancellata dal server o rifiutata dai permessi.
-  if (error && typeof error === "object" && "code" in error &&
-      ["57014", "42501", "PGRST301"].includes(String(error.code))) return true;
-  const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-  return (
-    message.includes("timeout") ||
-    message.includes("aborted") ||
-    message.includes("aborterror") ||
-    message.includes("jwt") ||
-    message.includes("permission") ||
-    message.includes("not authorized") ||
-    message.includes("unauthorized") ||
-    message.includes("forbidden") ||
-    message.includes("401") ||
-    message.includes("403") ||
-    message.includes("404")
-  );
-};
-
-// v8.6.101 — retry policy meno aggressiva per network glitch mobile/cantiere.
-// Prima: 1 solo retry → mobile flaky network → toast errore frequente.
-// Dopo: max 2 retry con backoff (gestito da react-query default = exponential).
-// Errori non-retriable (auth, 4xx user-fault) sempre saltati.
-const shouldRetryQuery = (failureCount: number, error: unknown) => {
-  if (isNonRetriableQueryError(error)) return false;
-  return failureCount < 2;
-};
-
 const DEFAULT_QUERY_STALE_TIME_MS = isNative ? 10 * 60 * 1000 : 5 * 60 * 1000;
 const DEFAULT_QUERY_GC_TIME_MS = isNative ? 60 * 60 * 1000 : 30 * 60 * 1000;
 
@@ -415,9 +386,7 @@ const queryClient = new QueryClient({
       // Velocity — log ogni query-error in Sentry con contesto minimo ma utile.
       // Se Sentry non è attivo, captureVelocityError fa console.warn in dev (no-op in prod).
       try {
-        captureVelocityError("query", error, {
-          queryKey: JSON.stringify(query.queryKey).slice(0, 200),
-        });
+        captureVelocityError("query", error);
       } catch {
         /* noop — il reporter di errori non deve sollevare errori */
       }
@@ -459,11 +428,7 @@ const queryClient = new QueryClient({
       if (httpStatus === 402 || (gate.open && Date.now() - gate.apertoAt < 3000)) return;
 
       try {
-        captureVelocityError("mutation", error, {
-          mutationKey: mutation.options.mutationKey
-            ? JSON.stringify(mutation.options.mutationKey).slice(0, 200)
-            : undefined,
-        });
+        captureVelocityError("mutation", error);
       } catch {
         /* noop */
       }

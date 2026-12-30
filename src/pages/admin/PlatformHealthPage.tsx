@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Activity, AlertTriangle, Bot, Clock, Gauge, Mail, Plug, RefreshCw, Timer } from "lucide-react";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { RenderAiChiavi } from "@/components/admin/RenderAiChiavi";
-import { ErroriRecenti, FunzioniMisurate, InviiEmail, JobPianificati } from "@/components/admin/platform-health/HealthLists";
+import { ListaErrori, FunzioniMisurate, ListaInvii, JobPianificati } from "@/components/admin/platform-health/HealthLists";
 import { Panoramica } from "@/components/admin/platform-health/Panoramica";
 import { PersoneSenzaEmail } from "@/components/admin/platform-health/PersoneSenzaEmail";
 import { Prestazioni } from "@/components/admin/platform-health/Prestazioni";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 export { ErroriRecenti } from "@/components/admin/platform-health/HealthLists";
 
+const Continuita = lazy(() => import("@/components/admin/platform-health/Continuita"));
 const ConnessioniPage = lazy(() => import("@/pages/admin/ConnessioniPage"));
 const SyncLogs = lazy(() => import("@/pages/admin/SyncLogs"));
 const AIHealthDashboard = lazy(() => import("@/components/admin/ai-monitor/AIHealthDashboard").then((m) => ({ default: m.AIHealthDashboard })));
@@ -34,6 +35,7 @@ const TUTTE = [
   { id: "funzioni", label: "Funzioni", icon: Gauge },
   { id: "prestazioni", label: "Velocità", icon: Timer },
   { id: "diagnostica", label: "AI", icon: Bot },
+  { id: "continuita", label: "Continuità", icon: Activity, soloSuper: true },
   { id: "connessioni", label: "Connessioni", icon: Plug, soloSuper: true },
   { id: "sync", label: "Sincronizzazioni", icon: RefreshCw },
 ] as const;
@@ -46,7 +48,7 @@ export default function PlatformHealthPage() {
   const queryClient = useQueryClient();
   const { permissions } = useSuperAdminPermissions();
   const sezioni = TUTTE.filter((s) => !("soloSuper" in s) || permissions.super_admin);
-  const { salute, problemi, email, incomplete, nonLette, inAttesa } = useSalutePiattaforma();
+  const { salute, letture, problemi, email, incomplete, nonLette, inAttesa } = useSalutePiattaforma();
   const { data, isLoading, isFetching, isError, refetch } = salute;
   const fetchingSegnalazioni = useIsFetching({ queryKey: segnalazioniKey });
   const fetchingPrestazioni = useIsFetching({ queryKey: prestazioniKey });
@@ -107,14 +109,15 @@ export default function PlatformHealthPage() {
         {tab === "prestazioni" && <Prestazioni />}
         {tab === "panoramica" && data && <Panoramica salute={data} problemi={problemi} vai={vai}
           email={email && riepilogoEmail(email)} inAttesa={inAttesa} incomplete={incomplete} nonLette={nonLette} />}
-        {tab === "segnalazioni" && <ErroriRecenti key={filtro + cerca} filtroIniziale={filtro} ricercaIniziale={cerca} />}
-        {tab === "email" && <div className="space-y-3"><InviiEmail /><PersoneSenzaEmail /></div>}
+        {tab === "segnalazioni" && <ListaErrori piattaforma={letture.piattaforma} schermate={letture.schermate} key={filtro + cerca} filtroIniziale={filtro} ricercaIniziale={cerca} />}
+        {tab === "email" && <div className="space-y-3"><ListaInvii invii={letture.invii} /><PersoneSenzaEmail /></div>}
         {tab === "job" && data && <JobPianificati key={filtro} job={data.job} jobFalliti={data.job_falliti}
           riferimento={data.calcolato_il} filtroIniziale={filtro in statiJob ? filtro : "tutti"} />}
         {tab === "funzioni" && data && <FunzioniMisurate funzioni={soloFunzioni(data.funzioni)} riferimento={data.calcolato_il} />}
         <div hidden={tab !== "diagnostica"}><RenderAiChiavi /></div>
         <Suspense fallback={<Skeleton className="h-48 w-full" />}>
           {tab === "diagnostica" && permissions.super_admin && <AIHealthDashboard />}
+          {tab === "continuita" && permissions.super_admin && <Continuita salute={data} problemi={problemi} parziale={isError || inAttesa || nonLette.length > 0} />}
           {tab === "connessioni" && <PaginaIncorporata><ConnessioniPage /></PaginaIncorporata>}
           {tab === "sync" && <SyncLogs />}
         </Suspense>
