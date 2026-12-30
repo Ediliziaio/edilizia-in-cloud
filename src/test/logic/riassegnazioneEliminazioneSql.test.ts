@@ -30,7 +30,7 @@ beforeAll(async () => {
     -- Come in produzione per il ruolo di servizio, nelle aziende con regole sulle risorse commerciali.
     create or replace function public.create_notification(uuid,uuid,text,text,text,text,uuid,text) returns uuid language plpgsql
       as $f$ begin raise exception 'Authenticated resource-aware reader required'; end $f$;`);
-  await db.exec(`begin;\n${leggi("supabase/migrations-pending/riassegnazione_commesse_attivita.sql")}\ncommit;`);
+  await db.exec(`begin;\n${leggi("supabase/migrations/20300204090000_riassegnazione_commesse_attivita.sql")}\ncommit;`);
   await db.exec(`create trigger avviso_attivita after update on tasks for each row execute function public.notify_task_assigned();`);
 }, 30_000);
 afterAll(async () => db?.close());

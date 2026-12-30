@@ -1,6 +1,6 @@
 -- «Riassegna i dati a un altro utente» eliminando una persona spostava solo venditore, dipendente e
 -- subappaltatore: commesse e attività restavano senza assegnatario.
--- IN ATTESA: non applicata. Provata il 30/12 in una transazione annullata sulla Demo 2.
+-- Provata il 30/12 in una transazione annullata sulla Demo 2; applicata con il sì di Florin.
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '20s';
 
