@@ -1,3 +1,4 @@
+import { campiPreventivoUfficio } from "@/lib/campiPreventivoUfficio";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { prefillDaPreventivo, preventivoNonVinto, type QuotePrefill } from "@/lib/preventivi/prefillPreventivo";
@@ -25,7 +26,7 @@ export function useQuotePrefill(quoteId: string | null | undefined) {
 
       const { data: quote, error: qErr } = await supabase
         .from("quotes")
-        .select("*")
+        .select(campiPreventivoUfficio)
         .eq("id", quoteId)
         .single();
       if (qErr) throw qErr;

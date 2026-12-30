@@ -10,7 +10,7 @@ import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { PiantaDalTelefono } from "@/components/planimetrie/PiantaDalTelefono";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
-import { type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 // Le pagine si caricano col ritentativo: dopo un deploy i chunk vecchi non
 // esistono più e senza questo la pagina va in errore (vedi lazyWithRetry).
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
@@ -632,6 +632,17 @@ function CompanyAppGuard({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+const CursoreEditor = lazy(() => import("@/components/silvio/CursoreModuli"));
+
+// Gli editor a pagina intera non montano CompanyLayout. Nell'iframe il
+// cursore è gestito dalla pagina ospite, senza un secondo pannello.
+function EditorAssistito({ children }: { children: ReactNode }) {
+  const abilitato = ["https://ojjgctdghqlenokuzxnm.supabase.co", "https://rsbrguhkodgnqfomrevo.supabase.co"]
+    .includes(import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, ""));
+  return <>{children}{abilitato && window.self === window.top &&
+    <Suspense fallback={null}><CursoreEditor /></Suspense>}</>;
+}
+
 export default function CompanyRoutesContainer() {
   return (
     <Routes>
@@ -641,7 +652,7 @@ export default function CompanyRoutesContainer() {
         element={
           <ProtectedRoute allowedRoles={[...COMPANY_ROLES]}>
             <ErrorBoundary title="Errore nel builder automazioni">
-              {withCompanyPermission("canViewMarketingAutomations", <MarketingAutomationBuilder />)}
+              {withCompanyPermission("canViewMarketingAutomations", <EditorAssistito><MarketingAutomationBuilder /></EditorAssistito>)}
             </ErrorBoundary>
           </ProtectedRoute>
         }
@@ -651,7 +662,7 @@ export default function CompanyRoutesContainer() {
         element={
           <ProtectedRoute allowedRoles={[...COMPANY_ROLES]}>
             <ErrorBoundary title="Errore nel builder automazioni">
-              {withCompanyPermission("canViewMarketingAutomations", <MarketingAutomationBuilder />)}
+              {withCompanyPermission("canViewMarketingAutomations", <EditorAssistito><MarketingAutomationBuilder /></EditorAssistito>)}
             </ErrorBoundary>
           </ProtectedRoute>
         }
@@ -666,7 +677,7 @@ export default function CompanyRoutesContainer() {
         element={
           <ProtectedRoute allowedRoles={[...COMPANY_ROLES]}>
             <ErrorBoundary title="Errore nel render builder">
-              {withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderNew /></RenderAiAzione></FeatureRoute>)}
+              {withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><EditorAssistito><RenderNew /></EditorAssistito></RenderAiAzione></FeatureRoute>)}
             </ErrorBoundary>
           </ProtectedRoute>
         }

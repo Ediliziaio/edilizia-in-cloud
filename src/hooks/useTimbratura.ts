@@ -80,7 +80,7 @@ export function useMyTodayTimbrature(profiloId: string | undefined) {
       if (!companyId || !profiloId) return [];
       const { data, error } = await supabase
         .from("hr_timbrature")
-        .select("*")
+        .select("id,company_id,profilo_id,tipo,timestamp,data_evento,ora_evento")
         .eq("company_id", companyId)
         .eq("profilo_id", profiloId)
         .eq("data_evento", today)

@@ -6070,6 +6070,7 @@ const dizionario: Dizionario = {
   "Vai al contenuto principale": "Skip to main content",
   "Percorso della pagina": "Page path",
   "Cerca (⌘K)": "Search (⌘K)",
+  "Guide": "Guides",
   "Assistenza": "Support",
   "Caricamento pagina": "Loading page",
   "Errore navigazione mobile": "Mobile navigation error",

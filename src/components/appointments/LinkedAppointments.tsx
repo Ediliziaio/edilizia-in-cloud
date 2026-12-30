@@ -1,3 +1,4 @@
+import { campiAppuntamentoCommessa } from "@/lib/campiAppuntamentoCommessa";
 import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,7 +41,7 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress, p
     queryKey: ["order-appointments", orderId, companyId],
     staleTime: 60_000, retry: 1,
     queryFn: async () => {
-      const { data, error } = await supabase.from("appointments").select("*")
+      const { data, error } = await supabase.from("appointments").select(campiAppuntamentoCommessa)
         .eq("company_id", companyId!).eq("order_id", orderId)
         .order("appointment_date", { ascending: true });
       if (error) throw error;

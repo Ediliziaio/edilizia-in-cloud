@@ -1,3 +1,4 @@
+import { campiProgettoSerramenti } from "@/lib/campiProgettoSerramenti";
 /**
  * src/lib/serramenti/api.ts — API client modulo Preventivatore Serramenti
  *
@@ -186,7 +187,7 @@ export async function getProgetto(id: string): Promise<SrProgettoDetail> {
     { data: risparmio, error: e5 },
     { data: manodopera, error: e6 },
   ] = await Promise.all([
-    sb.from("sr_progetti").select("*").eq("id", id).maybeSingle(),
+    sb.from("sr_progetti").select(campiProgettoSerramenti).eq("id", id).maybeSingle(),
     sb.from("sr_serramenti_progetto").select("*").eq("progetto_id", id).order("position"),
     sb.from("sr_accessori_progetto").select("*").eq("progetto_id", id).order("position"),
     sb.from("sr_progetti_media").select("*").eq("progetto_id", id).order("position"),

@@ -1,0 +1,3 @@
+// Proiezione esplicita per l’ufficio. I collegamenti riservati non fanno parte della lettura.
+export const campiAppuntamentoCommessa =
+  "id,company_id,order_id,title,description,appointment_date,appointment_time,assigned_to,appointment_type,is_completed,created_by,created_at,updated_at,calendar_id,status,contact_id,appointment_end_time,is_blocked_slot,internal_notes,address_line,address_city,address_postal_code,address_province,address_country,address_notes,formatted_address,lat,lng,place_id,reminder_minutes,reminder_sent,opportunity_id,meeting_provider,meeting_url,meeting_status,meeting_created_at,cancelled_at,cancelled_by,conferma_inviata_at,riprogrammato_at,cancelled_reason,ticket_id,booking_pending_assignment";
