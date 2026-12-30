@@ -525,4 +525,26 @@ describe.sequential("migrazione Mappa operativa", () => {
     await ruolo(ufficio);
     expect((await db.query("select unita::int from mappa_consumo_mese($1)", [az])).rows).toEqual([{ unita: 5 }]);
   });
+  it("salva solo l'uso storico sul rapporto inviato senza spostare il mezzo", async () => {
+    const mezzo=id(980), rapporto=id(981);
+    await db.exec(`reset role;
+      alter table campo_rapportini add column stato text default 'inviato';
+      insert into mezzi(id,company_id,nome,contatore_unita,tipo,assegnato_order_id,contatore)
+        values ('${mezzo}','${az}','Gru','ore','sollevamento','${ordine}',55);
+      insert into campo_rapportini(id,company_id,order_id,user_id,data_lavoro)
+        values ('${rapporto}','${az}','${ordine}','${operaio}',current_date-4);
+      update fixture_moduli set schema='{"rilevazioni_mezzi":{"ore":true}}' where company_id='${az}';`);
+    await db.exec(readFileSync("supabase/migrations/20300203101000_rapportini_mezzi_storici.sql","utf8"));
+    await ruolo(operaio);
+    const usa = (report:string|null) => db.query("select campo_mezzi_fine_giornata($1,current_date-4,$2,$3)",[
+      ordine,JSON.stringify([{mezzo_id:mezzo,usato:true,dove:"magazzino",contatore:"80",ore_lavorate:3}]),report]);
+    await expect(usa(null)).rejects.toMatchObject({code:"22023"});
+    await usa(rapporto);
+    await db.exec("reset role");
+    expect((await db.query("select assegnato_order_id,contatore::int as conta from mezzi where id=$1",[mezzo])).rows[0]).toMatchObject({assegnato_order_id:ordine,conta:55});
+    expect((await db.query("select ore_lavorate::int as ore from mezzi_giornate where rapportino_id=$1",[rapporto])).rows).toEqual([{ore:3}]);
+    await db.exec(`update campo_rapportini set stato='approvato' where id='${rapporto}'`);
+    await ruolo(operaio);
+    await expect(usa(rapporto)).rejects.toMatchObject({code:"42501"});
+  },30000);
 });
