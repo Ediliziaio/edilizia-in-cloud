@@ -62,3 +62,10 @@ export function formatSupportHours(hours: number) {
   if (hours < 24) return Math.floor(hours) + " h";
   return Math.floor(hours / 24) + " g " + Math.floor(hours % 24) + " h";
 }
+
+// Soglia interna del desk dal più recente aggiornamento della singola richiesta.
+export function sogliaRisposta(aggiornato: string, osservato: number) {
+  const ms = Date.parse(aggiornato) + 4 * 3600000 - osservato;
+  if (!Number.isFinite(ms) || !osservato) return null;
+  return { oltre: ms <= 0, testo: ms <= 0 ? "Oltre 4 h" : Math.ceil(ms / 60000) + " min alla soglia" };
+}

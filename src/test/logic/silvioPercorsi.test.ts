@@ -1,0 +1,67 @@
+import {expect, it} from "vitest";
+import {readFileSync} from "node:fs";
+import {areaAssistita} from "@/lib/silvio/controlliPagina";
+import {ordine, percorsoModulo, riferimenti} from "@/lib/silvio/percorsiModuli";
+import {controlliPagina} from "@/lib/silvio/controlliPagina";
+import ts from "typescript";
+
+function rotte() {
+ const paths=new Set<string>();
+ for(const [file,base] of Object.entries({
+  "routes/companyRoutes":"/azienda","routes/adminRoutes":"/admin","routes/campoRoutes":"/campo",
+  "routes/tecnicoRoutes":"/tecnico","routes/portalRoutes":"","App":"",
+ })){
+   const nome="src/"+file+".tsx";
+   const source=ts.createSourceFile(nome,readFileSync(nome,"utf8"),ts.ScriptTarget.Latest,true);
+   function scan(n:ts.Node,parent:string){
+     let path=parent;
+     const tag=ts.isJsxElement(n)?n.openingElement:ts.isJsxSelfClosingElement(n)?n:undefined;
+     if(tag?.tagName.getText(source)==="Route"){
+       const attr=tag.attributes.properties.find(a=>ts.isJsxAttribute(a)&&a.name.getText(source)==="path");
+       if(attr&&ts.isJsxAttribute(attr)&&attr.initializer&&ts.isStringLiteral(attr.initializer)){
+         const value=attr.initializer.text;
+         if(value) path=(value.startsWith("/")?value:parent+"/"+value).replace(/\/\*$/,"");
+       }
+       if(areaAssistita(path))paths.add(path);
+     }
+     ts.forEachChild(n,c=>scan(c,path));
+   }
+   scan(source,base);
+ }
+ return [...paths].sort();
+}
+it("ogni rotta interna abilitata ha un percorso e un obiettivo",()=>{
+ const paths=rotte();
+ const moduli=new Set(paths.map(p=>p.split("/").slice(1,3).join("/")));
+ expect(new Set(paths.map(p=>p.split("/")[1])).size).toBe(10);
+ expect(moduli.size).toBeGreaterThan(250);
+ expect(paths.length).toBeGreaterThan(500);
+ expect(paths.filter(path=>!percorsoModulo(path)?.obiettivo)).toEqual([]);
+});
+it("le destinazioni della barra laterale sono coperte anche con filtri",()=>{
+ const nav=readFileSync("src/lib/sidebarConfig.ts","utf8");
+ const urls=[...nav.matchAll(/url:\s*"(\/azienda[^"]*)"/g)].map(m=>new URL(m[1],"https://example.invalid"));
+ expect(urls.length).toBeGreaterThan(30);
+ expect(urls.filter(u=>areaAssistita(u.pathname)&&!percorsoModulo(u.pathname,u.search)).map(u=>u.pathname)).toEqual([]);
+});
+it("le viste della stessa pagina cambiano il compito senza riportare parametri privati",()=>{
+ expect(percorsoModulo("/azienda/ordini","?tab=programmazione")?.vista).toBe("agenda");
+ expect(percorsoModulo("/azienda/ordini","?tab=acquisto")?.titolo).toContain("Acquisti");
+ expect(percorsoModulo("/azienda/clienti/nuovo")?.vista).toBe("modulo");
+ expect(percorsoModulo("/azienda/documenti/fatture-ricevute")?.criterio).toContain("fornitore");
+ expect(percorsoModulo("/agenzia/clienti/demo")?.titolo).toContain("Portafoglio");
+ expect(JSON.stringify(percorsoModulo("/azienda/ordini/DATO","?tab=DATO"))).not.toContain("DATO");
+});
+it("il cursore indica il deposito e ignora campi privati e comandi di invio",()=>{
+ const root=document.createElement("main");
+ root.innerHTML='<h1>Privato</h1><input type="search"><button aria-label="Filtra per magazzino"></button><input data-private type="text"><form><button>Salva</button></form>';
+ document.body.append(root);
+ try{
+  for(const el of [root, ...Array.from(root.querySelectorAll("*"))])el.getBoundingClientRect=()=>new DOMRect(0,0,50,24);
+  const path="/azienda/magazzino", p=percorsoModulo(path)!;
+  const passi=controlliPagina(p,ordine[p.vista],riferimenti(path));
+  expect(passi.map(x=>x[2]?.tagName)).toEqual(["H1","BUTTON","INPUT"]);
+  expect(passi[1][1]).toContain("deposito");
+  expect(passi[2][1]).toContain("codice articolo");
+ }finally{root.remove()}
+});

@@ -98,5 +98,5 @@ export function NuovaAttivita({ crea, spento, perche, altre, azioni, bottoneRef 
   const telefono = useIsMobile();
   return <TestataScheda azioni={azioni} altre={altre}
     nuovo={telefono ? { etichetta: t("Nuova attività"), onClick: crea, disabled: spento, title: perche }
-      : <Button ref={bottoneRef} size="sm" className={cn(BOTTONE_NUOVO, "order-last")} disabled={spento} title={perche} onClick={crea}><Plus aria-hidden className="size-3.5" />{t("Nuova attività")}</Button>} />;
+      : <Button data-silvio-passo="attivita" ref={bottoneRef} size="sm" className={cn(BOTTONE_NUOVO, "order-last")} disabled={spento} title={perche} onClick={crea}><Plus aria-hidden className="size-3.5" />{t("Nuova attività")}</Button>} />;
 }

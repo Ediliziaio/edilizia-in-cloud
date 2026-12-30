@@ -1,3 +1,4 @@
+import { AvvioTitolare } from "@/components/onboarding/VerificaAvvio";
 import { useViewPreference } from "@/hooks/useViewPreference";
 import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
 import { getTaskStatusEventType, getTaskStatusTransitionDescription } from "@/lib/taskStatuses";
@@ -2212,6 +2213,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
         <TabsContent value="attivita" className="mt-0">
           {(activeTab === "attivita" || activeTab === "regia") && <div className="space-y-3">
           <OnboardingChecklist />
+          {isAdmin && user && <AvvioTitolare key={companyId+user.id} azienda={companyId} utente={user.id} />}
           <TabAttivita
             openTeam={seesRegia ? () => handleTabChange("regia") : undefined}
             teamContent={activeTab === "regia" && seesRegia ? (

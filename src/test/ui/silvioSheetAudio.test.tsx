@@ -7,6 +7,9 @@ import { SilvioChatSheet } from "@/components/silvio/SilvioChatSheet";
 const { invoke, stop, mic } = vi.hoisted(() => ({invoke: vi.fn(), stop: vi.fn(), mic: vi.fn()}));
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany:{id:"demo"},user:{id:"actor"}})}));
 vi.mock("@/lib/ai/use-ai-model-selector", () => ({useAIModelSelector: () => ({showSelector:false})}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewOrders:false})}));
+vi.mock("@/hooks/useFeatureFlags", () => ({useFeatureFlags: () => ({getFeatureAccessLevel: () => "disabled"})}));
+vi.mock("@/hooks/useSubscriptionLimits", () => ({useSubscriptionLimits: () => ({isModuleEnabled: () => false})}));
 vi.mock("@/hooks/useSilvioPageContext", () => ({useSilvioPageContext: (): null => null}));
 vi.mock("@/hooks/useSilvioContextLabel", () => ({useSilvioContextLabel: (): null => null}));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -60,11 +63,16 @@ async function hold(){
   await act(async()=>{await vi.advanceTimersByTimeAsync(1)});
   vi.useRealTimers();
 }
-it("pressione prolungata trascrive una sola volta e non invia la bozza", async()=>{
-  await hold();
-  expect(mic).toHaveBeenCalledTimes(1);
-  expect(invoke).toHaveBeenCalledTimes(1);
-  expect(screen.getByDisplayValue("test voce")).toBeTruthy();
+it("pressione prolungata richiede conferma, trascrive una sola volta e non invia la bozza", async()=>{
+  const create = vi.spyOn(URL,"createObjectURL").mockReturnValue("blob:test");
+  try {
+    await hold();
+    expect(mic).toHaveBeenCalledTimes(1);
+    expect(invoke).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button",{name:/Trascrivi/}));
+    expect(await screen.findByDisplayValue("test voce")).toBeTruthy();
+    expect(invoke).toHaveBeenCalledTimes(1);
+  } finally { create.mockRestore(); }
 });
 it("rilascio prima del permesso chiude lo stream senza trascrivere",async()=>{
   let resolve!: (s:typeof stream)=>void;

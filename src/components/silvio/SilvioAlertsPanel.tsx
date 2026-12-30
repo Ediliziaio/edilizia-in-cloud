@@ -1,3 +1,4 @@
+import { prioritaAvvisi } from "@/lib/silvio/prioritaAvvisi";
 /**
  * SilvioAlertsPanel — Widget Cose-da-sapere proattivo
  *
@@ -45,6 +46,9 @@ interface SilvioAlert {
   source_meta: Record<string, unknown> | null;
   status: string;
   created_at: string;
+  dedup_key: string;
+  expires_at: string | null;
+  target_user_id: string | null;
 }
 
 const ALERT_TYPE_ICON: Record<string, typeof Bell> = {
@@ -86,7 +90,11 @@ const CTA_NAVIGATION_MAP: Record<string, (payload: Record<string, unknown> | nul
 };
 
 function resolveCtaNavigation(action: string | null, payload: Record<string, unknown> | null): string | null {
-  if (!action) return null;
+  if (!action || !Object.hasOwn(CTA_NAVIGATION_MAP, action)) return null;
+  for (const [key, value] of Object.entries(payload ?? {})) {
+    if ((key === "id" || key.endsWith("_id")) && value != null &&
+      (typeof value !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))) return null;
+  }
   const handler = CTA_NAVIGATION_MAP[action];
   if (!handler) return null;
   return handler(payload);
@@ -115,43 +123,47 @@ export function SilvioAlertsPanel({
   maxItems = 10,
 }: SilvioAlertsPanelProps) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: alerts, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ["silvio_alerts_open", companyId],
+  const { data: candidates, dataUpdatedAt, isError, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ["silvio_alerts_open", companyId, user?.id, maxItems],
     queryFn: async () => {
-      if (!companyId) return [];
+      if (!companyId || !user) return [];
       // FIX TENANT ISOLATION: filtro company_id esplicito (super_admin RLS
       // bypass + get_my_company_id non rispetta impersonation).
       const { data, error } = await supabase
         .from("silvio_alerts" as never)
-        .select("id, alert_type, severity, title, message, cta_label, cta_action, cta_payload, source_type, source_id, source_meta, status, created_at")
+        .select("id, alert_type, severity, title, message, cta_label, cta_action, cta_payload, source_type, source_id, source_meta, status, created_at, dedup_key, expires_at, target_user_id")
         .eq("company_id", companyId)
         .eq("status", "open")
-        .order("severity", { ascending: true }) // critical comes first alphabetically
+        .or(`target_user_id.is.null,target_user_id.eq.${user.id}`)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+        .order("severity", { ascending: true })
         .order("created_at", { ascending: false })
-        .limit(maxItems);
+        .limit(Math.max(30, maxItems));
       if (error) throw error;
       return (data ?? []) as unknown as SilvioAlert[];
     },
-    enabled: !!companyId,
+    enabled: !!companyId && !!user,
     staleTime: 60_000,
     refetchInterval: 120_000, // re-check ogni 2 minuti
     refetchIntervalInBackground: false,
   });
 
+  const alerts = useMemo(() => prioritaAvvisi(candidates ?? [], user?.id ?? "", variant === "compact" ? Math.min(maxItems, 3) : maxItems, dataUpdatedAt), [candidates, user?.id, variant, maxItems, dataUpdatedAt]);
+
   const { data: stats } = useQuery({
-    queryKey: ["silvio_alerts_stats", companyId],
+    queryKey: ["silvio_alerts_stats", companyId, user?.id],
     queryFn: async () => {
       if (!companyId) return null;
       const { data, error } = await supabase.rpc("silvio_alerts_stats", { p_company_id: companyId });
       if (error) throw error;
       return data as { critical: number; warning: number; info: number; total_open: number };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && !!user,
     staleTime: 60_000,
   });
 
@@ -199,6 +211,11 @@ export function SilvioAlertsPanel({
   });
 
   const handleCtaClick = (alert: SilvioAlert) => {
+    if (alert.expires_at && Date.parse(alert.expires_at) <= Date.now()) {
+      void refetch();
+      toast.error(t("Avviso scaduto. Verifica gli aggiornamenti."));
+      return;
+    }
     if (onAlertCtaClick) {
       onAlertCtaClick(alert);
       return;
@@ -209,6 +226,7 @@ export function SilvioAlertsPanel({
       navigate(navTarget);
       return;
     }
+    if (alert.cta_action?.startsWith("open_")) return;
     // Altrimenti promuovi a proposal (azione operativa)
     if (enableAutoPropose && alert.cta_action) {
       promoteMut.mutate(alert.id);
@@ -224,7 +242,7 @@ export function SilvioAlertsPanel({
     };
   }, [alerts]);
 
-  const totalOpen = stats?.total_open ?? 0;
+  const totalOpen = stats?.total_open ?? alerts.length;
   const isCompact = variant === "compact";
 
   if (isLoading) {
@@ -236,7 +254,8 @@ export function SilvioAlertsPanel({
     );
   }
 
-  if (!alerts || alerts.length === 0) {
+  if (isError) return <Button variant="outline" onClick={() => void refetch()}>{t("Avvisi non disponibili. Riprova")}</Button>;
+  if (!alerts.length) {
     return (
       <Card className="border-emerald-200 bg-emerald-50/30">
         <CardHeader className={cn("pb-2", isCompact && "py-2")}>
@@ -376,6 +395,7 @@ function AlertRow({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+          <div className="text-xs text-muted-foreground">{alert.source_type || t("Silvio")} · {new Date(alert.created_at).toLocaleDateString("it-IT")}</div>
           {alert.message && (
             <p className={cn("text-xs text-muted-foreground mt-0.5", compact ? "line-clamp-1" : "line-clamp-2")}>{alert.message}</p>
           )}
@@ -400,17 +420,17 @@ function AlertRow({
 
 export function SilvioAlertsBadge({ onClick }: { onClick?: () => void }) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
 
   const { data: stats } = useQuery({
-    queryKey: ["silvio_alerts_badge", companyId],
+    queryKey: ["silvio_alerts_badge", companyId, user?.id],
     queryFn: async () => {
       if (!companyId) return null;
       const { data } = await supabase.rpc("silvio_alerts_stats", { p_company_id: companyId });
       return data as { critical: number; warning: number; total_open: number };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && !!user,
     staleTime: 60_000,
     refetchInterval: 120_000,
     refetchIntervalInBackground: false,
