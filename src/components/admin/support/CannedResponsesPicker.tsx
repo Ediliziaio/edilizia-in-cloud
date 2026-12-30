@@ -27,11 +27,12 @@ export function CannedResponsesPicker({ onSelect }: CannedResponsesPickerProps) 
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [approved, approve] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
 
   const { data: responses = [], isLoading } = useQuery({
-    queryKey: ["canned-responses"],
+    queryKey: ["canned-responses", user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("support_canned_responses" as never)
@@ -51,12 +52,14 @@ export function CannedResponsesPicker({ onSelect }: CannedResponsesPickerProps) 
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["canned-responses"] });
+      queryClient.invalidateQueries({ queryKey: ["canned-responses", user?.id] });
+      approve(false);
       setNewTitle("");
       setNewContent("");
       setShowAdd(false);
       toast.success("Risposta rapida aggiunta");
     },
+    onError: () => toast.error("Salvataggio non riuscito."),
   });
 
   const deleteMutation = useMutation({
@@ -68,7 +71,7 @@ export function CannedResponsesPicker({ onSelect }: CannedResponsesPickerProps) 
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["canned-responses"] });
+      queryClient.invalidateQueries({ queryKey: ["canned-responses", user?.id] });
       toast.success("Risposta eliminata");
     },
   });
@@ -91,21 +94,23 @@ export function CannedResponsesPicker({ onSelect }: CannedResponsesPickerProps) 
         {showAdd && (
           <div className="p-3 border-b space-y-2">
             <Input
-              placeholder="Titolo"
+              maxLength={150} placeholder="Titolo"
               value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
+              onChange={(e) => { approve(false); setNewTitle(e.target.value); }}
               className="h-8 text-sm"
             />
             <Textarea
-              placeholder="Contenuto risposta..."
+              maxLength={8000} placeholder="Contenuto risposta..."
               value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
+              onChange={(e) => { approve(false); setNewContent(e.target.value); }}
               className="min-h-[60px] text-sm"
             />
+            <p className="text-xs">Evita recapiti, link, codici e credenziali.</p>
+            <label className="block text-xs"><input type="checkbox" checked={approved} onChange={e => approve(e.target.checked)} /> Ho verificato la soluzione e rimosso dati personali e riferimenti al cliente. Approvo il riuso.</label>
             <Button
               size="sm"
               className="w-full h-7 text-xs"
-              disabled={!newTitle.trim() || !newContent.trim() || addMutation.isPending}
+              disabled={!approved || /@|https?:|\d{7,}|\b(password|token|otp)\b/i.test(newTitle+" "+newContent) || !newTitle.trim() || !newContent.trim() || addMutation.isPending}
               onClick={() => addMutation.mutate()}
             >
               Salva

@@ -1,3 +1,4 @@
+import { VerificaAvvio } from "@/components/onboarding/VerificaAvvio";
 import { PromemoriaDitta } from "@/components/subappaltatori/ScambiDitta";
 /**
  * Home dell'area campo — dashboard stile AttivitaStaff.
@@ -116,13 +117,14 @@ export default function CampoHome() {
   const isMobile = useIsMobile();
   // Chi è capocantiere di almeno un cantiere lo legge nel saluto, non solo dentro la card.
   const { data: isCapocantiere = false } = useQuery({
-    queryKey: ["campo-e-capocantiere", user?.id],
-    enabled: !!user?.id && isOperaio,
+    queryKey: ["campo-e-capocantiere", user?.id, azienda],
+    enabled: !!user?.id && !!azienda && isOperaio,
     queryFn: async () => {
       const { data } = await supabase
         .from("order_campo_assignments")
         .select("id")
         .eq("user_id", user!.id)
+        .eq("company_id", azienda!)
         .eq("is_capocantiere", true)
         .limit(1);
       return (data?.length ?? 0) > 0;
@@ -181,6 +183,7 @@ export default function CampoHome() {
         <AvvisiCampo momentoGiusto={isSubappaltatore || dayTime.todayPunches.length > 0} />
       )}
 
+      {isOperaio && isCapocantiere && azienda && user && <VerificaAvvio key={azienda+user.id} azienda={azienda} utente={user.id} campo />}
       {/* A fine giornata il rapportino è la cosa che aspetta: sta sopra, non in fondo alla pagina. */}
       {/* La sera il caposquadra vede la fine giornata guidata (24/11): rapportino, materiale, uscita. */}
       {isOperaio && sera && (isCaposquadra || isCapocantiere) && <FineGiornataCaposquadra timbra={timbraApp.timbra} />}

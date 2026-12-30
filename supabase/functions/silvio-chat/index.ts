@@ -126,6 +126,7 @@ interface CurrentPageContext {
     | "employee"
     | "supplier"
     | "warehouse_overview"
+    | "scadenzario_overview"
     | "bank_overview"
     | "cantiere_overview"
     | "marketing_overview"
@@ -251,8 +252,10 @@ const PAGE_CONTEXT_AMOUNT_ROLES = ["super_admin", "company_admin", "company_staf
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function buildPageContextSummary(supabaseAdmin: any, companyId: string, ctx: CurrentPageContext, primaryRole: string): Promise<string> {
-  const { entity_type, entity_id, route_label } = ctx;
-  if (!entity_type) return "";
+  const { entity_type, entity_id } = ctx;
+  if (typeof entity_type !== "string") return "";
+  if (entity_id != null && (typeof entity_id !== "string" ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(entity_id))) return "";
   // Service-role queries do not apply the actor's row/column permissions.
   if (!["super_admin", "company_admin"].includes(primaryRole)) {
     return "Per recuperare i dati della pagina usa gli strumenti autorizzati; il contesto della pagina non concede permessi aggiuntivi.";
@@ -262,6 +265,8 @@ async function buildPageContextSummary(supabaseAdmin: any, companyId: string, ct
   // ── Overview pages (no ID): solo il route label ─────────────────────
   if (!entity_id) {
     const overviewLabels: Record<string, string> = {
+      scadenzario_overview: "Sta guardando lo Scadenzario. Per gli importi usa solo strumenti autorizzati e indica il periodo.",
+      selezioni_overview: "Sta guardando la pagina Selezioni HR.",
       warehouse_overview:  "Sta guardando la pagina Magazzino (lista articoli, giacenze, DDT, lotti).",
       bank_overview:       "Sta guardando la pagina Cassa & banca (movimenti, saldi, riconciliazioni).",
       cantiere_overview:   "Sta guardando la lista Commesse/Cantieri.",
@@ -269,7 +274,7 @@ async function buildPageContextSummary(supabaseAdmin: any, companyId: string, ct
       personale_overview:  "Sta guardando la pagina Personale (dipendenti, presenze).",
       mezzi_overview:      "Sta guardando Mezzi e attrezzature (parco mezzi, attrezzi, ponteggi). Per dove sono e chi li ha usa dove_sono_mezzi_attrezzi.",
     };
-    return overviewLabels[entity_type] ?? `Sta guardando: ${route_label}`;
+    return Object.hasOwn(overviewLabels, entity_type) ? overviewLabels[entity_type] : "";
   }
 
   // ── Specific entity (con UUID): una query mirata ────────────────────

@@ -1,0 +1,139 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { bersaglio } from "@/lib/silvio/bersaglio";
+import { AssistenteVisivo } from "@/components/silvio/AssistenteVisivo";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const pagina = "/azienda/ordini/nuovo";
+function paginaTest(avvio?: number) {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(10,20,110,50));
+  return render(<><div data-silvio-passo="cliente"><input required /></div>
+    <div data-silvio-passo="cantiere" /><AssistenteVisivo pagina={pagina} avvio={avvio} /></>);
+}
+it("non segue controlli disabilitati, nascosti o privi di marcatore", () => {
+  paginaTest();
+  const el=bersaglio("cliente")!;
+  el.setAttribute("inert","");
+  expect(bersaglio("cliente")).toBeUndefined();
+  el.removeAttribute("inert");
+  el.setAttribute("aria-disabled","true");
+  expect(bersaglio("cliente")).toBeUndefined();
+  expect(bersaglio("input")).toBeUndefined();
+});
+it("passi e uscita da tastiera senza scrivere nel modulo", () => {
+  paginaTest(Date.now());
+  expect(screen.getByText(/Scegli il cliente/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Avanti"));
+  expect(screen.getByText(/Verifica l’indirizzo/)).toBeTruthy();
+  fireEvent.keyDown(document,{key:"Escape"});
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+});
+it("non riparte dalla cronologia scaduta", () => {
+  paginaTest(Date.now()-11000);
+  expect(screen.queryByRole("complementary")).toBeNull();
+});
+it("offre aiuto dopo due tentativi distinti, rispetta Ignora", () => {
+  const ora = vi.spyOn(Date,"now").mockReturnValue(100000);
+  paginaTest();
+  const input=screen.getByRole("textbox");
+  fireEvent.invalid(input);
+  fireEvent.invalid(input);
+  expect(screen.queryByText("Ignora")).toBeNull();
+  ora.mockReturnValue(102000);
+  fireEvent.invalid(input);
+  fireEvent.click(screen.getByText("Ignora"));
+  ora.mockReturnValue(104000);
+  fireEvent.invalid(input);
+  expect(screen.queryByText("Ignora")).toBeNull();
+});
+it("voce su richiesta, si ferma dopo un solo comando", () => {
+  const start = vi.fn(), abort = vi.fn();
+  let parola: (s: string) => void = () => undefined;
+  class Voce {
+    start=start;
+    abort=abort;
+    onresult = vi.fn();
+    constructor(){ parola=s=>this.onresult({results:[[{transcript:s}]]}); }
+  }
+  vi.stubGlobal("SpeechRecognition",Voce);
+  paginaTest(Date.now());
+  expect(start).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Ascolta un comando"));
+  expect(start).toHaveBeenCalledOnce();
+  fireEvent.click(Object.assign(document.createElement("button"),{onclick:()=>parola("Avanti.")}));
+  expect(screen.getByText(/Verifica l’indirizzo/)).toBeTruthy();
+  expect(abort).toHaveBeenCalledOnce();
+});
+
+it.each(["azienda/magazzino","admin/aziende","campo/calendario","cliente/ordini","tecnico/agenda","partner","produttore","dipendente","commercialista"])("percorso locale su /%s con campi privati e cambio della pagina",async area=>{
+  const {areaAssistita}=await import("@/lib/silvio/controlliPagina");
+  expect(areaAssistita("/"+area)).toBe(true);
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockReturnValue(new DOMRect(10,20,110,50));
+  render(<><main><input type="password"/><h1>Titolo privato</h1>
+    <div hidden><select /></div><button disabled>Privato</button>
+    <input type="search" defaultValue="Dato personale"/>
+    <form><input type="text"/><input type="password"/></form>
+    <button type="submit">Salva</button></main>
+    <AssistenteVisivo pagina={"/"+area} disponibile /></>);
+  fireEvent.click(screen.getByText("Mostrami dove"));
+  const pannello=screen.getByRole("complementary");
+  expect(pannello.textContent).toContain("1/2");
+  expect(pannello.textContent).not.toContain("Titolo privato");
+  fireEvent.click(screen.getByText("Avanti"));
+  expect(pannello.textContent).toContain("Cerca");
+  expect(pannello.textContent).not.toContain("Dato personale");
+  fireEvent.click(screen.getByText("Aggiorna"));
+  expect(pannello.textContent).toContain("1/2");
+  fireEvent.keyDown(document,{key:"Escape"});
+  expect(screen.queryByRole("complementary")).toBeNull();
+});
+it("esclude contenuti pubblici, credenziali, guide e video",async()=>{
+ const {areaAssistita}=await import("@/lib/silvio/controlliPagina");
+ for(const path of ["/","/azienda/guide","/azienda/%76ideo","/admin/2fa","/login","/azienda/password","/admin-login","/campofalso","/azienda/%zz"])
+  expect(areaAssistita(path)).toBe(false);
+});
+
+it("passa dal cursore al pannello aziendale senza eseguire azioni sulla pagina", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(10,20,110,50));
+  const apri = vi.fn();
+  const azione = vi.fn();
+  render(<><button data-silvio-passo="cliente" onClick={azione}>Cliente</button>
+    <AssistenteVisivo pagina={pagina} disponibile guide={<button onClick={apri}>Guide</button>} /></>);
+  fireEvent.click(screen.getByRole("button", {name: "Mostrami dove"}));
+  expect(screen.getByText(/Scegli il cliente/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name: "Guide"}));
+  expect(apri).toHaveBeenCalledTimes(1);
+  expect(azione).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Silvio passo per passo")).toBeNull();
+});
+
+it("distingue due aperture successive senza esporre parametri della pagina", () => {
+  const {rerender} = render(<AssistenteVisivo disponibile pagina="/azienda/clienti" ricerca="?q=riservato" navigazione="prima" />);
+  const pulsante = () => screen.getByRole("button",{name:"Mostrami dove"}).closest("[data-silvio-navigazione]");
+  expect(pulsante()).toHaveAttribute("data-silvio-navigazione","prima");
+  expect(pulsante()?.outerHTML).not.toContain("riservato");
+  rerender(<AssistenteVisivo disponibile pagina="/azienda/magazzino" navigazione="seconda" />);
+  expect(pulsante()).toHaveAttribute("data-silvio-navigazione","seconda");
+});
+
+it("lascia libero il piede del preventivatore e recupera lo spazio alla chiusura", async () => {
+  const { waitFor } = await import("@testing-library/react");
+  const disconnect = vi.fn();
+  vi.stubGlobal("ResizeObserver", class { observe = vi.fn(); disconnect = disconnect; });
+  const vista = render(<AssistenteVisivo disponibile pagina="/azienda/marketing/fotovoltaico/nuovo" />);
+  const supporto = screen.getByRole("button",{name:"Mostrami dove"}).closest<HTMLElement>("[data-silvio-ui]")!;
+  // jsdom scarta max() sul bottom. Verifica la regola inviata da React,
+  // poi il clic reale viene verificato in Chromium.
+  const bottom = vi.spyOn(supporto.style, "bottom", "set");
+  const piede = document.createElement("div");
+  piede.dataset.ui = "piede-preventivatore";
+  piede.getBoundingClientRect = () => new DOMRect(0, innerHeight-145, 800, 145);
+  document.body.appendChild(piede);
+  try {
+    await waitFor(() => expect(bottom).toHaveBeenLastCalledWith("max(6rem, 157px)"));
+  } finally { piede.remove(); }
+  await waitFor(() => expect(bottom).toHaveBeenLastCalledWith(""));
+  vista.unmount();
+  expect(disconnect).toHaveBeenCalled();
+});

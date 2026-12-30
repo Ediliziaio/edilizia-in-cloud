@@ -58,6 +58,14 @@ import { useSubdomainRoute, getCurrentSubdomain } from "@/hooks/useSubdomainRout
 // Route modules
 // v8.6.110/115 — Route containers lazy. Bundle iniziale -300KB+.
 const FreeSignup = lazy(() => import("@/pages/FreeSignup"));
+import { areaAssistita } from "@/lib/silvio/controlliPagina";
+const CursoreModuli = lazy(() => import("@/components/silvio/CursoreModuli"));
+function CursoreInterno() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  if (!user || pathname.split("/")[1] === "azienda" || !areaAssistita(pathname)) return null;
+  return <Suspense fallback={null}><CursoreModuli /></Suspense>;
+}
 const AdminRoutesContainer = lazy(() => import("@/routes/adminRoutes"));
 const CompanyRoutesContainer = lazy(() => import("@/routes/companyRoutes"));
 const TecnicoRoutesContainer = lazy(() => import("@/routes/tecnicoRoutes"));
@@ -997,6 +1005,8 @@ const Gestionale = () => (
               {/* Catch-all — also handles city landing pages (React Router v7 does not match mid-segment params) */}
               <Route path="*" element={<CityOrNotFound />} />
             </Routes>
+            {["https://ojjgctdghqlenokuzxnm.supabase.co", "https://rsbrguhkodgnqfomrevo.supabase.co"].includes(import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "")) &&
+              <CursoreInterno />}
             {/* FAB WhatsApp — in basso a destra su tutte le pagine pubbliche
                 (login, landing): canale diretto a minor attrito per i lead. */}
             <PublicSiteChatWidgetGate />
