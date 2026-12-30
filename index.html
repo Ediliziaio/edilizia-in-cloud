@@ -3,6 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- «Vedi come» (29/12/2026): se la pagina si apre per vedere il gestionale come un'altra persona, la memoria del
+         browser viene sostituita con una vuota PRIMA di qualunque altro codice, e buttata con la pagina: niente
+         dell'amministratore arriva alla visita e niente della visita resta dopo. Il passaggio si legge una volta
+         sola, quindi ricaricare la pagina è già uscire. Il resto è in src/lib/visita/. -->
+    <script id="visita-isola">
+      (function () {
+        var v = null, vera;
+        try {
+          vera = window.sessionStorage;
+          var testo = vera.getItem('eic_visita_passaggio');
+          if (!testo) return;
+          vera.removeItem('eic_visita_passaggio');
+          v = JSON.parse(testo);
+        } catch (e) { return; }
+        if (!v || !(v.fine > Date.now()) || !(Date.now() - v.creato < 60000)) return;
+        function memoria(iniziale) {
+          var m = new Map(Object.entries(iniziale || {})), o = {};
+          var metodi = {
+            getItem: function (k) { k = String(k); return m.has(k) ? m.get(k) : null; },
+            setItem: function (k, x) { m.set(String(k), String(x)); },
+            removeItem: function (k) { m.delete(String(k)); },
+            clear: function () { m.clear(); },
+            key: function (i) { return Array.from(m.keys())[i] || null; }
+          };
+          Object.keys(metodi).forEach(function (n) { Object.defineProperty(o, n, { value: metodi[n] }); });
+          Object.defineProperty(o, 'length', { get: function () { return m.size; } });
+          return o;
+        }
+        try {
+          var locale = memoria(v.locale), sessione = memoria();
+          Object.defineProperty(window, 'localStorage', { configurable: true, value: locale });
+          Object.defineProperty(window, 'sessionStorage', { configurable: true, value: sessione });
+          if (window.localStorage !== locale || window.sessionStorage !== sessione) throw new Error('memoria');
+          // I cookie di sessione valgono per tutti i sottodomini: qui non si leggono e non si scrivono.
+          Object.defineProperty(document, 'cookie', { configurable: true, get: function () { return ''; }, set: function () {} });
+          if (document.cookie !== '') throw new Error('cookie');
+          // Le altre schede restano dell'amministratore: niente messaggi in un senso né nell'altro.
+          window.BroadcastChannel = function (nome) { this.name = nome; };
+          ['postMessage', 'close', 'addEventListener', 'removeEventListener'].forEach(function (n) {
+            window.BroadcastChannel.prototype[n] = function () {};
+          });
+          window.addEventListener('storage', function (e) { e.stopImmediatePropagation(); }, true);
+          if (window.indexedDB) {
+            var apri = indexedDB.open.bind(indexedDB), togli = indexedDB.deleteDatabase.bind(indexedDB);
+            indexedDB.open = function (n, ver) { return ver === undefined ? apri('visita-' + n) : apri('visita-' + n, ver); };
+            indexedDB.deleteDatabase = function (n) { return togli('visita-' + n); };
+          }
+        } catch (e) {
+          // Senza separazione non si entra: si torna indietro come prima.
+          try { vera.setItem('eic_visita_finita', 'non_riuscita'); } catch (e2) {}
+          location.replace(v.ritorno);
+          return;
+        }
+        delete v.locale;
+        Object.defineProperty(v, 'memoriaVera', { value: vera });
+        Object.defineProperty(window, '__EIC_VISITA__', { value: v });
+      })();
+    </script>
     <!-- SW Emergency Recovery — must run before Vite module scripts are injected -->
     <script>
       // Crawler (Googlebot, Bing, ispezione URL di Search Console…): MAI recovery

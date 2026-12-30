@@ -1,4 +1,5 @@
 import { safeRedirect } from "@/utils/safeRedirect";
+import { visitaInCorso } from "@/lib/visita/visita";
 
 /**
  * Builds a full URL for a given path on a specific subdomain.
@@ -8,6 +9,8 @@ export type TargetSubdomain = "app" | "admin" | "clienti" | "lavori" | "commerci
 
 export function getSubdomainUrl(path: string, subdomain: TargetSubdomain): string {
   if (typeof window === "undefined") return path;
+  // «Vedi come» vive in questa scheda: cambiare sito vorrebbe dire uscirne.
+  if (visitaInCorso()) return path;
   const hostname = window.location.hostname;
 
   // Local dev — no subdomain switching

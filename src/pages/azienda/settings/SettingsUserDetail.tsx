@@ -9,7 +9,7 @@ import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, User, Shield, Clock, Calendar, Bell, Wifi, FileText, Lock, HardHat, ShieldOff, ShieldCheck } from "lucide-react";
+import { ArrowLeft, User, Shield, Clock, Calendar, Bell, Wifi, FileText, Lock, HardHat, ShieldOff, ShieldCheck, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +26,7 @@ import { UserAvailabilityTab } from "@/components/users/UserAvailabilityTab";
 import { UserCalendarTab } from "@/components/users/UserCalendarTab";
 import { UserNotificationsTab } from "@/components/users/UserNotificationsTab";
 import { UserSessionsTab } from "@/components/users/UserSessionsTab";
+import { useVediCome } from "@/components/visita/useVediCome";
 import { UserActivityLogTab } from "@/components/users/UserActivityLogTab";
 import { UserSecurityTab } from "@/components/users/UserSecurityTab";
 import { BloccoAccessoCard } from "@/components/users/BloccoAccessoCard";
@@ -126,6 +127,7 @@ export default function SettingsUserDetail() {
   const { isLoading: authLoading, user: currentUser, isImpersonating, effectiveCompany, refreshAuth } = useAuth();
   const permissions = usePermissions();
   const queryClient = useQueryClient();
+  const vediCome = useVediCome();
 
   // Aprire la scheda: l'amministratore, o chi ha «Modifica» su Persone & Accessi
   // (gestisce i team e le notifiche dei colleghi). Cambiare dati, ruolo, permessi,
@@ -529,6 +531,14 @@ export default function SettingsUserDetail() {
           </div>
           <p className="truncate text-sm text-muted-foreground max-md:text-xs">{userData.email}</p>
         </div>
+        {vediCome.puoVedere({ id: userData.id, effectiveRole: userData.role, is_blocked: userData.is_blocked }) && (
+          <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={() => {
+            if (confermaUscita()) vediCome.apri({ id: userData.id, nome: `${userData.first_name ?? ""} ${userData.last_name ?? ""}`.trim(), ruolo: userData.role });
+          }}>
+            <Eye className="mr-1.5 h-4 w-4" aria-hidden="true" />{tr("Vedi come")}
+          </Button>
+        )}
+        {vediCome.finestre}
       </div>
 
       {!puoGestirePersone && (

@@ -76,6 +76,7 @@ import { CompanyContextSwitcher } from "@/components/layouts/CompanyContextSwitc
 import { TestataAziendaCampo } from "@/components/campo/TestataAziendaCampo";
 import { AreaSwitcher } from "@/components/layouts/AreaSwitcher";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
+import { FasciaVisita, SenzaPartiPersonali } from "@/components/visita/FasciaVisita";
 import { percorsoCantiereTecnico } from "@/lib/campo/schedaCantiere";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -299,6 +300,7 @@ export default function CampoLayout() {
           {/* Ritorno a admin dopo "Accedi come utente" su un operaio/subappaltatore:
               senza questo banner il super_admin restava bloccato in /campo senza
               via d'uscita (nessun controllo di logout nell'area campo). */}
+          <FasciaVisita />
           <QuickLoginReturnBanner />
           {/* Prima di tutto: se l'app è vecchia, quello che segue può essere sbagliato. */}
           <BannerVersioneVecchia />
@@ -380,7 +382,7 @@ export default function CampoLayout() {
             <PreviewSessionContext.Provider value={previewSession}>
               <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
                 <RichiestaPushNativa />
-                <Outlet />
+                <SenzaPartiPersonali><Outlet /></SenzaPartiPersonali>
               </ErrorBoundary>
             </PreviewSessionContext.Provider>
           </main>

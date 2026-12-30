@@ -1,4 +1,5 @@
 // Prima del router: vedi il commento nel file.
+import { FasciaVisitaDiRiserva, RitornoDallaVisita } from "@/components/visita/FasciaVisita";
 import "@/lib/guardiaIndietro";
 import { ascoltaCalendario } from "@/lib/programmazione/aggiornaCalendario";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
@@ -665,6 +666,8 @@ const Gestionale = () => (
           </Suspense>
           <FinancialRefreshBridge />
           <PaymentGateHost />
+          <FasciaVisitaDiRiserva />
+          <RitornoDallaVisita />
           <AnalyticsProvider>
           <Force2FAGuard>
           <BillingModeProvider>
