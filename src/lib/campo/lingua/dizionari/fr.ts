@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Choisissez un poste en m, m², m³ ou pièces.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Les mesures existantes sont exclues du total à ajouter.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Enregistrement non confirmé. Réessayez pour vérifier le brouillon.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Brouillon déjà enregistré. Vérifiez les lignes avant de le modifier.",
+  "Verifica delle quantità non disponibile.": "Vérification des quantités indisponible.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Révision créée. Mise à jour non confirmée. Vérifiez les quantités du nouveau brouillon.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} sur les lignes, hors TVA)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "Décochez les postes sans quantité positive ou corrigez les mesures sur le plan.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "La visite est terminée. Vous utilisez de nouveau votre compte.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "« Voir comme » n'est pas disponible pour le moment. Vous utilisez votre compte.",
   "Sei tornato al tuo accesso.": "Vous êtes revenu sur votre compte.",
@@ -65309,6 +65317,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "La file est vide.",
   "Non ci sono richiami da gestire.": "Il n’y a aucun rappel à traiter.",
   "Contattato": "Contacté",
+  "Non ha risposto": "Sans réponse",
+  "Storico chiamate non disponibile": "Historique des appels indisponible",
   "Non risponde": "Ne répond pas",
   "Identità da verificare con il cliente": "Identité à vérifier avec le client",
   "Prossimo passo:": "Prochaine étape :",

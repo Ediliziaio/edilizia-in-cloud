@@ -83,6 +83,7 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
       company_id: companyId,
       contact_id: contactId ?? null,
       user_id: userId,
+      ...(opportunityId && { commercial_opportunity_id: opportunityId }),
       outcome,
       notes: finalNotes,
       richiamo_il: isCallback && callbackDate ? callbackDate : null,
@@ -117,6 +118,7 @@ export function LogCallButton({ companyId, contactId, userId, opportunityId, cla
         return (
           k === "unified_call_logs" ||
           k === "reg-calls" ||
+          k === "opp-telefonate" ||
           // Il database scrive la chiamata anche fra le note del contatto (trigger chiamata_nelle_note).
           k === "marketing_contact_notes" ||
           k === "unified_notes" ||

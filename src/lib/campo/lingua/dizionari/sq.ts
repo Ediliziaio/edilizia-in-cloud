@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Zgjidh një zë në m, m², m³ ose copë.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Matjet ekzistuese përjashtohen nga totali për t'u shtuar.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Ruajtja nuk u konfirmua. Provo përsëri për të kontrolluar draftin.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Drafti është ruajtur tashmë. Kontrollo rreshtat para ndryshimit.",
+  "Verifica delle quantità non disponibile.": "Kontrolli i sasive nuk është i disponueshëm.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Rishikimi u krijua. Përditësimi nuk u konfirmua. Kontrollo sasitë në draftin e ri.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} për zërat, pa TVSH)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "Çaktivizo zërat pa sasi pozitive ose korrigjo matjet në plan.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "Vizita përfundoi. Po përdor sërish llogarinë tënde.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "«Shiko si» nuk është i disponueshëm tani. Po përdor llogarinë tënde.",
   "Sei tornato al tuo accesso.": "U ktheve te llogaria jote.",
@@ -65405,6 +65413,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "Radha është bosh.",
   "Non ci sono richiami da gestire.": "Nuk ka rithirrje për t'u trajtuar.",
   "Contattato": "Kontaktuar",
+  "Non ha risposto": "Nuk u përgjigj",
+  "Storico chiamate non disponibile": "Historiku i telefonatave nuk është i disponueshëm",
   "Non risponde": "Nuk përgjigjet",
   "Identità da verificare con il cliente": "Identitet për t'u verifikuar me klientin",
   "Prossimo passo:": "Hapi tjetër:",

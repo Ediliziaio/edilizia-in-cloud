@@ -30,10 +30,10 @@ async function vociDelDocumento(companyId: string, d: DocumentoGestionale, copia
       misure: v.misure.map(m => ({ ...m, id: crypto.randomUUID() })),
     } : v, d.titolo));
   }
-  const { data, error } = await supabase.from("quote_items")
+  const data = await pagineArchivio((da, a) => supabase.from("quote_items")
     .select("name, description, quantity, unit_of_measure, unit_price, line_total, is_optional, custom_field_values")
-    .eq("quote_id", d.id).order("sort_order");
-  if (error) throw error;
+    .eq("quote_id", d.id).eq("company_id", companyId)
+    .order("sort_order").order("id").range(da, a));
   return vociDaPreventivo((data ?? []) as RigaPreventivo[], d.titolo);
 }
 

@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Wählen Sie eine Position in m, m², m³ oder Stück.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Vorhandene Maße sind von der hinzuzufügenden Summe ausgeschlossen.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Speichern nicht bestätigt. Versuchen Sie es erneut, um den Entwurf zu prüfen.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Entwurf bereits gespeichert. Prüfen Sie die Positionen vor der Bearbeitung.",
+  "Verifica delle quantità non disponibile.": "Mengenprüfung nicht verfügbar.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Revision erstellt. Aktualisierung nicht bestätigt. Prüfen Sie die Mengen im neuen Entwurf.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} für die Positionen, ohne MwSt.)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "Entfernen Sie die Auswahl für Positionen ohne positive Menge oder korrigieren Sie die Maße im Plan.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "Der Besuch ist beendet. Sie nutzen wieder Ihren eigenen Zugang.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "„Ansicht als“ ist gerade nicht verfügbar. Sie nutzen Ihren eigenen Zugang.",
   "Sei tornato al tuo accesso.": "Sie sind wieder in Ihrem eigenen Zugang.",
@@ -65309,6 +65317,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "Die Warteschlange ist leer.",
   "Non ci sono richiami da gestire.": "Es gibt keine Rückrufe zu erledigen.",
   "Contattato": "Erreicht",
+  "Non ha risposto": "Nicht erreicht",
+  "Storico chiamate non disponibile": "Anrufverlauf nicht verfügbar",
   "Non risponde": "Geht nicht ran",
   "Identità da verificare con il cliente": "Identität mit dem Kunden zu prüfen",
   "Prossimo passo:": "Nächster Schritt:",

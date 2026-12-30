@@ -1,3 +1,5 @@
+import { CommentiPianta } from "../CommentiPianta";
+import { useVersioneRemota } from "./useVersioneRemota";
 /**
  * L'editor dentro una pagina dell'app: testata con «Salva», avvisi, conflitto di
  * versione. La pianta si crea al primo salvataggio (se non esiste ancora), poi ogni
@@ -175,6 +177,8 @@ export function EditorConSalvataggio({
   const [conflitto, setConflitto] = useState<string | null>(null);
   const versioneBase = useRef(versioneAttesa);
   const [versioneSalvata, setVersioneSalvata] = useState(versioneAttesa);
+  const avvisaVersione = useCallback(()=>setConflitto(MESSAGGIO_CONFLITTO),[]);
+  useVersioneRemota(planimetriaId, companyId, versioneSalvata, salvando || !!conflitto, avvisaVersione);
   const { altraScheda, pubblica } = useAltreSchede(companyId, planimetriaId, versioneBase, () => setConflitto(MESSAGGIO_CONFLITTO));
   useEffect(() => {
     if (versioneAttesa !== undefined && versioneAttesa > (versioneBase.current ?? 0)) setConflitto(MESSAGGIO_CONFLITTO);
@@ -405,6 +409,8 @@ export function EditorConSalvataggio({
           <p className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{iniziale.riferimenti.note}</p>
         </PopoverContent>
       </Popover>}
+      {!nelComputo && planimetriaId && versioneSalvata && user && <CommentiPianta id={planimetriaId} versione={versioneSalvata}
+        utente={user.id} modifica={puoModificareDisegno && !conflitto} contesto={"Editor · "+(allApertura?.livelli.find(l=>l.id===dove.livelloId)?.nome ?? titolo)}/>}
       {!nelComputo && <EffettoPrezzo effetti={effetti} collegati={collegate.data?.length ?? 0} />}
       {!nelComputo && companyId && perPrezzo && allApertura && <TotaleLavori documento={allApertura} proposta={perPrezzo} ambito={dove.ambito} companyId={companyId}
         onLavori={puoModificareDisegno && !anteprimaChat ? () => controlliEditor.current?.apriLavori() : undefined} costi={anteprimaChat ? undefined : passaggioCosti} />}

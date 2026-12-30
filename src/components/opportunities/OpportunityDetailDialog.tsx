@@ -1,3 +1,4 @@
+import { appuntiConChiamate, type Telefonata } from "./appuntiChiamate";
 import { firmaNota } from "@/lib/marketing/autoreNota";
 import { queryKeys } from "@/lib/queryKeys";
 import { gruppoPreventivo } from "@/lib/quotes/riepilogoPreventivi";
@@ -168,18 +169,28 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       return !error && Array.isArray(data) && (data as {browser:boolean}[]).some(line=>line.browser===true);
     },
   });
-  const {data:telefonate}=useQuery({
+  const {data:telefonate,isLoading:caricaChiamate,isError:erroreChiamate,refetch:rileggiChiamate}=useQuery({
     queryKey:["opp-telefonate",companyId,user?.id,viewAsUserId,opportunity.contact_id],
     enabled:!!companyId && !!opportunity.contact_id && !!(permissions.canViewMarketingContacts || permissions.isAdmin),
     queryFn:async()=>{
-      const leggi=()=>supabase.from("call_logs").select("started_at",{count:"exact"}).eq("company_id",companyId!).eq("contact_id",opportunity.contact_id).order("started_at",{ascending:false}).limit(1);
-      const [tutte,risposte,ultime,senzaRisposta]=await Promise.all([
-        leggi(),leggi().eq("outcome","answered"),
-        supabase.from("call_logs").select("id,started_at,outcome,user_id").eq("company_id",companyId!).eq("contact_id",opportunity.contact_id).order("started_at",{ascending:false}).limit(10),
-        leggi().eq("outcome","no_answer")
-      ]);
-      if(tutte.error || risposte.error) throw tutte.error || risposte.error;
-      return {storico:ultime.data,senzaRisposta:senzaRisposta.count,totale:tutte.count,ultima:tutte.data?.[0]?.started_at,risposte:risposte.count,risposta:risposte.data?.[0]?.started_at};
+      const storico: Telefonata[] = [];
+      const pagina = 500;
+      for (;;) {
+        const { data, error } = await supabase.from("call_logs")
+          .select("id,started_at,outcome,user_id,notes,commercial_opportunity_id,profiles!call_logs_user_id_fkey(first_name,last_name)")
+          .eq("company_id",companyId!).eq("contact_id",opportunity.contact_id)
+          .order("started_at",{ascending:false}).order("id")
+          .range(storico.length,storico.length + pagina - 1).overrideTypes<Telefonata[], {merge:false}>();
+        if (error) throw error;
+        storico.push(...data);
+        if (data.length < pagina) break;
+      }
+      const risposte = storico.filter(c => c.outcome === "answered");
+      return {
+        storico, totale: storico.length, ultima: storico[0]?.started_at,
+        risposte: risposte.length, risposta: risposte[0]?.started_at,
+        senzaRisposta: storico.filter(c => c.outcome === "no_answer").length,
+      };
     },
   });
   const updateOpp = useUpdateOpportunity();
@@ -188,7 +199,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const { data: staff = [] } = useCompanyStaff(opportunity?.company_id);
   const { data: salespeople = [] } = useCompanySalespeople(opportunity?.company_id);
   const { data: callCenterUsers = [] } = useCompanyCallCenterUsers(opportunity?.company_id);
-  const { data: notes = [], isError: erroreNote, isLoading: caricaNote, refetch: rileggiNote } = useOpportunityNotes(opportunity?.id || null, opportunity?.contact_id || null);
+  const { data: appunti = [], isError: erroreNote, isLoading: caricaNote, refetch: rileggiNote } = useOpportunityNotes(opportunity?.id || null, opportunity?.contact_id || null, true);
   const addNote = useAddOpportunityNote();
   const { data: pipelines = [] } = usePipelines();
 
@@ -916,6 +927,8 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   // una nota del registro (trigger nota_scheda_nel_registro) e il campo resta
   // vuoto, così qui si conta e si legge un posto solo — comprese le 11.330
   // opportunità importate da GHL, che sembravano senza note.
+  const ESITI_CHIAMATA: Record<string, string> = { answered: tr("Risposto"), busy: tr("Occupato"), no_answer: tr("Non ha risposto"), wrong_number: tr("Numero errato"), callback: tr("Da richiamare") };
+  const notes = appuntiConChiamate(appunti, telefonate?.storico ?? [], ESITI_CHIAMATA, nomiStaff);
   const totaleNote = notes.length;
   const pertinenti=notes.filter(n=>!n.opportunity_id || n.opportunity_id===opportunity.id);
   const storico = tuttoStorico ? notes : pertinenti;
@@ -1073,7 +1086,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     if (canMoveOpportunity) setStageId(faseRiapertura);
     setStatus("open");
   };
-  const ESITI_CHIAMATA: Record<string, string> = { answered: tr("Risposto"), busy: tr("Occupato"), no_answer: tr("Non risponde"), wrong_number: tr("Numero errato"), callback: tr("Da richiamare") };
+
   const quando = (data: string) => {
     const giorno = oraRoma(new Date(data).getTime())[0];
     const giorni = Math.round((Date.parse(oggi) - Date.parse(giorno)) / 86400000);
@@ -1790,8 +1803,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                     </Button>}
                     {storico.length > 0 && <span role="status" className="text-xs text-muted-foreground">{elencate.length} / {totaleNote}</span>}
                   </div>
+                  {erroreChiamate && <div role="alert">{tr("Storico chiamate non disponibile")} <Button variant="outline" size="sm" onClick={()=>void rileggiChiamate()}>{tr("Riprova")}</Button></div>}
                   {erroreNote && <div role="alert">{tr("Appunti non disponibili")} <Button variant="outline" size="sm" onClick={()=>void rileggiNote()}>{tr("Riprova")}</Button></div>}
-                  {caricaNote ? <p role="status">{tr("Caricamento appunti…")}</p> : erroreNote && !elencate.length ? null : elencate.length === 0 ? (
+                  {caricaNote || caricaChiamate ? <p role="status">{tr("Caricamento appunti…")}</p> : erroreNote && !elencate.length ? null : elencate.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{filtroNote || origineNota ? tr("Nessun appunto trovato") : tr("Nessun appunto")}</p>
                   ) : (
                     <div className="space-y-3">
@@ -1800,7 +1814,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                           key={note.id}
                           nota={note}
                           className="p-3 rounded-lg border bg-muted/20"
-                          puoModificare={canEditContact && puoModificareNota(note, chiModificaNote)}
+                          puoModificare={!note.automatica && canEditContact && puoModificareNota(note, chiModificaNote)}
                           intestazione={
                             <div className="flex items-center gap-2 mb-1">
                             <button type="button" className="text-sm text-primary" title="Evidenza personale su questo dispositivo" aria-pressed={preferiti.includes(note.id)} aria-label="Appunto in evidenza" onClick={()=>evidenzia(note.id)}>{preferiti.includes(note.id)?"★":"☆"}</button>
@@ -1918,7 +1932,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               {!!telefonate.senzaRisposta && <p>{tr("Non risponde")} · {telefonate.senzaRisposta}</p>}
               {!!telefonate.storico?.length && <details>
                 <summary className="cursor-pointer font-medium">Ultime chiamate del contatto</summary>
-                {telefonate.storico.map(c=>{
+                {telefonate.storico.slice(0,10).map(c=>{
                   const nota=pertinenti.find(n=>n.id===c.id);
                   return <div key={c.id} className="mt-2 border-t pt-2">
                     <strong>{ESITI_CHIAMATA[c.outcome||""]||tr("Chiamata")}</strong>

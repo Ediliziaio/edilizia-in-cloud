@@ -9,7 +9,7 @@ import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
  * quale quantità → quali locali → le righe che nasceranno, con il totale della voce
  * prima e dopo. Niente si scrive finché non si preme «Aggiungi».
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2, Map as IconaPianta } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +43,7 @@ export default function PrendiDallaPianta({ voce, uploadId, companyId, orderId, 
   const piantaId = piantaScelta ?? delComputo[0]?.id ?? diCommessa[0]?.id ?? (piante.length === 1 ? piante[0].id : null);
   const { data: pianta, isLoading: piantaInCaricamento, error: errorePianta } = usePlanimetria(piantaId);
   const documento = pianta?.versione.documento;
-  const mappa = documento ? calcolaQuantita(documento) : null;
+  const mappa = useMemo(() => documento ? calcolaQuantita(documento) : null, [documento]);
 
   const stati = documento ? statiDellaPianta(documento) : [];
   const [statoScelto, setStatoScelto] = useState<string | null>(null);
@@ -60,11 +60,14 @@ export default function PrendiDallaPianta({ voce, uploadId, companyId, orderId, 
   const scelti = locali.filter(l => !esclusi.has(l.id));
   const piuPiani = new Set(locali.map(l => l.livello)).size > 1;
 
-  const esito = mappa && stato && scelta ? righeDaPianta({ mappa, stato, scelta, locali: scelti, negativa: voce.is_detrazione }) : null;
+  const presenti = new Set(voce.misure.flatMap(m => m.planimetria_id === piantaId ? m.planimetria_chiavi ?? [] : []));
+  const selezionePianta = mappa && stato && scelta ? righeDaPianta({ mappa, stato, scelta, locali: scelti, negativa: voce.is_detrazione }) : null;
+  const esito = selezionePianta && { ...selezionePianta,
+    righe: selezionePianta.righe.filter(r => !r.chiavi.some(k => presenti.has(k))) };
   const somma = esito ? esito.righe.reduce((s, r) => s + r.quantita, 0) : 0;
   const dopo = voceDopo(voce, somma);
   const stimate = esito?.righe.filter(r => r.origine === "stimata").length ?? 0;
-  const avviso = scelta ? avvisoUnita(voce.unita_misura, scelta) : null;
+  const avviso = !unitaVoce ? t("Scegli una voce in m, m², m³ o pezzi.") : scelta ? avvisoUnita(voce.unita_misura, scelta) : null;
 
   const aggiungi = useAggiungiMisureDaPianta(uploadId);
   const cambiaPianta = (id: string) => { setPiantaScelta(id); setStatoScelto(null); setSceltaId(null); setEsclusi(new Set()); };
@@ -135,6 +138,8 @@ export default function PrendiDallaPianta({ voce, uploadId, companyId, orderId, 
                     </optgroup>
                   )}
                 </UniformSelect>
+                {selezionePianta && esito && selezionePianta.righe.length > esito.righe.length &&
+                  <p role="status" className="text-sm">{t("Le misure già presenti sono escluse dal totale da aggiungere.")}</p>}
                 {avviso && <p className="flex items-start gap-1 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{avviso}</p>}
               </div>
             )}
@@ -150,12 +155,14 @@ export default function PrendiDallaPianta({ voce, uploadId, companyId, orderId, 
                 </div>
                 <div className="grid gap-1 sm:grid-cols-2">
                   {locali.map(l => {
-                    const q = mappa?.[`${stato!.chiave}:locale:${l.id}.${scelta.id}`];
+                    const chiave = `${stato!.chiave}:locale:${l.id}.${scelta.id}`;
+                    const q = mappa?.[chiave];
+                    const presente = presenti.has(chiave);
                     return (
                       <label key={`${l.livello}-${l.id}`} className="flex items-center gap-2 rounded border px-2 py-1.5 text-sm">
-                        <Checkbox checked={!esclusi.has(l.id)} onCheckedChange={v => setEsclusi(prev => { const n = new Set(prev); if (v) n.delete(l.id); else n.add(l.id); return n; })} />
+                        <Checkbox disabled={presente || !q} checked={!presente && !!q && !esclusi.has(l.id)} onCheckedChange={v => setEsclusi(prev => { const n = new Set(prev); if (v) n.delete(l.id); else n.add(l.id); return n; })} />
                         <span className="min-w-0 flex-1 truncate">{l.nome}{piuPiani && <span className="text-xs text-slate-500"> · {l.livello}</span>}</span>
-                        <span className="text-xs tabular-nums text-slate-600">{q ? `${numero(q.valore)} ${unitaLeggibile(q.unita)}` : "—"}</span>
+                        <span className="text-xs tabular-nums text-slate-600">{presente ? t("Già presente") : q ? `${numero(q.valore)} ${unitaLeggibile(q.unita)}` : "—"}</span>
                       </label>
                     );
                   })}
