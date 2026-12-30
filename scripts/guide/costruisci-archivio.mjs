@@ -125,7 +125,7 @@ for (const f of existsSync(operativo) ? readdirSync(operativo).filter(f => f.end
   for (const g of perUtente(JSON.parse(readFileSync(join(operativo, f), "utf8")).guide)) {
     guide.push({
       indice: { id: g.chiave, titolo: g.titolo, percorso: g.percorso, domande: [...g.domande, ...(modi[g.chiave] ?? [])], faq: [...g.faq, ...g.errori].map(x => x[0]), testo: breve(g.risposta_breve, 500), principale: true, verificata: g.provata === true },
-      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...((sostituti[g.chiave] ?? g.video) && g.provata === true ? { video: video("operative", sostituti[g.chiave] ?? g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
+      dettaglio: { passi: g.passi, attenzione: g.attenzione, verifica: g.verifica, risposta: g.risposta_breve, requisiti: g.requisiti, percorsoMenu: g.come_arrivo, esempio: g.esempio, dopo: testo(g.dopo ?? g.e_adesso), ...((sostituti[g.chiave] ?? g.video) && (g.provata === true || sostituti[g.chiave]) ? { video: video("operative", sostituti[g.chiave] ?? g.video) } : {}), errori: g.errori, faq: g.faq, correlate: (g.correlate ?? []).map(String) },
     });
   }
 }
