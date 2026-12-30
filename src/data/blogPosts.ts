@@ -53,6 +53,214 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261230-rapportini-arretrati",
+  "slug": "rapportini-arretrati-cantiere-controllo-mese-precedente",
+  "title": "Rapportini arretrati di cantiere: come verificare che il gestionale non perda le ore del mese precedente",
+  "excerpt": "Verifica i rapportini tardivi, le correzioni dopo l’approvazione e i costi per commessa con tre cantieri fittizi. Una prova prima di scegliere un gestionale edile.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "rapportini arretrati di cantiere",
+    "controllo rapportini mese precedente",
+    "gestionale edile controllo ore di cantiere"
+  ],
+  "publishedAt": "2026-12-30",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/rapportini-arretrati-cantiere-controllo-mese-precedente.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo generato con IA."
+    },
+    {
+      "type": "intro",
+      "body": "Un rapportino arretrato di cantiere va attribuito al giorno in cui il lavoro è stato svolto, anche se viene trasmesso, inserito o verificato nel mese successivo. Per controllare un gestionale edile non basta quindi aprire il riepilogo di gennaio e guardare il totale delle ore: occorre tornare a dicembre, identificare le commesse interessate dalle nuove registrazioni o dalle correzioni, distinguere le ore da approvare da quelle già confermate e verificare che ogni variazione raggiunga il consuntivo una sola volta. Il vero test è ricostruire da tre rapportini fittizi i numeri prima e dopo il controllo, senza toccare dati reali."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/rapportini-arretrati-cantiere-controllo-mese-precedente.jpg",
+      "alt": "Mani che confrontano rapportini cartacei su una scrivania di cantiere con matita e casco.",
+      "caption": "Illustrazione originale generata con IA, non fotografia documentale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il lavoro della squadra finisce alle cinque di sera, ma non sempre il capocantiere riesce a completare il rapportino nello stesso momento. Durante le ferie o alla riapertura di gennaio può arrivare una scheda con le ore di dicembre, oppure può emergere che una lavorazione già controllata era stata registrata per una durata inesatta. Sono due situazioni distinte: nel primo caso manca una registrazione nel periodo di competenza; nel secondo occorre correggere una registrazione esistente, senza sommarla nuovamente per intero.",
+      "heading": "Tre date che non devono coincidere per forza"
+    },
+    {
+      "type": "section",
+      "body": "La data di lavoro è il riferimento operativo: identifica quando le persone hanno effettivamente prestato l’attività nella commessa. La data di inserimento indica quando il dato è entrato nel sistema, indipendentemente dal mezzo utilizzato. La data di controllo indica quando una persona autorizzata ha verificato il contenuto. A queste informazioni può aggiungersi la data di ultima modifica, utile per capire se ciò che si sta osservando coincide ancora con la versione che era stata verificata. Non sono quattro modi alternativi per indicare la stessa giornata."
+    },
+    {
+      "type": "section",
+      "body": "L’ufficio può avere bisogno di una vista per data di lavoro e di una seconda vista per attività ancora da controllare. Nella prima cerca il mese cui si riferisce la prestazione; nella seconda deve trovare anche ciò che è arrivato oggi ma appartiene a un mese diverso. Se la seconda vista è limitata implicitamente al mese corrente, il controllo rischia di diventare apparentemente completo anche quando una squadra ha trasmesso un rapportino dopo la chiusura del filtro."
+    },
+    {
+      "type": "section",
+      "body": "Questo metodo riguarda il controllo gestionale interno e l’attribuzione analitica delle ore. Non stabilisce automaticamente il periodo di elaborazione delle paghe, il trattamento contabile o eventuali adempimenti: per quelli occorre rispettare la procedura concordata con chi li gestisce. Un buon sistema deve permettere di distinguere i due livelli, non sostituire una valutazione amministrativa con la sola data scelta da un filtro."
+    },
+    {
+      "type": "section",
+      "body": "Per valutare un software, usa un ambiente di prova autorizzato nel quale non si generino documenti da inviare, movimenti effettivi o elaborazioni del personale. Non serve importare dati sensibili. Crea un committente convenzionale, due cantieri distinti per quel committente e un terzo cantiere per un altro cliente. Assegna codici riconoscibili e utilizza tre identità fittizie, così da sapere esattamente quale registrazione deve comparire in ogni vista.",
+      "heading": "La prova da preparare prima di una demo o di una migrazione"
+    },
+    {
+      "type": "section",
+      "body": "Imposta come periodo di lavoro gli ultimi giorni di dicembre. Se l’applicazione consente di simulare le date di inserimento e revisione, usa una data di gennaio per le operazioni tardive; in alternativa conserva come riferimento le date effettive della demo e scegli un mese precedente equivalente. Non alterare l’orologio di un ambiente operativo e non modificare registri di produzione per fare la prova. È importante poter distinguere il risultato della simulazione dai dati di un eventuale ambiente aziendale."
+    },
+    {
+      "type": "section",
+      "body": "Prima di inserire gli arretrati, registra una fotografia iniziale dei totali per cantiere. Non limitarti al numero complessivo di righe: lo stesso totale generale può nascondere una distribuzione errata sulle commesse. Annota l’identificativo del rapportino, le ore per persona, la data della lavorazione, lo stato della revisione e le eventuali informazioni di costo. Conserva anche l’estrazione originaria, se il sistema la supporta, per confrontarla con la situazione finale."
+    },
+    {
+      "type": "section",
+      "body": "Ipotizziamo che nel cantiere A siano state svolte otto ore il 28 dicembre e che il rapportino sia già stato approvato. Nel cantiere B sono state svolte sei ore il 29 dicembre, ma il documento arriva soltanto a gennaio. Nel cantiere C il rapportino del 30 dicembre era stato verificato per quattro ore; una successiva verifica evidenzia un'ora aggiuntiva effettivamente lavorata, portando la durata corretta a cinque ore. Le date, i cantieri e i valori sono inventati per il test.",
+      "heading": "Un esempio riproducibile con tre cantieri"
+    },
+    {
+      "type": "section",
+      "body": "Prima dell’arrivo della scheda B e della correzione di C, il totale già confermato è dodici ore: otto sul primo cantiere e quattro sul terzo. Se utilizziamo per semplicità un valore di costo analitico fisso di 24 euro per ora, il costo associato ai rapportini confermati è 288 euro. Di questi, 192 euro sono attribuiti ad A e 96 euro a C. B non è ancora visibile come dato inserito, ma il lavoro esiste nella realtà ipotetica del caso."
+    },
+    {
+      "type": "section",
+      "body": "Introduciamo ora il rapportino B con sei ore e la correzione di C a cinque ore. A deve rimanere invariato. La vista delle eccezioni dovrebbe rendere riconoscibili B e C, anche se non tutti i gestionali adottano gli stessi stati. Se la politica aziendale richiede una nuova approvazione, la versione corretta di C deve essere chiaramente distinguibile da quella precedente. B è invece un nuovo documento di dicembre da controllare: non è una rettifica di A e non deve diventare una registrazione di gennaio per il solo fatto di essere arrivato tardi."
+    },
+    {
+      "type": "section",
+      "body": "A controllo ultimato, le ore definitive di dicembre nel nostro esempio sono diciannove: otto su A, sei su B e cinque su C. Al costo ipotetico di 24 euro, il totale finale vale 456 euro. L’incremento rispetto alla fotografia iniziale è di sette ore e 168 euro, costituito da 144 euro per il rapportino tardivo di B e 24 euro per l’ora aggiuntiva di C. Se il programma aggiungesse tutte e cinque le ore corrette alle quattro già registrate, il totale salirebbe invece a ventitré ore: un costo di 552 euro, superiore di 96 euro al risultato atteso."
+    },
+    {
+      "type": "section",
+      "body": "Il valore di 24 euro è soltanto un coefficiente scelto per verificare l'aritmetica, non una tariffa consigliata né un costo orario del personale determinato secondo una disciplina retributiva. Nella realtà il costo diretto e il criterio di ripartizione delle spese generali possono differire tra dipendenti, periodi e commesse. Se nel gestionale sono configurate tariffe storiche, chiedi quale vale alla data di lavoro e come una modifica di tariffa interessa i rapportini precedenti, distinguendo gli importi stimati da quelli consolidati."
+    },
+    {
+      "type": "table",
+      "heading": "Risultato atteso della simulazione",
+      "headers": [
+        "Cantiere",
+        "Ore iniziali confermate",
+        "Ore finali",
+        "Variazione costo analitico"
+      ],
+      "rows": [
+        [
+          "A",
+          "8",
+          "8",
+          "0 €"
+        ],
+        [
+          "B",
+          "0",
+          "6",
+          "+144 €"
+        ],
+        [
+          "C",
+          "4",
+          "5",
+          "+24 €"
+        ],
+        [
+          "Totale",
+          "12",
+          "19",
+          "+168 €"
+        ]
+      ]
+    },
+    {
+      "type": "section",
+      "body": "Immagina che chi si occupa della revisione abbia davanti un elenco di venti committenti e decine di cantieri. Finché i tre rapportini sono l’unico esempio della demo, è facile ricordare a memoria cosa manca. Con molti lavori aperti serve invece un criterio di esclusione leggibile: mostrare i soli cantieri che hanno almeno una registrazione pertinente da controllare, senza cancellare o nascondere definitivamente i rapportini già verificati.",
+      "heading": "Come verificare la lista dei rapportini ancora da controllare"
+    },
+    {
+      "type": "section",
+      "body": "Prova prima ad approvare il documento B con un utente autorizzato. Chiedi che venga reso visibile il risultato di quel passaggio: il cantiere B esce dalla lista delle eccezioni se non ha altre registrazioni da controllare, ma deve restare consultabile nell’archivio. Se il committente di B ha ancora un altro cantiere con una correzione da verificare, non dovrebbe sparire completamente dalla vista operativa. La condizione di esclusione deve riguardare tutte le registrazioni in sospeso che appartengono davvero a quella gerarchia di filtri."
+    },
+    {
+      "type": "section",
+      "body": "Poi verifica la correzione di C secondo la procedura adottata. Un software può prevedere una riapertura esplicita, una nuova versione del rapporto o una segnalazione della modifica dopo l’approvazione. Le etichette possono essere diverse, ma il criterio di successo resta lo stesso: la persona incaricata deve poter individuare la variazione sostanziale, distinguere ciò che è cambiato dal testo precedente e concludere il controllo senza duplicare il costo."
+    },
+    {
+      "type": "section",
+      "body": "Per la prova opposta, aggiungi nel periodo di dicembre un nuovo documento fittizio di un cantiere già considerato completamente controllato. Quel cantiere deve poter tornare fra quelli che richiedono attenzione secondo i criteri e i permessi della procedura. Se invece non compare, rimuovi il filtro del mese di inserimento e verifica il filtro del committente: la causa potrebbe essere un criterio temporale, un ruolo non abilitato oppure una registrazione rimasta allo stato di bozza. Sono problemi differenti e richiedono verifiche distinte."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo delle versioni non serve soltanto a sapere che un numero è passato da quattro a cinque. Serve a comprendere se l’ultima registrazione è stata già esaminata dalla persona responsabile, se è stata modificata da un’altra persona dopo la verifica e se la variazione richiede un ulteriore passaggio secondo le regole aziendali. Una semplice informazione come “modificato oggi” non basta a rispondere a queste domande.",
+      "heading": "Stabilire chi ha cambiato qualcosa, e quando"
+    },
+    {
+      "type": "section",
+      "body": "Usa un utente di prova che compila il rapportino e un altro utente con il compito di verificarlo. Quando il secondo ha approvato il dato, fai simulare al primo una rettifica delle ore. Controlla se l’applicazione rende visibile il dato nuovo, la cronologia necessaria al controllo e la situazione della revisione. Prova anche un cambiamento di una nota non economica, per capire se viene trattato come una modifica sostanziale delle ore oppure come un aggiornamento amministrativo. Documenta quale comportamento è previsto, prima di interpretare ogni segnalazione come un errore."
+    },
+    {
+      "type": "section",
+      "body": "Non è necessario imporre una nuova approvazione identica per tutte le modifiche: dipende dal processo e dai permessi stabiliti dall’impresa. È invece importante non trasformare ogni ritocco in un secondo costo di manodopera. Se la persona che aveva già verificato esegue essa stessa la rettifica, la procedura può prevedere un percorso diverso dal caso in cui interviene un’altra persona. Chiedi di vedere entrambe le situazioni, soprattutto nelle aziende nelle quali più operatori d’ufficio lavorano sullo stesso archivio."
+    },
+    {
+      "type": "section",
+      "body": "Una volta confermate le diciannove ore, torna al riepilogo di dicembre e al dettaglio dei singoli cantieri. Verifica sia la quantità delle ore sia il valore economico, usando lo stesso insieme di persone, lo stesso criterio di costo e lo stesso periodo. Se il riepilogo include ore non approvate o stimate, chiedi un modo per distinguerle esplicitamente da quelle definitive: un indicatore aggregato non dovrebbe essere l’unica evidenza di una revisione completata.",
+      "heading": "Il risultato deve arrivare al consuntivo, non soltanto al registro"
+    },
+    {
+      "type": "section",
+      "body": "Il metodo di attribuzione del lavoro alle singole commesse è spiegato anche nel manuale universitario [OpenStax sul calcolo dei costi di una commessa](https://openstax.org/books/principles-managerial-accounting/pages/4-5-compute-the-cost-of-a-job-using-job-order-costing). Il principio utile qui è che il registro del tempo alimenta i costi della commessa cui quel lavoro può essere ricondotto. È un riferimento metodologico di contabilità gestionale, non una norma italiana sulle paghe. L'esempio proposto in questa guida applica quel principio alla gestione operativa di rapportini che arrivano dopo il periodo di lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Controlla poi cosa succede al cambio di pagina e alla riapertura dell'applicazione. Un totale corretto sullo schermo immediatamente dopo il salvataggio non prova che l'informazione sia stata conservata correttamente. Riapri il dettaglio del cantiere, riapplica il periodo di dicembre ed esporta nuovamente il riepilogo, se disponibile. Le tre righe di origine devono restare riconciliabili, con C attribuito per cinque ore e non per nove. Ripeti il controllo dal profilo di una seconda persona che ha diritto a leggere quei dati, senza estendere i permessi di un account operativo."
+    },
+    {
+      "type": "section",
+      "body": "In caso di errore di attribuzione, non correggere direttamente il totale del cruscotto per farlo tornare. Parti dalle registrazioni e cerca se una riga è stata assegnata al mese, al cantiere o alla persona sbagliata, oppure se esiste una coppia di versioni conteggiate contemporaneamente. Prima di pensare a un'anomalia di calcolo effettua la riconciliazione per identificativo. Anche eventuali rielaborazioni devono essere autorizzate e devono conservare una traccia verificabile."
+    },
+    {
+      "type": "section",
+      "body": "Durante una dimostrazione di un software gestionale per imprese edili, chiedi di riprodurre questo caso con dati fittizi, non soltanto di mostrare una schermata già compilata. La domanda non è se esiste una funzione chiamata “rapportini”, ma se l'ufficio riesce a trovare le registrazioni tardive di un periodo precedente, controllare le correzioni sostanziali e vedere lo stesso risultato dalla registrazione iniziale al riepilogo analitico. Una risposta affermativa generica non sostituisce la prova.",
+      "heading": "Cosa chiedere prima di scegliere il gestionale"
+    },
+    {
+      "type": "section",
+      "body": "Chiedi inoltre come vengono gestite le registrazioni migrate da un altro sistema. Importare un documento storico non dovrebbe obbligare a considerare quella giornata come attività svolta il giorno dell'importazione. È utile verificare cosa si perde o si conserva nella migrazione: l’identificativo originario, data della prestazione, ora di acquisizione, esito di un controllo precedente, causale della correzione e collegamento alla commessa. Se due archivi definiscono diversamente lo stato “approvato”, documenta la corrispondenza anziché presumere equivalenza."
+    },
+    {
+      "type": "section",
+      "body": "Il criterio di tracciabilità è coerente con le indicazioni generali del [Green Book del GAO sui controlli interni](https://www.gao.gov/greenbook), revisione 2025, che valorizza informazioni affidabili e processi di controllo documentati. Il documento nasce per le amministrazioni federali statunitensi: qui è citato soltanto come riferimento metodologico sul controllo delle informazioni, non come obbligo applicabile alle imprese edili italiane. Per decidere se il flusso di revisione è adeguato alla propria organizzazione serve una politica interna chiara e una responsabilità assegnata."
+    },
+    {
+      "type": "section",
+      "body": "La prova si considera conclusa quando l'ufficio può rifarla senza spiegazioni aggiuntive, ritrovare le registrazioni nel periodo originario e riconciliare il consuntivo con i documenti di partenza. È questo il collegamento naturale con la guida al [controllo delle ore di cantiere prima delle paghe](/blog/controllo-ore-cantiere-prima-paghe/): quella riguarda la riconciliazione delle ore prima del passaggio amministrativo, mentre questa mette al centro la riapertura operativa di mesi già controllati, su più cantieri. I due controlli si completano senza coincidere."
+    },
+    {
+      "type": "section",
+      "body": "Se stai valutando la digitalizzazione dell'ufficio, usa la scheda delle [funzionalità per i margini di cantiere](/funzionalita/margini-cantiere/) come punto di partenza per formulare le domande sul consuntivo. Chiedi una dimostrazione con un caso simile a quello descritto, verificando le funzioni effettivamente disponibili nel piano e nella configurazione proposta. La guida è un protocollo indipendente dal programma utilizzato: non certifica che un determinato prodotto abbia già superato tutti questi test."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "A quale mese appartiene un rapportino di cantiere inserito in ritardo?",
+      "a": "Nel controllo gestionale interno appartiene alla data effettiva del lavoro, anche se acquisito o verificato nel mese successivo. Il trattamento delle paghe e altri adempimenti vanno verificati separatamente."
+    },
+    {
+      "q": "Come evitare che una correzione raddoppi le ore?",
+      "a": "Confronta l’identificativo e le versioni del rapportino, conserva la cronologia necessaria e verifica che nel totale definitivo entri la sola quantità corretta. Da quattro a cinque ore la variazione è un’ora, non cinque."
+    },
+    {
+      "q": "Come ritrovare un cantiere già controllato quando arriva un arretrato?",
+      "a": "Verifica che la vista delle registrazioni da controllare comprenda anche i periodi precedenti, secondo la politica di revisione. Il nuovo documento deve essere rintracciabile senza perdere l’archivio delle registrazioni approvate."
+    }
+  ]
+},
+{
   "id": "eic-20261228-redditivita-oraria-commesse",
   "slug": "redditivita-oraria-commessa-edile-confrontare-cantieri",
   "title": "Quanto rende un’ora di cantiere? Confrontare lavori piccoli e grandi senza farsi ingannare dal fatturato",

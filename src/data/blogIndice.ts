@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261230-rapportini-arretrati",
+    "slug": "rapportini-arretrati-cantiere-controllo-mese-precedente",
+    "title": "Rapportini arretrati di cantiere: come verificare che il gestionale non perda le ore del mese precedente",
+    "excerpt": "Verifica i rapportini tardivi, le correzioni dopo l’approvazione e i costi per commessa con tre cantieri fittizi. Una prova prima di scegliere un gestionale edile.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "rapportini arretrati di cantiere",
+      "controllo rapportini mese precedente",
+      "gestionale edile controllo ore di cantiere"
+    ],
+    "publishedAt": "2026-12-30",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/rapportini-arretrati-cantiere-controllo-mese-precedente.jpg"
+  },
+  {
     "id": "eic-20261228-redditivita-oraria-commesse",
     "slug": "redditivita-oraria-commessa-edile-confrontare-cantieri",
     "title": "Quanto rende un’ora di cantiere? Confrontare lavori piccoli e grandi senza farsi ingannare dal fatturato",
