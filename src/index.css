@@ -912,7 +912,7 @@ label:has(> input.sr-only) { position: relative; }
    ────────────────────────────────────────────────────────────────────────── */
 /* Dopo un reindirizzamento l’avviso può restare sopra il comando del cursore.
    Lascia libera la notifica, anche quando il puntatore ne sospende la chiusura. */
-body:has([data-sonner-toast]) [data-silvio-ui][data-silvio-navigazione]:not([data-silvio-editor="firma"] *) {
+body:has([data-sonner-toast]) .fixed[data-silvio-ui][data-silvio-navigazione]:not([data-silvio-editor="firma"] *) {
   top: 5rem;
   bottom: auto !important;
 }

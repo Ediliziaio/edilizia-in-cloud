@@ -5418,6 +5418,7 @@ const dizionario: Dizionario = {
   "Vai al contenuto principale": "Mergi la conținutul principal",
   "Percorso della pagina": "Calea paginii",
   "Cerca (⌘K)": "Caută (⌘K)",
+  "Guide": "Ghiduri",
   "Assistenza": "Asistență",
   "Caricamento pagina": "Se încarcă pagina",
   "Errore navigazione mobile": "Eroare la navigarea pe mobil",

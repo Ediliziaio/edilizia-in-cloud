@@ -1,3 +1,4 @@
+import { campiAppuntamentoCommessa } from "@/lib/campiAppuntamentoCommessa";
 import { useViewPreference } from "@/hooks/useViewPreference";
 import { useMarketingSelection } from "@/hooks/useMarketingSelection";
 import { BordoFiltri } from "@/components/marketing/BordoFiltri";
@@ -416,7 +417,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       if (!companyId) return [];
       const archivedIds = await loadArchivedOrderIds(companyId);
       const source = supabase.from("appointments");
-      let query = (activeTab === "map" ? source.select(CAMPI_MAPPA) : source.select("*"))
+      let query = (activeTab === "map" ? source.select(CAMPI_MAPPA) : source.select(campiAppuntamentoCommessa))
         .eq("company_id", companyId)
         .gte("appointment_date", dateRange.start)
         .lte("appointment_date", dateRange.end)

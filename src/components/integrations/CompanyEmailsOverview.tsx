@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsCompanyAdmin } from "@/hooks/useIsCompanyAdmin";
+import { restrictedColumns } from "@/integrations/supabase/columnAccess";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -164,13 +165,17 @@ export function useCaselleDelTeam() {
       const { data, error } = await supabase
         .from("email_oauth_connections")
         .select(
-          "id, user_id, provider, provider_label, email_address, status, last_synced_at, last_sync_error, consecutive_errors, emails_fetched_total, poll_enabled",
+          restrictedColumns
+            ? "id, user_id, provider, provider_label, email_address, status, last_synced_at, consecutive_errors, emails_fetched_total, poll_enabled"
+            : "id, user_id, provider, provider_label, email_address, status, last_synced_at, last_sync_error, consecutive_errors, emails_fetched_total, poll_enabled",
         )
         .eq("company_id", companyId)
         .order("status", { ascending: true })
         .order("last_synced_at", { ascending: false });
       if (error) throw error;
-      const righe = (data || []) as Array<Omit<CasellaDelTeam, "profile"> & { user_id: string | null }>;
+      type Casella = Omit<CasellaDelTeam, "profile" | "last_sync_error"> & { last_sync_error?: string | null };
+      const caselle = (data ?? []) as unknown as Casella[];
+      const righe = caselle.map(row => ({ ...row, last_sync_error: row.last_sync_error ?? null }));
       const userIds = [...new Set(righe.map((r) => r.user_id).filter((x): x is string => !!x))];
       const profili = new Map<string, CasellaDelTeam["profile"]>();
       if (userIds.length > 0) {

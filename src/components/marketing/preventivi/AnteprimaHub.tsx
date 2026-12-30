@@ -310,7 +310,7 @@ function SegnaVinto({
 }
 
 const COLONNE_DOCUMENTO =
-  "id,quote_number,status,created_at,total,subtotal,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,signed_by_ip,contratto_firmato";
+  "id,quote_number,status,created_at,total,subtotal,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,contratto_firmato";
 /** Chi non vede costi né margini non li riceve nemmeno: nasconderli solo a schermo non basta. */
 const COLONNE_DOCUMENTO_SENZA_COSTI = COLONNE_DOCUMENTO.replace("totale_costo_interno,margine_totale_percentuale,", "") as typeof COLONNE_DOCUMENTO;
 

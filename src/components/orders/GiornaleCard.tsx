@@ -30,7 +30,7 @@ interface GiornaleEntry {
   firmato_da?: string;
   /** bozza | firmata: la firmata non si modifica più. */
   stato?: string | null;
-  giornale_foto?: { id: string; url: string; storage_path?: string | null }[];
+  giornale_foto?: { id: string; url?: string; storage_path?: string | null }[];
 }
 
 interface GiornaleCardProps {

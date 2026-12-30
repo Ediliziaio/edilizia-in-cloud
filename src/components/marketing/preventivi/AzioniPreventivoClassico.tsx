@@ -233,7 +233,7 @@ export function AzioniPreventivoClassico({ id, statoElenco, apriInvio = false, p
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-lg:[&_[role=menuitem]]:min-h-11">
-          {quote.status === "inviata" && quote.signature_token && puoInviare && (
+          {quote.status === "inviata" && puoInviare && (
             <>
               <DropdownMenuItem onSelect={() => openWhatsApp(quote)}>
                 <MessageCircle className="mr-2 size-4" />{t("Link firma via WhatsApp")}

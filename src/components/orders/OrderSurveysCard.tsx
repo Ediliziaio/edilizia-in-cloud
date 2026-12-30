@@ -1,3 +1,4 @@
+import { campiAppuntamentoCommessa } from "@/lib/campiAppuntamentoCommessa";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { lazy, Suspense, useState } from "react";
@@ -57,7 +58,7 @@ export function OrderSurveysCard({orderId, orderCode, clientId, clientName, addr
     queryFn:async ():Promise<AppointmentData[]> => {
       const rows:AppointmentData[]=[];
       for(let offset=0;;offset+=500) {
-        const {data,error}=await supabase.from("appointments").select("*").eq("company_id",companyId!).eq("order_id",orderId)
+        const {data,error}=await supabase.from("appointments").select(campiAppuntamentoCommessa).eq("company_id",companyId!).eq("order_id",orderId)
           .order("appointment_date").order("id").range(offset,offset+499);
         if(error) throw error;
         rows.push(...(data??[]));

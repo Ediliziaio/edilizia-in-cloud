@@ -5418,6 +5418,7 @@ const dizionario: Dizionario = {
   "Vai al contenuto principale": "Shko te përmbajtja kryesore",
   "Percorso della pagina": "Rruga e faqes",
   "Cerca (⌘K)": "Kërko (⌘K)",
+  "Guide": "Udhëzues",
   "Assistenza": "Asistenca",
   "Caricamento pagina": "Duke ngarkuar faqen",
   "Errore navigazione mobile": "Gabim në navigimin në telefon",

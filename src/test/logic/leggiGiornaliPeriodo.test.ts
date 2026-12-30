@@ -133,6 +133,8 @@ describe("lettura dei giornali nell'elenco rapportini", () => {
     expect(await leggiPaginaGiornale("az-2", "g-vecchia", "o2")).toEqual(
       lettura.pagina,
     );
+    expect(lettura.campi).toContain("giornale_foto(id)");
+    expect(lettura.campi).not.toMatch(/\*|firma_capocantiere|pm_signature_hash|storage_path|url/);
     expect(lettura.filtri).toEqual([
       ["eq", "company_id", "az-2"],
       ["eq", "id", "g-vecchia"],

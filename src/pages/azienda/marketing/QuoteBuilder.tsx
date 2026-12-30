@@ -1,3 +1,4 @@
+import { campiPreventivoUfficio } from "@/lib/campiPreventivoUfficio";
 import { CombinaInterventi } from "@/components/preventivi/modules/CombinaInterventi";
 import { contenutoPreventivoCambiato, preventivoInviabile, tornaInBozzaSeModificato } from "@/lib/quoteStatus";
 import { righePreventivo } from "@/lib/moduli-vendita/propostaCombinata";
@@ -730,12 +731,12 @@ export default function QuoteBuilder({ localEditor, areaAdmin = false }: { areaA
     queryFn: async () => {
       const { data, error } = await supabase
         .from("quotes")
-        .select("*")
+        .select(campiPreventivoUfficio)
         .eq("id", id!)
         .eq("company_id", companyId!)
         .single();
       if (error) throw error;
-      return data;
+      return { ...data, signature_token: null as string | null, signed_by_ip: null as string | null };
     },
   });
 

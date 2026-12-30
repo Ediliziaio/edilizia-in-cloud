@@ -85,15 +85,30 @@ export function AdminSupportChatList() {
   }, [queryClient]);
 
   const messagesQuery = useQuery({
-    queryKey: queryKeys.admin.supportMessages,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("support_messages")
-        .select("id, company_id, sender_role, message, created_at")
-        .order("created_at", { ascending: false })
-        .limit(2000);
+    queryKey: [...queryKeys.admin.supportMessages, user?.id],
+    enabled: !!user,
+    queryFn: async ({ signal }) => {
+      // Le statistiche usano i tempi. Il testo serve per l'ultima anteprima
+      // di ciascuna azienda e per individuare i ticket inviati dall'azienda.
+      const { data, error } = await supabase.from("support_messages")
+        .select("id, company_id, sender_role, created_at")
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .limit(2000).abortSignal(signal);
       if (error) throw error;
-      return data;
+      const viste = new Set<string>();
+      const ids = (data ?? []).filter(riga => {
+        const ultima = !viste.has(riga.company_id);
+        viste.add(riga.company_id);
+        return ultima || riga.sender_role === "company";
+      }).map(riga => riga.id);
+      const testi = new Map<string,string>();
+      for (let i = 0; i < ids.length; i += 100) {
+        const res = await supabase.from("support_messages").select("id,message")
+          .in("id", ids.slice(i, i + 100)).abortSignal(signal);
+        if (res.error) throw res.error;
+        for (const riga of res.data ?? []) testi.set(riga.id, riga.message);
+      }
+      return (data ?? []).map(riga => ({ ...riga, message: testi.get(riga.id) ?? "" }));
     },
     staleTime: 30_000,
     refetchInterval: 120_000,

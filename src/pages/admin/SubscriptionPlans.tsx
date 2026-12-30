@@ -1,5 +1,5 @@
 import { FreeMetrics } from "@/components/billing/FreeMetrics";
-import { Fragment, useEffect, useState, useMemo, type ReactNode } from "react";
+import { Fragment, useRef, useEffect, useState, useMemo, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -169,7 +169,7 @@ export default function SubscriptionPlans() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from("subscription_plans")
-        .select("*")
+        .select("id,name,slug,description,price_monthly,price_yearly,max_orders,max_users,max_storage_mb,features,is_active,position,created_at,included_modules,trial_days,produttore_id,is_full_plan")
         .is("produttore_id", null)
         .order("position", { ascending: true });
       if (error) throw error;
@@ -495,13 +495,30 @@ export default function SubscriptionPlans() {
 
   const openCreate = () => {
     setFeatureDefaults({});
+    richiestaPiano.current++;
+    setCollegamenti(null);
     setEditingId(null);
     setForm({ ...emptyForm, position: (plans?.length || 0) + 1 });
     setFeaturesText("");
     setDialogOpen(true);
   };
 
-  const openEdit = (plan: NonNullable<typeof plans>[0]) => {
+  // Le chiavi di collegamento servono solo durante la modifica. Se non si
+  // leggono, non aprire un modulo con valori vuoti che le sovrascriverebbe.
+  const richiestaPiano = useRef(0);
+  const [collegamenti, setCollegamenti] = useState<Pick<typeof emptyForm, "stripe_product_id" | "stripe_price_monthly_id" | "stripe_price_yearly_id"> | null>(null);
+  const openEdit = async (riga: NonNullable<typeof plans>[0]) => {
+    const n = ++richiestaPiano.current;
+    const { data, error } = await supabase.from("subscription_plans")
+      .select("stripe_product_id,stripe_price_monthly_id,stripe_price_yearly_id")
+      .eq("id", riga.id).is("produttore_id", null).single();
+    if (n !== richiestaPiano.current) return;
+    if (error || !data) {
+      toast({ title: "Errore", description: "Impossibile leggere i collegamenti del piano. Riprova.", variant: "destructive" });
+      return;
+    }
+    const plan = { ...riga, ...data };
+    setCollegamenti({stripe_product_id: data.stripe_product_id ?? "", stripe_price_monthly_id: data.stripe_price_monthly_id ?? "", stripe_price_yearly_id: data.stripe_price_yearly_id ?? ""});
     setFeatureDefaults({});
     setEditingId(plan.id);
     const features = Array.isArray(plan.features) ? (plan.features as string[]) : [];
@@ -529,6 +546,8 @@ export default function SubscriptionPlans() {
     setFeaturesText(features.join("\n"));
     setDialogOpen(true);
   };
+
+  useEffect(() => () => { richiestaPiano.current++; }, [user?.id]);
 
   // Auto-open edit dialog from ?edit=<id>
   useEffect(() => {
@@ -572,7 +591,7 @@ export default function SubscriptionPlans() {
 
   function differenze(nuovo: PlanForm) {
     if (!pianoOriginale) return [];
-    const o = pianoOriginale;
+    const o = { ...pianoOriginale, ...collegamenti };
     const prima: DatiPiano = {
       ...o, description: o.description || "", trial_days: o.trial_days ?? 31, is_full_plan: o.is_full_plan === true,
       features: Array.isArray(o.features) ? o.features : [], included_modules: Array.isArray(o.included_modules) ? o.included_modules : ALL_MODULES.map((m) => m.key),

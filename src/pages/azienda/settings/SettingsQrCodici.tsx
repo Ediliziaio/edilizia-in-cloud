@@ -36,6 +36,7 @@ import {
   type QrConfigurationRow,
   type QrConfigurationPage,
 } from "@/lib/authorization/qrSettings";
+import { restrictedColumns } from "@/integrations/supabase/columnAccess";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -334,7 +335,7 @@ function QrDinamiciTab({ access }: { access: QrAccess }) {
     ],
     queryFn: async ({ signal }): Promise<QrConfigurationPage> => {
       if (!companyId) throw new Error("Azienda non selezionata");
-      if (access.scoped) return fetchQrConfigurations(companyId, signal);
+      if (access.scoped || restrictedColumns) return fetchQrConfigurations(companyId, signal);
       const { data, error } = await (supabase as any)
         .from("company_qr_codes")
         .select("*")

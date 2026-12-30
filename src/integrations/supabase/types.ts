@@ -13114,6 +13114,7 @@ export type Database = {
       }
       appointments: {
         Row: {
+          booking_pending_assignment: boolean
           address_city: string | null
           address_country: string | null
           address_line: string | null
@@ -13182,6 +13183,7 @@ export type Database = {
           wbraid: string | null
         }
         Insert: {
+          booking_pending_assignment?: boolean
           address_city?: string | null
           address_country?: string | null
           address_line?: string | null
@@ -13249,6 +13251,7 @@ export type Database = {
           wbraid?: string | null
         }
         Update: {
+          booking_pending_assignment?: boolean
           address_city?: string | null
           address_country?: string | null
           address_line?: string | null
@@ -107413,6 +107416,10 @@ export type Database = {
       }
       quotes: {
         Row: {
+          origine_preventivo_id: string | null
+          commercial_pipeline_id: string | null
+          commercial_calendar_id: string | null
+          commercial_opportunity_id: string | null
           ai_close_factors: Json | null
           ai_close_probability_pct: number | null
           ai_cost_billed_eur: number | null
@@ -107525,6 +107532,10 @@ export type Database = {
           viewed_at: string | null
         }
         Insert: {
+          origine_preventivo_id?: string | null
+          commercial_pipeline_id?: string | null
+          commercial_calendar_id?: string | null
+          commercial_opportunity_id?: string | null
           ai_close_factors?: Json | null
           ai_close_probability_pct?: number | null
           ai_cost_billed_eur?: number | null
@@ -107637,6 +107648,10 @@ export type Database = {
           viewed_at?: string | null
         }
         Update: {
+          origine_preventivo_id?: string | null
+          commercial_pipeline_id?: string | null
+          commercial_calendar_id?: string | null
+          commercial_opportunity_id?: string | null
           ai_close_factors?: Json | null
           ai_close_probability_pct?: number | null
           ai_cost_billed_eur?: number | null

@@ -1,3 +1,4 @@
+import { campiPreventivoUfficio } from "@/lib/campiPreventivoUfficio";
 /** Letture del preventivo «classico» usate dal suo popup: il documento intero, le voci e gli allegati. */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,12 +14,12 @@ export function usePreventivoClassico(id: string | undefined, companyId: string 
     queryFn: async () => {
       const { data, error } = await supabase
         .from("quotes")
-        .select("*")
+        .select(campiPreventivoUfficio)
         .eq("id", id!)
         .eq("company_id", companyId!)
         .single();
       if (error) throw error;
-      return data;
+      return { ...data, signature_token: null as string | null, signed_by_ip: null as string | null };
     },
   });
 }

@@ -52,7 +52,7 @@ function useDocumenti(enabled: boolean) {
     queryFn: async () => {
       const [abbonamenti, ricariche] = await Promise.all([
         supabase.from("subscription_invoices")
-          .select("id, amount_due, amount_paid, status, paid_at, created_at, period_start, stripe_invoice_id, invoice_url, invoice_pdf, company:companies!company_id(name,vat_number)")
+          .select("id, amount_due, amount_paid, status, paid_at, created_at, period_start, invoice_url, invoice_pdf, company:companies!company_id(name,vat_number)")
           .neq("status", "draft").order("created_at", { ascending: false }).limit(TETTO),
         supabase.from("ai_credit_topups")
           .select("id, amount_eur, invoice_number, created_at, company:companies!company_id(name,vat_number)")
