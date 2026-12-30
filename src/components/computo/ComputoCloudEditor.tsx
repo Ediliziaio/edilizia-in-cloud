@@ -321,7 +321,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   const testoStato = stato.conflitto ? "Salvataggio fermo: versione diversa su un altro dispositivo"
     : revision.current == null ? "Non collegato al gestionale: le modifiche restano su questo computer"
       : salvataggio.stato === "in-corso" ? "Salvataggio…"
-        : salvataggio.stato === "errore" ? `Non salvato: ${salvataggio.errore ?? "il gestionale non risponde"}. Riprovo da solo.`
+        : salvataggio.stato === "errore" ? `Non salvato: ${(salvataggio.errore ?? "il gestionale non risponde").replace(/\.$/, "")}. Riprovo da solo.`
           : nuovoIntatto ? "Si salva da solo alla prima modifica"
             : sporca ? "Modifiche da salvare…"
               : salvataggio.alle ? `Salvato alle ${ora(salvataggio.alle)}` : "Salvato";
