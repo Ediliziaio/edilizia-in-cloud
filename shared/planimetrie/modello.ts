@@ -454,7 +454,16 @@ export type RiscontroScalaModello =
   | { stato: "confermata"; muroId: string; distanzaCm: number; verificataIl: string }
   | { stato: "confermata_su_locale"; localeId: string; asse: "x" | "y"; distanzaCm: number; verificataIl: string };
 
+/** Curva DWG originale in cm. Si riutilizza solo se tutte le corde corrispondono. */
+export interface CurvaCad {
+  centro: Punto;
+  raggio: number;
+  inizio: number;
+  ampiezza: number;
+  muri: string[];
+}
 export interface Livello {
+  curveCad?: CurvaCad[];
   id: string;
   nome: string;
   /** Quota del pavimento rispetto al piano terra, in cm. */
@@ -783,6 +792,12 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
           errori.push(`${nomeLiv}: il fotovoltaico del tetto non è valido.`);
         }
       }
+    }
+    if (liv.curveCad !== undefined && (!Array.isArray(liv.curveCad) || liv.curveCad.length>2000 ||
+      !liv.curveCad.every(c=>eOggetto(c)&&eOggetto(c.centro)&&[c.centro.x,c.centro.y,c.raggio,c.inizio,c.ampiezza].every(eNumero)
+        && Number(c.raggio)>0 && Number(c.ampiezza)>0 && Number(c.ampiezza)<=Math.PI*2
+        && Array.isArray(c.muri)&&c.muri.length>0&&c.muri.length<=250&&c.muri.every(id=>typeof id==="string"&&id.length<128)))){
+      errori.push(`${nomeLiv}: curve DWG non valide.`);
     }
     if (liv.ricalco !== undefined) {
       const r = liv.ricalco;

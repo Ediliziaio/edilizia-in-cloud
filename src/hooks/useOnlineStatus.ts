@@ -13,6 +13,7 @@ import { useSyncExternalStore } from "react";
 import { avviaIntervalloVisibile } from "@/lib/intervalloVisibile";
 
 const HEARTBEAT_URL = `${import.meta.env.VITE_SUPABASE_URL ?? ""}/auth/v1/health`;
+const laboratorioServizi = import.meta.env.DEV && HEARTBEAT_URL === "http://127.0.0.1:58980/auth/v1/health";
 const HEARTBEAT_PING_URL = (() => {
   const chiave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
   return chiave ? `${HEARTBEAT_URL}?apikey=${encodeURIComponent(chiave)}` : HEARTBEAT_URL;
@@ -21,7 +22,7 @@ const HEARTBEAT_PING_URL = (() => {
 // ~240 ping/ora (più il preflight CORS), anche di notte. Il cambio di rete lo
 // dicono già gli eventi online/offline e gli errori delle query vere.
 const HEARTBEAT_INTERVAL = 120_000;
-const HEARTBEAT_TIMEOUT = 5_000;
+const HEARTBEAT_TIMEOUT = laboratorioServizi ? 15_000 : 5_000;
 
 export interface OnlineStatusDetail {
   isOnline: boolean;
@@ -112,7 +113,7 @@ const store = {
   },
 
   pingBackend() {
-    if (!HEARTBEAT_URL.startsWith("https://") || !navigator.onLine) {
+    if ((!laboratorioServizi && !HEARTBEAT_URL.startsWith("https://")) || !navigator.onLine) {
       return Promise.resolve();
     }
     if (store.pingInFlight) return store.pingInFlight;
@@ -126,11 +127,12 @@ const store = {
         // preflight OPTIONS in più; senza chiave il gateway risponde 401 e la
         // console si riempie di errori rossi. Con `?apikey=` risponde 200.
         // Qualunque risposta HTTP = raggiungibile; solo l'errore di rete no.
-        await fetch(HEARTBEAT_PING_URL, {
+        const risposta = await fetch(HEARTBEAT_PING_URL, {
           method: "GET",
           signal: controller.signal,
           cache: "no-store",
         });
+        if (laboratorioServizi && !risposta.ok) throw Error('Supabase locale non disponibile');
         store.setState({ isReachable: true, offlineSince: null });
       } catch {
         store.setState({

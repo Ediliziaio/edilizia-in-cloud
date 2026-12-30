@@ -98835,6 +98835,12 @@ export type Database = {
           },
         ]
       }
+      planimetria_riscontri_storici: {
+        Row: { id:string;company_id:string;order_id:string;riga_id:string;planimetria_id:string;versione:number;chiave:string;motivazione:string;confermato:boolean;autore:string;creato:string }
+        Insert: { company_id:string;order_id:string;riga_id:string;planimetria_id:string;versione:number;chiave:string;motivazione:string;confermato:boolean }
+        Update: Record<string, never>
+        Relationships: []
+      }
       planimetrie_commenti: {
         Row: { id: string; planimetria_id: string; versione: number; autore: string; contesto: string; testo: string; creato: string }
         Insert: { planimetria_id: string; versione: number; contesto: string; testo: string }

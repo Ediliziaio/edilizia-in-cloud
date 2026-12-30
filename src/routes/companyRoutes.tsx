@@ -419,6 +419,7 @@ const LocalAssistanceLabPage = import.meta.env.DEV ? lazy(() => import("@/pages/
 const LocalPhoneTrialPage = import.meta.env.DEV ? lazy(() => import("@/pages/azienda/LocalPhoneTrialPage")) : null;
 const SilvioActivityPage = lazy(() => import("@/pages/azienda/SilvioActivityPage"));
 const SilvioAIPage = lazy(() => import("@/pages/azienda/SilvioAIPage"));
+const ServiziImpresa = lazy(() => import("@/modules/servizi/ServiziImpresa"));
 const ContenutiMultimediali = lazy(() => import("@/pages/azienda/ContenutiMultimediali"));
 // MP-AIE-03: pagina dedicata azioni proposte AI
 const AzioniProposteAi = lazy(() => import("@/pages/azienda/AzioniProposteAi"));
@@ -820,6 +821,7 @@ export default function CompanyRoutesContainer() {
         {/* EiC Drive: la stessa regola del menu e della pagina (canAccessMediaLibrary,
             che mette in OR i permessi delle aree che hanno file). Prima la rotta
             chiedeva il marketing: 20 persone vedevano la voce e trovavano «Accesso negato». */}
+        {import.meta.env.DEV && <Route path="servizi" element={<ServiziImpresa />} />}
         <Route path="contenuti-multimediali" element={withCompanyPermission("canViewMarketing", <ContenutiMultimediali />, canAccessMediaLibrary)} />
         {/* MP-AIE-03: Azioni proposte AI (yellow/red da Silvio + 18 personas).
             2026-05-27 (audit role-based): gated dietro canViewMarketing — le

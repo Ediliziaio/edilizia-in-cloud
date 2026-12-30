@@ -58,8 +58,10 @@ function chiudiAccountSenzaAzienda(email: string | null | undefined): void {
 // accessi successivi al primo login, quindi il rischio di "spinner false-
 // negative" è basso. Rete pessima (4G ballerino in cantiere): comunque
 // utente vede "non autenticato" e può fare retry — meglio di spinner 22s.
-const AUTH_CRITICAL_FETCH_TIMEOUT_MS = 12_000;
-const AUTH_INITIAL_SESSION_WATCHDOG_MS = 8_000;
+// Il laboratorio Servizi usa una VM condivisa che può impiegare più tempo al primo accesso.
+const attesaLocale = import.meta.env.DEV && import.meta.env.VITE_SUPABASE_URL === "http://127.0.0.1:58980";
+const AUTH_CRITICAL_FETCH_TIMEOUT_MS = attesaLocale ? 45_000 : 12_000;
+const AUTH_INITIAL_SESSION_WATCHDOG_MS = attesaLocale ? 50_000 : 8_000;
 /**
  * Attese fra un tentativo e l'altro quando profilo e ruoli non si riescono a
  * leggere (database lento, rete che cade): tre tentativi in tutto. Il
@@ -1038,7 +1040,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     .finally(() => { if (raceTimerId) clearTimeout(raceTimerId); }),
                   new Promise<never>((_, reject) => {
                     // Allineato al critical timeout (12s) con 2s di slack per AbortController.
-                    raceTimerId = setTimeout(() => reject(new Error("fetchUserData timeout")), 14_000);
+                    raceTimerId = setTimeout(() => reject(new Error("fetchUserData timeout")), attesaLocale ? 60_000 : 14_000);
                   }),
                 ]);
               },
@@ -1203,7 +1205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 fetchUserData(session.user.id, session.user.email)
                   .finally(() => { if (tokenRefreshRaceTimerId) clearTimeout(tokenRefreshRaceTimerId); }),
                 new Promise<never>((_, reject) => {
-                  tokenRefreshRaceTimerId = setTimeout(() => reject(new Error("fetchUserData timeout")), 22_000);
+                  tokenRefreshRaceTimerId = setTimeout(() => reject(new Error("fetchUserData timeout")), attesaLocale ? 60_000 : 22_000);
                 }),
               ]);
             } catch {

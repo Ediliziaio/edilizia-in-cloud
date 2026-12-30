@@ -1,3 +1,6 @@
+import { PulsanteServizio } from "@/modules/servizi/PulsanteServizio";
+import { serviziDisponibili } from "@/modules/servizi/accesso";
+import { LayoutGrid as IconaServizi } from "lucide-react";
 import { GuideAzienda, PulsanteGuide } from "@/components/guide/Guide";
 import { titoloBrowser, useTitoloDocumento } from "@/lib/titoloScheda";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
@@ -1105,6 +1108,17 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                     )}
                   </div>
                   <div className="flex flex-col gap-0.5">
+                    {serviziDisponibili(isAdmin, isCommercialistaMode) && (
+                      <Button asChild variant="ghost" size="sm" className={cn(
+                        "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent",
+                        location.pathname === "/azienda/servizi" && "bg-sidebar-accent text-sidebar-primary",
+                      )}>
+                        <Link to="/azienda/servizi" aria-label={t("Servizi")} title={t("Servizi")}>
+                          <IconaServizi className="h-4 w-4" />
+                          <span className="menu-sfuma">{t("Servizi")}</span>
+                        </Link>
+                      </Button>
+                    )}
                     {showDriveLink && (
                       <Link to="/azienda/contenuti-multimediali">
                         <Button
@@ -1544,6 +1558,9 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
 
             <div className="hidden min-w-0 flex-1 md:block" />
             {/* ViewAsDropdown — visibile SOLO durante impersonazione super_admin */}
+            {import.meta.env.DEV && effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && (
+              <PulsanteServizio azienda={effectiveCompany.id} utente={user.id} path={location.pathname} search={location.search} />
+            )}
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
                 menu personale. Le azioni richiedono un profilo HR attivo. */}
