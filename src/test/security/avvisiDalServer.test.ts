@@ -10,10 +10,11 @@ describe("avvisi creati dal server", () => {
   it("apre solo al service_role, senza toccare i permessi degli altri", () => {
     expect(existsSync(percorso)).toBe(true);
     const sql = readFileSync(percorso, "utf8");
-    expect(sql).toContain("current_setting('role',true)='service_role' THEN RETURN private.commercial_raw_rpc_24005");
-    expect(sql.match(/^GRANT .*$/gm)).toEqual([
-      "GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_24005(uuid, uuid, text, text, text, text, uuid, text) TO service_role;",
+    expect(sql).toContain("IF current_setting(''role'',true)=''service_role'' THEN RETURN ");
+    expect(sql.match(/GRANT [^']*TO [a-z_]+/g)).toEqual([
+      "GRANT EXECUTE ON FUNCTION %s(uuid, uuid, text, text, text, text, uuid, text) TO service_role",
     ]);
+    expect(sql).not.toMatch(/commercial_raw_rpc_\d/);
     expect(sql).toContain("RAISE EXCEPTION 'Testo da sostituire non trovato");
   });
 });
