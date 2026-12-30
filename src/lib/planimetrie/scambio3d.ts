@@ -33,7 +33,7 @@ export function modelloScambio(doc: Planimetria, ambito: string) {
       const punti=[a,...t.vertici,b].filter((p,i,v)=>!i||p.x!==v[i-1].x||p.y!==v[i-1].y);
       return punti.length>1?[{linea:t.linea,punti}]:[];
     });
-    return { testi:stato.testi??[],strutture,falde,reti,id:l.id, nome:l.nome, quota:l.quota, muri, locali, originale: !proposta };
+    return { curveCad:l.curveCad, testi:stato.testi??[],strutture,falde,reti,id:l.id, nome:l.nome, quota:l.quota, muri, locali, originale: !proposta };
   });
   if (!livelli.some(l=>l.muri.length || l.locali.length || l.strutture.length)) throw new Error("Disegno vuoto.");
   return livelli;

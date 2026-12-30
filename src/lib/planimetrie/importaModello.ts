@@ -184,21 +184,31 @@ function dxf(doc:Planimetria,s:string,fattore:number){
   for(const l of p.fatto.locali)l.origineMisure={altezza:"stimata"};
 }
 
+export function qualitaRilievo(s:string){
+  const dati=JSON.parse(s);
+  const superfici=["walls","windows","doors","openings"].flatMap(k=>Array.isArray(dati?.[k])?dati[k]:[]);
+  const basse=superfici.filter(v=>v?.confidence==="low").length;
+  const medie=superfici.filter(v=>v?.confidence==="medium").length;
+  const ignote=superfici.filter(v=>!["high","medium","low"].includes(v?.confidence)).length;
+  return {stanze:Number.isInteger(dati?.stanzeEic)&&dati.stanzeEic>0&&dati.stanzeEic<=10?dati.stanzeEic:null,basse,medie,ignote};
+}
+
 function rilievo(doc:Planimetria,s:string){
   const dati=JSON.parse(s);
   verifica(Array.isArray(dati?.walls)&&dati.walls.length<=1000);
   const piano=doc.livelli[0];
   piano.riscontroScala={stato:"da_verificare"};
-  function superficie(w:{transform:number[];dimensions:number[];identifier?:string;parentIdentifier?:string}){
+  function superficie(w:{transform:number[];dimensions:number[];identifier?:string;parentIdentifier?:string;confidence?:string}){
     const t=w?.transform,d=w?.dimensions;
     verifica(Array.isArray(t)&&t.length===16&&t.every(Number.isFinite)&&Array.isArray(d)&&d.length===3&&d.every(Number.isFinite)
       &&d[0]>0&&d[1]>0&&Math.abs(Math.hypot(t[0],t[2])-1)<0.001 && Math.abs(t[5]-1)<0.001 && t[15]===1);
     const punto=(verso:number)=>({x:cm(100*(t[12]+verso*t[0]*d[0]/2)),y:cm(100*(t[14]+verso*t[2]*d[0]/2))});
-    return {id:w.identifier,parent:w.parentIdentifier,centro:punto(0),inizio:punto(-1),fine:punto(1),
+    return {incerta:w.confidence==="low",id:w.identifier,parent:w.parentIdentifier,centro:punto(0),inizio:punto(-1),fine:punto(1),
       base:cm(100*(t[13]-d[1]/2)),larghezza:cm(d[0]*100),altezza:cm(d[1]*100)};
   }
   const muri=Array.from(dati.walls as Parameters<typeof superficie>[0][],superficie).map(w=>{
     const m=parete(piano,w.inizio,w.fine,w.altezza,10);
+    if(w.incerta)m.origine="stimata";
     m.origineMisure={spessore:"stimata"};
     return {...w,m};
   });
@@ -238,7 +248,7 @@ function rilievo(doc:Planimetria,s:string){
       verifica(!piano.fatto.aperture.some(v=>v.muroId===c.muroId&&v.offset<c.offset+a.larghezza&&c.offset<v.offset+v.larghezza
         &&v.davanzale<c.davanzale+a.altezza&&c.davanzale<v.davanzale+v.altezza));
       piano.fatto.aperture.push({...c,id:"ril"+piano.fatto.aperture.length,tipo,larghezza:a.larghezza,altezza:a.altezza,
-        manovra:"nessuna",stato:"esistente",origine:"da_documento"});
+        manovra:"nessuna",stato:"esistente",origine:a.incerta?"stimata":"da_documento"});
     }
   }
 }
