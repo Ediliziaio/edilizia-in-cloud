@@ -1,3 +1,5 @@
+import { serviziDisponibili } from "@/modules/servizi/accesso";
+import { LayoutGrid as IconaServizi } from "lucide-react";
 /**
  * MobileAppGrid — Schermata "App" full-screen per mobile.
  * Mostra tutte le sezioni accessibili all'utente in una griglia categorizzata.
@@ -248,6 +250,15 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
       })
       .filter((area) => area.items.length > 0);
 
+    const studio = role === "accountant" || new URLSearchParams(location.search).get("commercialistaMode") === "1";
+    const query = search.trim().toLowerCase();
+    if (serviziDisponibili(permissions.isAdmin, studio) &&
+        ["Servizi", t("Servizi")].some(nome => nome.toLowerCase().includes(query))) {
+      aree.push({ id: "area_servizi", title: "Servizi", icon: IconaServizi, items: [
+        { title: "Servizi", url: "/azienda/servizi", icon: IconaServizi },
+      ] });
+    }
+
     /* Impostazioni: era solo la rotellina in alto, e dall'app mobile non si
        raggiungeva da nessun'altra parte. Tolta la rotellina dall'intestazione
        (troppe icone su un telefono), la voce vive qui, dove c'e' tutto il
@@ -264,7 +275,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
     return impostazioni.length > 0
       ? [...aree, { id: "area_impostazioni", title: "Impostazioni", items: impostazioni }]
       : aree;
-  }, [areeVisibili, search, t]);
+  }, [areeVisibili, search, t, permissions.isAdmin, role, location.search]);
 
   const conSilvio = areeVisibili.some((a) => a.items.some((i) => i.url === SILVIO));
   const vociVisibili = useMemo(() => areeVisibili.flatMap((a) => a.items), [areeVisibili]);

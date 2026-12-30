@@ -38,7 +38,7 @@ export function ScambioModello({documento, id, versione, ambito, verifica}: {
       <Button disabled={attesa} onClick={()=>void scarica("ifc")}>IFC4 · Solidi e superfici degli ambienti</Button>
       <Button variant="outline" disabled={attesa} onClick={()=>void scarica("dxf")}>DXF 3D · Facce e contorni per piano</Button>
       <Button variant="outline" disabled={attesa} onClick={()=>void scarica("dwg")}>DWG 2000 · Pianta modificabile in metri</Button>
-      <p className="text-xs">Il DWG contiene assi dei muri, vani e contorni dei locali su layer distinti. Mantieni i nomi dei layer per reimportare le aperture. Le altre entità del file originale non sono incluse.</p>
+      <p className="text-xs">Il DWG contiene assi dei muri, vani e contorni dei locali su layer distinti. Mantieni i nomi dei layer per reimportare le aperture. Archi e cerchi invariati senza aperture vengono riscritti come curve native. Le modifiche ai segmenti e le polilinee curve restano lineari. Conserva il file originale per i blocchi e gli stili.</p>
       {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
     </DialogContent></Dialog>
   </>;
