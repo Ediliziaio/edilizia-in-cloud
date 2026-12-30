@@ -538,5 +538,14 @@
   "acq-bolla-doppia": "P1/acq-bolla-doppia.mp4",
   "mag-spostare-altro-cantiere": "P1/mag-spostare-altro-cantiere.mp4",
   "mag-giacenza-sbagliata": "P1/mag-giacenza-sbagliata.mp4",
-  "comm-rinviare-lavoro-fase": "P1/comm-rinviare-lavoro-fase.mp4"
+  "comm-rinviare-lavoro-fase": "P1/comm-rinviare-lavoro-fase.mp4",
+  "acq-manca-materiale": "P1/acq-manca-materiale.mp4",
+  "cant-tempo-viaggio": "P1/cant-tempo-viaggio.mp4",
+  "pers-aumento-costo-data": "P1/pers-aumento-costo-data.mp4",
+  "cant-telefono-bozze-invii": "P1/cant-telefono-bozze-invii.mp4",
+  "cant-telefono-foto-notifiche": "P1/cant-telefono-foto-notifiche.mp4",
+  "cant-segnalare-problema": "P1/cant-segnalare-problema.mp4",
+  "cant-ore-giorno-sbagliato": "P1/cant-ore-giorno-sbagliato.mp4",
+  "cant-rendiconto-senza-costi": "P1/cant-rendiconto-senza-costi.mp4",
+  "cassa-saldo-diverso-banca": "P1/cassa-saldo-diverso-banca.mp4"
 }
