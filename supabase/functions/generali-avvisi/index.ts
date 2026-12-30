@@ -172,7 +172,9 @@ async function mandaEmail(
       html: email.html,
       text: email.testo,
       templateName: "commesse_generali_avvisi",
-      skipCredits: false,
+      // Avviso di servizio (30/12/2026): parte anche con il credito email a zero. Un'azienda senza
+      // ricariche non riceveva «Fine lavori vicina», ritentato ogni ora per sei giorni.
+      skipCredits: true,
       adminClient: admin,
       metadata: { avvisi: avvisi.length, urgenti: avvisi.filter((a) => a.urgente).length },
     });
