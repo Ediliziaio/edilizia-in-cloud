@@ -238,5 +238,6 @@ export function useManualTreasury() {
     accountsError: accountsQuery.error,
     refetchAccounts: accountsQuery.refetch,
     createAccount, updateAccount, upsertTx, deleteTx, bulkInsert,
+    companyId,
   };
 }

@@ -21,6 +21,7 @@ import { prezzoNelCampo } from "@/lib/orders/prezzoNelCampo";
 import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { OfficeSelect } from "./OfficeSelect";
 import { DestinazioniRigaOdaDialog } from "./DestinazioniRigaOdaDialog";
+import { RettificaQuantitaOda, type PropsRettifica } from "./RettificaQuantitaOda";
 import {
   aliquotaNormalizzata,
   opzioniAliquota,
@@ -55,6 +56,7 @@ export function PurchaseOrderItemRow({
   supplierId,
   commessaPrincipaleId = null,
   residuiDestinazioni,
+  rettifica,
 }: {
   item: PurchaseOrderItem;
   isEditable: boolean;
@@ -73,11 +75,16 @@ export function PurchaseOrderItemRow({
   supplierId?: string;
   commessaPrincipaleId?: string | null;
   residuiDestinazioni?: ResiduiDestinazioniRiga;
+  /** Serve a calcolare il nuovo totale dell'ordine prima di rettificare una riga ricevuta con sconto. */
+  rettifica?: Omit<PropsRettifica, "item">;
 }) {
   const tr = useT();
   const [desc, setDesc] = useInputDraft(item.description);
   const [qty, setQty] = useInputDraft(testoDelNumero(item.quantity));
   const [destinazioniAperte, setDestinazioniAperte] = useState(false);
+  // Riga ricevuta con sconto fisso o finale: il server non lascia cambiare la quantità dal campo.
+  const conRettifica = isEditable && !quantitaBloccata && !senzaPrezzi && item.quantity_received > 0
+    && (Number(item.discount_fixed) > 0 || Number(item.global_discount_amount) > 0);
   const destinazioni = item.destinazioni_previste ?? [];
   const riepilogoDestinazioni = destinazioni.map(d =>
     `${d.nome ?? (d.tipo === "commessa" ? tr("Commessa") : tr("Magazzino"))} · ${d.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 3, useGrouping: true })}`,
@@ -283,10 +290,11 @@ export function PurchaseOrderItemRow({
       </td>
       <td className={cifra}>
         {isEditable ? (
+          <>
           <Input
             aria-label={tr("Quantità")}
             title={quantitaBloccata ? tr("Quantità già ricevuta: correggi la ricezione per modificarla.") : destinazioni.length ? tr("Modifica la quantità dalle destinazioni dell’articolo.") : undefined}
-            disabled={quantitaBloccata || destinazioni.length > 0}
+            disabled={quantitaBloccata || conRettifica || destinazioni.length > 0}
             type="text"
             inputMode="decimal"
             value={qty}
@@ -294,6 +302,8 @@ export function PurchaseOrderItemRow({
             onBlur={() => salvaNumero("quantity", qty, setQty, Math.max(0.001, item.quantity_received || 0))}
             className="h-8 w-20 text-right text-sm tabular-nums"
           />
+          {conRettifica && rettifica && destinazioni.length === 0 && <RettificaQuantitaOda item={item} {...rettifica} />}
+          </>
         ) : (
           `${quantitaLocale(item.quantity)} ${item.unit_of_measure || "pz"}`
         )}

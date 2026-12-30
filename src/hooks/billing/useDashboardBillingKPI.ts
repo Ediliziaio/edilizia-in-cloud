@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
-import { tutteLePagine, documentoNelRegistro, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
+import { tutteLePagine, documentoNelRegistro, isNotaCredito, isTipoVendita, statoConIncassiRilevabili, totaliVendite } from "@/lib/fatturazione/registroVendite";
 import { classificaClienti, conteggiPreparazione, fatturatoPeriodo } from "@/lib/fatturazione/statisticheVendite";
 import { addDays, format } from "date-fns";
 
 export interface DashboardBillingKPI {
   fatturato_mese: number;
+  fatturato_mese_iva?: number;
+  fatturato_mese_totale?: number;
   fatturato_ytd: number;
   fatturato_ytd_ivato?: number;
   fatture_emesse_mese: number;
@@ -55,6 +57,7 @@ export function useDashboardBillingKPI(companyId: string | null, enabled = true)
       ]);
 
       const { imponibile: fatturato_mese, fatture: fatture_emesse_mese } = fatturatoPeriodo(docRes, monthStart, finoAOggi);
+      const meseCent = totaliVendite(docRes.filter(d => d.data_emissione >= monthStart && d.data_emissione < finoAOggi));
       const { imponibile: fatturato_ytd } = fatturatoPeriodo(docRes, yearStart, finoAOggi);
       const fatturato_ytd_ivato = Math.round(docRes.filter(d => documentoNelRegistro(d) && d.data_emissione >= yearStart && d.data_emissione < finoAOggi).reduce((sum, d) => sum + Math.round(d.totale_documento * 100), 0)) / 100;
       const { bozze: fatture_in_bozza, proforma: proforma_aperti } = conteggiPreparazione(docRes);
@@ -92,6 +95,8 @@ export function useDashboardBillingKPI(companyId: string | null, enabled = true)
 
       return {
         fatturato_mese,
+        fatturato_mese_iva: meseCent.iva / 100,
+        fatturato_mese_totale: meseCent.totale / 100,
         fatturato_ytd,
         fatturato_ytd_ivato,
         fatture_emesse_mese,

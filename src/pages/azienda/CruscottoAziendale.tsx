@@ -214,7 +214,7 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
             nonLette: previsionaleNonLetto,
             url: previsionaleUrl,
             fatture: isNative && (perms.isAdmin || perms.canViewBilling) && {
-              importo: fatturazione?.fatturato_mese ?? 0, quante: fatturazione?.fatture_emesse_mese ?? 0, attesa: fatture.isLoading, errore: fatture.isError && !fatturazione,
+              importo: fatturazione?.fatturato_mese ?? 0, iva: fatturazione?.fatturato_mese_iva, totale: fatturazione?.fatturato_mese_totale, quante: fatturazione?.fatture_emesse_mese ?? 0, attesa: fatture.isLoading, errore: fatture.isError && !fatturazione,
             },
           }),
         },

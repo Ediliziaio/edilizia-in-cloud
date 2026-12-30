@@ -16,6 +16,7 @@ import { congelaDocumento, DocumentoNonPronto } from "../_shared/documentoCongel
 import { livelloFirmaAzienda } from "../_shared/firmaAvanzata.ts";
 import { brandingFirma, emailInvitoFirma, emailPreventivoPdf } from "../_shared/emailFirma.ts";
 import { clausoleFissate } from "../_shared/clausoleFirma.ts";
+import { altreVersioniDaChiudere, annullaLinkAltreVersioni } from "../_shared/versioniPreventivo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -289,7 +290,7 @@ Deno.serve(async (req) => {
       .from("signature_requests")
       .select("id")
       .eq("company_id", quote.company_id)
-      .eq("quote_id", quote_id)
+      .in("quote_id", [quote_id, ...await altreVersioniDaChiudere(supabaseAdmin, quote)])
       .in("status", ["pending", "otp_verified"])
       .limit(1);
     if (aperte?.length) {
@@ -482,6 +483,16 @@ Deno.serve(async (req) => {
       console.error("Email send failed:", result);
       return errorResponse(`Errore invio email: ${JSON.stringify(result.body)}`, 500);
     }
+    // La nuova versione è arrivata al cliente: i link delle altre versioni si annullano (D03, 30/12/2026).
+    // Solo adesso: se l'email non parte, il cliente tiene il link che ha già.
+    let versioniPrecedentiAnnullate = true;
+    try {
+      await annullaLinkAltreVersioni(supabaseAdmin, quote);
+    } catch (e) {
+      versioniPrecedentiAnnullate = false;
+      console.error("annulla_versioni_precedenti_fallito", e);
+    }
+
     // Solo dopo la conferma del provider. Non sovrascrivere una firma nel frattempo.
     const { error: updateError } = await supabaseAdmin
       .from("quotes")
@@ -541,7 +552,10 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       success: true,
-      message: !richiestaCointestatario
+      versioni_precedenti_annullate: versioniPrecedentiAnnullate,
+      message: !versioniPrecedentiAnnullate
+        ? "Offerta inviata, ma i link delle versioni precedenti non sono stati annullati: rimandala"
+        : !richiestaCointestatario
         ? "Offerta inviata con successo"
         : invitoCointestatarioInviato === false
           ? "Offerta inviata al cliente, ma l'invito al cointestatario non è partito: mandagli il suo link"

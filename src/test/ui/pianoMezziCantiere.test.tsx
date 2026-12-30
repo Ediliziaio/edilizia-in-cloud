@@ -128,7 +128,7 @@ vi.mock("@/hooks/usePianoMezziCantiere", () => ({
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     data:
-      queryKey[2] === "quantita" ? { giorno: "2026-11-04", quantita: 75 } : queryKey[2] === "conflitti" ? 2 : queryKey[0] === "mezzi-piani-fasi"
+      queryKey[2] === "quantita" ? { giorno: "2026-11-04", quantita: 75 } : queryKey[2] === "conflitti" ? { totale: 2, cantieri: ["C-7 · Villa Rossi"] } : queryKey[0] === "mezzi-piani-fasi"
         ? [
             {
               id: "fase-a",
@@ -166,12 +166,13 @@ beforeEach(() => {
   state.chiudi.mockClear();
 });
 describe("UX pianificazione mezzi", () => {
-  it("segnala prenotazioni esterne solo con mezzo e periodo validi senza esporre altri cantieri", () => {
+  it("segnala prenotazioni esterne solo con mezzo e periodo validi e nomina i cantieri leggibili", () => {
     render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi mezzo" }));
     expect(screen.queryByText(/previsto in altri cantieri/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Mezzo o attrezzatura"), { target: { value: "betoniera" } });
     expect(screen.getByText(/previsto in altri cantieri/).textContent).toContain("(2)");
+    expect(screen.getByText("C-7 · Villa Rossi")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-11-07" } });
     expect(screen.queryByText(/previsto in altri cantieri/)).toBeNull();
   });

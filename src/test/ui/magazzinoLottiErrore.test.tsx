@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const state=vi.hoisted(()=>({retry:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'c'},user:{id:'u'}})}));
 vi.mock('@tanstack/react-query',()=>({useQuery:()=>({data: [] as never[],isLoading:false,isError:true,refetch:state.retry}),useMutation:()=>({isPending:false}),useQueryClient:()=>({invalidateQueries:vi.fn()})}));
-vi.mock('@/hooks/warehouse/useStockUnits',()=>({useStockUnitsList:()=>({data: [] as never[],isLoading:false,isError:true,refetch:state.retry})}));
+vi.mock('@/hooks/warehouse/useStockUnits',()=>({ useStockUnitsMutations: () => ({ fuoriUso: { mutate: () => {}, isPending: false } }),useStockUnitsList:()=>({data: [] as never[],isLoading:false,isError:true,refetch:state.retry})}));
 vi.mock('@/components/warehouse/WarrantyExportDialog',()=>({WarrantyExportDialog:(): null => null}));
 import WarehouseLottiTab from '@/components/warehouse/WarehouseLottiTab';
 import { StockUnitsDrilldownSheet } from '@/components/warehouse/StockUnitsDrilldownSheet';

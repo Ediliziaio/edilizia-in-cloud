@@ -51,11 +51,32 @@ function parseCSV(text: string): Record<string, string>[] {
   return lines.slice(1).map((l) => { const cells = splitLine(l); const o: Record<string, string> = {}; headers.forEach((h, i) => (o[h] = (cells[i] ?? "").trim())); return o; });
 }
 
+/** I movimenti dei conti scaricati dalla banca (non creati a mano) nello stesso periodo. */
+async function movimentiDeiContiCollegati(companyId: string | null | undefined, contoId: string, dal: string, al: string) {
+  const vuoto = { movimenti: [] as { booking_date: string; amount: number; account_id: string }[], nomi: () => "" };
+  if (!companyId) return vuoto;
+  const { data: conti, error } = await supabase.from("bank_accounts")
+    .select("id, display_name, account_name").eq("company_id", companyId).eq("is_manual", false);
+  if (error) throw error;
+  const altri = (conti ?? []).filter((c) => c.id !== contoId);
+  if (!altri.length) return vuoto;
+  const movimenti = await tutteLePagine<{ booking_date: string; amount: number; account_id: string }>((da, a) => supabase
+    .from("bank_transactions").select("booking_date, amount, account_id")
+    .eq("company_id", companyId).in("account_id", altri.map((c) => c.id)).gte("booking_date", dal).lte("booking_date", al)
+    .order("id").range(da, a) as never);
+  return {
+    movimenti,
+    nomi: (righe: readonly ManualTxInput[]) => altri
+      .filter((c) => possibiliDoppioni(righe, movimenti.filter((m) => m.account_id === c.id)) > 0)
+      .map((c) => c.display_name || c.account_name || c.id.slice(0, 8)).join("», «"),
+  };
+}
+
 export function BankStatementImportDialog({ account, open, onOpenChange, onImported }: {
   account: ManualAccount; open: boolean; onOpenChange: (v: boolean) => void; onImported: () => void;
 }) {
   const tr = useT();
-  const { bulkInsert } = useManualTreasury();
+  const { bulkInsert, companyId } = useManualTreasury();
   const confirm = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const [rawRows, setRawRows] = useState<Record<string, string>[]>([]);
@@ -179,6 +200,14 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
       if (doppioni > 0 && !await confirm({
         title: tr("{n} movimenti potrebbero essere già presenti", { n: doppioni }),
         description: tr("Su questo conto ci sono già movimenti con la stessa data e lo stesso importo. Se importi, il saldo può contarli due volte."),
+        confirmLabel: tr("Importa comunque"),
+      })) return;
+      // Gli stessi movimenti possono già essere in un conto collegato alla banca: si avvisa, non si blocca.
+      const collegati = await movimentiDeiContiCollegati(companyId, account.id, date[0], date[date.length - 1]);
+      const inBanca = possibiliDoppioni(nuove, collegati.movimenti);
+      if (inBanca > 0 && !await confirm({
+        title: tr("{n} movimenti sono già in un conto collegato alla banca", { n: inBanca }),
+        description: tr("In «{conti}» ci sono già movimenti con lo stesso giorno e importo. Se li importi anche qui, la tesoreria li conta due volte.", { conti: collegati.nomi(nuove) }),
         confirmLabel: tr("Importa comunque"),
       })) return;
       await bulkInsert.mutateAsync({ account_id: account.id, rows, source: rows[0].source === "import_ai" ? "import_ai" : "import_csv" });

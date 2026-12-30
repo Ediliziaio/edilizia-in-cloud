@@ -10,7 +10,9 @@
  * Solo soldi (08/11/2026): cantieri in ritardo e assistenza sono il mestiere di Operativo.
  */
 import { Banknote, HandCoins, Hourglass, Percent } from "lucide-react";
+import { TreImporti } from "@/components/cruscotto/TreImporti";
 import { NumeroChiave } from "@/components/dashboard/PezziCruscotti";
+import { scomponiVenduto } from "@/lib/cruscotto/vendutoCommesse";
 import type { useCruscottoData } from "@/hooks/useCruscottoData";
 import { intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { Traduttore } from "@/lib/campo/lingua/traduttore";
@@ -33,7 +35,8 @@ export interface ScadutoPrevisionale {
 
 export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito, conMargini, incassiUrl, onAcquisito }: {
   t: Traduttore;
-  dati: Pick<ReturnType<typeof useCruscottoData>, "finance" | "financeError" | "vendutoError" | "companyTargets" | "isLoading">;
+  dati: Pick<ReturnType<typeof useCruscottoData>, "finance" | "financeError" | "vendutoError" | "companyTargets" | "isLoading">
+    & Partial<Pick<ReturnType<typeof useCruscottoData>, "acquisitoPeriodo">>;
   /** Il periodo scelto in alto, in parole. */
   periodo: string;
   scaduto: ScadutoPrevisionale;
@@ -53,6 +56,7 @@ export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito,
   const incassatoPrima = finance.collectedPrevPeriod ?? 0;
   const margine = margini.dati?.percento ?? null;
   const minimo = companyTargets?.alert_margin_min_pct ?? 0;
+  const acquisito = scomponiVenduto(dati.acquisitoPeriodo ?? []);
 
   return {
     acquisito: conAcquisito && (
@@ -60,7 +64,11 @@ export function numeriInCima({ t, dati, periodo, scaduto, margini, conAcquisito,
         icona={Banknote} tinta={TINTA_DI.acquisito} nome={t("Acquisito")} attesa={isLoading} onClick={onAcquisito}
         {...(dati.vendutoError ? nonLetto : {
           valore: formatEuroRiquadro(finance.revenueThisMonth),
-          nota: `${periodo} · ${t(finance.revenueCount === 1 ? "{n} commessa" : "{n} commesse", { n: finance.revenueCount ?? 0 })}`,
+          nota: <>
+            <span className="block">{`${periodo} · ${t(finance.revenueCount === 1 ? "{n} commessa" : "{n} commesse", { n: finance.revenueCount ?? 0 })} · ${t("IVA inclusa")}`}</span>
+            {!!dati.acquisitoPeriodo?.length && <TreImporti imponibile={acquisito.imponibile} iva={acquisito.iva} totale={acquisito.totale} />}
+            {acquisito.senzaImponibile > 0 && <span className="block">{t("Imponibile non noto per {n} commesse a misura", { n: acquisito.senzaImponibile })}</span>}
+          </>,
           variazione: prima(finance.revenueThisMonth, finance.revenuePrevMonth),
         })}
       />

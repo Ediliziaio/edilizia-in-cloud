@@ -63,8 +63,9 @@ export function useSignatureActions(quoteId: string | undefined) {
       if (data?.error) throw new Error(data.error);
       return data;
     },
-    onSuccess: () => {
-      toast.success("Offerta inviata al cliente per la firma OTP");
+    onSuccess: (data) => {
+      if (data?.versioni_precedenti_annullate === false) toast.warning(data.message);
+      else toast.success("Offerta inviata al cliente per la firma OTP");
       invalidate();
     },
     onError: (err: unknown) => {

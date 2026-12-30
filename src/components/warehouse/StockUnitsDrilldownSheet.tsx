@@ -11,6 +11,7 @@
  * Layout snello: tabella scorribile con colonne essenziali + badge status.
  */
 import { useState, useMemo } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import {
   Sheet,
   SheetContent,
@@ -21,6 +22,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Loader2, Search, Package, Filter, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import {
   useStockUnitsList,
+  useStockUnitsMutations,
   type StockUnitStatus,
   type StockUnitsListRow,
 } from "@/hooks/warehouse/useStockUnits";
@@ -90,6 +96,10 @@ function StockUnitsDrilldownSheetSession({
   const [statusFilter, setStatusFilter] = useState<StockUnitStatus | "all">("all");
   const [lottoFilter, setLottoFilter] = useState<string>(lottoId ?? "all");
   const [exportOpen, setExportOpen] = useState(false);
+  const permessi = usePermissions();
+  const puoScrivere = permessi.canEditWarehouse && !permessi.solaLettura;
+  const { fuoriUso } = useStockUnitsMutations();
+  const [daSegnare, setDaSegnare] = useState<{ u: StockUnitsListRow; stato: "defective" | "scrapped" } | null>(null);
 
   const filters = useMemo(
     () => ({
@@ -230,11 +240,13 @@ function StockUnitsDrilldownSheetSession({
                   <th className="px-3 py-2 font-medium">{t("Lotto")}</th>
                   <th className="px-3 py-2 font-medium">{t("Stato")}</th>
                   <th className="px-3 py-2 font-medium">{t("Garanzia")}</th>
+                  {puoScrivere && <th className="px-3 py-2" aria-label={t("Azioni")}></th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {units.map((u) => (
-                  <UnitRow key={u.id} u={u} />
+                  <UnitRow key={u.id} u={u} puoScrivere={puoScrivere} inCorso={fuoriUso.isPending}
+                    onSegna={(stato) => setDaSegnare({ u, stato })} />
                 ))}
               </tbody>
             </table>
@@ -242,6 +254,25 @@ function StockUnitsDrilldownSheetSession({
           )}
         </div>
       </SheetContent>
+
+      <AlertDialog open={!!daSegnare} onOpenChange={(aperto) => { if (!aperto) setDaSegnare(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {daSegnare?.stato === "scrapped" ? t("Segnare la matricola {m} come smaltita?", { m: daSegnare.u.serial_number }) : t("Segnare la matricola {m} come difettosa?", { m: daSegnare?.u.serial_number ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {daSegnare?.u.status === "defective" ? t("Il pezzo è già fuori dalla giacenza: cambia solo lo stato.") : t("Il pezzo esce dalla giacenza e non si può più prelevare.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (daSegnare) fuoriUso.mutate({ id: daSegnare.u.id, stato: daSegnare.stato }); setDaSegnare(null); }}>
+              {t("Conferma")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <WarrantyExportDialog
         open={exportOpen}
@@ -259,7 +290,7 @@ function StockUnitsDrilldownSheetSession({
   );
 }
 
-function UnitRow({ u }: { u: StockUnitsListRow }) {
+function UnitRow({ u, puoScrivere, inCorso, onSegna }: { u: StockUnitsListRow; puoScrivere: boolean; inCorso: boolean; onSegna: (stato: "defective" | "scrapped") => void }) {
   const t = useT();
   const warrantyExpires = (u as unknown as { warranty_expires_at?: string | null }).warranty_expires_at;
   return (
@@ -290,6 +321,12 @@ function UnitRow({ u }: { u: StockUnitsListRow }) {
       <td className="px-3 py-2 text-muted-foreground">
         {warrantyExpires ? new Date(warrantyExpires).toLocaleDateString(intlCampo()) : "—"}
       </td>
+      {puoScrivere && <td className="whitespace-nowrap px-2 py-1 text-right">
+        {u.status === "available" && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={inCorso}
+          aria-label={t("Segna difettoso {m}", { m: u.serial_number })} onClick={() => onSegna("defective")}>{t("Difettoso")}</Button>}
+        {(u.status === "available" || u.status === "defective") && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={inCorso}
+          aria-label={t("Segna smaltito {m}", { m: u.serial_number })} onClick={() => onSegna("scrapped")}>{t("Smaltito")}</Button>}
+      </td>}
     </tr>
   );
 }

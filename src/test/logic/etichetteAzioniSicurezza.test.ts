@@ -45,6 +45,7 @@ function azioniScritteDalCodice(): Set<string> {
     "src/components/users/BloccoAccessoCard.tsx",
     "src/pages/azienda/settings/SettingsUserDetail.tsx",
     "supabase/functions/delete-company-user/index.ts",
+    "supabase/functions/_shared/azzeraDueFattori.ts",
     "supabase/functions/check-login-security/index.ts",
     "supabase/functions/manage-permission-template/index.ts",
     "supabase/functions/_shared/revocaSessioni.ts",

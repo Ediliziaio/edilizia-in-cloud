@@ -2,6 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 
 import { serveConMetriche } from "../_shared/withMetrics.ts";
+import { isSuperAdminEmailAllowed } from "../_shared/auth.ts";
+import { azzeraDueFattori } from "../_shared/azzeraDueFattori.ts";
+import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 // Simple TOTP implementation without external deps
 function generateSecret(length = 20): string {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -110,7 +113,7 @@ serveConMetriche("manage-totp", async (req) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const { action, token, code } = await req.json();
+    const { action, token, code, userId, company_id } = await req.json();
 
     switch (action) {
       // ── SETUP: Generate secret + QR URI ──
@@ -273,6 +276,41 @@ serveConMetriche("manage-totp", async (req) => {
         await supabase.from("profiles").update({ require_2fa: false } as any).eq("id", user.id);
 
         return jsonResponse({ disabled: true }, 200, corsHeaders);
+      }
+
+      // ── ADMIN RESET: l'amministratore azzera l'app dei codici di un collaboratore ──
+      case "admin_reset": {
+        const esito = await azzeraDueFattori(supabase, {
+          callerId: user.id,
+          callerEmail: user.email,
+          targetId: String(userId ?? ""),
+          companyId: String(company_id ?? ""),
+          emailSuperAdmin: isSuperAdminEmailAllowed,
+        });
+        if (esito.status !== 200) return errorResponse(esito.error!, esito.status, corsHeaders);
+
+        // Avviso all'interessato: nell'app e per email (la legge anche chi non riesce a entrare).
+        const titolo = "La tua app dei codici è stata azzerata";
+        const testo = "Un amministratore della tua azienda ha azzerato la verifica in due passaggi del tuo account. "
+          + "Al prossimo accesso, se richiesta, colleghi di nuovo l'app. Se non l'hai chiesto tu, cambia subito la password e avvisa l'amministratore.";
+        const { error: avvisoErr } = await supabase.rpc("create_notification", {
+          p_company_id: company_id, p_user_id: userId, p_type: "security", p_title: titolo, p_body: testo,
+        });
+        if (avvisoErr) console.warn("avviso_2fa_non_creato", avvisoErr.code);
+        let emailInviata = false;
+        if (esito.email) {
+          try {
+            const invio = await sendEmailUnified({
+              companyId: company_id, stream: "transactional", to: [esito.email], subject: titolo,
+              html: `<p>${testo}</p>`, text: testo, templateName: "two_factor_reset", skipCredits: true,
+              adminClient: supabase, metadata: { target_user_id: userId, actor_id: user.id },
+            });
+            emailInviata = invio.ok;
+          } catch (e) {
+            console.error("email_2fa_non_inviata", e);
+          }
+        }
+        return jsonResponse({ reset: true, email_inviata: emailInviata }, 200, corsHeaders);
       }
 
       default:

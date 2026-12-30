@@ -4,6 +4,7 @@
  * arrivo e in uscita», e il fatturato del mese dal registro delle fatture.
  */
 import { ArrowDownToLine, ArrowUpFromLine, FileText, Hourglass, Landmark } from "lucide-react";
+import { TreImporti } from "@/components/cruscotto/TreImporti";
 import { NumeroChiave } from "@/components/dashboard/PezziCruscotti";
 import type { Traduttore } from "@/lib/campo/lingua/traduttore";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
@@ -19,7 +20,7 @@ export function altriNumeri({ t, colonne, attesa, nonLette, url, fatture }: {
   /** Il Previsionale, se lo può aprire. */
   url?: string;
   /** Le fatture emesse questo mese: `false` se l'azienda non fattura da qui o chi guarda non le vede. */
-  fatture: { importo: number; quante: number; attesa: boolean; errore: boolean } | false;
+  fatture: { importo: number; iva?: number | null; totale?: number | null; quante: number; attesa: boolean; errore: boolean } | false;
 }) {
   const nonLetto = { valore: "—", nota: t("dato non disponibile") };
   const riservato = { valore: "—", nota: t("Importi non visibili con i tuoi permessi") };
@@ -60,7 +61,10 @@ export function altriNumeri({ t, colonne, attesa, nonLette, url, fatture }: {
         icona={FileText} tinta={TINTA_DI.acquisito} nome={t("Fatturato del mese")} attesa={fatture.attesa} to="/azienda/documenti"
         {...(fatture.errore ? nonLetto : {
           valore: formatEuroRiquadro(fatture.importo),
-          nota: `${t(fatture.quante === 1 ? "{n} fattura" : "{n} fatture", { n: fatture.quante })} · ${t("IVA esclusa")}`,
+          nota: <>
+            <span className="block">{`${t(fatture.quante === 1 ? "{n} fattura" : "{n} fatture", { n: fatture.quante })} · ${t("IVA esclusa")}`}</span>
+            <TreImporti imponibile={fatture.importo} iva={fatture.iva ?? null} totale={fatture.totale ?? null} />
+          </>,
         })}
       />
     ),

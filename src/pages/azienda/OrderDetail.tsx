@@ -1668,6 +1668,10 @@ function OrderDetailInner() {
   // Materiali IVA inclusa, come gli incassi con cui si confrontano.
   const costoMaterialiGross = costoMaterialiIvato(displayItems);
   const saldoResiduoGross = usaPiano ? incassiRate.daIncassareLordo : incassi.daIncassareLordo;
+  // Avviso di chiusura: la cifra solo a chi vede gli importi e solo se gli incassi sono stati letti; mai uno zero di ripiego.
+  const daIncassareAllaChiusura = interna || operationalIntervention ? undefined
+    : permissions.canViewOrderAmounts && !contractFinancePending && incassiAffidabili && !installmentsPending && !installmentsError
+      && !incassiUnita.isLoading && !incassiUnita.isError && (!aMisura || creditiMisura) ? saldoResiduoGross : null;
   // One data/permission boundary, placed in the active Cantiere layout only.
   // Framework contracts keep their intervention workspace, without losing figures.
   /** «Rapportini / Rendiconti al committente»: sta dentro il riquadro, accanto ai numeri. */
@@ -2710,6 +2714,7 @@ function OrderDetailInner() {
           {statusChangeDialog.open && id && permissions.canEditOrders && statoConclusivo(statuses, statusChangeDialog.targetStatusId) && (
             <VerificaChiusuraCommessa orderId={id} articoli={materialItems}
               magazzino={!!permissions.canEditWarehouse} costi={!!permissions.canViewCosts}
+              daIncassare={daIncassareAllaChiusura}
               apri={tab => {
                 setStatusChangeDialog({ open: false, targetStatusId: null, targetStatusName: "" });
                 navigateTo(tab === "articoli" ? { tab, materialiView: "articoli" } : { tab, costiView: "fornitori" });
