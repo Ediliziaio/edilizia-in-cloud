@@ -918,8 +918,13 @@ function CandidatiSolaLettura() {
 
 function CandidatiGestione() {
   const t = useT();
-  const { data: candidati = [], isLoading, isError, refetch } = useHrCandidati();
-  const { data: fasi = [], isLoading: fasiLoading, isError: fasiError, refetch: retryFasi } = useFasiSelezione();
+  const elenco = useHrCandidati();
+  const selezione = useFasiSelezione();
+  const { data: candidati = [], isLoading, isError, refetch } = elenco;
+  const { data: fasi = [], isLoading: fasiLoading, isError: fasiError, refetch: retryFasi } = selezione;
+  // Un elenco provvisorio o rimasto in memoria dopo un errore non basta per la pulizia.
+  const privacyDisponibile = elenco.isSuccess && !elenco.isPlaceholderData && elenco.fetchStatus === "idle"
+    && selezione.isSuccess && !selezione.isPlaceholderData && selezione.fetchStatus === "idle";
   const initialize = useInizializzaFasi();
   const upsert = useUpsertCandidato();
   const spostaFase = useSpostaFase();
@@ -943,6 +948,8 @@ function CandidatiGestione() {
   const [fasiAperte, setFasiAperte] = useState(false);
   const [moduliAperti, setModuliAperti] = useState(false);
   const [privacyAperta, setPrivacyAperta] = useState(false);
+  // Dopo una nuova lettura va riesaminato l’elenco, anche se il numero di candidati non cambia.
+  if (privacyAperta && !privacyDisponibile) setPrivacyAperta(false);
   const [apertoId, setApertoId] = useState<string | null>(null);
   // Istante di riferimento per "Ng fermo": preso al mount, la precisione al
   // minuto non serve e il render resta puro (react-compiler).
@@ -1026,7 +1033,7 @@ function CandidatiGestione() {
           altre={[
             { etichetta: t("Le fasi della tua selezione"), icona: Kanban, onSelect: () => setFasiAperte(true) },
             { etichetta: t("Moduli di candidatura per il tuo sito"), icona: FileText, onSelect: () => setModuliAperti(true) },
-            { etichetta: t("Pulizia privacy — candidati chiusi"), icona: Archive, onSelect: () => setPrivacyAperta(true) },
+            { etichetta: t("Pulizia privacy — candidati chiusi"), icona: Archive, disabled: !privacyDisponibile, onSelect: () => setPrivacyAperta(true) },
           ]}
           nuovo={{ etichetta: t("Nuovo candidato"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true) }}
         />
@@ -1168,7 +1175,7 @@ function CandidatiGestione() {
       <NuovoCandidatoDialog open={nuovoAperto} onOpenChange={setNuovoAperto} fasi={fasi} onCreato={(c) => setApertoId(c.id)} />
       <GestisciFasiDialog open={fasiAperte} onOpenChange={setFasiAperte} fasi={fasi} candidati={candidati} />
       <ModuliSitoDialog open={moduliAperti} onOpenChange={setModuliAperti} />
-      <PuliziaPrivacyDialog open={privacyAperta} onOpenChange={setPrivacyAperta} candidati={candidati} />
+      {privacyDisponibile && <PuliziaPrivacyDialog open={privacyAperta} onOpenChange={setPrivacyAperta} candidati={candidati} />}
       {aperto && <SchedaCandidato key={aperto.id} candidato={aperto} fasi={fasi} onClose={() => setApertoId(null)} vaiAlTest={vaiAlTest} vaiOrganigramma={vaiOrganigramma} />}
     </div>
   );

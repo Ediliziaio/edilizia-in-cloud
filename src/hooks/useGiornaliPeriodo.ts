@@ -1,3 +1,4 @@
+import { letturaGiornale } from "@/lib/campo/letturaGiornale";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -16,9 +17,7 @@ export async function leggiPaginaGiornale(
   orderId?: string,
   signal?: AbortSignal,
 ): Promise<GiornaleRiga | null> {
-  let q = db
-    .from("giornale_lavori")
-    .select("*, giornale_foto(id, url, storage_path)")
+  let q = letturaGiornale()
     .eq("company_id", companyId)
     .eq("id", paginaId);
   if (orderId) q = q.eq("order_id", orderId);

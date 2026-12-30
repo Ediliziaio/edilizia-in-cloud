@@ -10,10 +10,14 @@ const stato = vi.hoisted(() => ({
   rapportino: [] as unknown[], verbale: [] as unknown[], uso: {} as Record<string, number>,
   assegnazioni: [] as unknown[],
   assegna: vi.fn(), togliAssegnazione: vi.fn(), predefinito: vi.fn(), clienti: [] as unknown[],
+  role: "company_staff", azione: undefined as "deny" | "allow" | undefined,
   puoModificare: true, mobile: false, guard: vi.fn(),
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, role: "company_staff" }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canEditSettingsOrders: stato.puoModificare }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, role: stato.role }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({
+  isLoading: false, isAdmin: stato.role !== "company_staff", canEditSettingsOrders: stato.puoModificare,
+  actionPolicy: stato.azione && { actions: { "can_view_settings_orders.5": { decision: stato.azione } } },
+}) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
 vi.mock("@/hooks/useSettingsDraftGuard", () => ({ useSettingsDraftGuard: (d: boolean) => { stato.guard(d); return { confermaUscita: () => true }; } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -60,6 +64,7 @@ const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva" }
 beforeEach(() => {
   vi.clearAllMocks();
   stato.rapportino = []; stato.verbale = []; stato.uso = {}; stato.assegnazioni = []; stato.clienti = [];
+  stato.role = "company_staff"; stato.azione = undefined;
   stato.puoModificare = true; stato.mobile = false;
 });
 afterEach(cleanup);
@@ -232,6 +237,47 @@ describe("Anteprima", () => {
 });
 
 describe("Permessi e telefono", () => {
+  it("Configurare rapportini negata lascia consultare i campi senza aprire una bozza", async () => {
+    stato.azione = "deny";
+    conModello({ campi: [campo()] });
+    let pagina: StatoModulo | undefined;
+    render(<ModuliCantiereConfig tipo="rapportino" onStato={s => { pagina = s; }} />);
+    expect(screen.getByLabelText("Nome del modulo")).toBeDisabled();
+    expect(screen.getByLabelText("Nome del campo 1")).toBeDisabled();
+    expect(screen.queryByLabelText("Unità di misura nuova")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Duplica/ })).toBeNull();
+    expect(pagina!.guida?.()).toBeNull();
+    expect(pagina!.modificato).toBe(false);
+    await expect(pagina!.salva()).resolves.toBe(false);
+    expect(stato.salva).not.toHaveBeenCalled();
+  });
+
+  it("Configurare rapportini consentita permette di cambiare il nome e salvare dalla pagina", async () => {
+    stato.azione = "allow";
+    conModello({});
+    let pagina: StatoModulo | undefined;
+    render(<ModuliCantiereConfig tipo="rapportino" onStato={s => { pagina = s; }} />);
+    changeFormControl(screen.getByLabelText("Nome del modulo"), { target: { value: "Infissi" } });
+    expect(pagina!.modificato).toBe(true);
+    await act(async () => { expect(await pagina!.salva()).toBe(true); });
+    expect(salvato()).toMatchObject({ id: "m1", nome: "Infissi" });
+  });
+
+  it("Configurare rapportini consentita non sostituisce il permesso di modifica degli ordini", () => {
+    stato.azione = "allow";
+    stato.puoModificare = false;
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.getByLabelText("Nome del modulo")).toBeDisabled();
+  });
+
+  it.each(["company_admin", "super_admin"])("mantiene la modifica per %s", role => {
+    stato.role = role;
+    stato.puoModificare = false;
+    stato.azione = "deny";
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.getByLabelText("Nome del modulo")).toBeEnabled();
+  });
+
   it("senza permesso è tutto in sola lettura", () => {
     stato.puoModificare = false;
     conModello({ campi: [campo()] });
@@ -261,6 +307,16 @@ describe("Verbali", () => {
     await waitFor(() => expect(stato.salva).toHaveBeenCalled());
     expect(salvato()).toMatchObject({ id: null, tipo: "verbale", nome: "Collaudo fotovoltaico" });
     expect(salvato().schema.dal_cantiere).toBe(true);
+  });
+  it("Configurare rapportini negata permette di aprire un verbale solo in lettura", () => {
+    stato.azione = "deny";
+    stato.verbale = [verbale()];
+    render(<ModuliCantiereConfig tipo="verbale" />);
+    fireEvent.click(screen.getByRole("button", { name: "Apri il modello Serramenti" }));
+    expect(screen.getByLabelText("Voce 1")).toHaveValue("Vetri integri");
+    expect(screen.getByLabelText("Voce 1")).toBeDisabled();
+    expect(screen.getByLabelText("Nome del modello")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Aggiungi una voce" })).toBeNull();
   });
   it("modifica voci e permesso dal cantiere di un modello esistente", async () => {
     stato.verbale = [verbale()];

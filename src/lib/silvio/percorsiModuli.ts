@@ -166,6 +166,8 @@ registra("verifica","campo/sicurezza","Sicurezza della squadra","Verifica le com
 registra("config","campo/impostazioni","Preferenze sul campo","Controlla le preferenze operative del tuo dispositivo.","funzione e canale","Verifica gli avvisi per le variazioni di turno.");
 registra("agenda","tecnico/interventi","Interventi assegnati","Scegli la prossima visita tecnica.","data e cliente","Verifica indirizzo, ricambi e finestra di accesso.");
 registra("config","produttore/fatturazione","Fatturazione del produttore","Verifica i riferimenti per la fatturazione.","periodo e intestazione","Controlla i dati fiscali del produttore.");
+registra("verifica","admin/servizi-imprese","Servizi alle imprese","Individua l’impresa e il servizio assegnato.","impresa e servizio","Controlla l’incarico prima di aggiornare la pratica.");
+registra("elenco","azienda/servizi","Servizi assegnati","Trova il servizio richiesto dalla tua impresa.","servizio e stato della pratica","Controlla i documenti richiesti e quelli già disponibili.");
 registra("verifica","admin/utenti","Utenti della piattaforma","Individua l’account da controllare.","utente e azienda di appartenenza","Verifica identità e ruolo senza cambiare sessione.");
 
 const aree: Record<string,string> = {

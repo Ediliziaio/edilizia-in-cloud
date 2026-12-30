@@ -15,6 +15,7 @@ import {
   Card, CardContent, CardHeader, CardTitle, CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -54,6 +55,8 @@ const PRIORITY_BADGE: Record<string, string> = {
   nessuna: "bg-muted text-muted-foreground",
 };
 
+const LIMITE_EMAIL = 100;
+
 type FilterTab = "all" | "lead" | "cliente_esistente" | "fattura" | "pending" | "alta_priorita";
 
 export default function EmailTriagePage() {
@@ -62,7 +65,7 @@ export default function EmailTriagePage() {
   const { effectiveCompany } = useAuth();
   const [tab, setTab] = useState<FilterTab>("all");
 
-  const { data: emails = [], isLoading } = useQuery({
+  const { data: emails, isPending, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: ["email-inbox", effectiveCompany?.id, tab],
     enabled: !!effectiveCompany?.id,
     refetchInterval: 60_000,
@@ -74,14 +77,20 @@ export default function EmailTriagePage() {
         .select("id, from_email, from_name, subject, received_at, ai_category, ai_priority, ai_summary, ai_suggested_action, status")
         .eq("company_id", effectiveCompany!.id)
         .order("received_at", { ascending: false })
-        .limit(100);
+        .limit(LIMITE_EMAIL);
       if (tab === "alta_priorita") q = q.eq("ai_priority", "alta");
       else if (tab !== "all") q = q.eq("ai_category", tab);
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []) as EmailRow[];
+      if (!Array.isArray(data)) throw new Error("email_inbox: invalid response");
+      return data as EmailRow[];
     },
   });
+
+  // Una categoria e una pagina piena non indicano il totale della casella.
+  const etichettaTutte = tab === "all" && !isError && !isFetching && !isPlaceholderData && emails && emails.length < LIMITE_EMAIL
+    ? t("Tutte ({n})", { n: emails.length })
+    : t("Tutte");
 
   const avvisoWebhook = (
       <Card className="bg-violet-50/50 dark:bg-violet-950/20 border-violet-200 dark:border-violet-900">
@@ -120,11 +129,11 @@ export default function EmailTriagePage() {
       {!telefono && avvisoWebhook}
 
       {telefono ? <Tabs value={tab} onValueChange={(v) => setTab(v as FilterTab)} className="contents"><div className="eic-barra-fissa !mt-3"><WorkspaceTabs label={t("Email Triage AI")} selected={tab} onCambia={(v) => setTab(v as FilterTab)} items={[
-        { id: "all", label: t("Tutte ({n})", { n: emails.length }) }, { id: "alta_priorita", label: t("⚠️ Alta priorità") }, { id: "lead", label: "Lead" },
+        { id: "all", label: etichettaTutte }, { id: "alta_priorita", label: t("⚠️ Alta priorità") }, { id: "lead", label: "Lead" },
         { id: "cliente_esistente", label: t("Clienti") }, { id: "fattura", label: t("Fatture") }, { id: "pending", label: t("Da triagiare") },
       ]} /></div></Tabs> : <Tabs value={tab} onValueChange={(v) => setTab(v as FilterTab)}>
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="all">{t("Tutte ({n})", { n: emails.length })}</TabsTrigger>
+          <TabsTrigger value="all">{etichettaTutte}</TabsTrigger>
           <TabsTrigger value="alta_priorita">{t("⚠️ Alta priorità")}</TabsTrigger>
           <TabsTrigger value="lead">Lead</TabsTrigger>
           <TabsTrigger value="cliente_esistente">{t("Clienti")}</TabsTrigger>
@@ -136,8 +145,18 @@ export default function EmailTriagePage() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-4 space-y-2">
+          {!effectiveCompany?.id ? (
+            <p role="status" className="p-4 text-sm">{t("Azienda non disponibile")}</p>
+          ) : isError ? (
+            <div role="alert" className="flex flex-wrap items-center justify-center gap-3 p-4 text-sm">
+              <p>{t("Impossibile caricare i messaggi.")}</p>
+              <Button type="button" size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+                {t("Riprova")}
+              </Button>
+            </div>
+          ) : isPending || isPlaceholderData || (isFetching && emails.length === 0) ? (
+            <div role="status" className="p-4 space-y-2">
+              <span className="sr-only">{t("Caricamento…")}</span>
               {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} className="h-16" />
               ))}

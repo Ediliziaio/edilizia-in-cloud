@@ -37,6 +37,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createIdbPersister, shouldPersistQuerySafe } from "@/lib/queryPersister";
+import { LegacyAccountantCompanyRedirect } from "@/components/routing/LegacyAccountantCompanyRedirect";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { BannerCookie } from "@/components/legal/BannerCookie";
 import { toast } from "sonner";
@@ -921,7 +922,7 @@ const Gestionale = () => (
               {/* Legacy redirect: vecchie URL /commercialista/azienda/:id */}
               <Route
                 path="/commercialista/azienda/:companyId"
-                element={<Navigate to="../aziende/:companyId" replace />}
+                element={<LegacyAccountantCompanyRedirect />}
               />
               {/* Root — subdomain-aware redirect */}
               <Route path="/" element={<SubdomainRedirect />} />

@@ -1455,6 +1455,9 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     setReplyThread(firstThread);
     setSupportOpen(true);
   };
+  const [sedeCursore, setSedeCursore] = useState<HTMLDivElement | null>(null);
+  const comandoGuide = useRef<HTMLDivElement>(null);
+  const etichettaGuide = [t("Assistenza"), t("Guide")].join(" / ");
   const apriAssistenza = () => { if (unreadCount) handleOpenChat(); else setChannelDialogOpen(true); };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
@@ -1475,7 +1478,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     >
     {["https://ojjgctdghqlenokuzxnm.supabase.co", "https://rsbrguhkodgnqfomrevo.supabase.co"].includes(import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "")) && !isCommercialistaMode &&
       location.pathname.split("/")[1] === "azienda" && !channelDialogOpen && !supportOpen && (
-        <Suspense fallback={null}><CursoreAzienda guide={<PulsanteGuide />} /></Suspense>
+        <Suspense fallback={null}><CursoreAzienda testata={sedeCursore} guide={<PulsanteGuide />} /></Suspense>
       )}
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
@@ -1609,19 +1612,23 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {deferredRealtimeReady && <NotificationsRealtime />}
             <NotificationsBellPopover badgePronti={deferredRealtimeReady} />
             {/* Da telefono sta nelle Impostazioni (25/12/2026): qui restano timbratura, chat e notifiche. */}
-            {/* Le guide stanno dentro «Assistenza»: il pulsante a sé resta solo a chi l’assistenza non l’ha. */}
-            {!isMobile && !showSupport && <PulsanteGuide />}
-            {showSupport && !isMobile && (
-              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={apriAssistenza}>
-                <HeadphonesIcon className="h-4 w-4 lg:mr-2" />
-                <span className="hidden lg:inline">{t("Assistenza")}</span>
-                {unreadCount > 0 && (
-                  <Badge variant="destructive" className="ml-1 lg:ml-2 h-5 min-w-[20px] px-1 flex items-center justify-center text-xs">
-                    {unreadCount}
-                  </Badge>
-                )}
-              </Button>
-            )}
+            {!isMobile && <div className="flex shrink-0 items-center gap-1">
+              <div ref={setSedeCursore} data-silvio-testata="" className="flex items-center" />
+              {showSupport ? <>
+                {/* Il comando originale usa il contesto GuideAzienda e ne conserva ricerca e permessi. */}
+                <div hidden ref={comandoGuide}><PulsanteGuide /></div>
+                <Button type="button" variant="outline" size="sm" aria-label={etichettaGuide} title={etichettaGuide}
+                  className="relative flex h-9 rounded-full px-2.5 lg:px-3.5"
+                  onClick={() => comandoGuide.current?.querySelector("button")?.click()}>
+                  <HeadphonesIcon className="h-4 w-4" aria-hidden />
+                  <span className="hidden lg:inline">{etichettaGuide}</span>
+                </Button>
+                {unreadCount > 0 && <button type="button" onClick={handleOpenChat} title={t("Nuovo messaggio dal supporto")}
+                  aria-label={t("Nuovo messaggio dal supporto")} className="p-1">
+                  <Badge variant="destructive">{unreadCount}</Badge>
+                </button>}
+              </> : <PulsanteGuide />}
+            </div>}
           </header>
           <OfflineBanner />
           {/* overflow-x-hidden: niente scroll laterale di pagina su mobile (richiesta utente:

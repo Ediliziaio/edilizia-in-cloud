@@ -7,6 +7,7 @@
  * Accesso: solo super_admin / company_admin (filtrato via RLS).
  */
 import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Filter, Search } from "lucide-react";
@@ -49,31 +50,32 @@ interface AuditRow {
   event_data: Record<string, unknown> | null;
   user_id: string | null;
   ip_address: string | null;
-  user_agent: string | null;
   created_at: string;
 }
 
 export default function ActionProposalsAuditLog() {
-  const telefono = useIsMobile();
+  const tr = useT();
   const isMobile = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const [eventType, setEventType] = useState<string>("all");
   const [searchProposal, setSearchProposal] = useState("");
   const [daysBack, setDaysBack] = useState<string>("7");
 
-  const { data: rows = [], isLoading } = useQuery({
+  const codice = searchProposal.trim();
+  const valido = !codice || /^[a-f0-9-]{1,36}$/i.test(codice);
+  const { data, isFetching, isError, isSuccess, isPlaceholderData, refetch } = useQuery({
     queryKey: [
       "action-proposals-audit-log",
       companyId,
       eventType,
       daysBack,
-      searchProposal,
+      codice,
     ],
-    enabled: !!companyId,
+    enabled: !!companyId && valido,
     queryFn: async (): Promise<AuditRow[]> => {
       let q = supabase
-        .from("action_proposals_audit_log")
-        .select("id, proposal_id, event_type, event_data, user_id, ip_address, user_agent, created_at")
+        .from("action_proposals_audit_search")
+        .select("id, proposal_id, event_type, event_data, user_id, ip_address, created_at")
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false })
         .limit(500);
@@ -86,8 +88,8 @@ export default function ActionProposalsAuditLog() {
         const since = new Date(Date.now() - days * 86400000).toISOString();
         q = q.gte("created_at", since);
       }
-      if (searchProposal.trim()) {
-        q = q.ilike("proposal_id", `%${searchProposal.trim()}%`);
+      if (codice) {
+        q = q.ilike("proposal_id", `%${codice}%`);
       }
 
       const { data, error } = await q;
@@ -97,6 +99,8 @@ export default function ActionProposalsAuditLog() {
     staleTime: 30 * 1000,
   });
 
+  const pronto = !!companyId && valido && isSuccess && !isFetching && !isPlaceholderData;
+  const rows = useMemo(() => pronto && data ? data : [], [pronto, data]);
   const stats = useMemo(() => {
     const byType: Record<string, number> = {};
     for (const r of rows) {
@@ -106,6 +110,7 @@ export default function ActionProposalsAuditLog() {
   }, [rows]);
 
   const exportCSV = () => {
+    if (!rows.length) return;
     const header = "timestamp,event_type,proposal_id,user_id,ip_address,event_data";
     const lines = rows.map((r) =>
       [
@@ -133,10 +138,10 @@ export default function ActionProposalsAuditLog() {
 
   return (
     <div className="container mx-auto p-4 max-md:space-y-3 max-md:p-0 space-y-4 max-w-6xl">
-      {telefono ? <TestataScheda titolo="Audit Log Action Proposals" icona={Filter} /> : <div>
+      {isMobile ? <TestataScheda titolo="Audit Log Action Proposals" icona={Filter} /> : <div>
         <h1 className="text-2xl font-bold">Audit Log Action Proposals</h1>
         <p className="text-sm text-muted-foreground">
-          Storico completo creazione/modifica/approvazione/esecuzione delle proposte AI.
+          Ultimi 500 eventi delle proposte AI che corrispondono ai filtri.
         </p>
       </div>}
 
@@ -180,10 +185,12 @@ export default function ActionProposalsAuditLog() {
               </Select>
             </div>
             <div className="sm:col-span-2">
-              <label className="text-xs text-muted-foreground">Cerca proposal_id</label>
+              <label htmlFor="cerca-proposta" className="text-xs text-muted-foreground">Cerca proposal_id</label>
               <div className="relative">
                 <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
                 <Input
+                  id="cerca-proposta"
+                  aria-invalid={!valido}
                   value={searchProposal}
                   onChange={(e) => setSearchProposal(e.target.value)}
                   placeholder="UUID o frammento…"
@@ -194,7 +201,7 @@ export default function ActionProposalsAuditLog() {
           </div>
           <div className="flex items-center justify-between mt-3 text-sm">
             <span className="text-muted-foreground">
-              {stats.total} risultati
+              {pronto && <>{stats.total} risultati</>}
               {Object.entries(stats.byType).map(([t, n]) => (
                 <Badge key={t} variant="outline" className="ml-2 text-[10px]">
                   {t}: {n}
@@ -214,7 +221,14 @@ export default function ActionProposalsAuditLog() {
       {/* Tabella */}
       <Card>
         <CardContent className="p-0 overflow-x-auto">
-          {isLoading ? (
+          {!valido ? (
+            <p role="alert" className="p-6 text-center text-sm">{tr("Codice non valido")}</p>
+          ) : isError && !isFetching ? (
+            <div role="alert" className="p-6 text-center text-sm">
+              {tr("Impossibile caricare i dati")}
+              <Button variant="link" onClick={() => void refetch()}>{tr("Riprova")}</Button>
+            </div>
+          ) : !pronto ? (
             <div className="p-6 text-center text-sm text-muted-foreground">Caricamento…</div>
           ) : rows.length === 0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">

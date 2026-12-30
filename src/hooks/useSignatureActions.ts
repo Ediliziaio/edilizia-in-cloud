@@ -32,7 +32,11 @@ async function resolveQuoteSignatureUrl(quoteId: string, legacyToken?: string | 
     return `${window.location.origin}/firma-fea/${data.token}`;
   }
 
-  return legacyToken ? buildSignatureUrl(legacyToken) : null;
+  if (legacyToken) return buildSignatureUrl(legacyToken);
+  // Solo al comando esplicito di copia/invio, anche per i preventivi precedenti alla FEA.
+  const { data: legacy, error } = await supabase.from("quotes")
+    .select("signature_token").eq("id", quoteId).eq("status", "inviata").maybeSingle();
+  return !error && legacy?.signature_token ? buildSignatureUrl(legacy.signature_token) : null;
 }
 
 export function useSignatureActions(quoteId: string | undefined) {

@@ -117,25 +117,18 @@ it("distingue due aperture successive senza esporre parametri della pagina", () 
   expect(pulsante()).toHaveAttribute("data-silvio-navigazione","seconda");
 });
 
-it.each(["/azienda/marketing/fotovoltaico/nuovo", "/admin/marketing/preventivi/nuovo"])("lascia libero il piede di %s e recupera lo spazio alla chiusura", async (percorso) => {
-  const { waitFor } = await import("@testing-library/react");
-  const disconnect = vi.fn();
-  vi.stubGlobal("ResizeObserver", class { observe = vi.fn(); disconnect = disconnect; });
-  const vista = render(<AssistenteVisivo disponibile pagina={percorso} />);
-  const supporto = screen.getByRole("button",{name:"Mostrami dove"}).closest<HTMLElement>("[data-silvio-ui]")!;
-  // jsdom scarta max() sul bottom. Verifica la regola inviata da React,
-  // poi il clic reale viene verificato in Chromium.
-  const bottom = vi.spyOn(supporto.style, "bottom", "set");
-  const piede = document.createElement("div");
-  piede.dataset.ui = "piede-preventivatore";
-  piede.getBoundingClientRect = () => new DOMRect(0, innerHeight-145, 800, 145);
-  document.body.appendChild(piede);
+it("colloca il comando nella testata, senza sovrapporre un riquadro alla lista", () => {
+  const sede = document.createElement("div");
+  sede.dataset.silvioTestata = "";
+  document.body.appendChild(sede);
   try {
-    await waitFor(() => expect(bottom).toHaveBeenLastCalledWith("max(6rem, 157px)"));
-  } finally { piede.remove(); }
-  await waitFor(() => expect(bottom).toHaveBeenLastCalledWith(""));
-  vista.unmount();
-  expect(disconnect).toHaveBeenCalled();
+    const vista = render(<AssistenteVisivo disponibile testata={sede} guide={<button>Guide</button>} pagina="/azienda/ordini" />);
+    const bottone = screen.getByRole("button", {name:"Mostrami dove"});
+    expect(sede).toContainElement(bottone);
+    expect(bottone.closest("[data-silvio-ui]")).not.toHaveClass("fixed");
+    expect(screen.queryByRole("button",{name:"Guide"})).toBeNull();
+    vista.unmount();
+  } finally { sede.remove(); }
 });
 
 it.each([

@@ -1,0 +1,146 @@
+[
+ [
+  "ho sbagliato l'importo in fattura",
+  "fatt-nota-credito"
+ ],
+ [
+  "mi hanno scartato la fattura",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "devo stornare una fattura",
+  "fatt-nota-credito"
+ ],
+ [
+  "non mi arriva la fattura del fornitore",
+  "378"
+ ],
+ [
+  "dove vedo le fatture che devo pagare",
+  "scad-da-pagare"
+ ],
+ [
+  "esportare le fatture per il commercialista",
+  "com-dati-commercialista"
+ ],
+ [
+  "quanto iva devo pagare questo mese",
+  "iva-quanto-versare"
+ ],
+ [
+  "modificare un preventivo già inviato",
+  "VEN-1836"
+ ],
+ [
+  "chiudere una commessa",
+  "comm-controlli-prima-chiusura"
+ ],
+ [
+  "assegnare gli operai a un cantiere",
+  "comm-squadra-settimana"
+ ],
+ [
+  "spostare un operaio su un altro cantiere",
+  "comm-squadra-settimana"
+ ],
+ [
+  "chi lavora oggi",
+  "pers-chi-lavora-oggi"
+ ],
+ [
+  "correggere le ore di un operaio",
+  "cant-rapportino-ufficio"
+ ],
+ [
+  "aggiungere un nuovo dipendente",
+  "pers-nuovo-operaio"
+ ],
+ [
+  "dare l'accesso al mio geometra",
+  "acc-nuovo-utente"
+ ],
+ [
+  "cliente doppio come li unisco",
+  "cli-doppio-con-fatture"
+ ],
+ [
+  "è arrivata la merce",
+  "mag-carico"
+ ],
+ [
+  "quanto materiale ho in magazzino",
+  "mag-inventario"
+ ],
+ [
+  "ordinare materiale al fornitore",
+  "acq-ordine-fornitore"
+ ],
+ [
+  "spostare materiale dal magazzino al cantiere",
+  "mag-scarico-commessa"
+ ],
+ [
+  "il prezzo del fornitore è diverso dall'ordine",
+  "acq-fattura-confronto-ordine"
+ ],
+ [
+  "disegnare la planimetria",
+  "1510"
+ ],
+ [
+  "collegare il conto della banca",
+  "425"
+ ],
+ [
+  "spese carburante del furgone",
+  "536"
+ ],
+ [
+  "chi ha il furgone",
+  "mezzi-chi-lo-guida"
+ ],
+ [
+  "collegare google ads",
+  "497"
+ ],
+ [
+  "richiedere recensioni",
+  "1435"
+ ],
+ [
+  "quanti crediti ai mi restano",
+  "910"
+ ],
+ [
+  "disdire l'abbonamento",
+  "158"
+ ],
+ [
+  "cancellare il mio account",
+  "125"
+ ],
+ [
+  "backup dei miei dati",
+  "124"
+ ],
+ [
+  "cambiare partita iva",
+  "3"
+ ],
+ [
+  "numerazione fatture da 150",
+  "fatt-numero-di-partenza"
+ ],
+ [
+  "punto di pareggio",
+  "1818"
+ ],
+ [
+  "fatturra scartata dallo sdi",
+  "fatt-scartata-sdi"
+ ],
+ [
+  "ciao volevo sapere come faccio a mettere un cliente nuovo grazie",
+  "cli-nuovo"
+ ]
+]

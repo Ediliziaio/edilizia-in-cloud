@@ -36,6 +36,7 @@ import {
   type QrConfigurationRow,
   type QrConfigurationPage,
 } from "@/lib/authorization/qrSettings";
+import { restrictedColumns } from "@/integrations/supabase/columnAccess";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -334,7 +335,7 @@ function QrDinamiciTab({ access }: { access: QrAccess }) {
     ],
     queryFn: async ({ signal }): Promise<QrConfigurationPage> => {
       if (!companyId) throw new Error("Azienda non selezionata");
-      if (access.scoped) return fetchQrConfigurations(companyId, signal);
+      if (access.scoped || restrictedColumns) return fetchQrConfigurations(companyId, signal);
       const { data, error } = await (supabase as any)
         .from("company_qr_codes")
         .select("*")
@@ -916,7 +917,11 @@ function FinestraQr({
             <Select
               value={formData.linked_entity_type}
               onValueChange={(value) =>
-                setFormData((p) => ({ ...p, linked_entity_type: value }))
+                setFormData((p) =>
+                  value === p.linked_entity_type
+                    ? p
+                    : { ...p, linked_entity_type: value, linked_entity_id: "" },
+                )
               }
             >
               <SelectTrigger id="qr-collegato-a">
@@ -937,6 +942,7 @@ function FinestraQr({
             </Label>
             <Input
               id="qr-codice-collegato"
+              disabled={formData.linked_entity_type === "none"}
               value={formData.linked_entity_id}
               onChange={(e) =>
                 setFormData((p) => ({ ...p, linked_entity_id: e.target.value }))

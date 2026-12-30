@@ -14,7 +14,6 @@ export interface WebhookLog {
   id: string;
   provider: string;
   event_type: string;
-  payload: Record<string, unknown>;
   status: string;
   last_fail_reason: string | null;
   fail_count: number;
@@ -41,7 +40,7 @@ export function useWebhookLogs({ provider, status }: UseWebhookAlertsOptions = {
     queryFn: async (): Promise<WebhookLog[]> => {
       let query = supabase
         .from("integration_webhook_events")
-        .select("id, provider, event_type, payload, status, last_fail_reason, fail_count, processed_at, received_at")
+        .select("id, provider, event_type, status, last_fail_reason, fail_count, processed_at, received_at")
         .order("received_at", { ascending: false })
         .limit(200);
 
@@ -106,7 +105,10 @@ export function useRetryWebhook() {
         .eq("id", webhookId)
         .single();
       if (fetchError) throw new Error(fetchError.message);
-      const log = data as WebhookLog;
+      if (!data.payload || typeof data.payload !== "object" || Array.isArray(data.payload)) {
+        throw new Error("Contenuto del webhook non valido");
+      }
+      const log = data;
 
       // Segna il ritentativo in corso e conta il fallimento precedente
       const { error: updateError } = await supabase
@@ -130,7 +132,7 @@ export function useRetryWebhook() {
 
       if (functionName) {
         const { error: fnError } = await supabase.functions.invoke(functionName, {
-          body: { ...log.payload, _retry: true, _log_id: webhookId },
+          body: { ...data.payload, _retry: true, _log_id: webhookId },
         });
         if (fnError) {
           // Mark as failed again

@@ -1,9 +1,10 @@
+import { MousePointer2 } from "lucide-react";
 import { campiDaCorreggere } from "@/lib/silvio/contestoVisivo";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { ordine, percorsoModulo, riferimenti } from "@/lib/silvio/percorsiModuli";
 import { controlliPagina, utilizzabile, type PassoVisivo } from "@/lib/silvio/controlliPagina";
-import { passiGuidati } from "@/lib/silvio/passiGuidati";
+import { passiGuidati, type PassoGuidato } from "@/lib/silvio/passiGuidati";
 import { bersaglio } from "@/lib/silvio/bersaglio";
 import { useEffect, useState } from "react";
 
@@ -44,6 +45,13 @@ function useSpazioPiede(attivo: boolean) {
   return attivo ? spazio : 0;
 }
 
+// Il confronto è una pagina in dialogo. Solo questi due riferimenti statici
+// sono ammessi, mai i comandi che approvano o modificano il documento.
+const passiConfronto: readonly PassoGuidato[] = [
+  ["titolo-confronto", "Controlla se stai confrontando un ordine o una richiesta di offerta."],
+  ["riferimento-confronto", "Verifica il riferimento del fornitore prima di esaminare le differenze."],
+];
+
 type Ascolto = {
   lang: string; start(): void; abort(): void;
   onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
@@ -54,7 +62,8 @@ type Voce = new () => Ascolto;
 // Ospita il cursore dentro l’editor, lasciando i dialoghi in primo piano.
 export function AssistenteVisivo(props: PropsVisivo) {
   const [editor, impostaEditor] = useState<HTMLElement | null>(null);
-  const sede = /^\/azienda\/planimetrie\/[^/]+\/modifica\/?$/.test(props.pagina) ? "planimetria"
+  const sede = /^\/azienda\/controllo-documento\/[^/]+\/?$/.test(props.pagina) ? "confronto"
+    : /^\/azienda\/planimetrie\/[^/]+\/modifica\/?$/.test(props.pagina) ? "planimetria"
     : /^\/azienda\/sopralluoghi\/[^/]+\/firma\/?$/.test(props.pagina) ? "firma" : null;
   useEffect(() => {
     if (!sede) return;
@@ -64,7 +73,7 @@ export function AssistenteVisivo(props: PropsVisivo) {
     aggiorna();
     return () => osservatore.disconnect();
   }, [sede]);
-  const contenuto = <ControlliVisivi {...props} />;
+  const contenuto = <ControlliVisivi {...props} confronto={sede === "confronto" && !!editor?.isConnected} />;
   return sede && editor?.isConnected && editor.dataset.silvioEditor === sede ? createPortal(contenuto, editor) : contenuto;
 }
 
@@ -75,16 +84,16 @@ function daContinuare() {
   return quando > 0 && Date.now() - quando < 15000;
 }
 
-type PropsVisivo = { risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
+type PropsVisivo = { confronto?: boolean; testata?: HTMLElement | null; risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
 
-function ControlliVisivi({ risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
+function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
   const spazioPiede = useSpazioPiede(!!disponibile && (pagina.startsWith("/azienda/") || pagina.startsWith("/admin/marketing/preventivi/")));
   const [locali, elenco] = useState<PassoVisivo[]>();
   const percorso = percorsoModulo(pagina, ricerca);
-  const dedicati = passiGuidati(pagina, ricerca);
-  const guidati = locali ? undefined : dedicati;
+  const dedicati = confronto ? passiConfronto : passiGuidati(pagina, ricerca);
+  const guidati = locali || confronto ? undefined : dedicati;
   const passi: readonly (readonly [string, string, (HTMLElement | "premi")?])[] | undefined = locali ?? dedicati;
-  const [indice, imposta] = useState(() => (avvio && Math.abs(Date.now()-avvio)<10000) || (dedicati && daContinuare()) ? 0 : -1);
+  const [indice, imposta] = useState(() => (avvio && Math.abs(Date.now()-avvio)<10000) || (!confronto && dedicati && daContinuare()) ? 0 : -1);
   useEffect(() => { sessionStorage.removeItem(CONTINUA); }, []);
   const [offerta, proponi] = useState(false);
   useEffect(() => {
@@ -194,12 +203,24 @@ function ControlliVisivi({ risorse, pagina, avvio, disponibile, ricerca, guide, 
     elenco(dedicati ? undefined : [...trovati]);
     vai(0);
   }
-  if (disponibile && !passo && !(offerta && indice === -1)) return <div data-silvio-ui data-silvio-navigazione={navigazione} style={spazioPiede ? {bottom: `max(6rem, ${spazioPiede}px)`} : undefined} className="hidden md:block fixed bottom-24 right-3 z-30 max-w-[85vw] rounded-xl border bg-background text-sm shadow-md">
-    {indice === 0 && <p role="status" className="px-3 pt-2">Nessun controllo disponibile in questa vista.</p>}
-    <button type="button" data-silvio-avvio="" className="min-h-11 px-3 font-medium" onClick={avvia}>{indice === 0 ? "Riprova" : "Mostrami dove"}</button>
-    {guide}
-    {indice === 0 && <button type="button" className="px-3" onClick={() => vai(-2)}>Chiudi</button>}
-  </div>;
+  if (disponibile && !passo && !(offerta && indice === -1)) {
+    const testata = sede && !confronto && !/\/sopralluoghi\/[^/]+\/firma\/?$|\/planimetrie\/[^/]+\/modifica\/?$/.test(pagina)
+      ? sede : null;
+    const avvio = <div data-silvio-ui data-silvio-navigazione={navigazione}
+      className={testata ? "relative hidden md:flex" : "hidden md:flex fixed top-16 right-3 z-30 rounded-full bg-background"}>
+      <button type="button" data-silvio-avvio="" title={indice === 0 ? "Riprova" : "Mostrami dove"}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={avvia}>
+        <MousePointer2 className="size-4" aria-hidden />
+        <span className="sr-only">{indice === 0 ? "Riprova" : "Mostrami dove"}</span>
+      </button>
+      {indice === 0 && <div className="absolute right-0 top-full z-40 mt-1 w-56 rounded-lg border bg-background p-3 text-sm shadow">
+        <p role="status">Nessun controllo disponibile in questa vista.</p>
+        <button type="button" className="mt-2 underline" onClick={() => vai(-2)}>Chiudi</button>
+      </div>}
+    </div>;
+    return testata ? createPortal(avvio, testata) : avvio;
+  }
   if (offerta && indice === -1) return <aside className="hidden md:block fixed bottom-3 left-3 z-40 rounded-lg border bg-background p-3 shadow-lg">
     <button type="button" className="underline" onClick={() => vai(0)}>Serve aiuto con i campi?</button>
     <button type="button" className="ml-3" onClick={() => vai(-2)}>Ignora</button>

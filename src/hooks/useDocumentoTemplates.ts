@@ -132,6 +132,7 @@ export function useTemplateFields(templateId: string | null) {
   });
 
   const updatePositions = useMutation({
+    mutationKey: ['template-positions', companyId, templateId],
     mutationFn: async ({ id, posizioni_pdf }: Pick<DocumentoTemplateField, 'id' | 'posizioni_pdf'>) => {
       if (!companyId || !templateId || !posizioni_pdf?.every(posizioneValida)) throw new Error('Posizioni PDF non valide.');
       const { data, error } = await supabase.from('documento_template_fields')
@@ -140,8 +141,8 @@ export function useTemplateFields(templateId: string | null) {
       if (error) throw error;
       if (!data?.length) throw new Error('Campo non modificato. Verifica azienda e permessi.');
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['template-fields', companyId, templateId] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['template-fields', companyId, templateId] });
       queryClient.invalidateQueries({ queryKey: ['documento-templates', companyId] });
     },
     onError: (error) => toast.error(`Posizione non salvata: ${testoErrore(error)}`),

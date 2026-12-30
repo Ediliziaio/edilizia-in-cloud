@@ -87,7 +87,7 @@ export function PlanChangeDialog({
 }) {
   const t = useT();
   const { data: billing } = useBillingInfo();
-  const { data: plans = [], isLoading } = useSelectablePlans();
+  const { data: plans = [], isLoading } = useSelectablePlans(open);
   const { mutate: openPortal, isPending } = useOpenBillingPortal();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -183,7 +183,7 @@ export function CancelPlanDialog({
 }) {
   const t = useT();
   const { data: billing } = useBillingInfo();
-  const { data: plans = [] } = useSelectablePlans();
+  const { data: plans = [] } = useSelectablePlans(open);
   const { mutate: openPortal, isPending } = useOpenBillingPortal();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Distinguo quale azione è partita per mostrare lo spinner giusto.

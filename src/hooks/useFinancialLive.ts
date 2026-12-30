@@ -26,7 +26,9 @@ export function useFinancialLive() {
     permessi.canViewFinancialReports || permessi.canViewTickets || permessi.canManageSuppliers ||
     permessi.canEditSettingsSuppliers
   );
-  const companyId = !role || role === "customer" || (role === "company_staff" && !staffAutorizzato)
+  // Le letture operative di Campo non richiedono il canale finanziario di ufficio.
+  const accessoCampo = role === "employee" || role === "subcontractor";
+  const companyId = !role || role === "customer" || accessoCampo || (role === "company_staff" && !staffAutorizzato)
     ? undefined : effectiveCompany?.id;
   const client = useQueryClient();
   useEffect(() => {

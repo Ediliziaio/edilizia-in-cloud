@@ -190,7 +190,7 @@ function TabAbbonamenti() {
   // Di ritorno da Stripe il webhook arriva un attimo dopo: niente secondo pagamento nel frattempo.
   const [searchParams] = useSearchParams();
   const appenaPagato = searchParams.get("payment") === "success";
-  const { data: piani = [] } = useSelectablePlans();
+  const { data: piani = [] } = useSelectablePlans(!!billing && !pagamentoFuoriDaStripe(billing));
   const navigate = useNavigate();
   const { data: fatture } = useInvoices();
   const daPagare = fatture?.find((f) => f.status === "open");

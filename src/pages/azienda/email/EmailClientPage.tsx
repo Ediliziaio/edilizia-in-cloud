@@ -386,7 +386,7 @@ export default function EmailClientPage({
     queryFn: async () => {
       const { data, error } = await withClientTimeout(
         supabase
-          .from("v_email_oauth_connections_meta")
+          .from("email_oauth_connections")
           .select("id, provider, email_address, status")
           .eq("company_id", companyId!)
           .eq("user_id", userId!),

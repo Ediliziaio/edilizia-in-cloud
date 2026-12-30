@@ -10,7 +10,6 @@ import { queryKeys } from "@/lib/queryKeys";
 
 export interface SubscriptionInvoice {
   id: string;
-  stripeInvoiceId: string;
   /** Importo pagato in CENTESIMI (es. 12700 = €127,00). Convertire con formatEurCents(). */
   amountPaid: number;
   /** Importo dovuto in CENTESIMI. Convertire con formatEurCents(). */
@@ -210,9 +209,10 @@ export interface SelectablePlan {
 }
 
 /** Full plan globali attivi acquistabili in self-service (con prezzo Stripe): mai piani ad hoc, spenti o dei produttori. */
-export function useSelectablePlans() {
+export function useSelectablePlans(enabled = true) {
   return useQuery({
     queryKey: ["billing-selectable-plans"],
+    enabled,
     queryFn: async (): Promise<SelectablePlan[]> => {
       const { data, error } = await supabase
         .from("subscription_plans")
@@ -250,7 +250,7 @@ export function useInvoices() {
     queryFn: async (): Promise<SubscriptionInvoice[]> => {
       const { data, error } = await supabase
         .from("subscription_invoices")
-        .select("*")
+        .select("id,amount_paid,amount_due,currency,status,invoice_url,invoice_pdf,period_start,period_end,paid_at,created_at")
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false })
         .limit(24);
@@ -258,13 +258,12 @@ export function useInvoices() {
       if (error) throw error;
 
       type InvoiceRow = {
-        id: string; stripe_invoice_id: string; amount_paid: number; amount_due: number;
+        id: string; amount_paid: number; amount_due: number;
         currency: string; status: string; invoice_url: string | null; invoice_pdf: string | null;
         period_start: string | null; period_end: string | null; paid_at: string | null; created_at: string;
       };
       return ((data as InvoiceRow[] | null) ?? []).map((row) => ({
         id: row.id,
-        stripeInvoiceId: row.stripe_invoice_id,
         amountPaid: row.amount_paid,
         amountDue: row.amount_due,
         currency: row.currency,

@@ -46,7 +46,10 @@ export default function NuovoTemplate() {
   const templateCorrente = templateId ?? templateDaUrl?.id ?? null;
   const nomeCorrente = templateNome || templateDaUrl?.nome || '';
   const fileCorrente = templates.find(t => t.id === templateCorrente);
-  const { fields: campiCorrenti, isLoading: campiInCaricamento, error: erroreCampi } = useTemplateFields(templateCorrente);
+  const campi = useTemplateFields(templateCorrente);
+  const { fields: campiCorrenti, isLoading: campiInCaricamento, error: erroreCampi, updatePositions } = campi;
+  const posizioneFallita = updatePositions.isError && campiCorrenti.some(f => f.id === updatePositions.variables.id)
+    ? updatePositions.variables : null;
   const campiDaPosizionare = fileCorrente?.file_type === 'pdf' && campiCorrenti.some(f => f.obbligatorio && !f.posizioni_pdf?.length);
   const passoCorrente: WizardStep = templateDaUrl && step === 1 ? 2 : step;
 
@@ -131,6 +134,7 @@ export default function NuovoTemplate() {
             </div> : !fileCorrente ? <p role="status" className="text-sm text-slate-500">
               {modelliInCaricamento ? tr("Caricamento del modello…") : tr("Modello non disponibile per questa azienda. Riaprilo dall’elenco dei documenti.")}
             </p> : <TemplateFieldEditor
+              campi={campi}
               templateId={templateCorrente}
               companyId={effectiveCompany.id}
               template={fileCorrente}
@@ -139,12 +143,19 @@ export default function NuovoTemplate() {
               <Button
                 className="gap-2 bg-orange-500 hover:bg-orange-600 text-white"
                 onClick={() => setStep(3)}
-                disabled={!fileCorrente || !!erroreModelli || campiInCaricamento || !!erroreCampi || !!campiDaPosizionare}
+                disabled={!fileCorrente || !!erroreModelli || campiInCaricamento || !!erroreCampi || !!campiDaPosizionare || updatePositions.isPending || !!posizioneFallita}
               >
                 {tr("Salva e prova compilazione")}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
+            {updatePositions.isPending && <p role="status">{tr("Salvataggio in corso…")}</p>}
+            {posizioneFallita && <div role="alert" className="space-y-2 text-sm text-red-700">
+              <p>{tr("Salvataggio non riuscito.")}</p>
+              <Button variant="outline" onClick={() => updatePositions.mutate(posizioneFallita)}>
+                {tr("Riprova il salvataggio")}
+              </Button>
+            </div>}
             {campiDaPosizionare && <p className="text-sm text-orange-700">{tr("Posiziona sul PDF tutti i campi obbligatori prima di continuare.")}</p>}
           </div>
         )}

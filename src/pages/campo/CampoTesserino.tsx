@@ -131,7 +131,7 @@ export default function CampoTesserino() {
                   <span className="text-2xl font-bold text-primary-foreground">{initials}</span>
                 </div>
               )}
-              <p dir="auto" className="text-xl font-bold leading-tight text-foreground">{nome}</p>
+              <h1 dir="auto" className="text-xl font-bold leading-tight text-foreground">{nome}</h1>
               <div className="mt-1 flex items-center gap-1">
                 {isSubappaltatore
                   ? <Building2 className="size-3.5 text-primary" aria-hidden="true" />
