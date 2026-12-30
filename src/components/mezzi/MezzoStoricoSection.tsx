@@ -41,7 +41,10 @@ interface Props {
 export function MezzoStoricoSection({ mezzoId, puoModificare, attrezzo = false }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
-  const { data: periodi = [], isLoading, error, refetch } = useMezzoAssegnazioni(mezzoId);
+  const { data: periodi, isSuccess, isError, fetchStatus, isPlaceholderData, refetch } = useMezzoAssegnazioni(mezzoId);
+  // Un risultato già in cache può appartenere a una lettura precedente.
+  const puoLeggere = !!companyId && !!mezzoId;
+  const storicoPronto = puoLeggere && isSuccess && fetchStatus === "idle" && !isPlaceholderData;
   const { data: profili = [] } = useAllHrProfili();
   const salva = useSalvaPeriodo(mezzoId);
   const elimina = useEliminaPeriodo();
@@ -55,7 +58,10 @@ export function MezzoStoricoSection({ mezzoId, puoModificare, attrezzo = false }
   const [note, setNote] = useState("");
   const [daEliminare, setDaEliminare] = useState<PeriodoConNomi | null>(null);
 
-  const trovati = useMemo(() => (giorno ? periodiDelGiorno(periodi, giorno) : []), [periodi, giorno]);
+  const trovati = useMemo(
+    () => giorno && storicoPronto ? periodiDelGiorno(periodi, giorno) : null,
+    [giorno, storicoPronto, periodi],
+  );
 
   const nuovo = () => {
     setPersona(null);
@@ -107,7 +113,7 @@ export function MezzoStoricoSection({ mezzoId, puoModificare, attrezzo = false }
             <span className="text-xs text-muted-foreground max-sm:hidden">{attrezzo ? t("Per esempio quando si è rotto.") : t("Per esempio la data di una multa.")}</span>
           )}
         </div>
-        {giorno && (
+        {trovati && (
           <div className="mt-2 border-t pt-2 text-sm" aria-live="polite">
             {trovati.length === 0 ? (
               <p className="text-muted-foreground">{t("Il {giorno} non risulta assegnato a nessuno.", { giorno: formatData(giorno) })}</p>
@@ -130,12 +136,17 @@ export function MezzoStoricoSection({ mezzoId, puoModificare, attrezzo = false }
         )}
       </div>
 
-      {isLoading ? (
-        <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      {!puoLeggere ? (
+        <p role="status" className="text-sm text-muted-foreground">{t("Dati non disponibili")}</p>
+      ) : isError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           {t("Non riesco a caricare lo storico.")}{" "}
-          <button type="button" className="font-semibold underline" onClick={() => refetch()}>{t("Riprova")}</button>
+          <button type="button" className="font-semibold underline" onClick={() => void refetch()}>{t("Riprova")}</button>
+        </div>
+      ) : !storicoPronto ? (
+        <div role="status" className="flex justify-center py-8">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <span className="sr-only">{t("Caricamento…")}</span>
         </div>
       ) : periodi.length === 0 ? (
         <div className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
