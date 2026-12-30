@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { UserCheck, Plus, Pencil, Trash2, Loader2, Percent, DollarSign, Receipt, UserPlus, Check, Copy, Settings2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { dimenticaAccesso, ricordaAccesso, useAccessoAppenaCreato } from "@/lib/utenti/accessoAppenaCreato";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
 import { formatCurrency } from "@/lib/formatters";
@@ -83,7 +84,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
   const regoleNegate = azioneNegata(usePermissions(), "trasversale.9.3", false);
   const t = useT();
   const senzaProvvigioni = useSezioniSpente().spenta("provvigioni");
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
 
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
@@ -99,9 +100,10 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
   const [accountPhone, setAccountPhone] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
   const [accountPermissions, setAccountPermissions] = useState<StaffPermissions>({ ...PERMESSI_NUOVO_VENDITORE });
-  const [passwordDialog, setPasswordDialog] = useState<{ open: boolean; password: string; name: string }>({
-    open: false, password: "", name: "",
-  });
+  // La password sta fuori dalla pagina: un utente nuovo la ricrea e la finestra sparirebbe.
+  const chiaveAccesso = `venditore:${companyId ?? ""}:${user?.id ?? ""}`;
+  const accesso = useAccessoAppenaCreato(chiaveAccesso);
+  const passwordDialog = { open: !!accesso, password: accesso?.password ?? "", name: accesso?.nome ?? "" };
 
   const { data: salespeople = [], isLoading, isLoadingError, isRefetchError, isPaused, isFetching, refetch } = useQuery({
     queryKey: queryKeys.salespeople.settings(companyId),
@@ -203,18 +205,20 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
       });
       if (response.error) throw new Error(response.error.message || t("Errore nella creazione dell'accesso"));
       if (!response.data?.success) throw new Error(response.data?.error || t("Non sono riuscito a creare l'accesso"));
+      // Qui e non in onSuccess: la pagina può ricrearsi mentre la funzione risponde.
+      if (response.data.temp_password) {
+        const sp = createAccountDialog.salesperson;
+        ricordaAccesso({ chiave: chiaveAccesso, nome: sp ? `${sp.first_name} ${sp.last_name}` : "", cognome: "", email, ruolo: "venditore", password: response.data.temp_password });
+      }
       return response.data;
     },
     onSuccess: (data) => {
       aggiornaVenditori();
       queryClient.invalidateQueries({ queryKey: queryKeys.staffUsers.all });
-      const sp = createAccountDialog.salesperson;
       setCreateAccountDialog({ open: false, salesperson: null });
       resetAccountForm();
 
-      if (data.temp_password) {
-        setPasswordDialog({ open: true, password: data.temp_password, name: sp ? `${sp.first_name} ${sp.last_name}` : "" });
-      } else {
+      if (!data.temp_password) {
         toast.success(data.message || t("Accesso creato"));
       }
     },
@@ -521,7 +525,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
       </Dialog>
 
       {/* Password Dialog */}
-      <Dialog open={passwordDialog.open} onOpenChange={(open) => { if (!open) setPasswordDialog({ open: false, password: "", name: "" }); }}>
+      <Dialog open={passwordDialog.open} onOpenChange={(open) => { if (!open) dimenticaAccesso(); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-primary" aria-hidden="true" />{t("Accesso creato")}</DialogTitle>
@@ -540,7 +544,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
             </AlertDescription>
           </Alert>
           <DialogFooter>
-            <Button onClick={() => setPasswordDialog({ open: false, password: "", name: "" })}>{t("Ho capito")}</Button>
+            <Button onClick={() => dimenticaAccesso()}>{t("Ho capito")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

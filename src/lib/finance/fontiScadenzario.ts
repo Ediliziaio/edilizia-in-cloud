@@ -19,6 +19,10 @@ export function linkFonteScadenza(s: Pick<Scadenza, "auto_source" | "cost_id" | 
   return null;
 }
 
+/** La fattura emessa dal programma da cui nasce la scadenza: si incassa da lì, una volta sola. */
+export const fatturaDellaScadenza = (s: Pick<Scadenza, "direction" | "notes">) =>
+  s.direction === "entrata" ? s.notes?.match(/\[DOC:([0-9a-f-]{36})\]/i)?.[1] ?? null : null;
+
 /** `conteggio: false` salta il count esatto: chi legge solo le righe non lo usa e ogni conteggio costa una lettura in più. */
 export function queryFontiScadenzario(companyId: string, opzioni: { periodo?: Pick<ScadenzarioFilters, "dateFrom" | "dateTo" | "soloSenzaData" | "includiSenzaData">; search?: string | null; conteggio?: boolean; cartella?: string | null } = {}) {
   const cerca = opzioni.search?.trim();

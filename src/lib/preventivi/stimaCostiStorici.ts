@@ -8,7 +8,7 @@ import {
 const positivo = z.number().finite().positive();
 const nonNegativo = z.number().finite().nonnegative();
 export const riferimentiStoriciSchema = z.array(z.object({
-  id: z.string().uuid(), commessaId: z.string().uuid(), numero: z.string().nullable(),
+  id: z.guid(), commessaId: z.guid(), numero: z.string().nullable(),
   codice: z.string().nullable(), descrizione: z.string(), tipoLavoro: z.string().nullable(),
   unita: z.string().nullable(), quantita: positivo, completataIl: z.string(),
   stessoCodice: z.boolean(), ore: nonNegativo, kmAndata: nonNegativo.nullable(),
