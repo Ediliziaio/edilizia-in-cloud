@@ -7,7 +7,11 @@ import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { createTimeoutSignal } from "@/lib/query-timeout";
 import { useImpersonationClientView } from "@/hooks/useImpersonationView";
 
-const FEATURE_FLAGS_TIMEOUT_MS = 10_000;
+// Nel laboratorio il resolver può richiedere più letture consecutive sul DB locale.
+const FEATURE_FLAGS_TIMEOUT_MS =
+  import.meta.env.DEV && import.meta.env.VITE_SUPABASE_URL === "http://127.0.0.1:58980"
+    ? 45_000
+    : 10_000;
 
 interface FeatureFlag {
   key: string;

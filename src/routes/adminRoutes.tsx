@@ -13,6 +13,7 @@ import { AdminLayout } from "@/components/layouts/AdminLayout";
 import { ADMIN_PLATFORM_ROLES } from "@/types/auth";
 
 // Admin pages
+const ServiziAdmin = lazy(() => import("@/modules/servizi/ServiziAdmin"));
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 
 /**
@@ -227,6 +228,7 @@ export default function AdminRoutesContainer() {
         <Route index element={<AdminHomeRoute />} />
         <Route path="menu" element={<RequireAdminPermission permission="can_view_platform_stats"><AdminMobileMenu /></RequireAdminPermission>} />
         <Route path="aziende" element={<RequireSuperAdmin><CompaniesList /></RequireSuperAdmin>} />
+        {import.meta.env.DEV && <Route path="servizi-imprese" element={<RequireSuperAdmin><ServiziAdmin /></RequireSuperAdmin>} />}
         {/* Gestione utenti globale: prima non esisteva, le persone erano
             raggiungibili solo passando dall'azienda di appartenenza. */}
         <Route path="utenti" element={<RequireSuperAdmin><UsersList /></RequireSuperAdmin>} />

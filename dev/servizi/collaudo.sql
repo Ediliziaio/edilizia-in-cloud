@@ -1,0 +1,53 @@
+-- Dati transitori solo sulle aziende del laboratorio. Nessun dato di test resta nel catalogo.
+begin;
+do $$
+declare
+ a uuid:='10000000-0000-4000-8000-000000000000'; b uuid:='10000000-0000-4000-8000-000000000001';
+ ua uuid;ub uuid;sa uuid; k uuid:=gen_random_uuid(); rev int; d jsonb; s jsonb; x jsonb; f jsonb; fid text;
+begin
+ select id into strict ua from public.profiles where company_id=a and first_name='Andrea';
+ select id into strict ub from public.profiles where company_id=b and first_name='Giulia';
+ select user_id into strict sa from public.user_roles where role='super_admin';
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',sa,'role','authenticated')::text,true);
+ d:=public.servizi_v2(null,null,0);
+ rev:=(d->>'revisione')::int;
+ s:=d->'schede'->0||'{"id":"test-fasi","titolo":"Richiesta test fasi","opzioni":["Uno"],"prezzi":{"Uno":12345},"sconto":10,"costo":1000,"campi":[{"nome":"mq","tipo":"Numero","obbligatorio":true}],"azienda":"10000000-0000-4000-8000-000000000000"}'::jsonb;
+ d:=public.servizi_v2(null,jsonb_build_object('tipo','scheda','op',gen_random_uuid(),'dati',s),rev);
+ rev:=rev+1;
+ assert (d->>'revisione')::int=rev;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',ua,'role','authenticated')::text,true);
+ d:=public.servizi_v2(a,null,0);
+ assert exists(select 1 from jsonb_array_elements(d->'schede') j where j->>'id'='test-fasi' and not j?'costo');
+ d:=public.servizi_v2(a,jsonb_build_object('tipo','preferito','op',gen_random_uuid(),'dati',jsonb_build_object('id','test-fasi','attivo',true)),rev);
+ assert (d->'preferiti') ? 'test-fasi';
+ x:=jsonb_build_object('tipo','richiesta','op',k,'dati',jsonb_build_object('id',k,'servizio','test-fasi','voce','Uno'));
+ begin perform public.servizi_v2(a,x,rev); raise exception 'campo non verificato';exception when raise_exception then assert sqlerrm='Campo obbligatorio';end;
+ f:='{"nome":"prova.pdf","base64":"JVBERi0xLjQKJSVFT0YK"}';
+ x:=jsonb_set(jsonb_set(x,'{dati,risposte}','{"mq":"15"}'),'{dati,file}',jsonb_build_object('documento',f));
+ d:=public.servizi_v2(a,x,rev); d:=public.servizi_v2(a,x,rev);
+ assert (select count(*)=1 from jsonb_array_elements(d->'richieste') j where j->>'id'=k::text);
+ assert (d#>>'{richieste,0,centesimi}')::int=11111;
+ fid:=d#>>'{richieste,0,eventi,1,documento}';assert fid is not null;
+ assert public.servizi_v2(a,jsonb_build_object('tipo','scarica','dati',jsonb_build_object('id',fid)),0)->>'nome'='prova.pdf';
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',ub,'role','authenticated')::text,true);
+ d:=public.servizi_v2(b,null,0);
+ assert not exists(select 1 from jsonb_array_elements(d->'schede') j where j->>'id'='test-fasi');
+ assert public.servizi_v2(b,jsonb_build_object('tipo','scarica','dati',jsonb_build_object('id',fid)),0) is null;
+ begin perform public.servizi_v2(b,jsonb_build_object('tipo','messaggio','op',gen_random_uuid(),'dati',jsonb_build_object('id',k,'testo','test')),rev); raise exception 'accesso incrociato'; exception when no_data_found then null;end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',sa,'role','authenticated')::text,true);
+ d:=public.servizi_v2(null,jsonb_build_object('tipo','messaggio','op',gen_random_uuid(),'dati',jsonb_build_object('id',k,'testo','segreto','interno',true,'file',f)),rev);
+ fid:=d#>>'{richieste,0,eventi,2,documento}';assert fid is not null;
+ d:=public.servizi_v2(null,jsonb_build_object('tipo','gestione','op',gen_random_uuid(),'dati',jsonb_build_object('id',k,'versione',1,'gestione',jsonb_build_object('responsabile','Test'))),rev);
+ d:=public.servizi_v2(null,jsonb_build_object('tipo','stato','op',gen_random_uuid(),'dati',jsonb_build_object('id',k,'versione',2,'stato','Preventivo inviato','preventivo',13000)),rev);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',ua,'role','authenticated')::text,true);
+ d:=public.servizi_v2(a,null,0);
+ assert not d::text like '%segreto%';
+ assert public.servizi_v2(a,jsonb_build_object('tipo','scarica','dati',jsonb_build_object('id',fid)),0) is null;
+ d:=public.servizi_v2(a,jsonb_build_object('tipo','stato','op',gen_random_uuid(),'dati',jsonb_build_object('id',k,'versione',3,'stato','Accettata')),rev);
+ assert d#>>'{richieste,0,stato}'='Accettata';
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',sa,'role','authenticated')::text,true);
+ d:=public.servizi_v2(null,jsonb_build_object('tipo','consegna','op',gen_random_uuid(),'dati',jsonb_build_object('id',k,'versione',4,'file',f)),rev);
+ assert d#>>'{richieste,0,stato}'='Consegnata';
+ raise notice 'OK listino, modulo, isolamento, file, note, preventivo, consegna';
+end $$;
+rollback;

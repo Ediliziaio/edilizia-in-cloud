@@ -71,6 +71,7 @@ export const GRUPPI_APERTI: Record<string, boolean> = Object.fromEntries(
  */
 export const VOCI_ADMIN: VoceAdmin[] = [
   { title: "Aziende", url: "/admin/aziende", icon: Building, permission: "super_admin", subcategory: "sa_clienti", dentro: ["/admin/companies"], parole: "elenco clienti imprese prove trial" },
+  ...(import.meta.env.DEV ? [{ title: "Servizi per le imprese", url: "/admin/servizi-imprese", icon: Package, permission: "super_admin", subcategory: "sa_clienti", parole: "partner richieste prezzi" } satisfies VoceAdmin] : []),
   { title: "Assistenza", url: "/admin/cs", icon: HeartHandshake, permission: "can_manage_companies", subcategory: "sa_clienti", parole: "ticket supporto onboarding playbook customer success" },
   { title: "Utenti", url: "/admin/utenti", icon: Users, permission: "super_admin", subcategory: "sa_clienti", parole: "persone password sessioni dispositivi" },
   { title: "Avvisi ai clienti", scheda: "Annunci", url: "/admin/annunci", icon: BellRing, permission: "can_view_platform_stats", subcategory: "sa_clienti", parole: "annunci comunicazioni manutenzione", spiega: "Annunci, novità e messaggi programmati" },
