@@ -275,9 +275,21 @@ end $grants$;
 do $patch$
 declare
   v_nome text; v_def text; v_nuovo text;
+  -- Le copie private hanno nel nome il numero interno della funzione pubblica, diverso in ogni
+  -- database: si leggono dal corpo della funzione pubblica.
+  v_aperti text := pg_get_functiondef('public.prima_nota_documenti_aperti(uuid,text)'::regprocedure);
+  v_annulla text := pg_get_functiondef('public.prima_nota_annulla_gruppo(uuid,text)'::regprocedure);
+  v_raw text; v_rls text; v_raw_annulla text;
 begin
+  v_raw := 'private.' || (regexp_match(v_aperti, 'commercial_raw_rpc_[0-9]+'))[1];
+  v_rls := 'private.' || (regexp_match(v_aperti, 'commercial_rls_rpc_[0-9]+'))[1];
+  v_raw_annulla := 'private.' || (regexp_match(v_annulla, 'commercial_raw_rpc_[0-9]+'))[1];
+  if v_raw is null or v_rls is null or v_raw_annulla is null then
+    raise exception 'Copie private delle funzioni di Prima nota non trovate';
+  end if;
+
   -- 1) I tre elenchi di Prima nota mostrano anche le note collegate con un resto.
-  foreach v_nome in array array['private.commercial_raw_rpc_1405182', 'private.commercial_rls_rpc_1405182', 'public.authorization_ledger_open_documents'] loop
+  foreach v_nome in array array[v_raw, v_rls, 'public.authorization_ledger_open_documents'] loop
     v_def := pg_get_functiondef(v_nome::regproc);
     continue when position('note_credito_con_resto' in v_def) > 0;
     v_nuovo := regexp_replace(v_def, '(n\.ritenuta_importo\) > 0\.005);(\s*END)',
@@ -297,11 +309,11 @@ begin
   end if;
 
   -- 3) L'annullo del movimento restituisce il credito spostato.
-  v_def := pg_get_functiondef('private.commercial_raw_rpc_1405593'::regproc);
+  v_def := pg_get_functiondef(v_raw_annulla::regproc);
   if position('nota_credito_annulla_resto' in v_def) = 0 then
     v_nuovo := replace(v_def, 'UPDATE public.prima_nota_gruppi SET annullato_il',
       E'PERFORM private.nota_credito_annulla_resto(g.id);\n  UPDATE public.prima_nota_gruppi SET annullato_il');
-    if v_nuovo = v_def then raise exception 'Definizione inattesa di commercial_raw_rpc_1405593'; end if;
+    if v_nuovo = v_def then raise exception 'Definizione inattesa di %', v_raw_annulla; end if;
     execute v_nuovo;
   end if;
 end $patch$;

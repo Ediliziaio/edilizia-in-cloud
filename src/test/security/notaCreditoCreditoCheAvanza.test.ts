@@ -58,6 +58,9 @@ declare k uuid := gen_random_uuid(); begin
   return jsonb_build_object('prima_nota_id', k);
 end $$;
 create function public.prima_nota_elimina_registrazione(p_id uuid, p_versione timestamptz) returns void language sql as $$delete from public.prima_nota_entries where id = p_id$$;
+-- Le funzioni pubbliche da cui la migrazione ricava i nomi delle copie private.
+create function public.prima_nota_documenti_aperti(uuid, text) returns void language plpgsql as $$begin perform private.commercial_raw_rpc_1405182($1, $2), private.commercial_rls_rpc_1405182($1, $2); end$$;
+create function public.prima_nota_annulla_gruppo(uuid, text) returns void language plpgsql as $$begin perform private.commercial_raw_rpc_1405593($1, $2); end$$;
 create function public.commercial_guard_rpc_1089209(uuid, jsonb) returns jsonb language sql as $$select private.commercial_raw_rpc_1089209($1, $2)$$;
 create function public.nota_credito_collega(uuid, jsonb) returns jsonb language sql as $$select private.commercial_raw_rpc_1089209($1, $2)$$;
 `;
