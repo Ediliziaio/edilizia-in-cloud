@@ -256,6 +256,8 @@ begin
     'google_calendar_settings', 'outlook_calendar_connections', 'outlook_calendar_events', 'outlook_calendars_cache',
     'apple_calendar_settings', 'apple_calendar_event_map', 'email_inbox', 'notifications']
   loop
+    -- L'unica nata in produzione senza un file: ricostruendo il database da zero non c'è, e non c'è niente da proteggere.
+    if v_tab = 'email_message_activity' and to_regclass('public.email_message_activity') is null then continue; end if;
     if to_regclass('public.' || v_tab) is null then raise exception 'Tabella personale non trovata: %', v_tab; end if;
     v_regola := case v_tab
       -- La casella condivisa dell'azienda si vede; la posta della persona no.
