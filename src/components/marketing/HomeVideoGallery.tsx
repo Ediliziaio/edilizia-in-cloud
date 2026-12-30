@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Play, X } from "lucide-react";
+import { scheduledVideos } from "@/lib/marketing/serie2027";
+import { editorialVideoIsDue } from "@/lib/marketing/editorialVideos";
 import "./home-video-gallery.css";
 
-const videos = [
+const archive = [
   {
     id: "Yk0hJ01HKco",
     topic: "Organizzazione",
@@ -31,6 +33,25 @@ const videos = [
 
 export default function HomeVideoGallery() {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const [limit, setLimit] = useState(3);
+  const published = scheduledVideos.filter(video => editorialVideoIsDue(video.publishAt, now)).reverse();
+  const videos = [...published, ...archive];
+  const next = scheduledVideos.find(video => !editorialVideoIsDue(video.publishAt, now));
+
+  useEffect(() => {
+    if (!next) return;
+    const update = () => setNow(Date.now());
+    const timer = window.setTimeout(update, Math.min(86400000, Math.max(0, Date.parse(next.publishAt) - Date.now())));
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [next, now]);
+
+  // Keep the playing card mounted if a new episode arrives during playback.
+  const visible = Math.max(limit, videos.findIndex(video => video.id === activeId) + 1);
   const player = useRef<HTMLIFrameElement>(null);
   const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -55,10 +76,10 @@ export default function HomeVideoGallery() {
             <p className="home-video-gallery__eyebrow">Dal nostro canale · Video pratici</p>
             <h2 id="home-videos-title">Più controllo, un video alla volta.</h2>
           </div>
-          <p>Organizzazione, margini e cassa: tre punti da cui partire, in circa due minuti ciascuno.</p>
+          <p>{published.length ? "Esempi di cantiere, preventivi e costi spiegati passo per passo. Guarda le ultime uscite o sfoglia i video precedenti." : "Organizzazione, margini e cassa: tre punti da cui partire, in circa due minuti ciascuno."}</p>
         </div>
         <div className="home-video-gallery__grid scorri-mobile scorri-pad-5">
-          {videos.map((video) => {
+          {videos.slice(0, visible).map((video) => {
             const active = activeId === video.id;
             return (
               <article key={video.id} className="home-video-card">
@@ -92,6 +113,11 @@ export default function HomeVideoGallery() {
           })}
         </div>
         <div className="home-video-gallery__footer">
+          {visible < videos.length && (
+            <button type="button" className="rounded-full border border-current px-4 py-2 font-semibold" onClick={() => setLimit(visible + 3)}>
+              Mostra altri video
+            </button>
+          )}
           <p>Il player YouTube si carica solo al clic. Un solo video aperto alla volta.</p>
           <a href="https://www.youtube.com/@ediliziaincloud" target="_blank" rel="noopener noreferrer">Tutti i video sul canale <ArrowUpRight size={16} aria-hidden="true" /></a>
         </div>
