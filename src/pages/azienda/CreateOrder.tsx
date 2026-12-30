@@ -2211,7 +2211,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                 control={control}
                 name="description"
                 render={({ field }) => (
-                  <div className="space-y-2">
+                  <div data-silvio-passo="descrizione" className="space-y-2">
                     <Label htmlFor="description">{t("Descrizione Lavoro *")}</Label>
                     <Textarea
                       id="description"
@@ -2352,6 +2352,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             onScegli={(rate,piano) => { setValue("payment_terms",piano??undefined,{shouldDirty:true});setValue("payment_type","standard");setInstallments(rate);setNumInstallments(rate.length); }}
           />
 
+          <div data-silvio-passo="importo" className="min-w-0">
           <FinancialSummary
             nuova
             azioniTestata={
@@ -2409,6 +2410,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             financingCost={financingCost || ""}
             onFinancingCostChange={(val) => setValue("financing_cost", val)}
           />
+          </div>
           {effectiveCompany?.id && installments.some(r=>r.trigger_evento==="sal_numero") && <SalPlanInfo creating companyId={effectiveCompany.id} installments={installments}/>}
           </div>
         </div>

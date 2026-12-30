@@ -51,6 +51,7 @@ export function CreateOrderActions({ pending, canCreate = true, canOpenCreated =
           {t("Annulla")}
         </Button>
       )}
+      <div data-silvio-passo="crea-commessa" className="flex min-w-0 flex-1 md:flex-none">
       <QuotePrimaryButton
         type={created ? "button" : "submit"}
         disabled={pending || (created ? !canOpenCreated : !canCreate)}
@@ -62,6 +63,7 @@ export function CreateOrderActions({ pending, canCreate = true, canOpenCreated =
           {pending ? (created ? t("Completo la commessa…") : t("Creazione…")) : (created ? (canOpenCreated ? t("Vai alla commessa") : t("Commessa creata")) : t("Crea commessa"))}
         </span>
       </QuotePrimaryButton>
+      </div>
     </div>
   );
 }

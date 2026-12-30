@@ -1,0 +1,60 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { AssistenteVisivo } from "@/components/silvio/AssistenteVisivo";
+import { passiGuidati } from "@/lib/silvio/passiGuidati";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
+
+const pagine: [string, string][] = [
+  ["/azienda/ordini", ""], ["/azienda/ordini", "?tab=rapportini"], ["/azienda/ordini/nuovo", ""],
+  ["/azienda/documenti", ""], ["/azienda/documenti/nuovo", "?tipo=fattura"], ["/azienda/attivita", ""],
+];
+
+function sorgenti(cartella: string): string[] {
+  return readdirSync(cartella).flatMap(nome => {
+    const f = join(cartella, nome);
+    return statSync(f).isDirectory() ? (nome === "test" ? [] : sorgenti(f)) : f.endsWith(".tsx") ? [readFileSync(f, "utf8")] : [];
+  });
+}
+
+it("ogni passo ha il suo controllo vero nel gestionale", () => {
+  const codice = sorgenti("src").join("\n");
+  for (const [pagina, ricerca] of pagine)
+    for (const [marcatore] of passiGuidati(pagina, ricerca)!)
+      expect(codice, marcatore).toContain(`data-silvio-passo="${marcatore}"`);
+}, 30_000);
+
+it("le altre schede non mostrano percorsi di creazione", () => {
+  expect(passiGuidati("/azienda/ordini", "?tab=acquisto")).toBeUndefined();
+  expect(passiGuidati("/azienda/documenti", "?tab=sdi")).toBeUndefined();
+  expect(passiGuidati("/azienda/documenti/nuovo", "?tipo=ddt")).toBeUndefined();
+});
+
+it("premendo il pulsante evidenziato la guida va avanti, dentro la finestra", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 20, 110, 50));
+  const comando = vi.fn();
+  const vista = (aperta: boolean) => <>
+    <button data-silvio-passo="scrivi-rapportini" onClick={comando}>Scrivi rapportini</button>
+    {aperta && <div role="dialog" data-state="open" data-silvio-passo="scegli-lavoro">Scelta</div>}
+    <AssistenteVisivo pagina="/azienda/ordini" ricerca="?tab=rapportini" disponibile />
+  </>;
+  const { rerender } = render(vista(false));
+  fireEvent.click(screen.getByText("Mostrami dove"));
+  fireEvent.click(screen.getByText("Scrivi rapportini"));
+  rerender(vista(true));
+  await act(async () => { vi.advanceTimersByTime(600); });
+  expect(comando).toHaveBeenCalledOnce();
+  const finestra = screen.getByRole("dialog");
+  expect(finestra.contains(screen.getByRole("complementary"))).toBe(true);
+  expect(finestra.hasAttribute("data-silvio-evidenziato")).toBe(true);
+  vi.useRealTimers();
+});
+
+it("riparte nella pagina aperta dal pulsante", () => {
+  sessionStorage.setItem("silvio-continua", String(Date.now()));
+  render(<AssistenteVisivo pagina="/azienda/ordini/nuovo" disponibile />);
+  expect(screen.getByRole("complementary")).toHaveTextContent("Scegli il cliente");
+});

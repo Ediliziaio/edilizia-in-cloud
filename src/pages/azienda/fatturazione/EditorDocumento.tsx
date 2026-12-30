@@ -786,10 +786,10 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                 </div>
               )}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
-                <div id="ed-cliente" className="min-w-0">
+                <div id="ed-cliente" data-silvio-passo="fattura-cliente" className="min-w-0">
                   <EditorClienteSection state={state} dispatch={dispatch} disabled={!modificabile} />
                 </div>
-                <div id="ed-dati" className="min-w-0"><EditorDatiDocumento state={state} dispatch={dispatch} disabled={!modificabile} dataBloccata={scartata || maiUscita} /></div>
+                <div id="ed-dati" data-silvio-passo="fattura-dati" className="min-w-0"><EditorDatiDocumento state={state} dispatch={dispatch} disabled={!modificabile} dataBloccata={scartata || maiUscita} /></div>
               </div>
 
               {/* La nota di credito dice subito quale fattura storna; preventivi e proforma l'ordine. */}
@@ -799,12 +799,12 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                 <EditorOrdineSection state={state} dispatch={dispatch} disabled={!modificabile} />
               )}
 
-              <div id="ed-righe" className="min-w-0"><EditorRigheSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
-              <div id="ed-pagamento" className="min-w-0"><EditorPagamentoSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+              <div id="ed-righe" data-silvio-passo="fattura-righe" className="min-w-0"><EditorRigheSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+              <div id="ed-pagamento" data-silvio-passo="fattura-pagamento" className="min-w-0"><EditorPagamentoSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
             </div>
 
             <div className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-10rem)]">
-              <div id="ed-totali" className="min-w-0 shrink-0 xl:max-h-full xl:overflow-y-auto">
+              <div id="ed-totali" data-silvio-passo="fattura-totali" className="min-w-0 shrink-0 xl:max-h-full xl:overflow-y-auto">
                 <EditorTotaliSection
                   state={state}
                   dispatch={dispatch}

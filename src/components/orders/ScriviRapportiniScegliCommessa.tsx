@@ -46,7 +46,7 @@ export function ScriviRapportiniScegliCommessa({ className, contestoIniziale, co
 
   return (
     <>
-      <Button size="sm" variant={contorno ? "outline" : "default"} className={cn(!contorno && BOTTONE_NUOVO, className)} aria-label={t("Scrivi rapportini")} onClick={apri}>
+      <Button size="sm" variant={contorno ? "outline" : "default"} className={cn(!contorno && BOTTONE_NUOVO, className)} aria-label={t("Scrivi rapportini")} data-silvio-passo="scrivi-rapportini" onClick={apri}>
         <NotebookPen className="h-3.5 w-3.5" /><span className="testo-intero">{t("Scrivi rapportini")}</span><span className="testo-minimo">{t("Scrivi")}</span>
       </Button>
       <ScegliLavoroDocumento open={scelta} onOpenChange={setScelta} titolo={t("Scrivi rapportini")} trasporti={tipo === "trasporti"} contestoIniziale={contestoIniziale} onContinua={continua}>
