@@ -1,5 +1,5 @@
 import { espandiDwg } from "./entitaDwg";
-import { ACadVersion, CadDocument, DwgReader, DwgWriter, Layer, TextEntity, Line, LwPolyline, XYZ } from "@node-projects/acad-ts";
+import { ACadVersion, Arc, Circle, CadDocument, DwgReader, DwgWriter, Layer, TextEntity, Line, LwPolyline, XYZ } from "@node-projects/acad-ts";
 import { nuovaPlanimetria, statoVuoto, validaPlanimetria, type Livello, type Punto } from "../../../shared/planimetrie/modello";
 import type { modelloScambio } from "./scambio3d";
 
@@ -13,7 +13,7 @@ export function scriviDwg(livelli:ReturnType<typeof modelloScambio>){
   doc.header.version=ACadVersion.AC1015;
   doc.header.insUnits=6;
   let numero=0;
-  function aggiungi(nome:string,e:Line|LwPolyline|TextEntity){
+  function aggiungi(nome:string,e:Line|LwPolyline|TextEntity|Circle){
     const l=new Layer();
     l.name=nome;
     doc.layers.add(l);
@@ -24,7 +24,28 @@ export function scriviDwg(livelli:ReturnType<typeof modelloScambio>){
   livelli.forEach((l,i)=>{
     const pref="EIC_"+i+"_";
     const xyz=(p:Punto)=>new XYZ(p.x/100,p.y/100,l.quota/100);
+    const conCurva=new Set<string>();
+    const assi=new Map(l.muri.map(r=>[r.m.id,r]));
+    for(const [k,c] of (l.curveCad??[]).entries()){
+      const partenza=assi.get(c.muri[0])?.m;
+      if(!partenza||new Set(c.muri).size!==c.muri.length)continue;
+      const atteso=(i:number)=>{
+        const a=c.inizio+c.ampiezza*i/c.muri.length;
+        return {x:c.centro.x+c.raggio*Math.cos(a),y:c.centro.y+c.raggio*Math.sin(a)};
+      };
+      if(!c.muri.every((id,i)=>{
+        const r=assi.get(id);
+        return r && !conCurva.has(id) && !r.vani.length && r.m.tipo===partenza.tipo && r.m.spessore===partenza.spessore &&
+          r.m.altezza===partenza.altezza && distanza(r.m.p1,atteso(i))<0.001 && distanza(r.m.p2,atteso(i+1))<0.001;
+      }))continue;
+      const a=((c.inizio%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+      const entita=c.ampiezza===2*Math.PI?new Circle(xyz(c.centro),c.raggio/100):
+        new Arc(xyz(c.centro),c.raggio/100,a,(a+c.ampiezza)%(2*Math.PI));
+      aggiungi(pref+["C",k,partenza.tipo,partenza.spessore,partenza.altezza].join("_"),entita);
+      c.muri.forEach(id=>conCurva.add(id));
+    }
     l.muri.forEach(({m,lunghezza,vani},j)=>{
+      if(conCurva.has(m.id))return;
       aggiungi(pref+["M",j,m.tipo,m.spessore,m.altezza].join("_"),new Line(xyz(m.p1),xyz(m.p2)));
       const punto=(x:number)=>xyz({x:m.p1.x+(m.p2.x-m.p1.x)*x/lunghezza,y:m.p1.y+(m.p2.y-m.p1.y)*x/lunghezza});
       vani.forEach((a,k)=>aggiungi(pref+["A",j,k,a.tipo,a.davanzale,a.altezza].join("_"),
@@ -59,7 +80,7 @@ export function scriviDwg(livelli:ReturnType<typeof modelloScambio>){
   return bytes.buffer;
 }
 
-export function leggiDwg(buffer:ArrayBuffer,fattore:number,nome:string,avanzato=false){
+export function leggiDwg(buffer:ArrayBuffer,fattore:number,nome:string,avanzato=false,layerScelto?:string){
   if(buffer.byteLength>5*1024*1024 || !/^AC10\d{2}/.test(new TextDecoder().decode(buffer.slice(0,6))))throw errore();
   const doc=DwgReader.readFromStream(buffer);
   const scala=new Map([[4,0.1],[5,1],[6,100],[1,2.54],[2,30.48]]).get(doc.header.insUnits)??fattore;
@@ -67,12 +88,12 @@ export function leggiDwg(buffer:ArrayBuffer,fattore:number,nome:string,avanzato=
   const punto=(p:Punto)=>({x:cm(p.x*scala),y:cm(p.y*scala)});
   const documento=nuovaPlanimetria(nome.replace(/\.dwg$/i,"").slice(0,80));
   const piani=new Map<string,Livello>();
-  const lettura=espandiDwg(doc.modelSpace.entities,scala,avanzato);
+  const lettura=espandiDwg(doc.modelSpace.entities,scala,avanzato,layerScelto);
   let esclusi=lettura.esclusi,n=0;
   const vani:{p:Livello;linea:Line;campi:string[]}[]=[];
-  for(const {entita:e,layer} of lettura.voci){
+  for(const {entita:e,layer,curva} of lettura.voci){
     if(++n>20000)throw errore();
-    const campi=/^EIC_\d+_[MALT]_/.test(layer)?layer.split("_"):[];
+    const campi=/^EIC_\d+_[MALTC]_/.test(layer)?layer.split("_"):[];
     const muro=e instanceof Line && Math.abs(e.startPoint.z-e.endPoint.z)<0.00001;
     const locale=e instanceof LwPolyline && e.isClosed && e.vertices.length>=3 && e.vertices.length<=500 &&
       e.vertices.every(v=>!v.bulge) && e.normal.z===1;
@@ -90,7 +111,12 @@ export function leggiDwg(buffer:ArrayBuffer,fattore:number,nome:string,avanzato=
     }else if(muro){
       if(campi[2]==="A"){vani.push({p,linea:e,campi});continue;}
       const tipo=campi[4];
-      p.fatto.muri.push({id:p.id+"m"+(campi[3]??"x"+n),p1:punto(e.startPoint),p2:punto(e.endPoint),
+      const id=p.id+"m"+(curva?"c"+n:campi[3]??"x"+n);
+      if(curva){
+        if(!curva.muri.length)(p.curveCad??=[]).push(curva);
+        curva.muri.push(id);
+      }
+      p.fatto.muri.push({id,p1:punto(e.startPoint),p2:punto(e.endPoint),
         tipo:tipo==="esterno"||tipo==="portante"?tipo:"tramezzo",spessore:Number(campi[5]??10),altezza:Number(campi[6]??270),
         origine:campi.length?"da_documento":"stimata",stato:"esistente"});
     }else if(locale){
@@ -111,5 +137,5 @@ export function leggiDwg(buffer:ArrayBuffer,fattore:number,nome:string,avanzato=
   documento.livelli=[...piani.values()];
   const esito=validaPlanimetria(documento);
   if(![...piani.values()].some(p=>p.fatto.muri.length||p.fatto.locali.length)||!esito.ok)throw errore();
-  return {documento:esito.planimetria,esclusi,scala,blocchi:lettura.blocchi,archi:lettura.archi};
+  return {documento:esito.planimetria,esclusi,scala,blocchi:lettura.blocchi,archi:lettura.archi,layers:lettura.layers};
 }

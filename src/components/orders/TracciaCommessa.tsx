@@ -1,3 +1,4 @@
+import { StoricoMisure } from "./StoricoMisure";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +26,7 @@ function Fonte({dato}:{dato:Origine}){
   </div>;
 }
 
-export default function TracciaCommessa({ordine,azienda,utente,gestisci}:{ordine:string;azienda:string;utente:string;gestisci?:()=>void}){
+export default function TracciaCommessa({ordine,azienda,utente,gestisci,modifica}:{modifica?:boolean;ordine:string;azienda:string;utente:string;gestisci?:()=>void}){
   const [aperto,apri]=useState(false);
   const [soloLacune,filtra]=useState(false);
   const query=useQuery({
@@ -49,6 +50,7 @@ export default function TracciaCommessa({ordine,azienda,utente,gestisci}:{ordine
   const lacune=righe.filter(r=>!r.preventivo||(!r.origine&&!r.misure.length));
   return <details onToggle={e=>apri(e.currentTarget.open)} className="rounded-xl border bg-card p-4 text-sm">
     <summary className="cursor-pointer font-semibold">Tracciabilità · dalla pianta agli acquisti</summary>
+    {aperto&&<StoricoMisure key={ordine} modifica={modifica} righeOrdine={righe} ordine={ordine} azienda={azienda} utente={utente}/>}
     {aperto&&gestisci&&!budget.isFetching&&budget.isError&&<p role="status">Verifica del budget del personale non disponibile.</p>}
     {aperto&&gestisci&&!budget.isFetching&&!budget.isError&&!!budget.data&&<p className="my-3 rounded border border-amber-500 p-2">
       Assegnazioni senza costo previsto positivo · {budget.data}. Controlla ore e tariffe previste con il piano approvato. <button className="underline" onClick={gestisci}>Apri lavorazioni</button>
