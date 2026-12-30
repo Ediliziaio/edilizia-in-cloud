@@ -105,7 +105,16 @@ private final class RilievoController: UIViewController, RoomCaptureViewDelegate
             if #available(iOS 17.0, *), let id = s.parentIdentifier { json["parentIdentifier"] = id.uuidString }
             return json
         }
-        close(["walls": room.walls.map(surface), "doors": room.doors.map(surface),
+        var floors = [[[Float]]]()
+        if #available(iOS 17.0, *) {
+            for floor in room.floors where floor.polygonCorners.count >= 3 {
+                floors.append(floor.polygonCorners.map { corner -> [Float] in
+                    let point = floor.transform * SIMD4<Float>(corner, 1)
+                    return [point.x, point.z]
+                })
+            }
+        }
+        close(["pavimentiEic": floors, "walls": room.walls.map(surface), "doors": room.doors.map(surface),
                "windows": room.windows.map(surface), "openings": room.openings.map(surface)])
     }
 }

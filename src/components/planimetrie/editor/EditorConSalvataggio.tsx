@@ -1,3 +1,4 @@
+import { SessionePianta } from "./sessionePianta";
 import { CommentiPianta } from "../CommentiPianta";
 import { useVersioneRemota } from "./useVersioneRemota";
 /**
@@ -181,7 +182,7 @@ export function EditorConSalvataggio({
   const versioneBase = useRef(versioneAttesa);
   const [versioneSalvata, setVersioneSalvata] = useState(versioneAttesa);
   const avvisaVersione = useCallback(()=>setConflitto(MESSAGGIO_CONFLITTO),[]);
-  useVersioneRemota(planimetriaId, companyId, versioneSalvata, salvando || !!conflitto, avvisaVersione);
+  useVersioneRemota(planimetriaId, companyId, versioneSalvata, salvando || !!conflitto, avvisaVersione, live);
   const { altraScheda, pubblica } = useAltreSchede(companyId, planimetriaId, versioneBase, () => setConflitto(MESSAGGIO_CONFLITTO));
   useEffect(() => {
     if (versioneAttesa !== undefined && versioneAttesa > (versioneBase.current ?? 0)) setConflitto(MESSAGGIO_CONFLITTO);
@@ -400,7 +401,7 @@ export function EditorConSalvataggio({
     continua: destinazione => void salva(destinazione),
   } : undefined;
 
-  const possibileLive=!!idDiApertura && !nelComputo && !onSalvata && !tornaDopo && puoModificareDisegno;
+  const possibileLive=!!planimetriaId && !nelComputo && !onSalvata && !tornaDopo && puoModificareDisegno;
   useEffect(()=>{
     sincronizza.current=()=>{
       if(!possibileLive || !live || anteprimaChat || unendo || salvando || salvataggioInCorso.current || bloccoSalvataggio)return;
@@ -472,7 +473,7 @@ export function EditorConSalvataggio({
       {nelComputo?.annulla && modificata && <Button type="button" variant="ghost" size="sm" className="max-md:min-h-10" disabled={salvando || anteprimaChat} onClick={nelComputo.annulla}>{tr("Annulla modifiche")}</Button>}
       {possibileLive && <Button size="sm" variant={live?"default":"outline"} aria-pressed={live} disabled={unendo}
         title="Salva e integra le revisioni dopo una pausa. Ogni unione riapre il disegno e azzera Annulla."
-        onClick={()=>{if(!live)toast.info("Modifica simultanea attiva. Le revisioni vengono salvate e unite dopo una pausa. L’unione azzera la cronologia locale di Annulla.");cambiaLive(!live);}}>
+        onClick={()=>{if(!live)toast.info("Cursore condiviso con gli editor della stessa vista. Le revisioni vengono salvate e unite dopo una pausa. L’unione azzera la cronologia locale di Annulla.");cambiaLive(!live);}}>
         {live ? "In diretta · v"+versioneSalvata : "Modifica simultanea"}
       </Button>}
       {!nelComputo && statoPianta && <StatoSalvataggio stato={anteprimaChat ? "chat" : salvando ? "salvando" : modificata ? "modificata" : "salvata"} testo={salvando ? tr("Salvataggio in corso…") : statoPianta} />}
@@ -528,6 +529,7 @@ export function EditorConSalvataggio({
       {/* Rileggere o confermare la scala riapre l'editor da capo: mentre si salva non si può, o la pianta nascerebbe due volte. */}
       {!creataQui && sopra && <fieldset disabled={salvando} className="contents">{sopra}</fieldset>}
 
+      <SessionePianta.Provider value={live && possibileLive && planimetriaId ? JSON.stringify([planimetriaId,JSON.stringify([dove.livelloId,dove.ambito])]) : null}>
       <EditorPlanimetria key={unione?.numero??"inizio"} menuDiFianco={!nelComputo && !intero} impiantiIniziali={impiantiIniziali} companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1 md:min-h-[480px]"} piantaIniziale={unione?.doc??iniziale} livelloIniziale={unione?dove.livelloId:livelloIniziale} propostaIniziale={unione?(dove.ambito.startsWith("progetto:")?dove.ambito.slice(9):undefined):propostaIniziale}
         verificaIniziale={verificaIniziale} muroIniziale={muroIniziale} vistaIniziale={vistaIniziale}
         memoriaVista={planimetriaId && !nelComputo ? chiaveVista(companyId, planimetriaId) : undefined}
@@ -545,6 +547,7 @@ export function EditorConSalvataggio({
           else setRenderCasa({ documento, vista, propostaId, modo:tipo });
         }}
         soloVista={!puoModificareDisegno || (salvando && !!nelComputo) || undefined} />
+      </SessionePianta.Provider>
       {anteprima3D?.piani.length ? (
         <Dialog open onOpenChange={(open) => { if (!open) setAnteprima3D(null); }}>
           <DialogContent className="max-h-[94dvh] max-w-6xl overflow-y-auto">

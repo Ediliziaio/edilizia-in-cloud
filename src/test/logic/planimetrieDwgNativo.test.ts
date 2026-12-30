@@ -14,3 +14,21 @@ for(const nome of ["bilocale","trilocale"])it("DWG binario conserva geometria e 
   expect(p.aperture.map(a=>[a.offset,a.larghezza])).toEqual(m[0].muri.flatMap(v=>v.vani.map(a=>[a.offset,a.larghezza])));
 });
 it("rifiuta un falso DWG",()=>expect(()=>leggiDwg(new ArrayBuffer(16),1,"falso")).toThrow());
+
+import {Arc,BlockRecord,Insert,Line,TextEntity,XYZ} from "@node-projects/acad-ts";
+import {espandiDwg} from "@/lib/planimetrie/entitaDwg";
+it("espande un blocco ruotato con arco e testo solo su richiesta",()=>{
+  const blocco=new BlockRecord("Sezione");
+  blocco.entities.add(new Line(new XYZ(0,0,0),new XYZ(1,0,0)));
+  blocco.entities.add(new Arc(new XYZ(0,0,0),1,0,Math.PI/2));
+  blocco.entities.add(new TextEntity("Porta"));
+  const inserto=new Insert(blocco);
+  inserto.rotation=Math.PI/2;
+  inserto.insertPoint=new XYZ(4,5,0);
+  expect(espandiDwg([inserto],100,false).esclusi).toBe(1);
+  const dati=espandiDwg([inserto],100,true);
+  expect(dati).toMatchObject({blocchi:1,archi:1,esclusi:0});
+  expect(dati.voci[0].entita).toMatchObject({endPoint:{x:4,y:6}});
+  expect(dati.voci.at(-1)?.entita).toMatchObject({value:"Porta",rotation:Math.PI/2});
+  expect(dati.voci.length).toBeGreaterThan(7);
+});

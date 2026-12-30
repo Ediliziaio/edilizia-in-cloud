@@ -33,7 +33,7 @@ export function modelloScambio(doc: Planimetria, ambito: string) {
       const punti=[a,...t.vertici,b].filter((p,i,v)=>!i||p.x!==v[i-1].x||p.y!==v[i-1].y);
       return punti.length>1?[{linea:t.linea,punti}]:[];
     });
-    return { strutture,falde,reti,id:l.id, nome:l.nome, quota:l.quota, muri, locali, originale: !proposta };
+    return { testi:stato.testi??[],strutture,falde,reti,id:l.id, nome:l.nome, quota:l.quota, muri, locali, originale: !proposta };
   });
   if (!livelli.some(l=>l.muri.length || l.locali.length || l.strutture.length)) throw new Error("Disegno vuoto.");
   return livelli;
@@ -143,13 +143,23 @@ export async function ifcModello(livelli:Modello,id:string,titolo:string) {
     const locali=l.locali.map(r=>{
       const spazio=aggiungi(`IFCSPACE(${guid("locale",l.id,r.id)},$,${testo(r.nome)},$,$,${collocazione},${solido(r.contorno,0,r.altezza)},$,.ELEMENT.,.INTERNAL.,$)`);
       const area=aggiungi(`IFCQUANTITYAREA('NetFloorArea',$,$,${(areaPoligono(r.contorno)/10000).toFixed(6)},$)`);
-      const q=aggiungi(`IFCELEMENTQUANTITY(${guid("q",l.id,r.id)},$,'Qto_SpaceBaseQuantities',$,$,(${area}))`);
+      const volume=aggiungi(`IFCQUANTITYVOLUME('NetVolume',$,$,${(areaPoligono(r.contorno)*r.altezza/1e6).toFixed(6)},$)`);
+      const q=aggiungi(`IFCELEMENTQUANTITY(${guid("q",l.id,r.id)},$,'Qto_SpaceBaseQuantities',$,$,(${area},${volume}))`);
       aggiungi(`IFCRELDEFINESBYPROPERTIES(${guid("superficie",l.id,r.id)},$,$,$,(${spazio}),${q})`);
       return spazio;
     });
     contiene(piano,locali,"locali",l.id);
     const muri=l.muri.map(({m,lunghezza,vani})=>{
       const muro=aggiungi(`IFCWALL(${guid("muro",l.id,m.id)},$,${testo(m.tipo)},$,$,${collocazione},${solido(profilo(m,0,lunghezza),0,m.altezza)},${testo(m.id)},.NOTDEFINED.)`);
+      const lung=aggiungi(`IFCQUANTITYLENGTH('Length',$,$,${metri(lunghezza)},$)`);
+      const lordo=lunghezza*m.altezza;
+      const netto=lordo-vani.reduce((tot,v)=>tot+v.larghezza*v.altezza,0);
+      if(netto<0 || vani.some((v,i)=>vani.slice(0,i).some(b=>v.offset<b.offset+b.larghezza && b.offset<v.offset+v.larghezza &&
+        v.davanzale<b.davanzale+b.altezza && b.davanzale<v.davanzale+v.altezza)))throw new Error("Verifica le aperture sovrapposte prima di esportare.");
+      const superficie=aggiungi(`IFCQUANTITYAREA('NetSideArea',$,$,${(netto/1e4).toFixed(6)},$)`);
+      const volume=aggiungi(`IFCQUANTITYVOLUME('NetVolume',$,$,${(netto*m.spessore/1e6).toFixed(6)},$)`);
+      const q=aggiungi(`IFCELEMENTQUANTITY(${guid("qMuro",l.id,m.id)},$,'Qto_WallBaseQuantities',$,$,(${lung},${superficie},${volume}))`);
+      aggiungi(`IFCRELDEFINESBYPROPERTIES(${guid("quantitaMuro",l.id,m.id)},$,$,$,(${muro}),${q})`);
       for(const a of vani){
         const vano=aggiungi(`IFCOPENINGELEMENT(${guid("vano",l.id,a.id)},$,${testo(a.tipo)},$,$,${collocazione},${solido(profilo(m,a.offset,a.offset+a.larghezza,1),a.davanzale,a.altezza)},${testo(a.id)},.OPENING.)`);
         aggiungi(`IFCRELVOIDSELEMENT(${guid("foro",l.id,a.id)},$,$,$,${muro},${vano})`);

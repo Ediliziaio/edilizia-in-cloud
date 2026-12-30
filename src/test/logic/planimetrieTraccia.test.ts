@@ -43,6 +43,15 @@ beforeAll(async()=>{
   const sql=readFileSync("supabase/migrations/20300205165237_planimetria_traccia_commessa.sql","utf8");
   await db.exec(sql);
   await db.exec(sql);
+  await db.exec(`
+    alter table order_items add column planimetria_documento_id uuid, add column origini jsonb;
+    alter table warehouse_movements add column id uuid default gen_random_uuid(), add column created_at timestamp default now(),
+      add column movement_type text default 'uscita', add column quantity numeric default 3, add column rientro_commessa boolean default false;
+    create table order_attachments(id uuid,order_id uuid,file_name text,revisione text);
+    grant select on order_attachments to authenticated;
+    update order_items set origini='[{"tipo":"planimetria","conteggio_id":"C1","simbolo":"presa"}]';
+  `);
+  await db.exec(readFileSync("supabase/migrations/20300206102000_planimetria_storico_movimenti.sql","utf8"));
   await db.exec(`set role authenticated;set test.azienda='${azienda}'`);
 },60000);
 afterAll(async()=>db.close());
@@ -54,6 +63,11 @@ it("salva origine e offerta insieme, rifiuta ambiguità e isola le aziende",asyn
   await crea("altro");
   const leggi=async()=> (await db.query<{d:unknown[]}>("select planimetria_traccia_commessa($1) d",[ordine])).rows[0].d;
   expect(await leggi()).toMatchObject([{origine:{pianta,versione:2,chiave:"pavimento",variante:"A"},preventivo,metodo:"confronto",acquisti:[{id:oda,ricevuta:3}],movimenti:1}]);
+  expect(await leggi()).toMatchObject([{conteggi:[{id:"C1",simbolo:"presa"}],cronologia:[{tipo:"uscita",quantita:3}]}]);
+  await db.exec("update quote_items set id=gen_random_uuid()");
+  expect(await leggi()).toMatchObject([{origine:{originale:false}}]);
+  await db.exec("insert into quote_items select gen_random_uuid(),quote_id,company_id,1,name,quantity,unit_of_measure,20,prezzo_acquisto,null from quote_items");
+  expect(await leggi()).toMatchObject([{origine:null,metodo:"confronto"}]);
   await db.exec("insert into order_items select gen_random_uuid(),order_id,name,quantity,unita_misura,unit_price,purchase_price,null,1 from order_items");
   expect(await leggi()).toMatchObject([{metodo:"da_verificare",origine:null},{metodo:"da_verificare",origine:null}]);
   await db.exec(`set test.azienda='${id(50)}'`);

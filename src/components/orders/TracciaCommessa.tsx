@@ -7,6 +7,9 @@ type Origine={pianta:string;versione:number;variante?:string;chiave?:string;chia
 type Riga={
   id:string;nome:string;quantita:number;unita:string|null;metodo:"confronto"|"computo"|"da_verificare";
   preventivo:string|null;computo:string|null;origine:Origine|null;misure:Origine[];movimenti:number;
+  tavola?:{id:string;nome:string;revisione:string|null}|null;
+  conteggi?:{id:string;versione:string|null;simbolo:string;quantita:string;locale:string|null;pagina:string|null;ruolo:string|null}[];
+  cronologia?:{id:string;data:string;tipo:string;quantita:number;rientro:boolean}[];
   acquisti:{id:string;numero:string;stato:string;quantita:number;ricevuta:number|null;unita:string}[];
 };
 
@@ -60,6 +63,11 @@ export default function TracciaCommessa({ordine,azienda,utente,gestisci}:{ordine
             <div className="break-words"><strong>{r.nome}</strong> · {r.quantita} {r.unita}
               {r.origine && <Fonte dato={r.origine}/>}
               {r.misure.map((m,i)=><Fonte key={i} dato={m}/>)}
+              {r.tavola&&<p>Tavola · {r.tavola.nome} · revisione {r.tavola.revisione??"da verificare"}</p>}
+              {r.conteggi?.map((c,i)=><details key={i}>
+                <summary className="cursor-pointer">Conteggio {c.simbolo} · {c.quantita} {c.ruolo==="riscontro_precedente"?"(precedente)":""}</summary>
+                {c.locale} · pagina {c.pagina??"—"} · versione {c.versione??"—"} · {c.id}
+              </details>)}
               {!r.origine&&!r.misure.length && <p>Origine della misura da verificare</p>}
             </div>
             <div>{r.preventivo?<a className="underline" href={"/azienda/marketing/preventivi/"+r.preventivo+"/modifica"}>Preventivo · {r.metodo==="computo"?"voce di computo":"confronto storico"}</a>:"Preventivo non riconciliato"}
@@ -67,7 +75,13 @@ export default function TracciaCommessa({ordine,azienda,utente,gestisci}:{ordine
             </div>
             <div>{r.acquisti.map((a,i)=><div key={i}><a className="underline" href={"/azienda/ordini-acquisto/"+a.id}>{a.numero}</a> · {a.stato} · ricevuti {a.ricevuta??"—"} / {a.quantita} {a.unita}</div>)}
               {!r.acquisti.length && <p>Nessun acquisto collegato visibile</p>}
-              <p>Movimenti di magazzino · {r.movimenti}</p>
+              {r.cronologia?.length?<details>
+                <summary className="cursor-pointer underline">Movimenti di magazzino · {r.movimenti}</summary>
+                <ol>{r.cronologia.map(m=><li key={m.id} className="my-1 border-l pl-2">
+                  <time dateTime={m.data}>{new Date(m.data).toLocaleString("it-IT")}</time>
+                  <p>{m.rientro?"Rientro":m.tipo} · {m.quantita}</p>
+                </li>)}</ol>
+              </details>:<p>Movimenti di magazzino · {r.movimenti}</p>}
             </div>
           </li>)}
         </ul>

@@ -18,7 +18,7 @@ function parete(p:Livello,p1:Punto,p2:Punto,altezza:number,spessore:number,tipo:
   return m;
 }
 
-// STEP IFC4, estrusioni verticali in metri, profilo poligonale e origini senza rotazioni.
+// STEP IFC4, estrusioni verticali in unità metriche, profilo poligonale e origini senza rotazioni.
 // Rifiuta collocazioni e solidi non interpretabili invece di appiattirli.
 function ifc(doc:Planimetria,s:string){
   verifica(s.includes("FILE_SCHEMA(('IFC4'))") && s.includes("END-ISO-10303-21;"));
@@ -51,18 +51,21 @@ function ifc(doc:Planimetria,s:string){
   const elenco=(v:string)=>{verifica(v?.startsWith("(")&&v.endsWith(")"));return v.slice(1,-1).split(",").map(x=>x.trim());};
   const singolo=(v:string)=>{const a=elenco(v);verifica(a.length===1);return a[0];};
   const nome=(v:string)=>v?.slice(1,-1).replace(/''/g,"'").replace(/\\X2\\([0-9A-F]+)\\X0\\/gi,(_,hex:string)=>hex.replace(/.{4}/g,h=>String.fromCharCode(parseInt(h,16))));
+  const unita=[...dati.values()].filter(e=>e.tipo==="IFCSIUNIT"&&e.args[1]===".LENGTHUNIT.");
+  verifica(unita.length===1 && unita[0].args[3]===".METRE.");
+  const scala=new Map([["$",100],[".MILLI.",0.1],[".CENTI.",1]]).get(unita[0].args[2]);
+  verifica(scala);
   const posizione=(id:string)=>{
     const [p,z,x]=campi(id,"IFCAXIS2PLACEMENT3D");
     const a=elenco(campi(p,"IFCCARTESIANPOINT")[0]).map(Number);
     verifica(z==="$"&&x==="$"&&a.length===3&&a[0]===0&&a[1]===0&&Number.isFinite(a[2]));
-    return cm(a[2]*100);
+    return cm(a[2]*scala);
   };
   const piani=new Map<string,Livello>();
   const muri=new Map<string,Muro>();
   const fori=new Map<string,string>();
-  let metrica=0,nodi=0;
+  let nodi=0;
   for(const {tipo,args:a} of dati.values()){
-    if(tipo==="IFCSIUNIT"&&(a[1]===".LENGTHUNIT."||a[1]===".LENGTHUNIT")){verifica(a[2]==="$"&&a[3]===".METRE.");metrica++;}
     if(tipo==="IFCRELVOIDSELEMENT")fori.set(a[5],a[4]);
     if(tipo!=="IFCBUILDINGSTOREY")continue;
     const [padre,pos]=campi(a[5],"IFCLOCALPLACEMENT");
@@ -70,18 +73,32 @@ function ifc(doc:Planimetria,s:string){
     verifica(radice==="$"&&posizione(base)===0&&!piani.has(a[5]));
     piani.set(a[5],{id:"p"+piani.size,nome:nome(a[2])||"Piano",quota:posizione(pos),fatto:statoVuoto(),proposte:[]});
   }
-  verifica(metrica===1 && piani.size>0);
+  verifica(piani.size>0);
   doc.livelli=[...piani.values()];
   const strutture=new Map([["IFCBEAM","trave"],["IFCCOLUMN","pilastro"],["IFCSLAB","solaio"]]);
   for(const apertura of [false,true])for(const [id,{tipo,args:a}] of dati){
-    if((!strutture.has(tipo)&&!["IFCSPACE","IFCWALL","IFCOPENINGELEMENT"].includes(tipo))||apertura!==(tipo==="IFCOPENINGELEMENT"))continue;
+    if((!strutture.has(tipo)&&!["IFCSPACE","IFCWALL","IFCWALLSTANDARDCASE","IFCOPENINGELEMENT"].includes(tipo))||apertura!==(tipo==="IFCOPENINGELEMENT"))continue;
     const piano=piani.get(a[5]);
     verifica(piano);
     const forma=singolo(campi(a[6],"IFCPRODUCTDEFINITIONSHAPE")[2]);
     const [profilo,origine,dir,h]=campi(singolo(campi(forma,"IFCSHAPEREPRESENTATION")[3]),"IFCEXTRUDEDAREASOLID");
     verifica(elenco(campi(dir,"IFCDIRECTION")[0]).map(Number).join(",")==="0,0,1");
-    const z=posizione(origine),altezza=cm(Number(h)*100);
+    const z=posizione(origine),altezza=cm(Number(h)*scala);
     verifica(apertura||strutture.has(tipo)||z===0);
+    const rettangolo=dati.get(profilo)?.tipo==="IFCRECTANGLEPROFILEDEF";
+    const vertici=()=>{
+    if(rettangolo){
+      const [,,asse,dx,dy]=campi(profilo,"IFCRECTANGLEPROFILEDEF");
+      let x=0,y=0;
+      if(asse!=="$"){
+        const [p,d]=campi(asse,"IFCAXIS2PLACEMENT2D");
+        const xy=elenco(campi(p,"IFCCARTESIANPOINT")[0]).map(Number);
+        verifica(d==="$"&&xy.length===2&&xy.every(Number.isFinite));
+        [x,y]=xy;
+      }
+      verifica(Number(dx)>0&&Number(dy)>0);
+      return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>({x:cm((x+i*Number(dx)/2)*scala),y:cm((y+j*Number(dy)/2)*scala)}));
+    }
     const linea=campi(profilo,"IFCARBITRARYCLOSEDPROFILEDEF")[2];
     const ids=elenco(campi(linea,"IFCPOLYLINE")[0]);
     nodi+=ids.length;
@@ -89,9 +106,12 @@ function ifc(doc:Planimetria,s:string){
     const punti=ids.map(k=>{
       const c=elenco(campi(k,"IFCCARTESIANPOINT")[0]).map(Number);
       verifica(c.length===2);
-      return {x:cm(c[0]*100),y:cm(c[1]*100)};
+      return {x:cm(c[0]*scala),y:cm(c[1]*scala)};
     });
     verifica(distanza(punti[0],punti.pop()!)<0.01);
+    return punti;
+    };
+    const punti=vertici();
     const n=nome(a[2]);
     if(tipo==="IFCSPACE"){ambiente(piano,n||"Locale",punti,altezza);continue;}
     const [A,B,C,D]=punti;
@@ -105,7 +125,7 @@ function ifc(doc:Planimetria,s:string){
       continue;
     }
     if(!apertura){
-      verifica(distanza(A,D)<=distanza(A,B));
+      verifica(distanza(A,D)>=1 && distanza(A,D)<=distanza(A,B));
       muri.set(id,parete(piano,p1,p2,altezza,cm(distanza(A,D)),n==="esterno"||n==="portante"?n:"tramezzo"));
     }else{
       const m=muri.get(fori.get(id)??"");
@@ -182,6 +202,20 @@ function rilievo(doc:Planimetria,s:string){
     m.origineMisure={spessore:"stimata"};
     return {...w,m};
   });
+  // I contorni RoomPlan nativi sono proiettati nel riferimento globale dal plugin.
+  const pavimenti=dati.pavimentiEic??[];
+  verifica(Array.isArray(pavimenti)&&pavimenti.length<=100);
+  for(const pavimento of pavimenti){
+    verifica(Array.isArray(pavimento)&&pavimento.length>=3&&pavimento.length<=500&&muri.length>0);
+    const contorno=pavimento.map((v:number[])=>{
+      verifica(Array.isArray(v)&&v.length===2&&v.every(Number.isFinite));
+      return {x:cm(v[0]*100),y:cm(v[1]*100)};
+    });
+    if(distanza(contorno[0],contorno.at(-1))<0.01)contorno.pop();
+    const altezze=muri.map(w=>w.altezza).sort((a,b)=>a-b);
+    ambiente(piano,"Locale "+(piano.fatto.locali.length+1),contorno,altezze[Math.floor(altezze.length/2)]);
+    piano.fatto.locali[piano.fatto.locali.length-1].origineMisure={altezza:"stimata"};
+  }
   const ids=new Set<string>();
   for(const w of muri)if(w.id){verifica(!ids.has(w.id));ids.add(w.id);}
   for(const [campo,tipo] of [["windows","finestra"],["doors","porta"],["openings","varco"]] as const){
