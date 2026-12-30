@@ -1000,7 +1000,7 @@ export function useTemplatePdf() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("fv_template_pdf")
-        .select("*")
+        .select("id,company_id,logo_url,colore_primario,colore_accento,font_titoli,font_corpo,presentazione_impresa_html,foto_team_url,recensioni,cantieri_galleria,certificazioni,contatto_telefono,contatto_whatsapp,contatto_email,url_sito,scadenza_validita_preventivo_giorni,recesso_giorni,acconto_pct,updated_at,valore_proposta_html,garanzie_conversione,faq_items,condizioni_legali_attivo,condizioni_legali_testo,urgenza_attiva,urgenza_titolo,urgenza_descrizione,margine_target_pct,costo_kwp_base,costo_accumulo_kwh,costo_pratiche_default,manutenzione_annua_eur,cpl_max_sostenibile,capacita_installazioni_mese,zona_servita_note,categorie_prodotto_media,noleggio_operativo_attivo,noleggio_durata_default_mesi,noleggio_fattore_default,noleggio_aliquota_fiscale_pct,noleggio_note_legali,pdf_cover_hero,pdf_cover_subhero,pdf_cover_subhero_template,pdf_cover_eyebrow,pdf_cover_image_url,pdf_cover_overlay_opacity,pdf_cover_bg_color,pdf_cover_text_color,pdf_cover_show_client_card,pdf_cover_text_align,pdf_cover_logo_position,pdf_pages_order,chi_siamo_titolo,render_disclaimer,percorso_cliente_intro,consulente_descrizione_default,pdf_cta_finale_titolo,pdf_cta_finale_testo,pdf_cover_decoration_style,pdf_cover_show_decoration,pdf_cover_text_vertical,pdf_cover_overlay_style,pdf_cover_title_size,pdf_cover_subtitle_size,pdf_cover_eyebrow_size,gallery_lavori,pdf_cover_logo_url,usp,cronoprogramma,modulo_recesso_attivo,pdf_blocchi,condizioni_modello_id")
         .eq("company_id", companyId as string)
         .maybeSingle();
       if (error && error.code !== "PGRST116") throw error;

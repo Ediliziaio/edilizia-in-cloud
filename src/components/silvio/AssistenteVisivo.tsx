@@ -54,6 +54,13 @@ const percorsi = {
   ],
 } as const;
 
+// Il confronto è una pagina in dialogo. Solo questi due riferimenti statici
+// sono ammessi, mai i comandi che approvano o modificano il documento.
+const passiConfronto: readonly PassoVisivo[] = [
+  ["titolo-confronto", "Controlla se stai confrontando un ordine o una richiesta di offerta."],
+  ["riferimento-confronto", "Verifica il riferimento del fornitore prima di esaminare le differenze."],
+];
+
 type Ascolto = {
   lang: string; start(): void; abort(): void;
   onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
@@ -64,7 +71,8 @@ type Voce = new () => Ascolto;
 // Ospita il cursore dentro l’editor, lasciando i dialoghi in primo piano.
 export function AssistenteVisivo(props: PropsVisivo) {
   const [editor, impostaEditor] = useState<HTMLElement | null>(null);
-  const sede = /^\/azienda\/planimetrie\/[^/]+\/modifica\/?$/.test(props.pagina) ? "planimetria"
+  const sede = /^\/azienda\/controllo-documento\/[^/]+\/?$/.test(props.pagina) ? "confronto"
+    : /^\/azienda\/planimetrie\/[^/]+\/modifica\/?$/.test(props.pagina) ? "planimetria"
     : /^\/azienda\/sopralluoghi\/[^/]+\/firma\/?$/.test(props.pagina) ? "firma" : null;
   useEffect(() => {
     if (!sede) return;
@@ -74,17 +82,17 @@ export function AssistenteVisivo(props: PropsVisivo) {
     aggiorna();
     return () => osservatore.disconnect();
   }, [sede]);
-  const contenuto = <ControlliVisivi {...props} />;
+  const contenuto = <ControlliVisivi {...props} confronto={sede === "confronto" && !!editor?.isConnected} />;
   return sede && editor?.isConnected && editor.dataset.silvioEditor === sede ? createPortal(contenuto, editor) : contenuto;
 }
 
-type PropsVisivo = { testata?: HTMLElement | null; risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
+type PropsVisivo = { confronto?: boolean; testata?: HTMLElement | null; risorse?: ReactNode; navigazione?: string; guide?: ReactNode; pagina: string; ricerca?: string; avvio?: number; disponibile?: boolean };
 
-function ControlliVisivi({ testata: sede, risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
+function ControlliVisivi({ confronto, testata: sede, risorse, pagina, avvio, disponibile, ricerca, guide, navigazione }: PropsVisivo) {
   const spazioPiede = useSpazioPiede(!!disponibile && (pagina.startsWith("/azienda/") || pagina.startsWith("/admin/marketing/preventivi/")));
   const [locali, elenco] = useState<PassoVisivo[]>();
   const percorso = percorsoModulo(pagina, ricerca);
-  const dedicati = Object.hasOwn(percorsi, pagina) ? percorsi[pagina as keyof typeof percorsi] : undefined;
+  const dedicati = confronto ? passiConfronto : Object.hasOwn(percorsi, pagina) ? percorsi[pagina as keyof typeof percorsi] : undefined;
   const passi: readonly PassoVisivo[] | undefined = locali ?? dedicati;
   const [indice, imposta] = useState(() => avvio && Math.abs(Date.now()-avvio)<10000 ? 0 : -1);
   const [offerta, proponi] = useState(false);
@@ -169,7 +177,7 @@ function ControlliVisivi({ testata: sede, risorse, pagina, avvio, disponibile, r
     vai(0);
   }
   if (disponibile && !passo && !(offerta && indice === -1)) {
-    const testata = sede && !/\/sopralluoghi\/[^/]+\/firma\/?$|\/planimetrie\/[^/]+\/modifica\/?$/.test(pagina)
+    const testata = sede && !confronto && !/\/sopralluoghi\/[^/]+\/firma\/?$|\/planimetrie\/[^/]+\/modifica\/?$/.test(pagina)
       ? sede : null;
     const avvio = <div data-silvio-ui data-silvio-navigazione={navigazione}
       className={testata ? "relative hidden md:flex" : "hidden md:flex fixed top-16 right-3 z-30 rounded-full bg-background"}>

@@ -19,7 +19,7 @@ export function usePreventivoClassico(id: string | undefined, companyId: string 
         .eq("company_id", companyId!)
         .single();
       if (error) throw error;
-      return { ...data, signature_token: null, signed_by_ip: null };
+      return { ...data, signature_token: null as string | null, signed_by_ip: null as string | null };
     },
   });
 }

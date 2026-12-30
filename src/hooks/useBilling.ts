@@ -209,9 +209,10 @@ export interface SelectablePlan {
 }
 
 /** Full plan globali attivi acquistabili in self-service (con prezzo Stripe): mai piani ad hoc, spenti o dei produttori. */
-export function useSelectablePlans() {
+export function useSelectablePlans(enabled = true) {
   return useQuery({
     queryKey: ["billing-selectable-plans"],
+    enabled,
     queryFn: async (): Promise<SelectablePlan[]> => {
       const { data, error } = await supabase
         .from("subscription_plans")
