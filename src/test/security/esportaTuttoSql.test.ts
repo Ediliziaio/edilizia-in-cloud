@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const FILE = ["20291229200000_esporta_tutto", "20291229200100_esporta_tutto_passi", "20291229200300_esporta_tutto_ordine_file"].map((f) => `supabase/migrations/${f}.sql`);
+const FILE = ["20291229200000_esporta_tutto", "20291229200100_esporta_tutto_passi", "20291229200300_esporta_tutto_ordine_file", "20300131070000_esporta_tutto_identita"].map((f) => `supabase/migrations/${f}.sql`);
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000001";
 const u = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const [CAPO, IMPIEGATO, CAPO_B, BLOCCATO, SOCIO, SUPER] = [1, 2, 3, 4, 5, 6].map(u);
@@ -64,6 +64,10 @@ beforeAll(async () => {
 afterAll(() => db?.close());
 
 const avvia = (azienda: string, utente: string) => uno<string>("select public.esporta_tutto_avvia($1,$2)", [azienda, utente]);
+
+const comando = (azienda: string, utente: string, azione: string, atteso: string | null) =>
+  uno<string | null>("select public.esporta_tutto_comando($1,$2,$3,$4)", [azienda, utente, azione, atteso]);
+const stato = (id: string) => uno<string>("select stato from public.esportazioni_azienda where id=$1", [id]);
 
 describe("chi", () => {
   it("solo un amministratore attivo di quell'azienda (o la piattaforma)", async () => {
@@ -155,7 +159,9 @@ describe("il lavoro", () => {
   });
 
   it("scaduta o sostituita: i file si tolgono; dopo cinque tentativi si ferma con un avviso", async () => {
-    const nuova = await avvia(A, CAPO);
+    await expect(avvia(A, CAPO)).rejects.toThrow(/Archivio cambiato/);
+    const nuova = await comando(A, CAPO, "avvia", id);
+    expect(nuova).toBeTruthy();
     expect(nuova).not.toBe(id);
     const giro = await uno<{ riprendere: string[]; togliere: Array<{ id: string }> }>("select public.esporta_tutto_da_fare()");
     expect(giro.riprendere).toEqual([nuova]);
@@ -165,5 +171,58 @@ describe("il lavoro", () => {
       await db.query("update public.esportazioni_azienda set presa_fino = now() - interval '1 minute' where id=$1 and presa_fino is not null", [nuova]);
     }
     expect(await uno("select stato from public.esportazioni_azienda where id=$1", [nuova])).toBe("errore");
+  });
+});
+
+describe("Identità dell’archivio aziendale", () => {
+  const tracce = () => uno<string>(`select json_build_array(
+    (select count(*) from public.esportazioni_azienda),
+    (select count(*) from public.user_audit_log),
+    (select count(*) from public.notifications)
+  )::text`);
+
+  it("una pagina rimasta aperta non ferma o sostituisce il lavoro di un collega", async () => {
+    const primo = await comando(A, CAPO, "avvia", null);
+    expect(primo).toBeTruthy();
+    await expect(comando(A, IMPIEGATO, "annulla", primo)).rejects.toThrow(/amministratore/);
+    expect(await comando(B, CAPO_B, "annulla", primo)).toBeNull();
+    expect(await comando(A, CAPO, "annulla", null)).toBeNull();
+    // Una vecchia Edge provava a fermare qualsiasi lavoro dell'azienda.
+    await expect(db.query("update public.esportazioni_azienda set stato='annullata' where company_id=$1 and stato='in_corso'", [A]))
+      .rejects.toThrow(/Archivio cambiato/);
+    expect(await stato(primo!)).toBe("in_corso");
+    const finisci = (id: string) => db.query("update public.esportazioni_azienda set stato='pronta', scade_il=now()+interval '7 days' where id=$1", [id]);
+    await finisci(primo!);
+    expect(await comando(A, CAPO, "annulla", primo)).toBeNull();
+    const secondo = await comando(A, SOCIO, "avvia", primo);
+    expect(secondo).toBeTruthy();
+    expect(await stato(primo!)).toBe("scaduta");
+    const prima = await tracce();
+    expect(await comando(A, CAPO, "annulla", primo)).toBeNull();
+    expect(await comando(A, CAPO, "avvia", primo)).toBeNull();
+    expect(await stato(secondo!)).toBe("in_corso");
+    await finisci(secondo!);
+    expect(await comando(A, CAPO, "avvia", primo)).toBeNull();
+    expect(await comando(A, CAPO, "avvia", null)).toBeNull();
+    await expect(avvia(A, SOCIO)).rejects.toThrow(/Archivio cambiato/);
+    expect(await stato(secondo!)).toBe("pronta");
+    expect(await tracce()).toBe(prima);
+
+    const terzo = await comando(A, CAPO, "avvia", secondo);
+    expect(terzo).toBeTruthy();
+    expect(await comando(A, CAPO, "annulla", terzo)).toBe(terzo);
+    expect(await stato(terzo!)).toBe("annullata");
+    expect(await comando(A, CAPO, "annulla", terzo)).toBeNull();
+  });
+
+  it("lo stesso ID non autorizza due sostituzioni e la scadenza naturale continua a funzionare", async () => {
+    const id = await comando(B, CAPO_B, "avvia", null);
+    await db.query("update public.esportazioni_azienda set stato='pronta', scade_il=now()+interval '1 day' where id=$1", [id]);
+    const risultati = await Promise.all([comando(B, CAPO_B, "avvia", id), comando(B, SUPER, "avvia", id)]);
+    expect(risultati.filter(Boolean)).toHaveLength(1);
+    const nuova = risultati.find(Boolean)!;
+    await db.query("update public.esportazioni_azienda set stato='pronta', scade_il=now()-interval '1 minute' where id=$1", [nuova]);
+    await uno("select public.esporta_tutto_da_fare()");
+    expect(await stato(nuova)).toBe("scaduta");
   });
 });
