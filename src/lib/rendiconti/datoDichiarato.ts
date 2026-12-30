@@ -28,11 +28,16 @@ export function datoDichiarato(
       }
       return ordinarie;
     }
-    const persone = presenti.filter((p) =>
-      r.employee_id
-        ? p.employee_id === r.employee_id
-        : !!r.subappaltatore_id && p.subappaltatore_id === r.subappaltatore_id,
-    );
+    // I nominativi manuali non hanno ID. Evita di attribuire le ore di un omonimo
+    // o di una persona già collegata all'anagrafica.
+    const nome = r.descrizione.trim();
+    const persone = presenti.filter((p) => {
+      if (r.employee_id) return p.employee_id === r.employee_id;
+      if (r.subappaltatore_id) return !p.employee_id && p.subappaltatore_id === r.subappaltatore_id;
+      return nome !== "" && typeof p.nome === "string" && p.nome.trim() === nome;
+    });
+    if (!r.employee_id && !r.subappaltatore_id && (persone[0]?.employee_id || persone[0]?.subappaltatore_id))
+      return null;
     if (persone.length === 1) return ora(persone[0].ore);
   }
   if (r.categoria === "mezzo" && r.mezzo_id) {
