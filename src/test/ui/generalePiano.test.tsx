@@ -23,6 +23,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/useGeneraleInvestitori", () => ({
+  useFontiGenerale: () => ({ data: [] as never[], isLoading: false, isError: false }),
   useMovimentiFonti: () => ({ data: [] as never[], isLoading: false, isError: false }),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
@@ -40,6 +41,7 @@ vi.mock("@/hooks/useIvaPiano", () => ({
   usePianoInVista: (piano: unknown) => ({ piano, conIva: m.conIva, caricamento: false, errore: false, riprova: (): void => undefined }),
 }));
 vi.mock("@/hooks/useGeneraleInvestitori", () => ({
+  useFontiGenerale: () => ({ data: [] as never[], isLoading: false, isError: false }),
   useMovimentiFonti: () => ({ data: [] as never[], isLoading: false, isError: false }),
 }));
 vi.mock("@/hooks/useGeneralePiano", () => ({
@@ -417,7 +419,7 @@ describe("il riquadro in Panoramica", () => {
     expect(screen.getByText("850.000 €")).toBeVisible();
     expect(screen.getByText("Scostamento del margine")).toBeVisible();
     expect(screen.queryByText("844.000 €")).not.toBeInTheDocument();
-    expect(screen.getByText("Capitale investito a oggi")).toBeVisible();
+    expect(screen.getByText("Costi registrati al netto degli incassi")).toBeVisible();
     expect(screen.getByText(/sotto il previsto di 6\.?000/)).toBeVisible();
   });
 
@@ -425,7 +427,7 @@ describe("il riquadro in Panoramica", () => {
     const n = numeri("approvata");
     m.numeri = { ...n, piano: { ...n.piano!, budgetCompleto: false } };
     riquadro();
-    expect(screen.getByText("Capitale investito a oggi", { exact: false })).toBeVisible();
+    expect(screen.getByText("Costi registrati al netto degli incassi", { exact: false })).toBeVisible();
     expect(screen.queryByText("Margine previsto")).not.toBeInTheDocument();
     expect(screen.queryByText("Scostamento del margine")).not.toBeInTheDocument();
     expect(screen.getByText(/margine rimane provvisorio finché non completi tutte le stime/)).toBeVisible();
@@ -469,10 +471,10 @@ describe("indicatori economici nella prima schermata", () => {
     piano.confronto.totali.margine.stima = 597024;
     m.numeri = n;
     disegna();
-    expect(screen.getByText("Margine sul capitale massimo")).toHaveTextContent("33,6%");
+    expect(screen.queryByText("Margine sul capitale massimo")).not.toBeInTheDocument();
     expect(screen.getByText("ROI (margine sui costi)")).toHaveTextContent("31,4%");
-    fireEvent.click(screen.getByText(/Come si arriva/));
-    expect(await screen.findByRole("table", { name: /Flussi mensili/ })).toHaveTextContent("1.778.102");
+    expect(screen.queryByText(/Picco a |Capitale massimo impegnato|1.778.102/)).not.toBeInTheDocument();
+    expect(screen.getByText("Costi a finire")).toBeVisible();
   });
   it("col budget ancora parziale i numeri finali sono segnati come provvisori", () => {
     const n=numeri("approvata");m.numeri={...n,piano:{...n.piano!,budgetCompleto:false}};disegna();
@@ -571,4 +573,21 @@ it("consente prove provvisorie e segnala le vendite non collegate senza cambiare
   expect(cambia).toHaveBeenCalledWith({prezzoPct:0,costiPct:0,ritardoMesi:0});
   expect(piano.indicatori.stima.ricavi).toBe(365000);
   expect(piano.indicatori.scenario?.ricavi).toBe(346750);
+});
+
+it("in Cassa spiega il minimo e separa il capitale già disponibile", () => {
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],
+    voci:[voce({id:"a",mese:"2027-01",importo:800000}),voce({id:"b",tipo:"ricavo",categoria:"vendite",mese:"2027-12",importo:1000000})]});
+  render(<CassaIndicatori piano={piano} scenario={{ prezzoPct:0,ritardoMesi:0,costiPct:0 }} onScenario={vi.fn()} conUnita />);
+  expect(screen.getByText(/Il fabbisogno massimo è il disavanzo/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText(/Capitale iniziale disponibile/), {target:{value:"200000"}});
+  expect(screen.getByText(/Fino a .*uscite/)).toHaveTextContent(/800.000.*200.000.*600.000/);
+});
+
+it("senza date delle varianti non propone un picco provvisorio", () => {
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],
+    voci:[voce({id:"a",mese:"2027-01",importo:800000})],varianti:{ricavo:50000,costo:30000}});
+  render(<CassaIndicatori piano={piano} scenario={{ prezzoPct:0,ritardoMesi:0,costiPct:0 }} onScenario={vi.fn()} conUnita />);
+  expect(screen.getByText(/Varianti fuori calendario/)).toBeVisible();
+  expect(screen.queryByText(/Picco di cassa|Mese del picco|Fabbisogno massimo/)).toBeNull();
 });

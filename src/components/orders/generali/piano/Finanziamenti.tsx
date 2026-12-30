@@ -8,7 +8,7 @@ export function Finanziamenti({flussi,capitale}:{flussi:Flusso[];capitale:number
   const inizio=flussi[0]?.mese, fine=flussi.at(-1)?.mese;
   if(!inizio || !fine) return null;
   return <details className="generale-panel p-4">
-    <summary className="cursor-pointer font-semibold">Simula IVA, interessi e finanziamenti a tranche</summary>
+    <summary className="piano-apri cursor-pointer font-semibold">Simula IVA, interessi e finanziamenti a tranche</summary>
     <p className="my-3 text-sm">Usa il capitale iniziale indicato sopra. Aliquote medie simulate sui flussi netti, versamento del debito IVA il mese successivo e credito riportato. Nessun rimborso IVA automatico.</p>
     <div className="flex flex-wrap gap-4">
       <label>IVA vendite % <input className="w-24 rounded border p-2" inputMode="decimal" value={a} onChange={e=>A(e.target.value)}/></label>

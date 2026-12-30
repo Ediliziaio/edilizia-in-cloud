@@ -7,6 +7,9 @@
  * erano senza commessa e nessuna pagina lo diceva. Qui si vedono quelle dell'operazione, e si
  * dice quante restano da assegnare.
  */
+import { lazy, Suspense, useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
+import type { DocumentoComune } from "./RipartoFatturaUnita";
 import { useQuery } from "@tanstack/react-query";
 import { ReceiptText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,7 +26,9 @@ import { RigaDaFare } from "./RigaDaFare";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
+const Riparto = lazy(()=>import("./RipartoFatturaUnita"));
 interface FatturaOperazione {
+  comune?: DocumentoComune;
   id: string;
   fornitore: string;
   numero: string | null;
@@ -51,8 +56,8 @@ async function leggi(companyId: string, ids: string[]): Promise<DatiFattureOpera
   const fatture: FatturaOperazione[] = [];
   for (let i = 0; i < costi.length; i += 50) {
     const lotto = costi.slice(i, i + 50);
-    const documenti = await allPaymentRows<{ id: string; cedente_ragione_sociale: string; numero_fattura: string; data_fattura: string; imponibile_totale: number; company_cost_id: string }>((a,b) =>
-      db.from("fatture_ricevute").select("id,cedente_ragione_sociale,numero_fattura,data_fattura,imponibile_totale,company_cost_id")
+    const documenti = await allPaymentRows<{ id: string; cedente_ragione_sociale: string; numero_fattura: string; data_fattura: string; imponibile_totale: number; tipo_documento:string|null; company_cost_id: string }>((a,b) =>
+      db.from("fatture_ricevute").select("id,cedente_ragione_sociale,numero_fattura,data_fattura,imponibile_totale,tipo_documento,company_cost_id")
         .eq("company_id", companyId).in("company_cost_id", lotto.map(c => c.id)).order("id").range(a,b));
     for (const costo of lotto) {
       const documentiCosto = documenti.filter(f => f.company_cost_id === costo.id);
@@ -66,7 +71,13 @@ async function leggi(companyId: string, ids: string[]): Promise<DatiFattureOpera
         cumulato += documentiCosto.length === 1
           ? quote.reduce((n,q) => n + (q.importo != null ? Math.sign(netto) * q.importo * 100 : netto * q.pct), 0)
           : netto * percentuale;
-        fatture.push({ id: f.id, fornitore: f.cedente_ragione_sociale ?? "Fornitore", numero: f.numero_fattura,
+        const comune = documentiCosto.length===1 && costo.updated_at && costo.order_id===ids[0]
+          && !costo.annullato_il && !costo.purchase_order_id && !costo.order_external_team_id && !costo.quota_magazzino
+          && !(Array.isArray(costo.allocations) && costo.allocations.length) && netto>0 && netto===Number(costo.amount)
+          && !["TD04","TD08"].includes(f.tipo_documento??"")
+          ? {id:f.id,costo:costo.id,versione:costo.updated_at,imponibile:netto,fornitore:f.cedente_ragione_sociale,numero:f.numero_fattura}
+          : undefined;
+        fatture.push({ comune, id: f.id, fornitore: f.cedente_ragione_sociale ?? "Fornitore", numero: f.numero_fattura,
           data: f.data_fattura, imponibile: (Math.round(cumulato) - prima) / 100, orderId: quote.length === 1 ? quote[0].order_id : null });
       }
     }
@@ -111,7 +122,11 @@ export function CostiDaAttribuire({ riepilogo }: { riepilogo: RiepilogoGenerale 
   );
 }
 
-export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
+export function FattureOperazione({ riepilogo, modifica=false }: { riepilogo: RiepilogoGenerale; modifica?: boolean }) {
+  const [documento,scegli]=useState<DocumentoComune|null>(null);
+  const [tutte,espandi]=useState(false);
+  const permessi=usePermissions();
+  const abilita=modifica && riepilogo.generale.modello==="sviluppo" && permessi.canEditOrders && permessi.canViewCosts && !permessi.solaLettura;
   const tr = useT();
   const generaleId = riepilogo.generale.id;
   const q = useFattureOperazione(riepilogo);
@@ -144,8 +159,8 @@ export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale 
 
       {d.fatture.length > 0 && (
         <ul className="divide-y">
-          {d.fatture.slice(0, 6).map((f) => (
-            <li key={f.id} className="flex items-baseline gap-3 px-4 py-2 text-sm">
+          {d.fatture.slice(0, tutte ? undefined : 6).map((f) => (
+            <li key={f.id} className="flex flex-wrap items-baseline gap-3 px-4 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate">
                 {f.fornitore}
                 <span className="text-xs text-muted-foreground">
@@ -154,16 +169,21 @@ export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale 
                 </span>
               </span>
               <span className="shrink-0 tabular-nums">{euro(f.imponibile)}</span>
+              {abilita && f.comune && <button className="min-h-10 text-xs text-primary underline" onClick={()=>scegli(f.comune!)}>Ripartisci</button>}
             </li>
           ))}
           {d.fatture.length > 6 && (
             <li className="px-4 py-2 text-xs text-muted-foreground">
-              {tr("e altre {n}, per {importo}.", { n: d.fatture.length - 6, importo: euro(d.totale - d.fatture.slice(0, 6).reduce((t, f) => t + f.imponibile, 0)) })}
+              <button type="button" className="min-h-10 underline" onClick={()=>espandi(!tutte)}>{tutte ? "Mostra meno" : "Mostra tutte"}</button>{" "}
+              {!tutte && tr("e altre {n}, per {importo}.", { n: d.fatture.length - 6, importo: euro(d.totale - d.fatture.slice(0, 6).reduce((t, f) => t + f.imponibile, 0)) })}
             </li>
           )}
         </ul>
       )}
 
+      {abilita && documento && <Suspense fallback={<p role="status">Apertura riparto…</p>}>
+        <Riparto key={documento.id} f={documento} id={generaleId} chiudi={()=>scegli(null)}/>
+      </Suspense>}
     </section>
   );
 }

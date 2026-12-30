@@ -455,6 +455,7 @@ function Andamento({ d }: { d: DatiDossier }) {
 
 function Cassa({ d }: { d: DatiDossier }) {
   const { C, s } = useStile();
+  if (d.avvisoCassa) return <View style={s.sezione}><Titolo sezione="cassa" sotto="Calendario incompleto" /><Text style={s.nota}>{d.avvisoCassa}</Text></View>;
   const c = d.cassa;
   if (!c) return null;
   const picco = c.mesi.findIndex((m) => m.mese === c.meseCapitaleMassimo);
@@ -462,7 +463,7 @@ function Cassa({ d }: { d: DatiDossier }) {
     <View style={s.sezione}>
       <View style={s.numeri} wrap={false}>
         <View style={{ width: "100%" }}>
-          <Titolo sezione="cassa" sotto="Cassa cumulata dell'operazione mese per mese: sotto lo zero è il capitale che le fonti devono coprire" />
+          <Titolo sezione="cassa" sotto="Fabbisogno massimo = maggiore differenza tra uscite ed entrate cumulate a fine mese, prima di IVA e finanziamenti, con saldo iniziale zero" />
         </View>
         <Numero n={{ etichetta: "Capitale massimo impegnato", valore: c.capitaleMassimo, formato: "euro", nota: c.meseCapitaleMassimo ? `a ${mese(c.meseCapitaleMassimo)}` : undefined }} />
         <Numero n={{ etichetta: "Previsto all'inizio", valore: c.capitaleMassimoPrevisto, formato: "euro" }} />
@@ -529,7 +530,7 @@ function Fonti({ d }: { d: DatiDossier }) {
         <Legenda voci={[{ colore: C.gray400, testo: "Impegno" }, { colore: C.navy, testo: "Versato o erogato" }]} />
         <Text style={s.nota}>
           Impegni {soldi(f.totali.impegno)}, già dentro {soldi(f.totali.dentro)}, ancora da versare {soldi(f.totali.daVersare)}.
-          {f.scoperto >= 1 ? ` Per coprire il picco di cassa mancano ${soldi(f.scoperto)}.` : ""}
+          {f.scoperto == null ? " Copertura da verificare. Completa il piano e il calendario." : f.scoperto >= 1 ? ` Per coprire il picco di cassa mancano ${soldi(f.scoperto)}.` : ""}
         </Text>
       </View>
       {f.debito.length > 0 ? (
@@ -648,7 +649,7 @@ function Unita({ d }: { d: DatiDossier }) {
 const euroSal = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
 function Contratto({ d }: { d: DatiDossier }) {
-  const { C, s } = useStile();
+  const { s } = useStile();
   const k = d.contratto;
   if (!k) return null;
   const v = k.valore;

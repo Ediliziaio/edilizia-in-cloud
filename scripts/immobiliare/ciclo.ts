@@ -117,6 +117,7 @@ export function ciclo(scenario: Scenario) {
             sigla: u.sigla,
             mq_commerciali: u.mq,
             prezzo_listino: u.prezzo,
+            prezzo_trattato: u.stato === "compromesso" ? u.prezzo : null,
             stato: venduta ? "rogitata" : u.stato,
             prezzo_rogito: venduta || u.stato === "rogitata" ? u.prezzo : null,
             movimenti,

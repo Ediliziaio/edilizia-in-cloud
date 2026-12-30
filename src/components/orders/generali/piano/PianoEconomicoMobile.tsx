@@ -3,11 +3,12 @@ import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
 import { Rendimenti, Scomposizione } from "./QuadroScenari";
 import { IvaVendite } from "./IvaVendite";
 import { ConsuntivoSviluppo } from "./ConsuntivoSviluppo";
+import { CollegaVarianti } from "./CollegaVarianti";
 import { CollegaVendite } from "./CollegaVendite";
 import { SaldiPiano } from "./SaldiPiano";
 import { AccessoCassa } from "./AccessoCassa";
 import { useRef, useState } from "react";
-import { ArrowDown, ChevronDown, Search, Wallet } from "lucide-react";
+import { ArrowDown, Search, Wallet } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,9 @@ import { daPagareDi, type RigaConfronto, type RigaReale, type TotaliColonne } fr
 import { cercaNellOperazione } from "@/lib/orders/generali/registroOperazione";
 import { cn } from "@/lib/utils";
 import type { PropsScheda } from "../tipiScheda";
-import { dataBreve, euro, euroSegno, nomeMese, tonoScostamento } from "./formato";
+import { ProvaCopertura } from "./ProvaCopertura";
+import { CoperturaPiano } from "./CoperturaPiano";
+import { dataBreve, euro, euroSegno, tonoScostamento } from "./formato";
 import { gruppiPerCategoria, nomeCategoria } from "./gruppiVoci";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useConIvaRicordato, usePianoInVista } from "@/hooks/useIvaPiano";
@@ -73,10 +76,14 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
   const indicatori = <section aria-label={t("Indicatori di cassa")} className="generale-panel p-3">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Wallet className="size-4 text-primary" aria-hidden="true" /> {t("Cassa")}</h3>
       <dl className="divide-y">
-        <Valore titolo={t("Capitale investito a oggi")} cifra={piano.capitale.investitoOggi} />
-        <Valore titolo={t("Picco stimato")} cifra={piano.calendarioCompleto === false ? null : piano.capitale.massimoStima} />
+        <Valore titolo={t("Costi registrati al netto degli incassi")} cifra={piano.capitale.investitoOggi} />
       </dl>
-      {piano.calendarioCompleto !== false && piano.capitale.meseMassimoStima && <p className="text-xs text-muted-foreground">{t("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) })}</p>}
+      {piano.calendarioCompleto === false
+        ? <p>{piano.avvisiDate?.join(" ") || "Completa calendario, stime e varianti in Voci."}</p>
+        : <>
+          {riepilogo.generale.modello==="sviluppo" && vedeCosti && vedeImporti && !piano.chiusa && <ProvaCopertura key={piano.confronto.costi.map(x=>x.chiave).join("|")} id={riepilogo.generale.id} piano={piano}/>}
+          <CoperturaPiano piano={piano} />
+        </>}
     </section>;
   return <AccessoCassa r={riepilogo} telefono abilitato={realeCompleto} indicatori={indicatori}><div className="space-y-3">
     <header className="generale-panel space-y-2 p-3">
@@ -105,10 +112,13 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
       {piano.chiusa && <p className="text-xs text-muted-foreground">{t("Operazione chiusa · valori finali dal registrato.")}</p>}
     </header>
 
+    {!piano.chiusa && vedeCosti && vedeImporti && n.varianti?.permessi.importi && n.varianti.permessi.costi &&
+      <CollegaVarianti key={inVista.id} riscontro={n.riscontro} piano={piano} dati={n.varianti} voci={n.voci}
+        generale={riepilogo.generale.id} versione={inVista.id} modifica={puoModificare && inVista.stato === "bozza"} />}
     {ivaVista.conIva && puoModificare && inVista.stato === "bozza" && !piano.chiusa && vedeImporti &&
       <IvaVendite key={inVista.id} versione={inVista.id} voci={n.voci}/>}
     <SaldiPiano dati={confronto} noto={pagatoNoto} lordo={!!ivaVista.conIva} attesa={conIva && !ivaVista.conIva} costi={vedeCosti} ricavi={vedeImporti} />
-    {vedeCosti && vedeImporti && !parziale && eImmobiliare(riepilogo.generale.modello) && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={piano.calendarioCompleto !== false} />}
+    {vedeCosti && vedeImporti && !parziale && eImmobiliare(riepilogo.generale.modello) && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={riepilogo.generale.modello !== "sviluppo" && piano.calendarioCompleto !== false} />}
     <section aria-label={t("Costi e margine del piano")} className="grid gap-2.5 min-[680px]:grid-cols-2">
       {vedeCosti && <div className="generale-panel min-w-0 p-3">
         <div className="flex items-center justify-between gap-2">
@@ -148,8 +158,8 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
         <strong className="text-sm tabular-nums">{euro(piano.costiComuni.totale)}</strong>
       </header>
       {piano.costiComuni.ripartizione.quote.length > 0 && <details className="group">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium">
-          {t("Riparto per unità o lavoro")} <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+        <summary className="piano-apri flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium">
+          {t("Riparto per unità o lavoro")}
         </summary>
         <dl className="divide-y border-t px-3">
           {piano.costiComuni.ripartizione.quote.map(q => <Valore key={q.figliaId} titolo={q.nome} cifra={q.importo} />)}
@@ -217,10 +227,10 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
   const [aperta, setAperta] = useState(ricercaAttiva);
   const [limite, setLimite] = useState(PER_PAGINA);
   return <details className="group" open={aperta} onToggle={e => setAperta(e.currentTarget.open)}>
-    <summary className="grid min-h-12 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-2 px-3 py-2.5">
+    <summary className="piano-apri grid min-h-12 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-2 px-3 py-2.5">
       <span className="flex min-w-0 flex-wrap items-center gap-1.5 break-words text-sm font-medium">{t(nome)}{!aperta && <ContaColori righe={voci.map(v => v.riga)} />}</span>
       <span className="text-right text-sm tabular-nums">{euro(totale.stima)}<span className="block text-[11px] text-muted-foreground">{t("stima categoria")}</span></span>
-      <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+
     </summary>
     {aperta && <div className="border-t bg-muted/20 p-3">
       {riepilogaCategoria && <ValoriPiano valori={totale} pagatoNoto={pagatoNoto} />}
@@ -241,7 +251,7 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
             <Valore titolo={t("Differenza sul previsto")} cifra={riga.scostamento} delta costo />
           </dl>
           <details className="border-t py-1 text-sm">
-            <summary className="cursor-pointer py-2">{t("Dettagli")}</summary>
+            <summary className="piano-apri cursor-pointer py-2">{t("Dettagli")}</summary>
             <dl className="divide-y">
               <Valore titolo={t("Previsto")} cifra={riga.previsto} />
               <Valore titolo={t("Registrato")} cifra={riga.reale} />
@@ -303,9 +313,9 @@ function MovimentiCostoMobile({ movimenti, filtrati }: { movimenti: RigaReale[];
   const [aperto, setAperto] = useState(false);
   const [limite, setLimite] = useState(PER_PAGINA);
   return <details className="group/movimenti border-t" open={aperto} onToggle={e => setAperto(e.currentTarget.open)}>
-    <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-primary">
+    <summary className="piano-apri flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-primary">
       {t(filtrati ? "Movimenti trovati ({n})" : "Movimenti registrati ({n})", { n: movimenti.length })}
-      <ChevronDown className="size-3.5 shrink-0 group-open/movimenti:rotate-180" aria-hidden="true" />
+
     </summary>
     {aperto && <>
       <ul className="divide-y border-t">

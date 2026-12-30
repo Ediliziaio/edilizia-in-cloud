@@ -23,7 +23,7 @@ import { moduliDelModello, type ModuloGenerale } from "@/lib/orders/generali/mod
 import { confrontoConIva, riepilogoIvaVendite, type IvaRiga } from "@/lib/orders/generali/pianoIva";
 import type { PianoCalcolato, RigaConfronto, TotaliColonne } from "@/lib/orders/generali/pianoConti";
 import { nomeVersionePiano, type FotografiaPiano, type VersionePiano } from "@/lib/orders/generali/pianoLettura";
-import { NOMI_STATO, isStatoVendita, prezzoCorrente, unitaVive, type ElencoUnita, type StatoVendita } from "@/lib/orders/generali/unita";
+import { NOMI_STATO, isStatoVendita, prezzoConVarianti, unitaVive, type ElencoUnita, type StatoVendita } from "@/lib/orders/generali/unita";
 import { nomeStatoUnita } from "@/lib/orders/generali/affitti";
 import { pagamentiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
 
@@ -256,6 +256,7 @@ export interface DatiDossier {
     mese: string;
     ricaviStima: number; costiStima: number; margineStima: number; marginePrevisto: number; capitaleInvestito: number;
   }[] | null;
+  avvisoCassa?: string;
   cassa: {
     mesi: { mese: string; entrate: number; uscite: number; netto: number; cumulato: number; passato: boolean }[];
     /** La cassa cumulata del piano com'era scritto, per confrontarla con la stima nel grafico. */
@@ -268,7 +269,7 @@ export interface DatiDossier {
   fonti: {
     copertura: { nome: string; impegno: number; dentro: number }[];
     totali: { impegno: number; dentro: number; daVersare: number };
-    scoperto: number;
+    scoperto: number | null;
     debito: { nome: string; forma: string; impegno: number; dentro: number; tassoPct: number | null; scadenza: string | null; interessi: number }[];
     costoDebito: { interessi: number; spese: number; totale: number; costoAnnuo: number | null };
     rendimenti: {
@@ -428,8 +429,8 @@ export function componiDossier(i: InputDossier): DatiDossier {
         costi: pc.confronto.costi.map(rigaPiano),
         totali: pc.confronto.totali,
         indicatori: {
-          marginePct: pc.indicatori.stima.marginePct, roi: pc.indicatori.stima.roi, tir: pc.indicatori.stima.tir,
-          durataMesi: pc.indicatori.stima.durataMesi, costoMq: pc.indicatori.stima.costoMq,
+          marginePct: pc.indicatori.stima.marginePct, roi: pc.indicatori.stima.roi, tir: pc.calendarioCompleto === false ? null : pc.indicatori.stima.tir,
+          durataMesi: pc.calendarioCompleto === false ? null : pc.indicatori.stima.durataMesi, costoMq: pc.indicatori.stima.costoMq,
           prezzoMq: pc.indicatori.stima.prezzoMq, pareggioMq: pc.indicatori.stima.pareggioMq,
         },
         avvisi: pc.avvisi,
@@ -447,7 +448,9 @@ export function componiDossier(i: InputDossier): DatiDossier {
         }))
     : null;
 
-  const cassa: DatiDossier["cassa"] = c.has("cassa") && pc
+  const avvisoCassa = c.has("cassa") && pc?.calendarioCompleto === false
+    ? ["Cassa non calcolabile. Completa le date e le stime del piano.", ...pc.avvisi].join(" ") : undefined;
+  const cassa: DatiDossier["cassa"] = c.has("cassa") && pc && !avvisoCassa
     ? {
         mesi: pc.cassa.stima.map(({ mese, entrate, uscite, netto, cumulato, passato }) => ({ mese, entrate, uscite, netto, cumulato, passato })),
         previsti: pc.cassa.previsto.map(({ mese, cumulato }) => ({ mese, cumulato })),
@@ -463,7 +466,7 @@ export function componiDossier(i: InputDossier): DatiDossier {
     ? {
         copertura: ci.copertura.map((x) => ({ nome: x.nome, impegno: x.impegno, dentro: x.dentro })),
         totali: { impegno: ci.totali.impegno, dentro: ci.totali.dentro, daVersare: ci.totali.daVersare },
-        scoperto: ci.scoperto,
+        scoperto: ci.haPiano && pc?.calendarioCompleto !== false ? ci.scoperto : null,
         debito: ci.fonti
           .filter((x) => aDebito(x.fonte.tipo))
           .map((x) => ({
@@ -476,7 +479,7 @@ export function componiDossier(i: InputDossier): DatiDossier {
           interessi: ci.costoDebito.interessi.stima, spese: ci.costoDebito.spese.stima,
           totale: ci.costoDebito.totale, costoAnnuo: ci.costoDebito.costoAnnuo,
         },
-        rendimenti: ci.haPiano
+        rendimenti: ci.haPiano && pc?.calendarioCompleto !== false
           ? {
               margineProgetto: ci.rendimenti.progetto.margine, capitaleProgetto: ci.rendimenti.progetto.capitale,
               roi: ci.rendimenti.progetto.roi, tirProgetto: ci.rendimenti.progetto.tir,
@@ -510,7 +513,7 @@ export function componiDossier(i: InputDossier): DatiDossier {
             const pag = pagamentiUnita(u);
             return {
               sigla: u.sigla, tipologia: u.tipologia, mq: u.mq, stato: nomeStatoUnita(u),
-              prezzo: importi ? prezzoCorrente(u) : null, incassato: importi ? pag.incassato : null, residuo: importi ? pag.residuo : null,
+              prezzo: importi ? prezzoConVarianti(u) : null, incassato: importi ? pag.incassato : null, residuo: importi ? pag.residuo : null,
             };
           }),
         };
@@ -580,6 +583,7 @@ export function componiDossier(i: InputDossier): DatiDossier {
     piano,
     andamento: andamento && andamento.length > 0 ? andamento : null,
     cassa,
+    avvisoCassa,
     fonti,
     investitori,
     unita,
@@ -604,7 +608,7 @@ function numeriChiave(d: DatiDossier, av: DatiDossier["avanzamento"], pc: PianoC
     n.push({ etichetta: "Costi a fine operazione", valore: d.piano.totali.costi.stima, formato: "euro", nota: "stima finale" });
     n.push({ etichetta: "Margine a fine operazione", valore: d.piano.totali.margine.stima, formato: "euro", nota: `previsto ${euroTesto(d.piano.totali.margine.previsto)}` });
   }
-  if (d.cassa) n.push({ etichetta: "Capitale massimo impegnato", valore: d.cassa.capitaleMassimo, formato: "euro" });
+  if (d.cassa && d.operazione.modello !== "sviluppo") n.push({ etichetta: "Capitale massimo impegnato", valore: d.cassa.capitaleMassimo, formato: "euro" });
   if (d.fonti?.rendimenti) {
     n.push({ etichetta: "ROI dell'operazione", valore: d.fonti.rendimenti.roi, formato: "percento" });
     if (d.fonti.rendimenti.roe !== null) n.push({ etichetta: "ROE dei mezzi propri", valore: d.fonti.rendimenti.roe, formato: "percento" });
@@ -643,8 +647,8 @@ export function semafori(d: DatiDossier, av: DatiDossier["avanzamento"], oggi: s
     s.push({
       id: "copertura",
       titolo: "Copertura finanziaria",
-      tono: d.fonti.scoperto >= 1 ? "rosso" : "verde",
-      testo: d.fonti.scoperto >= 1 ? `Alle fonti mancano ${euro(d.fonti.scoperto)} per coprire il picco di cassa.` : "Le fonti coprono il capitale che l'operazione chiede.",
+      tono: d.fonti.scoperto == null ? "giallo" : d.fonti.scoperto >= 1 ? "rosso" : "verde",
+      testo: d.fonti.scoperto == null ? "Copertura da verificare. Completa il piano e il calendario." : d.fonti.scoperto >= 1 ? `Alle fonti mancano ${euro(d.fonti.scoperto)} per coprire il picco di cassa.` : "Le fonti coprono il capitale che l'operazione chiede.",
     });
   }
   if (d.unita && d.unita.totale > 0) {

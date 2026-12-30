@@ -12,7 +12,7 @@ export function IvaVendite({ voci, versione }: { voci: VocePiano[]; versione: st
   if (!mancanti.length) return null;
   return (
     <details className="rounded-lg border p-3 text-sm" onToggle={(e) => apri(e.currentTarget.open)}>
-      <summary className="cursor-pointer">Completa IVA vendite · {mancanti.length} voci senza aliquota</summary>
+      <summary className="piano-apri cursor-pointer">Completa IVA vendite · {mancanti.length} voci senza aliquota</summary>
       {aperto && <Scelta key={versione} voci={mancanti} versione={versione} />}
     </details>
   );

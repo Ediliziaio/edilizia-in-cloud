@@ -82,8 +82,8 @@ export function RiquadroPiano({ riepilogo }: PropsScheda) {
       <section aria-label={tr("Piano economico")} className="generale-panel px-4 py-4">
         {intestazione}
         <p className="mt-2 text-sm">
-          {tr("Capitale investito a oggi")} <span className="font-semibold tabular-nums">{euro(c.investitoOggi)}</span>
-          <span className="text-muted-foreground"> {tr("· costi registrati meno incassi")}</span>
+          {tr("Costi registrati al netto degli incassi")} <span className="font-semibold tabular-nums">{euro(c.investitoOggi)}</span>
+
         </p>
         {riepilogo.permessi.costi && riepilogo.permessi.importi && (
           <div className="my-3 grid gap-2 sm:grid-cols-3">
@@ -109,7 +109,7 @@ export function RiquadroPiano({ riepilogo }: PropsScheda) {
           tono={t.scostamento < 0 ? "text-destructive" : undefined}
           nota={tr("stima finale rispetto al previsto")}
         />
-        <Numero etichetta={tr("Capitale investito a oggi")} valore={euro(c.investitoOggi)} nota={tr("costi registrati meno incassi")} />
+        <Numero etichetta={tr("Costi registrati al netto degli incassi")} valore={euro(c.investitoOggi)} />
       </div>
       {Math.abs(t.scostamento) >= 1 && (
         <p className={cn("mt-2 text-xs", tonoScostamento(t.scostamento, "margine"))}>

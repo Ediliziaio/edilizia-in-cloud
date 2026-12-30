@@ -128,6 +128,8 @@ export function numeriOperazione(o: {
   venduto: number | null;
   speso: number | null;
   superficie: SuperficieOperazione | null;
+  /** In sviluppo i costi riguardano il cantiere intero. Il prezzo riguarda solo le unità confermate. */
+  sviluppo?: { mqConfermati: number | null; pianoCompleto: boolean };
 }): NumeriOperazione {
   // La somma parziale rimane visibile, ma non è il denominatore dei totali di tutta l'operazione.
   const mq = o.superficie?.unitaSenzaMq ? null : o.superficie?.mq ?? null;
@@ -136,7 +138,15 @@ export function numeriOperazione(o: {
   const vendutoVero = o.venduto !== null && o.venduto > 0 ? o.venduto : null;
   const reale = riga(vendutoVero, o.speso, mq);
   // Zero registrazioni non dimostra che l’operazione sia priva di costi.
-  if (o.speso === 0) {
+  if (o.sviluppo) {
+    const venduti = o.sviluppo.mqConfermati;
+    reale.venditaMq = vendutoVero !== null && venduti && venduti > 0 ? arrotonda(vendutoVero / venduti) : null;
+    if (!o.sviluppo.pianoCompleto) {
+      previsionale.margine = null;
+      previsionale.marginePct = null;
+    }
+  }
+  if (o.sviluppo || o.speso === 0) {
     reale.margine = null;
     reale.marginePct = null;
   }

@@ -59,8 +59,8 @@ export function Rendimenti({
     { id: "ricavi", nome: "Margine sui ricavi", valore: ricavi.stima },
   ];
   return (
-    <div className="grid gap-2 sm:grid-cols-3">
-      {valori.map((v) => (
+    <div className={capitale ? "grid gap-2 sm:grid-cols-3" : "grid gap-2 sm:grid-cols-2"}>
+      {valori.filter(v => capitale || v.id !== "capitale").map((v) => (
         <div
           key={v.id}
           className={"rounded-lg border p-3 " + (base === v.id ? "border-primary bg-primary/10" : "bg-muted/40")}
@@ -159,10 +159,10 @@ export function FiltriQuadro({ pref, modello, compatto = false, ivaFuori = false
               ))}
             </select>
           )}
-          <label className="flex items-center gap-2">
+          {(!compatto || modello !== "sviluppo") && <label className="flex items-center gap-2">
             <input type="checkbox" checked={s.picco} onChange={(e) => cambia({ picco: e.target.checked })} />
             Fabbisogno
-          </label>
+          </label>}
         </>
       )}
       {pref.personale && (
@@ -325,7 +325,7 @@ export function QuadroScenari({
       {piano.pagatoNoto === false && <p>Pagamenti e residui non disponibili</p>}
       {piano.pagatoNoto !== false && (
         <details>
-          <summary className="cursor-pointer">
+          <summary className="piano-apri cursor-pointer">
             Residuo stimato da pagare {eur(residuo)} ·{" "}
             {iva.conIva ? "IVA secondo disponibilità" : "equivalente netto"}
           </summary>
@@ -346,7 +346,7 @@ export function QuadroScenari({
       )}
       {s.picco && !incompleto && piano.calendarioCompleto !== false && picco && (
         <details>
-          <summary className="cursor-pointer">
+          <summary className="piano-apri cursor-pointer">
             Fabbisogno massimo {eur(piano.capitale.massimoStima)} · {nomeMese(picco)} · Come si calcola?
           </summary>
           <p>Massima differenza cumulata tra uscite ed entrate prima dei finanziamenti, IVA esclusa.</p>

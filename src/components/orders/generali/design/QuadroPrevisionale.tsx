@@ -62,6 +62,7 @@ interface Props {
   notaCostiPrevisti?: string | null;
   /** Con questo la superficie si scrive da qui, senza passare dalla scheda Dati. */
   superficieAMano?: { generaleId: string; area: Record<string, string | number | boolean | null> | undefined };
+  sviluppo?: boolean;
   appalto?: boolean;
   /** La percentuale spesa sta già nella barra sotto: qui non si ripete (07/12/2026). */
   spesoInBarra?: boolean;
@@ -72,7 +73,7 @@ interface Props {
   linkPiano?: string;
 }
 
-export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
+export function QuadroPrevisionale({ sviluppo, n, sintetica, stima, suiCosti, ivaVendite, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const vendita = ivaVendite && ivaVendite.netto === p.vendita ? ivaVendite : null;
@@ -117,7 +118,7 @@ export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, 
       <div role="table" aria-label={t("Previsionale e reale")} className="quadro-prev-griglia">
         <div role="row" className="contents">
           <span role="columnheader" className="quadro-prev-angolo" />
-          <span role="columnheader" className="quadro-prev-intestazione">{appalto ? etichettaVendita : t("Vendite")}</span>
+          <span role="columnheader" className="quadro-prev-intestazione">{sviluppo ? t("Ricavi senza IVA") : appalto ? etichettaVendita : t("Vendite")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{ivaVendite ? t("Costi senza IVA") : t("Costi")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{ivaVendite ? t("Margine senza IVA") : t("Margine")}</span>
         </div>
@@ -126,13 +127,13 @@ export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, 
           <span role="rowheader" className="quadro-prev-riga-nome">
             {stima ? t("Stima finale") : !appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
           </span>
-          <Cella valore={euro(vendita?.lordo ?? p.vendita)} nota={[notaIva, euroMq(p.venditaMq)].filter(Boolean).join(" · ") || (!appalto ? t("Imponibile") : null)} href={linkVendite} nome={t("Unità e vendite")} />
+          <Cella valore={euro(sviluppo ? p.vendita : vendita?.lordo ?? p.vendita)} nota={[sviluppo && vendita?.lordo != null ? "Con IVA " + euro(vendita.lordo) + (vendita.parziale ? " · IVA incompleta" : vendita.simulazione != null ? " · simulata" : "") : notaIva, euroMq(p.venditaMq)].filter(Boolean).join(" · ") || (!appalto ? t("Imponibile") : null)} href={linkVendite} nome={t("Unità e vendite")} />
           <Cella
             valore={euro(p.costi)}
             href={linkPiano} nome={t("Piano economico")}
             nota={[(ivaVendite || suiCosti) && p.costi !== null && (stima ? "Costi finali stimati" : "Costi totali previsti"), euroMq(p.costiMq) ?? (p.costi === null ? notaCostiPrevisti : null) ?? (budgetParziale ? t("stime da completare") : null)].filter(Boolean).join(" · ")}
           />
-          <Cella valore={euro(p.margine)} nota={rendimento(p)} tono={tonoMargine(p.margine)} />
+          <Cella valore={euro(p.margine)} nota={sviluppo && p.margine === null ? t("Completa il piano") : rendimento(p)} tono={tonoMargine(p.margine)} />
         </div>
 
         <div role="row" className="contents">
@@ -143,8 +144,8 @@ export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, 
             valore={r.vendita === null ? "—" : euro(r.vendita)}
             href={linkVendite} nome={t("Unità e vendite")}
             nota={r.vendita === null
-              ? (appalto ? t("nessuna fattura emessa finora") : t("niente venduto finora"))
-              : [euroMq(r.venditaMq), incassato !== null ? t("incassato {importo}", { importo: euro(incassato) }) : null].filter(Boolean).join(" · ")}
+              ? (appalto ? t("nessuna fattura emessa finora") : sviluppo && r.vendita === null && etichettaVendita ? t("Vendite confermate assenti o da verificare") : t("niente venduto finora"))
+              : [sviluppo && etichettaVendita, euroMq(r.venditaMq), incassato !== null ? t("incassato {importo}", { importo: euro(incassato) }) : null].filter(Boolean).join(" · ")}
           />
           <Cella
             valore={euro(r.costi)}
@@ -153,13 +154,13 @@ export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, 
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}
-            nota={r.margine === null && r.vendita !== null ? t("costi da verificare") : r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : rendimento(r)}
+            nota={sviluppo ? t("Il margine si valuta a fine operazione") : r.margine === null && r.vendita !== null ? t("costi da verificare") : r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : rendimento(r)}
             tono={tonoMargine(r.margine)}
           />
         </div>
       </div>
 
-      {!sintetica && !stima && !budgetInBozza && r.costi !== 0 && (n.scartoCosti !== null || n.scartoCostoMq !== null) && (
+      {!sviluppo && !sintetica && !stima && !budgetInBozza && r.costi !== 0 && (n.scartoCosti !== null || n.scartoCostoMq !== null) && (
         <p className="quadro-prev-scarto">
           {n.scartoCosti !== null && (
             <span className={cn(tonoScarto === "rosso" && "generale-negative", tonoScarto === "verde" && "generale-positive")}>

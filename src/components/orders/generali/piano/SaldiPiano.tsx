@@ -28,7 +28,7 @@ export function SaldiPiano({ dati, noto, lordo, attesa, costi, ricavi }: {
       <span className="block text-muted-foreground">{lordo ? "Stima con IVA disponibile e saldi proporzionali" : "Equivalente netto"} · verifica i movimenti in Cassa</span>
     </div>}
     {noto && !attesa && <details className="mt-2" onToggle={e => apri(e.currentTarget.open)}>
-      <summary className="cursor-pointer text-primary">{t("Dettaglio saldi")}</summary>
+      <summary className="piano-apri cursor-pointer text-primary">{t("Dettaglio saldi")}</summary>
       <p className="my-2 text-xs text-muted-foreground">{t("Saldo registrato, anche a rate. Verifica le uscite e gli incassi in Cassa.")}</p>
       {aperto && gruppi.map(g => <div key={g.titolo}>
         <h4 className="bg-muted px-2 py-1 font-semibold">{g.titolo}</h4>

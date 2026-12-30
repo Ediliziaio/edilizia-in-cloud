@@ -39,7 +39,7 @@ import { inAffitto } from "@/lib/orders/generali/affitti";
 import { NOMI_STATO, STATI_VENDITA, confrontaSigle, ordineTabella, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
 import { cantiereInAmbito, cercaNellOperazione, paginaRegistro } from "@/lib/orders/generali/registroOperazione";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
-import { avvisoGaranzie, contiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
+import { avvisoGaranzie, contiUnita, riepilogoVendite, ritmoVendite } from "@/lib/orders/generali/unitaConti";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useVistaUnita } from "@/hooks/useVistaUnita";
@@ -294,6 +294,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           </ul>
           {!telefono && e.permessi.importi && (() => {
             // Il valore, non solo i conteggi (07/12/2026): quanto vale tutto a listino e quanto è venduto.
+            if (vendite.venduto == null) return <span>Completa i prezzi delle vendite confermate.</span>;
             const valore = (vendite.venduto ?? 0) + (vendite.prenotato ?? 0) + (vendite.inVendita ?? 0);
             const quota = valore > 0 ? Math.round(((vendite.venduto ?? 0) / valore) * 100) : 0;
             return (
@@ -310,6 +311,16 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           })()}
         </div>
       )}
+
+      {riepilogo.generale.modello === "sviluppo" && !vuota && <details className="rounded-lg border bg-card p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Ritmo di vendita e unità residue</summary>
+        <p className="my-2 text-xs text-muted-foreground">Ultimi 90 giorni, dalla data del preliminare o del rogito diretto. Le prenotate restano da vendere. Locazioni escluse. Proiezione a ritmo costante su mesi di 30 giorni.</p>
+        {ritmoVendite(vive, oggiLocale(), riepilogo.generale.fine).map(x =>
+          <p key={x.nome} className="border-t py-2"><strong>{x.nome}</strong> · {x.residue} da vendere · {x.recenti ?? "date da completare"} confermate negli ultimi 90 giorni
+            {x.residue > 0 && (x.mesi ? " · circa " + x.mesi + " mesi per venderle tutte" : " · durata non stimabile")}
+            {x.residue > 0 && x.necessarie != null && " · per finire entro la fine lavori servono " + x.necessarie.toLocaleString("it-IT") + " vendite al mese"}
+          </p>)}
+      </details>}
 
       {garanzie && (telefono ? (
         <details className="generale-freccia-apribile rounded-md border border-orange-300 bg-orange-50 text-sm text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
@@ -348,7 +359,11 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         </li>)}</ul>
       </details>}
       {!vuota && !criterio.isLoading && !criterio.isError && e.permessi.margini && e.permessi.costi && e.permessi.importi && conti.costiComuni !== null &&
-        <SogliaVendita key={generaleId} unita={vive} conti={conti} />}
+        <SogliaVendita key={generaleId} unita={vive} conti={conti}
+          stime={analisi && budget && !stime.errore && pianoUnita.piano?.budgetCompleto !== false ? valori : undefined}
+          obiettivo={analisi && budget && pianoUnita.piano?.budgetCompleto !== false && !vendite.affittate && vendite.venduto != null
+            && confronto?.ricavi?.length && confronto.ricavi.every(r => r.categoria === "vendite" || r.categoria === "varianti_acquirenti" || r.stima === 0)
+            ? { costo: budget, confermato: vendite.venduto } : undefined} />}
       {vuota ? (
         <div className="rounded-lg border bg-card px-4 py-6 text-center">
           {gestisci && dalPiano ? (

@@ -224,7 +224,7 @@ export function CassaScadenze({
         />
       </div>
       {q.documenti && q.documenti.documenti > 0 && <details className="my-3 rounded-md border p-3 text-sm">
-        <summary className="cursor-pointer">Fatture collegate · {q.documenti.documenti} verificate per importo</summary>
+        <summary className="piano-apri cursor-pointer">Fatture collegate · {q.documenti.documenti} verificate per importo</summary>
         <p className="mt-2">{q.documenti.aperti} documenti segnati aperti · Netto a pagare ai fornitori {formatCurrency(q.documenti.daPagare)}</p>
         <p>IVA esposta su tutti i documenti verificati · {q.documenti.iva == null ? "Da verificare" : formatCurrency(q.documenti.iva)}</p>
         <p className="text-xs text-muted-foreground">Solo fatture abbinate singolarmente al costo. Il netto da documento può includere rate già versate. Verifica gli acconti prima di pagare. La detraibilità IVA va verificata in contabilità.</p>
@@ -354,6 +354,7 @@ export function CassaScadenze({
                 />
                 <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" />
                 <Tooltip
+                  contentStyle={{ borderRadius: 10, fontSize: 12 }}
                   formatter={(v, n) => [
                     formatCurrency(Number(v)),
                     {
@@ -367,22 +368,25 @@ export function CassaScadenze({
                   isAnimationActive={false}
                   dataKey="entrate"
                   fill="#059669"
+                  radius={[3, 3, 0, 0]}
                   stackId="mese"
-                  maxBarSize={24}
+                  maxBarSize={18}
                 />
                 <Bar
                   isAnimationActive={false}
                   dataKey="uscite"
                   fill="#f43f5e"
+                  radius={[0, 0, 3, 3]}
                   stackId="mese"
-                  maxBarSize={24}
+                  maxBarSize={18}
                 />
                 <Line
                   isAnimationActive={false}
                   dataKey="cumulato"
                   stroke="rgb(var(--brand-primary, 37 99 235))"
                   strokeWidth={2}
-                  dot={{ r: 3 }}
+                  type="stepAfter"
+                  dot={false}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -462,8 +466,8 @@ export function CassaScadenze({
             <strong>{formatCurrency(somma("oneriFinanziari"))}</strong>
           </div>
         </div>
-        <details className="generale-cash-funding-detail generale-freccia-apribile">
-          <summary>{t("Calendario delle fonti")}</summary>
+        <details className="generale-cash-funding-detail">
+          <summary className="piano-apri">{t("Calendario delle fonti")}</summary>
           <TabellaMesi
             nome="fonti_mese"
             etichetta={t("Movimenti delle fonti per mese")}

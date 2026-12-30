@@ -131,6 +131,7 @@ interface TaskDialogProps {
   onOpenChange: (open: boolean) => void;
   task?: TaskData | null;
   onSaved: () => void;
+  anomaliaCommessa?: { titolo: string; scadenza: string; codice?: string };
   defaultCategory?: string;
   defaultOrderId?: string;
   defaultStockItemId?: string;
@@ -334,6 +335,7 @@ function TaskEditor({
   open,
   onOpenChange,
   task: sourceTask,
+  anomaliaCommessa,
   onSaved,
   defaultCategory,
   defaultOrderId,
@@ -373,12 +375,12 @@ function TaskEditor({
   // Creazione dalle schede: cosa fare a sinistra, chi e quando a destra. Tutto in vista, senza aprire sezioni.
   const leggera = !!workspace && !isEditing;
 
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task?.title ?? anomaliaCommessa?.titolo ?? "");
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [status, setStatus] = useState(task?.status || "da_fare");
   const [priority, setPriority] = useState(() => prioritaNota(task?.priority));
   const [dueDate, setDueDate] = useState(() =>
-    task?.due_date ? parseISO(task.due_date) : undefined,
+    task?.due_date ? parseISO(task.due_date) : anomaliaCommessa ? parseISO(anomaliaCommessa.scadenza) : undefined,
   );
   const [officeId, setOfficeId] = useState(task?.ufficio_id ?? "");
   const offices = useUfficiAttivi(companyId);
@@ -658,6 +660,10 @@ function TaskEditor({
       return;
     }
     if (!companyId || !user || officeReadOnly) return;
+    if (anomaliaCommessa && (!scadenza || !assignedTo || assignedTo === "none" || !defaultOrderId || orderId !== defaultOrderId)) {
+      toast.error(t("Mantieni la commessa, scegli un responsabile e indica la scadenza."));
+      return;
+    }
     if (
       onlyAssigned &&
       assignedTo !== user.id &&
@@ -811,7 +817,10 @@ function TaskEditor({
         });
         toast.success(t("Attività aggiornata"));
       } else {
-        const createPayload = { ...payload, created_by: user.id };
+        const createPayload = { ...payload, created_by: user.id,
+          ...(anomaliaCommessa?.codice && !payload.is_recurring && checklistItems.length===0
+            ? {verifica_sviluppo: anomaliaCommessa.codice} : {}),
+        };
         const { data: createdTask, error } = await supabase
           .from("tasks")
           .insert(createPayload)
@@ -1891,7 +1900,7 @@ function TaskEditor({
             >
               {t("Annulla")}
             </Button>
-            {leggera && <Button variant="outline" className="max-sm:!flex-[1.35] max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" onClick={() => void handleSave(true)} disabled={saving || officeReadOnly || !title.trim()}
+            {leggera && !anomaliaCommessa && <Button variant="outline" className="max-sm:!flex-[1.35] max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" onClick={() => void handleSave(true)} disabled={saving || officeReadOnly || !title.trim()}
               title={t("Salva questa e ne apri subito un’altra")}>{t("Crea e aggiungi un’altra")}</Button>}
             <Button
               onClick={() => void handleSave()}
