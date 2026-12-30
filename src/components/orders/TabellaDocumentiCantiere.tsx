@@ -176,7 +176,7 @@ export function TabellaDocumentiCantiere({
   return (
     <>
       {telefono ? vistaTelefono() : <>
-      <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
+      <ColonneInBarra conEtichetta colonne={tab.scelta} posto={postoColonne} />
       <div className="documenti-cantiere overflow-x-auto">
         <table
           aria-label={t("Elenco rapportini")}

@@ -3,6 +3,7 @@
  * scrive con il permesso sul profilo azienda (non con «Configurazione Ordini» come
  * il resto della pagina), e l'interruttore si salva subito.
  */
+import { chiaveDocumenti, standardDocumenti, usePreferenzeDocumentiCantiere } from "@/hooks/usePreferenzeDocumentiCantiere";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -34,6 +35,20 @@ export function BozzaGiornaleSerale({
   const { data: acceso, isLoading, isError, refetch } = useBozzaGiornaleSerale(companyId);
   const [inSalvataggio, setInSalvataggio] = useState(false);
 
+  const preferenze = usePreferenzeDocumentiCantiere(companyId);
+  const imposta = async (campo:keyof typeof standardDocumenti, valore:boolean)=>{
+    if (!canEdit || inSalvataggio) return;
+    setInSalvataggio(true);
+    try {
+      const patch: Partial<typeof standardDocumenti> = {[campo]:valore};
+      const {data,error}=await supabase.from("companies").update(patch).eq("id",companyId).select("id");
+      if(error || !data?.length) throw error ?? new Error("Preferenza non salvata");
+      await queryClient.invalidateQueries({queryKey:chiaveDocumenti(companyId)});
+      toast.success(t("Preferenza salvata"));
+    } catch {
+      toast.error(t("Impossibile salvare la preferenza"));
+    } finally {setInSalvataggio(false);}
+  };
   const cambia = async (valore: boolean) => {
     setInSalvataggio(true);
     try {
@@ -71,6 +86,14 @@ export function BozzaGiornaleSerale({
           onCheckedChange={(v) => void cambia(v)}
         />
       )}
+      {preferenze.isError ? <ScelteNonLette onRiprova={()=>void preferenze.refetch()}/> :
+        ([
+          ["giornale_cliente_default","Proponi la visibilità al cliente","Solo per le nuove pagine manuali. Controlla la scelta prima di salvare."],
+          ["giornale_pdf_firmate","Proponi solo pagine firmate nei PDF","Puoi cambiare il filtro prima di esportare."],
+          ["rendiconto_indicatori","Mostra il dettaglio economico nei rendiconti","Distingui importi verificati, da controllare e da inserire in SAL."],
+        ] as const).map(([k,titolo,descrizione])=><RigaInterruttore key={k} id={k} titolo={t(titolo)}
+          descrizione={t(descrizione)} checked={preferenze.data?.[k] ?? standardDocumenti[k]}
+          disabled={!canEdit || !preferenze.data || inSalvataggio} onCheckedChange={v=>void imposta(k,v)}/>)}
     </SezioneImpostazione>
   );
 }

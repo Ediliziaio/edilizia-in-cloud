@@ -108,8 +108,8 @@ export function VisteElenco<T extends string>({ valore, onCambia, viste, label, 
  * Il pulsante «Colonne» di una tabella che ha le sue colonne dentro di sé: lo porta nella barra della pagina.
  * `posto` è il nodo della barra (`null` finché non c'è); senza `posto` resta sopra la tabella, come prima.
  */
-export function ColonneInBarra({ colonne, posto }: { colonne: PannelloColonne; posto?: HTMLElement | null }) {
-  const pulsante = <SceltaColonne colonne={colonne} compatto />;
+export function ColonneInBarra({ colonne, posto, conEtichetta }: { conEtichetta?: boolean; colonne: PannelloColonne; posto?: HTMLElement | null }) {
+  const pulsante = <SceltaColonne colonne={colonne} compatto={!conEtichetta} />;
   if (posto === undefined) return <div className="flex justify-end px-3 py-2">{pulsante}</div>;
   return posto ? createPortal(pulsante, posto) : null;
 }

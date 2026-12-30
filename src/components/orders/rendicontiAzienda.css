@@ -1,0 +1,52 @@
+.rendiconti-elenco { container-type: inline-size; }
+.rendiconti-elenco .numero-prefisso { display: none; }
+
+/* La larghezza utile dipende anche dalla barra laterale della commessa.
+   Manteniamo gli stessi controlli, le colonne scelte e i pulsanti di ordinamento. */
+/* Lascia sempre spazio al nome del cantiere anche con il menu laterale aperto. */
+@container (min-width: 54rem) {
+  .rendiconti-elenco th[data-colonna="numero"] { width: 3.5rem; }
+  .rendiconti-elenco th[data-colonna="righe"] { width: 4.5rem; }
+}
+@container (width < 79rem) {
+  .rendiconti-elenco :is([data-colonna="righe"], [data-voce="righe"]) { display: none; }
+}
+@container (width < 74rem) {
+  .rendiconti-elenco :is([data-colonna="committente"], [data-voce="committente"]) { display: none; }
+}
+@container (width < 65rem) {
+  .rendiconti-elenco :is([data-colonna="fatturazione"], [data-voce="fatturazione"]) { display: none; }
+}
+@container (width < 54rem) {
+  .rendiconti-elenco :is(table, thead, tbody) { display: block; }
+  .rendiconti-elenco tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: .5rem .75rem;
+    gap: .25rem .75rem;
+  }
+  .rendiconti-elenco th { width: auto; padding: 0; }
+  .rendiconti-elenco th[data-colonna] button { min-height: 2rem; }
+  .rendiconti-elenco th:is([data-colonna="pdf"], [data-colonna="contenuto"], [data-colonna="fatturazione"], [data-colonna="righe"]),
+  .rendiconti-elenco [data-voce="righe"] { display: none; }
+  .rendiconti-elenco td {
+    min-width: 0;
+    max-width: 100%;
+    padding: .125rem 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rendiconti-elenco td:empty { display: none; }
+  .rendiconti-elenco .numero-prefisso { display: inline; }
+  .rendiconti-elenco [data-voce="stato"] { order: 1; margin-left: auto; }
+  .rendiconti-elenco [data-voce="cantiere"] { order: 2; flex-basis: 100%; font-size: .9375rem; color: var(--blu); }
+  .rendiconti-elenco [data-voce="cantiere"] button { white-space: normal; font-weight: 600; }
+  .rendiconti-elenco [data-voce="cantiere"] a { margin-left: auto; padding: .5rem; }
+  .rendiconti-elenco :is([data-voce="committente"], [data-voce="contenuto"]) { display: block; order: 3; flex-basis: 100%; }
+  .rendiconti-elenco [data-voce="contenuto"] button { min-height: 2rem; text-decoration: underline; text-underline-offset: 3px; }
+  .rendiconti-elenco [data-voce="fatturazione"] { order: 4; flex-basis: 100%; }
+  .rendiconti-elenco [data-voce="totale"] { order: 5; font-size: .9375rem; }
+  .rendiconti-elenco [data-voce="pdf"] { order: 6; margin-left: auto; }
+  .rendiconti-elenco [data-voce="pdf"] button { min-height: 2.25rem; }
+}

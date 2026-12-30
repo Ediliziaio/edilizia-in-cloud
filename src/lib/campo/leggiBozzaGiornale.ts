@@ -1,8 +1,10 @@
+import { conImpieghi, colonneImpieghi, type Impiego } from "../../../supabase/functions/_shared/mezziGiornale";
 /**
  * «Prepara dalla giornata»: legge dal browser i dati del giorno, con le regole di
  * accesso di chi preme, e li passa al modulo puro. Quel che l'utente non può
  * leggere non dà errore (le policy rispondono «zero righe»): per questo si avvisa.
  */
+import { collegaAutori } from "./presenzeGiornale";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   COLONNE_DDT_BOZZA, STATI_DDT_NON_ARRIVATO, STATI_RAPPORTINO_BOZZA, commessaDelDdt, componiBozzaGiornale,
@@ -39,7 +41,7 @@ export async function leggiBozzaGiornale(
 
   const [raps, bolle, segnalazioni, foto] = await Promise.all([
     db.from("campo_rapportini")
-      .select("id, user_id, stato, ore_lavorate, ore_straordinario, presenze, descrizione_lavori, materiali_usati, mezzi_usati, meteo, percentuale_avanzamento, autore:profiles!campo_rapportini_user_id_fkey(first_name, last_name)")
+      .select("id, user_id, updated_at, stato, ore_lavorate, ore_straordinario, presenze, fasi_lavorate, descrizione_lavori, materiali_usati, mezzi_usati, meteo, percentuale_avanzamento, autore:profiles!campo_rapportini_user_id_fkey(first_name, last_name)")
       .eq("company_id", companyId).eq("order_id", orderId).eq("data_lavoro", data).in("stato", [...STATI_RAPPORTINO_BOZZA]),
     db.from("ddt_ricezione").select(COLONNE_DDT_BOZZA)
       .eq("company_id", companyId).eq("data_ricezione", data)
@@ -66,11 +68,23 @@ export async function leggiBozzaGiornale(
   }
 
   const bozza = componiBozzaGiornale({
-    rapportini,
+    rapportini: await collegaDipendenti(db, companyId, rapportini),
     ddt: bolle.error ? [] : ((bolle.data ?? []) as unknown as DdtPerBozza[]).filter((d) => commessaDelDdt(d) === orderId),
     segnalazioni: segnalazioni.error ? [] : ((segnalazioni.data ?? []) as SegnalazionePerBozza[]),
     fotoIds: foto.error ? [] : ((foto.data ?? []) as Array<{ id: string }>).map((f) => f.id),
     nomiAutori,
   });
   return { bozza, avvisi };
+}
+
+export async function collegaDipendenti<T extends RapportinoPerBozza>(db: SupabaseClient, companyId:string, righe:T[]) {
+  const ids = [...new Set(righe.flatMap(r=>r.user_id ? [r.user_id] : []))];
+  if (!righe.length) return righe;
+  const impieghi = await db.from("mezzi_giornate").select(colonneImpieghi).eq("company_id",companyId).eq("usato",true).in("rapportino_id",righe.map(r=>r.id));
+  if (impieghi.error) throw new Error("Impossibile verificare il registro mezzi.");
+  const completi=conImpieghi(righe,(impieghi.data??[]) as unknown as Impiego[]);
+  if (!ids.length) return completi;
+  const {data,error} = await db.from("employees").select("id,user_id").eq("company_id",companyId).in("user_id",ids);
+  if (error) throw new Error("Impossibile verificare le anagrafiche delle presenze.");
+  return collegaAutori(completi,data ?? []);
 }

@@ -14,6 +14,7 @@ describe("personeDelGiorno", () => {
     expect(persone).toEqual([
       { chiave: "dip:e2", nome: "Luca Bianchi", ore: 8, rapportiniIds: ["r1"] },
       { chiave: "dip:e1", nome: "Mario Rossi", ore: 7.5, rapportiniIds: ["r1", "r2"] },
+      { chiave: "manuale:r1:2", nome: "Senza anagrafica", ore: 8, rapportiniIds: ["r1"] },
     ]);
   });
 
