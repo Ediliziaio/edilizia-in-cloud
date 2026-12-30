@@ -85180,5 +85180,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "Persoane, firme, utilaje și cantități",
   "Nessuna voce nei rapportini inviati o approvati.": "Nicio poziție în rapoartele trimise sau aprobate.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "Se înregistrează doar utilizarea, fără mutarea utilajelor.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "Pe acest calculator există lucru nesalvat din {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "După acel moment devizul a fost salvat din nou. Dacă reiei acel lucru, înlocuiește versiunea actuală: mai întâi descărcăm o copie a ei.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "Pagina s-a închis înainte de salvare. Rămâne aici până alegi.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "Acest lucru nu se redeschide în editor. Descarcă fișierul și trimite-l la asistență: nu este pierdut.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "Nu este spațiu pe acest calculator pentru a redeschide lucrul. Descarcă fișierul: nu este pierdut.",
+  "Riprendi questo lavoro": "Reia acest lucru",
+  "Scarica il file": "Descarcă fișierul",
+  "Butta via": "Renunță la el",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "Devizul nu se salvează. Nu închide această pagină.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "Programul nu a confirmat încă salvarea.",
+  "Riproviamo da soli.": "Reîncercăm automat.",
+  "Riprova adesso": "Încearcă din nou acum",
+  "Scarica una copia": "Descarcă o copie",
 };
 export default dizionario;

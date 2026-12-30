@@ -169,3 +169,99 @@ it("completa una vecchia bozza dalla planimetria e la riapre senza una seconda s
   expect(mocks.save).toHaveBeenCalledOnce();
   expect(completa).toHaveBeenCalledOnce();
 });
+
+/** 14/12/2026: cinque lavorazioni perse dopo un'ora di salvataggi falliti, detti solo in grigio, e un ricaricamento. */
+describe("quando il salvataggio si ferma", () => {
+  const chiave = `${props.storageKey}:nonsalvato`;
+  const copie = () => JSON.parse(localStorage.getItem(chiave) ?? "[]") as { id: string; bozza: string; revisione: number | null }[];
+  const interrotto = (titolo: string, revisione: number | null = remote.revision) =>
+    localStorage.setItem(chiave, JSON.stringify([{ id: "interrotta", alle: "2026-12-14T10:36:00Z", revisione, bozza: JSON.stringify({ ...remote.bozza, titolo }) }]));
+  const avvisoRipresa = /lavoro non salvato del/;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.backup.mockResolvedValue(new Blob(["copia"]));
+    URL.createObjectURL = vi.fn(() => "blob:copia"); URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const apri = async () => { render(<ComputoCloudEditor {...props} />); await screen.findByText("Titolo remoto"); };
+  const modifica = () => fireEvent.click(screen.getByRole("button", { name: "Modifica test" }));
+
+  it("tiene una copia del lavoro non salvato e la toglie quando il salvataggio riesce", async () => {
+    mocks.save.mockRejectedValueOnce(new Error("Rete assente."));
+    await apri(); modifica();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(copie()).toHaveLength(1); expect(copie()[0]).toMatchObject({ revisione: 2, bozza: expect.stringContaining("Modificato") });
+    await vi.advanceTimersByTimeAsync(11000);
+    expect(mocks.save).toHaveBeenCalledTimes(2); expect(localStorage.getItem(chiave)).toBeNull();
+    expect(stato()).toHaveTextContent("Salvato alle");
+  });
+
+  it("riprova da solo con calma e dopo 45 secondi avvisa col motivo, senza raffiche", async () => {
+    mocks.save.mockRejectedValue(new Error("File locale mancante o non coerente: foto.jpg."));
+    await apri(); modifica();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(mocks.save).toHaveBeenCalledTimes(1); expect(screen.queryByText(/non si sta salvando/)).not.toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(55000);
+    expect(screen.getByRole("alert")).toHaveTextContent(/non si sta salvando.*foto\.jpg/);
+    expect(mocks.save.mock.calls.length).toBeGreaterThan(1); expect(mocks.save.mock.calls.length).toBeLessThan(5);
+    mocks.save.mockImplementation(async (_c: string, _i: string, _s: string, bozza: unknown, revision: number) => ({ revision: revision + 1, bozza }));
+    fireEvent.click(screen.getByRole("button", { name: "Riprova adesso" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("un salvataggio che non risponde e poi fallisce non riparte a raffica", async () => {
+    mocks.save.mockImplementation(() => new Promise((_ok, no) => setTimeout(() => no(new Error("Tempo scaduto.")), 5000)));
+    await apri(); modifica();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("scarica una copia anche se manca un allegato", async () => {
+    mocks.save.mockRejectedValue(new Error("Rete assente.")); mocks.backup.mockRejectedValue(new Error("manca foto"));
+    await apri(); modifica(); await vi.advanceTimersByTimeAsync(56000);
+    fireEvent.click(screen.getByRole("button", { name: "Scarica una copia" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledOnce());
+  });
+
+  it("all'apertura propone il lavoro interrotto e, ripreso, lo salva", async () => {
+    interrotto("Dieci lavorazioni"); await apri();
+    await screen.findByText(avvisoRipresa);
+    fireEvent.click(screen.getByRole("button", { name: "Riprendi questo lavoro" }));
+    await screen.findByText("Dieci lavorazioni");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(mocks.save).toHaveBeenCalledOnce(); expect(mocks.save.mock.calls[0][3]).toMatchObject({ titolo: "Dieci lavorazioni" });
+    expect(localStorage.getItem(chiave)).toBeNull(); expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("se nel frattempo qualcuno ha salvato lo dice, e scarica la versione di adesso prima di sostituirla", async () => {
+    interrotto("Dieci lavorazioni", 1); await apri();
+    await screen.findByText(/salvato di nuovo/);
+    fireEvent.click(screen.getByRole("button", { name: "Riprendi questo lavoro" }));
+    await screen.findByText("Dieci lavorazioni");
+    expect(mocks.backup).toHaveBeenCalledWith(props.storageKey, expect.objectContaining({ titolo: "Titolo remoto" }));
+  });
+
+  it("una modifica nuova, salvata, non cancella il lavoro interrotto: si toglie solo scegliendo", async () => {
+    interrotto("Dieci lavorazioni"); await apri(); modifica();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(mocks.save).toHaveBeenCalledOnce();
+    expect(copie().map(c => c.id)).toEqual(["interrotta"]); expect(screen.getByText(avvisoRipresa)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Butta via" }));
+    expect(localStorage.getItem(chiave)).toBeNull(); expect(screen.queryByText(avvisoRipresa)).not.toBeInTheDocument();
+  });
+
+  it("un lavoro che era già arrivato nel gestionale non si propone", async () => {
+    interrotto(remote.bozza.titolo); await apri();
+    await waitFor(() => expect(localStorage.getItem(chiave)).toBeNull());
+    expect(screen.queryByText(avvisoRipresa)).not.toBeInTheDocument();
+  });
+
+  it("un lavoro illeggibile non si perde: resta e si può scaricare", async () => {
+    localStorage.setItem(chiave, JSON.stringify([{ id: "rotta", alle: "2026-12-14T10:36:00Z", revisione: 2, bozza: '{"voci":3}' }])); await apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Riprendi questo lavoro" }));
+    await screen.findByText(/mandalo all'assistenza/); expect(copie()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Scarica il file" })); expect(URL.createObjectURL).toHaveBeenCalledOnce();
+  });
+});

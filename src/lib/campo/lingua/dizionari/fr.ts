@@ -84898,5 +84898,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "Personnes, entreprises, engins et quantités",
   "Nessuna voce nei rapportini inviati o approvati.": "Aucune entrée dans les rapports envoyés ou approuvés.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "Seule l’utilisation est enregistrée, sans déplacer les engins.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "Il y a sur cet ordinateur du travail non enregistré du {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "Depuis, le métré a été enregistré à nouveau. Si tu reprends ce travail, il remplace la version actuelle : nous en téléchargeons d’abord une copie.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "La page s’est fermée avant l’enregistrement. Il reste ici tant que tu n’as pas choisi.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "Ce travail ne se rouvre pas dans l’éditeur. Télécharge le fichier et envoie-le à l’assistance : il n’est pas perdu.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "Il n’y a pas assez d’espace sur cet ordinateur pour rouvrir le travail. Télécharge le fichier : il n’est pas perdu.",
+  "Riprendi questo lavoro": "Reprendre ce travail",
+  "Scarica il file": "Télécharger le fichier",
+  "Butta via": "Supprimer",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "Le métré ne s’enregistre pas. Ne ferme pas cette page.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "Le logiciel n’a pas encore confirmé l’enregistrement.",
+  "Riproviamo da soli.": "Nous réessayons automatiquement.",
+  "Riprova adesso": "Réessayer maintenant",
+  "Scarica una copia": "Télécharger une copie",
 };
 export default dizionario;
