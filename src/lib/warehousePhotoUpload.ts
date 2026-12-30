@@ -142,7 +142,7 @@ export async function uploadWarehouseDDTToOrders({
       uploaded_by: userId,
       visible_to_customer: false,
       // Senza ambito nasce «riservato»: solo chi amministra la salva e la vede, agli altri è rifiutata.
-      // La bolla può avere i prezzi, quindi sta tra i costi; chi non li vede non può scrivere lì.
+      // La bolla può avere i prezzi, quindi sta tra i costi. Chi non li vede non può scrivere lì.
       access_scope: vedeCosti ? "costi" : "operativo",
     });
 

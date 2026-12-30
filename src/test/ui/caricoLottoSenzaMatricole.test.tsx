@@ -217,7 +217,7 @@ describe("bolla allegata alla commessa", () => {
   it.each([[true, "costi"], [false, "operativo"]])("chi vede i costi: %s → «%s»", async (vedeCosti, ambito) => {
     state.costi = vedeCosti;
     apri({});
-    fireEvent.click(screen.getByRole("button", { name: /DDT arrivo e ordini collegati/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Bolla di arrivo e ordini collegati/ }));
     fireEvent.change(document.getElementById("cr-ddt-file")!, { target: { files: [new File(["%PDF-1.4\nprova"], "bolla.pdf", { type: "application/pdf" })] } });
     await screen.findByText("bolla.pdf");
     fireEvent.click(screen.getByRole("checkbox", { name: /C-1/ }));
