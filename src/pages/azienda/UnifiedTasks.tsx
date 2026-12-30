@@ -749,7 +749,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
             size="sm"
             className="tap-compact sm:hidden h-9 gap-1 px-3"
             disabled={solaLettura}
-            title={creaTitle}
+            data-silvio-passo="attivita" title={creaTitle}
             onClick={() => openNewTask({ assignedTo: user?.id ?? null })}
           >
             <Plus className="h-4 w-4" />
@@ -785,7 +785,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button size="sm" className={BOTTONE_NUOVO} disabled={solaLettura} title={creaTitle} onClick={() => openNewTask({ assignedTo: user?.id ?? null })}>
+            <Button size="sm" className={BOTTONE_NUOVO} disabled={solaLettura} data-silvio-passo="attivita" title={creaTitle} onClick={() => openNewTask({ assignedTo: user?.id ?? null })}>
               <Plus className="size-3.5" />
               {tr("Nuova")}
             </Button>
@@ -841,7 +841,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                   <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{nFiltri}</span>
                 )}
               </Button>
-              {!nellArea && <Button size="sm" className="tap-compact h-9 shrink-0 gap-1 px-3 sm:hidden" disabled={solaLettura} title={creaTitle}
+              {!nellArea && <Button size="sm" className="tap-compact h-9 shrink-0 gap-1 px-3 sm:hidden" disabled={solaLettura} data-silvio-passo="attivita" title={creaTitle}
                 onClick={() => openNewTask({ assignedTo: user?.id ?? null })}>
                 <Plus className="h-4 w-4" />{tr("Nuova")}
               </Button>}
@@ -949,7 +949,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                 <h3 className="font-medium">{tr(totalTasks > 0 ? "Nessuna attività con questi filtri" : "Nessuna attività")}</h3>
                 <p className="mt-1 text-muted-foreground">{totalTasks > 0 ? tr("Ce ne sono {n} in tutto: allarga i filtri o azzerali.", { n: totalTasks }) : tr("Crea la tua prima attività per iniziare")}</p>
                 {totalTasks > 0 ? <Button size="sm" variant="outline" className="mt-3" onClick={azzeraFiltri}>{tr("Azzera filtri")}</Button>
-                  : <Button size="sm" variant="outline" className="mt-3 gap-1" disabled={solaLettura} title={creaTitle} onClick={() => openNewTask({ assignedTo: user?.id ?? null })}><Plus className="size-4" />{tr("Nuova attività")}</Button>}
+                  : <Button size="sm" variant="outline" className="mt-3 gap-1" disabled={solaLettura} data-silvio-passo="attivita" title={creaTitle} onClick={() => openNewTask({ assignedTo: user?.id ?? null })}><Plus className="size-4" />{tr("Nuova attività")}</Button>}
               </div>
             ) : vista === "stats" ? (
               <p role="status">{tr("Statistiche globali non disponibili. Aggiorna il servizio attività.")}</p>

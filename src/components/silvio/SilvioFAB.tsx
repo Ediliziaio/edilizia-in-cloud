@@ -200,6 +200,8 @@ interface MorningBriefing {
   read_at: string | null;
 }
 
+
+
 export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: Props) {
   const tr = useT();
   const navigate = useNavigate();
@@ -296,15 +298,18 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   // quando chatOpen=false). Così non si ricarica ogni apertura: messaggi, query
   // realtime e cache React Query restano vivi tra open/close.
   const [chatHasMounted, setChatHasMounted] = useState(false);
-  useEffect(() => { if (chatOpen) setChatHasMounted(true); }, [chatOpen]);
+
 
   const apriChatDaEvento = useCallback((draft?: string) => {
     setOpen(false);
     if (draft) setChatPrefill(`${Date.now()}::${draft}`);
+    setChatHasMounted(true);
     setChatOpen(true);
   }, []);
   useEffect(() => {
-    if (richiestaChat) apriChatDaEvento(richiestaChat.draft);
+    if (!richiestaChat) return;
+    const frame = requestAnimationFrame(() => apriChatDaEvento(richiestaChat.draft));
+    return () => cancelAnimationFrame(frame);
   }, [richiestaChat, apriChatDaEvento]);
 
   // Listener globale per aprire il sheet da componenti esterni (es. il bell
@@ -324,8 +329,11 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
     window.addEventListener("silvio:open-chat", openHandler);
     // Compatibilità con il flag delle vecchie barre di navigazione.
     if ((window as unknown as { __silvioOpenPending?: boolean }).__silvioOpenPending) {
-      (window as unknown as { __silvioOpenPending?: boolean }).__silvioOpenPending = false;
-      setChatOpen(true);
+      const frame = requestAnimationFrame(() => {
+        (window as unknown as { __silvioOpenPending?: boolean }).__silvioOpenPending = false;
+        apriChatDaEvento();
+      });
+      return () => { cancelAnimationFrame(frame); window.removeEventListener("silvio:open-chat", openHandler); };
     }
     return () => window.removeEventListener("silvio:open-chat", openHandler);
   }, [apriChatDaEvento, ascoltaEventi]);
@@ -341,7 +349,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
 
   const currentTip = useMemo(() => KNOW_HOW_TIPS[tipIdx], [tipIdx]);
 
-  const pageContextLabel = useMemo(() => {
+  const pageContextLabel = (() => {
     if (pageContext?.route_label) return pageContext.route_label;
     if (location.pathname.includes("/cruscotto")) return "Cruscotto aziendale";
     if (location.pathname.includes("/contenuti-multimediali")) return "EiC Drive";
@@ -353,7 +361,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
     if (location.pathname.startsWith("/admin/ai")) return "AI Operatività";
     if (location.pathname.startsWith("/admin/")) return "Area Superadmin";
     return "Pagina corrente";
-  }, [location.pathname, pageContext?.route_label]);
+  })();
 
   // Priorità solo dal briefing del mattino: senza briefing niente sezione e
   // niente badge (prima c'erano tre voci fisse e il badge diceva «3 priorità»).
@@ -367,11 +375,8 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   const openChat = (prefill?: string) => {
     const cleanPrefill = prefill?.trim() ?? "";
     setOpen(false);
-    if (cleanPrefill) {
-      setChatPrefill(`${Date.now()}::${cleanPrefill}`);
-      setQuickPrompt("");
-    }
-    setChatOpen(true);
+    if (cleanPrefill) setQuickPrompt("");
+    apriChatDaEvento(cleanPrefill);
   };
 
   const handleQuickPrompt = (event: FormEvent<HTMLFormElement>) => {

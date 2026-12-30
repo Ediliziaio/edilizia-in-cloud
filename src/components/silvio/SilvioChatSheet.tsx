@@ -1,3 +1,4 @@
+import { ComandoLocale } from "./ComandoLocale";
 import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessaggio";
 /**
  * SilvioChatSheet — Chat embedded con Silvio dentro un Sheet laterale.
@@ -292,11 +293,20 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   // Vedi useSilvioPageContext per le route mappate.
   const pageContext = useSilvioPageContext();
   const [ignoredContextPath, setIgnoredContextPath] = useState<string | null>(null);
-  const activePageContext = pageContext?.route_path === ignoredContextPath ? null : pageContext;
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const userId = user?.id;
-  const contextLabel = useSilvioContextLabel(pageContext, companyId, userId, open);
+  // Solo per questa finestra, senza salvare identificativi o testi sul dispositivo.
+  const scopeContesto = JSON.stringify([mode, companyId, userId]);
+  const [pausa, setPausa] = useState<string | null>(null);
+  const sospeso = pausa === scopeContesto;
+  useEffect(() => {
+    if (!pausa) return;
+    const timer = window.setTimeout(() => setPausa(null), 3600000);
+    return () => window.clearTimeout(timer);
+  }, [pausa]);
+  const activePageContext = sospeso || pageContext?.route_path === ignoredContextPath ? null : pageContext;
+  const contextLabel = useSilvioContextLabel(activePageContext, companyId, userId, open);
   const qc = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   // v8.6.75 — Input dedicato per la camera: stesso onChange ma con
@@ -347,7 +357,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
 
   // v8.6.74 — Hold-to-talk pattern (WhatsApp-style):
   //   tap rapido sul mic     → modalità classica: registra → preview → conferma
-  //   premi e tieni (>250ms) → modalità rapida: registra → rilascia per inviare
+  //   premi e tieni (>250ms) → modalità rapida: registra → rilascia per riascoltare
   const [holdRecording, setHoldRecording] = useState(false);
   const ignoreClick = useRef(false);
   const micRequest = useRef(0);
@@ -769,10 +779,6 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
           toast.warning(tr("Nessun audio registrato — controlla il microfono e riprova."));
           return;
         }
-        if (hold) {
-          void transcribeAudio(audioBlob);
-          return;
-        }
         const url = URL.createObjectURL(audioBlob);
         setPendingAudio({ blob: audioBlob, url, durationSec: elapsedSec });
       };
@@ -1083,6 +1089,10 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   const handleSend = () => {
     const hasContent = draft.trim() || attachments.some((a) => a.storagePath);
     if (!hasContent || sending) return;
+    if (navigator.onLine === false) {
+      toast.error(tr("Sei offline. La bozza resta qui. Controllala e inviala al ritorno della rete."));
+      return;
+    }
     scrollToBottom();
     setSending(true);
     sendMutation.mutate();
@@ -1196,6 +1206,9 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                   {tr("Email triage")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setPausa(sospeso ? null : scopeContesto)}>
+                  {sospeso ? tr("Riattiva i riferimenti alle pagine") : tr("Sospendi i riferimenti alle pagine per un’ora")}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate("/azienda/assistente-ai")}>
                   <Users className="h-3.5 w-3.5 mr-2 text-slate-500" />
                   {tr("Le 18 personas AI")}
@@ -1219,7 +1232,10 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         </SheetHeader>
         {pageContext && <SilvioContextBar context={pageContext} enabled={!!activePageContext}
           entityLabel={contextLabel} companyName={effectiveCompany?.name}
-          onToggle={() => setIgnoredContextPath(activePageContext ? pageContext.route_path : null)} />}
+          onToggle={() => {
+            if (sospeso) setPausa(null);
+            setIgnoredContextPath(activePageContext ? pageContext.route_path : null);
+          }} />}
 
         {/* Messages area */}
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto px-3 py-3 bg-slate-50">
@@ -1427,7 +1443,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
 
         {/* Hold-to-talk overlay — appare quando l'utente sta tenendo premuto
             il mic in modalità rapida. Pattern WhatsApp: indicatore rosso con
-            timer + suggerimento "rilascia per inviare". */}
+            timer + suggerimento "rilascia per riascoltare". */}
         {recording && holdRecording && (
           <div className="border-t bg-red-50/90 backdrop-blur px-4 py-2 flex items-center gap-3 text-sm shrink-0">
             <span className="flex items-center justify-center h-7 w-7 rounded-full bg-red-500 shrink-0 animate-pulse">
@@ -1436,7 +1452,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-red-900 leading-tight">{tr("Registrazione · {n}s", { n: Math.floor(recordingMs / 1000) })}</p>
               <p className="text-[11px] text-red-700 leading-tight">
-                {tr("Rilascia per inviare l'audio")}
+                {tr("Rilascia per riascoltare e scegliere se trascrivere")}
               </p>
             </div>
             <span className="flex h-2 w-2 rounded-full bg-red-500 animate-ping" />
@@ -1475,6 +1491,8 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               />
             </div>
           )}
+          {mode === "azienda" && open && draft.trim() && !sending && !attachments.length &&
+            <ComandoLocale testo={draft} apri={(url, mostra) => { onOpenChange(false); if (url) navigate(url, mostra ? { state: { silvioPassi: Date.now() } } : undefined); }} />}
           <div className="flex gap-2 items-end">
             {/* Hidden file input */}
             <input
@@ -1706,7 +1724,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                         : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95"
                     }`}
                     aria-label={recording ? tr("Ferma registrazione") : tr("Tap registra · Tieni premuto per audio veloce")}
-                    title={recording ? tr("Ferma registrazione") : tr("Tap = registra · Tieni premuto = audio veloce (rilascia per inviare)")}
+                    title={recording ? tr("Ferma registrazione") : tr("Tap = registra · Tieni premuto = audio veloce (rilascia per riascoltare)")}
                   >
                     <Mic className="h-5 w-5 sm:h-4 sm:w-4" />
                   </Button>

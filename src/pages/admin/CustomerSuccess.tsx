@@ -1,3 +1,4 @@
+import { misureProve, oreAlPrimoPasso } from "@/lib/customer-os/proveAvvio";
 import { progressForCompany } from "@/lib/customer-os/csQuality";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { useState, useMemo } from "react";
@@ -253,10 +254,15 @@ export default function AdminOnboardingConfig() {
         const pending = required.filter(st => !done.some(c => c.step_id === st.id));
         const label = a.status === "completed" ? "Chiuso" : a.status !== "in_progress" ? a.status
           : !required.length ? "Verifica modello" : state.ready ? "Requisiti completati" : state.stalled ? "Fermo da 7+ giorni" : "In corso";
-        return [{ ...a, ...state, label, name: company.name, total: required.length, pending: pending.map(st => st.title).join(" · ") }];
+        return [{ ...a, ...state, label, prova: company.status === "trial",
+          primoPassoOre: oreAlPrimoPasso(a.started_at, done), mancanti: pending.map(st => st.title), name: company.name, total: required.length, pending: pending.map(st => st.title).join(" · ") }];
       }).sort((a,b) => Number(b.stalled) - Number(a.stalled) || a.name.localeCompare(b.name, "it"));
     },
   });
+
+  const [soloProve, setSoloProve] = useState(false);
+  const prove = misureProve(progress.data ?? []);
+  const visibili = (progress.data ?? []).filter(r => !soloProve || r.prova);
 
   // Lookup maps
   const statsById = useMemo(() => {
@@ -534,16 +540,41 @@ export default function AdminOnboardingConfig() {
         { nome: "Completamento", valore: globalStats.completionRate !== null ? `${globalStats.completionRate}%` : "—", spiega: globalStats.totalAssignments > 0 ? `${globalStats.totalCompleted} su ${globalStats.totalAssignments}` : "Nessun percorso assegnato" },
       ]} />
 
+      {showProgress && progress.isSuccess && (
+        <section className="space-y-2" aria-label="Prove in corso">
+          <NumeriPagina titolo="Prove in corso" numeri={[
+            { nome: "Percorsi in prova", valore: prove.totale, spiega: "Solo aziende in prova con un modello assegnato" },
+            { nome: "Requisiti raggiunti", valore: prove.requisiti, spiega: "Tutti i passi obbligatori completati" },
+            { nome: "Fermi da 7 giorni", valore: prove.ferme, tono: prove.ferme ? "attenzione" : "neutro" },
+            { nome: "Primo passo", valore: prove.mediana === null ? "—" : prove.mediana.toLocaleString("it-IT", { maximumFractionDigits: 1 }) + " h",
+              spiega: "Tempo mediano dall’avvio su " + prove.campione + " percorsi con orari validi" },
+          ]} />
+          {prove.ferme > 0 && <details className="text-sm">
+            <summary className="cursor-pointer">Prove ferme da ricontattare · prima quelle senza orario del primo passo</summary>
+            <ul className="space-y-2 py-2">{(progress.data ?? []).filter(r => r.prova && r.stalled)
+              .sort((a,b) => Number(a.primoPassoOre !== null) - Number(b.primoPassoOre !== null) || b.remaining - a.remaining)
+              .slice(0,5).map(r => <li key={r.company_id}>
+                <Link className="underline" to={`/admin/aziende/${r.company_id}?tab=onboarding`}>{r.name}</Link>
+                {" · "}{r.primoPassoOre === null ? "Primo passo senza orario valido" : "Avvio interrotto"} · {r.mancanti[0] ?? "Verifica percorso"}
+                <PianificaRichiamo azienda={r.company_id} nome={r.name} motivo={r.pending && `Avvio da completare: ${r.pending}`} />
+              </li>)}</ul>
+          </details>}
+          {prove.ostacoli.length > 0 && <p className="text-sm">Passi mancanti più frequenti nelle prove ferme · {prove.ostacoli.map(o => o.titolo + " (" + o.numero + ")").join(" · ")}</p>}
+          <Button size="sm" variant="outline" aria-pressed={soloProve} onClick={() => setSoloProve(v => !v)}>
+            {soloProve ? "Mostra anche le aziende attive" : "Mostra solo le prove"}
+          </Button>
+        </section>
+      )}
       {showProgress ? (
         <Riquadro pieno titolo="Avanzamento aziende"
           nota={progress.data ? `${progress.data.length} aziende attive e in prova, demo escluse · ${progress.data.filter(r => r.ready).length} con requisiti completati da chiudere · ${progress.data.filter(r => r.stalled).length} ferme da almeno 7 giorni` : "Aziende attive e in prova, demo escluse"}>
           {progress.isError ? (
             <Avviso critico className="m-3" azioni={<Button variant="outline" size="sm" onClick={() => void progress.refetch()}>Riprova</Button>}>Dati incompleti.</Avviso>
-          ) : !progress.data ? <Skeleton className="m-3 h-24" /> : !progress.data.length ? (
-            <StatoVuoto icona={ListChecks} titolo="Nessuna azienda con un percorso di avvio" />
+          ) : !progress.data ? <Skeleton className="m-3 h-24" /> : !visibili.length ? (
+            <StatoVuoto icona={ListChecks} titolo={soloProve ? "Nessuna prova con percorso assegnato" : "Nessuna azienda con un percorso di avvio"} />
           ) : (
-            <ElencoTabella nome="Avanzamento aziende" righe={progress.data} chiave={(r) => r.company_id} comandi={(r) => <PianificaRichiamo azienda={r.company_id} nome={r.name} motivo={r.pending && `Avvio da completare: ${r.pending}`} />} colonne={[
-              { titolo: "Azienda", cella: (r) => <Link to={`/admin/aziende/${r.company_id}?tab=onboarding`} className="hover:underline">{r.name}</Link>, classe: "max-w-64 truncate", suggerimento: (r) => r.name },
+            <ElencoTabella nome="Avanzamento aziende" righe={visibili} chiave={(r) => r.company_id} comandi={(r) => <PianificaRichiamo azienda={r.company_id} nome={r.name} motivo={r.pending && `Avvio da completare: ${r.pending}`} />} colonne={[
+              { titolo: "Azienda", cella: (r) => <Link to={`/admin/aziende/${r.company_id}?tab=onboarding`} className="hover:underline">{r.name}{r.prova ? " · Prova" : ""}</Link>, classe: "max-w-64 truncate", suggerimento: (r) => r.name },
               ...(templates.length > 1 ? [{ titolo: "Modello", cella: (r: NonNullable<typeof progress.data>[number]) => templates.find(t => t.id === r.template_id)?.name ?? "—", classe: "max-w-56 truncate" }] : []),
               { titolo: "Iniziato", numero: true, cella: (r) => r.started_at ? formatDistanceToNow(new Date(r.started_at), { addSuffix: true, locale: it }) : "—" },
               { titolo: "Obbligatori", numero: true, cella: (r) => r.total ? (r.total - r.remaining) + "/" + r.total : "—" },

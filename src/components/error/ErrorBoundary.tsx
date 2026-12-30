@@ -1,3 +1,4 @@
+import { diagnosticaPagina } from "../../../supabase/functions/_shared/diagnosticaPagina";
 import React from "react";
 import { chunkRecoveryState, MAX_CHUNK_RELOADS, reserveChunkRecovery, navigateChunkRecovery, isChunkRecoveryCurrent, releaseChunkRecovery, resetChunkRecovery, type ChunkRecoveryAttempt } from "@/lib/chunkRecovery";
 import { AlertTriangle, RefreshCw, Home, LifeBuoy, CheckCircle2, Loader2 } from "lucide-react";
@@ -33,8 +34,9 @@ interface State {
   error: Error | null;
   componentStack: string | null;
   /** Stato invio ticket assistenza super-admin */
-  ticketState: "idle" | "submitting" | "success" | "error";
-  ticketError: string | null;
+  shareArea: boolean;
+  reference: string | null;
+  ticketState: "idle" | "submitting" | "success" | "saved" | "error";
 }
 
 /**
@@ -55,8 +57,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
       hasError: false,
       error: null,
       componentStack: null,
+      shareArea: false,
+      reference: null,
       ticketState: "idle",
-      ticketError: null,
     };
   }
 
@@ -65,8 +68,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
       hasError: true,
       error,
       componentStack: null,
+      shareArea: false,
+      reference: null,
       ticketState: "idle",
-      ticketError: null,
     };
   }
 
@@ -100,13 +104,16 @@ export class ErrorBoundary extends React.Component<Props, State> {
     });
   }
 
-  /**
-   * Invia ticket assistenza al super-admin (Florin) tramite edge function.
-   * La function invia anche email a flo.andriciuc@gmail.com (mittente comune, da Elastic Email).
-   */
+  private invioInCorso = false;
+  private diagnostic = (include = this.state.shareArea) =>
+    diagnosticaPagina(this.state.error?.name, include ? window.location.pathname : null);
+
   handleSendTicket = async () => {
-    if (this.state.ticketState === "submitting") return;
-    this.setState({ ticketState: "submitting", ticketError: null });
+    if (this.invioInCorso || !["idle", "error"].includes(this.state.ticketState)) return;
+    this.invioInCorso = true;
+    const diagnostic = this.diagnostic();
+    const currentError = this.state.error;
+    this.setState({ ticketState: "submitting" });
 
     try {
       const { data: session } = await supabase.auth.getSession();
@@ -118,26 +125,22 @@ export class ErrorBoundary extends React.Component<Props, State> {
       const res = await fetch(url, {
         method: "POST",
         headers,
-        body: JSON.stringify({
-          error_name: this.state.error?.name ?? "Error",
-          error_message: this.state.error?.message ?? "Errore sconosciuto",
-          stack: this.state.error?.stack?.substring(0, 2000) ?? "",
-          component_stack: this.state.componentStack ?? "",
-          url: window.location.href,
-          user_agent: navigator.userAgent,
-        }),
+        body: JSON.stringify(diagnostic),
       });
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `HTTP ${res.status}`);
+      const result = res.ok ? await res.json() : null;
+      if (result?.ok !== true || typeof result.ticket_id !== "string" || !result.ticket_id.trim()) {
+        throw new Error("ticket_unconfirmed");
       }
-      this.setState({ ticketState: "success" });
-    } catch (e) {
+      if (currentError !== this.state.error) return;
+      this.setState({ reference: result.ticket_id, ticketState: result.emailed === true ? "success" : "saved" });
+    } catch {
+      if (currentError !== this.state.error) return;
       this.setState({
         ticketState: "error",
-        ticketError: e instanceof Error ? e.message : "Errore invio ticket",
       });
+    } finally {
+      this.invioInCorso = false;
     }
   };
 
@@ -172,8 +175,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
       hasError: false,
       error: null,
       componentStack: null,
+      shareArea: false,
+      reference: null,
       ticketState: "idle",
-      ticketError: null,
     });
   };
 
@@ -183,8 +187,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
       hasError: false,
       error: null,
       componentStack: null,
+      shareArea: false,
+      reference: null,
       ticketState: "idle",
-      ticketError: null,
     });
     window.location.href = "/";
   };
@@ -368,19 +373,33 @@ export class ErrorBoundary extends React.Component<Props, State> {
             </Button>
           </div>
 
-          {/* Bottone "Invia ticket assistenza" — chiama send-error-ticket
-              che logga su system_health_metrics + manda email a flo.andriciuc@gmail.com */}
           <div className="mt-6 pt-6 border-t border-border w-full max-w-md">
-            {this.state.ticketState === "success" ? (
+            {this.state.ticketState === "success" || this.state.ticketState === "saved" ? (
               <div className="flex items-center justify-center gap-2 text-emerald-600 text-sm font-medium">
                 <CheckCircle2 className="h-5 w-5" />
-                <span>{t("Ticket inviato. Florin ha ricevuto la notifica.")}</span>
+                <span>{this.state.ticketState === "success"
+                  ? t("Richiesta ricevuta. Notifica email inviata.")
+                  : t("Richiesta ricevuta. Invio dell’email non confermato. Non serve reinviare la richiesta.")}
+                  <small className="block break-all">{t("Riferimento")} {this.state.reference}</small></span>
               </div>
             ) : (
               <>
                 <p className="text-xs text-muted-foreground mb-3 text-center">
-                  {t("Hai bisogno di assistenza immediata? Florin (super admin) riceverà subito un'email con tutti i dettagli per intervenire.")}
+                  {t("Invia una segnalazione tecnica all’assistenza. Il sistema proverà anche ad avvisare il team via email.")}
                 </p>
+                <div className="mb-3 rounded-md border p-3 text-left text-xs space-y-2">
+                  <strong>{t("Dati condivisi con il team")}</strong>
+                  <p>{this.diagnostic().error_name} · {t("Impossibile visualizzare la pagina")}</p>
+                  <p>{t("Se hai effettuato l’accesso, il team riceve anche nome, email e azienda del profilo.")}</p>
+                  {this.diagnostic(true).url !== "Non condivisa" && (
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={this.state.shareArea}
+                        disabled={this.state.ticketState === "submitting"}
+                        onChange={event => this.setState({ shareArea: event.target.checked })} />
+                      {t("Includi la sezione")} {this.diagnostic(true).url}
+                    </label>
+                  )}
+                </div>
                 <Button
                   onClick={this.handleSendTicket}
                   disabled={this.state.ticketState === "submitting"}
@@ -399,9 +418,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
                     </>
                   )}
                 </Button>
-                {this.state.ticketState === "error" && this.state.ticketError && (
+                {this.state.ticketState === "error" && (
                   <p className="text-xs text-destructive mt-2 text-center">
-                    {t("Errore invio: {errore}. Riprova o contatta l'assistenza via WhatsApp.", { errore: this.state.ticketError ?? "" })}
+                    {t("Registrazione della richiesta non confermata. Contatta l’assistenza via WhatsApp.")}
                   </p>
                 )}
               </>

@@ -2128,7 +2128,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           <QuoteCard title={t("Cliente e lavoro")} icon={<ClipboardList className="h-4 w-4" />}>
             <div className="space-y-4">
               {/* Customer with inline creation */}
-              <div className="space-y-2">
+              <div data-silvio-passo="cliente" className="space-y-2">
                 <Label htmlFor="customer">{t("Cliente *")}</Label>
                 <div className="flex gap-2">
                   <Controller
@@ -2190,7 +2190,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               </div>
 
               {/* Indirizzo cantiere (luogo dei lavori) — precompilato dal cliente */}
-              <div className="space-y-2">
+              <div data-silvio-passo="cantiere" className="space-y-2">
                 <AddressAutocomplete
                   label={t("Indirizzo cantiere / luogo dei lavori")}
                   searchPlaceholder={t("Cerca via, civico o città...")}

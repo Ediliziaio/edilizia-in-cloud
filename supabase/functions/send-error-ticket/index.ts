@@ -1,30 +1,5 @@
-/**
- * send-error-ticket — Riceve dettagli errore dall'ErrorBoundary del frontend
- * e invia notifica email a flo.andriciuc@gmail.com + log su system_health_metrics
- * con flag ticket_opened=true.
- *
- * Permette al super-admin di reagire immediatamente ai crash in prod senza
- * dover aspettare report frammentari dagli utenti.
- *
- * Endpoint POST:
- *   {
- *     error_name: string,
- *     error_message: string,
- *     stack?: string,
- *     component_stack?: string,
- *     url: string,
- *     user_agent: string,
- *     extra_note?: string (testo opzionale utente)
- *   }
- *
- * Auth: Bearer (utente loggato). Estrae nome e cognome del profilo + company.name dal token.
- *
- * Output:
- *   { ok: true, ticket_id: uuid, emailed: boolean }
- */
-
-// deno-lint-ignore-file no-explicit-any
-
+// Segnalazioni manuali di errore. Accetta anche i vecchi client ma scarta i dettagli liberi.
+import { diagnosticaPagina } from "../_shared/diagnosticaPagina.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
@@ -34,16 +9,6 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 // Destinatario fisso super-admin
 const SUPER_ADMIN_EMAIL = "notificheotm@gmail.com";
-
-interface TicketBody {
-  error_name: string;
-  error_message: string;
-  stack?: string;
-  component_stack?: string;
-  url: string;
-  user_agent: string;
-  extra_note?: string;
-}
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -76,7 +41,7 @@ Deno.serve(async (req) => {
           .select("first_name, last_name, company_id")
           .eq("id", userId)
           .maybeSingle();
-        if (profileError) console.error("[send-error-ticket] profilo non leggibile:", profileError.message);
+        if (profileError) console.error("[send-error-ticket] profilo non leggibile");
         if (profile) {
           userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null;
           companyId = profile.company_id as string | null;
@@ -93,10 +58,11 @@ Deno.serve(async (req) => {
     }
 
     // ─── Parse body ───────────────────────────────────────────────────────
-    const body = (await req.json()) as TicketBody;
-    if (!body.error_message || !body.url) {
-      return json({ error: "error_message + url required" }, 400, corsHeaders);
+    const input = await req.json();
+    if (typeof input?.error_message !== "string" || !input.error_message || typeof input.url !== "string" || !input.url) {
+      return json({ error: "invalid_ticket" }, 400, corsHeaders);
     }
+    const body = diagnosticaPagina(input.error_name, input.url);
 
     const timestamp = new Date().toISOString();
     const userLabel = userName || userEmail || "Utente anonimo";
@@ -105,7 +71,7 @@ Deno.serve(async (req) => {
     // ─── Log su system_health_metrics ─────────────────────────────────────
     let ticketId: string | null = null;
     try {
-      const { data: inserted } = await supabase
+      const { data: inserted, error: insertError } = await supabase
         .from("system_health_metrics")
         .insert({
           metric_type: "error_ticket_user",
@@ -119,24 +85,29 @@ Deno.serve(async (req) => {
             company_id: companyId,
             company_name: companyName,
             url: body.url,
-            user_agent: body.user_agent?.substring(0, 300) ?? "",
-            stack: body.stack?.substring(0, 2000) ?? null,
-            component_stack: body.component_stack?.substring(0, 1500) ?? null,
-            extra_note: body.extra_note?.substring(0, 1000) ?? null,
             timestamp,
           },
         })
         .select("id")
         .maybeSingle();
-      ticketId = (inserted?.id as string | null) ?? null;
-    } catch (e) {
-      console.warn("[send-error-ticket] insert health metric failed", e);
+      if (insertError) {
+        console.error("[send-error-ticket] insert_failed");
+      } else if (typeof inserted?.id === "string" && inserted.id.trim()) {
+        ticketId = inserted.id.trim();
+      } else {
+        console.error("[send-error-ticket] missing_id");
+      }
+    } catch {
+      console.error("[send-error-ticket] insert_exception");
+    }
+    if (!ticketId) {
+      return json({ ok: false, ticket_id: null, emailed: false, error: "ticket_unconfirmed" }, 500, corsHeaders);
     }
 
     // ─── Email al super admin, dal mittente comune ────────────────────────
     let emailed = false;
     try {
-      const subject = `Errore EiC — ${companyLabel} — ${shortPath(body.url)}`;
+      const subject = `Errore EiC — ${companyLabel} — ${body.url}`;
       const html = buildEmailHtml({
         userLabel,
         userEmail,
@@ -145,10 +116,6 @@ Deno.serve(async (req) => {
         url: body.url,
         errorName: body.error_name,
         errorMessage: body.error_message,
-        stack: body.stack,
-        componentStack: body.component_stack,
-        userAgent: body.user_agent,
-        extraNote: body.extra_note,
         timestamp,
         ticketId,
       });
@@ -166,15 +133,15 @@ Deno.serve(async (req) => {
       });
       emailed = inviata.ok;
       if (!inviata.ok) console.error("[send-error-ticket] email non inviata", inviata.status);
-    } catch (e) {
-      console.error("[send-error-ticket] email send failed", e);
+    } catch {
+      console.error("[send-error-ticket] email send failed");
     }
 
     return json({ ok: true, ticket_id: ticketId, emailed }, 200, corsHeaders);
-  } catch (e) {
-    console.error("[send-error-ticket] error", e);
+  } catch {
+    console.error("[send-error-ticket] error");
     return json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
+      { error: "ticket_unconfirmed" },
       500,
       corsHeaders,
     );
@@ -182,15 +149,6 @@ Deno.serve(async (req) => {
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function shortPath(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.pathname.substring(0, 60);
-  } catch {
-    return url.substring(0, 60);
-  }
-}
 
 function escapeHtml(s: string): string {
   return String(s ?? "")
@@ -209,16 +167,12 @@ interface EmailParams {
   url: string;
   errorName: string;
   errorMessage: string;
-  stack?: string;
-  componentStack?: string;
-  userAgent: string;
-  extraNote?: string;
   timestamp: string;
   ticketId: string | null;
 }
 
 function buildEmailHtml(p: EmailParams): string {
-  const path = shortPath(p.url);
+  const path = p.url;
   const userEmailLine = p.userEmail ? ` (${escapeHtml(p.userEmail)})` : "";
   return `<!DOCTYPE html>
 <html lang="it">
@@ -245,24 +199,13 @@ function buildEmailHtml(p: EmailParams): string {
     <h2 style="font-size:14px;margin:24px 0 8px;color:#374151">Errore</h2>
     <pre style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:12px;color:#991b1b;font-size:12px;overflow-x:auto;margin:0;white-space:pre-wrap;word-break:break-word"><strong>${escapeHtml(p.errorName || "Error")}</strong>: ${escapeHtml(p.errorMessage)}</pre>
 
-    ${p.extraNote ? `<h2 style="font-size:14px;margin:24px 0 8px;color:#374151">Nota dell'utente</h2><p style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:12px;font-size:13px;margin:0;color:#92400e;font-style:italic;white-space:pre-wrap">${escapeHtml(p.extraNote)}</p>` : ""}
-
-    ${p.componentStack ? `<details style="margin-top:24px"><summary style="cursor:pointer;font-size:13px;color:#6b7280;font-weight:600">Component Stack (React)</summary><pre style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:12px;font-size:11px;overflow-x:auto;margin:8px 0 0;color:#374151;white-space:pre-wrap">${escapeHtml(p.componentStack.substring(0, 1500))}</pre></details>` : ""}
-
-    ${p.stack ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px;color:#6b7280;font-weight:600">Stack Trace</summary><pre style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:12px;font-size:11px;overflow-x:auto;margin:8px 0 0;color:#374151;white-space:pre-wrap">${escapeHtml(p.stack.substring(0, 2000))}</pre></details>` : ""}
-
-    <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb">
-      <p style="font-size:11px;color:#9ca3af;margin:0">User-Agent: ${escapeHtml(p.userAgent.substring(0, 200))}</p>
-      <p style="font-size:11px;color:#9ca3af;margin:4px 0 0">URL completa: <a href="${escapeHtml(p.url)}" style="color:#3b82f6">${escapeHtml(p.url.substring(0, 100))}</a></p>
-    </div>
-
     <p style="font-size:11px;color:#9ca3af;margin:24px 0 0;text-align:center">Inviato automaticamente da EdiliziaInCloud · ErrorBoundary</p>
   </div>
 </body>
 </html>`;
 }
 
-function json(payload: any, status: number, headers: Record<string, string>) {
+function json(payload: unknown, status: number, headers: Record<string, string>) {
   return new Response(JSON.stringify(payload), {
     status,
     headers: { ...headers, "Content-Type": "application/json" },
