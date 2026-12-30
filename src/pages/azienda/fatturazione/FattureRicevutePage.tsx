@@ -3,7 +3,7 @@ import { pilotaEstere } from "@/lib/fatturazione/estere";
 import { EsterePilota } from "@/components/fatturazione/EsterePilota";
 import { corrispondePagamento, filtroPagamento, pagamentiRicevute, type FiltroPagamento } from "@/lib/fatturazione/filtroPagamentoRicevute";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
-import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
+import { classificaConfermate, fattureDaClassificare, limiteConferma } from "../../../../shared/finance/classificazioneLotti";
 import { RigheContiVisibili } from "@/components/fatturazione/RigheContiVisibili";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { etichettaPagamento, conflittoPagamento, saldoRicevutaConfermato } from "@/lib/fatturazione/saldoDocumento";
@@ -606,7 +606,7 @@ export default function FattureRicevutePage() {
     if (perPagare.isPending) return;
     perPagare.mutate(f.id, { onSuccess: (costId) => setPagaCosto({ costId, importo }) });
   };
-  const [confermaClassifica, setConfermaClassifica] = useState(false);
+  const [confermaClassifica, setConfermaClassifica] = useState<{ azienda: string; ids: string[] } | null>(null);
   const [classProgress, setClassProgress] = useState<{ fatte: number; totale: number } | null>(null);
   // Mobile: anno e stato in un pannello dal basso; una fattura si apre in un
   // riquadro dal basso con i numeri e «Contabilizza».
@@ -878,7 +878,7 @@ export default function FattureRicevutePage() {
     // Fatture importate senza importi (es. cassetto SDI Aruba): il totale le
     // conta come 0 → lo dichiariamo, così il KPI non sembra falsato.
     const senzaImporto = fatture.filter((f) => f.totale_documento == null).length;
-    const daClassificare = fatture.filter((f) => !f.categoria_ai).length;
+    const daClassificare = fattureDaClassificare(fatture).length;
     // Bollo, cassa o dati incompleti: quello che imponibile e IVA non spiegano si dice, non si nasconde.
     const altro = Math.round((importoTotale - imponibile - iva) * 100) / 100;
     return { totale, nonLette, contabilizzate, importoTotale, imponibile, iva, altro, senzaImporto, daClassificare };
@@ -1130,6 +1130,7 @@ export default function FattureRicevutePage() {
   const [aziendaSelezione, setAziendaSelezione] = useState(companyId);
   if (aziendaSelezione !== companyId) {
     setAziendaSelezione(companyId);
+    setConfermaClassifica(null);
     setSelezionate(new Set());
   }
   const cambiaSelezione = useCallback((id: string, dentro: boolean) => {
@@ -1235,17 +1236,14 @@ export default function FattureRicevutePage() {
     onError: (e) => toast.error(tr("Contabilizzazione non riuscita"), { description: e.message }),
   });
 
-  // Classificazione AI delle fatture non ancora categorizzate. La edge ne
-  // prende al massimo 50 per chiamata, quindi qui si cicla finche' ne restano:
-  // su uno storico appena importato sono centinaia e un solo giro lascerebbe
-  // il lavoro a meta' senza dirlo.
+  const daClassificare = useMemo(() => fattureDaClassificare(filtered).slice(0, limiteConferma), [filtered]);
   const classificaMutation = useMutation({
-    mutationFn: async () => {
-      const daFare = fatture.filter((f) => !f.categoria_ai).length;
+    mutationFn: async ({ azienda, ids }: { azienda: string; ids: string[] }) => {
+      const daFare = ids.length;
       setClassProgress({ fatte: 0, totale: daFare });
-      return classificaLotti(async (escluse) => {
+      return classificaConfermate(azienda, ids, async (body) => {
         const { data, error } = await supabase.functions.invoke("ai-fattura-classify", {
-          body: { company_id: companyId, classify_unclassified: true, limit: 25, escluse },
+          body,
           timeout: 145_000,
         });
         if (error) {
@@ -1261,7 +1259,7 @@ export default function FattureRicevutePage() {
         if (data?.success !== true || !Array.isArray(data.classified))
           throw new Error(tr("Risposta incompleta. Ricarica le fatture prima di riprovare."));
         return data.classified;
-      }, (fatte) => setClassProgress({ fatte, totale: Math.max(daFare, fatte) }));
+      }, (fatte) => setClassProgress({ fatte, totale: daFare }));
     },
     retry: false,
     onSuccess: ({ fatte, fallite, daVerificare, interrotto }) => {
@@ -1460,13 +1458,13 @@ export default function FattureRicevutePage() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {verificaPartite}
           <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {puoClassificare && kpi.daClassificare > 0 && (
+          {puoClassificare && companyId && (daClassificare.length > 0 || classProgress !== null) && (
             <Button
               variant="outline"
               size="sm"
               className={BOTTONE_SECONDARIO}
-              onClick={() => setConfermaClassifica(true)}
-              disabled={classProgress !== null}
+              onClick={() => setConfermaClassifica({ azienda: companyId, ids: daClassificare })}
+              disabled={classProgress !== null || !puoInBlocco || erroreFatture || erroreRiferimenti || (usaIndice && ricercaIndice.isError)}
               title={tr("Classifica le fatture senza categoria")}
             >
               {classProgress !== null ? (
@@ -1476,7 +1474,7 @@ export default function FattureRicevutePage() {
               )}
               {classProgress !== null
                 ? tr("Classificazione {fatte} di {totale}…", { fatte: String(classProgress.fatte ?? ""), totale: String(classProgress.totale ?? "") })
-                : tr("Classifica con l'AI ({daClassificare})", { daClassificare: String(kpi.daClassificare ?? "") })}
+                : tr("Classifica con l'AI ({daClassificare})", { daClassificare: String(daClassificare.length) })}
             </Button>
           )}
           {pilota && <Button variant="outline" size="sm" onClick={()=>{const params=new URLSearchParams(parametri);params.set("estere","1");setParametri(params,{replace:true});setEstere(true)}}>{selezionate.size?"Prepara integrazioni":"Fatture estere"}</Button>}
@@ -2408,10 +2406,10 @@ export default function FattureRicevutePage() {
 
       {/* Conferma classificazione AI: è uno strumento a consumo, quante fatture
           si stanno per pagare va detto PRIMA, non scoperto dopo sul borsellino. */}
-      <AlertDialog open={confermaClassifica} onOpenChange={setConfermaClassifica}>
+      <AlertDialog open={!!confermaClassifica && confermaClassifica.azienda === companyId} onOpenChange={open => { if (!open) setConfermaClassifica(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("Classificare {daClassificare} fatture con l'AI?", { daClassificare: String(kpi.daClassificare ?? "") })}</AlertDialogTitle>
+            <AlertDialogTitle>{tr("Classificare {daClassificare} fatture con l'AI?", { daClassificare: String(confermaClassifica?.ids.length ?? 0) })}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
@@ -2430,7 +2428,7 @@ export default function FattureRicevutePage() {
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={!puoClassificare || classificaMutation.isPending}
-              onClick={() => classificaMutation.mutate()}
+              onClick={() => { if (confermaClassifica && confermaClassifica.azienda === companyId) classificaMutation.mutate(confermaClassifica); }}
             >
               <Sparkles className="h-4 w-4 mr-1" />
               {tr("Classifica")}

@@ -13,6 +13,8 @@
  *   OR
  *   { fattura_ids: uuid[], company_id: uuid }   // batch fino a 30
  *   OR
+ *   { company_id, fatture_confermate: uuid[] } // solo senza categoria, fino a 25
+ *   OR
  *   { company_id, classify_unclassified: true, limit: 50 }
  *
  * Output:
@@ -28,7 +30,7 @@
  * ES256 degli utenti prima del codice — il pulsante rispondeva 401 a tutti.
  */
 
-import { esclusioniValide, stessaVersione } from "../../../shared/finance/classificazioneLotti.ts";
+import { esclusioniValide, lottoInvariato, lottoValido, stessaVersione } from "../../../shared/finance/classificazioneLotti.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { bloccoScritturaAnalisiDocumentale } from "../_shared/accessoAnalisiDocumentale.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
@@ -329,11 +331,12 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const {
-      fattura_id, fattura_ids, company_id,
+      fattura_id, fattura_ids, fatture_confermate, company_id,
       classify_unclassified, limit, escluse = [],
     } = body as {
       fattura_id?: string;
       fattura_ids?: string[];
+      fatture_confermate?: string[];
       company_id?: string;
       classify_unclassified?: boolean;
       limit?: number;
@@ -360,7 +363,11 @@ Deno.serve(async (req: Request) => {
 
     // Build target list
     let ids: string[] = [];
-    if (classify_unclassified) {
+    if (fatture_confermate !== undefined) {
+      if (!lottoValido(fatture_confermate) || classify_unclassified || fattura_id || fattura_ids)
+        return errorResponse("Elenco fatture non valido.", 400, cors);
+      ids = fatture_confermate;
+    } else if (classify_unclassified) {
       if (!esclusioniValide(escluse)) return errorResponse("Esclusioni non valide", 400, cors);
       let coda = supabaseAdmin
         .from("fatture_ricevute")
@@ -390,6 +397,9 @@ Deno.serve(async (req: Request) => {
       .eq("company_id", company_id)
       .in("id", ids);
     if (fetchErr) return errorResponse(`Fetch error: ${fetchErr.message}`, 500, cors);
+
+    if (fatture_confermate && !lottoInvariato(ids, fatture ?? []))
+      return errorResponse("Elenco fatture cambiato. Ricarica le fatture prima di riprovare.", 409, cors);
 
     // I candidati per l'abbinamento alla commessa.
     //

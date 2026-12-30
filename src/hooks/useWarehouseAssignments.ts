@@ -79,7 +79,7 @@ export function useWarehouseAssignments(warehouseId: string | null) {
 
   const queryKey = ["warehouse-assignments", warehouseId, companyId];
 
-  const { data: assignments = [], isLoading, error } = useQuery<WarehouseAssignmentRow[]>({
+  const query = useQuery<WarehouseAssignmentRow[]>({
     queryKey,
     enabled: !!warehouseId && !!companyId,
     staleTime: 60 * 1000,
@@ -217,9 +217,12 @@ export function useWarehouseAssignments(warehouseId: string | null) {
   });
 
   return {
-    assignments,
-    isLoading,
-    error,
+    assignments: query.data ?? [],
+    isLoading: query.isLoading,
+    error: query.error,
+    isPaused: query.isPaused,
+    isReady: query.isSuccess && !query.isPlaceholderData && !query.isFetching && !query.isPaused,
+    refetch: query.refetch,
     assignUser: assignMutation.mutateAsync,
     updateCapability: updateCapabilityMutation.mutateAsync,
     revokeAssignment: revokeMutation.mutateAsync,

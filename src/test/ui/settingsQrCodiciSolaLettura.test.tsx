@@ -316,6 +316,12 @@ describe("QR & Codici: chi può solo consultare", () => {
   });
 });
 
+const campoCollegato = () => screen.getByLabelText("Codice dell'elemento collegato (facoltativo)");
+async function scegliCollegamento(nome: string) {
+  fireEvent.keyDown(screen.getByLabelText("Collegato a"), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: nome }));
+}
+
 describe("QR & Codici: chi modifica modifica come prima", () => {
   beforeEach(() => { state.edit = true; });
 
@@ -351,6 +357,64 @@ describe("QR & Codici: chi modifica modifica come prima", () => {
     expect(state.scritture[0]).toMatchObject({ table: "company_qr_codes", azione: "update", valore: { name: "QR cantiere Verdi" } });
   });
 
+  it.each<[string, string | null]>([["Cliente", "customer"], ["Niente", null]])(
+    "cambiando da Commessa a %s non invia il vecchio codice",
+    async (nome, tipo) => {
+      apri();
+      fireEvent.click(await screen.findByRole("button", { name: "Modifica QR cantiere Rossi" }));
+      expect(campoCollegato()).toHaveValue(qr().linked_entity_id);
+      await scegliCollegamento(nome);
+      expect(campoCollegato()).toHaveValue("");
+      if (!tipo) expect(campoCollegato()).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+      await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR aggiornato"));
+      expect(state.scritture[0].valore).toMatchObject({ linked_entity_type: tipo, linked_entity_id: null });
+    },
+  );
+
+  it("annullare e riaprire conserva il collegamento, anche riscegliendo lo stesso tipo", async () => {
+    apri();
+    const modifica = () => screen.findByRole("button", { name: "Modifica QR cantiere Rossi" });
+    fireEvent.click(await modifica());
+    await scegliCollegamento("Cliente");
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(state.scritture).toHaveLength(0);
+    fireEvent.click(await modifica());
+    expect(screen.getByLabelText("Collegato a")).toHaveTextContent("Commessa");
+    expect(campoCollegato()).toHaveValue(qr().linked_entity_id);
+    await scegliCollegamento("Commessa");
+    expect(campoCollegato()).toHaveValue(qr().linked_entity_id);
+    scrivi(/^Nome del QR/, "Nuovo nome");
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR aggiornato"));
+    expect(state.scritture[0].valore).toMatchObject({ linked_entity_type: "order", linked_entity_id: qr().linked_entity_id });
+  });
+
+  it("rinominare un QR storico senza tipo non cancella il codice già presente", async () => {
+    state.qrs = [qr({ linked_entity_type: null })];
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica QR cantiere Rossi" }));
+    expect(screen.getByLabelText("Collegato a")).toHaveTextContent("Niente");
+    expect(campoCollegato()).toBeDisabled();
+    expect(campoCollegato()).toHaveValue(qr().linked_entity_id);
+    scrivi(/^Nome del QR/, "Nuovo nome");
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR aggiornato"));
+    expect(state.scritture[0].valore).toMatchObject({ linked_entity_type: null, linked_entity_id: qr().linked_entity_id });
+  });
+
+  it("creando un QR cancella il codice dalla bozza se rimuovo il tipo", async () => {
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Nuovo QR" }));
+    expect(campoCollegato()).toBeDisabled();
+    await scegliCollegamento("Commessa");
+    fireEvent.change(campoCollegato(), { target: { value: qr().linked_entity_id } });
+    expect(campoCollegato()).toHaveValue(qr().linked_entity_id);
+    await scegliCollegamento("Niente");
+    expect(campoCollegato()).toHaveValue("");
+    expect(campoCollegato()).toBeDisabled();
+  });
+
   it("archivia un QR", async () => {
     apri();
     await screen.findByText("QR cantiere Rossi");
@@ -365,6 +429,7 @@ describe("QR & Codici: chi modifica modifica come prima", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nuovo QR" }));
     scrivi(/^Nome del QR/, "QR magazzino");
     scrivi(/^Destinazione/, "https://esempio.it/magazzino");
+    await scegliCollegamento("Commessa");
     scrivi("Codice dell'elemento collegato (facoltativo)", "commessa rossi");
     fireEvent.click(screen.getByRole("button", { name: "Crea QR" }));
     await waitFor(() => expect(state.toastErr).toHaveBeenCalled());
@@ -792,6 +857,28 @@ describe("QR: azioni indipendenti senza aprire le altre impostazioni", () => {
     expect(state.ricerche).toEqual(expect.arrayContaining([{ nome: "authorization_qr_command", args: expect.objectContaining({ _operation: "modifica", _id: id, _expected_version: version }) }]));
     expect(state.scritture).toHaveLength(0);
   });
+  it("invia alla procedura autorizzata solo il codice del nuovo tipo", async () => {
+    state.view = false;
+    state.rules = { "trasversale.11.3": "allow" };
+    state.qrPage = limitedPage([{
+      id, version, company_id: AZIENDA, name: "QR cantiere Rossi", destination_url: "https://esempio.it",
+      qr_type: "url", access_level: "public", status: "active", linked_entity_type: "order", linked_entity_id: qr().linked_entity_id,
+    }], { editable: true });
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica QR cantiere Rossi" }));
+    expect(campoCollegato()).toHaveValue(qr().linked_entity_id);
+    await scegliCollegamento("Cliente");
+    expect(campoCollegato()).toHaveValue("");
+    const clienteId = "00000000-0000-4000-8000-000000000022";
+    fireEvent.change(campoCollegato(), { target: { value: clienteId } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR aggiornato"));
+    expect(state.ricerche.find(r => r.nome === "authorization_qr_command")?.args).toMatchObject({
+      _id: id, _expected_version: version, _payload: { linked_entity_type: "customer", linked_entity_id: clienteId },
+    });
+    expect(state.scritture).toHaveLength(0);
+  });
+
   it("archivia dalla proiezione minima senza simulare contatori zero", async () => {
     state.view = false; state.rules = { "trasversale.11.4": "allow" };
     state.qrPage = limitedPage([{ id, version, name: "QR minimo", status: "active" }], { archivable: true });

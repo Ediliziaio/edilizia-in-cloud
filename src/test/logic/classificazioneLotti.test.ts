@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { classificaLotti, esclusioniValide, stessaVersione } from "../../../shared/finance/classificazioneLotti";
+import { limiteConferma, classificaConfermate, fattureDaClassificare, lottoValido, lottoInvariato, classificaLotti, esclusioniValide, stessaVersione } from "../../../shared/finance/classificazioneLotti";
 
 const riga = (i: number) => ({ fattura_id: "00000000-0000-0000-0000-" + String(i).padStart(12, "0") });
 const errore = { ...riga(1), error: "timeout" };
@@ -46,5 +46,50 @@ describe("Classificazione di un archivio", () => {
     for (const k of Object.keys(prima))
       expect(stessaVersione(new Filtro({ ...prima, [k]: "modificato" }),prima).valido).toBe(false);
     expect(() => stessaVersione(new Filtro(prima),{})).toThrow("incompleta");
+  });
+});
+
+describe("Classificazione delle sole fatture confermate", () => {
+  const documento = (n: number): { id: string; categoria_ai: null } => ({ id: riga(n).fattura_id, categoria_ai: null });
+  it("blocca gli ID mostrati, senza richiedere la coda aziendale né nuovi documenti", async () => {
+    const elenco = [...Array.from({ length: 26 }, (_, i) => documento(i)), documento(1),
+      { ...documento(27), categoria_ai: "altro" }];
+    const ids = fattureDaClassificare(elenco);
+    expect(ids).toHaveLength(26);
+    elenco.push(documento(28));
+    const invia = vi.fn(async (body: { fatture_confermate: string[] }) =>
+      body.fatture_confermate.map(fattura_id => ({ fattura_id })).reverse());
+    const progresso = vi.fn();
+    const esito = await classificaConfermate("azienda", ids, invia, progresso);
+    expect(invia.mock.calls).toEqual([
+      [{ company_id: "azienda", fatture_confermate: ids.slice(0, 25) }],
+      [{ company_id: "azienda", fatture_confermate: [documento(25).id] }],
+    ]);
+    expect(progresso.mock.calls).toEqual([[25], [26]]);
+    expect(esito).toMatchObject({ fatte: 26, interrotto: false });
+  });
+  it("considera conclusi 40 lotti confermati senza chiedere altre fatture", async () => {
+    const ids = Array.from({ length: limiteConferma }, (_, i) => documento(i).id);
+    const risultato = await classificaConfermate("azienda", ids, async body =>
+      body.fatture_confermate.map(fattura_id => ({ fattura_id })), vi.fn());
+    expect(risultato).toMatchObject({ fatte: 1000, interrotto: false });
+  });
+  it("non invia nulla con un elenco vuoto e rifiuta risposte incomplete o estranee", async () => {
+    const invia = vi.fn();
+    await classificaConfermate("azienda", [], invia, vi.fn());
+    expect(invia).not.toHaveBeenCalled();
+    for (const risposta of [[], [riga(3)], [riga(1), riga(1)]]) {
+      await expect(classificaConfermate("azienda", [documento(1).id], async () => risposta, vi.fn())).rejects.toThrow();
+    }
+  });
+  it("il server rifiuta lotti ambigui e fatture cambiate dopo la conferma", () => {
+    const ids = [documento(1).id];
+    for (const valori of [null, [], ["x"], [...ids, ...ids], Array.from({ length: 26 }, (_, i) => documento(i).id)])
+      expect(lottoValido(valori)).toBe(false);
+    expect(lottoValido(ids)).toBe(true);
+    expect(lottoInvariato(ids, [documento(1)])).toBe(true);
+    expect(lottoInvariato(ids, [])).toBe(false);
+    expect(lottoInvariato(ids, [documento(3)])).toBe(false);
+    expect(lottoInvariato(ids, [{ ...documento(1), categoria_ai: "altro" }])).toBe(false);
   });
 });

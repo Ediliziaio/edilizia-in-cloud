@@ -1634,6 +1634,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         <PrintPreviewModal
           htmlContent={printHtml}
           fileName="giornale-lavori"
+          mostraFormati
           title={tr("Giornale dei Lavori")}
           open={!!printHtml}
           onOpenChange={(open) => { if (!open) setPrintHtml(null); }}

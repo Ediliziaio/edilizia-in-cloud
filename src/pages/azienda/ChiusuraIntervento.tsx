@@ -183,7 +183,7 @@ export default function ChiusuraIntervento() {
   });
 
   // ── Query existing rapportino ─────────────────────────────────────────────
-  const { data: rapportiniEsistenti = [], isLoading: caricaRapportini, isError: erroreRapportini } = useQuery({
+  const rapportini = useQuery({
     queryKey: ["rapportini-chiusura", id, effectiveCompany?.id, user?.id],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -192,7 +192,8 @@ export default function ChiusuraIntervento() {
         .eq("ticket_id", id!).eq("company_id",effectiveCompany!.id)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as Array<{
+      if (!Array.isArray(data)) throw new Error(t("Rapportini non disponibili"));
+      return data as Array<{
         id: string;
         numero: number;
         stato: string;
@@ -203,6 +204,10 @@ export default function ChiusuraIntervento() {
     },
     enabled: !!id && !!effectiveCompany?.id,
   });
+
+  const rapportiniEsistenti = rapportini.data ?? [];
+  const rapportiniPronti = !!rapportini.data && !rapportini.isPlaceholderData &&
+    !rapportini.isLoading && !rapportini.isFetching && !rapportini.isError;
 
   const piani = useQuery({
     queryKey: ["piani-chiusura-intervento", effectiveCompany?.id, ticket?.impianto_id],
@@ -218,7 +223,7 @@ export default function ChiusuraIntervento() {
   // ── Submit mutation ───────────────────────────────────────────────────────
   const submitMutation = useMutation({
     mutationFn: async () => {
-      if (caricaRapportini || erroreRapportini) throw new Error("Impossibile verificare i rapportini esistenti. Ricarica e riprova.");
+      if (!rapportiniPronti) throw new Error("Impossibile verificare i rapportini esistenti. Ricarica e riprova.");
       if (!firmaDataUrl) throw new Error("Firma non presente");
       if (!id) throw new Error("ID intervento mancante");
       if (oreLavoro.trim() && (!Number.isFinite(Number(oreLavoro)) || Number(oreLavoro) < 0)) {
@@ -361,6 +366,7 @@ export default function ChiusuraIntervento() {
   // ── Navigation helpers ─────────────────────────────────────────────────────
 
   const goNext = () => {
+    if (!rapportiniPronti) return;
     if (step === "riepilogo") setStep("note");
     else if (step === "note") setStep("firma");
   };
@@ -396,6 +402,17 @@ export default function ChiusuraIntervento() {
         <StepIndicator current={step} />
       </div>
 
+      {!rapportiniPronti && (rapportini.isError && !rapportini.isFetching ? (
+        <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+          {t("Rapportini non disponibili")}
+          <Button type="button" variant="link" size="sm" onClick={() => void rapportini.refetch()}>
+            {t("Riprova")}
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">{t("Caricamento rapportini…")}</p>
+      ))}
+
       {/* ── Step 1: Riepilogo ── */}
       {step === "riepilogo" && (
         <Card>
@@ -424,17 +441,17 @@ export default function ChiusuraIntervento() {
                     <p className="text-gray-700">{ticket.indirizzo_intervento}</p>
                   </div>
                 )}
-                <div className="flex items-center gap-2">
+                {rapportiniPronti && <div className="flex items-center gap-2">
                   <FileText className="h-4 w-4 text-gray-400 shrink-0" />
                   <p className="text-gray-700">
                     {rapportiniEsistenti.length > 0
                       ? t(rapportiniEsistenti.length === 1 ? "{n} rapportino esistente" : "{n} rapportini esistenti", { n: rapportiniEsistenti.length })
                       : t("Nessun rapportino — verrà creato automaticamente")}
                   </p>
-                </div>
+                </div>}
               </div>
 
-              {rapportiniEsistenti.length > 0 && (
+              {rapportiniPronti && rapportiniEsistenti.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs text-gray-400 uppercase tracking-wide">{t("Rapportini")}</p>
                   {rapportiniEsistenti.map((r) => (
@@ -469,7 +486,7 @@ export default function ChiusuraIntervento() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button onClick={goNext} className="gap-2">
+              <Button disabled={!rapportiniPronti} onClick={goNext} className="gap-2">
                 {t("Avanti")}
                 <ArrowLeft className="h-4 w-4 rotate-180" />
               </Button>
@@ -559,7 +576,7 @@ export default function ChiusuraIntervento() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 {t("Indietro")}
               </Button>
-              <Button onClick={goNext} className="gap-2">
+              <Button disabled={!rapportiniPronti} onClick={goNext} className="gap-2">
                 {t("Avanti — Firma")}
                 <PenTool className="h-4 w-4" />
               </Button>
@@ -602,7 +619,7 @@ export default function ChiusuraIntervento() {
                   </Button>
                   <Button
                     onClick={() => submitMutation.mutate()}
-                    disabled={submitMutation.isPending || !puoSalvareChiusura}
+                    disabled={submitMutation.isPending || !puoSalvareChiusura || !rapportiniPronti}
                     className="gap-2 bg-green-600 hover:bg-green-700"
                   >
                     {submitMutation.isPending ? (

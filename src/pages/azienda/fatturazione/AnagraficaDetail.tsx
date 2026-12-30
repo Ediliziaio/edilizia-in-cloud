@@ -1,13 +1,9 @@
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAnagraficaNative } from "@/hooks/useAnagraficheNative";
-import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
-import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import type { MovimentoCassa } from "@/hooks/useMovimentiCassa";
+import { useStoricoAnagrafica } from "@/hooks/useStoricoAnagrafica";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -23,24 +19,6 @@ import type { AnagraficaNative } from "@/types/fatturazione";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-function useMovimentiCassaByDocIds(docIds: string[]) {
-  const companyId = useEffectiveCompanyId();
-  return useQuery({
-    queryKey: ["movimenti-cassa-by-docs", companyId, docIds],
-    enabled: !!companyId && docIds.length > 0,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("movimenti_cassa_native" as never)
-        .select("*")
-        .eq("company_id", companyId!)
-        .in("documento_id", docIds)
-        .order("data_movimento", { ascending: false });
-      if (error) throw error;
-      return (data as unknown as MovimentoCassa[]) ?? [];
-    },
-  });
-}
-
 function getInitials(name?: string | null): string {
   if (!name) return "?";
   return name.split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
@@ -54,15 +32,9 @@ export default function AnagraficaDetail() {
   const { data: rawData, isLoading } = useAnagraficaNative(id);
   const anagrafica = rawData as unknown as AnagraficaNative | null;
 
-  const { data: docData } = useDocumentiFiscali({ anagrafica_id: id });
-  const documenti = docData?.documenti ?? [];
-  const fatture = documenti.filter((d) => d.tipo !== "ddt");
-  const ddts = documenti.filter((d) => d.tipo === "ddt");
-
-  // Only fetch movimenti once we have document IDs to filter by
-  const docIds = useMemo(() => documenti.map((d) => d.id), [documenti]);
-  const { data: movimentiData } = useMovimentiCassaByDocIds(docIds);
-  const movimentiFiltered = movimentiData ?? [];
+  const { documenti, movimenti, errore, riprova } = useStoricoAnagrafica(id);
+  const fatture = documenti?.filter((d) => d.tipo !== "ddt");
+  const ddts = documenti?.filter((d) => d.tipo === "ddt");
 
   // Modifica secondo i permessi che già esistono: clienti o fatturazione, mai in sola lettura.
   const permessi = usePermissions();
@@ -81,9 +53,9 @@ export default function AnagraficaDetail() {
   }
 
   const displayName = anagrafica.ragione_sociale ?? `${anagrafica.nome ?? ""} ${anagrafica.cognome ?? ""}`.trim();
-  const fatturato = anagrafica.fatturato_totale ?? 0;
-  const pagato = movimentiFiltered.reduce((sum, m) => sum + m.importo, 0);
-  const saldoAperto = fatturato - pagato;
+  const fatturato = Number.isFinite(anagrafica.fatturato_totale) ? anagrafica.fatturato_totale : null;
+  const pagato = movimenti?.reduce((sum, m) => sum + m.importo, 0);
+  const saldoAperto = fatturato != null && pagato != null ? fatturato - pagato : null;
 
   return (
     <div className="space-y-6 p-6 max-md:space-y-3 max-md:p-0 max-w-5xl mx-auto">
@@ -130,42 +102,49 @@ export default function AnagraficaDetail() {
         chiediUfficio={!anaPa || uffici.length === 0}
       />
 
+      {errore ? (
+        <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
+          {errore === "documenti" ? t("Documenti non disponibili") : t("Movimenti non disponibili")}
+          <Button variant="outline" size="sm" onClick={() => void riprova()}>{t("Riprova")}</Button>
+        </div>
+      ) : !movimenti && <p role="status">{t("Caricamento…")}</p>}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground">{t("Fatturato totale")}</p>
-            <p className="text-lg font-semibold">{formatCurrency(fatturato)}</p>
+            <p className="text-lg font-semibold">{fatturato != null ? formatCurrency(fatturato) : "—"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground">{t("Pagato")}</p>
-            <p className="text-lg font-semibold text-emerald-600">{formatCurrency(pagato)}</p>
+            <p className="text-lg font-semibold text-emerald-600">{pagato != null ? formatCurrency(pagato) : "—"}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground">{t("Saldo aperto")}</p>
-            <p className={`text-lg font-semibold ${saldoAperto > 0 ? "text-destructive" : ""}`}>
-              {formatCurrency(saldoAperto)}
+            <p className={`text-lg font-semibold ${saldoAperto != null && saldoAperto > 0 ? "text-destructive" : ""}`}>
+              {saldoAperto != null ? formatCurrency(saldoAperto) : "—"}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 pb-3">
             <p className="text-xs text-muted-foreground">{t("N. fatture")}</p>
-            <p className="text-lg font-semibold">{anagrafica.numero_fatture ?? 0}</p>
+            <p className="text-lg font-semibold">{anagrafica.numero_fatture ?? "—"}</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Financial position widget */}
-      {fatturato > 0 && saldoAperto > 0 && (
+      {fatturato != null && fatturato > 0 && pagato != null && saldoAperto != null && saldoAperto > 0 && (
         <Card className="border-emerald-200 bg-emerald-50/50">
           <CardContent className="pt-4 pb-3 flex items-center justify-between">
             <div className="text-sm">
               <span className="font-medium">{t("Posizione finanziaria:")}</span>{" "}
-              {t("Fatturato YTD {fatturato} — Pagato {pagato} — Aperto", { fatturato: formatCurrency(fatturato), pagato: formatCurrency(pagato) })}{" "}
+              {t("Fatturato totale")} {formatCurrency(fatturato)} · {t("Pagato")} {formatCurrency(pagato)} · {t("Saldo aperto")}{" "}
               <span className="font-semibold text-destructive">{formatCurrency(saldoAperto)}</span>
             </div>
           </CardContent>
@@ -176,9 +155,9 @@ export default function AnagraficaDetail() {
       <Tabs defaultValue="dati">
         <TabsList>
           <TabsTrigger value="dati">{t("Dati")}</TabsTrigger>
-          <TabsTrigger value="fatture">{t("Fatture ({n})", { n: fatture.length })}</TabsTrigger>
-          <TabsTrigger value="ddt">{t("DDT ({n})", { n: ddts.length })}</TabsTrigger>
-          <TabsTrigger value="movimenti">{t("Movimenti ({n})", { n: movimentiFiltered.length })}</TabsTrigger>
+          <TabsTrigger value="fatture">{fatture ? t("Fatture ({n})", { n: fatture.length }) : t("Fatture")}</TabsTrigger>
+          <TabsTrigger value="ddt">{ddts ? t("DDT ({n})", { n: ddts.length }) : t("DDT")}</TabsTrigger>
+          <TabsTrigger value="movimenti">{movimenti ? t("Movimenti ({n})", { n: movimenti.length }) : t("Movimenti")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="dati" className="mt-4">
@@ -256,22 +235,22 @@ export default function AnagraficaDetail() {
                   </tr>
                 </thead>
                 <tbody>
-                  {fatture.map((d) => (
+                  {fatture?.map((d) => (
                     <tr
                       key={d.id}
                       className="border-b hover:bg-muted/30 cursor-pointer"
                       onClick={() => navigate(`/azienda/documenti/${d.id}/dettaglio`)}
                     >
                       <td className="p-3 font-mono">{d.numero}</td>
-                      <td className="p-3 capitalize">{d.tipo.replace("_", " ")}</td>
+                      <td className="p-3 capitalize">{d.tipo?.replace("_", " ")}</td>
                       <td className="p-3">{d.data_emissione}</td>
-                      <td className="p-3 text-right font-mono">{formatCurrency(d.totale_documento)}</td>
+                      <td className="p-3 text-right font-mono">{d.totale_documento != null ? formatCurrency(d.totale_documento) : "—"}</td>
                       <td className="p-3">
                         <Badge variant="secondary">{d.stato}</Badge>
                       </td>
                     </tr>
                   ))}
-                  {fatture.length === 0 && (
+                  {fatture?.length === 0 && (
                     <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{t("Nessuna fattura")}</td></tr>
                   )}
                 </tbody>
@@ -293,7 +272,7 @@ export default function AnagraficaDetail() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ddts.map((d) => (
+                  {ddts?.map((d) => (
                     <tr
                       key={d.id}
                       className="border-b hover:bg-muted/30 cursor-pointer"
@@ -301,7 +280,7 @@ export default function AnagraficaDetail() {
                     >
                       <td className="p-3 font-mono">{d.numero}</td>
                       <td className="p-3">{d.data_emissione}</td>
-                      <td className="p-3 text-right">{d.righe?.length ?? 0}</td>
+                      <td className="p-3 text-right">{Array.isArray(d.righe) ? d.righe.length : "—"}</td>
                       <td className="p-3">
                         <Badge variant={d.ddt_fatturato ? "default" : "outline"}>
                           {d.ddt_fatturato ? t("Fatturato") : t("Da fatturare")}
@@ -309,7 +288,7 @@ export default function AnagraficaDetail() {
                       </td>
                     </tr>
                   ))}
-                  {ddts.length === 0 && (
+                  {ddts?.length === 0 && (
                     <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">{t("Nessun DDT")}</td></tr>
                   )}
                 </tbody>
@@ -331,7 +310,7 @@ export default function AnagraficaDetail() {
                   </tr>
                 </thead>
                 <tbody>
-                  {movimentiFiltered.map((m) => (
+                  {movimenti?.map((m) => (
                     <tr key={m.id} className="border-b">
                       <td className="p-3">{m.data_movimento}</td>
                       <td className="p-3 text-right font-mono">{formatCurrency(m.importo)}</td>
@@ -339,7 +318,7 @@ export default function AnagraficaDetail() {
                       <td className="p-3">{m.riferimento ?? "—"}</td>
                     </tr>
                   ))}
-                  {movimentiFiltered.length === 0 && (
+                  {movimenti?.length === 0 && (
                     <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">{t("Nessun movimento")}</td></tr>
                   )}
                 </tbody>
