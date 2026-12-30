@@ -8,7 +8,7 @@ import { useFinancialLive } from "@/hooks/useFinancialLive";
 import { supabase } from "@/integrations/supabase/client";
 
 const server = vi.hoisted(() => ({ token: "token-dell-utente", iscrizioni: [] as Array<{ topic: string; accessToken?: string }> }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "company_admin", effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/integrations/supabase/client", async () => {
   const { createClient } = await import("@supabase/supabase-js");
   // Il collegamento si apre subito e annota con quale token parte ogni iscrizione.

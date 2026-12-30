@@ -33,10 +33,11 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from: (tabel
   catena.range = (da: number, a: number) => { pagina = [da, a]; return catena; };
   return catena;
 } } }));
-vi.mock("@/hooks/useSuperAdminPermissions", () => ({ useSuperAdminPermissions: () => ({ permissions: { can_view_platform_stats: true } }) }));
+const permesso = vi.hoisted(() => ({ super_admin: false }));
+vi.mock("@/hooks/useSuperAdminPermissions", () => ({ useSuperAdminPermissions: () => ({ permissions: { can_view_platform_stats: true, ...permesso } }) }));
 vi.mock("@/components/admin/RenderAiChiavi", () => ({ RenderAiChiavi: (): null => null }));
 import PlatformHealthPage, { ErroriRecenti } from "@/pages/admin/PlatformHealthPage";
-afterEach(() => { cleanup(); rpc.mockReset(); tabelle.righe = {}; tabelle.errori = {}; tabelle.erroreVecchi = false; });
+afterEach(() => { permesso.super_admin = false; cleanup(); rpc.mockReset(); tabelle.righe = {}; tabelle.errori = {}; tabelle.erroreVecchi = false; });
 function open() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
     <ErroriRecenti />
@@ -99,6 +100,30 @@ describe("Salute piattaforma", () => {
       <MemoryRouter initialEntries={[indirizzo]}><PlatformHealthPage /></MemoryRouter>
     </QueryClientProvider>);
   };
+
+  it("riserva Continuità al super admin anche con indirizzo diretto", async () => {
+    apri(salute, "/admin/salute?tab=continuita");
+    expect(await screen.findByRole("tab", { name: /Panoramica/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: /Continuità/ })).toBeNull();
+    expect(screen.queryByText("Prova con A e B")).toBeNull();
+  });
+
+  it("isola i budget di esempio e ricalcola solo il consumo variabile", async () => {
+    permesso.super_admin = true;
+    apri(salute, "/admin/salute?tab=continuita");
+    fireEvent.click(await screen.findByRole("button", {name:"Prova con A e B"}));
+    expect(screen.getByText("B · OCR")).toBeVisible();
+    expect(screen.getByText("Prezzo mancante")).toBeVisible();
+    fireEvent.change(screen.getByRole("combobox",{name:/Azienda/}),{target:{value:"A"}});
+    expect(screen.queryByText("B · OCR")).toBeNull();
+    expect(screen.getByText("Soglia 50% raggiunta")).toBeVisible();
+    expect(screen.getByText("Soglia 80% raggiunta")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"3×"}));
+    expect(screen.getAllByText("Soglia 100% raggiunta")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button",{name:"Svuota"}));
+    expect(screen.queryByText("A · AI")).toBeNull();
+    expect(rpc.mock.calls.filter(([name])=>name==="admin_platform_health")).toHaveLength(1);
+  });
 
   it("chi non è super admin non apre le connessioni, nemmeno dall'indirizzo", async () => {
     apri(salute, "/admin/salute?tab=connessioni");
@@ -270,3 +295,19 @@ describe("Salute piattaforma: email", () => {
     expect(screen.queryByText(/Nessuno è rimasto senza email/)).not.toBeInTheDocument();
   });
 });
+
+it.each([["segnalazioni","piattaforma"],["segnalazioni","schermate"],["email","email"]])(
+  "Salute usa un solo osservatore per %s / %s e lo rilascia alla chiusura",
+  async (tab, area) => {
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    rpc.mockResolvedValue({data:[],error:null});
+    const page = render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/admin/salute?tab="+tab]}><PlatformHealthPage /></MemoryRouter>
+    </QueryClientProvider>);
+    const query = client.getQueryCache().find({queryKey:["admin-errori-raggruppati",area]});
+    expect(query?.getObserversCount()).toBe(1);
+    page.unmount();
+    expect(query?.getObserversCount()).toBe(0);
+    client.clear();
+  }
+);

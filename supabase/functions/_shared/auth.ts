@@ -1,3 +1,4 @@
+import { servizioAuthIndisponibile } from "./erroreServizioAuth.ts";
 import { proxyCommercialStorageReads } from "./commercialStorage.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -24,7 +25,7 @@ export interface CompanyAccessResult {
 /**
  * Validates the Authorization header and returns the authenticated user ID
  * and a service-role Supabase client.
- * Throws a Response (401) if authentication fails.
+ * Throws 401 for invalid credentials or 503 if Auth is unavailable.
  */
 export async function requireAuth(
   req: Request,
@@ -63,6 +64,12 @@ export async function requireAuth(
   // Fallback to getUser if getClaims failed
   if (!userId) {
     const { data: { user }, error: userError } = await supabaseAnon.auth.getUser();
+    if (servizioAuthIndisponibile(userError)) {
+      throw new Response(
+        JSON.stringify({ error: "Authentication service unavailable" }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     if (userError || !user) {
       throw new Response(
         JSON.stringify({ error: "Unauthorized: invalid token" }),

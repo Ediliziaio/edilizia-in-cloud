@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import { useFinancialLive } from "@/hooks/useFinancialLive";
 import { APERTURA_PAGINA_MS, aperturaSulServer, segnaOraServer } from "@/lib/aperturaPagina";
 
-const state = vi.hoisted(() => ({ company: "a", fingerprint: "1", ultimoMovimento: null as string | null, movimentoIllegibile: false, rpc: vi.fn(), channels: [] as Array<{ name: string; filter: unknown; change: () => void; status: (s: string) => void; iscritto: boolean }>, remove: vi.fn(), setAuth: vi.fn(), aperti: new Map<string, unknown>() }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: state.company } }) }));
+const state = vi.hoisted(() => ({ billing: false, role: "company_admin", company: "a", fingerprint: "1", ultimoMovimento: null as string | null, movimentoIllegibile: false, rpc: vi.fn(), channels: [] as Array<{ name: string; filter: unknown; change: () => void; status: (s: string) => void; iscritto: boolean }>, remove: vi.fn(), setAuth: vi.fn(), aperti: new Map<string, unknown>() }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewBilling: state.billing }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: state.role, effectiveCompany: { id: state.company } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: state.rpc, removeChannel: state.remove, realtime: { setAuth: state.setAuth },
   from: (tabella: string) => {
@@ -40,7 +41,7 @@ let fetchData: Mock<() => Promise<unknown[]>>;
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 const advance = async (ms = 350) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 beforeEach(() => {
-  vi.useFakeTimers(); state.company = "a"; state.fingerprint = "1"; state.ultimoMovimento = null; state.movimentoIllegibile = false; state.channels = []; state.aperti = new Map(); state.remove.mockReset(); state.setAuth.mockReset().mockResolvedValue(undefined);
+  vi.useFakeTimers(); state.billing = false; state.role = "company_admin"; state.company = "a"; state.fingerprint = "1"; state.ultimoMovimento = null; state.movimentoIllegibile = false; state.channels = []; state.aperti = new Map(); state.remove.mockReset(); state.setAuth.mockReset().mockResolvedValue(undefined);
   state.rpc.mockReset().mockImplementation(async () => ({ data: state.fingerprint, error: null }));
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } });
   fetchData = vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
@@ -190,4 +191,33 @@ describe("all'apertura della pagina", () => {
     expect(fetchData).toHaveBeenCalledTimes(1);
     nascosta.mockRestore();
   });
+});
+
+it("nel portale cliente non interroga la revisione finanziaria riservata all’ufficio", async () => {
+  state.role = "customer";
+  const hook = renderHook(useFinancialLive, { wrapper });
+  await advance();
+  await advance(30_000);
+  expect(state.rpc).not.toHaveBeenCalled();
+  expect(state.channels).toHaveLength(0);
+  state.role = "company_admin";
+  hook.rerender();
+  await advance();
+  expect(state.rpc).toHaveBeenCalledWith("finanza_revisione", { p_company_id: "a" });
+});
+
+it("lo staff attiva la revisione solo con permesso e smette alla revoca", async () => {
+  state.role = "company_staff";
+  const hook = renderHook(useFinancialLive, { wrapper });
+  await advance();
+  expect(state.rpc).not.toHaveBeenCalled();
+  state.billing = true;
+  hook.rerender();
+  await advance();
+  expect(state.rpc).toHaveBeenCalled();
+  state.billing = false;
+  hook.rerender();
+  state.rpc.mockClear();
+  await advance(30_000);
+  expect(state.rpc).not.toHaveBeenCalled();
 });
