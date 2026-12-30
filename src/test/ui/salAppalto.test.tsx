@@ -254,3 +254,29 @@ it("blocca le confermate senza prezzo e indica il rimedio", () => {
   expect(screen.getByText(/2 senza prezzo/)).toBeVisible();
   expect(screen.getByRole("button", {name:"Crea e salva bozza"})).toBeDisabled();
 });
+
+it("collega la stessa fattura a un secondo cantiere del committente", () => {
+  m.sal = [doc({id: "s2", order_id: "o2", stato: "approvato"})];
+  m.documenti = [{id: "d9", numero: "FT-90", tipo: "fattura_riepilogativa", stato: "emessa", data_emissione: "2026-09-30", totale_documento: 2440, imponibile_totale: 2000, appalto_sal: [{id:"s1", numero:1, netto:1005}]}];
+  draw({orderId: "o2"});
+  fireEvent.click(screen.getByRole("button", {name: /Collega una fattura già fatta/}));
+  expect(screen.getByText(/più rendiconti dello stesso committente/)).toBeVisible();
+  expect(screen.getByText(/Rendiconti già collegati: 1/)).toBeVisible();
+  expect(screen.queryByText(/Imponibile superiore/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: /FT-90/}));
+  expect(m.componi).toHaveBeenCalledWith({salId: "s2", documentoId: "d9"});
+});
+
+it("se l’imponibile è diverso permette di annullare prima del collegamento", () => {
+  m.sal = [doc({stato: "approvato"})];
+  m.documenti = [{id:"d1", numero:"FT-1", tipo:"fattura", stato:"emessa", data_emissione:"2026-09-30",
+    totale_documento:1220, imponibile_totale:1000, appalto_sal:[]}];
+  const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
+  try {
+    draw();
+    fireEvent.click(screen.getByRole("button", {name: /Collega una fattura già fatta/}));
+    fireEvent.click(screen.getByRole("button", {name: /FT-1/}));
+    expect(conferma).toHaveBeenCalledWith(expect.stringMatching(/superiore.*5,00/));
+    expect(m.componi).not.toHaveBeenCalled();
+  } finally { conferma.mockRestore(); }
+});

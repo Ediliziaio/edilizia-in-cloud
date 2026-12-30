@@ -2,7 +2,7 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 
 // Un commit finanziario aggiorna tutti i lettori dello stesso fatto economico.
 const prefixes = new Set([
-  'cg', 'economics',
+  'cg', 'economics', 'tesoreria-controparti', 'appalto-sal', 'appalto-sal-collegabili', 'appalto-conti',
   'costi-ricorrenti', 'costi-ricorrenti-sintesi', 'uscite-stato', 'costs-andamento-base', 'riparto-fatturato',
   'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
   'storico-paghe', 'stipendi-mese', 'paghe-scadenze', 'paghe-scarto', 'paghe-mese', 'order-labor-cedolini', 'stipendi-pagati-dipendente', 'prima-nota-dipendenti', 'cedolini', 'paghe-documenti', 'f24-versamenti', 'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
