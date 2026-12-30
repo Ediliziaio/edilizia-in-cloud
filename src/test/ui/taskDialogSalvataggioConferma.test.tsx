@@ -285,3 +285,14 @@ it("chiudere con un titolo scritto chiede conferma; da vuota si chiude subito", 
   await waitFor(() => expect(close).toHaveBeenCalledTimes(2));
   ask.mockRestore();
 });
+
+it("salva la verifica immobiliare con responsabile, commessa e scadenza", async () => {
+  render(<MemoryRouter><TaskDialog workspace open defaultOrderId="order-demo" defaultAssignedTo="me"
+    anomaliaCommessa={{ titolo:"A3 · verificare saldo rogito", scadenza:"2027-01-02" }}
+    onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByLabelText("Titolo *")).toHaveValue("A3 · verificare saldo rogito");
+  fireEvent.click(screen.getByRole("button", { name:"Crea attività" }));
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
+    title:"A3 · verificare saldo rogito", order_id:"order-demo", assigned_to:"me", due_date:"2027-01-02",
+  })));
+});

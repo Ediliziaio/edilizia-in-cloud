@@ -1,11 +1,11 @@
-import { Finanziamenti } from "./Finanziamenti";
 import { UniformSelect } from "@/components/ui/uniform-select";
+import { CoperturaPiano } from "./CoperturaPiano";
 // src/components/orders/generali/piano/CassaIndicatori.tsx
 // Flusso di cassa mese per mese, capitale impegnato e indicatori (margine, ROI, TIR, durata,
 // valori al m²), affiancati: previsto · stima finale · scenario. Lo scenario è un «e se…»
 // (prezzi più bassi, incassi in ritardo, costi più alti) e non cambia il piano.
 import { Fragment, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import {
   Bar,
   CartesianGrid,
@@ -111,7 +111,6 @@ export function CassaIndicatori({
   conUnita: boolean;
 }) {
   const t = useT();
-  const [capitale, setCapitale] = useState("");
   const [tabella, setTabella] = useState(false);
   const [meseSelezionato, setMese] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<"tutto" | "futuro" | "passato">(
@@ -133,7 +132,7 @@ export function CassaIndicatori({
   const scollegate = conUnita ? piano.confronto.ricavi.filter(r => r.voce && r.categoria === "vendite" && !r.voce.figliaId && r.aFinire > 0) : [];
   const prove = <>
     {scollegate.length > 0 && <details className="my-2 rounded border border-orange-300 p-2 text-sm">
-      <summary className="cursor-pointer">Vendite senza unità collegata ({scollegate.length})</summary>
+      <summary className="piano-apri cursor-pointer">Vendite senza unità collegata ({scollegate.length})</summary>
       <p>In Voci collega ogni vendita alla sua unità. Altrimenti la simulazione può scontare anche i prezzi già concordati e ignorare il mese del rogito.</p>
       <ul>{scollegate.map(r => <li key={r.chiave}>{r.etichetta} · {euro(r.aFinire)}</li>)}</ul>
     </details>}
@@ -159,6 +158,8 @@ export function CassaIndicatori({
         role="status"
         className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950 dark:border-orange-800 dark:bg-orange-950/20 dark:text-orange-100"
       >
+        {piano.avvisiDate?.map((a,i) => <p key={i}>{a}</p>)}
+        {piano.avvisi?.filter(a => a.startsWith("Varianti fuori calendario") || a.startsWith("Verifica gli importi mancanti")).map(a => <p key={a}>{a}</p>)}
         {piano.budgetCompleto === false && <p>{t("In Voci apri le righe senza importo contrassegnate come «Da stimare». Inserisci il previsto oppure conferma esplicitamente zero.")}</p>}
         {senzaDate &&
           <p>{t("Completa il mese delle voci con importo nella scheda Voci.")}</p>}
@@ -168,10 +169,8 @@ export function CassaIndicatori({
           {prove}
           <div className="mt-3 overflow-x-auto"><table className="w-full text-right tabular-nums">
             <thead><tr><th className="text-left">Indicatore</th><th>Stima</th>{ipotesi && <th>Scenario</th>}</tr></thead>
-            <tbody>{([["Ricavi","ricavi"],["Costi","costi"],["Margine","margine"],["Picco di cassa","capitaleMassimo"]] as const).map(([nome,k]) =>
+            <tbody>{([["Ricavi","ricavi"],["Costi","costi"],["Margine","margine"]] as const).map(([nome,k]) =>
               <tr key={k}><th className="text-left">{nome}</th><td>{euro(piano.indicatori.stima[k])}</td>{ipotesi && <td>{euro(ipotesi[k])}</td>}</tr>)}
-              <tr><th className="text-left">Mese del picco</th><td>{piano.indicatori.stima.meseCapitaleMassimo ? nomeMese(piano.indicatori.stima.meseCapitaleMassimo) : "—"}</td>
-                {ipotesi && <td>{ipotesi.meseCapitaleMassimo ? nomeMese(ipotesi.meseCapitaleMassimo) : "—"}</td>}</tr>
             </tbody></table></div>
           {ipotesi && <Button type="button" variant="outline" size="sm" onClick={() => onScenario({ prezzoPct: 0, ritardoMesi: 0, costiPct: 0 })}>{t("Azzera")}</Button>}
         </div> : <p>{t("Fabbisogno di capitale e rendimenti nel tempo saranno disponibili quando stime e calendario saranno completi.")}</p>}
@@ -292,11 +291,6 @@ export function CassaIndicatori({
   const datiInVista = datiGrafico.filter((m) => nelPeriodo(m.mese));
   const serieInVista = serie.filter((m) => nelPeriodo(m.mese));
   const picco = ind.scenario ?? ind.stima;
-  const valido = capitale === "" || /^\d+([.,]\d{1,2})?$/.test(capitale) && Number.isSafeInteger(Math.round(Number(capitale.replace(",", "."))*100));
-  const disponibile = Number(capitale.replace(",", "."));
-  const primo = (piano.cassa.scenario ?? piano.cassa.stima).find(m => m.cumulato < -disponibile);
-  const residuo = Math.max(0, picco.capitaleMassimo - disponibile);
-
   return (
     <div className="generale-cassa-piano space-y-4">
       <section
@@ -358,19 +352,7 @@ export function CassaIndicatori({
         </div>
         {prove}
       </section>
-      <section className="uv-direzione">
-        <header><h3>{t("Copertura finanziaria")} · {conScenario ? t("Scenario") : t("Stima finale")}</h3>
-          <label>{t("Capitale iniziale disponibile (€)")}<input type="text" inputMode="decimal" placeholder="0" value={capitale} aria-invalid={!valido} onChange={e=>setCapitale(e.target.value)}/></label>
-        </header>
-        {valido ? <div className="uv-valori" aria-live="polite">
-          <div><small>{t("Fabbisogno massimo")}</small><strong>{euro(picco.capitaleMassimo)}</strong><small>{picco.meseCapitaleMassimo && nomeMese(picco.meseCapitaleMassimo)}</small></div>
-          <div><small>{t("Primo mese scoperto")}</small><strong>{primo ? nomeMese(primo.mese) : t("Coperto")}</strong></div>
-          <div><small>{t("Ancora da finanziare")}</small><strong>{euro(residuo)}</strong><small>{t("Stima di base")} · {euro(Math.max(0,ind.stima.capitaleMassimo-disponibile))}</small></div>
-        </div> : <p role="alert">{t("Inserisci un importo positivo o zero con al massimo due decimali.")}</p>}
-        <small>{t("Saldi di fine mese senza IVA. Inserisci solo capitale disponibile fin dall’inizio e non già incluso nei flussi. La simulazione non modifica il piano.")}</small>
-      </section>
-
-      <Finanziamenti flussi={piano.cassa.scenario ?? piano.cassa.stima} capitale={valido ? disponibile : NaN}/>
+      <CoperturaPiano piano={piano} />
       <section
         aria-labelledby="indicatori-titolo"
         className="generale-panel overflow-x-auto"
@@ -425,9 +407,9 @@ export function CassaIndicatori({
             ))}
             <tr>
               <th scope="row" className="px-4 py-1.5 text-left font-normal">
-                {t("Capitale investito a oggi")}
+                {t("Costi registrati al netto degli incassi")}
                 <span className="block text-[11px] text-muted-foreground">
-                  {t("Costi registrati meno incassi.")}
+                  {t("Zero se gli incassi coprono già i costi registrati.")}
                 </span>
               </th>
               <td className="px-3 py-1.5 text-right text-muted-foreground">
@@ -469,7 +451,7 @@ export function CassaIndicatori({
               <span className="h-2 w-2 rounded-sm bg-rose-500" /> {t("Uscite")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-0.5 w-3 bg-sky-700" /> {t("Cassa cumulata")}
+              <span className="h-0.5 w-3 bg-[rgb(var(--brand-primary,37_99_235))]" /> {t("Cassa cumulata")}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-0 w-3 border-t-2 border-dashed border-slate-400" />{" "}
@@ -493,11 +475,6 @@ export function CassaIndicatori({
               <option value="futuro">{t("Da questo mese · reale e previsto")}</option>
             </UniformSelect>
           </label>
-          <span className="text-xs text-muted-foreground">
-            {picco.meseCapitaleMassimo
-              ? t("Picco {importo} a {mese}", { importo: euro(picco.capitaleMassimo), mese: nomeMese(picco.meseCapitaleMassimo) })
-              : t("Nessun picco di capitale previsto")}
-          </span>
         </div>
         <p className="text-xs text-muted-foreground">
           {t("La stima usa i rogiti collegati alle singole vendite e le scadenze delle fatture. Il dettaglio del mese distingue incassi registrati, fatture da incassare e voci a finire.")}
@@ -519,14 +496,14 @@ export function CassaIndicatori({
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="#e2e8f0"
+                  stroke="hsl(var(--border))"
                 />
                 <XAxis
                   dataKey="etichetta"
                   tickLine={false}
                   axisLine={false}
                   fontSize={11}
-                  stroke="#64748b"
+                  stroke="hsl(var(--muted-foreground))"
                   minTickGap={12}
                 />
                 <YAxis
@@ -534,10 +511,10 @@ export function CassaIndicatori({
                   axisLine={false}
                   fontSize={10}
                   stroke="#94a3b8"
-                  width={56}
+                  width={64}
                   tickFormatter={asseEuro}
                 />
-                <ReferenceLine y={0} stroke="#94a3b8" />
+                <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" />
                 {datiInVista.some((m) => m.mese === piano.oggi) && (
                   <ReferenceLine
                     x={nomeMese(piano.oggi)}
@@ -560,7 +537,7 @@ export function CassaIndicatori({
                       stroke="rgb(249 115 22)"
                       strokeDasharray="4 4"
                       label={{
-                        value: t("Picco"),
+                        value: t("Saldo minimo"),
                         position: "insideBottomRight",
                         fontSize: 10,
                         fill: "rgb(217 94 11)",
@@ -580,6 +557,7 @@ export function CassaIndicatori({
                   contentStyle={{ borderRadius: 10, fontSize: 12 }}
                 />
                 <Bar
+                  isAnimationActive={false}
                   dataKey="entrate"
                   stackId="m"
                   fill="#059669"
@@ -587,6 +565,7 @@ export function CassaIndicatori({
                   radius={[3, 3, 0, 0]}
                 />
                 <Bar
+                  isAnimationActive={false}
                   dataKey="uscite"
                   stackId="m"
                   fill="#f43f5e"
@@ -594,13 +573,15 @@ export function CassaIndicatori({
                   radius={[0, 0, 3, 3]}
                 />
                 <Line
+                  isAnimationActive={false}
                   dataKey="cumulato"
                   type="stepAfter"
-                  stroke="#0369a1"
+                  stroke="rgb(var(--brand-primary, 37 99 235))"
                   strokeWidth={2}
                   dot={false}
                 />
                 <Line
+                  isAnimationActive={false}
                   dataKey="previsto"
                   type="stepAfter"
                   stroke="#94a3b8"
@@ -617,16 +598,16 @@ export function CassaIndicatori({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="min-h-10 w-full justify-between px-2 text-xs"
             onClick={() => setTabella((v) => !v)}
             aria-expanded={tabella}
           >
-            {tabella ? (
-              <ChevronDown className="mr-1 h-3.5 w-3.5" />
-            ) : (
-              <ChevronRight className="mr-1 h-3.5 w-3.5" />
-            )}
             {t("Mese per mese")}
+            {tabella ? (
+              <Minus aria-hidden="true" size={16} />
+            ) : (
+              <Plus aria-hidden="true" size={16} />
+            )}
           </Button>
           {tabella && (
             <span className="float-right max-sm:hidden">
@@ -728,7 +709,7 @@ export function CassaIndicatori({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="min-h-10 w-full justify-between px-2 text-xs"
                   onClick={() => setMese(null)}
                 >
                   {t("Chiudi")}

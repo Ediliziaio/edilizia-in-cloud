@@ -170,6 +170,11 @@ export async function creaExcelDossier(d: DatiDossier): Promise<ArrayBuffer> {
       d.andamento.map((x) => [x.mese, x.ricaviStima, x.costiStima, x.margineStima, x.marginePrevisto, x.capitaleInvestito]));
   }
 
+  if (d.avvisoCassa) {
+    const ws = foglio("Flusso di cassa");
+    ws.getColumn(1).width = 95;
+    ws.addRow([d.avvisoCassa]).getCell(1).alignment = { wrapText: true };
+  }
   if (d.cassa) {
     const ws = foglio("Flusso di cassa");
     const c = d.cassa;
@@ -200,7 +205,7 @@ export async function creaExcelDossier(d: DatiDossier): Promise<ArrayBuffer> {
       ["Interessi del debito (stima)", f.costoDebito.interessi, null],
       ["Spese del debito", f.costoDebito.spese, null],
       ["Costo del debito", f.costoDebito.totale, f.costoDebito.costoAnnuo],
-      ["Ancora scoperto sul picco", f.scoperto, null],
+      [f.scoperto == null ? "Copertura da verificare" : "Ancora scoperto sul picco", f.scoperto, null],
       ...(rr ? [
         ["Margine prima del debito", rr.margineProgetto, rr.roi],
         ["Capitale massimo (base del ROI)", rr.capitaleProgetto, null],

@@ -65,7 +65,7 @@ const tipoVoce = (v: unknown): TipoVoce | null => (v === "ricavo" || v === "cost
 /** «2027-03-01» → «2027-03». */
 export const meseDaData = (v: unknown): string | null => {
   const t = testo(v);
-  return t && /^\d{4}-\d{2}/.test(t) ? t.slice(0, 7) : null;
+  return t && !t.startsWith("9999") && /^\d{4}-(0[1-9]|1[0-2])(?:-|$)/.test(t) ? t.slice(0, 7) : null;
 };
 /** «2027-03» → «2027-03-01» (la colonna `mese` è una data, primo giorno del mese). */
 export const dataDaMese = (mese: string | null): string | null => (mese && /^\d{4}-\d{2}$/.test(mese) ? `${mese}-01` : null);

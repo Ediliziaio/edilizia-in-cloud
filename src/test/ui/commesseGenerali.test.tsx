@@ -255,8 +255,8 @@ describe("la pagina della commessa generale", () => {
     disegna();
     // Previsto: il valore della generale (2.970.000) su 1.000 m².
     expect(screen.getByText("2970 €/m²")).toBeVisible();
-    // Reale: fatturato 1.194.000 e costi 1.120.000, sempre su 1.000 m².
-    expect(screen.getByText(/1194 €\/m²/)).toBeVisible();
+    // Le sole fatture non identificano la superficie venduta.
+    expect(screen.queryByText(/1194 €\/m²/)).toBeNull();
     expect(screen.getByText(/1120 €\/m²/)).toBeVisible();
   });
 
@@ -433,12 +433,12 @@ describe("le schede dei moduli", () => {
     expect(screen.getByRole("heading", { name: "La commessa in numeri" })).toBeVisible();
     const area=screen.getByText("Margine a fine operazione · Bozza").closest("a")!;
     expect(area).toHaveTextContent("Stima provvisoria");
-    expect(area).toHaveTextContent("Margine a budget");
-    expect(area).toHaveTextContent("Variazione sul budget");
+    expect(area).not.toHaveTextContent("Margine a budget");
+    expect(area).not.toHaveTextContent("Variazione sul budget");
     expect(area).toHaveTextContent("Costi registrati");
   });
 
-  it("appena un'unità è prenotata la testata torna a parlare di vendite", () => {
+  it("una prenotazione senza incassi mantiene la vista cantiere", () => {
     const base = riepilogo();
     m.riepilogo = {
       ...base,
@@ -447,8 +447,10 @@ describe("le schede dei moduli", () => {
     };
     disegna();
     const numeri = screen.getByRole("region", { name: "La commessa in numeri" });
-    expect(within(numeri).getByText("Vendite confermate", { selector: ".dato-nome > span" }).closest(".dato")).toHaveTextContent("0 €");
-    expect(within(numeri).getByText("Da incassare").closest(".dato")).toHaveTextContent("0 €");
+    expect(within(numeri).queryByText("Vendite confermate", { selector: ".dato-nome > span" })).toBeNull();
+    expect(within(numeri).queryByText("Da incassare")).toBeNull();
+    expect(within(numeri).queryByText(/Picco|Fabbisogno stimato/i)).toBeNull();
+    expect(within(document.querySelector(".generale-page-heading") as HTMLElement).getByRole("button",{name:"Apri il cantiere"})).toBeVisible();
     expect(screen.queryByText("Speso finora")).not.toBeInTheDocument();
   });
 
@@ -530,5 +532,5 @@ it("mostra il rapporto completo tra prezzi e stima anche oltre il 100% in svilup
     figlie: base.figlie.map((f, i) => ({ ...f, importo: i === 0 ? 402000 : 410000, statoVendita: i === 0 ? "rogitata" : "libera", costo: 0 })) };
   disegna();
   expect(screen.getByText("Prezzi delle unità").parentElement).toHaveTextContent("131%");
-  expect(screen.getByText("costi da verificare")).toBeVisible();
+  expect(screen.getByText("Il margine si valuta a fine operazione")).toBeVisible();
 });

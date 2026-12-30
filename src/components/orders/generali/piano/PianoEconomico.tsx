@@ -1,5 +1,8 @@
+import { controlliPiano, type Controllo } from "@/lib/orders/generali/controlliSviluppo";
+import { ProvaCopertura } from "./ProvaCopertura";
 import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
+import { CollegaVarianti } from "./CollegaVarianti";
 import { Rendimenti, Scomposizione } from "./QuadroScenari";
 import { IvaVendite } from "./IvaVendite";
 import { ConsuntivoSviluppo } from "./ConsuntivoSviluppo";
@@ -353,7 +356,8 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   // Stime e mesi mancanti li dice il riquadro del budget da completare, con la loro azione:
   // qui non si ripetono. Le frasi si riconoscono dalle funzioni che le scrivono.
   const budget = controllaBudget(n.voci);
-  const picco = piano.capitale.meseMassimoStima;
+  const sviluppo = g.modello === "sviluppo";
+  const picco = piano.calendarioCompleto === false || sviluppo ? null : piano.capitale.meseMassimoStima;
   const finoAlPicco = picco && !budget.calendario.length ? piano.cassa.stima.filter(m => m.mese <= picco) : [];
 
   const giaNelRiquadro = new Set<string>([
@@ -447,8 +451,8 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               </span>}
               {/* Niente etichetta «bozza» (07/12/2026): il nome della versione lo dice già. */}
             </div>
-            <details className="generale-version-details generale-freccia-apribile">
-              <summary>{tr("Dettagli e note della versione")}</summary>
+            <details className="generale-version-details">
+              <summary className="piano-apri">{tr("Dettagli e note della versione")}</summary>
               <div><p>{spiegazione}</p>{v.nota && <p className="mt-2">{tr("Nota: {nota}", { nota: v.nota })}</p>}</div>
             </details>
           </div>
@@ -580,22 +584,23 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 : <><span>{tr("Previsto {importo}", { importo: euro(t.previsto) })}</span>{" · "}<span className={tonoScostamento(t.scostamento, "margine")}>{euroSegno(t.scostamento)}</span>
                   {completi && ivaVista.conIva && <span className="block"><TestoDiCuiIva vendite={vendita.totali.ricavi.stima - piano.confronto.totali.ricavi.stima} acquisti={ivaVista.conIva.iva.acquisti} /></span>}</>}
             />
-            <Numero
+            {sviluppo ? vedeCosti && <Numero etichetta={tr("Costi a finire")} valore={euro(piano.confronto.totali.costi.aFinire)}
+              nota={tr("Stima residua senza IVA")} /> : <Numero
               etichetta={tr("Capitale massimo impegnato") + (ivaVista.conIva ? " · " + tr("Senza IVA") : "")}
               provvisorio={incompleto && budget.calendario.length === 0}
               valore={euro(budget.calendario.length > 0 ? null : piano.capitale.massimoStima)}
               nota={budget.calendario.length > 0
                 ? tr("Completa il calendario del piano")
                 : piano.capitale.meseMassimoStima ? tr("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) }) : tr("Previsto {importo}", { importo: euro(piano.capitale.massimoPrevisto) })}
-            />
+            />}
           </section>
           {modificabile && confrontoVendite && <CollegaVendite key={v.id} generale={g.id} versione={v.id} voci={n.voci} />}
           {confrontoVendite && <details className="rounded-lg border bg-card p-3 text-sm tabular-nums">
-            <summary className="cursor-pointer font-medium">{tr("Verifica vendite")} · {tr("Piano")} {euro(confrontoVendite.piano/100)}
+            <summary className="piano-apri cursor-pointer font-medium">{tr("Verifica vendite")} · {tr("Piano")} {euro(confrontoVendite.piano/100)}
               {" · "}{tr("Unità collegate")} {confrontoVendite.totale == null ? "—" : euro(confrontoVendite.totale/100)}
               {confrontoVendite.base != null && <> · {tr("Valore di riferimento")} {euro(confrontoVendite.base/100)}</>}
             </summary>
-            <p className="my-2 text-muted-foreground">{tr("Importi senza IVA. Il riepilogo usa il valore di riferimento se presente. Il piano somma le voci di vendita della versione selezionata.")}</p>
+            <p className="my-2 text-muted-foreground">{tr("Importi senza IVA. Il valore di riferimento permette di verificare gli scarti. Il piano somma le voci di vendita della versione selezionata.")}</p>
             {riferimento && <fieldset className="mb-3 rounded-md bg-muted/40 p-3">
               <legend className="font-medium">{tr("Confronta con")} · {tr("Importi senza IVA")}</legend>
               {fonti.map(f => <label key={f.id} className="flex flex-wrap items-center gap-2 py-1">
@@ -617,9 +622,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           {eImmobiliare(g.modello) && completi && (
             <div className="rounded-lg border bg-card px-3 py-2 text-sm tabular-nums">
               {!incompleto && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={!!finoAlPicco.length} />}
-              <p className="mt-0.5 text-[11px] text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il calendario e le simulazioni finanziarie sono in Cassa.</p>
               {picco && finoAlPicco.length > 0 && <details className="mt-1 text-[13px]" onToggle={e => setMostraPicco(e.currentTarget.open)}>
-                <summary className="cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>
+                <summary className="piano-apri cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>
                 <p className="my-2">Uscite cumulate {euro(finoAlPicco.reduce((s,m) => s + m.uscite,0))} − entrate cumulate {euro(finoAlPicco.reduce((s,m) => s + m.entrate,0))}. È il punto di maggiore fabbisogno prima dei finanziamenti.</p>
                 {mostraPicco && <div className="max-h-64 overflow-auto"><table aria-label="Flussi mensili e picco di capitale" className="w-full text-right text-xs">
                   <thead><tr><th className="text-left">Mese</th><th>Entrate</th><th>Uscite</th><th>Saldo cumulato</th></tr></thead>
@@ -655,6 +660,8 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           </section>
         )}
 
+        {(vista === "voci" || vista === "cassa") && !piano.chiusa && completi && n.varianti?.permessi.importi && n.varianti.permessi.costi &&
+          <CollegaVarianti key={v.id} riscontro={n.riscontro} piano={piano} dati={n.varianti} voci={n.voci} generale={g.id} versione={v.id} modifica={modificabile} />}
         {vista === "voci" && <CompletezzaBudget
           generaleId={g.id}
           versioneId={v.id}
@@ -812,9 +819,10 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           </IntestazioneScheda>
           {n.scadenzeCaricamento && <p role="status" className="text-sm text-muted-foreground">{tr("Lettura delle scadenze delle fatture…")}</p>}
           {n.scadenzeErrore && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-            {tr("Uso date stimate per le fatture. Le scadenze registrate sono momentaneamente indisponibili.")}
+            {tr("Pagamenti o scadenze momentaneamente indisponibili. Verifica la previsione prima di utilizzarla.")}
             <Button type="button" variant="outline" size="sm" onClick={() => void n.rileggiScadenze()}>{tr("Riprova")}</Button>
           </div>}
+          {sviluppo && completi && !piano.chiusa && piano.calendarioCompleto!==false && <ProvaCopertura key={piano.confronto.costi.map(x=>x.chiave).join("|")} id={g.id} piano={piano}/>}
           <CassaIndicatori
             piano={piano}
             scenario={scenario}
@@ -868,6 +876,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           generaleId={g.id}
           versione={v}
           precedente={n.approvata}
+          verifiche={sviluppo && completi ? controlliPiano(n.voci,piano) : []}
           margine={t.previsto}
           onClose={() => setApprova(false)}
         />
@@ -991,6 +1000,7 @@ function Avviso({ testo }: { testo: string }) {
 }
 
 function ApprovaDialog({
+  verifiche,
   generaleId,
   versione,
   precedente,
@@ -999,6 +1009,7 @@ function ApprovaDialog({
 }: {
   generaleId: string;
   versione: VersionePiano;
+  verifiche: Controllo[];
   precedente: VersionePiano | null;
   margine: number;
   onClose: () => void;
@@ -1019,6 +1030,10 @@ function ApprovaDialog({
             {t("Per cambiarlo dopo si apre una nuova revisione.")}
           </DialogDescription>
         </DialogHeader>
+        {verifiche.length>0 && <section className="max-h-44 overflow-y-auto rounded-lg border p-3 text-sm">
+          <h3 className="font-semibold">Prima di bloccare il budget</h3>
+          <ul className="divide-y">{verifiche.map((c,k)=><li className="py-2" key={k}><strong>{c.titolo}</strong><p>{c.motivo}</p></li>)}</ul>
+        </section>}
         <Textarea
           value={nota}
           onChange={(e) => setNota(e.target.value)}

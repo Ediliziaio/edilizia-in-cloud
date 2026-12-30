@@ -44,7 +44,7 @@ function Dettaglio({ r, verifica }: {r: RiepilogoGenerale; verifica: boolean}) {
     </dl>
     <p className="text-xs text-muted-foreground">Il saldo operativo esclude versamenti, rimborsi e distribuzioni. Non rappresenta il saldo bancario.</p>
     {!!avvisi.length && <p role="alert" className="text-orange-800">{avvisi.join(" · ")}</p>}
-    {!verifica && <details><summary className="cursor-pointer">Margine progressivo per mese</summary>
+    {!verifica && <details><summary className="piano-apri cursor-pointer">Margine progressivo per mese</summary>
       {c.serie.map(x=><div key={x.mese} className="mt-2 grid grid-cols-[5rem_1fr_8rem] items-center">
         <time>{x.mese}</time><div className="relative h-3 border-x bg-muted">
           <div className="absolute left-1/2 h-full border-l border-foreground"/>

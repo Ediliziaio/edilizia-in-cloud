@@ -23,7 +23,7 @@ export function OrizzonteCassa({ oggi, previsti, ritardo, avvisi, fonti = [] }: 
   const movimenti = p.giorni.filter(g => g.entrate || g.uscite || g.finanziamenti);
   const sei = semestre && valido ? cassaSemestre(oggi, previsti, saldo, ritardo, scenario ? fonti : []) : null;
   return <details className="rounded-lg border bg-card p-3 text-sm">
-    <summary className="cursor-pointer font-medium">Cassa a 13 settimane · {scenario && "Con fonti previste · "}{parziale || !valido ? "Dati da verificare" :
+    <summary className="piano-apri cursor-pointer font-medium">Cassa a 13 settimane · {scenario && "Con fonti previste · "}{parziale || !valido ? "Dati da verificare" :
       p.picco ? `Scoperto massimo ${euro(p.scoperto)} il ${dataIt(p.picco)}` : "Nessuno scoperto sui flussi inseriti"}</summary>
     <div className="mt-3 flex flex-wrap items-end gap-3">
       <label>Saldo iniziale simulato (€)
@@ -49,7 +49,7 @@ export function OrizzonteCassa({ oggi, previsti, ritardo, avvisi, fonti = [] }: 
         </table></div>}
     </>}
     <details className="mt-3 border-t pt-3" onToggle={e=>estendi(e.currentTarget.open)}>
-      <summary className="cursor-pointer font-medium">Estendi al mese corrente e ai cinque successivi</summary>
+      <summary className="piano-apri cursor-pointer font-medium">Estendi al mese corrente e ai cinque successivi</summary>
       {sei && <div className="mt-2 space-y-2">
         <p className="text-xs text-muted-foreground">Dal {dataIt(oggi)} al {dataIt(sei.giorni[sei.giorni.length-1].data)}. Solo flussi disponibili, arretrati riportati a oggi. Il minimo giornaliero evidenzia scoperti anche se il mese chiude in positivo.</p>
         {avvisi || sei.esclusi ? <p role="status">Proiezione parziale. Controlla prima i movimenti esclusi.</p> :

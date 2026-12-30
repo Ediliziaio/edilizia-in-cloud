@@ -10,6 +10,10 @@ export interface CostoOperazione {
   vat_rate?: number | null;
   is_paid?: boolean | null;
   paid_date?: string | null;
+  updated_at?: string;
+  quota_magazzino?: number | null;
+  purchase_order_id?: string | null;
+  order_external_team_id?: string | null;
   annullato_il?: string | null;
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,7 +25,7 @@ export async function leggiCostiOperazione(companyId: string, ids: string[]): Pr
       ...(await allPaymentRows<CostoOperazione>((a, b) =>
         db
           .from("company_costs")
-          .select("id,order_id,allocations,amount,vat_rate,is_paid,paid_date,annullato_il")
+          .select("id,order_id,allocations,amount,vat_rate,is_paid,paid_date,annullato_il,updated_at,quota_magazzino,purchase_order_id,order_external_team_id")
           .eq("company_id", companyId)
           .in("order_id", ids.slice(i, i + 40))
           .order("id")
@@ -33,7 +37,7 @@ export async function leggiCostiOperazione(companyId: string, ids: string[]): Pr
       ...(await allPaymentRows<CostoOperazione>((a, b) =>
         db
           .from("company_costs")
-          .select("id,order_id,allocations,amount,vat_rate,is_paid,paid_date,annullato_il")
+          .select("id,order_id,allocations,amount,vat_rate,is_paid,paid_date,annullato_il,updated_at,quota_magazzino,purchase_order_id,order_external_team_id")
           .eq("company_id", companyId)
           .contains("allocations", JSON.stringify([{ order_id: id }]))
           .order("id")

@@ -136557,6 +136557,7 @@ export type Database = {
           ticket_id: string | null
           title: string
           ufficio_id: string | null
+          verifica_sviluppo: string | null
           updated_at: string
         }
         Insert: {
@@ -136604,6 +136605,7 @@ export type Database = {
           ticket_id?: string | null
           title: string
           ufficio_id?: string | null
+          verifica_sviluppo?: string | null
           updated_at?: string
         }
         Update: {
@@ -136651,6 +136653,7 @@ export type Database = {
           ticket_id?: string | null
           title?: string
           ufficio_id?: string | null
+          verifica_sviluppo?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -164700,6 +164703,10 @@ export type Database = {
           p_tipo: string
           p_user_id: string
         }
+        Returns: Json
+      }
+      sviluppo_ripartisci_fattura: {
+        Args: { p_generale: string; p_fattura: string; p_costo: string; p_versione: string; p_quote: Json }
         Returns: Json
       }
       fattura_collega_commesse: {

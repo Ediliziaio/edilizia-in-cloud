@@ -1961,3 +1961,31 @@ table.unita-griglia .unita-fissa {
   .generale-design table.condominio-proprietari { table-layout: fixed; }
   .generale-design table.condominio-proprietari thead th:last-child { width: 7.5rem; }
 }
+
+/* Un unico controllo di espansione per il piano, anche su Safari. */
+summary.piano-apri {
+  list-style: none;
+  cursor: pointer;
+  min-height: 36px;
+  align-items: center;
+  gap: .625rem;
+}
+summary.piano-apri:not(.grid) { display: flex; }
+summary.piano-apri::-webkit-details-marker { display: none; }
+summary.piano-apri::after {
+  content: "";
+  margin-inline-start: auto;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: hsl(var(--muted-foreground));
+  background: linear-gradient(currentColor 0 0) center / 12px 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 12px no-repeat;
+}
+details[open] > summary.piano-apri::after { background-size: 12px 2px, 0 0; }
+summary.piano-apri:is(:hover, :focus-visible)::after { color: hsl(var(--primary)); }
+@media (pointer: coarse) { summary.piano-apri { min-height: 44px; } }
+@media (forced-colors: active) {
+  summary.piano-apri::after { content: "+"; }
+  details[open] > summary.piano-apri::after { content: "−"; }
+}

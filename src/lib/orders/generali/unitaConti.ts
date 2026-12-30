@@ -4,7 +4,7 @@ import { ripartisciCostiComuni, type CriterioScelto } from "./ripartoOperazione"
 // di ogni unità, il margine, cosa chiede il D.Lgs. 122/2005, come si divide un'unità.
 // Niente React né database: i dati arrivano da `generale_unita_elenco` (unita.ts).
 import {
-  confrontaSigle, isIncasso, prezzoConVarianti, prezzoCorrente, statoVenditaConfermato, unitaVive, type ElencoUnita, type StatoVendita, type UnitaGenerale,
+  categoriaUnita, CATEGORIE_UNITA, confrontaSigle, isIncasso, prezzoConVarianti, prezzoCorrente, statoVenditaConfermato, unitaVive, type ElencoUnita, type StatoVendita, type UnitaGenerale,
 } from "@/lib/orders/generali/unita";
 import { inAffitto } from "@/lib/orders/generali/affitti";
 
@@ -82,6 +82,34 @@ export interface RiepilogoVendite {
   millesimi: number;
 }
 
+export function venditeConfermate(unita: UnitaGenerale[]) {
+  const confermate = unitaVive(unita).filter(u => statoVenditaConfermato(u.stato));
+  const completo = confermate.every(u => (u.rogito ?? u.trattato ?? 0) > 0);
+  return {
+    totale: completo ? arrotonda(confermate.reduce((s,u) => s + (prezzoConVarianti(u) ?? 0), 0)) : null,
+    mq: confermate.length && confermate.every(u => (u.mq ?? 0) > 0)
+      ? arrotonda(confermate.reduce((s,u) => s + (u.mq ?? 0), 0)) : null,
+  };
+}
+
+export function ritmoVendite(unita: UnitaGenerale[], oggi: string, fine?: string | null) {
+  const giorno = 86400000;
+  const data = Date.parse(oggi);
+  const termine = fine ? (Date.parse(fine) - data) / giorno : 0;
+  const vive = unitaVive(unita).filter(u => !inAffitto(u));
+  return Object.entries(CATEGORIE_UNITA).flatMap(([tipo, { nome }]) => {
+    const gruppo = vive.filter(u => categoriaUnita(u) === tipo);
+    if (!gruppo.length) return [];
+    const vendute = gruppo.filter(u => statoVenditaConfermato(u.stato));
+    const residue = gruppo.length - vendute.length;
+    const date = vendute.map(u => Date.parse(u.dataCompromesso ?? u.dataRogito ?? ""));
+    const recenti = date.some(d => !Number.isFinite(d) || d > data) ? null :
+      date.filter(d => d > data - 90 * giorno).length;
+    return [{ nome, residue, recenti, mesi: !residue ? 0 : recenti ? Math.ceil(residue * 3 / recenti) : null,
+      necessarie: termine > 0 ? Math.ceil(residue * 30 / termine * 10) / 10 : null }];
+  });
+}
+
 export function riepilogoVendite(e: Pick<ElencoUnita, "unita" | "permessi">): RiepilogoVendite {
   const vive = unitaVive(e.unita);
   const conteggi: Record<StatoVendita, number> = { libera: 0, prenotata: 0, compromesso: 0, rogitata: 0 };
@@ -95,7 +123,7 @@ export function riepilogoVendite(e: Pick<ElencoUnita, "unita" | "permessi">): Ri
   return {
     unita: vive.length,
     conteggi,
-    venduto: somma(vendute, prezzoConVarianti),
+    venduto: importi ? venditeConfermate(vive).totale : null,
     prenotato: somma(vive.filter((u) => u.stato === "prenotata"), (u) => u.trattato ?? u.listino),
     inVendita: somma(vive.filter((u) => u.stato === "libera" && !inAffitto(u)), (u) => u.listino),
     affittate: affittate.length,

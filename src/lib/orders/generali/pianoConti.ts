@@ -22,6 +22,7 @@ import {
   type CategoriaPiano, type TipoVoce,
 } from "@/lib/orders/generali/pianoCategorie";
 import { dividiAlCentesimo, ripartisciCostiComuni, type Ripartizione, type DatiUnita, type CriterioScelto, type FigliaRipartizione } from "./ripartoOperazione";
+import { usciteCalendario, type DateUscite } from "./usciteCalendario";
 import { stimaMancante } from "./budgetCompletezza";
 
 /** «2027-03». */
@@ -67,6 +68,7 @@ export interface RigaReale {
   pagato?: number;
   /** La data dell'ultimo pagamento o incasso, se si conosce. */
   pagatoIl?: string | null;
+  uscitaAttesa?: boolean;
 }
 
 /** Una riga di `commessa_generale_piano_pagato`: quanto è pagato di una riga del reale, per id. */
@@ -347,6 +349,7 @@ export function confrontoVoci(
 // ── Flusso di cassa ────────────────────────────────────────────────────────
 
 export interface PartitaCassa {
+  scadenzaStimata?: boolean;
   etichetta: string;
   tipo: TipoVoce;
   importo: number;
@@ -419,7 +422,7 @@ export function flussoStima(
 ): MeseCassa[] {
   const partite: { mese: Mese; partita: PartitaCassa; unitaId?: string | null }[] = [];
   for (const r of righe.filter((x) => x.tipo === "costo")) {
-    partite.push({ mese: meseDi(r.data, oggi), partita: { etichetta: r.descrizione, tipo: "costo", importo: r.importo, origine: "reale" } });
+    partite.push({ mese: meseDi(r.data, oggi), partita: { etichetta: r.descrizione, tipo: "costo", importo: r.importo, origine: r.uscitaAttesa ? "a_finire" : "reale" } });
   }
   for (const i of incassi) {
     partite.push({ mese: meseDi(i.data, oggi), partita: { etichetta: "Incasso", tipo: "ricavo", importo: i.importo, origine: "reale" } });
@@ -445,7 +448,7 @@ export function flussoStima(
       incassiConScadenza += importo;
       partite.push({
         mese: aggiungiMesi(mese, ritardoIncassi),
-        partita: { etichetta: scadenza.mese ? r.descrizione : `${r.descrizione} · scadenza stimata`, tipo: "ricavo", importo, origine: "da_incassare" },
+        partita: { ...(!scadenza.mese && {scadenzaStimata:true}), etichetta: scadenza.mese ? r.descrizione : `${r.descrizione} · scadenza stimata`, tipo: "ricavo", importo, origine: "da_incassare" },
       });
     }
   }
@@ -453,7 +456,7 @@ export function flussoStima(
   if (residuoSenzaScadenza > 0) {
     partite.push({
       mese: aggiungiMesi(prossimoMese, ritardoIncassi),
-      partita: { etichetta: "Fatture da incassare · scadenza stimata", tipo: "ricavo", importo: residuoSenzaScadenza, origine: "da_incassare" },
+      partita: { scadenzaStimata:true, etichetta: "Fatture da incassare · scadenza stimata", tipo: "ricavo", importo: residuoSenzaScadenza, origine: "da_incassare" },
     });
   }
   const venditePerUnita = new Map<string, number>();
@@ -680,6 +683,9 @@ export interface InputPiano {
   righe: RigaReale[];
   /** Quanto è pagato di ogni riga (`commessa_generale_piano_pagato`); null = non si sa ancora. */
   pagamenti?: PagamentoRiga[] | null;
+  dateUscite?: DateUscite | null;
+  erroreDate?: boolean;
+  anomalieVarianti?: string[];
   incassi: Incasso[];
   figlie: FigliaRipartizione[];
   immobiliare?: boolean;
@@ -690,7 +696,7 @@ export interface InputPiano {
   criterio?: CriterioScelto;
   scenario?: Scenario | null;
   /** Varianti accettate dagli acquirenti delle unità (varianti.ts): ricavo e costo previsto. */
-  varianti?: { ricavo: number; costo: number } | null;
+  varianti?: { ricavo: number; costo: number; daCollegare?: boolean; importiMancanti?: boolean } | null;
   /** Operazione chiusa: la stima finale è il registrato, niente più «a finire». */
   chiusa?: boolean;
 }
@@ -701,6 +707,8 @@ export interface PianoCalcolato {
   chiusa?: boolean;
   /** Il pagato è arrivato: senza, le colonne Pagato e Da pagare non hanno un numero da mostrare. */
   pagatoNoto?: boolean;
+  perDataPagamento?: boolean;
+  avvisiDate?: string[];
   /** False when a positive budget row has no month: funding and timed returns are incomplete. */
   calendarioCompleto?: boolean;
   budgetCompleto?: boolean;
@@ -783,7 +791,17 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
     .filter(v => v.origineId && mesiApprovati.has(v.origineId) && mesiApprovati.get(v.origineId) !== v.mese)
     .map(v => v.id));
   const opzioniCassa = { unita: input.unita, scadenzeIncasso: input.scadenzeIncasso, mesiRivisti };
-  const cassaStima = flussoStima(confronto, input.righe, input.incassi, oggi, opzioniCassa);
+  const calendario = input.dateUscite ? usciteCalendario(righeReali, input.dateUscite, oggi) : null;
+  const avvisiDate = calendario?.avvisi ?? [];
+  if (input.anomalieVarianti?.length) avvisiDate.push("Verifica documenti e importi delle varianti · " + input.anomalieVarianti.join(", "));
+  if (input.erroreDate || (input.dateUscite && !pagatoNoto)) avvisiDate.push("Pagamenti o scadenze non disponibili. Verifica le date prima di usare la previsione.");
+  const flussi = calendario?.flussi ?? input.righe;
+  const cassaStima = flussoStima(confronto, flussi, input.incassi, oggi, opzioniCassa);
+  if (input.dateUscite) {
+    if (input.incassi.some(i => i.importo !== 0 && !i.data)) avvisiDate.push("Completa le date degli incassi registrati.");
+    if (cassaStima.some(m => m.partite.some(p => p.scadenzaStimata)))
+      avvisiDate.push("Completa le scadenze degli incassi residui per calcolare il fabbisogno.");
+  }
   const indPrevisto = indicatori(
     { ricavi: confronto.totali.ricavi.previsto, costi: confronto.totali.costi.previsto, costiCantiere: costiCantiere(confronto, "previsto") },
     cassaPrevista, mqTotali,
@@ -800,9 +818,9 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
     const s = input.scenario!;
     confrontoScenario = conVariantiAcquirenti(
       confrontoVoci(input.voci, righeReali, input.approvate ?? null, { prezzoPct: s.prezzoPct, costiPct: s.costiPct, unita: input.unita, chiusa }, conPagato.anticipi),
-      input.varianti,
+      chiusa ? null : input.varianti,
     );
-    cassaScenario = flussoStima(confrontoScenario, input.righe, input.incassi, oggi, { ...opzioniCassa, ritardoMesi: s.ritardoMesi });
+    cassaScenario = flussoStima(confrontoScenario, flussi, input.incassi, oggi, { ...opzioniCassa, ritardoMesi: s.ritardoMesi });
     indScenario = indicatori(
       {
         ricavi: confrontoScenario.totali.ricavi.stima,
@@ -816,7 +834,7 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
   const righeComuni = righeReali.filter((r) => r.tipo === "costo" && r.orderId === input.generaleId);
   const totaleComuni = somma(righeComuni.map((r) => r.importo));
 
-  const avvisi: string[] = [];
+  const avvisi: string[] = [...avvisiDate];
   if (input.unita && mqTotali === null && input.figlie.length) {
     const mancanti = input.figlie.filter(f => (input.unita?.get(f.id)?.mq ?? 0) <= 0);
     avvisi.push(`Superfici mancanti per ${mancanti.length} unità su ${input.figlie.length}. Completa i m² in Unità e vendite per calcolare i valori al m².`);
@@ -831,12 +849,21 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
     avvisi.push(`${fuori.length === 1 ? "Una parte" : `${fuori.length} parti`} del reale (${tot.toLocaleString("it-IT", { maximumFractionDigits: 0 })} €) non ha una voce nel piano: aggiungila o aggancia la categoria a una voce.`);
   }
 
+  const extra = !chiusa && input.varianti;
+  const daCollegare = !!extra && (extra.daCollegare || extra.ricavo !== 0 || extra.costo !== 0);
+  if (extra && extra.importiMancanti) avvisi.push("Verifica gli importi mancanti e i collegamenti delle varianti accettate.");
+  if (daCollegare && extra) {
+    avvisi.push("Varianti fuori calendario · ricavi " + extra.ricavo.toLocaleString("it-IT") + " €, costi " +
+      extra.costo.toLocaleString("it-IT") + " €. Collega le varianti alle voci datate del piano per calcolare cassa e rendimenti.");
+  }
   const picco = capitaleMassimo(cassaStima);
   return {
     oggi,
     // Da chiusa i numeri sono definitivi: le stime mancanti non contano più.
-    calendarioCompleto: chiusa || (senzaMese.length === 0 && senzaStima.length === 0),
-    budgetCompleto: chiusa || senzaStima.length === 0,
+    calendarioCompleto: !avvisiDate.length && (chiusa || (!daCollegare && senzaMese.length === 0 && senzaStima.length === 0)),
+    perDataPagamento: !!calendario,
+    avvisiDate,
+    budgetCompleto: chiusa || (!input.anomalieVarianti?.length && !input.varianti?.importiMancanti && senzaStima.length === 0),
     chiusa,
     pagatoNoto,
     confronto,
