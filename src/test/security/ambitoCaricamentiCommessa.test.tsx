@@ -287,13 +287,11 @@ describe("4. atti e garanzie del contratto", () => {
 });
 
 it("ogni inserimento dell'app in order_attachments indica l'ambito", () => {
-  // La bolla dell'arrivo merce è corretta su un altro ramo (1b345f62b4): alla riunione dei rami togliere l'eccezione.
-  const altrove = ["src/lib/warehousePhotoUpload.ts"];
   const senza: string[] = [];
   let trovati = 0;
   const elenco = execFileSync("git", ["grep", "--untracked", "-l", "order_attachments", "--", "src/*.ts", "src/*.tsx"], { encoding: "utf8" });
   for (const file of elenco.trim().split("\n")) {
-    if (file.startsWith("src/test/") || file.startsWith("src/integrations/") || altrove.includes(file)) continue;
+    if (file.startsWith("src/test/") || file.startsWith("src/integrations/")) continue;
     const testo = readFileSync(file, "utf8");
     for (const x of testo.matchAll(/from\("order_attachments"(?: as never)?\)\s*\.(?:insert|upsert)\(/g)) {
       trovati++;

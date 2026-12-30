@@ -1011,6 +1011,8 @@ jobs:
           src/test/logic/prelievoOltreOrdineSql.test.ts
           src/test/logic/prezzoDecisoSql.test.ts
           src/test/ui/caricoRapidoNuovaSessione.test.tsx
+          src/test/ui/caricoLottoSenzaMatricole.test.tsx
+          src/test/logic/magazzinoAllegatiSicurezza.test.ts
           src/test/ui/correggiRigheBolla.test.tsx
           src/test/ui/righeLetteBolla.test.tsx
           src/test/ui/offlineAziendaAttiva.test.tsx

@@ -71,6 +71,7 @@ import { useBatchCarico } from "@/hooks/warehouse/useBatchCarico";
 import { validateWarehouseFile, WAREHOUSE_DOCUMENT_ACCEPT, WAREHOUSE_PHOTO_ACCEPT, MAX_WAREHOUSE_PHOTOS } from "@/lib/magazzino/allegatiMagazzino";
 import { uploadWarehouseDDTToOrders, uploadWarehousePhotos } from "@/lib/warehousePhotoUpload";
 import { deriveLottoFromSerials } from "@/lib/barcode/multiSerialParser";
+import { arrivoSenzaMatricole, salvaLottiSenzaMatricole, scadenzaSenzaLotto } from "@/lib/magazzino/lottiSenzaMatricole";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 
 const BatchBarcodeScanner = lazy(() =>
@@ -260,6 +261,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const costAmount = entries.reduce((sum, entry) => sum + Math.round((entry.purchasePrice ?? 0) * entry.quantity * 100) / 100, 0);
   const invalidPrice = canViewCosts && entries.some(e => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0));
   const costProblem = invalidPrice ? t("Verifica i prezzi d’acquisto.") : registerCost && (!canViewCosts ? t("Non hai il permesso di registrare costi.") : !/^\d{4}-\d{2}-\d{2}$/.test(costDate) ? t("Indica la data del costo.") : entries.some(e => e.purchasePrice == null || !Number.isFinite(e.purchasePrice) || e.purchasePrice < 0) ? t("Indica il prezzo d’acquisto di ogni articolo per registrare il costo.") : costAmount <= 0 && entries.length > 0 ? t("Il costo deve avere un imponibile maggiore di zero.") : null);
+  const lottoProblem = scadenzaSenzaLotto(entries, lottoCode, lottoScadenza) ? t("Per tenere la scadenza scrivi anche il codice del lotto.") : null;
   const balances = useMovementBalances(companyId, entries.flatMap((entry) => entry.stockItemId ? [entry.stockItemId] : []), step === "review");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [partialResult, setPartialResult] = useState<import("@/hooks/warehouse/useBatchCarico").BatchCaricoResult | null>(null);
@@ -579,7 +581,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     if (!warehouseId) return;
     if (!canWrite || commitInFlight.current || batchCarico.isPending) return;
     const invalid = validaRigheUscita(entries);
-    if (invalid || costProblem) { setSubmitError(invalid || costProblem); return; }
+    if (invalid || costProblem || lottoProblem) { setSubmitError(invalid || costProblem || lottoProblem); return; }
     commitInFlight.current = true;
     setSubmitError(null);
 
@@ -710,6 +712,32 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
         }
       }
 
+      // Merce senza matricole: il lotto scritto a mano si salva per articolo. Il carico è già
+      // registrato: se il lotto non entra lo si dice, senza annullare niente.
+      if (lottoCode.trim() && effectiveCompany?.id && arrivoSenzaMatricole(entries)) {
+        const codice = lottoCode.trim();
+        try {
+          await salvaLottiSenzaMatricole(entries, {
+            companyId: effectiveCompany.id,
+            warehouseId,
+            codice,
+            scadenza: lottoScadenza,
+            supplierId: supplierId ?? null,
+            fornitore: supplierObj?.name ?? null,
+            posizione: sectionName,
+            note: `Creato da carico rapido il ${insertedAt.toLocaleString("it-IT")}`,
+          });
+          toast.success(t("Lotto creato"), { description: codice });
+          queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list-full"] });
+          queryClient.invalidateQueries({ queryKey: ["warehouse-lotti-list"] });
+        } catch (lottoErr) {
+          toast.warning(t("Lotto NON creato"), {
+            description: t("Il carico è registrato: non ripeterlo. Aggiungi il lotto {codice} dalla scheda Lotti. {message}", { codice, message: String((lottoErr as Error)?.message ?? "") }),
+            duration: 12000,
+          });
+        }
+      }
+
       // success → chiudi subito: lo stock è committato, l'utente è libero.
       onOpenChange(false);
 
@@ -744,6 +772,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                 userId: userIdForUpload,
                 supplierName: supplierNameForUpload,
                 insertedAt: insertedAtIso,
+                vedeCosti: canViewCosts,
               });
               if (ddtUpload.failed.length > 0) {
                 toast.warning(t("Bolla non collegata a tutti gli ordini"), {
@@ -765,7 +794,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
 
   if (partialResult) return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{t("Esito del carico")}</DialogTitle><DialogDescription>{t("{created_movements} movimenti registrati · {n} segnalazioni. Il carico non va ripetuto per intero.", { created_movements: String(partialResult.created_movements ?? ""), n: partialResult.errors.length })}</DialogDescription></DialogHeader><ul className="max-h-[45vh] space-y-2 overflow-auto">{partialResult.errors.map((e, i) => <li key={i} className="rounded-lg border p-3 text-sm">{entries.find((entry) => entry.stockItemId === e.stock_item_id)?.itemName || e.serial_number || t("Articolo")}: {e.error}</li>)}</ul><p className="text-sm text-muted-foreground">{t("Verifica i movimenti già registrati e correggi soltanto gli articoli mancanti.")}</p><DialogFooter><Button onClick={() => onOpenChange(false)}>{t("Chiudi esito")}</Button></DialogFooter></DialogContent></Dialog>;
 
-  if (step === "review") return <MovementReviewDialog open={open} operation="carico" balances={balances.data} balancesLoading={balances.isFetching} balancesUnavailable={balances.isError} warehouse={warehouseObj?.name ?? t("Magazzino")} counterpart={supplierObj?.name} entries={entries} onBack={() => setStep("context")} onConfirm={() => void handleConfirm()} onOpenChange={onOpenChange} pending={batchCarico.isPending} additionalSummary={registerCost && canViewCosts ? <div className="rounded-xl border bg-blue-50 p-3 text-sm"><p className="font-semibold">{t("Costo aziendale da registrare")}</p><p>{t("Imponibile {costAmount} · IVA {costVat}% · {costCategory}", { costAmount: costAmount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR"}), costVat: String(costVat ?? ""), costCategory: String(costCategory ?? "") })}</p><p>{costPaid ? t("Pagato il {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) }) : t("Scadenza {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) })}</p><p className="mt-1 text-xs text-muted-foreground">{t("Carico e costo vengono salvati insieme una sola volta.")}</p></div> : undefined} blocked={!canProceedToScan ? t("Verifica il magazzino e i permessi.") : costProblem || validaRigheUscita(entries)} error={submitError} />;
+  if (step === "review") return <MovementReviewDialog open={open} operation="carico" balances={balances.data} balancesLoading={balances.isFetching} balancesUnavailable={balances.isError} warehouse={warehouseObj?.name ?? t("Magazzino")} counterpart={supplierObj?.name} entries={entries} onBack={() => setStep("context")} onConfirm={() => void handleConfirm()} onOpenChange={onOpenChange} pending={batchCarico.isPending} additionalSummary={registerCost && canViewCosts ? <div className="rounded-xl border bg-blue-50 p-3 text-sm"><p className="font-semibold">{t("Costo aziendale da registrare")}</p><p>{t("Imponibile {costAmount} · IVA {costVat}% · {costCategory}", { costAmount: costAmount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR"}), costVat: String(costVat ?? ""), costCategory: String(costCategory ?? "") })}</p><p>{costPaid ? t("Pagato il {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) }) : t("Scadenza {data}", { data: new Date(`${costDate}T12:00:00`).toLocaleDateString(intlCampo()) })}</p><p className="mt-1 text-xs text-muted-foreground">{t("Carico e costo vengono salvati insieme una sola volta.")}</p></div> : undefined} blocked={!canProceedToScan ? t("Verifica il magazzino e i permessi.") : costProblem || lottoProblem || validaRigheUscita(entries)} error={submitError} />;
 
   // Step "scan" è gestito dal BatchBarcodeScanner sheet, non dal nostro Sheet
   // (il BatchBarcodeScanner usa il proprio Sheet bottom h-90svh).
@@ -1263,6 +1292,9 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             <p className="text-[10px] text-muted-foreground">
               {t("Se compilato, tutti i seriali scansionati verranno raggruppati sotto questo lotto. Se lo lasci vuoto e scansioni il QR \"SERIALS\" di un bancale, il codice lotto viene rilevato in automatico dal prefisso comune dei seriali (es. 36 pannelli → 1 lotto).")}
             </p>
+            <p className="text-[10px] text-muted-foreground">
+              {t("Se l'arrivo non ha seriali, il lotto viene registrato per ogni articolo, con quantità e scadenza.")}
+            </p>
             <div className="space-y-1.5 pt-1">
               <Label htmlFor="cr-lotto-scadenza" className="text-xs">
                 {t("Scadenza lotto (opzionale)")}
@@ -1277,6 +1309,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               <p className="text-[10px] text-muted-foreground">
                 {t("Utile per materiali deperibili o con garanzia a termine (sigillanti, collanti, additivi).")}
               </p>
+              {lottoProblem && <p role="alert" className="text-xs text-destructive">{lottoProblem}</p>}
             </div>
           </div>
 
