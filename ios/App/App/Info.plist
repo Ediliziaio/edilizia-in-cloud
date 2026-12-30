@@ -44,7 +44,7 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>L'app usa la fotocamera per scansionare bolle e DDT, scattare foto dei cantieri, allegare immagini a rapportini e ticket di assistenza e leggere i codici di attrezzi, mezzi e materiali.</string>
+	<string>L'app usa la fotocamera per rilevare ambienti con LiDAR, scansionare bolle e DDT, scattare foto dei cantieri, allegare immagini a rapportini e ticket di assistenza e leggere i codici di attrezzi, mezzi e materiali.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>L'app richiede l'accesso al microfono per registrare note vocali, rapportini e richieste da trasformare in testo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

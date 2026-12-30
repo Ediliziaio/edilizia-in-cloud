@@ -1,3 +1,5 @@
+import { angoli } from "../../../shared/planimetrie/interferenze";
+import { faldeDelLivello } from "../../../shared/planimetrie/energiaVilla";
 import { areaPoligono, assiDelMuro, lunghezzaMuro } from "../../../shared/planimetrie/geometria";
 import { scalaModelloDaVerificare, eAmbienteInterno, type Muro, type Planimetria, type Punto } from "../../../shared/planimetrie/modello";
 
@@ -15,9 +17,25 @@ export function modelloScambio(doc: Planimetria, ambito: string) {
     });
     const locali = stato.locali.filter(eAmbienteInterno);
     if (locali.some(r => !areaPoligono(r.contorno))) throw new Error("Verifica i contorni degli ambienti.");
-    return { id:l.id, nome:l.nome, quota:l.quota, muri, locali, originale: !proposta };
+    const tipi = new Map([["pilastro","IFCCOLUMN"],["trave","IFCBEAM"],["solaio","IFCSLAB"]]);
+    const elementi = stato.elementi.filter(e=>!proposta || e.stato!=="da_demolire");
+    const strutture = elementi.flatMap(e=>{
+      const tipo=tipi.get(e.tipo);
+      if(!tipo || !e.altezza || e.quotaDaPavimento===undefined)return [];
+      return [{tipo,id:e.id,nome:e.tipo,base:angoli(e),z:e.quotaDaPavimento,h:e.altezza}];
+    });
+    const falde=faldeDelLivello(stato,l.tetto).filter(f=>f.genere==="falda")
+      .map(f=>f.vertici.map(p=>({x:p.x,y:-p.y,z:p.z})).reverse());
+    const posizioni=new Map(elementi.map(e=>[e.id,e.posizione]));
+    const reti=(stato.tracciatiImpianti??[]).flatMap(t=>{
+      const a=posizioni.get(t.daId),b=posizioni.get(t.aId);
+      if(!a||!b)return [];
+      const punti=[a,...t.vertici,b].filter((p,i,v)=>!i||p.x!==v[i-1].x||p.y!==v[i-1].y);
+      return punti.length>1?[{linea:t.linea,punti}]:[];
+    });
+    return { strutture,falde,reti,id:l.id, nome:l.nome, quota:l.quota, muri, locali, originale: !proposta };
   });
-  if (!livelli.some(l=>l.muri.length || l.locali.length)) throw new Error("Disegno vuoto.");
+  if (!livelli.some(l=>l.muri.length || l.locali.length || l.strutture.length)) throw new Error("Disegno vuoto.");
   return livelli;
 }
 type Modello = ReturnType<typeof modelloScambio>;
@@ -40,6 +58,28 @@ export function dxfModello(livelli: Modello) {
   scrivi(0,"SECTION",2,"HEADER",9,"$ACADVER",1,"AC1009",0,"ENDSEC",0,"SECTION",2,"ENTITIES");
   livelli.forEach((l,i)=>{
     const layer="P"+(i+1);
+        const blocco=(base:Punto[],z:number, alto:number,gruppo:string)=>{
+          if(alto<=z) return;
+          const punti=[z,alto].flatMap(h=>base.map(p=>[metri(p.x),metri(p.y),metri(l.quota+h)]));
+          for(const faccia of [[3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]){
+            scrivi(0,"3DFACE",8,layer+gruppo);
+            faccia.forEach((v,k)=>scrivi(10+k,punti[v][0],20+k,punti[v][1],30+k,punti[v][2]));
+          }
+        };
+    for(const e of l.strutture)blocco(e.base,e.z,e.z+e.h,"_"+e.nome.toUpperCase());
+    for(const f of l.falde){
+      scrivi(0,"3DFACE",8,layer+"_TETTO");
+      for(let k=0;k<4;k++){
+        const p=f[Math.min(k,f.length-1)];
+        scrivi(10+k,metri(p.x),20+k,metri(p.y),30+k,metri(l.quota+p.z));
+      }
+    }
+    for(const t of l.reti){
+      const nome=layer+"_RETE_"+t.linea.toUpperCase();
+      scrivi(0,"POLYLINE",8,nome,66,1,10,0,20,0,30,0,70,8);
+      for(const p of t.punti)scrivi(0,"VERTEX",8,nome,10,metri(p.x),20,metri(p.y),30,metri(l.quota),70,32);
+      scrivi(0,"SEQEND",8,nome);
+    }
     for(const r of l.locali){
       scrivi(0,"POLYLINE",8,layer+"_LOCALI",66,1,10,0,20,0,30,0,70,9);
       for(const p of r.contorno) scrivi(0,"VERTEX",8,layer+"_LOCALI",10,metri(p.x),20,metri(p.y),30,metri(l.quota),70,32);
@@ -51,17 +91,9 @@ export function dxfModello(livelli: Modello) {
         const x=xs[j-1], fine=xs[j];
         const vuoti=vani.filter(a=>a.offset<fine && a.offset+a.larghezza>x).sort((a,b)=>a.davanzale-b.davanzale);
         const base=profilo(m,x,fine);
-        const blocco=(z:number, alto:number)=>{
-          if(alto<=z) return;
-          const punti=[z,alto].flatMap(h=>base.map(p=>[metri(p.x),metri(p.y),metri(l.quota+h)]));
-          for(const faccia of [[3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]){
-            scrivi(0,"3DFACE",8,layer+"_MURI");
-            faccia.forEach((v,k)=>scrivi(10+k,punti[v][0],20+k,punti[v][1],30+k,punti[v][2]));
-          }
-        };
         let z=0;
-        for(const a of vuoti){blocco(z,a.davanzale); z=Math.max(z,a.davanzale+a.altezza);}
-        blocco(z,m.altezza);
+        for(const a of vuoti){blocco(base,z,a.davanzale,"_MURI"); z=Math.max(z,a.davanzale+a.altezza);}
+        blocco(base,z,m.altezza,"_MURI");
       }
     }
   });
@@ -123,6 +155,26 @@ export async function ifcModello(livelli:Modello,id:string,titolo:string) {
         aggiungi(`IFCRELVOIDSELEMENT(${guid("foro",l.id,a.id)},$,$,$,${muro},${vano})`);
       }
       return muro;
+    });
+    for(const e of l.strutture){
+      muri.push(aggiungi(`${e.tipo}(${guid("struttura",l.id,e.id)},$,${testo(e.nome)},$,$,${collocazione},${solido(e.base,e.z,e.h)},${testo(e.id)},.NOTDEFINED.)`));
+    }
+    const punto3=(p:Punto & {z?:number})=>aggiungi(`IFCCARTESIANPOINT((${metri(p.x)},${metri(p.y)},${metri(p.z??0)}))`);
+    const forma3=(uso:string,tipo:string,corpo:string)=>{
+      const forma=aggiungi(`IFCSHAPEREPRESENTATION(${contesto},'${uso}','${tipo}',(${corpo}))`);
+      return aggiungi("IFCPRODUCTDEFINITIONSHAPE($,$,("+forma+"))");
+    };
+    l.falde.forEach((f,i)=>{
+      const loop=aggiungi("IFCPOLYLOOP(("+f.map(punto3).join(",")+"))");
+      const bordo=aggiungi("IFCFACEOUTERBOUND("+loop+",.T.)");
+      const faccia=aggiungi("IFCFACE(("+bordo+"))");
+      const shell=aggiungi("IFCOPENSHELL(("+faccia+"))");
+      const corpo=aggiungi("IFCSHELLBASEDSURFACEMODEL(("+shell+"))");
+      muri.push(aggiungi(`IFCROOF(${guid("falda",l.id,String(i))},$,'Falda',$,$,${collocazione},${forma3("Body","SurfaceModel",corpo)},$,.NOTDEFINED.)`));
+    });
+    l.reti.forEach((t,i)=>{
+      const linea=aggiungi("IFCPOLYLINE(("+t.punti.map(punto3).join(",")+"))");
+      muri.push(aggiungi(`IFCANNOTATION(${guid("rete",l.id,String(i))},$,${testo(t.linea)},$,$,${collocazione},${forma3("Annotation","Curve3D",linea)})`));
     });
     if(muri.length) aggiungi(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid("muri",l.id)},$,$,$,(${muri.join(",")}),${piano})`);
     return piano;

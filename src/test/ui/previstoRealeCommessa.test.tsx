@@ -44,3 +44,22 @@ describe("PrevistoRealeCommessa", () => {
     expect(sezione.textContent).not.toContain("I lavori non risultano finiti");
   });
 });
+
+const economia = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: economia }));
+it("mostra solo margini autorizzati e coerenti distinguendo i dati parziali", async () => {
+  const { PrevistoRealeCommessa } = await import("@/components/orders/PrevistoRealeCommessa");
+  const props = {orderId:"o",workStartDate:null,workEndDate:null} as const;
+  const {rerender,container} = render(<PrevistoRealeCommessa {...props}/>);
+  expect(economia).not.toHaveBeenCalled();
+  const actual = {revenue:10000,costs:7100,margin:2900,marginPct:29};
+  const vista = () => rerender(<PrevistoRealeCommessa {...props} economia={{totale:10000,items:[]}}/>);
+  for (const status of ["ready","partial"]) {
+    economia.mockReturnValue({actual,quality:{status,canShowMargin:true,issues:[]}});
+    vista();
+    expect(container.textContent).toContain(status === "ready" ? "Margine consuntivo" : "Margine parziale");
+  }
+  economia.mockReturnValue({actual:{...actual,costs:7000},quality:{status:"ready",canShowMargin:true}});
+  vista();
+  expect(container.textContent).toContain("Margine non disponibile");
+});

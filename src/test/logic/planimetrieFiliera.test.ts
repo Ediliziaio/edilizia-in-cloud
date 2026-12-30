@@ -75,3 +75,56 @@ it("non sottrae due volte i ricevimenti già compresi nell’ordine",()=>{
   expect(()=>controllaFornitura(item,[ordine,ordine],"m²",20)).toThrow();
   expect(()=>controllaFornitura(item,[ordine],"m²",10)).toThrow();
 });
+
+it("collega finestre e porte LiDAR, esclude aperture ambigue e sovrapposte",()=>{
+  const superficie=(x:number,y:number,w:number,h:number)=>({dimensions:[w,h,0],transform:[0,0,1,0,0,1,0,0,-1,0,0,0,1,y,x,1]});
+  const muro={identifier:"p",...superficie(2,1.35,4,2.7)};
+  const finestra={parentIdentifier:"p",...superficie(3,1.5,1,1.2)};
+  const porta=superficie(1,1,0.8,2);
+  const dati={walls:[muro],windows:[finestra],doors:[porta]};
+  const p=importaModello("p.json",JSON.stringify(dati)).livelli[0];
+  expect(p.riscontroScala?.stato).toBe("da_verificare");
+  expect(p.fatto.aperture.map(a=>[a.tipo,a.offset,a.davanzale])).toEqual([["finestra",250,90],["porta",60,0]]);
+  expect(()=>importaModello("p.json",JSON.stringify({...dati,walls:[muro,{...muro,identifier:"b"}]}))).toThrow(/univoca/);
+  expect(()=>importaModello("p.json",JSON.stringify({...dati,openings:[porta]}))).toThrow();
+});
+
+it("unisce le annotazioni indipendenti e blocca modifica contro cancellazione",()=>{
+  const base=nuovaPlanimetria();
+  base.livelli[0].fatto.testi.push({id:"a",posizione:{x:1,y:2},testo:"A"});
+  const x=structuredClone(base),y=structuredClone(base);
+  x.livelli[0].fatto.testi[0].testo="Locale A";
+  y.livelli[0].fatto.testi.push({id:"b",posizione:{x:1,y:3},testo:"B"});
+  expect(unisciPiani(base,x,y).livelli[0].fatto.testi.map(t=>t.testo)).toEqual(["Locale A","B"]);
+  y.livelli[0].fatto.testi.shift();
+  expect(()=>unisciPiani(base,x,y)).toThrow(/sovrapposte/);
+});
+
+it("scambia strutture ruotate, falde e percorsi separati dalle stanze",async()=>{
+  const d=JSON.parse(readFileSync("shared/planimetrie/esempi/bilocale.json","utf8")) as Planimetria;
+  const l=d.livelli[0];
+  l.tetto={tipo:"due_falde",pendenza:30,sporto:20};
+  l.fatto.elementi=["trave","pilastro","solaio"].map((tipo,i)=>({tipo,id:"a"+i,posizione:{x:50+i*50,y:15},rotazione:30,larghezza:35,profondita:20,altezza:50,quotaDaPavimento:70,origine:"rilevata"}));
+  l.fatto.tracciatiImpianti=[{linea:"elettrica",daId:"a0",aId:"a1",vertici:[]}];
+  const m=modelloScambio(d,"fatto");
+  const file=await ifcModello(m,"a","Casa");
+  expect(file).toContain("IFCROOF(");
+  expect(file).toContain("IFCANNOTATION(");
+  const el=importaModello("casa.ifc",file).livelli[0].fatto.elementi;
+  expect(el.map(e=>e.tipo)).toEqual(["trave","pilastro","solaio"]);
+  expect(el[0].rotazione).toBeCloseTo(30,2);
+  expect(el[0].quotaDaPavimento).toBe(70);
+  const dxf=dxfModello(m);
+  expect(dxf).toContain("_RETE_ELETTRICA");
+  expect(importaModello("casa.dxf",dxf).livelli[0].fatto.locali).toHaveLength(m[0].locali.length);
+});
+
+import { verificaArchivio } from "@/lib/planimetrie/verificaArchivio";
+it("riconosce differenze di misura e unità senza modificare lo storico",()=>{
+  const q={chiave:"c",descrizione:"Cavo",valore:7,unita:"ml",origine:"stimata",ambito:"fatto"} as const;
+  expect(verificaArchivio({c:q},{c:q})).toHaveLength(0);
+  expect(verificaArchivio({c:q},{c:{...q,valore:0}})).toHaveLength(1);
+  expect(verificaArchivio({c:q},{c:{...q,unita:"mq"}})).toHaveLength(1);
+  expect(verificaArchivio({c:q},{})).toHaveLength(1);
+  expect(q.valore).toBe(7);
+});

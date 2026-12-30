@@ -176,8 +176,8 @@ export function VisteLavoro({
       {!accantoAllePillole && tendine}
     </BarraAttivita>
     {accantoAllePillole ? <div className="flex min-w-0 items-center gap-2"><div className="flex w-28 shrink-0">{tendine}</div><div className="min-w-0 flex-1">
-      <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />
-    </div></div> : <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />}
+      <PilloleQuando<DashboardTaskFilter> etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />
+    </div></div> : <PilloleQuando<DashboardTaskFilter> etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />}
     <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", (attesa || guasto || (!filtrato && !suspendedScope)) && "sr-only !mt-0")}>
       <span>{t(visible.length === 1 ? "{n} risultato su {totale}" : "{n} risultati su {totale}", { n: visible.length, totale: rows.length })}</span>
       {filtrato && <button type="button" className="font-medium text-primary hover:underline" onClick={() => { setSearch(""); setProject(""); setWho(""); }}>{t("Togli i filtri")}</button>}

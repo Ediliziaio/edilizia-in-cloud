@@ -469,7 +469,9 @@ function OrderDetailInner() {
   const { user, effectiveCompany, role } = useAuth();
   const nativePermissions = usePermissions();
   const moneyAccess = useOrderMoneyAuthorization();
-  const permissions = moneyAccess.scoped ? { ...nativePermissions, canViewOrderAmounts: nativePermissions.canViewOrderAmounts && moneyAccess.full } : nativePermissions;
+  const permissions = useMemo(() => moneyAccess.scoped
+    ? { ...nativePermissions, canViewOrderAmounts: nativePermissions.canViewOrderAmounts && moneyAccess.full }
+    : nativePermissions, [moneyAccess.scoped, moneyAccess.full, nativePermissions]);
   const orderAccess = useOrderAuthorization();
   const { spenta } = useSezioniSpente();
 
@@ -1455,7 +1457,7 @@ function OrderDetailInner() {
       perCliente,
       gruppi,
     };
-  }, [order, id, orderItems, displayInstallments, statuses, effectiveCompany, permissions]);
+  }, [order, id, orderItems, displayInstallments, statuses, effectiveCompany, permissions, riepilogoNegato]);
 
   const handleDownloadPDF = useCallback(() => {
     if (!order) return;
@@ -2285,9 +2287,12 @@ function OrderDetailInner() {
               </ErrorBoundary>
             )}
             {/* Previsione dei lavori dalla pianta, salvata con la commessa, contro costi e giorni veri (24/11/2026). */}
-            {activeEconomiaView === "margini" && permissions.canViewCosts && (
+            {activeEconomiaView === "margini" && permissions.canViewCosts && !costiNegati && (
               <ErrorBoundary fallback={null}>
-                <PrevistoRealeCommessa orderId={id!} workStartDate={order.work_start_date} workEndDate={order.work_end_date} />
+                <PrevistoRealeCommessa orderId={id!} workStartDate={order.work_start_date} workEndDate={order.work_end_date}
+                  chiusa={commessaFinita && order.status !== "annullato"}
+                  economia={permissions.canViewMargins && permissions.canViewOrderAmounts && !riepilogoNegato && !orderItemsPending && !orderItemsError && order.status !== "annullato"
+                    ? { totale: order.total_amount, items: economicsItems } : undefined} />
               </ErrorBoundary>
             )}
 

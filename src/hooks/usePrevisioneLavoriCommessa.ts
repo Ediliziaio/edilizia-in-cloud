@@ -65,7 +65,7 @@ export function useSalvaPrevisioneCommessa() {
 }
 
 /** Previsione salvata accanto a costo e durata veri della commessa. */
-export function usePrevistoReale(orderId: string, abilitato: boolean, date: { inizio: string | null; fine: string | null }) {
+export function usePrevistoReale(orderId: string, abilitato: boolean, date: { inizio: string | null; fine: string | null; chiusa?: boolean }) {
   const salvata = useUltimaPrevisioneCommessa(orderId, abilitato);
   const previsione = previsioneSalvata(salvata.data?.previsione);
   const attivo = abilitato && !!previsione;
@@ -84,15 +84,16 @@ export function usePrevistoReale(orderId: string, abilitato: boolean, date: { in
     enabled: attivo,
     staleTime: 2 * 60_000,
     queryFn: async (): Promise<RapportinoGiorni[]> => {
-      const { data, error } = await supabase.from("campo_rapportini").select("data_lavoro, fasi_lavorate")
+      const { data, error, count } = await supabase.from("campo_rapportini").select("data_lavoro, fasi_lavorate", { count: "exact" })
         .eq("order_id", orderId).is("annullato_at", null).neq("stato", "rifiutato").limit(5000);
       if (error) throw error;
+      if (count !== data?.length) throw new Error("Rapportini incompleti");
       return data ?? [];
     },
   });
   const confronto = useMemo(() => {
     if (!previsione) return null;
-    const pronto = !fasiInCarico && !fasiErrore && !!costiMateriali.data && !costiDiretti.isPending;
+    const pronto = !costiDiretti.isError && !costiMateriali.isError && !fasiInCarico && !fasiErrore && !!costiMateriali.data && !costiDiretti.isPending;
     let costoPerFase: Map<string, number> | null = null;
     if (pronto) {
       const quote = costiDiretti.data?.costi ? ripartisciCostiDiretti({ costi: costiDiretti.data.costi, fasi: phases, ditte: costiDiretti.data.ditte, contratti: costiDiretti.data.contratti }) : [];
@@ -106,14 +107,14 @@ export function usePrevistoReale(orderId: string, abilitato: boolean, date: { in
     }
     return confrontoPrevistoReale({
       previsione, fasiCommessa: phases, costoPerFase,
-      totaleReale: totale.data ? { consuntivo: totale.data.consuntivo, manodopera: totale.data.costo_manodopera } : null,
-      rapportini: rapportini.data ?? null, inizioLavori: date.inizio, fineLavori: date.fine,
+      totaleReale: !totale.isError && totale.data ? { consuntivo: totale.data.consuntivo, manodopera: totale.data.costo_manodopera } : null,
+      chiusa: date.chiusa, rapportini: rapportini.isError ? null : rapportini.data ?? null, inizioLavori: date.inizio, fineLavori: date.fine,
     });
-  }, [previsione, phases, materials, allAssignments, fasiInCarico, fasiErrore, costiMateriali.data, costiDiretti.data, costiDiretti.isPending, totale.data, rapportini.data, date.inizio, date.fine]);
+  }, [previsione, phases, materials, allAssignments, fasiInCarico, fasiErrore, costiMateriali.data, costiDiretti.data, costiDiretti.isPending, totale.data, rapportini.data, date.inizio, date.fine, date.chiusa, totale.isError, rapportini.isError, costiMateriali.isError, costiDiretti.isError]);
   return {
     salvata: salvata.data ?? null,
     confronto,
     isLoading: salvata.isLoading || (attivo && (fasiInCarico || totale.isLoading || rapportini.isLoading)),
-    isError: salvata.isError,
+    isError: salvata.isError || (!!salvata.data && !previsione) || (attivo && (fasiErrore || costiMateriali.isError || costiDiretti.isError || totale.isError || rapportini.isError)),
   };
 }

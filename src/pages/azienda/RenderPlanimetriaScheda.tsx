@@ -1,3 +1,4 @@
+import { VerificaArchivio } from "@/components/planimetrie/VerificaArchivio";
 import { ScambioModello } from "@/components/planimetrie/ScambioModello";
 import { CommentiPianta } from "@/components/planimetrie/CommentiPianta";
 import { percorsoNuovoComputoDallaPianta } from "@/lib/computo/percorsiComputo";
@@ -461,6 +462,7 @@ export default function RenderPlanimetriaScheda() {
         </UniformSelect>}
       </div>
 
+      <VerificaArchivio documento={documento} archivio={data.versione.quantita} />
       {scheda==="pianta" && <PiantaProgettoWorkspace key={data.versione.numero+":"+livello.id+":"+ambito}
         documento={documento} titolo={data.riga.titolo} livello={livello} ambito={ambito} nomeAmbito={nomeAmbito}
         companyId={data.riga.company_id} planimetriaId={id} versione={data.versione.numero} tavola={urlTavola} cercaTavola={tavolaInCaricamento}

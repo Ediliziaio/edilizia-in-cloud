@@ -72,15 +72,16 @@ function ifc(doc:Planimetria,s:string){
   }
   verifica(metrica===1 && piani.size>0);
   doc.livelli=[...piani.values()];
+  const strutture=new Map([["IFCBEAM","trave"],["IFCCOLUMN","pilastro"],["IFCSLAB","solaio"]]);
   for(const apertura of [false,true])for(const [id,{tipo,args:a}] of dati){
-    if(!["IFCSPACE","IFCWALL","IFCOPENINGELEMENT"].includes(tipo)||apertura!==(tipo==="IFCOPENINGELEMENT"))continue;
+    if((!strutture.has(tipo)&&!["IFCSPACE","IFCWALL","IFCOPENINGELEMENT"].includes(tipo))||apertura!==(tipo==="IFCOPENINGELEMENT"))continue;
     const piano=piani.get(a[5]);
     verifica(piano);
     const forma=singolo(campi(a[6],"IFCPRODUCTDEFINITIONSHAPE")[2]);
     const [profilo,origine,dir,h]=campi(singolo(campi(forma,"IFCSHAPEREPRESENTATION")[3]),"IFCEXTRUDEDAREASOLID");
     verifica(elenco(campi(dir,"IFCDIRECTION")[0]).map(Number).join(",")==="0,0,1");
     const z=posizione(origine),altezza=cm(Number(h)*100);
-    verifica(apertura||z===0);
+    verifica(apertura||strutture.has(tipo)||z===0);
     const linea=campi(profilo,"IFCARBITRARYCLOSEDPROFILEDEF")[2];
     const ids=elenco(campi(linea,"IFCPOLYLINE")[0]);
     nodi+=ids.length;
@@ -97,6 +98,12 @@ function ifc(doc:Planimetria,s:string){
     const medio=(a:Punto,b:Punto)=>({x:cm((a.x+b.x)/2),y:cm((a.y+b.y)/2)});
     verifica(punti.length===4 && distanza(medio(A,C),medio(B,D))<0.01 && Math.abs(distanza(A,C)-distanza(B,D))<0.01);
     const p1=medio(A,D),p2=medio(B,C);
+    const elemento=strutture.get(tipo);
+    if(elemento){
+      piano.fatto.elementi.push({id:"s"+id.slice(1),tipo:elemento,posizione:medio(A,C),rotazione:(Math.atan2(B.y-A.y,B.x-A.x)*180/Math.PI+360)%360,
+        larghezza:cm(distanza(A,B)),profondita:cm(distanza(A,D)),altezza,quotaDaPavimento:z,origine:"da_documento",stato:"esistente"});
+      continue;
+    }
     if(!apertura){
       verifica(distanza(A,D)<=distanza(A,B));
       muri.set(id,parete(piano,p1,p2,altezza,cm(distanza(A,D)),n==="esterno"||n==="portante"?n:"tramezzo"));
@@ -160,13 +167,45 @@ function dxf(doc:Planimetria,s:string,fattore:number){
 function rilievo(doc:Planimetria,s:string){
   const dati=JSON.parse(s);
   verifica(Array.isArray(dati?.walls)&&dati.walls.length<=1000);
-  for(const w of dati.walls){
+  const piano=doc.livelli[0];
+  piano.riscontroScala={stato:"da_verificare"};
+  function superficie(w:{transform:number[];dimensions:number[];identifier?:string;parentIdentifier?:string}){
     const t=w?.transform,d=w?.dimensions;
     verifica(Array.isArray(t)&&t.length===16&&t.every(Number.isFinite)&&Array.isArray(d)&&d.length===3&&d.every(Number.isFinite)
-      &&d[0]>0&&d[1]>0&&Math.abs(Math.hypot(t[0],t[2])-1)<0.001);
+      &&d[0]>0&&d[1]>0&&Math.abs(Math.hypot(t[0],t[2])-1)<0.001 && Math.abs(t[5]-1)<0.001 && t[15]===1);
     const punto=(verso:number)=>({x:cm(100*(t[12]+verso*t[0]*d[0]/2)),y:cm(100*(t[14]+verso*t[2]*d[0]/2))});
-    const m=parete(doc.livelli[0],punto(-1),punto(1),cm(d[1]*100),10);
+    return {id:w.identifier,parent:w.parentIdentifier,centro:punto(0),inizio:punto(-1),fine:punto(1),
+      base:cm(100*(t[13]-d[1]/2)),larghezza:cm(d[0]*100),altezza:cm(d[1]*100)};
+  }
+  const muri=Array.from(dati.walls as Parameters<typeof superficie>[0][],superficie).map(w=>{
+    const m=parete(piano,w.inizio,w.fine,w.altezza,10);
     m.origineMisure={spessore:"stimata"};
+    return {...w,m};
+  });
+  const ids=new Set<string>();
+  for(const w of muri)if(w.id){verifica(!ids.has(w.id));ids.add(w.id);}
+  for(const [campo,tipo] of [["windows","finestra"],["doors","porta"],["openings","varco"]] as const){
+    const elenco=dati[campo]??[];
+    verifica(Array.isArray(elenco)&&elenco.length<=1000);
+    for(const a of elenco.map(superficie)){
+      if(a.id){verifica(!ids.has(a.id));ids.add(a.id);}
+      const candidati=muri.flatMap(({m,id,base,larghezza:lunghezza})=>{
+        if(a.parent && id!==a.parent)return [];
+        const dx=(m.p2.x-m.p1.x)/lunghezza,dy=(m.p2.y-m.p1.y)/lunghezza;
+        const scarto=(p:Punto)=>Math.abs((p.x-m.p1.x)*dy-(p.y-m.p1.y)*dx);
+        if(Math.max(scarto(a.inizio),scarto(a.fine))>5)return [];
+        const offset=cm((a.centro.x-m.p1.x)*dx+(a.centro.y-m.p1.y)*dy-a.larghezza/2);
+        const davanzale=cm(a.base-base);
+        if(offset<0||offset+a.larghezza>lunghezza+0.001||davanzale<0||davanzale+a.altezza>m.altezza+0.001)return [];
+        return [{muroId:m.id,offset,davanzale}];
+      });
+      if(candidati.length!==1)throw new Error("Apertura senza parete univoca. Verifica il rilievo prima di importarlo.");
+      const c=candidati[0];
+      verifica(!piano.fatto.aperture.some(v=>v.muroId===c.muroId&&v.offset<c.offset+a.larghezza&&c.offset<v.offset+v.larghezza
+        &&v.davanzale<c.davanzale+a.altezza&&c.davanzale<v.davanzale+v.altezza));
+      piano.fatto.aperture.push({...c,id:"ril"+piano.fatto.aperture.length,tipo,larghezza:a.larghezza,altezza:a.altezza,
+        manovra:"nessuna",stato:"esistente",origine:"da_documento"});
+    }
   }
 }
 
@@ -178,7 +217,7 @@ export function importaModello(file:string,s:string,fattore=100){
   else if(tipo==="dxf")dxf(doc,s,fattore);
   else if(tipo==="json")rilievo(doc,s);
   else throw new Error("Scegli un file IFC, DXF o JSON.");
-  verifica(doc.livelli.some(l=>l.fatto.locali.length||l.fatto.muri.length));
+  verifica(doc.livelli.some(l=>l.fatto.locali.length||l.fatto.muri.length||l.fatto.elementi.length));
   const esito=validaPlanimetria(doc);
   if(esito.ok===false)throw new Error(esito.errori.slice(0,2).join(" "));
   return esito.planimetria;

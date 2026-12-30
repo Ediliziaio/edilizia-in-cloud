@@ -471,7 +471,7 @@ export function EditorConSalvataggio({
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span className="flex-1">{conflitto}</span>
           {modificata && !nelComputo && !onSalvata && !creataQui && !anteprimaChat && puoModificareDisegno && <>
-            <Button size="sm" disabled={unendo||salvando} onClick={()=>void integra()}>Unisci piani o varianti distinti</Button>
+            <Button size="sm" disabled={unendo||salvando} onClick={()=>void integra()}>Unisci piani, varianti o annotazioni distinte</Button>
             <Button size="sm" variant="outline" onClick={async()=>{
               const {scaricaBlob}=await import("@/components/orders/generali/vendita/scarica");
               if(documento.current)scaricaBlob(new Blob([JSON.stringify(documento.current)],{type:"application/json"}),"pianta-locale-v"+versioneSalvata+".json");

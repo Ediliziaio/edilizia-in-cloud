@@ -29,7 +29,7 @@ export function ScambioModello({documento, id, versione, ambito, verifica}: {
     <Button size="sm" variant="outline" className="gap-2" onClick={()=>verifica(()=>apri(true))}><Box className="size-4"/>BIM / CAD</Button>
     <Dialog open={aperto} onOpenChange={apri}><DialogContent>
       <DialogHeader><DialogTitle>BIM / CAD · v{versione}</DialogTitle>
-        <DialogDescription>Modello architettonico in metri. Comprende muri con aperture e ambienti interni. Sono esclusi tetti, arredi, impianti e prezzi.</DialogDescription>
+        <DialogDescription>Modello architettonico in metri. Comprende muri con aperture e ambienti interni. Include falde, strutture rettangolari con quota e altezza, tracciati impiantistici disegnati in pianta alla quota del piano. Arredi e prezzi esclusi.</DialogDescription>
       </DialogHeader>
       <ul className="max-h-44 overflow-auto text-sm">{documento.livelli.map(l=><li className="flex flex-wrap justify-between gap-2 border-b py-2" key={l.id}>
         <strong>{l.nome}</strong>{l.proposte.find(p=>"progetto:"+p.id===ambito)?.nome ?? "Stato di fatto"}
