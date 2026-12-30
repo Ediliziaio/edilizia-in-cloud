@@ -15,7 +15,7 @@ vi.mock("@/components/planimetrie/CommentiPianta",()=>({CommentiPianta:():null=>
 vi.mock("sonner",()=>({toast:{error:mock.errore,success:vi.fn(),info:vi.fn()}}));
 vi.mock("@/components/planimetrie/editor/EditorPlanimetria",async()=>{
  const {useEffect}=await import("react");
- return {default:({piantaIniziale:d,onChange}:{piantaIniziale:Planimetria;onChange:(d:Planimetria)=>void})=>{
+ return {default:function Disegno({piantaIniziale:d,onChange}:{piantaIniziale:Planimetria;onChange:(d:Planimetria)=>void}){
    useEffect(()=>onChange(d),[d,onChange]);
    return <button onClick={()=>{const l=structuredClone(d);l.livelli[0].fatto.testi.push({id:"l",testo:"locale",posizione:{x:1,y:1}});onChange(l);}}>Modifica locale</button>;
  }};
