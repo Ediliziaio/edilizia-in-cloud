@@ -84874,5 +84874,11 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Usa estos códigos para buscar el artículo en las existencias y reconocerlo en las recepciones de facturas y albaranes.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Revisa el estado y los permisos en Vencimientos.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} por revisar: código, almacén o unidad de medida.",
+  "Email delle commesse generali": "Emails de los encargos generales",
+  "Scadenze di garanzie e contratti, documenti mancanti, commesse in perdita. Partono solo a chi accendi qui.": "Vencimientos de garantías y contratos, documentos que faltan, encargos en pérdida. Solo llegan a quien actives aquí.",
+  "Non riesco a leggere chi riceve queste email.": "No consigo leer quién recibe estos emails.",
+  "Adesso non le riceve nessuno.": "Ahora no los recibe nadie.",
+  "Gestisce una commessa generale": "Gestiona un encargo general",
+  "Email delle commesse generali a {nome}": "Emails de los encargos generales a {nome}",
 };
 export default dizionario;

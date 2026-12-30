@@ -84874,5 +84874,11 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "استعمل هاد الكودات باش تقلب على السلعة فالستوك وتعرفها فالاستلام من الفاكتورات والبونات.",
   "Verifica lo stato e i permessi nello Scadenzario.": "شوف الحالة والصلاحيات فالآجال.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} خاصهم مراجعة: الكود ولا الديبو ولا وحدة القياس.",
+  "Email delle commesse generali": "إيميلات الكوميسات العامة",
+  "Scadenze di garanzie e contratti, documenti mancanti, commesse in perdita. Partono solo a chi accendi qui.": "آجال الضمانات والعقود، وثائق ناقصة، كوميسات فالخسارة. كتمشي غير للي شعلتي ليهم هنا.",
+  "Non riesco a leggere chi riceve queste email.": "ما قدرتش نقرا شكون كيتوصل بهاد الإيميلات.",
+  "Adesso non le riceve nessuno.": "دابا حتى واحد ما كيتوصل بيها.",
+  "Gestisce una commessa generale": "كيسيّر كوميسة عامة",
+  "Email delle commesse generali a {nome}": "إيميلات الكوميسات العامة لـ {nome}",
 };
 export default dizionario;

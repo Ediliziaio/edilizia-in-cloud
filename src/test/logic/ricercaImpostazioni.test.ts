@@ -557,7 +557,7 @@ describe("ogni voce porta a una pagina che esiste", () => {
     "sicurezza-privacy": ["src/pages/azienda/settings/SettingsSecurityHub.tsx", "src/components/settings/CompanySecuritySettings.tsx"],
     margini: ["src/pages/azienda/settings/SettingsMargini.tsx"],
     profilo: ["src/pages/azienda/settings/SettingsProfile.tsx", "src/components/settings/CompanyProfileForm.tsx"],
-    notifiche: ["src/pages/azienda/impostazioni/SettingsNotifiche.tsx", "src/components/notifications/AvvisiPerEvento.tsx"],
+    notifiche: ["src/pages/azienda/impostazioni/SettingsNotifiche.tsx", "src/components/notifications/AvvisiPerEvento.tsx", "src/components/notifications/ChiRiceveEmailGenerali.tsx"],
     "mio-profilo": ["src/pages/azienda/impostazioni/MioProfilo.tsx"],
     "stati-ordine": ["src/components/settings/OrderStatusConfig.tsx"],
     "modelli-fasi": ["src/components/settings/ModelliFasiConfig.tsx", "src/pages/azienda/settings/SettingsModelliFasi.tsx", "src/components/settings/NuovaCommessaConfig.tsx", "src/components/settings/TipiLavoroConfig.tsx"],

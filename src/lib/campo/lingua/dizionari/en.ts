@@ -84874,5 +84874,11 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Use these codes to find the item in stock and recognise it in receipts from invoices and delivery notes.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Check the status and permissions in the Payment schedule.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} to check for code, warehouse or unit of measure.",
+  "Email delle commesse generali": "Master job emails",
+  "Scadenze di garanzie e contratti, documenti mancanti, commesse in perdita. Partono solo a chi accendi qui.": "Guarantee and contract deadlines, missing documents, jobs running at a loss. They only go to the people you switch on here.",
+  "Non riesco a leggere chi riceve queste email.": "I can't read who gets these emails.",
+  "Adesso non le riceve nessuno.": "Nobody gets them at the moment.",
+  "Gestisce una commessa generale": "Manages a master job",
+  "Email delle commesse generali a {nome}": "Master job emails to {nome}",
 };
 export default dizionario;

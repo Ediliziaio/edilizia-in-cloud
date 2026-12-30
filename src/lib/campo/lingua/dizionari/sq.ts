@@ -85136,5 +85136,11 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Përdori këto kode për ta kërkuar artikullin në gjendje dhe për ta njohur te pranimet nga faturat dhe fletëdërgesat.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Kontrollo gjendjen dhe lejet te Afatet.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} për t'u kontrolluar: kodi, magazina ose njësia matëse.",
+  "Email delle commesse generali": "Email-et e porosive të përgjithshme",
+  "Scadenze di garanzie e contratti, documenti mancanti, commesse in perdita. Partono solo a chi accendi qui.": "Afatet e garancive dhe kontratave, dokumente që mungojnë, porosi me humbje. Shkojnë vetëm te personat që aktivizon këtu.",
+  "Non riesco a leggere chi riceve queste email.": "Nuk arrij të lexoj kush i merr këto email-e.",
+  "Adesso non le riceve nessuno.": "Tani nuk i merr askush.",
+  "Gestisce una commessa generale": "Menaxhon një porosi të përgjithshme",
+  "Email delle commesse generali a {nome}": "Email-et e porosive të përgjithshme te {nome}",
 };
 export default dizionario;

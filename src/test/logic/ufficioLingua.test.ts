@@ -3027,6 +3027,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/moduli/PianoPagamentoCard.tsx",
     "src/components/moduli/ScegliVociListino.tsx",
     "src/components/notifications/AvvisiPerEvento.tsx",
+    "src/components/notifications/ChiRiceveEmailGenerali.tsx",
     "src/components/onboarding/NpsModal.tsx",
     "src/components/onboarding/OnboardingChecklist.tsx",
     "src/components/operazioni/DettagliVerificaPagamento.tsx",

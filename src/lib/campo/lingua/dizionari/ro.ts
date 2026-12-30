@@ -85156,5 +85156,11 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Folosește aceste coduri ca să cauți articolul în stocuri și să îl recunoști la recepțiile din facturi și avize.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Verifică starea și permisiunile în Scadențar.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} de verificat: cod, depozit sau unitate de măsură.",
+  "Email delle commesse generali": "E-mailuri despre lucrările generale",
+  "Scadenze di garanzie e contratti, documenti mancanti, commesse in perdita. Partono solo a chi accendi qui.": "Termene de garanții și contracte, documente lipsă, lucrări în pierdere. Pleacă doar către cine activezi aici.",
+  "Non riesco a leggere chi riceve queste email.": "Nu reușesc să citesc cine primește aceste e-mailuri.",
+  "Adesso non le riceve nessuno.": "Acum nu le primește nimeni.",
+  "Gestisce una commessa generale": "Gestionează o lucrare generală",
+  "Email delle commesse generali a {nome}": "E-mailuri despre lucrările generale către {nome}",
 };
 export default dizionario;
