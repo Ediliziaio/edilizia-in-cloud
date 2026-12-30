@@ -29,6 +29,8 @@ interface Props {
    * un file HTML con le foto a indirizzo temporaneo.
    */
   soloPdf?: boolean;
+  /** Distingue il download HTML dalla stampa in PDF, mantenendo entrambi i comandi. */
+  mostraFormati?: boolean;
 }
 
 /** Aspetta le immagini del documento, ma non per sempre: una foto che non arriva non blocca la stampa. */
@@ -52,6 +54,7 @@ export function PrintPreviewModal({
   title = "Anteprima documento",
   onDownloadPdf,
   soloPdf = false,
+  mostraFormati = false,
 }: Props) {
   const t = useT();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -118,6 +121,8 @@ export function PrintPreviewModal({
     win.print();
   };
 
+  const indicaHtml = mostraFormati && !soloPdf && !onDownloadPdf;
+  const stampaPdf = soloPdf || indicaHtml;
   const handleDownload = async () => {
     if (onDownloadPdf) {
       try {
@@ -138,27 +143,27 @@ export function PrintPreviewModal({
       <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0 gap-0">
         {/* La X la mette già DialogContent in alto a destra: qui ce n'era una seconda,
             sovrapposta a quella. Resta la sua, e il padding le lascia il posto. */}
-        <DialogHeader className="flex flex-row items-center justify-between border-b px-4 py-3 pr-12 shrink-0">
+        <DialogHeader className={`flex flex-row items-center justify-between border-b px-4 py-3 pr-12 shrink-0 ${indicaHtml ? "flex-wrap gap-2" : ""}`}>
           <DialogTitle className="text-base">{t(title)}</DialogTitle>
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${indicaHtml ? "flex-wrap" : ""}`}>
             {!soloPdf && <Button
               size="sm"
               variant="outline"
               onClick={handleDownload}
               disabled={!ready}
-              aria-label={t("Scarica documento")}
+              aria-label={indicaHtml ? undefined : t("Scarica documento")}
             >
               <Download className="h-4 w-4 mr-1.5" aria-hidden="true" />
-              {t("Scarica")}
+              {t("Scarica")}{indicaHtml && " HTML"}
             </Button>}
             <Button
               size="sm"
               onClick={() => void handlePrint()}
               disabled={!ready || attesaImmagini}
-              aria-label={soloPdf ? t("Stampa o salva PDF") : t("Stampa documento")}
+              aria-label={stampaPdf ? t("Stampa o salva PDF") : t("Stampa documento")}
             >
               <Printer className="h-4 w-4 mr-1.5" aria-hidden="true" />
-              {attesaImmagini ? t("Carico le foto…") : soloPdf ? t("Stampa o salva PDF") : t("Stampa")}
+              {attesaImmagini ? t("Carico le foto…") : stampaPdf ? t("Stampa o salva PDF") : t("Stampa")}
             </Button>
           </div>
         </DialogHeader>
