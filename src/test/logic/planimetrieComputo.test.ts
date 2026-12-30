@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
 import {
-  QUANTITA_LOCALI, avvisoUnita, confrontaRighe, esigiUnitaRighePianta, localiDelloStato, quantitaPianta, righeCambiate, righeDaPianta,
+  QUANTITA_LOCALI, avvisoUnita, confrontaRighe, esigiUnitaRighePianta, verificaMisureDaPianta, localiDelloStato, quantitaPianta, righeCambiate, righeDaPianta,
   statiDellaPianta, unitaComputo, valoreChiavi, voceDopo, type MisuraConPianta,
 } from "@/lib/planimetrie/computo";
 
@@ -171,7 +171,18 @@ describe("unità della voce", () => {
     expect(() => esigiUnitaRighePianta("m²", righe, mappaTri)).not.toThrow();
     expect(() => esigiUnitaRighePianta("mq", righe, mappaTri)).not.toThrow();
   });
+  it("ricontrolla riferimenti, duplicati e segno sulla versione salvata", () => {
+    const [r] = righeDaPianta({ mappa: mappaTri, stato: fatto, scelta: scelta("pavimento_mq"), locali: localiDelloStato(trilocale, "fatto") }).righe;
+    expect(() => verificaMisureDaPianta("mq", [r], {})).toThrow(/non disponibile/);
+    expect(() => verificaMisureDaPianta("mq", [r, r], mappaTri)).toThrow(/due volte/);
+    expect(() => verificaMisureDaPianta("mq", [{...r, quantita:r.quantita + 1}], mappaTri)).toThrow(/cambiate/);
+    expect(() => verificaMisureDaPianta("mq", [{...r, quantita:-r.quantita}], mappaTri, true)).not.toThrow();
+  });
   it("riconosce le scritture comuni", () => {
+    expect(unitaComputo("metri quadrati")).toBe("mq");
+    expect(unitaComputo("m^3")).toBe("mc");
+    expect(unitaComputo("mt.")).toBe("ml");
+    expect(unitaComputo("N°")).toBe("n");
     expect(unitaComputo("m²")).toBe("mq");
     expect(unitaComputo("M2")).toBe("mq");
     expect(unitaComputo("m")).toBe("ml");

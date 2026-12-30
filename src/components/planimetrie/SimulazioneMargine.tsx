@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { leggiPrezzoEuro, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
+import { importoRigaPianta, leggiPrezzoEuro, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
 
 export function SimulazioneMargine({righe}:{righe:RigaProposta[]}) {
   const t=useT();
@@ -11,7 +11,7 @@ export function SimulazioneMargine({righe}:{righe:RigaProposta[]}) {
   const euro=(n:number)=>n.toLocaleString(intlCampo(),{style:"currency",currency:"EUR"});
   const percentuale=(n:number)=>n.toLocaleString(intlCampo(),{style:"percent",maximumFractionDigits:2});
   const voci=incluse.map(r=>({r,costo:leggiPrezzoEuro(costi[r.chiave]??"")}));
-  const importo=voci.reduce((s,{r,costo})=>s+Math.round(r.quantita*(costo??0)*100),0)/100;
+  const importo=voci.reduce((s,{r,costo})=>s+Math.round(importoRigaPianta({...r, prezzo: costo ?? 0}) * 100),0)/100;
   const mancanti=voci.filter(v=>v.costo===null).length;
   const margine=(Math.round(ricavo*100)-Math.round(importo*100))/100;
   if(!incluse.length)return null;

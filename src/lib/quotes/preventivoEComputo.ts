@@ -5,6 +5,8 @@
  * o firmato: il documento mandato al cliente non si tocca).
  * Si confronta solo la quantità: il prezzo del preventivo l'impresa lo può aver cambiato apposta.
  */
+import { pagineArchivio } from "@/lib/computo/pagineArchivio";
+import { arrotondaDecimale } from "@/lib/computo/editorNativo";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -31,24 +33,25 @@ export function righeVecchie(righe: readonly RigaPreventivo[], voci: readonly Vo
   for (const r of righe) {
     const v = r.computo_voce_id ? perId.get(r.computo_voce_id) : undefined;
     if (!v || v.quantita == null) continue;
-    const nuova = Math.round(Number(v.quantita) * 10000) / 10000;
-    if (Math.abs(nuova - Number(r.quantity)) < 0.005) continue;
+    if (r.quantity == null || !Number.isFinite(Number(v.quantita))) continue;
+    const nuova = arrotondaDecimale(Number(v.quantita));
+    if (nuova === Number(r.quantity)) continue;
     const prezzo = Number(r.unit_price) * (1 - Number(r.discount_percent ?? 0) / 100);
-    out.push({ riga: r, nuova, differenzaImporto: Math.round((nuova - Number(r.quantity)) * prezzo * 100) / 100 });
+    out.push({ riga: r, nuova, differenzaImporto: arrotondaDecimale(arrotondaDecimale(nuova * prezzo) - arrotondaDecimale(Number(r.quantity) * prezzo)) });
   }
   return out;
 }
 
 export function usePreventivoEComputo(quoteId: string | undefined, companyId: string | undefined) {
   return useQuery({
-    queryKey: ["preventivo-e-computo", quoteId],
+    queryKey: ["preventivo-e-computo", quoteId, companyId],
     enabled: !!quoteId && !!companyId,
     staleTime: 30_000,
     queryFn: async () => {
-      const { data: righe, error } = await supabase.from("quote_items")
+      const righe = await pagineArchivio((da, a) => supabase.from("quote_items")
         .select("id, name, quantity, unit_price, discount_percent, computo_voce_id")
-        .eq("quote_id", quoteId!).eq("company_id", companyId!).not("computo_voce_id", "is", null);
-      if (error) throw new Error("Righe del preventivo non disponibili.");
+        .eq("quote_id", quoteId!).eq("company_id", companyId!).not("computo_voce_id", "is", null)
+        .order("id").range(da, a));
       const ids = [...new Set((righe ?? []).map((r) => r.computo_voce_id!).filter(Boolean))];
       if (!ids.length) return { righe: [] as RigaPreventivo[], vecchie: [] as RigaVecchia[] };
       const voci: VoceAttuale[] = [];
@@ -65,10 +68,13 @@ export function usePreventivoEComputo(quoteId: string | undefined, companyId: st
 }
 
 /** Aggiorna le quantità delle righe di un preventivo (i totali li ricalcola il database). */
-export async function aggiornaQuantita(quoteId: string, companyId: string, nuove: ReadonlyMap<string, number>) {
-  for (const [rigaId, quantita] of nuove) {
-    const { error } = await supabase.from("quote_items").update({ quantity: quantita })
-      .eq("id", rigaId).eq("quote_id", quoteId).eq("company_id", companyId);
-    if (error) throw new Error("Quantità non aggiornate: riprova tra qualche secondo.");
-  }
+export async function aggiornaQuantita(quoteId: string, companyId: string, righe: readonly RigaVecchia[]) {
+  const variazioni = righe.map(({riga, nuova}) => ({
+    voce: riga.computo_voce_id, prima: riga.quantity, dopo: nuova,
+    prezzo: riga.unit_price, sconto: riga.discount_percent,
+  }));
+  const { data, error } = await supabase.rpc("aggiorna_quantita_da_computo", {
+    p_quote_id: quoteId, p_company_id: companyId, p_variazioni: variazioni,
+  });
+  if (error || data !== righe.length) throw new Error("Aggiornamento non confermato. Ricarica il preventivo e verifica le quantità.");
 }
