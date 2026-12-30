@@ -84950,5 +84950,6 @@ const dizionario: Dizionario = {
   "Totale ordine con IVA": "Bestellsumme inkl. MwSt.",
   "Restano da incassare {importo}, IVA inclusa.": "Noch einzuziehen: {importo}, inkl. MwSt.",
   "Controlla che il cliente abbia saldato prima di chiudere.": "Prüfen Sie vor dem Abschluss, ob der Kunde vollständig bezahlt hat.",
+  "La bozza ha già le sue date, che restano finché non le cambi qui:": "Der Entwurf hat bereits eigene Termine, die bleiben, bis du sie hier änderst:",
 };
 export default dizionario;

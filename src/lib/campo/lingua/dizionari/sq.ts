@@ -85212,5 +85212,6 @@ const dizionario: Dizionario = {
   "Totale ordine con IVA": "Totali i porosisë me TVSH",
   "Restano da incassare {importo}, IVA inclusa.": "Mbeten për t’u arkëtuar {importo}, me TVSH.",
   "Controlla che il cliente abbia saldato prima di chiudere.": "Kontrollo që klienti ka paguar gjithçka para mbylljes.",
+  "La bozza ha già le sue date, che restano finché non le cambi qui:": "Drafti i ka tashmë datat e veta, që mbeten derisa t’i ndryshosh këtu:",
 };
 export default dizionario;

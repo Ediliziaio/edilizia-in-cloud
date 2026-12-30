@@ -85232,5 +85232,6 @@ const dizionario: Dizionario = {
   "Totale ordine con IVA": "Total comandă cu TVA",
   "Restano da incassare {importo}, IVA inclusa.": "Mai sunt de încasat {importo}, TVA inclus.",
   "Controlla che il cliente abbia saldato prima di chiudere.": "Verifică dacă clientul a achitat tot înainte de a închide.",
+  "La bozza ha già le sue date, che restano finché non le cambi qui:": "Ciorna are deja datele ei, care rămân până le modifici aici:",
 };
 export default dizionario;

@@ -772,6 +772,9 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
         {partenza && !soloRichiesta && <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
           {campiPeriodo}
           <p className="text-xs text-muted-foreground">{contrattoAttuale && periodoEsplicito ? tr("Salvando aggiorni anche il periodo della bozza.") : tr("Il periodo indicato compare nella richiesta d’offerta e nella nuova bozza.")}</p>
+          {!soloRichiesta && contrattoAttuale && !contrattoAttuale.firmato_il && !periodoEsplicito && (contrattoAttuale.data_inizio || contrattoAttuale.data_fine_prevista) && (
+            <p className="text-xs text-amber-800">{tr("La bozza ha già le sue date, che restano finché non le cambi qui:")} {[contrattoAttuale.data_inizio, contrattoAttuale.data_fine_prevista].map((d) => d ? d.slice(0, 10).split("-").reverse().join("/") : "—").join(" – ")}</p>
+          )}
           {!periodoValido && <p role="alert" className="text-sm text-destructive">{tr("Indica entrambe le date in ordine cronologico.")}</p>}
         </div>}
         {partenza && ditta && scelteManuali === null && scelte.size > sceltiOrdinati.length && affidamenti.isSuccess && (

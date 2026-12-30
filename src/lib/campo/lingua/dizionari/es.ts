@@ -84950,5 +84950,6 @@ const dizionario: Dizionario = {
   "Totale ordine con IVA": "Total del pedido con IVA",
   "Restano da incassare {importo}, IVA inclusa.": "Quedan por cobrar {importo}, IVA incluido.",
   "Controlla che il cliente abbia saldato prima di chiudere.": "Comprueba que el cliente haya pagado todo antes de cerrar.",
+  "La bozza ha già le sue date, che restano finché non le cambi qui:": "El borrador ya tiene sus fechas, que se mantienen hasta que las cambies aquí:",
 };
 export default dizionario;

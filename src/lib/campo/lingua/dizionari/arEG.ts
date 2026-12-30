@@ -84950,5 +84950,6 @@ const dizionario: Dizionario = {
   "Totale ordine con IVA": "إجمالي الطلبية مع الضريبة",
   "Restano da incassare {importo}, IVA inclusa.": "لسه المطلوب تحصيله {importo} شامل ضريبة القيمة المضافة.",
   "Controlla che il cliente abbia saldato prima di chiudere.": "اتأكد إن العميل سدد كل اللي عليه قبل القفل.",
+  "La bozza ha già le sue date, che restano finché non le cambi qui:": "المسودة ليها تواريخها، وهتفضل زي ما هي لحد ما تغيّرها هنا:",
 };
 export default dizionario;

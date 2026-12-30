@@ -84950,5 +84950,6 @@ const dizionario: Dizionario = {
   "Totale ordine con IVA": "Order total incl. VAT",
   "Restano da incassare {importo}, IVA inclusa.": "{importo} still to be collected, VAT included.",
   "Controlla che il cliente abbia saldato prima di chiudere.": "Check that the customer has paid in full before closing.",
+  "La bozza ha già le sue date, che restano finché non le cambi qui:": "The draft already has its own dates, which stay until you change them here:",
 };
 export default dizionario;
