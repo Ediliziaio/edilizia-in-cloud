@@ -85173,5 +85173,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "Persona, firma, mjete dhe sasi",
   "Nessuna voce nei rapportini inviati o approvati.": "Asnjë zë në raportet e dërguara ose të miratuara.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "Regjistrohet vetëm përdorimi, pa lëvizur mjetet.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "Në këtë kompjuter ka punë të paruajtur të datës {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "Pas atij momenti preventivi u ruajt përsëri. Nëse e rimerr atë punë, ajo zëvendëson versionin e tanishëm: më parë shkarkojmë një kopje të tij.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "Faqja u mbyll para ruajtjes. Puna mbetet këtu derisa të zgjedhësh.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "Kjo punë nuk hapet në editor. Shkarko skedarin dhe dërgoja asistencës: nuk ka humbur.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "Nuk ka vend në këtë kompjuter për ta hapur punën. Shkarko skedarin: nuk ka humbur.",
+  "Riprendi questo lavoro": "Rimerr këtë punë",
+  "Scarica il file": "Shkarko skedarin",
+  "Butta via": "Hidhe",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "Preventivi nuk po ruhet. Mos e mbyll këtë faqe.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "Programi nuk e ka konfirmuar ende ruajtjen.",
+  "Riproviamo da soli.": "Po e provojmë vetë përsëri.",
+  "Riprova adesso": "Provo përsëri tani",
+  "Scarica una copia": "Shkarko një kopje",
 };
 export default dizionario;

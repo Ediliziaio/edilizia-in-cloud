@@ -84911,5 +84911,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "الأشخاص والشركات والآليات والكميات",
   "Nessuna voce nei rapportini inviati o approvati.": "لا توجد بنود في التقارير المرسلة أو المصادق عليها.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "يتم تسجيل الاستعمال فقط دون نقل الآليات.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "كاين خدمة ما تسجلاتش فهاد الحاسوب من {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "من بعد داك الوقت تسجل الحساب مرة أخرى. إلا رجعتي لديك الخدمة، غادي تاخد بلاصة النسخة ديال دابا: قبل غادي نهبطو نسخة منها.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "الصفحة تسدات قبل التسجيل. الخدمة غادي تبقى هنا حتى تختار.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "هاد الخدمة ما كتحلش فالمحرر. هبط الملف وصيفطو للمساعدة: الخدمة ما ضاعتش.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "ما كاينش البلاصة فهاد الحاسوب باش تحل الخدمة. هبط الملف: الخدمة ما ضاعتش.",
+  "Riprendi questo lavoro": "كمّل هاد الخدمة",
+  "Scarica il file": "هبط الملف",
+  "Butta via": "لوحها",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "الحساب ما كيتسجلش. ما تسدش هاد الصفحة.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "البرنامج مازال ما أكدش التسجيل.",
+  "Riproviamo da soli.": "كنعاودو نجربو بوحدنا.",
+  "Riprova adesso": "عاود جرب دابا",
+  "Scarica una copia": "هبط نسخة",
 };
 export default dizionario;

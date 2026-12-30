@@ -84911,5 +84911,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "الأفراد والشركات والمعدات والكميات",
   "Nessuna voce nei rapportini inviati o approvati.": "لا توجد بنود في التقارير المرسلة أو المعتمدة.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "يُسجّل الاستخدام فقط دون نقل المعدات.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "فيه شغل مش محفوظ على الكمبيوتر ده من {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "بعد الوقت ده المقايسة اتحفظت تاني. لو رجّعت الشغل ده هياخد مكان النسخة الحالية: هننزّل نسخة منها الأول.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "الصفحة اتقفلت قبل الحفظ. الشغل هيفضل هنا لحد ما تختار.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "الشغل ده مش بيتفتح في المحرر. نزّل الملف وابعته للدعم: الشغل مضاعش.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "مفيش مساحة على الكمبيوتر ده لفتح الشغل. نزّل الملف: الشغل مضاعش.",
+  "Riprendi questo lavoro": "كمّل الشغل ده",
+  "Scarica il file": "نزّل الملف",
+  "Butta via": "ارميه",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "المقايسة مش بتتحفظ. متقفلش الصفحة دي.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "البرنامج لسه مأكدش الحفظ.",
+  "Riproviamo da soli.": "بنحاول تاني لوحدنا.",
+  "Riprova adesso": "حاول تاني دلوقتي",
+  "Scarica una copia": "نزّل نسخة",
 };
 export default dizionario;

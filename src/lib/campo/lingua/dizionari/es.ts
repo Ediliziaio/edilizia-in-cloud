@@ -84911,5 +84911,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "Personas, empresas, maquinaria y cantidades",
   "Nessuna voce nei rapportini inviati o approvati.": "Sin entradas en los partes enviados o aprobados.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "Solo se registra el uso, sin trasladar la maquinaria.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "En este ordenador hay trabajo sin guardar del {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "Después de ese momento el presupuesto se guardó de nuevo. Si recuperas ese trabajo, sustituye la versión actual: antes descargamos una copia.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "La página se cerró antes de guardar. Se queda aquí hasta que elijas.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "Este trabajo no se puede abrir en el editor. Descarga el archivo y envíalo a asistencia: no se ha perdido.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "No hay espacio en este ordenador para abrir el trabajo. Descarga el archivo: no se ha perdido.",
+  "Riprendi questo lavoro": "Recuperar este trabajo",
+  "Scarica il file": "Descargar el archivo",
+  "Butta via": "Descartar",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "El presupuesto no se está guardando. No cierres esta página.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "El programa todavía no ha confirmado el guardado.",
+  "Riproviamo da soli.": "Lo reintentamos automáticamente.",
+  "Riprova adesso": "Reintentar ahora",
+  "Scarica una copia": "Descargar una copia",
 };
 export default dizionario;

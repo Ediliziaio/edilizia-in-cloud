@@ -84911,5 +84911,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "Personal, Firmen, Maschinen und Mengen",
   "Nessuna voce nei rapportini inviati o approvati.": "Keine Einträge in eingereichten oder genehmigten Berichten.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "Nur die Nutzung wird erfasst. Der Standort bleibt gleich.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "Auf diesem Computer gibt es nicht gespeicherte Arbeit vom {quando}.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "Danach wurde die Kalkulation erneut gespeichert. Wenn Sie diese Arbeit fortsetzen, ersetzt sie die aktuelle Version: Vorher laden wir eine Kopie herunter.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "Die Seite wurde vor dem Speichern geschlossen. Die Arbeit bleibt hier, bis Sie sich entscheiden.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "Diese Arbeit lässt sich nicht im Editor öffnen. Laden Sie die Datei herunter und senden Sie sie an den Support: Sie ist nicht verloren.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "Auf diesem Computer ist kein Platz, um die Arbeit zu öffnen. Laden Sie die Datei herunter: Sie ist nicht verloren.",
+  "Riprendi questo lavoro": "Diese Arbeit fortsetzen",
+  "Scarica il file": "Datei herunterladen",
+  "Butta via": "Verwerfen",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "Die Kalkulation wird nicht gespeichert. Schließen Sie diese Seite nicht.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "Das Programm hat das Speichern noch nicht bestätigt.",
+  "Riproviamo da soli.": "Wir versuchen es automatisch weiter.",
+  "Riprova adesso": "Jetzt erneut versuchen",
+  "Scarica una copia": "Kopie herunterladen",
 };
 export default dizionario;

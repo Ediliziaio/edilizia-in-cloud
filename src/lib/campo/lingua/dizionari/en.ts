@@ -84911,5 +84911,18 @@ const dizionario: Dizionario = {
   "Persone, ditte, mezzi e quantità": "People, companies, equipment and quantities",
   "Nessuna voce nei rapportini inviati o approvati.": "No entries in submitted or approved reports.",
   "Viene registrato solo l’utilizzo, senza spostare i mezzi.": "Only usage is recorded. Equipment stays in place.",
+  "Su questo computer c'è del lavoro non salvato del {quando}.": "There is unsaved work from {quando} on this computer.",
+  "Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.": "The estimate has been saved again since then. If you resume that work, it replaces the current version: we download a copy of it first.",
+  "La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.": "The page closed before saving. It stays here until you choose.",
+  "Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso.": "This work cannot be reopened in the editor. Download the file and send it to support: it is not lost.",
+  "Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.": "There is no space on this computer to reopen the work. Download the file: it is not lost.",
+  "Riprendi questo lavoro": "Resume this work",
+  "Scarica il file": "Download the file",
+  "Butta via": "Discard",
+  "Il computo non si sta salvando. Non chiudere questa pagina.": "The estimate is not being saved. Do not close this page.",
+  "Il gestionale non ha ancora confermato il salvataggio.": "The system has not confirmed the save yet.",
+  "Riproviamo da soli.": "We keep trying automatically.",
+  "Riprova adesso": "Try again now",
+  "Scarica una copia": "Download a copy",
 };
 export default dizionario;

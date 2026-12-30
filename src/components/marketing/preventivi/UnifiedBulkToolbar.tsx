@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { chiaveBozzaComputo } from "@/lib/computo/editorNativo";
+import { chiaveEmergenzaComputo } from "@/lib/computo/copiaEmergenza";
 import { formatCurrency } from "@/lib/formatters";
 import type { UnifiedRow, PreventivoTipo } from "./UnifiedPreventiviList";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -159,6 +160,7 @@ export async function eliminaComputi(ids: string[], companyId: string, userId: s
       try {
         // La copia locale si toglie solo se la bozza del gestionale è sparita o non c'era mai.
         if (storage.getItem(chiave) !== null && (tolti.has(id) || !nelGestionale.has(id))) { storage.removeItem(chiave); tolti.add(id); }
+        if (tolti.has(id)) storage.removeItem(chiaveEmergenzaComputo(chiave));
       } catch { /* senza accesso al computer resta la copia locale: la si toglie dall'editor */ }
     }
   }
