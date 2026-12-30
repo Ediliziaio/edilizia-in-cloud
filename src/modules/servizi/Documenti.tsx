@@ -32,18 +32,19 @@ export function Anteprima({
   const [pagina, vai] = useState(1),
     [totale, conta] = useState(0),
     [messaggio, set] = useState("Apertura PDF…");
-  const [url, imposta] = useState("");
+  const download = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     const link = URL.createObjectURL(file.blob);
-    imposta(link);
+    if (download.current) download.current.href = link;
     return () => URL.revokeObjectURL(link);
   }, [file]);
   useEffect(() => {
     let vivo = true,
       chiudiPdf: (() => void) | undefined;
     async function mostra() {
-      set("Apertura PDF…");
       const pdfjs = await caricaPdfJsBrowser();
+      if (!vivo) return;
+      set("Apertura PDF…");
       const bytes = await file.blob.arrayBuffer();
       if (!vivo) return;
       const task = pdfjs.getDocument({
@@ -116,14 +117,12 @@ export function Anteprima({
               <ChevronRight />
             </Button>
           </div>
-          {url && (
-            <Button asChild size="sm" variant="brand">
-              <a download={file.nome} href={url}>
+          <Button asChild size="sm" variant="brand">
+              <a ref={download} download={file.nome}>
                 <Download />
                 Scarica PDF
               </a>
-            </Button>
-          )}
+          </Button>
         </div>
         <div
           className="min-h-0 flex-1 overflow-auto rounded-lg bg-muted p-2"
