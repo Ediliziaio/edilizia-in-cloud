@@ -45,7 +45,7 @@ export const MinimappaVisita = forwardRef<MinimappaVisitaHandle, Props>(function
   useEffect(() => {
     const ctx = base.current?.getContext("2d"), schema = piantaVisibile;
     if (!ctx) return;
-    ctx.fillStyle = "#edf2f7";
+    ctx.fillStyle = "#f6f7f3";
     ctx.fillRect(0, 0, W, H);
     if (!schema) return;
     for (const f of schema.forme) {
@@ -55,13 +55,13 @@ export const MinimappaVisita = forwardRef<MinimappaVisitaHandle, Props>(function
         if (i === 0) ctx.moveTo(x, z); else ctx.lineTo(x, z);
       });
       ctx.closePath();
-      ctx.fillStyle = f.id === localeId ? "#b8d8ff" : f.esterna ? "#dcebdc" : "#fafcfe";
+      ctx.fillStyle = f.id === localeId ? "#98c4a4" : f.esterna ? "#dcebdc" : "#fafcfe";
       ctx.fill();
       ctx.lineWidth = 1.3;
       ctx.strokeStyle = "#b8c8d8";
       ctx.stroke();
     }
-    ctx.strokeStyle = "#435a72";
+    ctx.strokeStyle = "#384e44";
     ctx.lineCap = "round";
     for (const m of schema.muri) {
       ctx.beginPath();
@@ -90,9 +90,9 @@ export const MinimappaVisita = forwardRef<MinimappaVisitaHandle, Props>(function
     ctx.translate(Math.min(W - 12, Math.max(12, x)), Math.min(H - 12, Math.max(12, z)));
     ctx.rotate(Math.atan2(p.dz, p.dx) + Math.PI / 2);
     ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(-19, -33); ctx.lineTo(19, -33); ctx.closePath();
-    ctx.fillStyle = "#2675d83b"; ctx.fill();
+    ctx.fillStyle = "#17684845"; ctx.fill();
     ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 8); ctx.lineTo(0, 5); ctx.lineTo(-9, 8); ctx.closePath();
-    ctx.fillStyle = "#135fc2"; ctx.fill();
+    ctx.fillStyle = "#125a3d"; ctx.fill();
     ctx.lineJoin = "round"; ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
     ctx.restore();
   };
@@ -103,7 +103,7 @@ export const MinimappaVisita = forwardRef<MinimappaVisitaHandle, Props>(function
   });
 
   return <div id="minimappa-visita" className="pointer-events-auto absolute right-3 top-[4.5rem] z-10 w-[clamp(138px,37%,208px)] overflow-hidden rounded-xl border bg-card shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150">
-    <figure className="relative border-b bg-[#edf2f7]">
+    <figure className="relative border-b bg-[#f6f7f3]">
       <canvas ref={base} role="img" aria-label={t("Minimappa 2D, {nome}. La freccia indica posizione e direzione della visita.", { nome: piano.nome })}
         width={W} height={H} className="block h-auto w-full"/>
       <canvas ref={indicatore} aria-hidden="true" width={W} height={H} className="pointer-events-none absolute inset-0 h-full w-full"/>

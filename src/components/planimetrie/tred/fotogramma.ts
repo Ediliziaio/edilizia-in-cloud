@@ -69,7 +69,7 @@ export function catturaVistaProgetto(r: RichiestaVistaProgetto & { localeId?: st
 
 type Ripresa = (canvas: HTMLCanvasElement, disegna: (vista: Telecamera3D) => void) => Promise<void>;
 export async function riprendiStanza(r: RichiestaFotogramma, ripresa: Ripresa) {
-  return disegnaFotogramma({...r, aspetto:undefined}, ripresa);
+  return disegnaFotogramma(r, ripresa);
 }
 
 async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string }, ripresa?: Ripresa) {
@@ -107,7 +107,7 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
     if (ripresa) await ripresa(canvas, vista => {
       if (renderer.getContext().isContextLost()) throw Error("Memoria grafica insufficiente. Prova con meno scene.");
       applicaTelecamera(camera, vista);
-      renderer.render(scene, camera);
+      if (aspetto) aspetto.disegna(); else renderer.render(scene, camera);
     });
     return await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error("Immagine non creata."))), "image/png"));
   } finally {

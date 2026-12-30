@@ -50,6 +50,7 @@ import { InquadratureStanza } from "./tred/InquadratureStanza";
 import { interpolaPercorso, luogoVisita, mappaVisita, OCCHI_VISITA, percorsoSulPavimentoVisita, percorsoVisita, spostaVisita,
   type PassaggioVisita, type PosizioneVisita } from "@/lib/planimetrie/tred/visita";
 import { IndicazioniVisita, MovimentoVisita, PartenzaVisita } from "./tred/ComandiVisita3D";
+import { superficieStanza } from "./tred/schedaStanza";
 import { MinimappaVisita, type MinimappaVisitaHandle } from "./tred/MinimappaVisita";
 import { TASTI_CAMMINATA, useCamminata3D } from "./tred/useCamminata3D";
 import type { InquadraturaRender3D } from "./tred/RenderInquadratura3D";
@@ -374,6 +375,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
     }
   }, [scena, compatta]);
 
+  const inStudio = !!studio;
   // L'aspetto (materiali, cielo, sole, alberi) si rifà quando cambia la scena, il modo o le sue scelte.
   useEffect(() => {
     const m = motore.current;
@@ -382,11 +384,11 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
     const dentro = modo === "dentro" || (inVisita && !!luogo && !luogo.esterno);
     const finestra = modo === "dentro" ? finestraPerLuce(pianta, localeId, vista)
       : dentro && luogo?.localeId && pianoInVisita ? finestraPerLuce(pianoInVisita.pianta, luogo.localeId, vistaVisita, pianoInVisita.quota) : undefined;
-    m.aspetto.applica(m.gruppo, scena, { ...asp, dentro, sfondoNeutro: (compatta || !!studio) && !inVisita,
+    m.aspetto.applica(m.gruppo, scena, { ...asp, dentro, sfondoNeutro: (compatta || inStudio) && !inVisita,
       ...(strutturaStrati ? { realistico: false, effetti: false } : {}) }, m.ambiente, finestra);
     if (strutturaStrati) m.ambiente.terreno.visible = false;
     m.disegna();
-  }, [scena, asp, modo, inVisita, strutturaStrati, luogo?.esterno, luogo?.localeId, !!luogo, pianoInVisita, pianta, localeId, vista, vistaVisita, !!studio, compatta]);
+  }, [scena, asp, modo, inVisita, strutturaStrati, luogo, pianoInVisita, pianta, localeId, vista, vistaVisita, inStudio, compatta]);
 
   // Con tutto l'edificio non si entra nelle stanze (sono del piano scelto): si gira intorno.
   useEffect(() => {
@@ -420,7 +422,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
     }
     const t = iniziale ? { ...iniziale, fov: fovPerProporzioni(iniziale.fov, primaCamera.current?.proporzioni || aspetto, aspetto) }
       : modo === "alto" ? vistaDallAlto(ingombro, aspetto)
-      : modo === "dentro" && locale ? dettaglio ?? vistaInternaArredata(pianta, locale.id, { vista, aspetto, fov, verticale: compatta || !!studio, arredoId: arredo })
+      : modo === "dentro" && locale ? dettaglio ?? vistaInternaArredata(pianta, locale.id, { vista, aspetto, fov, panoramica: true, verticale: compatta || !!studio, arredoId: arredo })
       : strutturaStrati ? vistaEsplosa(limiti, aspetto) : vistaGiroIntorno(limiti, aspetto);
     primaCamera.current = undefined;
     arredoDaInquadrare.current = undefined;
@@ -1207,7 +1209,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
       >
         {studio?.istruzione && !inVisita && <p role="status" className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg bg-slate-900/90 px-3 py-2 text-xs font-medium text-white">{studio.istruzione}</p>}
         {errore && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">{errore}</div>}
-        {inVisita && !errore && <><IndicazioniVisita luogo={luogo} vicino={passaggioVicino} passaggioInCorso={attraversamento} avviso={avvisoVisita}
+        {inVisita && !errore && <><IndicazioniVisita luogo={luogo} superficie={superficieStanza(pianoInVisita?.pianta, luogo?.localeId)} vicino={passaggioVicino} passaggioInCorso={attraversamento} avviso={avvisoVisita}
           invito={mappa?.passaggi.length ? tr("Avvicinati a una scala o a un’uscita.") : conPiani ? tr("Collegamenti tra i piani da disegnare.") : undefined}
           onPassaggio={percorri} onRender={puoRenderDaQui ? () => preparaRenderDaQui() : undefined}
           mostraMappa={mostraMappa} onMappa={pianoInVisita ? () => setMostraMappa(v => !v) : undefined}

@@ -1,3 +1,6 @@
+import type { LuceRenderLocale } from "../../../../shared/planimetrie/renderLocale";
+import { schedaStanza } from "./schedaStanza";
+import { leggiAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import {
   fotografia,
   geometria,
@@ -21,6 +24,8 @@ export async function filmatoCasa(
   signal: AbortSignal,
   avanza: (n: number, percentuale: number) => void,
   hd = false,
+  schede = false,
+  luce?: LuceRenderLocale,
 ) {
   const prompt = istruzioniVideo(scene, formato);
   const [lato, corto] = video && !hd ? [640, 360] : [1280, 720];
@@ -35,6 +40,8 @@ export async function filmatoCasa(
     signal.throwIfAborted();
     avanza(i + 1, 0);
     const richiesta = ripresa(s, vista, larghezza, altezza);
+    richiesta.aspetto.effetti = hd && video;
+    if (luce) richiesta.aspetto.luce = luce;
 
     if (zip) {
       zip.file(
@@ -57,8 +64,12 @@ export async function filmatoCasa(
     await riprendiStanza(richiesta, async (origine, disegna) => {
       // Per le riprese consecutive dello stesso ambiente cambiano solo camera e movimento.
       const inizio = i;
+      const composito = schede ? document.createElement("canvas") : undefined;
+      if (composito) { composito.width = larghezza; composito.height = altezza; }
+      const ctx = composito?.getContext("2d");
       do {
         const t = scene[i];
+        const scheda = ctx && schedaStanza(t, larghezza, altezza);
         const { telecamera } =
           i === inizio ? richiesta : ripresa(t, vista, larghezza, altezza);
         for (let j = 0; j < quanti; j++) {
@@ -72,8 +83,13 @@ export async function filmatoCasa(
               larghezza / altezza,
             ),
           );
+          if (ctx && scheda) {
+            ctx.drawImage(origine, 0, 0);
+            ctx.drawImage(scheda, 0, Math.round(altezza * .035));
+          }
+          const uscita = ctx && scheda ? ctx.canvas : origine;
           const webp = await new Promise<Blob>((ok, ko) =>
-            origine.toBlob(
+            uscita.toBlob(
               (b) => (b ? ok(b) : ko(Error("Fotogramma non disponibile."))),
               "image/webp",
               0.87,
@@ -117,14 +133,17 @@ function ripresa(
   vista: "fatto" | "progetto",
   larghezza: number,
   altezza: number,
+  disegno = false,
 ) {
   const telecamera = vistaInternaArredata(s.pianta, s.locale, {
     vista,
     aspetto: larghezza / altezza,
     verticale: altezza > larghezza,
+    panoramica: !s.tratto && !disegno,
     arredoId: s.arredoId,
   });
   return {
+    aspetto: { ...leggiAspetto(), realistico: true, dentro: true, effetti: false },
     pianta: s.pianta,
     localeId: s.locale,
     vista,
@@ -134,19 +153,25 @@ function ripresa(
   };
 }
 
-export function anteprimaScena(
+export async function anteprimaScena(
   s: ScenaCasa,
   vista: "fatto" | "progetto",
   formato: FormatoCasa,
   tempo: number | null = 0,
+  schede = false,
+  hd = false,
+  luce?: LuceRenderLocale,
 ) {
   const richiesta = ripresa(
     s,
     vista,
     formato === "9:16" ? 360 : 640,
     formato === "9:16" ? 640 : 360,
+    tempo === null,
   );
-  return catturaVistaProgetto({
+  richiesta.aspetto.effetti = hd;
+  if (luce) richiesta.aspetto.luce = luce;
+  const png = await catturaVistaProgetto({
     ...richiesta,
     telecamera:
       tempo === null
@@ -159,4 +184,17 @@ export function anteprimaScena(
             richiesta.larghezza / richiesta.altezza,
           ),
   });
+  if (!schede || tempo === null) return png;
+  const scheda = schedaStanza(s, richiesta.larghezza, richiesta.altezza);
+  if (!scheda) return png;
+  const canvas = document.createElement("canvas");
+  canvas.width = richiesta.larghezza;
+  canvas.height = richiesta.altezza;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return png;
+  const immagine = await createImageBitmap(png);
+  ctx.drawImage(immagine, 0, 0);
+  immagine.close();
+  ctx.drawImage(scheda, 0, Math.round(canvas.height * .035));
+  return new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b ?? png)));
 }
