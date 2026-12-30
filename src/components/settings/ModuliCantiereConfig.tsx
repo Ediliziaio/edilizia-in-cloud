@@ -14,6 +14,7 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, Save
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAssegnazioniModuli, useModuliAzienda, useSalvaModulo, useUsoModulo, type ModuloAzienda, type TipoModulo } from "@/hooks/useModuliCantiere";
 import { AssegnazioniModulo, ElencoModuli } from "@/components/settings/ModuliCantiereElenco";
@@ -382,7 +383,8 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
   const permessi = usePermissions();
   const mobile = useIsMobile();
   const companyId = effectiveCompany?.id;
-  const puoModificare = !permessi.isLoading && (role === "company_admin" || role === "super_admin" || !!permessi.canEditSettingsOrders);
+  const accessoOrdini = !permessi.isLoading && (role === "company_admin" || role === "super_admin" || !!permessi.canEditSettingsOrders);
+  const puoModificare = accessoOrdini && !azioneNegata(permessi, "can_view_settings_orders.5", false);
   const { data: moduli = [], isLoading, isError, refetch } = useModuliAzienda(companyId, tipo);
   const { data: uso = {}, isLoading: caricaUso, isError: erroreUso, refetch: rileggiUso } = useUsoModulo(companyId, tipo);
   const { data: assegnazioni = [] } = useAssegnazioniModuli(companyId, tipo);
@@ -424,7 +426,9 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
     return tipo === "rapportino" ? { id: null, nome: "Rapportino", schema: SCHEMA_COME_OGGI, attivo: true } : null;
   }, [aperto, tipo]);
   const corrente = bozza ?? base;
-  const bloccato = !puoModificare || salva.isPending || bloccatoDaPagina || !!caricaUso || !!erroreUso;
+  // Il diniego di «Configurare rapportini» non impedisce di consultare i modelli già accessibili.
+  const aperturaBloccata = !accessoOrdini || salva.isPending || bloccatoDaPagina || !!caricaUso || !!erroreUso;
+  const bloccato = !puoModificare || aperturaBloccata;
 
   useEffect(() => {
     if (!corrente || tipo !== "rapportino" || bloccato || isLoading || isError) {
@@ -456,14 +460,14 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
   };
 
   // Un modulo nuovo accanto a quelli che ci sono: resta una bozza finché non si salva.
-  const puoSostituire = () => !bloccato && (!bozza || window.confirm(t("Scartare le modifiche non salvate a questo modello?")));
+  const puoAprire = () => !aperturaBloccata && (!bozza || window.confirm(t("Scartare le modifiche non salvate a questo modello?")));
   const nuovoDaPreset = (p: PresetModulo) => {
-    if (!puoSostituire()) return;
+    if (!puoModificare || !puoAprire()) return;
     setApertoId(null);
     setBozza({ id: null, nome: p.nome, schema: p.schema, attivo: true });
   };
   const duplica = (m: ModuloAzienda) => {
-    if (!puoSostituire()) return;
+    if (!puoModificare || !puoAprire()) return;
     setApertoId(null);
     setBozza({ id: null, nome: `${m.nome} (copia)`.slice(0, 80), schema: m.schema, attivo: true });
   };
@@ -471,7 +475,7 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
     <>
       <ElencoModuli tipo={tipo} moduli={moduli} assegnazioni={assegnazioni} companyId={companyId} apertoId={aperto?.id ?? null}
         puoModificare={puoModificare} bloccato={bloccato} preset={modelli}
-        onApri={id => { if (!puoSostituire()) return; setBozza(null); setApertoId(id); }} onNuovo={nuovoDaPreset} onDuplica={duplica} />
+        onApri={id => { if (!puoAprire()) return; setBozza(null); setApertoId(id); }} onNuovo={nuovoDaPreset} onDuplica={duplica} />
       {bozza?.id === null && <p className="text-xs text-orange-700 dark:text-orange-400">{t("Modulo nuovo, non ancora salvato.")}</p>}
     </>
   );
