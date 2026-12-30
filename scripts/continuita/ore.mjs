@@ -8,9 +8,9 @@ const original = migration("20300130100600_marginalita_ore_rate_una_volta");
 const offices = migration(
   "20300131170100_letture_ufficio_veloci_con_aree_riservate",
 );
-const fix = read(
-  "supabase/migrations-pending/ore_commesse_con_calendario_di_prenotazione.sql",
-);
+const fix =
+  read("scripts/continuita/prerequisito-ore.sql") +
+  migration("20300131218000_ore_commesse_con_calendario_di_prenotazione");
 function part(text, start, end) {
   const a = text.indexOf(start),
     b = text.indexOf(end, a);
@@ -83,7 +83,7 @@ try {
       "-- 3.",
     ),
   );
-  // Uno schema parziale deve rifiutare la proposta prima di toccare le RPC.
+  // Uno schema parziale deve fermare il collaudo prima di toccare le RPC.
   await db.exec("BEGIN");
   try {
     await assert.rejects(db.exec(fix), /20300131170100/);

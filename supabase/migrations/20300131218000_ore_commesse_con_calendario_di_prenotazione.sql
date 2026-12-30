@@ -7,15 +7,6 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '30s';
 
--- PostgreSQL rinvia la risoluzione dei riferimenti PL/pgSQL alla prima chiamata.
--- Interrompi la migrazione prima di sostituire i corpi se lo schema è incompleto.
-DO $pre$
-BEGIN
-  IF to_regprocedure('private.commercial_commesse_tutte_visibili(uuid)') IS NULL THEN
-    RAISE EXCEPTION 'ore_commesse richiede prima la migrazione 20300131170100';
-  END IF;
-END $pre$;
-
 CREATE OR REPLACE FUNCTION private.ore_commesse_strada_unita(p_company uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
 begin
