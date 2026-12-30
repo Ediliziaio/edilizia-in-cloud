@@ -1,3 +1,5 @@
+import { ScambioModello } from "@/components/planimetrie/ScambioModello";
+import { CommentiPianta } from "@/components/planimetrie/CommentiPianta";
 import { percorsoNuovoComputoDallaPianta } from "@/lib/computo/percorsiComputo";
 import { OffertaVariante } from "@/components/planimetrie/OffertaVariante";
 import { PercorsoProgetto, obiettivi } from "@/components/planimetrie/PercorsoProgetto";
@@ -247,8 +249,10 @@ export default function RenderPlanimetriaScheda() {
   }, [documento, livello, ambito, soloTavola, urlTavola]);
 
   const controlloViste = useMemo(()=>documento ? controlloPrimaDellUso(documento,"computo") : null,[documento]);
-  const copertura = useMemo(() => documento && data && renderQuery.data && !renderQuery.isError ? coperturaRender(documento,data.versione.numero,ambito,renders) : null,
-    [documento,data?.versione.numero,ambito,renders,renderQuery.isError]);
+  const numeroVersione = data?.versione.numero;
+  const copertura = useMemo(() => documento && numeroVersione != null && renderQuery.data && !renderQuery.isError
+    ? coperturaRender(documento,numeroVersione,ambito,renderQuery.data) : null,
+    [documento,numeroVersione,ambito,renderQuery.isError,renderQuery.data]);
   const completati = renders.filter((r) => r.status === "completed" && r.result_urls?.[0]);
   const mancanti=stanze.filter(v=>!copertura?.attuali.has(chiaveStanza(livello!.id,v.locale.id)));
   const pronte=stanze.length-mancanti.length;
@@ -339,6 +343,9 @@ export default function RenderPlanimetriaScheda() {
             {storico && puoRipristinare && <Button size="sm" variant={confermaRipristino ? "default" : "outline"} className="gap-2" disabled={ripristino.isPending}
               onClick={() => void ripristina()}><History className="h-4 w-4"/>{confermaRipristino ? t("Conferma: torna alla versione {n}", { n: data.versione.numero }) : t("Ripristina questa versione")}</Button>}
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEsporta(true)}><Download className="h-4 w-4"/>{t("Esporta")}</Button>
+            <ScambioModello documento={documento} id={id} versione={data.versione.numero} ambito={ambito} verifica={apri=>primaDi("3d",apri)}/>
+            {!storico && user && <CommentiPianta id={id} versione={data.versione.numero} utente={user.id} modifica={!sola}
+              contesto={[livello.nome,livello.proposte.find(p=>"progetto:"+p.id===ambito)?.nome ?? "Stato di fatto",ambienteAttivo?.nome].filter(Boolean).join(" · ")}/>}
             {puoChat && <Button size="sm" variant={chatAperta ? "secondary" : "outline"} className="gap-2" onClick={()=>chatAperta ? chiudiSilvio() : apriSilvio()} aria-pressed={chatAperta}><Sparkles className="h-4 w-4"/>{t("Chiedi a Silvio")}</Button>}
             {(!sola || (permessi.canViewSopralluoghi && data.riga.survey_id) || (permessi.canViewOrders && data.riga.order_id)) && <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni della planimetria")}><Ellipsis className="h-5 w-5"/></Button></DropdownMenuTrigger>

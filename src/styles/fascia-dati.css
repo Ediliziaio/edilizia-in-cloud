@@ -119,3 +119,10 @@
   .fascia-dati-prima { flex: 1 1 100%; margin: 0; padding: 0.125rem 0.375rem 0.375rem; }
   .fascia-dati-destra { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; margin: 0.25rem 0 0; padding: 0.25rem 0.375rem 0; border-top: 1px solid var(--dati-filo); }
 }
+
+/* Nel riepilogo dei documenti anche le scadenze devono leggersi per intero da telefono. */
+@container (max-width: 35rem) {
+  .documenti-cantiere .dato-nome > span { white-space: normal; overflow-wrap: anywhere; }
+  .documenti-cantiere .dato-nome { flex: 1; align-items: flex-start; }
+  .documenti-cantiere .fascia-dati-destra > div:has([aria-live="polite"]) { flex-grow: 1; justify-content: space-between; }
+}

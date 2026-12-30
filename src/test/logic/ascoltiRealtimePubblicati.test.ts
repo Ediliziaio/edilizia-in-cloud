@@ -12,14 +12,16 @@ import { describe, expect, it } from "vitest";
 // successive scritte per esteso (ADD/DROP TABLE public.x) si applicano da sole; una che compone il nome
 // mentre gira fa fallire il test, e la fotografia va rifatta con:
 //   select tablename from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' order by 1;
-const FOTOGRAFIA = "20300119113000";
+const FOTOGRAFIA = "20300202112000";
 const PUBBLICATE_ALLA_FOTOGRAFIA = `
-  ai_attivita_live ai_persona_memory appointments commercial_access_revisions commessa_campo_sync company_costs
-  contratti_subappalto conversazioni customer_messages documenti_fiscali fatture_ricevute finanza_revisioni
-  generale_fotografie generale_piano_versioni generale_piano_voci internal_chat_messages invoices
-  marketing_opportunities messaging_conversations messaging_messages notifications openwa_messages order_events
-  order_messages passaggi_chiamata platform_support_threads preventivi_segnali prima_nota_entries render_sessions
-  ritenute_garanzia sal_subappaltatori silvio_tool_steps sms_logs subappaltatori_sicurezza subappalto_segnali
+  ad_spend_guard ai_action_proposals ai_attivita_live ai_persona_memory appointments
+  commercial_access_revisions commessa_campo_sync company_costs company_feature_overrides
+  company_subscriptions contratti_subappalto conversazioni customer_messages documenti_fiscali
+  fatture_ricevute finanza_revisioni generale_fotografie generale_piano_versioni generale_piano_voci
+  internal_chat_messages invoices marketing_opportunities messaging_conversations messaging_messages
+  notifications openwa_messages order_events order_messages passaggi_chiamata planimetrie planimetrie_commenti
+  platform_support_threads preventivi_segnali prima_nota_entries render_sessions ritenute_garanzia
+  sal_subappaltatori silvio_tool_steps sms_logs subappaltatori_sicurezza subappalto_segnali
   support_conversations support_messages task_comments task_refresh_signal ticket_messages unita_immobiliari
   whatsapp_messages
 `.trim().split(/\s+/);

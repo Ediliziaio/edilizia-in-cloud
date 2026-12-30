@@ -34,6 +34,7 @@ export interface RapportinoRiga {
   foto_urls?: string[] | null;
   costo_manodopera?: number | string | null;
   order?: { order_code?: string | null; client_name?: string | null; cliente_scheda?: string | null; description?: string | null; work_address?: string | null; customer_id?: string | null; committente?: string | null } | null;
+  compilatore?: string;
   operaio?: { first_name?: string | null; last_name?: string | null } | null;
   dipendente?: { first_name?: string | null; last_name?: string | null } | null;
   approvato_da?: string | null;

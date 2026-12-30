@@ -1,3 +1,5 @@
+import { conImpieghi, colonneImpieghi, type Impiego } from "../_shared/mezziGiornale.ts";
+import { collegaAutori } from "../_shared/presenzeGiornale.ts";
 /**
  * MP-OPS-03 — Bozza serale del giornale di cantiere.
  *
@@ -155,7 +157,7 @@ serveConMetricheRapida("auto-genera-giornale-cantiere", async (req) => {
               created_by: autore,
               visibile_cliente: false,
               ...bozza.campi,
-              ...bozza.fonti,
+              ...bozza.fonti, versioni_rapportini: bozza.versioni,
               bozza_auto_campi: bozza.campi,
             }, { onConflict: "order_id,data_lavori", ignoreDuplicates: true })
             .select("id");
@@ -246,7 +248,7 @@ async function aggiornaDaCoda(supabase: ClientDb): Promise<Record<string, number
         if (!autore) { esito.saltate++; continue; }
         const { data: scritte, error: errIns } = await supabase.from("giornale_lavori").upsert({
           company_id: r.company_id, order_id: r.order_id, data_lavori: r.data_lavori, stato: "bozza", generation_method: "imported",
-          created_by: autore, visibile_cliente: false, ...bozza.campi, ...bozza.fonti, bozza_auto_campi: bozza.campi,
+          created_by: autore, visibile_cliente: false, ...bozza.campi, ...bozza.fonti, versioni_rapportini: bozza.versioni, bozza_auto_campi: bozza.campi,
         }, { onConflict: "order_id,data_lavori", ignoreDuplicates: true }).select("id");
         if (errIns) throw new Error(errIns.message);
         if (scritte?.length) { await scriviEventi(supabase, bozza, r.company_id, scritte[0].id as string); esito.create++; }
@@ -258,7 +260,7 @@ async function aggiornaDaCoda(supabase: ClientDb): Promise<Record<string, number
       const intatta = !!scritto && CAMPI_AUTO.every((k) => String(pagina[k] ?? "") === String(scritto[k] ?? ""));
       if (intatta && !bozza.vuota) {
         const { error: errUp } = await supabase.from("giornale_lavori")
-          .update({ ...bozza.campi, ...bozza.fonti, bozza_auto_campi: bozza.campi, aggiornamento_disponibile_il: null })
+          .update({ ...bozza.campi, ...bozza.fonti, versioni_rapportini: bozza.versioni, bozza_auto_campi: bozza.campi, aggiornamento_disponibile_il: null })
           .eq("id", pagina.id).eq("stato", "bozza");
         if (errUp) throw new Error(errUp.message);
         await scriviEventi(supabase, bozza, r.company_id, pagina.id as string);
@@ -290,7 +292,7 @@ async function giornataAzienda(
 ): Promise<Map<string, GiornataPerBozza>> {
   const [raps, fotos, segs, bolle] = await Promise.all([
     supabase.from("campo_rapportini")
-      .select("id, order_id, user_id, stato, ore_lavorate, ore_straordinario, descrizione_lavori, materiali_usati, mezzi_usati, meteo, presenze, percentuale_avanzamento")
+      .select("id, order_id, user_id, updated_at, stato, ore_lavorate, ore_straordinario, descrizione_lavori, materiali_usati, mezzi_usati, fasi_lavorate, meteo, presenze, percentuale_avanzamento")
       .eq("company_id", companyId).eq("data_lavoro", data).in("stato", [...STATI_RAPPORTINO_BOZZA]).not("order_id", "is", null),
     supabase.from("foto_cantiere").select("id, order_id")
       .eq("company_id", companyId).gte("taken_at", inizio).lte("taken_at", fine).not("order_id", "is", null),
@@ -301,10 +303,16 @@ async function giornataAzienda(
   ]);
   for (const r of [raps, fotos, segs, bolle]) if (r.error) throw new Error(`giornata non leggibile: ${r.error.message}`);
 
-  const rapportini = (raps.data ?? []) as Array<RapportinoPerBozza & { order_id: string }>;
+  let rapportini = (raps.data ?? []) as Array<RapportinoPerBozza & { order_id: string }>;
+  const impieghi = await supabase.from("mezzi_giornate").select(colonneImpieghi).eq("company_id",companyId).eq("giorno",data).eq("usato",true);
+  if (impieghi.error) throw impieghi.error;
+  rapportini = conImpieghi(rapportini,(impieghi.data??[]) as unknown as Impiego[]);
   const idAutori = [...new Set(rapportini.map((r) => r.user_id).filter((x): x is string => !!x))];
   const nomiAutori: Record<string, string> = {};
   if (idAutori.length) {
+    const dip = await supabase.from("employees").select("id,user_id").eq("company_id",companyId).in("user_id", idAutori);
+    if (dip.error) throw dip.error;
+    rapportini = collegaAutori(rapportini,dip.data ?? []);
     const { data: profili, error } = await supabase.from("profiles").select("id, first_name, last_name").in("id", idAutori);
     if (error) throw new Error(`autori non leggibili: ${error.message}`);
     for (const p of (profili ?? []) as Array<{ id: string; first_name: string | null; last_name: string | null }>) {

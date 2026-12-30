@@ -123,7 +123,7 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
     perChiave<{ id: string; deleted_at?: string | null; customer_id?: string | null; client_name?: string | null; client_company?: string | null }>(
       "orders", "id, order_code, customer_id, client_name, client_company, client_email, client_address, description, work_address, deleted_at",
       righe.map((r) => r.order_id as string), signal),
-    perChiave<{ id: string; first_name?: string | null; last_name?: string | null }>("profiles", "id, first_name, last_name", righe.flatMap((r) => [r.user_id ?? "", r.approvato_da ?? ""]), signal),
+    perChiave<{ id: string; first_name?: string | null; last_name?: string | null }>("profiles", "id, first_name, last_name", righe.flatMap((r) => [r.user_id ?? "", r.ufficio_created_by ?? "", r.approvato_da ?? ""]), signal),
     perChiave<{ id: string }>("employees", "id, first_name, last_name", righe.map((r) => r.ufficio_employee_id ?? ""), signal),
     conCosti ? leggiCostiRapportini(soloId ? { da: righe[0].data_lavoro, a: righe[0].data_lavoro, orderId: righe[0].order_id } : intervallo, signal) : null,
     correzioniDopo(companyId, righe, signal),
@@ -142,6 +142,8 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
       committente: nomeCommittente(commessa, scheda),
     } : null) as RapportinoCompleto["order"];
     r.operaio = (r.user_id ? autori.get(r.user_id) ?? null : null) as RapportinoCompleto["operaio"];
+    const compilatore = autori.get(r.ufficio_created_by || r.user_id || "");
+    r.compilatore = [compilatore?.first_name,compilatore?.last_name].filter(Boolean).join(" ");
     const chi = r.approvato_da ? autori.get(r.approvato_da) : undefined;
     r.approvatore = [chi?.first_name, chi?.last_name].map((v) => v?.trim()).filter(Boolean).join(" ") || null;
     r.da_ricontrollare = daRivedere.get(r.id) ?? null;

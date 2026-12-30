@@ -6,7 +6,8 @@
  * (20290825100000_moduli_cantiere_multipli): scelto sulla commessa → assegnazione → predefinito → nessuno.
  */
 import { useMemo, useState } from "react";
-import { Copy, Plus, Star, Trash2 } from "lucide-react";
+import { SezioneCantiere } from "@/components/orders/SezioneCantiere";
+import { ArrowRight, Building2, ClipboardList, HardHat, Layers, Ruler, Truck, UsersRound, Copy, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,11 @@ import {
 } from "@/hooks/useModuliCantiere";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { PresetModulo } from "@/lib/campo/moduliPreset";
+
+const ICONE_MODELLI = new Map([
+  ["artigiano_rapido", HardHat], ["squadra_economia", UsersRound], ["posa_misura", Ruler],
+  ["scavi_macchine", Truck], ["appalto_corpo", ClipboardList], ["coordinamento_ditte", Building2],
+]);
 
 const SELECT = "h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm text-foreground disabled:opacity-60";
 
@@ -63,15 +69,15 @@ export function ElencoModuli({ tipo, moduli, assegnazioni, companyId, apertoId, 
     return c ? nomeCliente(c) : t("Committente");
   };
   const predefinito = useImpostaPredefinito(companyId);
-  const unSolo = moduli.length < 2;
+  const unSolo = moduli.length === 1;
   return (
     <div className="space-y-3">
-      <ul className="divide-y rounded-lg border" aria-label={t(tipo === "rapportino" ? "Moduli del rapportino" : "Modelli di verbale")}>
+      <ul className="divide-y rounded-lg border empty:hidden" aria-label={t(tipo === "rapportino" ? "Moduli del rapportino" : "Modelli di verbale")}>
         {moduli.map(m => {
           const sue = assegnazioni.filter(a => a.modulo_id === m.id);
           return (
             <li key={m.id} className="flex flex-wrap items-center gap-2 p-2">
-              <Button type="button" size="sm" variant={apertoId === m.id ? "secondary" : "ghost"} className="h-8 font-medium"
+              <Button type="button" size="sm" variant={apertoId === m.id ? "secondary" : "ghost"} className="h-auto min-h-8 max-w-full whitespace-normal break-all text-left font-medium"
                 aria-label={t("Apri il modello {nome}", { nome: m.nome })} onClick={() => onApri(m.id)}>{m.nome}</Button>
               {m.predefinito && <Badge variant="secondary" className="h-5">{t("Predefinito")}</Badge>}
               {!m.attivo && <Badge variant="outline" className="h-5 text-muted-foreground">{t("spento")}</Badge>}
@@ -81,7 +87,7 @@ export function ElencoModuli({ tipo, moduli, assegnazioni, companyId, apertoId, 
                 </span>
               ))}
               {!m.predefinito && !sue.length && <span className="text-xs text-muted-foreground">{t("non assegnato: non si usa da nessuna parte")}</span>}
-              <span className="ml-auto flex items-center gap-1">
+              <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
                 {puoModificare && !m.predefinito && (
                   <Button type="button" size="sm" variant="ghost" className="h-8" disabled={bloccato || predefinito.isPending}
                     aria-label={t("Rendi predefinito {nome}", { nome: m.nome })}
@@ -106,17 +112,25 @@ export function ElencoModuli({ tipo, moduli, assegnazioni, companyId, apertoId, 
         </p>
       )}
       {puoModificare && (
-        <details>
-          <summary className="cursor-pointer py-1 text-sm font-medium">{t("Nuovo modulo da un modello pronto")}</summary>
-          <div className="flex flex-wrap gap-2 py-2">
-          {preset.map(p => (
-            <Button key={p.id} type="button" size="sm" variant="outline" className="h-8" disabled={bloccato}
-              aria-label={t("Nuovo modulo da {nome}", { nome: t(p.nome) })} onClick={() => onNuovo(p)}>
-              <Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}
-            </Button>
-          ))}
+        <SezioneCantiere icona={Layers} titolo={t("Nuovo modulo da un modello pronto")}>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {preset.map(p => {
+              const Icona = ICONE_MODELLI.get(p.id) ?? ClipboardList;
+              return (
+                <button key={p.id} type="button" disabled={bloccato}
+                  className="group flex items-start gap-2 rounded-xl border bg-background p-3 text-left hover:border-orange-300 hover:bg-orange-50/50 focus-visible:outline-primary disabled:opacity-50"
+                  aria-label={t("Nuovo modulo da {nome}", { nome: t(p.nome) })} onClick={() => onNuovo(p)}>
+                  <Icona aria-hidden className="mt-0.5 size-4 shrink-0 text-orange-600" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-[color:var(--blu)] dark:text-white">{t(p.nome)}</span>
+                    {p.descrizione && <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{t(p.descrizione)}</span>}
+                  </span>
+                  <ArrowRight aria-hidden className="ml-auto mt-0.5 size-4 shrink-0 text-slate-400 group-hover:text-orange-600" />
+                </button>
+              );
+            })}
           </div>
-        </details>
+        </SezioneCantiere>
       )}
     </div>
   );

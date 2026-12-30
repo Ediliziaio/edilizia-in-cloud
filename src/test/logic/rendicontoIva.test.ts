@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { creaPdfOperativo } from "@/lib/documentiOperativi/pdf";
-import { totaliDocumento, type DocumentoOperativo } from "@/lib/documentiOperativi/modello";
+import { corpoDocumento, totaliDocumento, type DocumentoOperativo } from "@/lib/documentiOperativi/modello";
 import { totaleConIva } from "@/lib/rendiconti/rendicontiGiornalieri";
 
 const azienda = { id: "d2000000-0000-4000-a000-000000000002", name: "Demo", business_name: "Demo Azienda 2 S.r.l.", righeSocietarie: ["Demo Azienda 2 S.r.l."] };
@@ -77,4 +77,20 @@ describe("Rendiconto: l'IVA", () => {
     expect(totaleConIva(100, { iva_pct: 22, iva_compresa: false, inversione: true }))
       .toEqual({ imponibile: 100, iva: 0, totale: 100 });
   });
+});
+
+it("allinea il centesimo IVA di più righe tra editor e documento", () => {
+  const d = rendiconto({ ivaRendiconto: { pct: 10, compresa: false } });
+  d.righe = [0.1, 0.35].map(importo => ({ ...d.righe[0], quantita: 1, prezzo: importo, importo }));
+  const editor = totaleConIva(0.1 + 0.35, { iva_pct: 10, iva_compresa: false, inversione: false });
+  expect(editor).toEqual({ imponibile: 0.45, iva: 0.05, totale: 0.5 });
+  expect(totaliDocumento(d)).toEqual(editor);
+});
+
+it.each([true, false])("anche il corpo HTML rispetta la scelta IVA compresa %s", compresa => {
+  const d = rendiconto({ ivaRendiconto: { pct: 22, compresa } });
+  const html = corpoDocumento(d, azienda);
+  expect(html).not.toContain("Totale IVA esclusa");
+  expect(html).toContain(compresa ? "209,84" : "312,32");
+  expect(html).toContain(compresa ? "46,16" : "56,32");
 });

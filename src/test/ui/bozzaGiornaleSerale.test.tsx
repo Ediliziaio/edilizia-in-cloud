@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 // L'interruttore della bozza serale: legge e scrive companies.giornale_auto_enabled, e chi non ha il permesso lo vede spento.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -59,4 +60,13 @@ describe("BozzaGiornaleSerale", () => {
     await waitFor(() => expect(stato.ko).toHaveBeenCalled());
     expect(stato.ok).not.toHaveBeenCalled();
   });
+});
+
+it("le nuove pagine restano interne per impostazione iniziale e si sceglie per azienda",async()=>{
+  apri(true);
+  const scelta=await screen.findByRole("switch",{name:/Proponi la visibilità al cliente/});
+  await waitFor(()=>expect(scelta).toBeEnabled());
+  expect(scelta).toHaveAttribute("aria-checked","false");
+  fireEvent.click(scelta);
+  await waitFor(()=>expect(stato.aggiornamenti).toEqual([{giornale_cliente_default:true}]));
 });

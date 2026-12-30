@@ -11,9 +11,11 @@ import type { EventoProposto } from "./eventiGiornale.ts";
 export type MeteoGiornale = "soleggiato" | "nuvoloso" | "pioggia" | "neve" | "vento forte";
 
 export interface RapportinoPerBozza extends RapportinoPresenze {
+  updated_at?: string | null;
   descrizione_lavori?: string | null;
   materiali_usati?: unknown;
   mezzi_usati?: unknown;
+  fasi_lavorate?: unknown;
   meteo?: string | null;
   percentuale_avanzamento?: unknown;
 }
@@ -54,6 +56,7 @@ export interface CampiBozza {
 
 export interface BozzaGiornale {
   /** Niente da scrivere: non si crea una pagina vuota. */
+  versioni?: Record<string,string>;
   vuota: boolean;
   campi: CampiBozza;
   /** Consegne e segnalazioni del giorno, una per bolla e una per ticket. */
@@ -192,24 +195,38 @@ export function componiBozzaGiornale(g: GiornataPerBozza): BozzaGiornale {
   const ddt = (g.ddt ?? []).filter((d) => !(STATI_DDT_NON_ARRIVATO as readonly string[]).includes(String(d.stato)));
   const segnalazioni = g.segnalazioni ?? [];
 
-  const lavorazioni = righeLavorazioni(rapportini, nomi).join("\n");
+  const misure: string[] = [];
+  for (const r of rapportini) {
+    for (const fase of Array.isArray(r.fasi_lavorate) ? r.fasi_lavorate : []) {
+      for (const v of Array.isArray(fase?.sottofasi_avanzate) ? fase.sottofasi_avanzate : []) {
+        if (Number(v?.quantita) > 0 && pulito(v.nome) && pulito(v.unita)) {
+          misure.push(`${pulito(fase.nome)} · ${pulito(v.nome)} — ${Number(v.quantita).toLocaleString("it-IT",{maximumFractionDigits:4})} ${pulito(v.unita)}`);
+        }
+      }
+    }
+  }
+  const lavorazioni = [...righeLavorazioni(rapportini, nomi), ...misure].join("\n");
   const materiali = righeMateriali(rapportini).join("\n");
   const eventi = [...eventiConsegne(ddt), ...eventiSegnalazioni(segnalazioni)];
   const persone = personeDelGiorno(rapportini, nomi).length;
   // Lo 0 è il valore di base della colonna, non una percentuale dichiarata.
   const percentuali = rapportini.map((r) => Number(r.percentuale_avanzamento)).filter((n) => Number.isFinite(n) && n > 0);
 
+  const mezzi = righeMezzi(rapportini);
+  const discordanti = new Set(percentuali).size > 1;
+  const altreRisorse = rapportini.some(r => Number(r.ore_lavorate) > 0 || (Array.isArray(r.presenze) && r.presenze.length));
   return {
-    vuota: !lavorazioni && !materiali && eventi.length === 0,
+    versioni: Object.fromEntries(rapportini.flatMap(r=>r.updated_at ? [[r.id,r.updated_at]] : [])),
+    vuota: !lavorazioni && !materiali && !mezzi && !persone && !altreRisorse && !percentuali.length && eventi.length === 0,
     eventi,
     campi: {
       lavorazioni_eseguite: lavorazioni,
       materiali_utilizzati: materiali,
       // Consegne e segnalazioni ora sono eventi: nelle note resta quel che scrive chi compila.
-      note: righeMezzi(rapportini),
+      note: [mezzi, discordanti ? `Avanzamenti dichiarati da verificare: ${[...new Set(percentuali)].sort((a,b)=>a-b).join("% · ")}%` : ""].filter(Boolean).join("\n"),
       condizioni_meteo: rapportini.map((r) => meteoGiornale(r.meteo)).find(Boolean) ?? null,
       personale_presente: persone > 0 ? persone : null,
-      avanzamento_percentuale: percentuali.length ? Math.min(100, Math.round(Math.max(...percentuali))) : null,
+      avanzamento_percentuale: !discordanti && percentuali.length ? Math.min(100, Math.round(Math.max(...percentuali))) : null,
     },
     fonti: {
       source_rapportini_ids: senzaDoppioni(rapportini.map((r) => r.id)),

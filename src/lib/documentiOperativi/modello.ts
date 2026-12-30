@@ -1,3 +1,4 @@
+import { riepilogoIva } from "../rendiconti/decimali";
 import type { Company } from "@/types/auth";
 import { dicituraAllaData, type FattispecieIva } from "../../../shared/fiscale/riferimentiNormativiIva";
 import type { SceltaClausola, TipoModelloPdf } from "../../../supabase/functions/_shared/modelliPdfOperativi";
@@ -201,14 +202,8 @@ export function totaliDocumento(d: DocumentoOperativo) {
   // è lei che dice se i prezzi la comprendono o se si aggiunge. L'inversione contabile le passa
   // davanti a entrambe: lì l'IVA non si applica.
   if (d.ivaRendiconto && !d.inversioneContabile) {
-    const somma = Math.round(d.righe.reduce((s, r) => s + importoRiga(r), 0) * 100) / 100;
-    const pct = d.ivaRendiconto.pct;
-    if (d.ivaRendiconto.compresa) {
-      const imponibile = Math.round((somma / (1 + pct / 100)) * 100) / 100;
-      return { imponibile, iva: Math.round((somma - imponibile) * 100) / 100, totale: somma };
-    }
-    const iva = Math.round(somma * pct) / 100;
-    return { imponibile: somma, iva, totale: Math.round((somma + iva) * 100) / 100 };
+    const somma = d.righe.reduce((s, r) => s + importoRiga(r), 0);
+    return riepilogoIva(somma, d.ivaRendiconto.pct, d.ivaRendiconto.compresa);
   }
   if (importiIvaEsclusa(d)) {
     // Rapporto delle quantità e tariffe IVA escluse, come il modello approvato.
@@ -559,7 +554,7 @@ export function corpoDocumento(
     .map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`)
     .join(
     "",
-    )}</ul><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>${d.tipo === "richiesta" || senzaPrezzi(d) ? "" : `<p>${documentoIncompleto(d) ? `<strong>Riepilogo da completare: ${importiIvaEsclusa(d) ? "prezzi mancanti" : "prezzi o IVA mancanti"}. Gli importi seguenti riguardano solo le voci valorizzate.</strong><br>` : ""}${importiIvaEsclusa(d) ? `Totale IVA esclusa: ${haImportiDocumento(d) ? euro(t.imponibile) : "Da definire"}` : `Imponibile: ${euro(t.imponibile)}<br>IVA: ${d.inversioneContabile ? "Inversione contabile" : euro(t.iva)}<br><strong>Totale: ${euro(t.totale)}</strong>`}</p>`}${d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}<p>${esc(condizioniDocumento(d))}</p>${d.condizioniContratto ? `<p style="white-space:pre-line;font-size:12px"><strong>${TITOLO_CONDIZIONI_ACQUISTO}</strong>\n${esc(d.condizioniContratto)}</p>` : ""}<p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
+    )}</ul><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>${d.tipo === "richiesta" || senzaPrezzi(d) ? "" : `<p>${documentoIncompleto(d) ? `<strong>Riepilogo da completare: ${importiIvaEsclusa(d) ? "prezzi mancanti" : "prezzi o IVA mancanti"}. Gli importi seguenti riguardano solo le voci valorizzate.</strong><br>` : ""}${importiIvaEsclusa(d) && (!d.ivaRendiconto || d.inversioneContabile || !haImportiDocumento(d)) ? `Totale IVA esclusa: ${haImportiDocumento(d) ? euro(t.imponibile) : "Da definire"}` : `Imponibile: ${euro(t.imponibile)}<br>IVA: ${d.inversioneContabile ? "Inversione contabile" : euro(t.iva)}<br><strong>Totale: ${euro(t.totale)}</strong>`}</p>`}${d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}<p>${esc(condizioniDocumento(d))}</p>${d.condizioniContratto ? `<p style="white-space:pre-line;font-size:12px"><strong>${TITOLO_CONDIZIONI_ACQUISTO}</strong>\n${esc(d.condizioniContratto)}</p>` : ""}<p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
 }
 export const nomeFileDocumento = (d: DocumentoOperativo) =>
   `${d.numero}-${d.tipo}`.replace(/[^a-zA-Z0-9_-]/g, "_") + ".pdf";

@@ -11,7 +11,7 @@ const ORDER_FIRST = new Set([
   "commessa-costi-da-completare", "previsto-reale-economia", "previsto-reale-rapportini", "rapportini-sottofase",
 ]);
 const COMPANY_FIRST = new Set([
-  "order-events", "costi-materiali-fasi", "campo-rapportino-gia-oggi",
+  "giornale-rapportini-giorno", "rendiconto-fonti", "order-events", "costi-materiali-fasi", "campo-rapportino-gia-oggi",
   "campo-materiali-consegnati-rapportino", "campo-materiali-cantiere", "mezzi-arrivi-rapportini",
   // «Quanto è affidabile il conto» conta le ore ancora da approvare, la scheda del lavoro gli ultimi rapportini.
   "affidabilita-conto", "scheda-lavoro-rapportini",
@@ -41,7 +41,7 @@ export function isRapportinoQueryKey(queryKey: readonly unknown[], orderId: stri
       if (companyId && queryKey[1] !== companyId) return false;
       return prefix !== "daily-hours" || queryKey[2] == null || queryKey[2] === orderId;
     }
-    if (prefix === "commesse-rapportini" || prefix === "ufficio-da-approvare" || prefix === "ufficio-cantieri-oggi")
+    if (prefix === "rapportini-impieghi" || prefix === "commesse-rapportini" || prefix === "ufficio-da-approvare" || prefix === "ufficio-cantieri-oggi")
       return !!companyId && queryKey[1] === companyId;
     // Un articolo può essere consumato in più commesse della stessa azienda.
     if (prefix === "consumi-materiali" && queryKey[1] === "scorta") {
