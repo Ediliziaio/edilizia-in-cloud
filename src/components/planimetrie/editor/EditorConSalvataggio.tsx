@@ -401,7 +401,7 @@ export function EditorConSalvataggio({
     continua: destinazione => void salva(destinazione),
   } : undefined;
 
-  const possibileLive=!!idDiApertura && !nelComputo && !onSalvata && !tornaDopo && puoModificareDisegno;
+  const possibileLive=!!planimetriaId && !nelComputo && !onSalvata && !tornaDopo && puoModificareDisegno;
   useEffect(()=>{
     sincronizza.current=()=>{
       if(!possibileLive || !live || anteprimaChat || unendo || salvando || salvataggioInCorso.current || bloccoSalvataggio)return;

@@ -142,6 +142,7 @@ describe("Modifica la pianta", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(archivio.creaPlanimetria).toHaveBeenCalledOnce());
     expect(archivio.creaPlanimetria.mock.calls[0][0].documento.livelli[0].fatto.elementi).toEqual([]);
+    expect(await screen.findByRole("button", { name: "Modifica simultanea" })).toBeVisible();
   });
 
   it("confronta la proposta in 3D prima di applicarla e ripristina la pianta scartandola", async () => {
