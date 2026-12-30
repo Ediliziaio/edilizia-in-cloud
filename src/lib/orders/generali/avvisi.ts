@@ -401,7 +401,6 @@ export function emailAvvisi(p: {
   /** Il giorno dell'invio (AAAA-MM-GG, Roma). */
   oggi?: string;
   luoghi?: ReadonlyMap<string, LuogoGenerale>;
-  azienda?: { nome?: string | null; logoUrl?: string | null };
 }): { oggetto: string; html: string; testo: string } {
   const oggi = p.oggi ?? adessoARoma().oggi;
   const url = p.appUrl.replace(/\/$/, "");
@@ -444,43 +443,26 @@ export function emailAvvisi(p: {
     ? urgenti === 1 ? "c'è una cosa urgente da sistemare." : `ci sono ${urgenti} cose urgenti da sistemare.`
     : avvisi.length === 1 ? "c'è una cosa da sistemare questa settimana." : `ci sono ${avvisi.length} cose da sistemare questa settimana.`;
 
+  // Email volutamente spoglia: testo, un solo bottone, nessuna immagine, riquadro o testo nascosto.
+  // Più somiglia a un messaggio scritto a mano, meno rischia la cartella dello spam.
   const blocchi = gruppi.map((lista) => {
     const luogo = luogoDi(lista[0]);
     const righe = lista.slice(0, 12).map((a) => `
-          <tr><td style="padding:16px 20px;border-top:1px solid #E5E7EB;">
-            ${a.urgente ? '<span style="display:inline-block;background:#FEE2E2;color:#B91C1C;font-size:12px;font-weight:bold;padding:3px 8px;border-radius:4px;">Urgente</span>' : ""}
-            <p style="margin:${a.urgente ? "8px" : "0"} 0 4px 0;font-size:16px;font-weight:bold;color:#111827;">${esc(a.titolo)}</p>
-            <p style="margin:0;font-size:14px;line-height:21px;color:#374151;">${esc(a.testo)}</p>
-            ${a.fare ? `<p style="margin:8px 0 0 0;font-size:14px;line-height:21px;color:#374151;"><strong>Cosa fare:</strong> ${esc(a.fare)}</p>` : ""}
-            ${url ? (a.urgente
-              ? `<p style="margin:14px 0 0 0;"><a href="${esc(url + a.link)}" style="display:inline-block;background:#1D4ED8;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none;padding:11px 18px;border-radius:6px;">${etichettaLink(a.link)}</a></p>`
-              : `<p style="margin:8px 0 0 0;"><a href="${esc(url + a.link)}" style="color:#1D4ED8;font-size:14px;font-weight:bold;">${etichettaLink(a.link)}</a></p>`) : ""}
-          </td></tr>`).join("");
-    const resto = lista.length > 12
-      ? `<tr><td style="padding:12px 20px;border-top:1px solid #E5E7EB;color:#6B7280;font-size:13px;">…e altri ${lista.length - 12}.</td></tr>` : "";
+      <p style="margin:0 0 14px 0;">
+        <strong>${a.urgente && avvisi.length > 1 ? "Urgente: " : ""}${esc(a.titolo)}</strong><br>
+        ${esc(a.testo)}${a.fare ? `<br>${esc(a.fare)}` : ""}${url && a !== primo ? `<br><a href="${esc(url + a.link)}">${etichettaLink(a.link)}</a>` : ""}
+      </p>${url && a === primo ? `
+      <p style="margin:0 0 20px 0;"><a href="${esc(url + a.link)}" style="display:inline-block;background:#1D4ED8;color:#FFFFFF;text-decoration:none;padding:10px 18px;border-radius:4px;">${etichettaLink(a.link)}</a></p>` : ""}`).join("");
     return `
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px 0;border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;">
-          <tr><td style="padding:14px 20px;background:#F3F6FB;border-radius:8px 8px 0 0;">
-            <p style="margin:0;font-size:16px;font-weight:bold;color:#1E3A5F;">${esc(luogo.titolo)}</p>
-            ${luogo.sotto.length ? `<p style="margin:3px 0 0 0;font-size:13px;line-height:19px;color:#4B5563;">${luogo.sotto.map(esc).join(" · ")}</p>` : ""}
-          </td></tr>${righe}${resto}
-        </table>`;
+      <p style="margin:0 0 14px 0;"><strong>${esc(luogo.titolo)}</strong>${luogo.sotto.length ? `<br>${luogo.sotto.map(esc).join("<br>")}` : ""}</p>${righe}${lista.length > 12 ? `
+      <p style="margin:0 0 14px 0;">…e altri ${lista.length - 12}.</p>` : ""}`;
   }).join("");
 
-  const logo = p.azienda?.logoUrl && /^https:\/\//i.test(p.azienda.logoUrl) ? p.azienda.logoUrl : null;
-  const nomeAzienda = unaRiga(p.azienda?.nome, 60);
-  const testata = logo
-    ? `<img src="${esc(logo)}" alt="${esc(nomeAzienda)}" height="44" style="display:block;height:44px;width:auto;max-width:220px;border:0;margin:0 0 20px 0;">`
-    : nomeAzienda ? `<p style="margin:0 0 20px 0;font-size:16px;font-weight:bold;color:#1E3A5F;">${esc(nomeAzienda)}</p>` : "";
-
   const html = `
-    <div style="display:none;max-height:0;overflow:hidden;">${esc(primo?.testo ?? "")}</div>
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:24px 16px;color:#111827;">
-      ${testata}
-      <p style="margin:0 0 18px 0;font-size:16px;line-height:24px;">${esc(saluto)}<br>${esc(apertura)}</p>
-      ${blocchi}
-      <p style="margin:20px 0 0 0;color:#6B7280;font-size:12px;line-height:18px;">
-        Ricevi questa email perché gestisci queste commesse o amministri l'azienda. Ogni avviso arriva una volta sola.
+    <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;max-width:600px;color:#222222;">
+      <p style="margin:0 0 14px 0;">${esc(saluto)}<br>${esc(apertura)}</p>${blocchi}
+      <p style="margin:24px 0 0 0;font-size:12px;line-height:18px;color:#666666;">
+        Ricevi questa email perché gestisci queste commesse o amministri l'azienda.
         Puoi spegnere queste email da Impostazioni → Notifiche.
       </p>
     </div>`;

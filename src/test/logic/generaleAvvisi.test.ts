@@ -314,16 +314,18 @@ describe("il giorno a Roma e l'email", () => {
     expect(mancanti.testo).toContain("è aperta da 33 giorni");
   });
 
-  it("dice quale cantiere è, cosa fare e porta il logo dell'azienda", () => {
-    const e = emailAvvisi({ nome: "Anna", appUrl: "https://x.it", oggi: "2026-12-30", luoghi, avvisi: [fine()], azienda: { nome: "Alfa", logoUrl: "https://x.it/l.png" } });
-    expect(e.html).toContain("Commessa 0001-0004 · Rossi &lt;srl&gt; · Via Roma 1");
-    expect(e.html).toContain("Cosa fare:");
+  it("dice quale cantiere è e cosa fare", () => {
+    const e = emailAvvisi({ nome: "Anna", appUrl: "https://x.it", oggi: "2026-12-30", luoghi, avvisi: [fine()] });
+    expect(e.html).toContain("Commessa 0001-0004<br>Rossi &lt;srl&gt;<br>Via Roma 1");
+    expect(e.html).toContain("segna la data di ultimazione");
     expect(e.html).toContain("Apri il contratto");
-    expect(e.html).toContain('src="https://x.it/l.png"');
-    // Senza logo resta il nome; un indirizzo non https non entra nell'email.
-    const senza = emailAvvisi({ nome: "Anna", appUrl: "", oggi: "2026-12-30", avvisi: [fine()], azienda: { nome: "Alfa", logoUrl: "javascript:1" } });
-    expect(senza.html).not.toContain("<img");
-    expect(senza.html).toContain("Alfa");
+  });
+
+  it("resta spoglia per non finire nello spam: niente immagini, testo nascosto o tabelle, un solo bottone", () => {
+    const { html } = emailAvvisi({ nome: "Anna", appUrl: "https://x.it", oggi: "2026-12-30", luoghi, avvisi: [fine(), fine({ id: "2" }), fine({ id: "3", generale_id: "g-2" })] });
+    expect(html).not.toMatch(/<img|<table|display:none|gradient|box-shadow/);
+    expect(html.match(/background:/g)).toHaveLength(1);
+    expect(html.match(/href=/g)).toHaveLength(3);
   });
 
   it("più avvisi non urgenti: l'oggetto dice quanti e dove", () => {
