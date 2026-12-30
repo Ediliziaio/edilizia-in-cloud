@@ -55,7 +55,7 @@ it("mostra separatamente le ore ordinarie e lo straordinario del rapportino", ()
 });
 
 it("riconosce una presenza manuale univoca senza attribuire ore di omonimi o ditte", () => {
-  const lavoro = { ...riga, categoria: "manodopera" as const, descrizione: "Operaio prova", mezzo_id: null };
+  const lavoro: Parameters<typeof datoDichiarato>[0] = { ...riga, categoria: "manodopera", descrizione: "Operaio prova", mezzo_id: null };
   const manuale = { nome: "Operaio prova", ore: 7 };
   const dipendente = { ...manuale, employee_id: "e", ore: 5 };
   const leggi = (...presenze: unknown[]) => datoDichiarato(lavoro, { ...fonte, presenze });
