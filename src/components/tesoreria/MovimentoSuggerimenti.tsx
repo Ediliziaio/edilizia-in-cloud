@@ -117,7 +117,7 @@ export function ControparteRiconosciuta({ s, onCollegaOda, odaCollegate = [] }: 
     <>
       {fornitore.data
         ? <Link to={linkFornitore(fornitore.data.id)} className="font-medium text-primary hover:underline" title={t("Apri la scheda del fornitore")}>{fornitore.data.name}</Link>
-        : controparte ? <span className="font-medium">{controparte}</span> : <span className="text-muted-foreground">{t("Nessuno")}</span>}
+        : controparte ? <span className="font-medium">{controparte}</span> : <span className="text-muted-foreground">{t("Nome non indicato dalla banca. Il nome di un documento collegato va verificato con la causale o la distinta.")}</span>}
       {uscita && controparte && fornitore.isSuccess && !fornitore.data && <span className="text-xs text-muted-foreground">{t("non è tra i fornitori")}</span>}
       {!uscita && controparte && (
         <Link to={`/azienda/documenti?cerca=${encodeURIComponent(controparte)}`} className="text-xs text-primary hover:underline">{t("Sue fatture")}</Link>

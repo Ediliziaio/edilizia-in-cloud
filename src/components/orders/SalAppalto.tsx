@@ -68,7 +68,7 @@ export interface Sal {
   contratto_id: string | null;
   documento_fiscale_id: string | null;
   /** La fattura agganciata, se c'è: serve per dire «quale» e non solo «sì». */
-  documenti_fiscali?: { id: string; numero: string; stato: string } | null;
+  documenti_fiscali?: { id: string; numero: string; stato: string; imponibile_totale?: number | null; appalto_sal?: QuotaSal[] } | null;
   accettato_da_nome?: string | null;
   accettato_il?: string | null;
   accettato_come?: string | null;
@@ -80,10 +80,18 @@ export interface Sal {
   orders?: { order_code: string | null; description: string | null } | null;
 }
 
+interface QuotaSal { id: string; netto: number; numero: number }
+
+function scartoImponibile(imponibile: number | null | undefined, quote: QuotaSal[] | undefined, aggiunta?: Sal) {
+  if (imponibile == null || !Array.isArray(quote)) return null;
+  const righe = aggiunta ? [...quote.filter(q => q.id !== aggiunta.id), aggiunta] : quote;
+  return (Math.round(imponibile * 100) - righe.reduce((s, q) => s + Math.round(q.netto * 100), 0)) / 100;
+}
+
 /** Un documento che si può agganciare a un rendiconto. */
 interface DocumentoCollegabile {
   id: string; numero: string; tipo: string; stato: string;
-  data_emissione: string; totale_documento: number;
+  data_emissione: string; totale_documento: number; imponibile_totale: number | null; appalto_sal: QuotaSal[];
 }
 
 type Anteprima = ReturnType<typeof anteprimaPeriodo> & {
@@ -190,7 +198,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       let q = (supabase as any)
         .from("appalto_sal")
         .select(
-          "id, company_id, numero, stato, periodo_dal, periodo_al, totale, ritenuta_pct, ritenuta, netto, righe_contate, order_id, note, contratto_id, documento_fiscale_id, accettato_da_nome, accettato_il, accettato_come, accettato_nota, accettato_allegato_path, documenti_fiscali(id, numero, stato), orders(order_code, description)",
+          "id, company_id, numero, stato, periodo_dal, periodo_al, totale, ritenuta_pct, ritenuta, netto, righe_contate, order_id, note, contratto_id, documento_fiscale_id, accettato_da_nome, accettato_il, accettato_come, accettato_nota, accettato_allegato_path, documenti_fiscali(id, numero, stato, imponibile_totale, appalto_sal!appalto_sal_documento_fiscale_id_fkey(id, numero, netto)), orders(order_code, description)",
         )
         .eq("committente_id", committenteId);
       // Su una commessa interessano i documenti che la riguardano: i suoi, e
@@ -443,26 +451,35 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
    * dalla fattura, non da qui.
    */
   const collegabili = useQuery({
-    queryKey: ["appalto-sal-collegabili", daCollegare?.id, committenteId],
-    enabled: !!daCollegare,
+    queryKey: ["appalto-sal-collegabili", companyId, daCollegare?.id, committenteId],
+    enabled: !!daCollegare && !!companyId,
     queryFn: async (): Promise<DocumentoCollegabile[]> => {
-      const { data: anagrafiche } = await (supabase as any)
-        .from("anagrafiche_native").select("id").eq("cliente_id", committenteId);
+      const { data: anagrafiche, error: erroreCliente } = await supabase
+        .from("anagrafiche_native").select("id").eq("company_id", companyId!).eq("cliente_id", committenteId);
+      if (erroreCliente) throw erroreCliente;
       const ids = ((anagrafiche ?? []) as Array<{ id: string }>).map((a) => a.id);
       if (ids.length === 0) return [];
       const { data, error } = await supabase
         .from("documenti_fiscali")
-        .select("id, numero, tipo, stato, data_emissione, totale_documento")
+        .select("id, numero, tipo, stato, data_emissione, totale_documento, imponibile_totale, appalto_sal!appalto_sal_documento_fiscale_id_fkey(id, numero, netto)")
+        .eq("company_id", companyId!)
         .is("deleted_at", null)
         .in("anagrafica_id", ids)
-        .in("tipo", ["fattura", "fattura_pa", "fattura_riepilogativa", "proforma", "parcella", "reverse_charge_interno"])
-        .neq("stato", "annullata")
+        .in("tipo", ["fattura", "fattura_pa", "fattura_riepilogativa", "parcella", "reverse_charge_interno"])
+        .not("stato", "in", "(annullata,stornata)")
         .order("data_emissione", { ascending: false })
         .limit(50);
       if (error) throw error;
       return (data ?? []) as DocumentoCollegabile[];
     },
   });
+
+  function avvisoScarto(scarto: number | null) {
+    if (!scarto) return null;
+    return scarto > 0
+      ? t("Imponibile superiore ai rendiconti visibili di {somma}. Verifica se mancano altri collegamenti.", { somma: euro(scarto, true) })
+      : t("I rendiconti visibili superano l’imponibile di {somma}. Verifica gli importi.", { somma: euro(-scarto, true) });
+  }
 
   const collega = useMutation({
     mutationFn: async ({ salId, documentoId }: { salId: string; documentoId: string }) => {
@@ -475,6 +492,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       setDaCollegare(null);
       queryClient.invalidateQueries({ queryKey: ["appalto-sal"] });
       void queryClient.invalidateQueries({ queryKey: ["appalto-conti", companyId] });
+      void queryClient.invalidateQueries({ queryKey: ["appalto-sal-collegabili", companyId] });
       toast({ title: t("Fattura agganciata"), description: t("Per includere altri cantieri, collega la stessa fattura ai rispettivi rendiconti.") });
     },
     onError: (e) => toast({ title: t("Non agganciata"), description: e instanceof Error ? e.message : t("Riprova"), variant: "destructive" }),
@@ -488,6 +506,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["appalto-sal"] });
       void queryClient.invalidateQueries({ queryKey: ["appalto-conti", companyId] });
+      void queryClient.invalidateQueries({ queryKey: ["appalto-sal-collegabili", companyId] });
       toast({ title: t("Fattura staccata"), description: t("Lo stato del rendiconto resta invariato. La fattura rimane collegata agli eventuali altri rendiconti.") });
     },
     onError: (e) => toast({ title: t("Non staccata"), description: e instanceof Error ? e.message : t("Riprova"), variant: "destructive" }),
@@ -622,6 +641,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       {s.documenti_fiscali?.numero ? t("Fattura {numero}", { numero: s.documenti_fiscali.numero }) : t("Fattura collegata")}
                       <ExternalLink className="ml-1 inline h-3 w-3" />
                     </Link>
+                    <span className="text-amber-800 dark:text-amber-300">
+                      {avvisoScarto(scartoImponibile(s.documenti_fiscali?.imponibile_totale, s.documenti_fiscali?.appalto_sal))}
+                    </span>
                     {s.documenti_fiscali?.stato === "bozza" && (
                       <span className="text-slate-500">
                         {t("è ancora una bozza: il rendiconto passa a «fatturato» quando la emetti")}
@@ -822,6 +844,8 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           </DialogHeader>
           {collegabili.isLoading ? (
             <Skeleton className="h-28 w-full" />
+          ) : collegabili.isError ? (
+            <p role="alert">{t("Non riesco a leggere le fatture. Riprova prima di crearne un’altra.")}</p>
           ) : (collegabili.data ?? []).length === 0 ? (
             <p className="text-sm text-slate-500">
               {t("Nessuna fattura di questo committente da collegare. Usa")}{" "}
@@ -829,12 +853,17 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
             </p>
           ) : (
             <div className="max-h-80 space-y-1 overflow-y-auto">
-              {(collegabili.data ?? []).map((d) => (
+              {(collegabili.data ?? []).map((d) => {
+                const avviso = avvisoScarto(scartoImponibile(d.imponibile_totale, d.appalto_sal, daCollegare ?? undefined));
+                return (
                 <button
                   key={d.id}
                   type="button"
-                  disabled={collega.isPending}
-                  onClick={() => daCollegare && collega.mutate({ salId: daCollegare.id, documentoId: d.id })}
+                  disabled={collega.isPending || collegabili.isFetching}
+                  onClick={() => {
+                    if (!daCollegare || (avviso && !window.confirm(avviso + " " + t("Collegare comunque la fattura?")))) return;
+                    collega.mutate({ salId: daCollegare.id, documentoId: d.id });
+                  }}
                   className="flex w-full items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-60"
                 >
                   <span className="min-w-0">
@@ -842,12 +871,17 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                     <span className="block text-xs text-slate-500">
                       {giornoIT(d.data_emissione)} · {d.tipo.replace(/_/g, " ")} · {d.stato}
                     </span>
+                    {!!d.appalto_sal?.length && <span className="block text-xs">
+                      {t("Rendiconti già collegati: {numeri}", { numeri: d.appalto_sal.map(q => q.numero).join(", ") })}
+                    </span>}
+                    {avviso && <span className="block text-xs text-amber-800 dark:text-amber-300">{avviso}</span>}
                   </span>
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">
                     {euro(d.totale_documento, true)}
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
           <DialogFooter>

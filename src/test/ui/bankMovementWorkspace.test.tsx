@@ -528,6 +528,14 @@ describe("popup e registro dei movimenti", () => {
       screen.queryByRole("button", { name: "Gestisci collegamenti" }),
     ).not.toBeInTheDocument();
   });
+  it("mostra l’origine del nome anche senza passare il mouse sulla controparte", async () => {
+    mock.load.mockResolvedValue({ rows: [{ ...movement, debtor_name: null, description: "Accredito effetti" }], count: 1, totals: [] });
+    mock.rpc.mockImplementation(async (name: string) => name === "tesoreria_controparti"
+      ? { tx: { nome: "Cliente fattura", origine: "documento", certa: true } } : []);
+    view(<TransactionsFeed companyId="company" mode="reconcile" />);
+    expect(await screen.findByText("dal documento abbinato")).toBeVisible();
+    expect(screen.getByText("Cliente fattura")).toBeVisible();
+  });
   it("mostra un conflitto della pagina senza scrivere pagamenti", async () => {
     mock.rpc.mockImplementation(async (name: string) => name === "tesoreria_esiti_pagina"
       ? { tx: { esito: "conflitto", natura: "documento" } } : []);

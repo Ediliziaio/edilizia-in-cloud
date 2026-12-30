@@ -72,7 +72,8 @@ import { useContropartiMovimenti, type ControparteMovimento } from "@/lib/financ
 /** Da dove viene il nome, detto a chi ci passa sopra: un nome certo non è un'ipotesi. */
 const SPIEGA_ORIGINE: Record<string, string> = {
   documento: "dal documento abbinato",
-  motore: "dal documento che questo movimento paga",
+  motore: "dal documento suggerito",
+  causale: "ipotesi dalla causale",
   istituto: "la banca del conto",
   ente: "versamento F24",
   conto: "giroconto tra conti tuoi",
@@ -602,6 +603,11 @@ function ScopedFeed({
       if (epoch === exportEpoch.current) setPendingExport(null);
     }
   }
+  function origineVisibile(m: BankMovement) {
+    const cp = controparteMovimento(m, contropartiPagina.data?.[m.id]);
+    const fonte = cp.nome && cp.origine && SPIEGA_ORIGINE[cp.origine];
+    return fonte ? tr(fonte) : undefined;
+  }
   function cell(m: BankMovement, k: Column | "counterparty" | "account") {
     switch (k) {
       case "counterparty": {
@@ -613,6 +619,9 @@ function ScopedFeed({
             title={cp.dedotta ? tr("{nome} · ricavato dalla causale: la banca non ha comunicato il nome", { nome: String(cp.nome ?? "") }) : (cp.nome ? `${cp.nome}${SPIEGA_ORIGINE[cp.origine ?? ""] ? ` · ${tr(SPIEGA_ORIGINE[cp.origine ?? ""])}` : ""}` : "")}
           >
             {cp.nome || "—"}
+            {cp.nome && cp.origine && SPIEGA_ORIGINE[cp.origine] && (
+              <span className="block text-xs text-muted-foreground">{tr(SPIEGA_ORIGINE[cp.origine])}</span>
+            )}
           </span>
         );
       }
@@ -1042,7 +1051,7 @@ function ScopedFeed({
               {data.data.rows.map((m) => (
                 <RigaElenco key={m.id} onApri={() => openMovement(m.id)}
                   titolo={controparteMovimento(m, contropartiPagina.data?.[m.id]).nome || "—"}
-                  nota={note(formatDateIt(m.booking_date), bankCausale(m))}
+                  nota={note(formatDateIt(m.booking_date), origineVisibile(m), bankCausale(m))}
                   altraNota={note(m.account_name, vociPagina.data?.[m.id] ? undefined : m.category)}
                   valore={<span className={m.amount >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}>{money(m.amount, "—", m.currency)}</span>}
                   stato={m.status !== "booked" ? tr("In attesa") : tr(bankState(m).label)} />
