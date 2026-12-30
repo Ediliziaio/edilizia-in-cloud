@@ -1,3 +1,5 @@
+import { dimenticaAccesso, useAccessoAppenaCreato } from "@/lib/utenti/accessoAppenaCreato";
+import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { MagazzinoCampoPermission } from "@/components/users/MagazzinoCampoPermission";
@@ -306,12 +308,14 @@ function DialogApp({ aperto, onAperto, employeeId, nome, emailIniziale }: {
   const dai = useDaiAccessoApp();
   const [email, setEmail] = useState(emailIniziale);
   const [magazzino, setMagazzino] = useState<LivelloMagazzinoCampo>("nessuno");
-  const [password, setPassword] = useState<string | null>(null);
+  const { user, effectiveCompany } = useAuth();
+  const chiaveAccesso = `operaio:${effectiveCompany?.id ?? ""}:${user?.id ?? ""}:${employeeId}`;
+  const password = useAccessoAppenaCreato(chiaveAccesso)?.password ?? null;
 
   const chiudi = (v: boolean) => {
     if (dai.isPending) return;
     onAperto(v);
-    if (!v) { setPassword(null); setEmail(emailIniziale); setMagazzino("nessuno"); }
+    if (!v) { dimenticaAccesso(); setEmail(emailIniziale); setMagazzino("nessuno"); }
   };
 
   const invia = () => {
@@ -321,11 +325,10 @@ function DialogApp({ aperto, onAperto, employeeId, nome, emailIniziale }: {
       return;
     }
     dai.mutate(
-      { employeeId, email: e, magazzino },
+      { employeeId, email: e, magazzino, chiaveAccesso, nome },
       {
         onSuccess: (r) => {
-          if (r.temp_password) setPassword(r.temp_password);
-          else { toast.success(t("Abbiamo mandato a {nome} le credenziali per email", { nome: String(nome ?? "") })); chiudi(false); }
+          if (!r.temp_password) { toast.success(t("Abbiamo mandato a {nome} le credenziali per email", { nome: String(nome ?? "") })); chiudi(false); }
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : t("Non sono riuscito a creare l'accesso.")),
       },
@@ -333,7 +336,7 @@ function DialogApp({ aperto, onAperto, employeeId, nome, emailIniziale }: {
   };
 
   return (
-    <Dialog open={aperto} onOpenChange={chiudi}>
+    <Dialog open={aperto || !!password} onOpenChange={chiudi}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{password ? t("Fatto") : t("Dai a {nome} l'app di cantiere", { nome: String(nome ?? "") })}</DialogTitle>

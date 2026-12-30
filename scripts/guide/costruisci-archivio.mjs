@@ -139,6 +139,21 @@ for (const { indice, dettaglio } of guide) {
   if (avvisi[indice.id]) dettaglio.attenzione = [avvisi[indice.id], dettaglio.attenzione].filter(Boolean).join(" ");
 }
 
+// Testi allineati a ciò che si vede nei video e nel programma (le fonti stanno fuori dal repository).
+const correzioni = JSON.parse(readFileSync(new URL("./correzioni-testi.json", import.meta.url), "utf8"));
+for (const { indice, dettaglio } of guide) {
+  const c = correzioni[indice.id];
+  if (!c) continue;
+  for (const [prima, dopo] of c.sostituisci ?? []) {
+    const cambia = v => typeof v === "string" ? v.replaceAll(prima, dopo) : Array.isArray(v) ? v.map(cambia) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cambia(x)])) : v;
+    Object.assign(dettaglio, cambia(dettaglio));
+    indice.testo = cambia(indice.testo);
+  }
+  Object.assign(dettaglio, c.campi);
+  for (const [n, frase] of Object.entries(c.aggiungiAlPasso ?? {})) dettaglio.passi = dettaglio.passi.map((p, i) => i === n - 1 ? `${p} ${frase}` : p);
+  if (c.aggiungiAttenzione) dettaglio.attenzione = [dettaglio.attenzione, c.aggiungiAttenzione].filter(Boolean).join(" ");
+}
+
 // Le schermate valgono solo per quel video e per quel numero di passi: se uno dei due cambia, spariscono.
 for (const { indice, dettaglio } of guide) {
   const s = schermate[indice.id];

@@ -7,6 +7,7 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Users, Building2, Clock, Loader2, Check, Copy, Palmtree } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { dimenticaAccesso, ricordaAccesso, useAccessoAppenaCreato } from "@/lib/utenti/accessoAppenaCreato";
 import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
@@ -73,7 +74,7 @@ function costiDelModulo(data: EmployeeFormData) {
 
 function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: EmployeesProps) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const permessi = usePermissions();
   const { canViewCosts, canViewPersone } = permessi;
   // Tariffe (.2) e retribuzioni (.3) della scheda dipendente: la tabella le mostra insieme.
@@ -94,7 +95,9 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
   const [createUserPhone, setCreateUserPhone] = useState("");
   const [createUserPassword, setCreateUserPassword] = useState("");
   const [createUserPermissions, setCreateUserPermissions] = useState<StaffPermissions>({ ...DEFAULT_PERMISSIONS });
-  const [createdPassword, setCreatedPassword] = useState<string | null>(null);
+  const chiaveAccesso = `dipendente:${effectiveCompany?.id ?? ""}:${user?.id ?? ""}`;
+  const accesso = useAccessoAppenaCreato(chiaveAccesso);
+  const createdPassword = accesso?.password ?? null;
   const [activeRoleType, setActiveRoleType] = useState<'operaio' | 'staff_interno'>('operaio');
 
   const { data: employees = [], isLoading: loadingEmployees } = useQuery({
@@ -256,14 +259,16 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
         throw new Error(errBody?.error ?? errBody?.message ?? error.message ?? "");
       }
       if (!data.success) throw new Error(data.error);
+      // Qui e non in onSuccess: la pagina può ricrearsi mentre la funzione risponde.
+      if (data.temp_password) {
+        ricordaAccesso({ chiave: chiaveAccesso, nome: createUserEmployee?.first_name ?? "", cognome: createUserEmployee?.last_name ?? "", email, ruolo: "dipendente", password: data.temp_password });
+      }
       return data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.staffUsers.all });
-      if (data.temp_password) {
-        setCreatedPassword(data.temp_password);
-      } else {
+      if (!data.temp_password) {
         setCreateUserDialogOpen(false);
         resetCreateUserForm();
         toast.success(t("Accesso creato"), { description: data.message });
@@ -278,7 +283,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
 
   const resetCreateUserForm = () => {
     setCreateUserEmail(""); setCreateUserPhone(""); setCreateUserPassword("");
-    setCreateUserPermissions({ ...DEFAULT_PERMISSIONS }); setCreatedPassword(null);
+    setCreateUserPermissions({ ...DEFAULT_PERMISSIONS }); dimenticaAccesso();
   };
 
   const handleEditEmployee = (employee: Employee) => { setEditingEmployee(employee); setEmployeeDialogOpen(true); };
@@ -298,7 +303,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
     setCreateUserPhone(employee.phone || "");
     setCreateUserPassword("");
     setCreateUserPermissions({ ...DEFAULT_PERMISSIONS });
-    setCreatedPassword(null);
+    dimenticaAccesso();
     setCreateUserDialogOpen(true);
   };
 
@@ -437,7 +442,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
       )}
 
       {/* Create User Dialog - Extended */}
-      <Dialog open={createUserDialogOpen} onOpenChange={(open) => {
+      <Dialog open={createUserDialogOpen || !!accesso} onOpenChange={(open) => {
         if (!open) { setCreateUserDialogOpen(false); resetCreateUserForm(); }
         else setCreateUserDialogOpen(open);
       }}>
