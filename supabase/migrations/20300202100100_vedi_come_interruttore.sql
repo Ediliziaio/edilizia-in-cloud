@@ -1,4 +1,4 @@
--- «Vedi come», l'interruttore. PROPOSTA, NON APPLICATA: dopo 20300202100000 e dopo la prova qui sotto.
+-- «Vedi come», l'interruttore. Applicata in produzione il 30/12/2026, dopo 20300202100000.
 --
 -- Da qui ogni richiesta REST di tutti passa da public.prima_della_richiesta(). Se quella funzione mancasse o
 -- fallisse, si fermerebbe tutta l'app: per questo sta in un file suo e si controlla prima di accenderla.

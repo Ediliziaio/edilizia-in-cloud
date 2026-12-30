@@ -65405,6 +65405,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "Radha është bosh.",
   "Non ci sono richiami da gestire.": "Nuk ka rithirrje për t'u trajtuar.",
   "Contattato": "Kontaktuar",
+  "Non ha risposto": "Nuk u përgjigj",
+  "Storico chiamate non disponibile": "Historiku i telefonatave nuk është i disponueshëm",
   "Non risponde": "Nuk përgjigjet",
   "Identità da verificare con il cliente": "Identitet për t'u verifikuar me klientin",
   "Prossimo passo:": "Hapi tjetër:",

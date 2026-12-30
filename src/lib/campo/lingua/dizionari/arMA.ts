@@ -65309,6 +65309,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "الصف خاوي.",
   "Non ci sono richiami da gestire.": "ما كاينش إعادات اتصال خاصها التسيير.",
   "Contattato": "تواصلنا معاه",
+  "Non ha risposto": "ما جاوبش",
+  "Storico chiamate non disponibile": "سجل المكالمات ما متوفرش",
   "Non risponde": "ما كيجاوبش",
   "Identità da verificare con il cliente": "الهوية خاصها التحقق مع الكليان",
   "Prossimo passo:": "الخطوة الجاية:",

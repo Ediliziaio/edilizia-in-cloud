@@ -65309,6 +65309,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "La cola está vacía.",
   "Non ci sono richiami da gestire.": "No hay devoluciones de llamada por gestionar.",
   "Contattato": "Contactado",
+  "Non ha risposto": "No respondió",
+  "Storico chiamate non disponibile": "Historial de llamadas no disponible",
   "Non risponde": "No responde",
   "Identità da verificare con il cliente": "Identidad por verificar con el cliente",
   "Prossimo passo:": "Siguiente paso:",

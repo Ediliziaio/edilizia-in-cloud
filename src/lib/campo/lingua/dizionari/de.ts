@@ -65309,6 +65309,8 @@ const dizionario: Dizionario = {
   "La coda è vuota.": "Die Warteschlange ist leer.",
   "Non ci sono richiami da gestire.": "Es gibt keine Rückrufe zu erledigen.",
   "Contattato": "Erreicht",
+  "Non ha risposto": "Nicht erreicht",
+  "Storico chiamate non disponibile": "Anrufverlauf nicht verfügbar",
   "Non risponde": "Geht nicht ran",
   "Identità da verificare con il cliente": "Identität mit dem Kunden zu prüfen",
   "Prossimo passo:": "Nächster Schritt:",
