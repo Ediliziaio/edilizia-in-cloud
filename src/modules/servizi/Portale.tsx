@@ -102,11 +102,12 @@ function App() {
     }
   }
   useEffect(() => {
-    void aggiorna();
+    const primaLettura = setTimeout(aggiorna, 0);
     const timer = setInterval(aggiorna, 15000);
     window.addEventListener("focus", aggiorna);
     document.addEventListener("visibilitychange", aggiorna);
     return () => {
+      clearTimeout(primaLettura);
       clearInterval(timer);
       window.removeEventListener("focus", aggiorna);
       document.removeEventListener("visibilitychange", aggiorna);
@@ -483,7 +484,7 @@ function Ingresso() {
   const [primo, attiva] = useState(false);
   const [errore, avvisa] = useState("");
   const [busy, attendi] = useState(false);
-  const verificato = useRef(false);
+  const [verificato, confermaVerifica] = useState(false);
   useEffect(() => {
     if (db) void db.auth.getSession().then(({ data }) => set(!!data.session));
   }, []);
@@ -502,7 +503,7 @@ function Ingresso() {
           {["Accedi", "Primo accesso"].map((t, i) => (
             <Button
               key={t}
-              disabled={busy || verificato.current}
+              disabled={busy || verificato}
               variant={primo === !!i ? "scelta" : "outline"}
               onClick={() => {
                 attiva(!!i);
@@ -527,7 +528,7 @@ function Ingresso() {
               if (primo) {
                 if (password !== dati.get("conferma"))
                   return avvisa("Le password non coincidono.");
-                if (!verificato.current) {
+                if (!verificato) {
                   const { error } = await autenticazione(() =>
                     db.auth.verifyOtp({
                       type: "recovery",
@@ -538,7 +539,7 @@ function Ingresso() {
                     return avvisa(
                       "Codice non valido o scaduto. Chiedi un nuovo codice al Super Admin.",
                     );
-                  verificato.current = true;
+                  confermaVerifica(true);
                 }
                 const { error } = await autenticazione(() =>
                   db.auth.updateUser({ password }),
@@ -580,7 +581,7 @@ function Ingresso() {
                   name="codice"
                   type="password"
                   autoComplete="one-time-code"
-                  readOnly={verificato.current}
+                  readOnly={verificato}
                 />
               </label>
             </>
