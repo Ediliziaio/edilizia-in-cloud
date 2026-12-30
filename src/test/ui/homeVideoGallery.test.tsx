@@ -1,8 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, vi, expect, it } from "vitest";
 import HomeVideoGallery from "@/components/marketing/HomeVideoGallery";
 
-afterEach(cleanup);
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-05T16:59:59Z"));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 it("loads no player until requested and replaces the previous player when another video is selected", () => {
   render(<HomeVideoGallery />);
@@ -29,4 +36,23 @@ it("supports keyboard dismissal, restores focus and offers a YouTube fallback", 
   fireEvent.keyDown(screen.getByRole("button", { name: "Chiudi il video" }), { key: "Escape" });
   expect(document.querySelector("iframe")).toBeNull();
   await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+it("releases the first episode at 18:00 in Rome without preloading the player", () => {
+  render(<HomeVideoGallery />);
+  expect(screen.queryByText(/Quando paga la Cassa Edile/)).toBeNull();
+  vi.setSystemTime(new Date("2027-01-05T17:00:00Z"));
+  act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(screen.getByText(/Quando paga la Cassa Edile/)).toBeInTheDocument();
+  expect(screen.queryByText(/Computo metrico in Excel da zero/)).toBeNull();
+  expect(document.querySelector("iframe")).toBeNull();
+});
+
+it("keeps all 30 episodes and the existing archive accessible after the final release", () => {
+  vi.setSystemTime(new Date("2027-02-24T17:00:00Z"));
+  render(<HomeVideoGallery />);
+  expect(screen.getByText(/Come trovare lavori edili con gli architetti/)).toBeInTheDocument();
+  for (let i = 0; i < 10; i++) fireEvent.click(screen.getByText("Mostra altri video"));
+  expect(screen.getAllByRole("article")).toHaveLength(33);
+  expect(screen.queryByText("Mostra altri video")).toBeNull();
 });
