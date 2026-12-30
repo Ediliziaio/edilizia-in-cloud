@@ -412,7 +412,13 @@ it("riapre il computo Excel numerico ed esclude le colonne riservate senza perme
     const dati=preparaComputoPlanimetria(doc,{varianteId:id, versione:2, includiPrezzi});
     const libro=new ExcelJS.Workbook();
     await libro.xlsx.load((await computoExcel(dati)).buffer);
-    expect(libro.worksheets.map(s=>s.name)).toEqual(["Riepilogo","Computo","Ambienti","Verifiche"]);
+    expect(libro.worksheets.map(s=>s.name)).toEqual(["Riepilogo","Computo","Ambienti","Verifiche","Per ambiente"]);
+    const riepilogo = libro.getWorksheet("Per ambiente")!;
+    expect(riepilogo.columnCount).toBe(includiPrezzi ? 8 : 6);
+    // Posa, fornitura e battiscopa ancora da quotare.
+    expect(riepilogo.getCell("E4").value).toBe(3);
+    if (includiPrezzi) expect(riepilogo.getCell("G4").value).toBe(1);
+    if (includiPrezzi) expect(riepilogo.getCell("H4").value).toBe(1337.5);
     const foglio=libro.getWorksheet("Computo")!;
     expect(foglio.columnCount).toBe(includiPrezzi?16:12);
     expect(foglio.getColumn(8).values).toContain(27.5);
@@ -481,6 +487,9 @@ it("due bagni su piani diversi, importi e righe senza duplicazioni",()=>{
     {...r,id:"n",quantita:null},{...r,id:"nuovo",prezzo:undefined}],{},nomi);
   const fine=offertaVariante([{...r,quantita:100,prezzo:{...r.prezzo!,importo:12.345}}],{},nomi);
   expect(fine.arrotondamento).toBe(0.5);
+  const decimali = offertaVariante([{...r,quantita:10,prezzo:{...r.prezzo!,importo:1.005}}],{},nomi);
+  expect(decimali.totale).toBe(10.1);
+  expect(decimali.arrotondamento).toBe(0.05);
   expect(parziale.mancanti).toBe(1);
   expect(parziale.escluse).toHaveLength(4);
   expect(parziale.righe).toHaveLength(2);

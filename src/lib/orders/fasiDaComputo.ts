@@ -8,7 +8,7 @@
  * e rifiuta gli importi oltre contratto e varianti (22/12/2026): qui nessun controllo doppio.
  * Le detrazioni passano col segno meno e riducono la loro fase.
  */
-import { calcolaVoce, voceVuota, type VoceEditor } from "@/lib/computo/editorNativo";
+import { arrotondaDecimale, ePercentuale, calcolaVoce, voceVuota, type VoceEditor } from "@/lib/computo/editorNativo";
 import { conAvvisi, type VoceImportata } from "@/lib/computo/importaVoci";
 
 export interface RigaDaImportare {
@@ -38,7 +38,7 @@ export interface FaseDaImportare {
 export const CAPITOLO_SENZA_NOME = "Lavorazioni";
 
 const normalizza = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
-const tondo = (n: number) => Math.round(n * 100) / 100;
+const tondo = (n: number) => arrotondaDecimale(n);
 
 /** L'importo della voce: quello scritto nel documento finché quantità, prezzo e unità non si toccano. */
 function importoVoce(v: VoceEditor & Pick<Partial<VoceImportata>, "valoriDocumento">): { quantita: number; importo: number } {
@@ -134,7 +134,7 @@ export function fasiPerIlDatabase(fasi: readonly FaseDaImportare[], scelte: Read
 }
 
 /** Un numero come lo scrive l'editor del computo: virgola italiana, niente zeri inutili. */
-const testoNumero = (n: number) => (Math.round(n * 10000) / 10000).toString().replace(".", ",");
+const testoNumero = (n: number) => arrotondaDecimale(n, 4).toString().replace(".", ",");
 
 /**
  * Le righe di un preventivo come voci da rivedere (14/11/2026): così un preventivo del gestionale
@@ -152,12 +152,17 @@ export function vociDaPreventivo(righe: readonly RigaPreventivo[], titolo: strin
     if (!descrizione) continue;
     const cf = r.custom_field_values as { computo?: { capitolo?: unknown } } | null | undefined;
     const capitolo = typeof cf?.computo?.capitolo === "string" && cf.computo.capitolo.trim() ? cf.computo.capitolo.trim() : titolo;
-    const quantita = Math.abs(Number(r.quantity) || 0) || 1;
-    const prezzo = Number(r.unit_price) || 0;
-    const totale = r.line_total == null ? prezzo * (Number(r.quantity) || 1) : Number(r.line_total) || 0;
+    const q = Number(r.quantity ?? 1);
+    const quantita = Math.abs(q);
+    const prezzo = Number(r.unit_price ?? 0);
+    const totale = Number(r.line_total ?? prezzo * q);
     const detrazione = totale < 0;
-    const unitario = prezzo !== 0 && Math.abs(Math.abs(prezzo) * quantita - Math.abs(totale)) < 0.01 ? Math.abs(prezzo) : Math.abs(totale) / quantita;
-    const v = { ...voceVuota(), capitolo, descrizione, unita: (r.unit_of_measure || "").trim(), quantita: testoNumero(quantita), prezzo: testoNumero(unitario), detrazione };
+    const unita = (r.unit_of_measure || "").trim();
+    // quote_items moltiplica direttamente. L'editor divide la base percentuale per 100.
+    const netto = quantita === 0 || tondo(Math.abs(prezzo) * quantita) === tondo(Math.abs(totale))
+      ? Math.abs(prezzo) : Math.abs(totale) / quantita;
+    const unitario = ePercentuale(unita) ? netto * 100 : netto;
+    const v = { ...voceVuota(), capitolo, descrizione, unita, quantita: testoNumero(quantita), prezzo: testoNumero(unitario), detrazione };
     const letti = calcolaVoce(v);
     fuori.push({ ...conAvvisi(v, titolo), valoriDocumento: { quantita: letti.quantita, prezzo: letti.prezzo, unita: v.unita, importo: tondo(totale) } });
   }

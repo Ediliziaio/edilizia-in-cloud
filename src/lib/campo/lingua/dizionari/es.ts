@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Elige una partida en m, m², m³ o unidades.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Las mediciones existentes se excluyen del total que se va a añadir.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Guardado sin confirmar. Vuelve a intentarlo para comprobar el borrador.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Borrador ya guardado. Revisa las líneas antes de editarlo.",
+  "Verifica delle quantità non disponibile.": "No se pueden verificar las cantidades.",
+  "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Revisión creada. Actualización sin confirmar. Comprueba las cantidades del nuevo borrador.",
+  "({totale} sulle righe, IVA esclusa)": "({totale} en las partidas, sin IVA)",
+  "Deseleziona le voci senza una quantità positiva o correggi le misure nella pianta.": "Desmarca las partidas sin cantidad positiva o corrige las medidas en el plano.",
   "La visita è finita. Stai di nuovo usando il tuo accesso.": "La visita ha terminado. Vuelves a usar tu propio acceso.",
   "«Vedi come» non è disponibile in questo momento. Stai usando il tuo accesso.": "«Ver como» no está disponible en este momento. Estás usando tu propio acceso.",
   "Sei tornato al tuo accesso.": "Has vuelto a tu propio acceso.",

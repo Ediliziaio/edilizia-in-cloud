@@ -353,7 +353,7 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
         </Card>
       )}
       {lavori && (
-        <PreventivoDaPiantaDialog aperto={preventivo} onChiudi={() => setPreventivo(false)} lavori={lavori} titolo={titolo} planimetriaId={planimetriaId} contactId={contactId} />
+        <PreventivoDaPiantaDialog versione={versione} aperto={preventivo} onChiudi={() => setPreventivo(false)} lavori={lavori} titolo={titolo} planimetriaId={planimetriaId} contactId={contactId} />
       )}
     </section>
   );
