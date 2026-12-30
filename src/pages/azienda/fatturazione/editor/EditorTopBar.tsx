@@ -341,7 +341,7 @@ export function EditorTopBar({
 
           {onSalva && (
             <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 max-sm:px-2.5"
-              disabled={isSaving || isEmitting || isInviaSDILoading} onClick={onSalva}>
+              data-silvio-passo="fattura-salva" disabled={isSaving || isEmitting || isInviaSDILoading} onClick={onSalva}>
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               {isBozza ? t("Salva bozza") : t("Salva modifiche")}
             </Button>

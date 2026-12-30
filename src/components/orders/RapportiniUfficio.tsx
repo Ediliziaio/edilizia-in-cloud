@@ -509,7 +509,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                 </Button>
               )}</div>
               <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
-              <label className="grid gap-1 text-xs text-muted-foreground">{tr("Giorno")}
+              <label data-silvio-passo="rapportino-giorno" className="grid gap-1 text-xs text-muted-foreground">{tr("Giorno")}
                 <Input type="date" max={oggi} value={g.data} onChange={(e) => cambia(g.chiave, { data: e.target.value })} className="h-9 w-full text-foreground" aria-label={tr("Giorno del rapportino {n}", { n: i + 1 })} />
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">{tr("Meteo")}
@@ -525,6 +525,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
               </label>
             </div>
 
+            <div data-silvio-passo="rapportino-persone">
             <Blocco forte titolo={tr("Chi ha lavorato")} destra={oreTotali > 0 ? tr("{n} ore", { n: oreTotali.toLocaleString(intlCampo()) }) : undefined}>
               <RigheConValore
                 etichetta={tr("persona")}
@@ -604,6 +605,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                 <p className="mt-1 text-[11px] text-muted-foreground">{tr("Di chi è scritto a mano si contano le ore, non il costo: non è in anagrafica.")}</p>
               )}
             </Blocco>
+            </div>
 
             {parti.mezzi && <div className="space-y-2">
               <h3 className={TITOLO}>{tr("Mezzi e attrezzature")}</h3>
@@ -640,7 +642,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
             <div className="min-w-0 space-y-5 p-4 md:overflow-y-auto md:p-5">
             <label className="grid gap-1.5 text-xs text-muted-foreground"><span className={TITOLO}>{tr("Cosa si è fatto")} <span aria-hidden className="text-orange-600">*</span></span>
               <Textarea rows={2} className="min-h-[64px] text-foreground" maxLength={4000} value={g.descrizione} onChange={(e) => cambia(g.chiave, { descrizione: e.target.value })}
-                placeholder={tr("Es. smontaggio manto lato nord, posa guaina")} aria-label={tr("Cosa si è fatto, rapportino {n}", { n: i + 1 })} />
+                data-silvio-passo="rapportino-lavoro" placeholder={tr("Es. smontaggio manto lato nord, posa guaina")} aria-label={tr("Cosa si è fatto, rapportino {n}", { n: i + 1 })} />
             </label>
 
             {parti.fasi && phases.length > 0 && (() => {
@@ -811,7 +813,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
           {!tentato && errori.length > 0 && <span className="ml-3 font-medium text-orange-700 dark:text-orange-300">{errori[0]}</span>}
         </p>
         <Button variant="ghost" disabled={salva.isPending} onClick={onFatto}>{tr("Annulla")}</Button>
-        <Button disabled={salva.isPending || !!caricando} onClick={() => {
+        <Button data-silvio-passo="rapportino-salva" disabled={salva.isPending || !!caricando} onClick={() => {
           setTentato(true);
           if (!errori.length) { salva.mutate(); return; }
           // Si porta davanti il primo giorno in cui manca qualcosa.

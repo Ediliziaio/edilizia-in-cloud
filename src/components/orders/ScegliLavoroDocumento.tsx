@@ -150,7 +150,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
 
   return <>
     <Dialog open={open} onOpenChange={(v) => { if (!continua.isPending) onOpenChange(v); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto max-sm:top-[50%] max-sm:w-[calc(100%-1.5rem)] max-sm:rounded-lg sm:max-w-2xl max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=radio])]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
+      <DialogContent data-silvio-passo="scegli-lavoro" className="max-h-[90dvh] overflow-y-auto max-sm:top-[50%] max-sm:w-[calc(100%-1.5rem)] max-sm:rounded-lg sm:max-w-2xl max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=radio])]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
         <DialogHeader className="text-left"><DialogTitle>{titolo}</DialogTitle><DialogDescription className="sr-only">{t("Scegli un lavoro esistente oppure parti da cliente e lavorazione.")}</DialogDescription></DialogHeader>
         <fieldset disabled={bloccato} className="min-w-0 space-y-4">
           {children}
@@ -197,7 +197,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
         </fieldset>
         {continua.isError && tentativo && <p role="status" className="text-sm">{t("Riprova l’apertura con gli stessi dati: recupero la commessa del tentativo precedente.")}</p>}
         {continua.isError && tentativoIntervento && <p role="status" className="text-sm">{t("Riprova con gli stessi dati: recupero l’intervento del tentativo precedente.")}</p>}
-        <DialogFooter><Button type="button" variant="outline" disabled={continua.isPending} onClick={() => onOpenChange(false)}>{t("Annulla")}</Button><Button type="button" className="max-sm:h-auto max-sm:whitespace-normal" disabled={!valido || continua.isPending} onClick={() => continua.mutate()}>
+        <DialogFooter><Button type="button" variant="outline" disabled={continua.isPending} onClick={() => onOpenChange(false)}>{t("Annulla")}</Button><Button type="button" data-silvio-passo="continua-lavoro" className="max-sm:h-auto max-sm:whitespace-normal" disabled={!valido || continua.isPending} onClick={() => continua.mutate()}>
           {continua.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{contesto === "manutenzione" && nuovoIntervento && !tentativoIntervento ? t("Crea intervento e continua") : contesto === "nuovo" && !tentativo ? t("Crea commessa e continua") : t("Continua")}
         </Button></DialogFooter>
       </DialogContent>

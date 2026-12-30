@@ -788,7 +788,7 @@ function DocumentiFiscaliListInner() {
                 {puoCreare && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm" className={BOTTONE_NUOVO} aria-label={tr("Nuovo documento")}>
+                    <Button size="sm" className={BOTTONE_NUOVO} aria-label={tr("Nuovo documento")} data-silvio-passo="nuovo-documento">
                       <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden">{tr("Nuovo documento")}</span><span className="sm:hidden">{tr("Nuovo")}</span>
                     </Button>
                   </DropdownMenuTrigger>
@@ -803,7 +803,7 @@ function DocumentiFiscaliListInner() {
                         insieme: il vincolo su documenti_fiscali.tipo, l'elenco in
                         documento_crea, la numerazione, documento_segno e una prova
                         del suo XML. */}
-                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura")}>{tr("Fattura (TD01)")}</DropdownMenuItem>
+                    <DropdownMenuItem data-silvio-passo="nuova-fattura" disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura")}>{tr("Fattura (TD01)")}</DropdownMenuItem>
                     {puoFatturareDdt && <DropdownMenuItem onClick={() => handleTabChange("ddt")}>Fattura da DDT · seleziona consegne</DropdownMenuItem>}
                     <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura_pa")}>{tr("Fattura PA")}</DropdownMenuItem>
                     <DropdownMenuItem disabled={billing.scoped&&!billing.credit} onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_credito")}>{tr("Nota di Credito")}</DropdownMenuItem>

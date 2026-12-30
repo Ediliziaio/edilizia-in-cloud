@@ -1,0 +1,63 @@
+// Percorsi che arrivano fino ai pulsanti e ai campi veri. Il primo valore è il
+// marcatore data-silvio-passo scritto sul controllo. «premi»: il clic sul
+// controllo porta al passo dopo, anche quando apre un'altra pagina.
+export type PassoGuidato = readonly [string, string, "premi"?];
+
+const SALVA_CONTROLLA = "Rileggi tutto, poi salva. La guida non salva niente al posto tuo.";
+
+const nuovaCommessa: PassoGuidato[] = [
+  ["nuova-commessa", "Per aprire una commessa premi «Nuova commessa». Se ti chiede il tipo, scegli quello che ti serve: la guida riprende nella pagina dopo.", "premi"],
+];
+
+const formCommessa: PassoGuidato[] = [
+  ["cliente", "Scegli il cliente della commessa. Controlla che il nominativo sia corretto."],
+  ["cantiere", "Verifica l’indirizzo dei lavori. Può essere diverso dalla sede del cliente."],
+  ["descrizione", "Scrivi in poche parole che lavoro è: è il nome con cui lo ritroverai."],
+  ["importo", "Metti l’importo, controlla l’IVA e scegli come ti paga."],
+  ["crea-commessa", "Controlla cliente e importo, poi premi «Crea commessa». La guida non la crea al posto tuo."],
+];
+
+const rapportino: PassoGuidato[] = [
+  ["scrivi-rapportini", "Premi «Scrivi rapportini».", "premi"],
+  ["scegli-lavoro", "Scegli «lavori» o «trasporti», poi la commessa e il giorno."],
+  ["continua-lavoro", "Premi «Continua»: si apre il rapportino.", "premi"],
+  ["rapportino-giorno", "Controlla che il giorno sia quello del lavoro."],
+  ["rapportino-persone", "Aggiungi chi ha lavorato e le ore di ognuno."],
+  ["rapportino-lavoro", "Scrivi cosa si è fatto in cantiere."],
+  ["rapportino-salva", "Salva il rapportino: entra da approvare. " + SALVA_CONTROLLA],
+];
+
+const nuovaFattura: PassoGuidato[] = [
+  ["nuovo-documento", "Per fare una fattura premi «Nuovo documento».", "premi"],
+  ["nuova-fattura", "Scegli «Fattura (TD01)».", "premi"],
+];
+
+const formFattura: PassoGuidato[] = [
+  ["fattura-cliente", "Cerca il cliente e controlla partita IVA o codice fiscale e indirizzo."],
+  ["fattura-dati", "Controlla numero e data del documento."],
+  ["fattura-righe", "Scrivi le righe: descrizione, quantità, prezzo e aliquota IVA."],
+  ["fattura-pagamento", "Scegli come e quando deve essere pagata."],
+  ["fattura-totali", "Controlla imponibile, IVA e totale. Se compaiono errori, correggili da qui."],
+  ["fattura-salva", "Salva la bozza. L’emissione è un passo a parte, da fare solo dopo aver controllato."],
+];
+
+const attivita: PassoGuidato[] = [
+  ["attivita", "Premi Nuova attività, inserisci il titolo e verifica assegnatario e scadenza prima di salvare."],
+];
+
+export function passiGuidati(pagina: string, ricerca = ""): PassoGuidato[] | undefined {
+  const parametri = new URLSearchParams(ricerca);
+  const scheda = parametri.get("tab");
+  switch (pagina.replace(/\/$/, "")) {
+    case "/azienda/ordini":
+      if (scheda === "rapportini") return rapportino;
+      return !scheda || scheda === "commesse" ? nuovaCommessa : undefined;
+    case "/azienda/ordini/nuovo": return formCommessa;
+    case "/azienda/documenti":
+      return !scheda && !parametri.get("tipo") ? nuovaFattura : undefined;
+    case "/azienda/documenti/nuovo":
+      return /^(fattura|fattura_pa)?$/.test(parametri.get("tipo") ?? "") ? formFattura : undefined;
+    case "/azienda/attivita": return attivita;
+    default: return undefined;
+  }
+}

@@ -1856,6 +1856,7 @@ function OrdersListInner() {
             <Button
               onClick={() => setShowOrderTypeDialog(true)}
               aria-label={t("Nuova commessa")}
+              data-silvio-passo="nuova-commessa"
               size="sm"
               className="tap-compact h-8 px-3 text-xs font-semibold md:gap-1 max-md:h-9 max-md:rounded-full max-md:px-3.5 max-md:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25 max-md:min-h-11"
             >
@@ -1869,7 +1870,7 @@ function OrdersListInner() {
               size="sm"
               className="tap-compact h-8 px-3 text-xs font-semibold md:gap-1 max-md:h-9 max-md:rounded-full max-md:px-3.5 max-md:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25 max-md:min-h-11"
             >
-              <Link to="/azienda/ordini/nuovo" aria-label={t("Nuova commessa")}>
+              <Link to="/azienda/ordini/nuovo" aria-label={t("Nuova commessa")} data-silvio-passo="nuova-commessa">
                 <Plus className="h-3.5 w-3.5 max-md:mr-1" />
                 <span className="hidden md:inline">{t("Nuova Commessa")}</span>
                 <span className="max-sm:hidden md:hidden" aria-hidden="true">{t("Nuova")}</span>
