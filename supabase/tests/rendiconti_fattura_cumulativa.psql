@@ -36,6 +36,13 @@ create role service_role;
 \ir ../migrations/20281028170000_appalto_i_numeri_per_committente.sql
 \ir ../migrations/20300205163000_rendiconti_cumulativi_e_revoca_incassi.sql
 \ir ../migrations/20300205163000_rendiconti_cumulativi_e_revoca_incassi.sql
+-- Simula il primo rilascio, poi verifica l'aggiornamento e la seconda esecuzione.
+do $$ begin
+  execute replace(pg_get_functiondef('public.appalto_sal_collega_fattura(uuid,uuid)'::regprocedure),
+                  quote_literal('PT409'),quote_literal('40001'));
+end $$;
+\ir ../migrations/20300205163100_rendiconti_conflitto_collegamento.sql
+\ir ../migrations/20300205163100_rendiconti_conflitto_collegamento.sql
 do $$
 declare
   a uuid := public.get_my_company_id();
@@ -84,6 +91,11 @@ begin
   exception when check_violation then null; end;
   perform public.appalto_sal_collega_fattura(s,d);
   perform public.appalto_sal_collega_fattura(t,d);
+  update public.documenti_fiscali set tipo='fattura' where id=e;
+  begin
+    perform public.appalto_sal_collega_fattura(s,e);
+    raise exception 'Collegamento precedente sovrascritto';
+  exception when sqlstate 'PT409' then null; end;
   assert (select count(*)=2 from public.appalto_sal where documento_fiscale_id=d and stato='approvato');
   update public.documenti_fiscali set stato='emessa' where id=d;
   assert (select count(*)=2 from public.appalto_sal where documento_fiscale_id=d and stato='fatturato');

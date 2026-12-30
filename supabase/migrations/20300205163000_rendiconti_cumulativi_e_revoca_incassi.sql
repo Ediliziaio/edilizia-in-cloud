@@ -83,14 +83,14 @@ declare
      and anagrafica_id is not distinct from v_doc.anagrafica_id
      and cliente_snapshot::jsonb is not distinct from v_doc.cliente_snapshot::jsonb for share;
   if not found then
-    raise exception 'Documento modificato. Ricarica e riprova.' using errcode = '40001';
+    raise exception 'Documento modificato. Ricarica e riprova.' using errcode = 'PT409';
   end if;
   update public.appalto_sal set documento_fiscale_id = p_documento_id
    where id = p_sal_id and stato = v_sal.stato and company_id = v_sal.company_id
      and committente_id = v_sal.committente_id
      and (documento_fiscale_id is null or documento_fiscale_id = p_documento_id);
   if not found then
-    raise exception 'Rendiconto modificato o già collegato a una fattura diversa. Ricarica e verifica.' using errcode = '40001';
+    raise exception 'Rendiconto modificato o già collegato a una fattura diversa. Ricarica e verifica.' using errcode = 'PT409';
   end if;$b$;
 begin
   for f in
