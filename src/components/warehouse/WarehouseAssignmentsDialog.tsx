@@ -85,7 +85,10 @@ export function WarehouseAssignmentsDialog({
 
   const {
     assignments,
-    isLoading,
+    error: assignmentError,
+    isReady: assignmentsReady,
+    isPaused: assignmentsPaused,
+    refetch: retryAssignments,
     assignUser,
     updateCapability,
     revokeAssignment,
@@ -99,7 +102,7 @@ export function WarehouseAssignmentsDialog({
   >(null);
 
   // Elenco profili della company per selezione. Esclude chi è già assegnato e attivo.
-  const { data: companyProfiles = [], isLoading: isLoadingProfiles } = useQuery<CompanyProfile[]>({
+  const profiles = useQuery<CompanyProfile[]>({
     queryKey: ["company-profiles", companyId],
     enabled: open && !!companyId,
     staleTime: 60 * 1000,
@@ -114,18 +117,24 @@ export function WarehouseAssignmentsDialog({
     },
   });
 
+  const companyProfiles = profiles.data;
+  const profilesReady = profiles.isSuccess && !profiles.isPlaceholderData && !profiles.isFetching && !profiles.isPaused;
+  const canSelect = assignmentsReady && profilesReady;
   const alreadyActiveUserIds = useMemo(
     () => new Set(assignments.filter((a) => a.active).map((a) => a.user_id)),
     [assignments],
   );
 
   const selectableProfiles = useMemo(
-    () => companyProfiles.filter((p) => !alreadyActiveUserIds.has(p.id)),
-    [companyProfiles, alreadyActiveUserIds],
+    () => canSelect ? (companyProfiles ?? []).filter((p) => !alreadyActiveUserIds.has(p.id)) : [],
+    [canSelect, companyProfiles, alreadyActiveUserIds],
   );
 
+  const canAssign = canSelect && selectableProfiles.some((p) => p.id === newUserId);
+  const canRevoke = assignmentsReady && assignments.some((row) => row.active && row.id === revokeTarget?.id);
+
   const handleAssign = async () => {
-    if (!newUserId) return;
+    if (!canAssign || isAssigning) return;
     try {
       await assignUser({ warehouse_id: warehouseId, user_id: newUserId });
       setNewUserId("");
@@ -143,7 +152,7 @@ export function WarehouseAssignmentsDialog({
   };
 
   const handleRevokeConfirm = async () => {
-    if (!revokeTarget) return;
+    if (!revokeTarget || !canRevoke) return;
     try {
       await revokeAssignment(revokeTarget.id);
     } catch {
@@ -173,13 +182,13 @@ export function WarehouseAssignmentsDialog({
             <Select value={newUserId} onValueChange={setNewUserId}>
               <SelectTrigger
                 id="assign-user-select"
-                disabled={isLoadingProfiles}
+                disabled={!canSelect}
                 aria-label={t("Seleziona utente da assegnare a questo magazzino")}
               >
-                <SelectValue placeholder={isLoadingProfiles ? t("Caricamento…") : t("Scegli utente…")} />
+                <SelectValue placeholder={profiles.isLoading ? t("Caricamento…") : t("Scegli utente…")} />
               </SelectTrigger>
               <SelectContent>
-                {selectableProfiles.length === 0 ? (
+                {!canSelect ? null : selectableProfiles.length === 0 ? (
                   <div className="px-2 py-1.5 text-sm text-muted-foreground">
                     {t("Nessun utente disponibile")}
                   </div>
@@ -202,7 +211,7 @@ export function WarehouseAssignmentsDialog({
           <Button
             type="button"
             onClick={handleAssign}
-            disabled={!newUserId || isAssigning}
+            disabled={!canAssign || isAssigning}
           >
             {isAssigning ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -213,10 +222,26 @@ export function WarehouseAssignmentsDialog({
           </Button>
         </div>
 
+        {(profiles.isPaused || assignmentsPaused) && (
+          <p role="status">{t("Connessione assente. L’elenco si aggiornerà al ripristino della rete.")}</p>
+        )}
+        {(assignmentError || profiles.isError) && !assignmentsPaused && !profiles.isPaused && (
+          <div role="alert" className="text-sm space-y-2">
+            {assignmentError && <p>{t("Assegnazioni non disponibili")}</p>}
+            {profiles.isError && <p>{t("Profili")} · {t("Errore di caricamento")}</p>}
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              if (assignmentError) void retryAssignments();
+              if (profiles.isError) void profiles.refetch();
+            }}>
+              {t("Riprova")}
+            </Button>
+          </div>
+        )}
+
         {/* Assignments list */}
         <ScrollArea className="flex-1 min-h-0">
           <div className="space-y-3 pr-3">
-            {isLoading ? (
+            {assignmentsPaused || assignmentError ? null : !assignmentsReady ? (
               <p className="text-sm text-muted-foreground text-center py-6">
                 {t("Caricamento assegnazioni…")}
               </p>
@@ -343,7 +368,7 @@ export function WarehouseAssignmentsDialog({
             <AlertDialogCancel disabled={isRevoking}>{t("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleRevokeConfirm}
-              disabled={isRevoking}
+              disabled={isRevoking || !canRevoke}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isRevoking ? t("Revoca in corso…") : t("Revoca")}
