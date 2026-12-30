@@ -16,7 +16,7 @@ import SchedaManuale from "@/components/guide/SchedaManuale";
  * - logPortalCourseActivity(...)            → traccia eventi
  * - createPortalMaterialSignedUrl(path)     → apre materiali su storage
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { parseISO } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -544,15 +544,16 @@ function CoursePlayer({
   const [viewed, setViewed] = useState<string[]>(() => loadViewed(companyId, userId, course.id));
   // Le spunte fatte su un altro dispositivo arrivano dall'account anche a corso già aperto.
   const versioneSpunte = useSpunteAccount(companyId, userId);
-  useEffect(() => {
+  const [versioneLetta, setVersioneLetta] = useState(versioneSpunte);
+  if (versioneLetta !== versioneSpunte) {
+    setVersioneLetta(versioneSpunte);
     setViewed(loadViewed(companyId, userId, course.id));
     setCompleted(moduliDaMostrare(
       leggiModuliSpuntati(companyId, userId, course.id),
       avanzamentoSalvato,
       course.modules.map((m) => m.id),
     ));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- si rilegge solo quando arriva l'account
-  }, [versioneSpunte]);
+  }
   const [viewer, setViewer] = useState<{
     asset: PortalLearningAsset;
     url: string | null;

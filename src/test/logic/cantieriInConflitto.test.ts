@@ -5,7 +5,7 @@ import { leggiCantieriInConflitto } from "@/lib/mezzi/cantieriInConflitto";
 function finto(visibili: string[]) {
   const piani = [{ order_id: "o1" }, { order_id: "o1" }, { order_id: "o2" }];
   const commesse = [
-    { id: "o1", order_code: "C-1", client_name: "Villa Rossi", description: null },
+    { id: "o1", order_code: "C-1", client_name: "Villa Rossi", description: null as string | null },
     { id: "o2", order_code: "C-2", client_name: "Segreta", description: null },
   ];
   const lette: string[] = [];
@@ -17,13 +17,13 @@ function finto(visibili: string[]) {
         : piani.filter(p => visibili.includes(p.order_id));
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "neq", "is", "or", "lte", "limit", "in"]) q[m] = () => q;
-      q.abortSignal = async () => ({ data: dati, count: dati.length, error: null });
+      q.abortSignal = async () => ({ data: dati, count: dati.length, error: null as unknown });
       return q;
     },
   };
   return { db: db as never, lette };
 }
-const p = { companyId: "a", mezzoId: "m", orderId: "questa", dal: "2026-12-01", al: null };
+const p = { companyId: "a", mezzoId: "m", orderId: "questa", dal: "2026-12-01", al: null as string | null };
 
 describe("cantieri in conflitto per un mezzo", () => {
   it("nomina ogni cantiere una volta, leggendo i nomi dalla vista protetta", async () => {

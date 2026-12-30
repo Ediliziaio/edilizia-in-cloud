@@ -42,8 +42,8 @@ const apri = () => render(
     <MemoryRouter><ConsegneDDTCard ddt={{ id: "d", company_id: "az", supplier_id: "f", destinazione: "magazzino", order_id: null, warehouse_id: "w1" } as never} /></MemoryRouter>
   </QueryClientProvider>,
 );
-const riga = { id: "r1", descrizione: "Caldaia", quantita: 3, unita_misura: "pz", prezzo_unitario: null, purchase_order_item_id: null, order_item_id: null, stock_item_id: "art", movimento_id: null, arrivo_registrato_il: null };
-const consegna = { id: "c1", riga_id: "r1", quantita: 3, tipo: "ingresso", destinazione: "magazzino", order_id: null, warehouse_id: "w1", stock_item_id: "art", purchase_order_item_id: null, unita_misura: "pz", created_at: "2026-12-30", warehouses: { name: "Principale" } };
+const riga = { id: "r1", descrizione: "Caldaia", quantita: 3, unita_misura: "pz", prezzo_unitario: null as number | null, purchase_order_item_id: null as string | null as string | null, order_item_id: null as string | null, stock_item_id: "art", movimento_id: null as string | null, arrivo_registrato_il: null as string | null };
+const consegna = { id: "c1", riga_id: "r1", quantita: 3, tipo: "ingresso", destinazione: "magazzino", order_id: null as string | null, warehouse_id: "w1", stock_item_id: "art", purchase_order_item_id: null as string | null as string | null, unita_misura: "pz", created_at: "2026-12-30", warehouses: { name: "Principale" } };
 const inviata = async () => {
   await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(1));
   return (m.rpc.mock.calls[0][1] as { p_righe: Riga[] }).p_righe[0];

@@ -212,6 +212,8 @@ const config: FunzionalitaPageConfig = {
       text: "La bolla fotografata all'arrivo e la fattura passiva del cassetto SDI si collegano all'ordine: le differenze di quantità e prezzo sono in evidenza.",
     },
   ],
+  mechanismCta: "Apri la demo Ordini Acquisto",
+
   commercialKicker: "Perché conviene davvero",
   commercialH2: "Meno inserimenti manuali. Più controllo sul lavoro.",
   commercialBody:
