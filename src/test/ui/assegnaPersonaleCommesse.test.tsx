@@ -82,3 +82,17 @@ it("sceglie in un clic i cantieri senza personale, come li conta il server", asy
   expect(screen.getByText("C-2")).toBeTruthy();
   expect(screen.queryByText("C-1")).toBeNull();
 });
+
+it("da telefono parte senza preselezione e mantiene aperta la lista per più cantieri", async () => {
+  apri([]);
+  const primo = await screen.findByRole("checkbox", { name: "Includi C-1" });
+  fireEvent.click(primo);
+  expect(primo.closest("details")).toHaveAttribute("open");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Includi C-3" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Mario Prova" }));
+  expect(operazioni()).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Vedi anteprima" }));
+  await screen.findByRole("button", { name: "Conferma modifiche" });
+  expect(operazioni()).toHaveLength(1);
+  expect(operazioni()[0]).toMatchObject({ p_anteprima: true, p_cantieri: ["o1", "o3"] });
+});
