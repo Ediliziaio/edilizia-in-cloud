@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Zgjidh një zë në m, m², m³ ose copë.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Matjet ekzistuese përjashtohen nga totali për t'u shtuar.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Ruajtja nuk u konfirmua. Provo përsëri për të kontrolluar draftin.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Drafti është ruajtur tashmë. Kontrollo rreshtat para ndryshimit.",
   "Verifica delle quantità non disponibile.": "Kontrolli i sasive nuk është i disponueshëm.",
   "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Rishikimi u krijua. Përditësimi nuk u konfirmua. Kontrollo sasitë në draftin e ri.",
   "({totale} sulle righe, IVA esclusa)": "({totale} për zërat, pa TVSH)",

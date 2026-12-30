@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Choose an item measured in m, m², m³ or pieces.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Existing measurements are excluded from the total to add.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Save not confirmed. Retry to check the draft.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Draft already saved. Check the lines before editing.",
   "Verifica delle quantità non disponibile.": "Quantity check unavailable.",
   "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Revision created. Update unconfirmed. Check quantities in the new draft.",
   "({totale} sulle righe, IVA esclusa)": "({totale} on line items, excluding VAT)",

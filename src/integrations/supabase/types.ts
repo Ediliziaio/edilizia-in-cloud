@@ -157809,6 +157809,14 @@ export type Database = {
       }
     }
     Functions: {
+      planimetria_inserisci_misure: {
+        Args: { p_company_id: string; p_upload_id: string; p_voce_id: string; p_pianta_id: string; p_versione: number; p_attesa: Json; p_righe: Json }
+        Returns: number
+      }
+      planimetria_crea_preventivo: {
+        Args: { p_company_id: string; p_pianta_id: string; p_versione: number; p_quote_id: string; p_titolo: string; p_contatto: string | null; p_items: Json }
+        Returns: Json
+      }
       aggiorna_quantita_da_computo: {
         Args: { p_company_id: string; p_quote_id: string; p_variazioni: Json }
         Returns: number

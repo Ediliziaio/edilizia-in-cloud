@@ -1,8 +1,8 @@
 import { arrotondaDecimale } from "@/lib/computo/editorNativo";
 /**
  * Dalla pianta al preventivo: i lavori del prima e dopo (lavoriDaPianta) diventano righe di un
- * preventivo nuovo, stanza per stanza. Funzioni pure: il dialogo fa gli insert (stessi passi di
- * QuoteBuilder e del simulatore: generate_quote_number, insert quotes, save_quote_items_atomic).
+ * preventivo nuovo, stanza per stanza. Il dialogo invia le righe alla funzione
+ * planimetria_crea_preventivo che salva anche la testata e il collegamento.
  */
 import type { GenereLavoro, RiepilogoLavori } from "./primaEDopo";
 
@@ -15,6 +15,7 @@ export function leggiPrezzoEuro(testo: string): number | null {
 
 export interface RigaProposta {
   chiave: string;
+  gruppoId?: string;
   stanza: string;
   genere: GenereLavoro | "lavorazione";
   fase?: string;
@@ -72,3 +73,19 @@ export const importoRigaPianta = (r: RigaProposta) =>
 
 export const totaleRighe = (righe: RigaProposta[]) =>
   righe.filter(inPreventivo).reduce((t, r) => t + Math.round(importoRigaPianta(r) * 100), 0) / 100;
+
+/** Identità distinta anche se due locali o due livelli hanno lo stesso nome. */
+export function gruppiOfferta(righe: RigaProposta[]) {
+  const gruppi = new Map<string, RigaProposta[]>();
+  for (const r of righe) {
+    const id = r.gruppoId ?? r.stanza;
+    const gruppo = gruppi.get(id);
+    if (gruppo) gruppo.push(r);
+    else gruppi.set(id, [r]);
+  }
+  return Array.from(gruppi, ([id, voci]) => ({
+    id, nome: voci[0].stanza, voci, totale: totaleRighe(voci),
+    incluse: voci.filter(inPreventivo).length,
+    mancanti: voci.filter(r => !(r.prezzo > 0)).length,
+  }));
+}

@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Elige una partida en m, m², m³ o unidades.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Las mediciones existentes se excluyen del total que se va a añadir.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Guardado sin confirmar. Vuelve a intentarlo para comprobar el borrador.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Borrador ya guardado. Revisa las líneas antes de editarlo.",
   "Verifica delle quantità non disponibile.": "No se pueden verificar las cantidades.",
   "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Revisión creada. Actualización sin confirmar. Comprueba las cantidades del nuevo borrador.",
   "({totale} sulle righe, IVA esclusa)": "({totale} en las partidas, sin IVA)",

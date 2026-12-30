@@ -12,7 +12,7 @@ import { esigiVerificaDocumento } from "../../shared/planimetrie/verificaDocumen
  *
  * Gli aggiornamenti delle misure esistenti sono atomici, con controllo della
  * versione e dei valori mostrati. Le nuove misure di «Prendi dalla pianta»
- * conservano il proprio recupero in caso d'errore. Il contrattuale è bloccato
+ * vengono salvate insieme al totale. Il contrattuale è bloccato
  * anche nel database.
  */
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +21,7 @@ import type { VoceComputo } from "@/lib/computo/alberoComputo";
 import { caricaVersione, chiaviPlanimetrie } from "@/lib/planimetrie/archivio";
 import { scriviMisureAtomiche } from "@/lib/planimetrie/aggiornaMisureAtomiche";
 import {
-  confrontaRighe, verificaMisureDaPianta, valoreChiavi, voceDopo,
+  confrontaRighe, verificaMisureDaPianta, valoreChiavi,
   type ConfrontoRiga, type MisuraConPianta, type RigaDaPianta,
 } from "@/lib/planimetrie/computo";
 import type { Origine } from "../../shared/planimetrie/modello.ts";
@@ -111,16 +111,6 @@ function invalida(qc: ReturnType<typeof useQueryClient>, uploadId: string | unde
   ]);
 }
 
-const messaggio = (e: { message?: string } | null, ripiego: string) =>
-  e?.message?.startsWith("Computo contrattuale") ? e.message : ripiego;
-
-async function aggiornaVoce(v: Pick<VoceComputo, "id" | "quantita" | "prezzo_unitario_computo" | "unita_misura">, differenza: number) {
-  const { quantita, importo } = voceDopo(v, differenza);
-  const { error } = await supabase.from("computo_voci_estratte")
-    .update({ quantita, importo_computo: importo, is_modified: true }).eq("id", v.id);
-  if (error) throw new Error(messaggio(error, "Quantità della voce non salvata: riprova tra qualche secondo."));
-}
-
 export interface NuoveMisureDaPianta {
   voce: VoceComputo;
   companyId: string;
@@ -138,18 +128,16 @@ export function useAggiungiMisureDaPianta(uploadId: string | undefined) {
       const documento = (await caricaVersione(planimetriaId, versione)).documento;
       esigiVerificaDocumento(documento, "computo");
       verificaMisureDaPianta(voce.unita_misura, righe, calcolaQuantita(documento), voce.is_detrazione);
-      const da = Math.max(0, ...voce.misure.map(m => m.ordine)) + 1;
-      const { data, error } = await supabase.from("computo_voci_misure").insert(righe.map((r, i) => ({
-        company_id: companyId, voce_id: voce.id, ordine: da + i, descrizione: r.descrizione, quantita: r.quantita,
-        planimetria_id: planimetriaId, planimetria_versione: versione, planimetria_chiavi: r.chiavi,
-      })) as never).select("id");
-      if (error) throw new Error(messaggio(error, "Righe di misura non salvate: riprova tra qualche secondo."));
-      try {
-        await aggiornaVoce(voce, righe.reduce((s, r) => s + r.quantita, 0));
-      } catch (e) {
-        const nuove = ((data ?? []) as Array<{ id: string }>).map(r => r.id);
-        if (nuove.length) await supabase.from("computo_voci_misure").delete().in("id", nuove);
-        throw e;
+      if (!uploadId || righe.some(r => r.chiavi.length !== 1)) throw new Error("Riapri il computo e seleziona le misure.");
+      const { data, error } = await supabase.rpc("planimetria_inserisci_misure", {
+        p_company_id: companyId, p_upload_id: uploadId, p_voce_id: voce.id,
+        p_pianta_id: planimetriaId, p_versione: versione,
+        p_attesa: { quantita: voce.quantita, prezzo: voce.prezzo_unitario_computo, unita: voce.unita_misura, detrazione: !!voce.is_detrazione },
+        p_righe: righe.map(r => ({ chiave: r.chiavi[0], descrizione: r.descrizione, quantita: r.quantita })),
+      });
+      if (error || data !== righe.length) {
+        throw new Error(error && ["PT409","22023"].includes(error.code) ? error.message :
+          "Salvataggio non confermato. Ricarica il computo e controlla le misure.");
       }
       return righe.length;
     },

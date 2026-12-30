@@ -35,6 +35,7 @@ export function offertaVariante(voci: RigaStudio[], filtro: Perimetro, nomi: Map
     if (prezzo > 0) centesimiOrigine += Math.round(q * prezzo * 100);
     const stanza = locale && nomi.get(JSON.stringify([v.livelloId,locale]));
     righe.push({
+      gruppoId: JSON.stringify([v.livelloId, locale ? "locale" : "gruppo", locale || v.gruppo]),
       chiave, stanza: [v.piano, stanza || v.gruppo].filter(Boolean).join(" · "),
       nome: v.descrizione, quantita: arrotondaDecimale(q), unita: unita[v.unita],
       genere: v.pavimento?.tipo ?? (v.id.startsWith("pacchetto-") && v.id.endsWith("-fornitura") ? "fornitura" : "lavorazione"), prezzo: arrotondaDecimale(prezzo),

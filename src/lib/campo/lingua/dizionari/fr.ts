@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scegli una voce in m, m², m³ o pezzi.": "Choisissez un poste en m, m², m³ ou pièces.",
+  "Le misure già presenti sono escluse dal totale da aggiungere.": "Les mesures existantes sont exclues du total à ajouter.",
+  "Salvataggio non confermato. Riprova per verificare la bozza.": "Enregistrement non confirmé. Réessayez pour vérifier le brouillon.",
+  "Bozza già salvata. Verifica le righe prima di modificarla.": "Brouillon déjà enregistré. Vérifiez les lignes avant de le modifier.",
   "Verifica delle quantità non disponibile.": "Vérification des quantités indisponible.",
   "Revisione creata. Aggiornamento non confermato, verifica le quantità nella nuova bozza.": "Révision créée. Mise à jour non confirmée. Vérifiez les quantités du nouveau brouillon.",
   "({totale} sulle righe, IVA esclusa)": "({totale} sur les lignes, hors TVA)",

@@ -1,6 +1,6 @@
 import { ConfrontoVisteVarianti } from "./ConfrontoVisteVarianti";
 import { BudgetOfferta } from "./BudgetOfferta";
-import { leggiPrezzoEuro } from "@/lib/planimetrie/preventivoDaPianta";
+import { importoRigaPianta, leggiPrezzoEuro } from "@/lib/planimetrie/preventivoDaPianta";
 import { useCallback, useMemo, useState } from "react";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 import { studioVariante, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
@@ -111,7 +111,7 @@ export function OffertaVariante(p:Props) {
       <ul className="mt-2 max-h-64 divide-y overflow-auto text-xs">
         {righe.map(r=><li className="flex flex-wrap justify-between gap-2 py-2" key={r.chiave}>
           <span>{r.stanza} · {r.nome}{r.stimata && " · "+t("Quantità stimata")}{r.fonte && <span className="block text-muted-foreground">{r.fonte}</span>}</span>
-          <span className="tabular-nums">{r.quantita.toLocaleString(intlCampo())} {r.unita} · {r.inclusa ? euro(r.prezzo)+" = "+euro(r.prezzo*r.quantita) : t("Da quotare")}</span>
+          <span className="tabular-nums">{r.quantita.toLocaleString(intlCampo())} {r.unita} · {r.inclusa ? euro(r.prezzo)+" = "+euro(importoRigaPianta(r)) : t("Da quotare")}</span>
         </li>)}
         {escluse.map(({voce,motivo},i)=><li className="py-2 text-orange-700" key={i}>{voce.piano} · {voce.descrizione} — {t(motivo)}</li>)}
       </ul>
@@ -126,7 +126,7 @@ export function OffertaVariante(p:Props) {
         <Button size="sm" variant="outline" disabled={dialogo||a.id===p.variante} onClick={()=>p.scegli(a.id)}>{a.id===p.variante?t("Attuale"):t("Apri variante")}</Button>
       </div>)}
     </details>}
-    {p.modifica && !blocco && <PreventivoDaPiantaDialog key={JSON.stringify([p.variante,ambito])} aperto={dialogo} onChiudi={()=>apri(false)}
+    {p.modifica && !blocco && <PreventivoDaPiantaDialog versione={p.versione} key={JSON.stringify([p.variante,ambito])} aperto={dialogo} onChiudi={()=>apri(false)}
       mostraMargini={p.mostraMargini} limite={limite} parziale={!!escluse.length} daVariante={righe} titolo={titolo} planimetriaId={p.pianta} contactId={p.cliente}/>}
   </section>;
 }

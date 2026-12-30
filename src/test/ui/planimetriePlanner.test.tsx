@@ -46,7 +46,7 @@ function apri(senzaPrezzo=false) {
           aperto
           onChiudi={() => {}}
           titolo="Alloggio"
-          planimetriaId="p1"
+          planimetriaId="p1" versione={1}
           lavori={{
             stanze: [
               {
@@ -83,9 +83,8 @@ it("non inventa un numero quando la numerazione è indisponibile", async () => {
 });
 it("input decimale, interruzione, retry sulla stessa bozza e associazione preesistente", async () => {
   f.rpc
-    .mockResolvedValueOnce({ data: "Q-1" })
     .mockResolvedValueOnce({ error: { message: "offline" } })
-    .mockResolvedValueOnce({ error: null as null });
+    .mockImplementationOnce(async (_, args) => ({ data: { id: args.p_quote_id, collegato: false } }));
   const crea = apri();
   expect(screen.queryByText(/Simula il margine/)).toBeNull();
   const input = screen.getByLabelText("Prezzo · Rovere");
@@ -94,13 +93,13 @@ it("input decimale, interruzione, retry sulla stessa bozza e associazione preesi
   fireEvent.change(input, { target: { value: "35.50" } });
   fireEvent.click(crea);
   const riprova = await screen.findByText("Riprova salvataggio");
-  expect(f.rpc.mock.calls[1][1].p_items[0].unit_price).toBe(35.5);
+  expect(f.rpc.mock.calls[0][1].p_items[0].unit_price).toBe(35.5);
   expect(f.success).not.toHaveBeenCalled();
   fireEvent.click(riprova);
   await waitFor(() => expect(f.warning).toHaveBeenCalled());
-  expect(f.insert).toHaveBeenCalledTimes(1);
-  expect(f.rpc.mock.calls[2][1].p_quote_id).toBe("q1");
-  expect(f.is).toHaveBeenCalledWith("quote_id", null);
+  expect(f.insert).not.toHaveBeenCalled();
+  expect(f.rpc.mock.calls[1][1].p_quote_id).toBe(f.rpc.mock.calls[0][1].p_quote_id);
+  expect(f.is).not.toHaveBeenCalled();
   expect(f.success).not.toHaveBeenCalled();
 });
 
@@ -178,11 +177,31 @@ it("offerta per ambiente con posa e fornitura, differenza e imponibile", async()
   expect(offerta.textContent).toMatch(/(Budget residuo|Residuo provvisorio) 87,50/);
   fireEvent.change(posa,{target:{value:"15"}});
   expect(screen.getByText(/Differenza 0,00/)).toBeInTheDocument();
-  f.rpc.mockResolvedValueOnce({data:"Q-2"}).mockResolvedValueOnce({error:null});
+  f.rpc.mockImplementationOnce(async (_, args) => ({data:{id:args.p_quote_id,collegato:true}}));
   fireEvent.click(screen.getByText("Crea il preventivo"));
-  await waitFor(()=>expect(f.rpc).toHaveBeenCalledTimes(2));
-  const items = f.rpc.mock.calls[1][1].p_items;
+  await waitFor(()=>expect(f.rpc).toHaveBeenCalledTimes(1));
+  const items = f.rpc.mock.calls[0][1].p_items;
   expect(items).toHaveLength(2);
   expect(items[1]).toMatchObject({quantity:27.5,unit_price:35,prezzo_acquisto:0});
-  expect(f.insert.mock.calls[0][0].title).toContain("Sala · v2");
+  expect(f.rpc.mock.calls[0][0]).toBe("planimetria_crea_preventivo");
+  expect(f.rpc.mock.calls[0][1].p_versione).toBe(2);
+  expect(f.rpc.mock.calls[0][1].p_titolo).toContain("Sala · v2");
+});
+
+it("esclude un ambiente intero senza togliere la stanza omonima di un altro piano", async () => {
+  const r = { nome:"Posa", genere:"posa" as const, unita:"mq" as const, quantita:2, prezzo:10, inclusa:true };
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <PreventivoDaPiantaDialog aperto onChiudi={() => {}} titolo="Casa" planimetriaId="p1" versione={3} daVariante={[
+      {...r, chiave:"a", gruppoId:"p1-b", stanza:"Terra · Bagno"},
+      {...r, chiave:"b", gruppoId:"p1-b", stanza:"Terra · Bagno", nome:"Fornitura"},
+      {...r, chiave:"c", gruppoId:"p2-b", stanza:"Primo · Bagno"},
+    ]}/>
+  </QueryClientProvider></MemoryRouter>);
+  fireEvent.click(screen.getByText(/Riepilogo per ambiente/));
+  fireEvent.click(screen.getByRole("checkbox",{name:"Terra · Bagno"}));
+  expect(screen.getByRole("checkbox",{name:"Primo · Bagno"})).toBeChecked();
+  f.rpc.mockImplementationOnce(async (_, args) => ({data:{id:args.p_quote_id,collegato:true}}));
+  fireEvent.click(screen.getByText("Crea il preventivo"));
+  await waitFor(()=>expect(f.success).toHaveBeenCalledOnce());
+  expect(f.rpc.mock.calls[0][1].p_items).toEqual([expect.objectContaining({ name:"Primo · Bagno — Posa" })]);
 });
