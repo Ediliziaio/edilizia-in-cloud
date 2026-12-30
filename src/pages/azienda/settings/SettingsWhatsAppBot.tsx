@@ -53,7 +53,7 @@ export default function SettingsWhatsAppBot() {
       if (!companyId) return null;
       const { data, error } = await supabase
         .from("messaging_whatsapp_config")
-        .select("*")
+        .select("id,company_id,phone_number,phone_number_id,waba_id,business_name,account_status,quality_rating,is_connected,created_at,updated_at,bot_enabled,ai_auto_process,auto_assign_cantiere,notify_titolare_on_rapportino,notify_titolare_on_ddt,notify_titolare_on_segnalazione,welcome_message")
         .eq("company_id", companyId)
         .maybeSingle();
       if (error) throw error;

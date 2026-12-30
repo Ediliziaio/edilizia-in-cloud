@@ -117,11 +117,11 @@ it("distingue due aperture successive senza esporre parametri della pagina", () 
   expect(pulsante()).toHaveAttribute("data-silvio-navigazione","seconda");
 });
 
-it("lascia libero il piede del preventivatore e recupera lo spazio alla chiusura", async () => {
+it.each(["/azienda/marketing/fotovoltaico/nuovo", "/admin/marketing/preventivi/nuovo"])("lascia libero il piede di %s e recupera lo spazio alla chiusura", async (percorso) => {
   const { waitFor } = await import("@testing-library/react");
   const disconnect = vi.fn();
   vi.stubGlobal("ResizeObserver", class { observe = vi.fn(); disconnect = disconnect; });
-  const vista = render(<AssistenteVisivo disponibile pagina="/azienda/marketing/fotovoltaico/nuovo" />);
+  const vista = render(<AssistenteVisivo disponibile pagina={percorso} />);
   const supporto = screen.getByRole("button",{name:"Mostrami dove"}).closest<HTMLElement>("[data-silvio-ui]")!;
   // jsdom scarta max() sul bottom. Verifica la regola inviata da React,
   // poi il clic reale viene verificato in Chromium.
@@ -136,4 +136,38 @@ it("lascia libero il piede del preventivatore e recupera lo spazio alla chiusura
   await waitFor(() => expect(bottom).toHaveBeenLastCalledWith(""));
   vista.unmount();
   expect(disconnect).toHaveBeenCalled();
+});
+
+it.each([
+  ["/azienda/planimetrie/123/modifica", "planimetria"],
+  ["/azienda/sopralluoghi/123/firma", "firma"],
+])("sposta il cursore nell’editor di %s e lo ripristina alla chiusura", async (pagina, sede) => {
+  const { waitFor } = await import("@testing-library/react");
+  const vista = render(<AssistenteVisivo disponibile pagina={pagina} />);
+  const pulsante = () => screen.getByRole("button", { name: "Mostrami dove" });
+  expect(vista.container).toContainElement(pulsante());
+  const editor = document.createElement("div");
+  editor.dataset.silvioEditor = sede;
+  document.body.appendChild(editor);
+  try {
+    await waitFor(() => expect(editor).toContainElement(pulsante()));
+  } finally { editor.remove(); }
+  await waitFor(() => expect(vista.container).toContainElement(pulsante()));
+  vista.unmount();
+});
+
+it("porta al primo errore visibile senza toccare password o inviare moduli", async () => {
+  const invia = vi.fn();
+  const scorri = vi.fn();
+  vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockReturnValue(new DOMRect(10,20,110,50));
+  render(<><main><form onSubmit={invia}><input type="password" aria-invalid="true" />
+    <input data-silvio-passo="cliente" aria-invalid="true" aria-label="Ragione sociale" />
+  </form></main><AssistenteVisivo disponibile pagina={pagina} /></>);
+  const campo = screen.getByLabelText("Ragione sociale");
+  Object.defineProperty(campo,"getClientRects",{value:()=>[new DOMRect(0,0,110,50)]});
+  campo.scrollIntoView = scorri;
+  fireEvent.click(screen.getByRole("button",{name:"Mostrami dove"}));
+  fireEvent.click(await screen.findByRole("button",{name:/Vai al primo campo/}));
+  expect(campo).toHaveFocus();
+  expect(invia).not.toHaveBeenCalled();
 });

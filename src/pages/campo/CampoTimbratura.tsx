@@ -98,7 +98,7 @@ function CampoTimbraturaEditor() {
       from.setDate(from.getDate() - 14);
       const { data, error } = await supabase
         .from("campo_timbrature")
-        .select("*")
+        .select("id,tipo,timestamp_evento,order_id,fonte")
         .eq("user_id", user!.id)
         .eq("company_id", companyId!)
         .gte("timestamp_evento", from.toISOString())

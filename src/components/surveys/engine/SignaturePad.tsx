@@ -139,6 +139,7 @@ export function SignaturePad({ surveyId, signerName, onConfirm, onCancel }: Sign
           <p className="font-semibold">{t("Firma cliente")}</p>
           <p className="text-xs text-muted-foreground">{t("Firma con dito o penna sul riquadro")}</p>
         </div>
+        <div data-silvio-editor="firma" className="relative min-h-12 w-[42%] max-w-56 self-stretch [&>div[data-silvio-ui]]:absolute [&>div[data-silvio-ui]]:inset-y-0 [&>div[data-silvio-ui]]:right-0 [&>div[data-silvio-ui]]:max-w-full [&>div[data-silvio-ui]]:overflow-auto" />
       </div>
 
       <div className="p-3 border-b">

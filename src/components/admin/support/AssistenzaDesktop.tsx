@@ -20,19 +20,29 @@ function SessioneDesktop({ ticket, operatore, utente, verifica }: Props) {
   const [stato, cambia] = useState<"scelta" | "verifica" | "pronto" | "negato" | "aperto">("scelta");
   const verificaId = useRef(0);
   const scadenza = useRef(0);
-  const valido = !!utente && !!ticket.owner_id && ticket.status !== "resolved" &&
+  const valido = !!utente && !!ticket.owner_id && !["resolved", "closed"].includes(ticket.status) &&
     (operatore ? ticket.owner_id === utente : ticket.owner_id !== utente);
   useEffect(() => {
     if (stato !== "pronto") return;
     const scaduta = () => { scadenza.current = 0; cambia("negato"); conferma(false); };
-    const nascosto = () => { if (document.hidden) scaduta(); };
     const timer = setTimeout(scaduta, 60000);
-    document.addEventListener("visibilitychange", nascosto);
-    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", nascosto); };
+    return () => clearTimeout(timer);
   }, [stato]);
+  useEffect(() => {
+    const revoca = () => {
+      if (!document.hidden || !pannello.current?.open) return;
+      verificaId.current++;
+      scadenza.current = 0;
+      conferma(false);
+      cambia(s => s === "aperto" ? s : "negato");
+    };
+    document.addEventListener("visibilitychange", revoca);
+    return () => document.removeEventListener("visibilitychange", revoca);
+  }, []);
   if (!valido) return null;
 
   function reset() {
+    scadenza.current = 0;
     verificaId.current++;
     conferma(false);
     cambia("scelta");
@@ -47,7 +57,7 @@ function SessioneDesktop({ ticket, operatore, utente, verifica }: Props) {
     cambia(ok && !document.hidden ? "pronto" : "negato");
   }
   return <>
-    <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-md border px-2 font-medium"
+    <button data-silvio-assistenza="" type="button" className="inline-flex min-h-11 items-center gap-1 rounded-md border px-2 font-medium"
       onClick={() => { reset(); pannello.current?.showModal(); }}>
       <Monitor size={16} aria-hidden /> Assistenza schermo
     </button>

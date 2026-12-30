@@ -1,5 +1,8 @@
 // Corrispondenza completa per non interpretare richieste ambigue come comandi.
 const comandi = [
+  { id: "flows.open", richiesta: /^(?:apri |mostra )?(?:le )?automazioni$/, nome: "Automazioni", url: "/azienda/automazioni", diritto: "automazioni" },
+  { id: "orders.open", richiesta: /^(?:apri |mostra )?(?:le )?commesse$/, nome: "Commesse", url: "/azienda/ordini", diritto: "ordini" },
+  { id: "tasks.open", richiesta: /^(?:mostra le |elenco )attività$/, nome: "Elenco attività", url: "/azienda/attivita", diritto: "attivita" },
   { id: "receivables.open", richiesta: /^(?:quali crediti sono ancora aperti|crediti aperti|da incassare)$/, nome: "Da incassare · tutti gli anni", url: "/azienda/scadenzario?vista=da_incassare&periodo=anno&anno=all", diritto: "scadenze" },
   { id: "receivables.overdue", richiesta: /^(?:quali incassi sono scaduti|incassi scaduti|scadenze scadute)$/, nome: "Scadute · incassi e pagamenti", url: "/azienda/scadenzario?vista=scadute&periodo=anno&anno=all", diritto: "scadenze" },
   { id: "payables.month", richiesta: /^(?:quali pagamenti sono previsti questo mese|pagamenti del mese|da pagare questo mese)$/, nome: "Da pagare · mese corrente", url: "/azienda/scadenzario?vista=da_pagare", diritto: "scadenze" },

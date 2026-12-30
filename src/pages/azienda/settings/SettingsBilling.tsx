@@ -125,7 +125,7 @@ export default function SettingsBilling() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("billing_sync_log")
-        .select("*")
+        .select("id,status,provider,action,error_message,executed_at")
         .eq("company_id", companyId!)
         // Solo i programmi di fatturazione: nel registro finiscono anche gli invii email, e il filtro va
         // nella lettura perché non occupino le 50 righe.

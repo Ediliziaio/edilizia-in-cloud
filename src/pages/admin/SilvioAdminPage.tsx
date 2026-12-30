@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { MonitorSilvio } from "@/components/admin/MonitorSilvio";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { Avviso, Riquadro } from "@/components/admin/ai-shared/Pezzi";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -98,6 +99,7 @@ export default function SilvioAdminPage() {
     <PaginaAzienda titolo="Silvio" icona={Sparkles}
       azioni={<Button variant="outline" className={BOTTONE_SECONDARIO} onClick={() => navigate("/admin/ai?tab=approvals")}><ShieldCheck />Approvazioni</Button>}
       nuovo={<Button className={BOTTONE_NUOVO} disabled={!channelId} onClick={() => channelId && navigate(`/admin/chat?channel=${channelId}`)}><MessageCircle />Apri chat</Button>}>
+      <MonitorSilvio />
       {error && <Avviso critico><strong>Errore Silvio Superadmin.</strong> {error}</Avviso>}
 
       {numeri && <NumeriPagina titolo="Quando è stato scritto" numeri={[

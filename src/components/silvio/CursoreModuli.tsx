@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -6,13 +6,15 @@ import { silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess
 import { areaAssistita } from "@/lib/silvio/controlliPagina";
 import { AssistenteVisivo } from "./AssistenteVisivo";
 
+const RisorsePagina = lazy(() => import("./RisorsePagina"));
+
 type Props = { guide?: ReactNode };
 
 function CursoreAzienda({ guide }: Props) {
   const p = usePermissions();
   const posizione = useLocation();
   if (p.isLoading || p.loadError || !silvioInternoAuthorization(p).apri) return null;
-  return <AssistenteVisivo navigazione={posizione.key} guide={guide} pagina={posizione.pathname} ricerca={posizione.search} avvio={posizione.state?.silvioPassi} disponibile />;
+  return <AssistenteVisivo navigazione={posizione.key} risorse={guide && <Suspense fallback={null}><RisorsePagina pagina={posizione.pathname} /></Suspense>} guide={guide} pagina={posizione.pathname} ricerca={posizione.search} avvio={posizione.state?.silvioPassi} disponibile />;
 }
 
 export default function CursoreModuli({ guide }: Props) {

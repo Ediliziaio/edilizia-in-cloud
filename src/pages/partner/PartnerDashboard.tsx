@@ -30,7 +30,7 @@ export default function PartnerDashboard() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("referrers")
-        .select("*, referral_tiers(*)")
+        .select("id,name,email,phone,referral_code,commission_type,commission_value,is_active,notes,total_earned,total_paid,created_at,user_id,tier_id,tier_updated_at,partner_type,payout_method,payout_details,has_accepted_terms,terms_accepted_at,public_profile_enabled,utm_source,total_clicks,total_conversions,conversion_rate,parent_referrer_id,sublevel_commission_pct,referral_link,dashboard_slug,created_by,last_event_at, referral_tiers(*)")
         .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;

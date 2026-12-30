@@ -98,12 +98,13 @@ export async function getModuleQuote(
 ): Promise<ModuleQuoteRow | null> {
   const { data, error } = await supabase
     .from("quotes")
-    .select("id, quote_number, status, signature_token, sent_at, viewed_at, signed_at, expires_at, refused_at, firma_modo")
+    .select("id, quote_number, status, sent_at, viewed_at, signed_at, expires_at, refused_at, firma_modo")
     .eq("company_id", companyId)
     .eq("source", moduleSourceTag(moduleKey, progettoId))
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return (data as ModuleQuoteRow | null) ?? null;
+  // Il link di firma viene richiesto su azione esplicita tramite resolveModuleSignatureLink.
+  return data ? { ...data, signature_token: null } as ModuleQuoteRow : null;
 }
 
 /**
@@ -332,5 +333,8 @@ export async function resolveModuleSignatureLink(quoteId: string): Promise<strin
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return data?.token ? `${window.location.origin}/firma-fea/${data.token}` : null;
+  if (data?.token) return `${window.location.origin}/firma-fea/${data.token}`;
+  // Le vecchie offerte possono avere solo il collegamento salvato sulla riga.
+  const legacy = await supabase.from("quotes").select("signature_token").eq("id", quoteId).maybeSingle();
+  return legacy.data?.signature_token ? signatureLink(legacy.data.signature_token) : null;
 }

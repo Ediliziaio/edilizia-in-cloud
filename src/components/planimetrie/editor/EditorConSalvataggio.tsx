@@ -485,7 +485,7 @@ export function EditorConSalvataggio({
   );
   return (
     // Sul telefono l'«after» non occupa posto: quando verifiche o chat allungano l'editor oltre la pagina, lascia scorrere la sua fine sopra il menu in fondo.
-    <div className={nelComputo ? "quote-wizard-ai-project-editor flex min-w-0 flex-col gap-2" : intero ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 max-lg:overflow-y-auto" : "flex flex-col gap-3 pb-2 md:h-[calc(100dvh-7rem)] md:min-h-[600px] md:[--zoom-destra:4.5rem] max-md:h-[calc(100dvh-11.5rem)] max-md:min-h-[420px] max-md:gap-2 max-md:after:-mt-2 max-md:after:mb-[calc(-7rem-env(safe-area-inset-bottom))] max-md:after:h-[calc(7rem+env(safe-area-inset-bottom))] max-md:after:shrink-0"}>
+    <div data-silvio-editor={intero && !nelComputo ? "planimetria" : undefined} className={nelComputo ? "quote-wizard-ai-project-editor flex min-w-0 flex-col gap-2" : intero ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 max-lg:overflow-y-auto" : "flex flex-col gap-3 pb-2 md:h-[calc(100dvh-7rem)] md:min-h-[600px] md:[--zoom-destra:4.5rem] max-md:h-[calc(100dvh-11.5rem)] max-md:min-h-[420px] max-md:gap-2 max-md:after:-mt-2 max-md:after:mb-[calc(-7rem-env(safe-area-inset-bottom))] max-md:after:h-[calc(7rem+env(safe-area-inset-bottom))] max-md:after:shrink-0"}>
       {nelComputo ? <div className="flex flex-wrap items-center justify-between gap-2">
         {statoPianta && (!nelComputo.inSilvio || anteprimaChat || modificata) && <p role="status" className="text-xs text-muted-foreground">{statoPianta}</p>}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">{azioni}</div>
