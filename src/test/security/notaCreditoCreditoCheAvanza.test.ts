@@ -8,7 +8,7 @@ const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")
 const C = id(1), U = id(2), A = id(10), B = id(11), N = id(12), CA = id(20), CB = id(21);
 const { funzioni, tabelle } = JSON.parse(readFileSync("src/test/fixtures/notaCreditoResto.produzione.json", "utf8")) as
   { funzioni: string[]; tabelle: Record<string, string[]> };
-const migrazione = readFileSync("supabase/migrations-pending/nota_credito_credito_che_avanza.sql", "utf8");
+const migrazione = readFileSync("supabase/migrations/20300205090500_nota_credito_credito_che_avanza.sql", "utf8");
 let db: PGlite;
 
 const stub = `

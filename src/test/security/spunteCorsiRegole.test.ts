@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /** D09: la tabella delle spunte dei corsi, con le regole della migrazione: ognuno vede e scrive solo le sue. */
 const nome = "spunte_corsi_account.sql";
-const percorso = `supabase/migrations-pending/${nome}`;
+const percorso = `supabase/migrations/20300205090000_${nome}`;
 const [azienda, altra] = [1, 2].map((n) => `10000000-0000-4000-8000-00000000000${n}`);
 const [io, collega] = [1, 2].map((n) => `20000000-0000-4000-8000-00000000000${n}`);
 let db: PGlite;

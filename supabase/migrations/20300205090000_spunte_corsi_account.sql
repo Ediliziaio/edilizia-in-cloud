@@ -1,6 +1,7 @@
 -- D09 (30/12/2026): le singole spunte dei corsi (moduli fatti, materiali aperti, prese
 -- visione) stavano solo nel browser. Qui stanno nell'account: una riga per persona e corso,
 -- che vede e scrive solo quella persona.
+SET LOCAL lock_timeout = '3s';
 create table if not exists public.portal_course_spunte (
   company_id uuid not null references public.companies(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
