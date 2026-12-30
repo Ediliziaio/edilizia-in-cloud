@@ -1,3 +1,4 @@
+import { ImportaModello } from "@/components/planimetrie/ImportaModello";
 import { AvvioIntervento, interventi, type Intervento } from "@/components/planimetrie/AvvioIntervento";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi";
 import { conVerificheAffacci } from "@/lib/planimetrie/affacciRaster";
@@ -401,7 +402,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
       setVistaTecnica(null);
     }).catch((e: unknown) => { if (vivo) { setVista({ file, pagina, rotazione, ritaglio, url: null, raster: null }); setErrore(e instanceof Error ? e.message : tr("Non riesco a preparare l’anteprima.")); } });
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
-  }, [file, pagina, rotazione, ritaglio, modo, daDwg]);
+  }, [file, pagina, rotazione, ritaglio, modo, daDwg, tr]);
 
   useEffect(() => () => { controllerAnalisi.current?.abort(); controllerAnalisi.current = null; }, [rasterAnteprima]);
 
@@ -415,7 +416,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
       setVistaTecnica({ lettura: analisiTavola, livello: livelloTecnico, url });
     }).catch(() => { if (vivo) { setLivelloTecnico("originale"); setErroreAnalisi(tr("Non riesco a visualizzare il livello selezionato.")); } });
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
-  }, [analisiTavola, livelloTecnico]);
+  }, [analisiTavola, livelloTecnico, tr]);
 
   useEffect(() => () => { if (originaleAperto) URL.revokeObjectURL(originaleAperto.url); }, [originaleAperto]);
 
@@ -899,6 +900,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
           ) : modo === "documento" ? (
             <div className={cn("grid items-start gap-4", file && "lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.53fr)]")}>
               <div className="min-w-0 space-y-3">
+                {!file && <ImportaModello occupato={occupato} apri={(documento,avvisi)=>onImportata({documento,titolo:documento.titolo||"Modello",avvisi,sottotitolo:"Editor · Modello importato"})}/>}
                 <CaricaDocumentoPianta compatta={!!file} occupato={occupato}
                   etichetta={importaDwg ? tr("DWG, PDF o foto della pianta") : tr("PDF o foto della pianta")}
                   formati={importaDwg ? tr("DWG fino a 64 MB · PDF e foto fino a 10 MB") : tr("PDF, JPG, PNG, WebP, HEIC e HEIF fino a 10 MB")}

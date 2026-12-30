@@ -89,7 +89,7 @@ export async function ifcModello(livelli:Modello,id:string,titolo:string) {
   const origine=(z:number)=>aggiungi("IFCAXIS2PLACEMENT3D("+aggiungi("IFCCARTESIANPOINT((0.,0.,"+metri(z)+"))")+",$,$)");
   const asse=origine(0), verticale=aggiungi("IFCDIRECTION((0.,0.,1.))");
   const contesto=aggiungi("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-6,"+asse+",$)");
-  const unita=aggiungi("IFCUNITASSIGNMENT(("+["LENGTHUNIT,$,.METRE","AREAUNIT,$,.SQUARE_METRE","VOLUMEUNIT,$,.CUBIC_METRE"].map(u=>aggiungi("IFCSIUNIT(*,."+u+".)")).join(",")+"))");
+  const unita=aggiungi("IFCUNITASSIGNMENT(("+["LENGTHUNIT.,$,.METRE","AREAUNIT.,$,.SQUARE_METRE","VOLUMEUNIT.,$,.CUBIC_METRE"].map(u=>aggiungi("IFCSIUNIT(*,."+u+".)")).join(",")+"))");
   const progetto=aggiungi(`IFCPROJECT(${guid("progetto")},$,${testo(titolo)},$,$,$,$,(${contesto}),${unita})`);
   const pos=aggiungi("IFCLOCALPLACEMENT($,"+asse+")");
   const edificio=aggiungi(`IFCBUILDING(${guid("edificio")},$,${testo(titolo)},$,$,${pos},$,$,.ELEMENT.,$,$,$)`);

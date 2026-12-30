@@ -1,10 +1,11 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
-import { CloudDownload, Loader2 } from "lucide-react";
+import { CloudDownload, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ComputoNativoEditor from "./ComputoNativoEditor";
 import { creaBackupComputo } from "@/lib/computo/backupComputo";
+import { leggiCopieEmergenza, salvaCopiaEmergenza, togliCopiaEmergenza, type CopiaEmergenza } from "@/lib/computo/copiaEmergenza";
 import { leggiBozzaComputo, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { confermaProgettoComputo, ConflittoComputoCloud, improntaComputo, leggiComputoCloud, preparaAllegatiCloud, salvaComputoCloud, type AggiornamentoProgettoComputo } from "@/lib/computo/cloudComputo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -18,11 +19,17 @@ type Props = Omit<ComponentProps<typeof ComputoNativoEditor>, "cloud"> & {
   children?: ReactNode;
 };
 type Stato = { pronto: boolean; errore: string; conflitto: boolean; epoch: number; serverJson: string | null; ripresaNonInviata?: boolean };
-type Salvataggio = { stato: "fermo" | "in-corso" | "errore"; alle?: Date; errore?: string };
+type Salvataggio = { stato: "fermo" | "in-corso" | "errore"; alle?: Date; errore?: string; tentativi?: number };
 
 /** Dopo l'ultima modifica si aspetta un attimo: chi scrive una descrizione non salva a ogni lettera. */
 const ATTESA_SALVATAGGIO_MS = 1500;
 const VOCI_CONTROLLATE_SUBITO = 100;
+/** La copia di emergenza segue le modifiche da vicino, ma non a ogni lettera. */
+const ATTESA_EMERGENZA_MS = 700;
+/** Dopo un salvataggio fallito si riprova da soli, sempre più di rado fino a una volta al minuto. */
+const RIPROVA_MS = 10_000;
+/** Oltre questo tempo senza riuscire a salvare, l'avviso non è più una scritta grigia. */
+const ALLARME_MS = 45_000;
 
 /**
  * Il computo si salva da solo nel gestionale, come gli altri preventivi.
@@ -36,6 +43,10 @@ const VOCI_CONTROLLATE_SUBITO = 100;
  * Le protezioni restano quelle di prima: ogni salvataggio porta la revisione
  * letta, e se nel frattempo un altro dispositivo ha salvato la sua, il
  * salvataggio si ferma invece di sovrascriverla.
+ *
+ * Un salvataggio che non riesce si vede (14/12/2026: cinque lavorazioni perse dopo un'ora di «Non salvato»
+ * scritto in grigio): si riprova da soli, dopo 45 secondi compare un avviso rosso col motivo, e una copia di
+ * emergenza (`copiaEmergenza.ts`) resta su questo computer anche se la pagina si ricarica.
  */
 export default function ComputoCloudEditor({ companyId, draftId, completaDatiPianta, soloEsistente = false, configurazioneInCaricamento = false, children, ...props }: Props) {
   const tr = useT();
@@ -57,6 +68,13 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
    */
   const aperta = useRef<string | null>(null);
   const markerKey = `${storageKey}:supabase`;
+  /** La copia di emergenza di questa apertura, e quelle lasciate da aperture interrotte. */
+  const miaCopia = useRef<string>(crypto.randomUUID());
+  const [interrotte, setInterrotte] = useState<CopiaEmergenza[]>([]);
+  const [erroreRipresa, setErroreRipresa] = useState("");
+  /** Da quando si prova a salvare senza riuscirci. */
+  const provaDa = useRef<number | null>(null);
+  const [fermoDa, setFermoDa] = useState(0);
   const attesa = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(attesa.current), []);
   const accogli = useCallback((bozza: BozzaComputo) => {
@@ -123,7 +141,15 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
       setStato(s => ({ pronto: true, errore: "", conflitto: false, serverJson, epoch: s.epoch + 1, ripresaNonInviata: !remoto && !!locale?.voci.length }));
     } catch (e) {
       if (attivo()) setStato(s => ({ ...s, errore: e instanceof Error ? e.message : "Il gestionale non risponde.", conflitto: false }));
-    } finally { if (attivo()) setCaricando(false); }
+    } finally {
+      if (attivo()) {
+        // Una copia lasciata qui non è più «di questa apertura»: la bozza è stata riletta.
+        miaCopia.current = crypto.randomUUID();
+        setInterrotte(leggiCopieEmergenza(storageKey));
+        setErroreRipresa("");
+        setCaricando(false);
+      }
+    }
   }, [companyId, draftId, storageKey, markerKey, marca, soloEsistente, completaDatiPianta]);
   useEffect(() => { let attivo = true; void carica(false, () => attivo); return () => { attivo = false; }; }, [carica]);
 
@@ -132,10 +158,12 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
     // Un salvataggio alla volta: quello che arriva nel frattempo aspetta e parte subito dopo, con la revisione nuova.
     if (inVolo.current) { inCoda.current = bozza; return; }
     inVolo.current = true;
+    provaDa.current ??= Date.now();
     setSalvataggio(s => ({ ...s, stato: "in-corso" }));
     try {
       const salvata = await salvaComputoCloud(companyId, draftId, storageKey, bozza, revision.current);
       revision.current = salvata.revision;
+      provaDa.current = null;
       void queryClient?.invalidateQueries({ queryKey: ["unified-prev-computi", companyId] });
       void queryClient?.invalidateQueries({ queryKey: ["scheda-cliente"] });
       void queryClient?.invalidateQueries({ queryKey: ["preventivi-committente"] });
@@ -149,7 +177,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
         revision.current = null;
         setStato(s => ({ ...s, conflitto: true, errore: e.message }));
         setSalvataggio({ stato: "fermo" });
-      } else setSalvataggio({ stato: "errore", errore: e instanceof Error ? e.message : "Salvataggio non riuscito." });
+      } else setSalvataggio(s => ({ stato: "errore", errore: e instanceof Error ? e.message : "Salvataggio non riuscito.", tentativi: (s.tentativi ?? 0) + 1 }));
     } finally {
       inVolo.current = false;
       const prossima = inCoda.current; inCoda.current = null;
@@ -163,6 +191,42 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   const nuovoIntatto = !stato.ripresaNonInviata && stato.serverJson === null && (json === null || json === aperta.current);
   const sporca = !nuovoIntatto && json !== null && json !== stato.serverJson;
   const progettoPronto = !sporca && !stato.conflitto && !!revision.current && salvataggio.stato === "fermo";
+
+  // Il lavoro interrotto che è già qui (o già salvato) non si propone: si riconosce e si segue come copia di questa apertura.
+  useEffect(() => {
+    if (!stato.pronto || json === null || !interrotte.length) return;
+    const ritrovate = interrotte.filter(c => c.bozza === json || c.bozza === stato.serverJson);
+    if (!ritrovate.length) return;
+    for (const c of ritrovate) {
+      if (c.bozza === json && sporca) miaCopia.current = c.id;
+      else togliCopiaEmergenza(storageKey, c.id);
+    }
+    setInterrotte(cs => cs.filter(c => !ritrovate.includes(c)));
+  }, [interrotte, json, sporca, stato.pronto, stato.serverJson, storageKey]);
+
+  useEffect(() => {
+    if (!stato.pronto || json === null) return;
+    if (!sporca) { togliCopiaEmergenza(storageKey, miaCopia.current); return; }
+    const t = setTimeout(() => salvaCopiaEmergenza(storageKey, { id: miaCopia.current, alle: new Date().toISOString(), bozza: json, revisione: revision.current }), ATTESA_EMERGENZA_MS);
+    return () => clearTimeout(t);
+  }, [json, sporca, stato.pronto, storageKey]);
+
+  useEffect(() => {
+    if (!sporca) provaDa.current = null;
+    const misura = () => setFermoDa(provaDa.current === null ? 0 : Date.now() - provaDa.current);
+    misura();
+    if (!sporca) return;
+    const t = setInterval(misura, 5000);
+    return () => clearInterval(t);
+  }, [sporca, salvataggio.alle]);
+  const nonSiSalva = stato.pronto && !stato.conflitto && sporca && fermoDa > ALLARME_MS;
+
+  useEffect(() => {
+    if (!sporca) return;
+    const uscita = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", uscita);
+    return () => window.removeEventListener("beforeunload", uscita);
+  }, [sporca]);
 
   async function salvaProgetto(aggiornamento: AggiornamentoProgettoComputo) {
     if (inVolo.current || !revision.current || !progettoPronto || JSON.stringify(aggiornamento.prima) !== stato.serverJson) {
@@ -187,10 +251,53 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   }
 
   useEffect(() => {
-    if (!stato.pronto || stato.conflitto || revision.current == null || !corrente || !sporca) return;
-    const t = setTimeout(() => { void salvaOra(corrente); }, ATTESA_SALVATAGGIO_MS);
+    // Mentre un salvataggio è in corso si aspetta il suo esito: allora questo effetto riparte con la bozza più recente.
+    if (!stato.pronto || stato.conflitto || revision.current == null || !corrente || !sporca || salvataggio.stato === "in-corso") return;
+    const pausa = salvataggio.stato === "errore" ? Math.min(RIPROVA_MS * (salvataggio.tentativi ?? 1), 60_000) : ATTESA_SALVATAGGIO_MS;
+    const t = setTimeout(() => { void salvaOra(corrente); }, pausa);
     return () => clearTimeout(t);
-  }, [corrente, sporca, stato.pronto, stato.conflitto, salvaOra]);
+  }, [corrente, sporca, stato.pronto, stato.conflitto, salvataggio.stato, salvataggio.tentativi, salvaOra]);
+
+  const scaricaFile = (file: Blob, nome: string) => {
+    const url = URL.createObjectURL(file), a = document.createElement("a");
+    a.href = url; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  /** Con gli allegati se si può; se ne manca uno (può essere il motivo del blocco) si scarica almeno il documento. */
+  const scaricaCopia = async (bozza: BozzaComputo, nome: string) => {
+    let copia: Blob;
+    try { copia = await creaBackupComputo(storageKey, bozza); }
+    catch { copia = new Blob([JSON.stringify(bozza)], { type: "application/json" }); }
+    scaricaFile(copia, nome);
+  };
+
+  const interrotta = interrotte.at(-1);
+  const superata = !!interrotta && interrotta.revisione !== revision.current;
+  const scarta = (copia: CopiaEmergenza) => {
+    togliCopiaEmergenza(storageKey, copia.id);
+    setInterrotte(cs => cs.filter(c => c.id !== copia.id));
+    setErroreRipresa("");
+  };
+  const riprendi = async (copia: CopiaEmergenza) => {
+    let bozza: BozzaComputo;
+    try { bozza = leggiBozzaComputo(copia.bozza); }
+    catch { setErroreRipresa("Questo lavoro non si riapre nell'editor. Scarica il file e mandalo all'assistenza: non è perso."); return; }
+    setErroreRipresa("");
+    // Quello che si sta per sostituire non si perde: se è diverso da ciò da cui il lavoro partiva, prima si scarica.
+    if (corrente && (superata || sporca)) await scaricaCopia(corrente, "computo-copia-prima-di-riprendere.bozza.json");
+    // Prima si smonta l'editor, che uscendo scrive la sua copia; poi la si sostituisce.
+    flushSync(() => setStato(s => ({ ...s, pronto: false })));
+    try { localStorage.setItem(storageKey, JSON.stringify(bozza)); }
+    catch {
+      setErroreRipresa("Non c'è spazio su questo computer per riaprire il lavoro. Scarica il file: non è perso.");
+      setStato(s => ({ ...s, pronto: true, epoch: s.epoch + 1 }));
+      return;
+    }
+    togliCopiaEmergenza(storageKey, miaCopia.current);
+    miaCopia.current = copia.id;
+    setInterrotte(cs => cs.filter(c => c.id !== copia.id));
+    setCorrente(bozza);
+    setStato(s => ({ ...s, pronto: true, epoch: s.epoch + 1, ripresaNonInviata: true }));
+  };
 
   const riapri = async () => {
     setCaricando(true);
@@ -204,6 +311,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
       }
       // Smonta e completa il salvataggio locale prima di sostituire la copia.
       flushSync(() => setStato(s => ({ ...s, pronto: false })));
+      if (daConservare) togliCopiaEmergenza(storageKey, miaCopia.current);
       await carica(true);
     } catch (e) { setStato(s => ({ ...s, errore: e instanceof Error ? e.message : "Copia locale non conservata: caricamento annullato." })); }
     finally { setCaricando(false); }
@@ -213,7 +321,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   const testoStato = stato.conflitto ? "Salvataggio fermo: versione diversa su un altro dispositivo"
     : revision.current == null ? "Non collegato al gestionale: le modifiche restano su questo computer"
       : salvataggio.stato === "in-corso" ? "Salvataggio…"
-        : salvataggio.stato === "errore" ? `Non salvato: ${salvataggio.errore ?? "il gestionale non risponde"}. Riprovo alla prossima modifica.`
+        : salvataggio.stato === "errore" ? `Non salvato: ${(salvataggio.errore ?? "il gestionale non risponde").replace(/\.$/, "")}. Riprovo da solo.`
           : nuovoIntatto ? "Si salva da solo alla prima modifica"
             : sporca ? "Modifiche da salvare…"
               : salvataggio.alle ? `Salvato alle ${ora(salvataggio.alle)}` : "Salvato";
@@ -221,6 +329,25 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
 
   return <div className="space-y-3 md:flex md:flex-1 md:flex-col">
     {pronto && children}
+    {pronto && interrotta && json !== null && interrotta.bozza !== json && interrotta.bozza !== stato.serverJson && <div role="alert" className="space-y-2 rounded-md border border-allerta-300 bg-allerta-50 p-3 text-sm text-allerta-950">
+      <p className="font-semibold">{tr("Su questo computer c'è del lavoro non salvato del {quando}.", { quando: new Date(interrotta.alle).toLocaleString(intlCampo(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })}</p>
+      <p>{superata ? tr("Dopo quel momento il computo è stato salvato di nuovo. Se riprendi quel lavoro, sostituisce la versione di adesso: prima ne scarichiamo una copia.")
+        : tr("La pagina si è chiusa prima del salvataggio. Finché non scegli, resta qui.")}</p>
+      {erroreRipresa && <p className="font-medium">{tr(erroreRipresa)}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={caricando || stato.conflitto || salvataggio.stato === "in-corso"} onClick={() => void riprendi(interrotta)}>{tr("Riprendi questo lavoro")}</Button>
+        <Button variant="outline" size="sm" onClick={() => scaricaFile(new Blob([interrotta.bozza], { type: "application/json" }), "computo-lavoro-non-salvato.bozza.json")}><CloudDownload className="mr-1 h-4 w-4" />{tr("Scarica il file")}</Button>
+        <Button variant="ghost" size="sm" onClick={() => scarta(interrotta)}>{tr("Butta via")}</Button>
+      </div>
+    </div>}
+    {nonSiSalva && <div role="alert" className="sticky top-0 z-20 space-y-2 rounded-md border border-destructive bg-white p-3 text-sm shadow-sm">
+      <p className="flex items-center gap-2 font-semibold text-destructive"><TriangleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />{tr("Il computo non si sta salvando. Non chiudere questa pagina.")}</p>
+      <p>{tr(salvataggio.errore ?? "Il gestionale non ha ancora confermato il salvataggio.")} {tr("Riproviamo da soli.")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={salvataggio.stato === "in-corso"} onClick={() => { if (corrente) void salvaOra(corrente); }}>{tr("Riprova adesso")}</Button>
+        <Button variant="outline" size="sm" onClick={() => { if (corrente) void scaricaCopia(corrente, "computo-copia-di-sicurezza.bozza.json"); }}><CloudDownload className="mr-1 h-4 w-4" />{tr("Scarica una copia")}</Button>
+      </div>
+    </div>}
     {stato.errore && <div role="alert" className="space-y-2 rounded-md border border-allerta-300 bg-allerta-50 p-3 text-sm text-allerta-950">
       <p>{tr(stato.errore)}</p>
       <Button variant="outline" size="sm" disabled={caricando} onClick={() => {

@@ -65,20 +65,20 @@ describe("Avvisi delle commesse generali", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(8);
   });
 
-  it("chi le usa la vede, con campanella ed email accese di serie", async () => {
+  it("chi le usa la vede, con la campanella accesa e le email spente di serie", async () => {
     stato.modelli = ["appalto"];
     apri(); await caricati();
     expect(await screen.findByText("Commesse generali")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Commesse generali, nell'app" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "Commesse generali, per email" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Commesse generali, per email" })).not.toBeChecked();
   });
 
-  it("spegnere l'email scrive la colonna giusta e lascia stare le altre", async () => {
+  it("accendere l'email scrive la colonna giusta e lascia stare le altre", async () => {
     stato.modelli = ["sviluppo"];
     apri(); await caricati();
     fireEvent.click(await screen.findByRole("switch", { name: "Commesse generali, per email" }));
     await waitFor(() => expect(stato.scritture).toHaveLength(1));
-    expect(stato.scritture[0]).toMatchObject({ commesse_generali_email: false, commesse_generali_in_app: true, task_overdue_email: true });
+    expect(stato.scritture[0]).toMatchObject({ commesse_generali_email: true, commesse_generali_in_app: true, task_overdue_email: true });
   });
 
   it("«Disattiva tutto» spegne anche le commesse generali, in una scrittura sola", async () => {

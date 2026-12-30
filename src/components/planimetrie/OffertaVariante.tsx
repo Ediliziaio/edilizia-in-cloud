@@ -22,6 +22,8 @@ type Props = {
   pianta: string;
   cliente?: string | null;
   modifica: boolean;
+  leggiScorte?:boolean;
+  commessaAcquisti?: string|null;
   mostraMargini?: boolean;
   /** L'azienda della pianta: con questa le voci senza prezzo nascono quotate dal listino o dal prezzario, come nell'editor. */
   companyId?: string;
@@ -42,7 +44,7 @@ export function OffertaVariante(p:Props) {
   const limite = leggiPrezzoEuro(testoBudget);
   const grezzo = useMemo(()=>studioVariante(p.documento,p.variante),[p.documento,p.variante]);
   const tipi = useMemo(()=>tipiDaCercare(grezzo.righe),[grezzo]);
-  const { fonti } = useFontiPrezzi(p.companyId, tipi, !!p.companyId);
+  const { fonti,pronte } = useFontiPrezzi(p.companyId, tipi, !!p.companyId);
   const quota = useCallback((righe:RigaStudio[])=>p.companyId ? conPrezziProposti(righe,fonti) : righe,[p.companyId,fonti]);
   const studio = useMemo(()=>({...grezzo,righe:quota(grezzo.righe)}),[grezzo,quota]);
   const dati = useMemo(()=>{
@@ -74,7 +76,7 @@ export function OffertaVariante(p:Props) {
   }) : [],[confronto,dati,studio,quota,p.documento,p.variante,ambito,p.locale,scelta]);
   if (!scelta) return <p role="alert">{t("Seleziona un ambiente presente nella variante.")}</p>;
   const {righe,totale,mancanti,daConfermare,escluse,fuori} = offerta;
-  const blocco = !p.verificato || !!studio.bagniDaRivedere.length || !!studio.cucineDaRivedere.length;
+  const blocco = !!p.companyId && pronte===false || !p.verificato || !!studio.bagniDaRivedere.length || !!studio.cucineDaRivedere.length;
   const parziale = mancanti + escluse.length > 0;
   const titolo = [p.titolo,dati.varianti.get(p.variante),ambito==="locale" && dati.piano?.nome,scelta.nome,"v"+p.versione].filter(Boolean).join(" · ");
   return <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 text-sm" aria-label={t("Offerta dalla variante")}>
@@ -91,7 +93,7 @@ export function OffertaVariante(p:Props) {
         <strong className="text-xl tabular-nums">{righe.length>mancanti ? euro(totale) : t("Da definire")}</strong>
       </div>
       <p>{t("Con prezzo")} <b>{righe.length-mancanti}</b> · {t("Da quotare")} <b>{mancanti}</b>{!!daConfermare && <> · {t("Prezzi da confermare")} <b>{daConfermare}</b></>} · {t("Escluse")} <b>{escluse.length}</b> · {t("Fuori selezione")} <b>{fuori}</b></p>
-      {blocco ? <Button variant="outline" onClick={p.verifica}>{t("Verifica il progetto")}</Button> :
+      {!!p.companyId && pronte===false ? <Button disabled>Caricamento…</Button> : blocco ? <Button variant="outline" onClick={p.verifica}>{t("Verifica il progetto")}</Button> :
         p.modifica && <Button disabled={!righe.length} onClick={()=>apri(true)}>{t("Controlla e crea offerta")}</Button>}
     </div>
     <div className="grid gap-3 sm:grid-cols-2 sm:items-center">
@@ -116,6 +118,10 @@ export function OffertaVariante(p:Props) {
         {escluse.map(({voce,motivo},i)=><li className="py-2 text-orange-700" key={i}>{voce.piano} · {voce.descrizione} — {t(motivo)}</li>)}
       </ul>
     </details>}
+    {p.companyId && <div role="status" className="text-xs text-muted-foreground">
+      {!!p.companyId && pronte===false?"Caricamento dei prezzi…":<>Fonti per le righe della selezione · {fonti.prezzarioNome??"Nessuna edizione regionale abbinata"}
+        <p>Listino aziendale {righe.filter(r=>r.fonte==="Listino aziendale").length} · Prezzario {righe.filter(r=>r.fonte?.startsWith("Prezzario ")).length} · Indicative {righe.filter(r=>r.fonte?.startsWith("Prezzo indicativo")).length} · Senza prezzo {mancanti}</p></>}
+    </div>}
     {dati.varianti.size>1 && <details onToggle={e=>confronta(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">{t("Confronta le varianti")} · {scelta.nome}</summary>
       {confronto && <ConfrontoVisteVarianti key={JSON.stringify([p.variante,p.versione,ambito,p.livello,p.locale])}
@@ -127,6 +133,7 @@ export function OffertaVariante(p:Props) {
       </div>)}
     </details>}
     {p.modifica && !blocco && <PreventivoDaPiantaDialog versione={p.versione} key={JSON.stringify([p.variante,ambito])} aperto={dialogo} onChiudi={()=>apri(false)}
+      acquisti={p.commessaAcquisti ? {aziendaScorte:p.leggiScorte?p.companyId:undefined,pianta:p.pianta,versione:p.versione,variante:p.variante,commessa:p.commessaAcquisti,verificata:!blocco}:undefined}
       mostraMargini={p.mostraMargini} limite={limite} parziale={!!escluse.length} daVariante={righe} titolo={titolo} planimetriaId={p.pianta} contactId={p.cliente}/>}
   </section>;
 }

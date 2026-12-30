@@ -284,16 +284,54 @@ describe("il giorno a Roma e l'email", () => {
         { id: "3", generale_id: "g-2", generale: "Residenza Roma", urgente: false, titolo: "In perdita · U-1", testo: "In perdita", link: "/azienda/ordini/g-2" },
       ],
     });
-    expect(email.oggetto).toBe("Commesse generali: una cosa urgente da guardare");
+    expect(email.oggetto).toBe("Cauzione definitiva scaduta · APP-01 e altri 2 avvisi");
     expect(email.html).toContain("Scaduta &lt;b&gt;ieri&lt;/b&gt;");
     expect(email.html).toContain(`href="https://app.esempio.it/azienda/ordini/${G}?scheda=contratto"`);
     expect(email.html.indexOf("Cauzione definitiva scaduta")).toBeLessThan(email.html.indexOf("Documento in scadenza"));
     expect(email.html.indexOf("APP-01")).toBeLessThan(email.html.indexOf("Residenza Roma"));
-    expect(email.testo).toContain("[Urgente] Scaduta <b>ieri</b>");
+    expect(email.testo).toContain("[Urgente] Cauzione definitiva scaduta: Scaduta <b>ieri</b>");
 
     const settimana = emailAvvisi({ nome: null, appUrl: "", avvisi: [{ id: "1", generale_id: G, generale: "APP-01", urgente: false, titolo: "x", testo: "y", link: "/azienda/ordini/g" }] });
-    expect(settimana.oggetto).toBe("Commesse generali: una cosa da guardare questa settimana");
+    expect(settimana.oggetto).toBe("x · APP-01");
     expect(settimana.html).not.toContain("href=");
+  });
+
+  const fine = (p: Partial<Parameters<typeof emailAvvisi>[0]["avvisi"][number]> = {}) => ({
+    id: "1", generale_id: G, generale: "0001-0004", urgente: true, titolo: "Fine lavori vicina · 0001-0004",
+    testo: "Il contratto prevede la fine dei lavori il 31/12/2026 (tra 7 giorni).", creato_il: "2026-12-24T04:41:01Z",
+    link: `/azienda/ordini/${G}?scheda=contratto`, ...p,
+  });
+  const luoghi = new Map([[G, { nome: "Ufficio Nuovo", committente: "Rossi <srl>", indirizzo: "Via Roma 1" }]]);
+
+  it("i giorni si contano dal giorno dell'invio, non da quando l'avviso è nato", () => {
+    const manda = (oggi: string) => emailAvvisi({ nome: "Anna", appUrl: "https://x.it", oggi, luoghi, avvisi: [fine()] });
+    expect(manda("2026-12-30").oggetto).toBe("Fine lavori domani · Ufficio Nuovo (0001-0004)");
+    expect(manda("2026-12-30").html).toContain("il 31/12/2026 (domani).");
+    expect(manda("2026-12-31").oggetto).toBe("Fine lavori oggi · Ufficio Nuovo (0001-0004)");
+    expect(manda("2027-01-02").testo).toContain("(2 giorni fa)");
+    expect(manda("2026-12-30").html).not.toContain("tra 7 giorni");
+    const mancanti = emailAvvisi({ nome: null, appUrl: "", oggi: "2026-12-14", avvisi: [fine({ urgente: false, titolo: "Documenti obbligatori mancanti · O-1", testo: "O-1 è aperta da 30 giorni e manca ancora «DURC».", creato_il: "2026-12-11T04:41:03Z" })] });
+    expect(mancanti.testo).toContain("è aperta da 33 giorni");
+  });
+
+  it("dice quale cantiere è e cosa fare", () => {
+    const e = emailAvvisi({ nome: "Anna", appUrl: "https://x.it", oggi: "2026-12-30", luoghi, avvisi: [fine()] });
+    expect(e.html).toContain("Commessa 0001-0004<br>Rossi &lt;srl&gt;<br>Via Roma 1");
+    expect(e.html).toContain("segna la data di ultimazione");
+    expect(e.html).toContain("Apri il contratto");
+  });
+
+  it("resta spoglia per non finire nello spam: niente immagini, testo nascosto o tabelle, un solo bottone", () => {
+    const { html } = emailAvvisi({ nome: "Anna", appUrl: "https://x.it", oggi: "2026-12-30", luoghi, avvisi: [fine(), fine({ id: "2" }), fine({ id: "3", generale_id: "g-2" })] });
+    expect(html).not.toMatch(/<img|<table|display:none|gradient|box-shadow/);
+    expect(html.match(/background:/g)).toHaveLength(1);
+    expect(html.match(/href=/g)).toHaveLength(3);
+  });
+
+  it("più avvisi non urgenti: l'oggetto dice quanti e dove", () => {
+    const due = [fine({ urgente: false }), fine({ id: "2", urgente: false })];
+    expect(emailAvvisi({ nome: null, appUrl: "", oggi: "2026-12-14", luoghi, avvisi: due }).oggetto).toBe("2 cose da sistemare questa settimana · Ufficio Nuovo (0001-0004)");
+    expect(emailAvvisi({ nome: null, appUrl: "", oggi: "2026-12-14", avvisi: [due[0], { ...due[1], generale_id: "g-2" }] }).oggetto).toBe("2 cose da sistemare questa settimana · 2 commesse");
   });
 });
 

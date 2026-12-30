@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { scenario, type Costi } from "@/lib/planimetrie/filiera";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { importoRigaPianta, leggiPrezzoEuro, totaleRighe, type RigaProposta } from "@/lib/planimetrie/preventivoDaPianta";
 
-export function SimulazioneMargine({righe}:{righe:RigaProposta[]}) {
+export function SimulazioneMargine({righe,costi,imposta,salva,conserva,applica}:{righe:RigaProposta[];costi:Costi;imposta:(c:Costi)=>void;salva:boolean;conserva:(v:boolean)=>void;applica:(rs:RigaProposta[])=>void}) {
   const t=useT();
-  const [costi, imposta]=useState<Record<string,string>>({});
+
   const incluse=righe.filter(r=>r.inclusa&&r.quantita>0);
   const ricavo=totaleRighe(incluse);
   const euro=(n:number)=>n.toLocaleString(intlCampo(),{style:"currency",currency:"EUR"});
@@ -17,7 +18,7 @@ export function SimulazioneMargine({righe}:{righe:RigaProposta[]}) {
   if(!incluse.length)return null;
   return <details className="space-y-2 rounded-lg border p-3 text-xs">
     <summary className="cursor-pointer font-medium">{t("Simula il margine lordo · uso interno")}</summary>
-    <p>{t("Inserisci i costi unitari senza IVA delle righe incluse. La simulazione si cancella alla chiusura e non viene salvata nel preventivo.")}</p>
+    <p>{t("Inserisci i costi unitari senza IVA delle righe incluse. Per mantenere i costi nella bozza attiva il salvataggio qui sotto.")}</p>
     <div className="max-h-48 divide-y overflow-auto">
       {voci.map(({r,costo})=><label key={r.chiave} className="flex items-center justify-between gap-2 py-2">
         <span className="break-words">{r.stanza} · {r.nome} · €/{r.unita}</span>
@@ -26,6 +27,18 @@ export function SimulazioneMargine({righe}:{righe:RigaProposta[]}) {
           onChange={e=>imposta({...costi,[r.chiave]:e.target.value})}/>
       </label>)}
     </div>
+    <label className="flex items-center gap-2"><input type="checkbox" checked={salva} onChange={e=>conserva(e.target.checked)}/>Salva i costi unitari interni nella bozza</label>
+    {salva && mancanti>0 && <p role="alert">Completa i costi o disattiva il salvataggio. Inserisci 0 solo per costi nulli.</p>}
+    {!mancanti && <>
+      <p>Applica i prezzi per margine obiettivo. A costo zero resta il prezzo inserito. Controlla le stime prima di confermare.</p>
+      <div className="flex flex-wrap gap-2">{[15,25,35].map((m,i)=>{
+        const proposta=scenario(righe,costi,m);
+        return <Button key={m} type="button" size="sm" variant="outline" disabled={!proposta} onClick={()=>proposta&&applica(proposta.righe)}>
+          {["Base","Intermedia","Premium"][i]} · {m}% {proposta && euro(proposta.totale)}
+        </Button>;
+      })}</div>
+      {voci.filter(v=>v.costo!==null&&v.costo>v.r.prezzo).map(({r})=><p role="alert" key={r.chiave}>Sotto costo · {r.stanza} · {r.nome}</p>)}
+    </>}
     <div role="status" className="space-y-1">
       {mancanti>0 ? <p>{t("Costi mancanti o non validi")} · {mancanti}</p> :
         incluse.some(r=>!(r.prezzo>0)) ? <p>{t("Completa i prezzi di vendita.")}</p> :
