@@ -80084,7 +80084,7 @@ const dizionario: Dizionario = {
   "Costo previsto (€) · solo per l'impresa": "Cost prevăzut (€) · doar pentru firmă",
   "Facoltativo, es. 350,00": "Opțional, ex. 350,00",
   "Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.": "Scrie costul total ca să vezi marja: unele poziții nu îl au.",
-  "Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.": "Servește ca să vezi marja. Clientul nu îl vede și nu devine un cost al lucrării.",
+  "Serve a vedere il margine. Il cliente non lo vede. Quando accetta diventa il costo previsto delle lavorazioni, non una spesa già fatta.": "Servește la vizualizarea marjei. Clientul nu îl vede. Când acceptă, devine costul prevăzut al lucrărilor, nu o cheltuială deja făcută.",
   "Nessuna data viene spostata.": "Nicio dată nu este mutată.",
   "Il contratto scende dell'importo e nelle Lavorazioni non nasce nessuna fase.": "Contractul scade cu această sumă și în Lucrări nu apare nicio fază.",
   "+{n} giorni": "+{n} zile",
@@ -85094,5 +85094,12 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Folosește aceste coduri ca să cauți articolul în stocuri și să îl recunoști la recepțiile din facturi și avize.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Verifică starea și permisiunile în Scadențar.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} de verificat: cod, depozit sau unitate de măsură.",
+  "Credito a tuo favore: {importo}": "Credit în favoarea ta: {importo}",
+  "Segnare tutto come ricevuto?": "Marchezi totul ca primit?",
+  "Di {oda_number} non risulta arrivata tutta la merce: le quantità che mancano verranno registrate come ricevute. Se ne è arrivata solo una parte, usa «Arrivata merce».": "Nu reiese că a sosit toată marfa din {oda_number}: cantitățile lipsă vor fi înregistrate ca primite. Dacă a sosit doar o parte, folosește «Marfă sosită».",
+  "Registra tutto": "Înregistrează tot",
+  "C'è un costo più recente, dal {data}: salvando da prima, le variazioni successive vengono sostituite.": "Există un cost mai recent, din {data}: salvând de la o dată anterioară, modificările ulterioare sunt înlocuite.",
+  "La scadenza resta il {data}: se il file nuovo ne ha un'altra, correggila.": "Data expirării rămâne {data}: dacă fișierul nou are alta, corecteaz-o.",
+  "Firmato dal cliente, manca il tecnico": "Semnat de client, lipsește tehnicianul",
 };
 export default dizionario;

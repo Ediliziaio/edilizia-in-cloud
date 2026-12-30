@@ -8,6 +8,7 @@ export interface VoceStorico {
   ore_lavoro: number | null;
   ore_lavoro_effettive: number | null;
   firma_tecnico_url: string | null;
+  firma_cliente?: string | null;
   foto_chiusura: string[] | null;
   foto_urls: string[] | null;
   ticket?: { subject: string; id: string } | null;

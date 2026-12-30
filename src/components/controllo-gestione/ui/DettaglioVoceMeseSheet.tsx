@@ -6,6 +6,8 @@
  *                   →  Sub-righe (singoli movimenti: fatture, costi, cedolini…)
  */
 
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,6 +47,29 @@ const SOURCE_LABELS: Record<DettaglioRiga["source_table"], string> = {
   cespiti: "Cespite",
   contabilita_righe: "Contabilità generale",
 };
+
+const APRIBILE = "block max-w-full truncate text-left text-sm font-medium underline-offset-2 hover:underline";
+
+/**
+ * Il nome del movimento porta al suo documento. Le altre fonti (banca, prima nota, cedolini, cespiti,
+ * contabilità) non hanno una pagina per la singola riga: restano testo.
+ */
+function NomeRiga({ riga }: { riga: DettaglioRiga }) {
+  const navigate = useNavigate();
+  if (riga.source_table === "company_costs")
+    return <Link className={APRIBILE} to={`/azienda/costi?costo=${riga.id}`}>{riga.descrizione}</Link>;
+  if (riga.source_table === "orders")
+    return <Link className={APRIBILE} to={`/azienda/ordini/${riga.id}`}>{riga.descrizione}</Link>;
+  if (riga.source_table === "invoices") {
+    // «invoices» vale sia per le fatture del programma sia per quelle importate.
+    const apri = async () => {
+      const { data } = await supabase.from("documenti_fiscali").select("id").eq("id", riga.id).maybeSingle();
+      navigate(data ? `/azienda/documenti/${riga.id}/dettaglio` : `/azienda/documenti/importata/${riga.id}`);
+    };
+    return <button type="button" className={APRIBILE} onClick={() => void apri()}>{riga.descrizione}</button>;
+  }
+  return <p className="truncate text-sm font-medium">{riga.descrizione}</p>;
+}
 
 export function DettaglioVoceMeseSheet({
   open, onOpenChange, anno, mese, codice, labelFallback,
@@ -140,9 +165,7 @@ export function DettaglioVoceMeseSheet({
                   <li key={`${r.source_table}-${r.id}-${indice}`} className="p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {r.descrizione}
-                        </p>
+                        <NomeRiga riga={r} />
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {formatDate(r.data)}
                           {r.controparte ? ` · ${r.controparte}` : ""}

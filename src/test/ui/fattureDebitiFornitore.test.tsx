@@ -52,4 +52,19 @@ describe("scheda fornitore: Fatture e debiti", () => {
     // 1220 − 610 − 100 + 500 = 1010 di saldo finale
     expect(screen.getAllByText(/1\.010,00/).length).toBeGreaterThan(0);
   });
+
+  it("fatture tutte pagate: il credito di una nota resta in evidenza", async () => {
+    const prima = { fatture: dati.fatture_ricevute, residui: dati.residui, rate: dati.rate_fornitori };
+    dati.fatture_ricevute = [prima.fatture[0], { id: "n1", numero_fattura: "NC1", data_fattura: "2026-10-25", tipo_documento: "TD04", totale_documento: 122, netto_a_pagare: 122, stato: "contabilizzata", company_cost_id: null, storico_esterno: false, costo: null }];
+    dati.rate_fornitori = prima.rate.map((r) => ({ ...(r as object), stato: "pagata", pagata_il: "2026-10-31" }));
+    dati.residui = [{ id: "r1", residuo: 0 }, { id: "r2", residuo: 0 }];
+    dati.note_credito_storni = [];
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><FattureDebitiFornitore supplierId="s1" partitaIva="IT01234567890" /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/Credito a tuo favore: .*122,00/)).toBeInTheDocument();
+    Object.assign(dati, { fatture_ricevute: prima.fatture, rate_fornitori: prima.rate, residui: prima.residui });
+  });
 });

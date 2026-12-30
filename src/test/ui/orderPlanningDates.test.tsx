@@ -51,6 +51,15 @@ describe("Date visibili, modifica esplicita e calendario unico", () => {
     cleanup(); draw({warehouseArrivalDate: "2026-10-10"});
     expect(screen.getByText("Arrivo materiali")).toBeInTheDocument(); expect(screen.getByText("10 ott 2026")).toBeInTheDocument();
   });
+  it("riscrivendo l'anno cifra per cifra giorno e mese restano", () => {
+    draw(); fireEvent.click(screen.getByRole("button", {name: "Modifica date"}));
+    const fine = screen.getByLabelText("Fine lavori prevista") as HTMLInputElement;
+    // Alla prima cifra il browser manda l'anno 0002: il campo deve tenerlo, non svuotarsi.
+    fireEvent.change(fine, {target: {value: "0002-03-19"}});
+    expect(fine.value).toBe("0002-03-19");
+    fireEvent.change(fine, {target: {value: "2027-03-19"}});
+    expect(fine.value).toBe("2027-03-19");
+  });
   it("modificare e annullare non scrive né invia eventi", () => {
     draw(); fireEvent.click(screen.getByRole("button", {name: "Modifica date"}));
     fireEvent.change(screen.getByLabelText("Inizio lavori previsto"), {target: {value: "2026-10-14"}});

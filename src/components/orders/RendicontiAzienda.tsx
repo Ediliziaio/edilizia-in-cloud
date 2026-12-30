@@ -125,6 +125,9 @@ export default function RendicontiAzienda() {
   const centro = useAmbitoControllo("rendiconti");
   const arretrati = useCentroArretrati("rendiconti", canViewOrderAmounts ? companyId : null);
   const giro = useSmaltimento(arretrati.voci, () => toast.info(tr("Questo documento l'ha già controllato un collega: passo al prossimo.")));
+  // Col pulsante «Arretrati» cantiere e committente scelti restano (prima si perdevano). L'avviso in alto li mostra tutti.
+  const sceltiInElenco = { cantiere: filtri.cantiere, committente: filtri.committente };
+  const apriArretrati = () => centro.vai("arretrati", sceltiInElenco);
 
   // Righe confermate scritte direttamente sulle commesse: questa vista conta i rendiconti del giorno, ma il
   // rendiconto di periodo prende anche quelle. Si dice quante sono, o i conti non tornano con «Da fatturare».
@@ -303,7 +306,7 @@ export default function RendicontiAzienda() {
               : filtrati.length === 0 && soloAttesa && avanzamento && !filtri.cerca.trim() && !filtri.tipo && !filtri.fatturazione ? (
                 <div className="rounded-xl border border-slate-200 bg-white">
                   <ControlloFinito prossimo={prossimoCantiere ?? prossimoCommittente} onProssimo={(p) => setFiltri(prossimoCommittente ? { committente: p.value } : { cantiere: p.value, ...(filtri.committente ? { committente: p.committente } : {}) })} onMostraTutti={() => setFiltri({ stato: "" })}
-                    arretrati={arretrati.voci?.length ? { etichetta: `${tr("Arretrati")} (${n(arretrati.voci.length)})`, apri: () => centro.vai("arretrati") } : null}
+                    arretrati={arretrati.voci?.length ? { etichetta: `${tr("Arretrati")} (${n(arretrati.voci.length)})`, apri: () => apriArretrati() } : null}
                     frase={filtri.cantiere ? tr("Cantiere completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : filtri.committente ? tr("Committente completato. Confermati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : tr("Niente da confermare in questo periodo.")} />
                 </div>
               )
@@ -406,7 +409,7 @@ export default function RendicontiAzienda() {
         scelto={!filtri.stato ? "tutti" : filtri.stato === "bozza" ? "attesa" : filtri.stato === "confermato" ? "fatti" : filtri.stato === "ricontrollo" ? "ricontrollo" : null}
         conteggi={caricato && vista === "elenco" ? { tutti: avanzamento?.totale ?? 0, attesa: avanzamento?.attesa ?? 0, fatti: avanzamento?.fatti ?? 0, ricontrollo: senzaStato.filter((r) => r.da_ricontrollare).length } : {}}
         onMesi={() => centro.vai(centro.ambito === "mesi" ? "periodo" : "mesi")}
-        onScegli={(f) => (f === "arretrati" ? centro.vai(centro.ambito === "arretrati" ? "periodo" : "arretrati") : centro.vai("periodo", {}, { ...patchFiltri({ stato: STATO_RAPIDO[f] }), rap_rvista: null }))} />}
+        onScegli={(f) => (f === "arretrati" ? centro.vai(centro.ambito === "arretrati" ? "periodo" : "arretrati", centro.ambito === "arretrati" ? {} : sceltiInElenco) : centro.vai("periodo", {}, { ...patchFiltri({ stato: STATO_RAPIDO[f] }), rap_rvista: null }))} />}
       {vista === "elenco" && centro.ambito === "periodo" && <AvvisoArretrati tipo="rendiconti" companyId={companyId} voci={arretrati.voci} onVedi={() => centro.vai("arretrati")} onMese={(m) => centro.vai("arretrati", { periodo: `m:${m}` })}
         onInizia={canEditOrders ? () => { centro.vai("arretrati"); giro.avvia(ordinaArretrati(arretrati.voci ?? [], "").map((v) => v.id)); } : undefined} />}
 

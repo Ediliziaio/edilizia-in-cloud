@@ -125,7 +125,7 @@ function PlanningDatesPanel({orderId, expectedDate, warehouseArrivalDate, workSt
           <h3 className="text-sm font-semibold">{t("Periodo lavori previsto")}</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {DATE_FIELDS.slice(0, 2).map(([field, label]) => <div key={field} className="space-y-1.5"><Label htmlFor={orderId + "-" + field}>{t(label)}</Label>
-            <Input id={orderId + "-" + field} type="date" value={planningDay(draft[field])} disabled={saving}
+            <Input id={orderId + "-" + field} type="date" value={draft[field]?.slice(0, 10) ?? ""} disabled={saving}
               onChange={e => setDraft(previous => ({...previous, [field]: e.target.value || null,
                 ...(field === "work_start_date" && !e.target.value ? {work_start_time: null} : {}),
                 ...(field === "work_end_date" && !e.target.value ? {work_end_time: null} : {})}))} /></div>)}
@@ -163,7 +163,7 @@ function PlanningDatesPanel({orderId, expectedDate, warehouseArrivalDate, workSt
           <summary className="cursor-pointer text-sm font-semibold">{t("Materiali, consegna e orari")}</summary>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {DATE_FIELDS.slice(2).map(([field, label]) => <div key={field} className="space-y-1.5"><Label htmlFor={orderId + "-" + field}>{field === "expected_date" ? t("Consegna / posa prevista") : t(label)}</Label>
-            <Input id={orderId + "-" + field} type="date" value={planningDay(draft[field])} disabled={saving} onChange={e => setDraft(previous => ({...previous, [field]: e.target.value || null}))} /></div>)}
+            <Input id={orderId + "-" + field} type="date" value={draft[field]?.slice(0, 10) ?? ""} disabled={saving} onChange={e => setDraft(previous => ({...previous, [field]: e.target.value || null}))} /></div>)}
           {([["work_start_time", "Ora inizio", "work_start_date"], ["work_end_time", "Ora fine", "work_end_date"]] as const).map(([field, label, day]) => <div key={field} className="space-y-1.5"><Label htmlFor={orderId + "-" + field}>{t(label)} <span className="text-xs text-muted-foreground">{t("facoltativa")}</span></Label>
             <Input id={orderId + "-" + field} type="time" value={draft[field] ?? ""} disabled={saving || !draft[day]} onChange={e => setDraft(previous => ({...previous, [field]: e.target.value || null}))} /></div>)}
           </div>

@@ -79791,7 +79791,7 @@ const dizionario: Dizionario = {
   "Costo previsto (€) · solo per l'impresa": "Coût prévu (€) · pour l’entreprise seulement",
   "Facoltativo, es. 350,00": "Facultatif, ex. 350,00",
   "Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.": "Écris le coût total pour voir la marge : certains postes n’en ont pas.",
-  "Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.": "Sert à voir la marge. Le client ne le voit pas et il ne devient pas un coût de l’affaire.",
+  "Serve a vedere il margine. Il cliente non lo vede. Quando accetta diventa il costo previsto delle lavorazioni, non una spesa già fatta.": "Sert à voir la marge. Le client ne le voit pas. Quand il accepte, il devient le coût prévu des travaux, pas une dépense déjà faite.",
   "Nessuna data viene spostata.": "Aucune date n’est déplacée.",
   "Il contratto scende dell'importo e nelle Lavorazioni non nasce nessuna fase.": "Le contrat baisse du montant et aucune phase n’est créée dans les Travaux.",
   "+{n} giorni": "+{n} jours",
@@ -84812,5 +84812,12 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Utilisez ces codes pour chercher l'article dans le stock et le reconnaître dans les réceptions issues des factures et des bons de livraison.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Vérifiez l'état et les autorisations dans l'Échéancier.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} à vérifier : code, entrepôt ou unité de mesure.",
+  "Credito a tuo favore: {importo}": "Avoir en votre faveur : {importo}",
+  "Segnare tutto come ricevuto?": "Tout marquer comme reçu ?",
+  "Di {oda_number} non risulta arrivata tutta la merce: le quantità che mancano verranno registrate come ricevute. Se ne è arrivata solo una parte, usa «Arrivata merce».": "Toute la marchandise de {oda_number} n'est pas arrivée : les quantités manquantes seront enregistrées comme reçues. Si une partie seulement est arrivée, utilisez « Marchandise arrivée ».",
+  "Registra tutto": "Tout enregistrer",
+  "C'è un costo più recente, dal {data}: salvando da prima, le variazioni successive vengono sostituite.": "Il existe un coût plus récent, depuis le {data} : en enregistrant à partir d’avant, les changements suivants sont remplacés.",
+  "La scadenza resta il {data}: se il file nuovo ne ha un'altra, correggila.": "L’échéance reste le {data} : si le nouveau fichier en a une autre, corrigez-la.",
+  "Firmato dal cliente, manca il tecnico": "Signé par le client, il manque le technicien",
 };
 export default dizionario;

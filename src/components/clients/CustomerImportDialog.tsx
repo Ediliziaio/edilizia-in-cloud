@@ -29,6 +29,7 @@ import { sanitizeCustomerInput } from "@/lib/customerDataSanitizer";
 import { matchCustomerImportHeaders } from "@/lib/clienti/customerImportMapping";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { AvvisiLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
+import { capItaliano } from "@/lib/clienti/capItaliano";
 
 /* ─── Field schema ──────────────────────────────────────────────── */
 export interface CustomerImportField {
@@ -390,12 +391,12 @@ export function CustomerImportDialog({
         fiscal_code: sanitized.fiscal_code ?? "",
         vat_number: cleanCell(raw.vat_number),
         address: sanitized.address ?? "",
-        postal_code: cleanCell(raw.postal_code),
+        postal_code: capItaliano(cleanCell(raw.postal_code), cleanCell(raw.country)),
         city: cleanCell(raw.city),
         province: cleanCell(raw.province).toUpperCase(),
         country: cleanCell(raw.country),
         site_address: sanitized.site_address ?? "",
-        site_postal_code: cleanCell(raw.site_postal_code),
+        site_postal_code: capItaliano(cleanCell(raw.site_postal_code)),
         site_city: cleanCell(raw.site_city),
         site_province: cleanCell(raw.site_province).toUpperCase(),
         notes: sanitized.notes ?? "",

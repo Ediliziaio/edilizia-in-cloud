@@ -79792,7 +79792,7 @@ const dizionario: Dizionario = {
   "Costo previsto (€) · solo per l'impresa": "التكلفة المتوقعة (€) · للشركة بس",
   "Facoltativo, es. 350,00": "اختياري، مثلًا 350,00",
   "Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.": "اكتب التكلفة الإجمالية عشان تشوف الهامش: فيه بنود من غير تكلفة.",
-  "Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.": "بتفيد عشان تشوف الهامش. العميل مش بيشوفها ومش بتبقى تكلفة على الشغلانة.",
+  "Serve a vedere il margine. Il cliente non lo vede. Quando accetta diventa il costo previsto delle lavorazioni, non una spesa già fatta.": "بيفيدك تشوف هامش الربح. العميل مش بيشوفه. لما يوافق بيبقى التكلفة المتوقعة للأشغال، مش مصروف اتصرف خلاص.",
   "Nessuna data viene spostata.": "مفيش أي تاريخ بيتغير.",
   "Il contratto scende dell'importo e nelle Lavorazioni non nasce nessuna fase.": "العقد بينزل بالمبلغ ومفيش مرحلة بتتعمل في الشغلانات.",
   "+{n} giorni": "+{n} أيام",
@@ -84812,5 +84812,12 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "استخدم الأكواد دي عشان تدوّر على الصنف في المخزون وتتعرّف عليه في الاستلام من الفواتير وبونات التسليم.",
   "Verifica lo stato e i permessi nello Scadenzario.": "راجع الحالة والصلاحيات في جدول الاستحقاقات.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} محتاجين مراجعة: الكود أو المخزن أو وحدة القياس.",
+  "Credito a tuo favore: {importo}": "رصيد لصالحك: {importo}",
+  "Segnare tutto come ricevuto?": "تسجّل كل حاجة إنها وصلت؟",
+  "Di {oda_number} non risulta arrivata tutta la merce: le quantità che mancano verranno registrate come ricevute. Se ne è arrivata solo una parte, usa «Arrivata merce».": "بضاعة {oda_number} ما وصلتش كلها: الكميات الناقصة هتتسجّل إنها وصلت. لو وصل جزء بس، استخدم «البضاعة وصلت».",
+  "Registra tutto": "سجّل الكل",
+  "C'è un costo più recente, dal {data}: salvando da prima, le variazioni successive vengono sostituite.": "فيه تكلفة أحدث من {data}: لو حفظت من تاريخ قبلها، التغييرات اللي بعدها هتتبدل.",
+  "La scadenza resta il {data}: se il file nuovo ne ha un'altra, correggila.": "تاريخ الانتهاء لسه {data}: لو الملف الجديد فيه تاريخ تاني، صححه.",
+  "Firmato dal cliente, manca il tecnico": "العميل وقّع، ناقص توقيع الفني",
 };
 export default dizionario;

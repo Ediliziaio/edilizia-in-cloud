@@ -91,7 +91,7 @@ function getStatoBadge(stato: string | null, t: ReturnType<typeof useT>) {
 
 // ─── Timeline item ──────────────────────────────────────────────────────────
 
-function TimelineItem({
+export function TimelineItem({
   rapportino,
   onFirmaOra,
 }: {
@@ -144,6 +144,11 @@ function TimelineItem({
                 <Badge className="bg-green-100 text-green-700 text-xs gap-1">
                   <CheckCircle2 className="h-3 w-3" />
                   {t("Firmato")}
+                </Badge>
+              )}
+              {!isFirmato && !!rapportino.firma_cliente && (
+                <Badge className="bg-amber-100 text-amber-800 text-xs">
+                  {t("Firmato dal cliente, manca il tecnico")}
                 </Badge>
               )}
             </div>
@@ -258,7 +263,7 @@ export default function StoricoImpianto() {
   const { data: rapportini = [], isLoading: rapportiniLoading, isError: rapportiniError } = useQuery({
     queryKey: ["storico-rapportini-impianto", impiantoId, ...scope],
     queryFn: async () => {
-      const campi = "id,ticket_id,created_at,stato,stato_chiusura,note_chiusura,ore_lavoro,ore_lavoro_effettive,firma_tecnico_url,foto_chiusura,foto_urls";
+      const campi = "id,ticket_id,created_at,stato,stato_chiusura,note_chiusura,ore_lavoro,ore_lavoro_effettive,firma_tecnico_url,firma_cliente,foto_chiusura,foto_urls";
       const base = () => supabase.from("rapportini_intervento").select(campi).eq("company_id",azienda!).order("id");
       const [tickets, rapporti] = await Promise.all([
         leggiPagine((da,a) => supabase.from("tickets").select("id,subject,status,created_at")

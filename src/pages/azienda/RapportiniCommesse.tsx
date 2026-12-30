@@ -274,6 +274,9 @@ function Pagina({ companyId }: { companyId?: string }) {
   const centro = useAmbitoControllo("rapportini");
   const arretrati = useCentroArretrati("rapportini", companyId, soloDi);
   const giro = useSmaltimento(arretrati.voci, () => toast.info(t("Questo documento l'ha già controllato un collega: passo al prossimo.")));
+  // Col pulsante «Arretrati» cantiere e committente scelti restano (prima si perdevano). L'avviso in alto li mostra tutti.
+  const sceltiInElenco = { cantiere, committente };
+  const apriArretrati = () => centro.vai("arretrati", sceltiInElenco);
   const puoControllare = (v: Arretrato) => canApprove && puoDecidereSu(v.userId);
   useControlloInDiretta(companyId, lottoInCorso);
   const [scelta, setScelta] = useState<{ chiave: string; ids: Set<string> }>({ chiave: "", ids: new Set() });
@@ -455,7 +458,7 @@ function Pagina({ companyId }: { companyId?: string }) {
         scelto={!stato ? "tutti" : stato === "inviato" ? "attesa" : stato === "approvato" ? "fatti" : stato === "ricontrollo" ? "ricontrollo" : null}
         conteggi={conNumeri ? { tutti: avanzamento?.totale ?? 0, attesa: avanzamento?.attesa ?? 0, fatti: avanzamento?.fatti ?? 0, ricontrollo: senzaStato.filter((r) => r.da_ricontrollare).length } : {}}
         onMesi={() => centro.vai(centro.ambito === "mesi" ? "periodo" : "mesi")}
-        onScegli={(f) => (f === "arretrati" ? centro.vai(centro.ambito === "arretrati" ? "periodo" : "arretrati") : centro.vai("periodo", {}, { rap_stato: STATO_RAPIDO[f], rap_arretrato: null }))} />
+        onScegli={(f) => (f === "arretrati" ? centro.vai(centro.ambito === "arretrati" ? "periodo" : "arretrati", centro.ambito === "arretrati" ? {} : sceltiInElenco) : centro.vai("periodo", {}, { rap_stato: STATO_RAPIDO[f], rap_arretrato: null }))} />
       {centro.ambito === "periodo" && <AvvisoArretrati tipo="rapportini" companyId={companyId} voci={arretrati.voci} soloDi={soloDi} onVedi={() => centro.vai("arretrati")} onMese={(m) => centro.vai("arretrati", { periodo: `m:${m}` })}
         onInizia={arretrati.voci?.some(puoControllare) ? () => { centro.vai("arretrati"); giro.avvia(ordinaArretrati(arretrati.voci!, "").filter(puoControllare).map((v) => v.id)); } : undefined} />}
       {centro.ambito === "arretrati" && <CentroArretrati tipo="rapportini" voci={arretrati.voci} oggi={arretrati.oggi} isError={arretrati.isError} onRiprova={() => void arretrati.refetch()} filtri={centro.filtri} imposta={centro.imposta}
@@ -617,7 +620,7 @@ function Pagina({ companyId }: { companyId?: string }) {
               tutti={{ quanti: selezionabili.length, onScegli: () => setScelta({ chiave: chiaveFiltri, ids: new Set(idSelezionabili) }) }} />}
             {filtrate.length === 0 && soloAttesa && avanzamento && !arretrato && !testo && !persona && !giorno ? (
               <ControlloFinito prossimo={prossimoCantiere ?? prossimoCommittente} onProssimo={(p) => imposta(prossimoCommittente ? { rap_committente: p.value } : { rap_cantiere: p.value, ...(committente ? { rap_committente: p.committente } : {}) })} onMostraTutti={() => imposta({ rap_stato: null })}
-                arretrati={arretrati.voci?.length ? { etichetta: `${t("Arretrati")} (${arretrati.voci.length.toLocaleString(intlCampo())})`, apri: () => centro.vai("arretrati") } : null}
+                arretrati={arretrati.voci?.length ? { etichetta: `${t("Arretrati")} (${arretrati.voci.length.toLocaleString(intlCampo())})`, apri: () => apriArretrati() } : null}
                 frase={cantiere ? t("Cantiere completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : committente ? t("Committente completato. Approvati: {fatti} di {totale}.", { fatti: avanzamento.fatti, totale: avanzamento.totale }) : t("Niente da approvare in questo periodo.")} />
             ) : filtrate.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>

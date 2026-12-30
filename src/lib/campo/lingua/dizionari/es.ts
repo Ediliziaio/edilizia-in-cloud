@@ -79792,7 +79792,7 @@ const dizionario: Dizionario = {
   "Costo previsto (€) · solo per l'impresa": "Coste previsto (€) · solo para la empresa",
   "Facoltativo, es. 350,00": "Opcional, ej. 350,00",
   "Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.": "Escribe el coste total para ver el margen: alguna partida no lo tiene.",
-  "Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.": "Sirve para ver el margen. El cliente no lo ve y no se convierte en un coste del encargo.",
+  "Serve a vedere il margine. Il cliente non lo vede. Quando accetta diventa il costo previsto delle lavorazioni, non una spesa già fatta.": "Sirve para ver el margen. El cliente no lo ve. Cuando acepta pasa a ser el coste previsto de los trabajos, no un gasto ya hecho.",
   "Nessuna data viene spostata.": "No se mueve ninguna fecha.",
   "Il contratto scende dell'importo e nelle Lavorazioni non nasce nessuna fase.": "El contrato baja en ese importe y en los Trabajos no nace ninguna fase.",
   "+{n} giorni": "+{n} días",
@@ -84812,5 +84812,12 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Usa estos códigos para buscar el artículo en las existencias y reconocerlo en las recepciones de facturas y albaranes.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Revisa el estado y los permisos en Vencimientos.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} por revisar: código, almacén o unidad de medida.",
+  "Credito a tuo favore: {importo}": "Crédito a tu favor: {importo}",
+  "Segnare tutto come ricevuto?": "¿Marcar todo como recibido?",
+  "Di {oda_number} non risulta arrivata tutta la merce: le quantità che mancano verranno registrate come ricevute. Se ne è arrivata solo una parte, usa «Arrivata merce».": "No consta que haya llegado toda la mercancía de {oda_number}: las cantidades que faltan se registrarán como recibidas. Si solo ha llegado una parte, usa «Mercancía recibida».",
+  "Registra tutto": "Registrar todo",
+  "C'è un costo più recente, dal {data}: salvando da prima, le variazioni successive vengono sostituite.": "Hay un coste más reciente, desde el {data}: si guardas desde antes, los cambios posteriores se sustituyen.",
+  "La scadenza resta il {data}: se il file nuovo ne ha un'altra, correggila.": "El vencimiento sigue siendo el {data}: si el archivo nuevo tiene otro, corrígelo.",
+  "Firmato dal cliente, manca il tecnico": "Firmado por el cliente, falta el técnico",
 };
 export default dizionario;

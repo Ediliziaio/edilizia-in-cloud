@@ -131,13 +131,16 @@ export function applyAudience<T extends {
   eq(column: string, value: string): T;
   contains(column: string, value: string[]): T;
   overlaps(column: string, value: string[]): T;
+  in(column: string, value: string[]): T;
 }>(query: T, seg: ReturnType<typeof readAudience>, filter: ReturnType<typeof readAudience>): T {
   if (seg.tags?.length) {
     query = seg.tag_match === "all" ? query.contains("tags", seg.tags) : query.overlaps("tags", seg.tags);
   }
   for (const group of seg.groups ?? []) query = query.overlaps("tags", group);
   if (seg.source) query = query.eq("source", seg.source);
-  if (seg.contact_type) query = query.eq("contact_type", seg.contact_type);
+  // I clienti sono scritti in due modi («cliente» e, i più vecchi, «customer»): vanno presi tutti.
+  if (seg.contact_type === "cliente" || seg.contact_type === "customer") query = query.in("contact_type", ["cliente", "customer"]);
+  else if (seg.contact_type) query = query.eq("contact_type", seg.contact_type);
   if (filter.tags?.length) query = query.overlaps("tags", filter.tags);
   return query;
 }

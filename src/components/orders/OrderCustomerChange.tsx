@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +33,7 @@ export function OrderCustomerChange({
   onSaved: () => void;
 }) {
   const t = useT();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false),
     [selected, setSelected] = useState(customerId ?? ""),
     [expectedVersion, setExpectedVersion] = useState(version);
@@ -55,6 +56,8 @@ export function OrderCustomerChange({
     },
     onSuccess: () => {
       setOpen(false);
+      // La scheda del cliente di prima e di quello nuovo, se già lette, vanno rilette.
+      void queryClient.invalidateQueries({ queryKey: ["scheda-cliente"] });
       onSaved();
     },
   });

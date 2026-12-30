@@ -31,6 +31,7 @@ import { avvisaAltreSchede, sceltaFermaDaPrima } from "@/lib/auth/aziendaServer"
 import { verificaSuEvento } from "@/lib/auth/verificaInSospeso";
 import { avviaIntervalloVisibile } from "@/lib/intervalloVisibile";
 import { isNative } from "@/lib/mobile/platform";
+import { ambitoUscita } from "@/lib/auth/uscita";
 
 // Sessione valida ma nessun ruolo (letto davvero, non in errore): è un account
 // senza azienda, tipicamente nato da «Continua con Google». Si chiude la
@@ -1561,7 +1562,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { disattivaPushNativa } = await import("@/lib/mobile/native-push");
       await disattivaPushNativa(utenteDaDisconnettere, true).catch((): void => undefined);
     }
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: ambitoUscita() });
     if (error) {
       toast.error("Disconnessione non confermata", { description: "Controlla la connessione e premi «Esci» di nuovo." });
       return;

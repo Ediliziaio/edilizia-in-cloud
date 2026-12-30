@@ -381,6 +381,17 @@ function ContenutoPurchaseOrderDetail() {
   };
 
   const handleStatusChange = async (ns: string) => {
+    // «Segna come ricevuto» carica da solo tutto ciò che manca: su un ordine arrivato in parte
+    // va detto prima, perché entra in magazzino e fa nascere il costo.
+    if (ns === "ricevuto" && (isItemsLoading || items.some((i) => Number(i.quantity_received ?? 0) < Number(i.quantity)))) {
+      const tutto = await confirm({
+        title: t("Segnare tutto come ricevuto?"),
+        description: t("Di {oda_number} non risulta arrivata tutta la merce: le quantità che mancano verranno registrate come ricevute. Se ne è arrivata solo una parte, usa «Arrivata merce».", { oda_number: String(order.oda_number ?? "") }),
+        confirmLabel: t("Registra tutto"),
+        cancelLabel: t("Indietro"),
+      });
+      if (!tutto) return;
+    }
     if (order.status === "bozza" && ns !== "annullato") {
       await controllaMisure(() => cambiaStato(ns));
       return;

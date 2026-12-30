@@ -13,8 +13,16 @@ import { ThumbsUp, ThumbsDown, Check } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useAuth } from "@/contexts/AuthContext";
 
+// Il voto serve a chi addestra Silvio: il database lo accetta solo dal superadmin
+// (`silvio_rate_response`). Agli utenti delle aziende i pollici davano «Errore rating».
 export function SilvioRatingButtons({ messageId }: { messageId: string }) {
+  const { role } = useAuth();
+  return role === "super_admin" ? <Pollici messageId={messageId} /> : null;
+}
+
+function Pollici({ messageId }: { messageId: string }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [rated, setRated] = useState<1 | 5 | null>(null);

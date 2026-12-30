@@ -12,6 +12,7 @@ import { ModalitaLavoroCard } from "@/components/orders/ModalitaLavoroCard";
 const m = vi.hoisted(() => ({
   quadro: {} as Record<string, unknown>,
   salvato: vi.fn(),
+  computoVero: true,
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -21,11 +22,13 @@ vi.mock("@tanstack/react-query", () => ({
     isPending: false,
     mutate: (v: unknown) => { void mutationFn; m.salvato(v); },
   }),
-  useQuery: () => ({ data: m.quadro, isError: false, isLoading: false }),
+  useQuery: ({ queryKey }: { queryKey: string[] }) =>
+    ({ data: queryKey[2] === "computo-vero" ? m.computoVero : m.quadro, isError: false, isLoading: false }),
 }));
 
 beforeEach(() => {
   m.salvato = vi.fn();
+  m.computoVero = true;
   m.quadro = { modalita: "semplice", suggerita: "semplice", ha_computo: false, ha_economia: false, si_puo_cambiare: true };
 });
 afterEach(cleanup);
@@ -69,4 +72,12 @@ it("quando la modalità è già quella che i dati dicono, nessun suggerimento", 
   m.quadro = { ...m.quadro, modalita: "computo", suggerita: "computo", ha_computo: true };
   draw();
   expect(screen.queryByText(/ha un computo/)).toBeNull();
+});
+
+it("senza un computo vero (solo lavori extra o listino) non lo dice e non lo suggerisce", () => {
+  m.computoVero = false;
+  m.quadro = { ...m.quadro, ha_computo: true, suggerita: "computo" };
+  draw();
+  expect(screen.queryByText(/ha un computo/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Passa a/ })).toBeNull();
 });

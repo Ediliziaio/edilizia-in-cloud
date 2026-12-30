@@ -80063,7 +80063,7 @@ const dizionario: Dizionario = {
   "Costo previsto (€) · solo per l'impresa": "Kosto e parashikuar (€) · vetëm për firmën",
   "Facoltativo, es. 350,00": "Opsionale, p.sh. 350,00",
   "Scrivi il costo totale per vedere il margine: qualche voce non ce l'ha.": "Shkruaj koston totale për të parë marzhin: disa zëra nuk e kanë.",
-  "Serve a vedere il margine. Il cliente non lo vede e non diventa un costo della commessa.": "Shërben për të parë marzhin. Klienti nuk e sheh dhe nuk bëhet kosto e porosisë.",
+  "Serve a vedere il margine. Il cliente non lo vede. Quando accetta diventa il costo previsto delle lavorazioni, non una spesa già fatta.": "Shërben për të parë marzhin. Klienti nuk e sheh. Kur pranon, bëhet kostoja e parashikuar e punimeve, jo një shpenzim i kryer.",
   "Nessuna data viene spostata.": "Asnjë datë nuk zhvendoset.",
   "Il contratto scende dell'importo e nelle Lavorazioni non nasce nessuna fase.": "Kontrata ulet me shumën dhe te Punimet nuk krijohet asnjë fazë.",
   "+{n} giorni": "+{n} ditë",
@@ -85074,5 +85074,12 @@ const dizionario: Dizionario = {
   "Usa questi codici per cercare l’articolo nelle giacenze e riconoscerlo nelle ricezioni da fatture e DDT.": "Përdori këto kode për ta kërkuar artikullin në gjendje dhe për ta njohur te pranimet nga faturat dhe fletëdërgesat.",
   "Verifica lo stato e i permessi nello Scadenzario.": "Kontrollo gjendjen dhe lejet te Afatet.",
   "{n} da verificare per codice, deposito o unità di misura.": "{n} për t'u kontrolluar: kodi, magazina ose njësia matëse.",
+  "Credito a tuo favore: {importo}": "Kredi në favorin tënd: {importo}",
+  "Segnare tutto come ricevuto?": "T'i shënoj të gjitha si të marra?",
+  "Di {oda_number} non risulta arrivata tutta la merce: le quantità che mancano verranno registrate come ricevute. Se ne è arrivata solo una parte, usa «Arrivata merce».": "Nuk rezulton se ka mbërritur i gjithë malli i {oda_number}: sasitë që mungojnë do të regjistrohen si të marra. Nëse ka mbërritur vetëm një pjesë, përdor «Malli mbërriti».",
+  "Registra tutto": "Regjistro të gjitha",
+  "C'è un costo più recente, dal {data}: salvando da prima, le variazioni successive vengono sostituite.": "Ka një kosto më të re, nga {data}: po ta ruash nga një datë më e hershme, ndryshimet e mëvonshme zëvendësohen.",
+  "La scadenza resta il {data}: se il file nuovo ne ha un'altra, correggila.": "Skadenca mbetet {data}: nëse skedari i ri ka një tjetër, korrigjoje.",
+  "Firmato dal cliente, manca il tecnico": "Nënshkruar nga klienti, mungon tekniku",
 };
 export default dizionario;

@@ -64,8 +64,11 @@ beforeEach(() => {
 });
 describe("isolated customer-link action", () => {
   it("sends only the selected customer, without financial or general edit fields", async () => {
+    const qc = client();
+    // La scheda del cliente nuovo era già stata letta: dopo il cambio va riletta.
+    qc.setQueryData(["scheda-cliente", "cliente2", "azienda"], []);
     render(
-      <QueryClientProvider client={client()}>
+      <QueryClientProvider client={qc}>
         <OrderCustomerChange {...base} />
       </QueryClientProvider>,
     );
@@ -81,6 +84,7 @@ describe("isolated customer-link action", () => {
       version: 3,
       patch: { customer_id: "cliente2" },
     });
+    expect(qc.getQueryState(["scheda-cliente", "cliente2", "azienda"])?.isInvalidated).toBe(true);
   });
   it("keeps the original expected version and draft after a concurrent change is rejected", async () => {
     const qc = client();

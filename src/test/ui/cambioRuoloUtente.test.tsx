@@ -182,6 +182,21 @@ describe("Scheda utente — il menu del ruolo", () => {
     expect(onChangeRole).toHaveBeenLastCalledWith("salesperson", null);
   }, TIMEOUT);
 
+  it("chi diventa Operatore tenendo i permessi attuali parte con fornitori e magazzino", async () => {
+    const onChangeRole = vi.fn();
+    const u = elena();
+    u.permissions = { ...DEFAULT_PERMISSIONS, can_view_marketing: true };
+    render(<UserRolesPermissionsTab user={u} onSave={vi.fn()} onChangeRole={onChangeRole} />);
+    await scegli(/Operatore/);
+    fireEvent.click(screen.getByRole("button", { name: /tieni i permessi attuali/ }));
+    const [ruolo, permessi] = onChangeRole.mock.calls[0];
+    expect(ruolo).toBe("company_staff");
+    expect(permessi).toEqual({
+      ...u.permissions, magazzino_campo: null,
+      can_view_warehouse: true, can_manage_warehouse_items: true, can_manage_suppliers: true,
+    });
+  }, TIMEOUT);
+
   it("riscegliere il ruolo attuale annulla la scelta in sospeso", async () => {
     render(<UserRolesPermissionsTab user={elena()} onSave={vi.fn()} onChangeRole={vi.fn()} />);
     await scegli(/Amministratore/);
