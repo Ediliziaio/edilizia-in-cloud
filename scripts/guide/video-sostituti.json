@@ -301,8 +301,8 @@
  "1803": "P1/IMP-1803.mp4",
  "1804": "P1/IMP-1804.mp4",
  "1805": "P1/IMP-1805.mp4",
- "126": "",
- "127": "",
+ "126": "P1/IMP-126.mp4",
+ "127": "P1/IMP-127.mp4",
  "128": "P1/IMP-128.mp4",
  "129": "P1/IMP-129.mp4",
  "514": "",
@@ -310,7 +310,7 @@
  "517": "",
  "519": "",
  "690": "",
- "743": "",
+ "743": "P1/IMP-743.mp4",
  "892": "",
  "14": "P1/IMP-14.mp4",
  "44": "P1/IMP-44.mp4",
@@ -365,7 +365,7 @@
   "893": "",
   "894": "",
   "1277": "",
-  "1278": "",
+  "1278": "P1/IMP-1278.mp4",
   "cli-azienda-referente-note": "P1/cli-azienda-referente-note.mp4",
   "cant-selezionare-subappalto": "P1/cant-selezionare-subappalto.mp4",
   "cant-stimare-ore-squadra": "P1/cant-stimare-ore-squadra.mp4",
@@ -521,5 +521,6 @@
   "454": "P1/IMP-454.mp4",
   "511": "P1/IMP-511.mp4",
   "556": "P1/IMP-556.mp4",
-  "546": "P1/IMP-546-v2.mp4"
+  "546": "P1/IMP-546-v2.mp4",
+  "comm-quanto-costera": "P1/comm-quanto-costera.mp4"
 }
