@@ -95,20 +95,6 @@ export interface LowStockAlert {
   section_name: string | null;
 }
 
-export interface LotBatch {
-  id: string;
-  company_id: string;
-  stock_item_id: string;
-  lot_number: string;
-  supplier_id: string | null;
-  received_date: string | null;
-  quantity: number;
-  unit_cost: number | null;
-  notes: string | null;
-  created_at: string;
-  supplier?: { name: string } | null;
-}
-
 export interface InventoryAuditItem {
   id: string;
   stock_item_id: string;
@@ -141,8 +127,6 @@ export const magazzinoKeys = {
     [...magazzinoKeys.all, "low-stock", companyId] as const,
   orderHistory: (companyId: string, orderId: string) =>
     [...magazzinoKeys.all, "order-history", companyId, orderId] as const,
-  lotBatches: (companyId: string, stockItemId?: string) =>
-    [...magazzinoKeys.all, "lot-batches", companyId, stockItemId ?? "all"] as const,
   audits: (companyId: string) =>
     [...magazzinoKeys.all, "audits", companyId] as const,
   stats: (companyId: string) =>
@@ -190,31 +174,6 @@ export function useLowStockAlerts(companyId: string | null) {
       }));
     },
     staleTime: 1000 * 60 * 5,
-  });
-}
-
-export function useLotBatches(companyId: string | null, stockItemId?: string) {
-  return useQuery({
-    queryKey: magazzinoKeys.lotBatches(companyId ?? "", stockItemId),
-    enabled: !!companyId,
-    queryFn: async (): Promise<LotBatch[]> => {
-      let query = supabase
-        .from("warehouse_lot_batches")
-        .select("*, supplier:suppliers(name)")
-        .eq("company_id", companyId!)
-        // La colonna e' received_date: "delivery_date" non esiste su
-        // warehouse_lot_batches e faceva fallire tutta la query (lotti vuoti).
-        .order("received_date", { ascending: false });
-
-      if (stockItemId) {
-        query = query.eq("stock_item_id", stockItemId);
-      }
-
-      const { data, error } = await query.limit(500);
-      if (error) throw error;
-      return (data ?? []) as any;
-    },
-    staleTime: 1000 * 60 * 10,
   });
 }
 
@@ -315,40 +274,6 @@ export function useUpdateOrderItemStatusMutation() {
       queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
     },
-  });
-}
-
-export function useAddLotBatchMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (
-      batch: Omit<LotBatch, "id" | "created_at" | "supplier">
-    ) => {
-      const { error } = await supabase
-        .from("warehouse_lot_batches")
-        .insert(batch as any);
-      if (error) throw error;
-
-      // Update parent stock with latest lot info
-      await supabase
-        .from("warehouse_stock")
-        .update({
-          last_lot_number: batch.lot_number,
-          // Su warehouse_stock la colonna si chiama last_delivery_date, sul
-          // lotto received_date: nomi diversi, stesso dato.
-          last_delivery_date: batch.received_date,
-          updated_at: new Date().toISOString(),
-        } as any)
-        .eq("id", batch.stock_item_id);
-    },
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: magazzinoKeys.lotBatches(variables.company_id, variables.stock_item_id),
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
-      toast.success("Lotto aggiunto");
-    },
-    onError: () => toast.error("Errore nell'aggiunta del lotto"),
   });
 }
 
