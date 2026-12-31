@@ -15,7 +15,7 @@ import { codiceUltimoMese, periodoDaCodice } from "@/lib/commercialista/chiusura
 import { controlliRevisione, situazioneRevisione } from "@/lib/commercialista/revisioneMese";
 import { seguitoDa } from "@/lib/commercialista/clientiStudio";
 import { aziendeOggi } from "@/lib/commercialista/oggiStudio";
-import { eAperta, filtraScadenze, GIORNI_INDIETRO, giorniDa, raggruppaScadenze } from "@/lib/commercialista/scadenzarioStudio";
+import { eAperta, filtraScadenze, GIORNI_INDIETRO, giorniDa, nelGruppo, raggruppaScadenze } from "@/lib/commercialista/scadenzarioStudio";
 import { dataBreve, giornoIso } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
@@ -73,19 +73,33 @@ export default function AccountantDashboard() {
     <div className="space-y-4">
       <StudioPageHeader title="Cruscotto" icon={LayoutDashboard} description={oggi.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         action={colleghi.data && colleghi.data.length > 1 && <FiltroPersona valore={chi} onChange={(v) => cambia({ chi: v })} colleghi={colleghi.colleghi} />} />
-      <OggiStudio righe={righeOggi} letture={lettureOggi} categoria={valore("oggi")} onCategoria={(v) => cambia({ oggi: v })} returnTo={returnTo} />
+      <OggiStudio ricerca={valore("cerca")} onRicerca={(cerca) => cambia({ cerca })} righe={righeOggi} letture={lettureOggi} categoria={valore("oggi")} onCategoria={(v) => cambia({ oggi: v })} returnTo={returnTo} />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Riquadro id="oggi-scadenze" titolo="Prossime scadenze" vai={`/commercialista/scadenzario${conChi}`} testoVai="Scadenzario">
+        <Riquadro id="oggi-scadenze" titolo="Scadenze aperte" vai={`/commercialista/scadenzario${conChi}`} testoVai="Scadenzario">
           <StatoLettura q={scadenzario}>
             {gruppi.length === 0 ? <p className={niente}>Niente da chiudere nei prossimi 30 giorni.</p> : (
+              <>
+              <div className="grid grid-cols-3 gap-1 border-b bg-muted/30 p-2">
+                {[["ritardo", "In ritardo"], ["oggi", "Oggi"], ["senza", "Senza incaricato"]].map(([stato, label]) => {
+                  const numero = voci.filter((v) => nelGruppo(v, stato, iso)).length;
+                  return (
+                    <Link key={stato} to={`/commercialista/scadenzario?stato=${stato}${chi ? `&chi=${encodeURIComponent(chi)}` : ""}`}
+                      className="rounded-md px-1 py-2 text-center text-xs hover:bg-background hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      <span className={cn("block text-xl font-semibold tabular-nums", stato === "ritardo" && numero > 0 && "text-red-700 dark:text-red-300")}>{numero}</span>
+                      {label}
+                    </Link>
+                  );
+                })}
+              </div>
               <ul className="divide-y">{gruppi.slice(0, QUANTI).map((g) => (
                 <li key={g.k} className="flex gap-3 px-3 py-2 text-sm sm:px-4">
-                  <span className={cn("w-20 shrink-0 tabular-nums", g.data < iso ? "font-medium text-red-700 dark:text-red-300" : "text-muted-foreground")}>{dataBreve(g.data)}</span>
-                  <span className="min-w-0 flex-1"><Link className="font-medium hover:underline" to={`/commercialista/scadenzario?q=${encodeURIComponent(g.titolo)}${chi ? `&chi=${encodeURIComponent(chi)}` : ""}`}>{g.titolo}</Link>
+                  <span className={cn("w-24 shrink-0 tabular-nums", g.data < iso ? "font-medium text-red-700 dark:text-red-300" : "text-muted-foreground")}>{dataBreve(g.data)}</span>
+                  <span className="min-w-0 flex-1"><Link className="break-words font-medium hover:underline" to={`/commercialista/scadenzario?data=${g.data}&titolo=${encodeURIComponent(g.titolo)}${chi ? `&chi=${encodeURIComponent(chi)}` : ""}`}>{g.titolo}</Link>
                     <span className="block break-words text-xs text-muted-foreground">{g.voci.length <= 3 ? g.voci.map((v) => v.cliente).join(", ") : `${g.voci.slice(0, 2).map((v) => v.cliente).join(", ")} e altri ${g.voci.length - 2}`}</span></span>
                 </li>
               ))}</ul>
+              </>
             )}
             {gruppi.length > QUANTI && <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">Altre {gruppi.length - QUANTI} nello scadenzario.</p>}
           </StatoLettura>

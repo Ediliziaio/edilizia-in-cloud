@@ -104,6 +104,14 @@ export default function AccountantClient() {
             </label>
           </div>
 
+          <nav aria-label="Azioni rapide del cliente" className="flex flex-wrap gap-2 print:hidden">
+            <Button asChild variant="outline"><Link to={`/commercialista/scadenzario?cliente=${companyId}&giorni=90`}>Scadenze aperte ({aperte.length})</Link></Button>
+            <Button asChild variant="outline"><Link to={`/commercialista/chiusure?cliente=${companyId}`}>Revisione</Link></Button>
+            <Button asChild variant="outline"><Link to={`/commercialista/report?cliente=${companyId}`}>Report al titolare</Link></Button>
+            <Button asChild variant="outline"><Link to={`/commercialista/esportazioni?cliente=${companyId}`}>Esporta documenti</Link></Button>
+            <Button asChild variant="outline"><Link to={`${returnTo}#messaggi`}>Messaggi</Link></Button>
+          </nav>
+
           <StatoLettura q={andamento}>
             <FasciaNumeri>
               <Numero titolo={`Imponibile emesso ${anno}`} valore={formatCurrency(a.totale("emesse_imponibile"))} nota={a.confronto("emesse_imponibile") ?? `${formatCount(a.totale("emesse"))} documenti`} />
@@ -130,8 +138,8 @@ export default function AccountantClient() {
 
               <section aria-labelledby="scadenze-cliente" className={cn(riquadro, "overflow-hidden")}>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 sm:px-4">
-                  <h2 id="scadenze-cliente" className="text-base font-semibold">Scadenze da chiudere, prossimi 90 giorni</h2>
-                  <Link className={cn(collegamento, "text-xs print:hidden")} to={`/commercialista/scadenzario?cliente=${companyId}`}>Apri nello scadenzario</Link>
+                  <h2 id="scadenze-cliente" className="text-base font-semibold">Scadenze aperte e arretrati fino al {dataBreve(giorniDa(oggiIso, 90))}</h2>
+                  <Link className={cn(collegamento, "text-xs print:hidden")} to={`/commercialista/scadenzario?cliente=${companyId}&giorni=90`}>Apri nello scadenzario</Link>
                 </div>
                 {aperte.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nessuna scadenza aperta.{!cliente.iva_periodicita && " Le date IVA compaiono quando l’azienda imposta la periodicità."}</p>
                   : <ElencoScadenze voci={aperte} colleghi={colleghi} oggi={oggiIso} mostraCliente={false} />}
@@ -163,11 +171,6 @@ export default function AccountantClient() {
               <nav aria-labelledby="vai-a" className={cn(riquadro, "p-3 sm:p-4 print:hidden")}>
                 <h2 id="vai-a" className="text-sm font-semibold">Vai nell’azienda</h2>
                 <ul className="mt-2 grid grid-cols-2 gap-x-3 text-sm lg:grid-cols-1">{PAGINE_CLIENTE.map((p) => <li key={p.pagina}><Link className={cn(collegamento, "block py-1")} to={apri(p.pagina)}>{p.label}</Link></li>)}</ul>
-                <ul className="mt-2 grid grid-cols-2 gap-x-3 border-t pt-2 text-sm lg:grid-cols-1">
-                  <li><Link className={cn(collegamento, "block py-1")} to={`/commercialista/chiusure?cliente=${companyId}`}>Revisione del periodo</Link></li>
-                  <li><Link className={cn(collegamento, "block py-1")} to={`/commercialista/report?cliente=${companyId}`}>Report al titolare</Link></li>
-                  <li><Link className={cn(collegamento, "block py-1")} to={`/commercialista/esportazioni?cliente=${companyId}`}>Esporta documenti</Link></li>
-                </ul>
               </nav>
               <section aria-labelledby="richieste-cliente" className={cn(riquadro, "p-3 text-sm sm:p-4")}>
                 <h2 id="richieste-cliente" className="font-semibold">Le mie richieste aperte</h2>
