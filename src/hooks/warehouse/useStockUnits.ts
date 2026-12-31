@@ -9,6 +9,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { COLONNE_MATRICOLA } from "@/lib/magazzino/letturaCostiMagazzino";
 import { queryKeys } from "@/lib/queryKeys";
 import { toast } from "sonner";
 
@@ -103,7 +104,7 @@ export function useStockUnitsMutations() {
           company_id: effectiveCompany.id,
           status: "available" as const,
         })
-        .select()
+        .select(COLONNE_MATRICOLA)
         .single();
       if (error) throw error;
       return data as unknown as StockUnit;
@@ -132,7 +133,7 @@ export function useStockUnitsMutations() {
         .from("stock_units")
         .update({ status: input.status, ...input.extra })
         .eq("id", input.id)
-        .select()
+        .select(COLONNE_MATRICOLA)
         .single();
       if (error) throw error;
       return data as unknown as StockUnit;
@@ -277,10 +278,10 @@ export function useAssignSerialsToOrderItem() {
         .eq("company_id", companyId)
         .eq("status", "available")
         .in("id", disponibili.map((unit) => unit.id))
-        .select("*");
+        .select(COLONNE_MATRICOLA);
       if (error) throw error;
 
-      assigned.push(...((updated ?? []) as StockUnit[]));
+      assigned.push(...((updated ?? []) as unknown as StockUnit[]));
       const assegnati = new Set(assigned.map((unit) => unit.id));
       const cambiati = disponibili.filter((unit) => !assegnati.has(unit.id));
       if (cambiati.length) {
@@ -471,7 +472,7 @@ export function useAssignSerialsToLotto() {
           .from("stock_units")
           .update({ lotto_id: lottoId })
           .in("id", toAssign)
-          .select();
+          .select(COLONNE_MATRICOLA);
         if (updateErr) throw updateErr;
         assigned = (updated ?? []) as unknown as StockUnit[];
       }
@@ -514,7 +515,7 @@ export function useUnassignSerial() {
           reserved_order_item_id: null,
         })
         .eq("id", unitId)
-        .select()
+        .select(COLONNE_MATRICOLA)
         .single();
       if (error) throw error;
       return data as unknown as StockUnit;
