@@ -60,7 +60,10 @@ export function definizioneMateriale(id: string): Materiale3D | undefined {
     const [, materiale, colore] = arredo;
     const base = MATERIALI[materiale];
     if (!base) return;
-    const tessitura = base.tessitura ? { ...base.tessitura, tinta: colore } : undefined;
+    // I rivestimenti già personalizzati conservano la trama e la scala della tinta originale.
+    const baseTinta = base.tessitura?.trama === "boucle" && materiale !== "lenzuola"
+      ? { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } : base.tessitura;
+    const tessitura = baseTinta ? { ...baseTinta, tinta: colore } : undefined;
     return { ...base, colore, finituraProgetto: true, ...(tessitura ? { tessitura } : {}) };
   }
   return MATERIALI[id];
@@ -171,15 +174,15 @@ export const MATERIALI: Record<string, Materiale3D> = {
   legno: { nome: "Legno", colore: "#9c744e", opacita: 1, ruvidita: .54, tessitura: { trama: "legno", metri: [.55, 1.2] } },
   rovere_chiaro: { nome: "Rovere chiaro opaco", colore: "#c6a781", opacita: 1, ruvidita: .57,
     tessitura: { trama: "impiallacciatura", metri: CAMPIONI_PBR.impiallacciatura.metri, tinta: "#ffffff" } },
-  tessuto: { nome: "Tessuto", colore: "#d4c4af", opacita: 1, ruvidita: .89, tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
+  tessuto: { nome: "Tessuto", colore: "#d4c4af", opacita: 1, ruvidita: .89, tessitura: { trama: "boucle", metri: CAMPIONI_PBR.boucle.metri } },
   lino_tenda: { nome: "Lino della tenda", colore: "#e8ddc7", opacita: 1, ruvidita: .85, doppioLato: true,
     tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
   terracotta: { nome: "Terracotta", colore: "#b87657", opacita: 1, ruvidita: .79 },
-  tessuto_divano: { nome: "Tessuto verde ardesia", colore: "#65776d", opacita: 1, ruvidita: .92, tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
-  tessuto_cuscino: { nome: "Tessuto verde salvia", colore: "#829180", opacita: 1, ruvidita: .9, tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
-  lenzuola: { nome: "Lenzuola", colore: "#eef0f2", opacita: 1, ruvidita: .92, tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
-  copriletto: { nome: "Copriletto in lino", colore: "#a6ad9c", opacita: 1, ruvidita: .91, tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
-  lino_avorio: { nome: "Lino avorio", colore: "#ddd0b5", opacita: 1, ruvidita: .92, tessitura: { trama: "tessuto", metri: CAMPIONI_PBR.tessuto.metri } },
+  tessuto_divano: { nome: "Tessuto verde ardesia", colore: "#65776d", opacita: 1, ruvidita: .92, tessitura: { trama: "boucle", metri: CAMPIONI_PBR.boucle.metri } },
+  tessuto_cuscino: { nome: "Tessuto verde salvia", colore: "#829180", opacita: 1, ruvidita: .9, tessitura: { trama: "lino", metri: CAMPIONI_PBR.lino.metri } },
+  lenzuola: { nome: "Lenzuola", colore: "#eef0f2", opacita: 1, ruvidita: .92, tessitura: { trama: "boucle", metri: CAMPIONI_PBR.boucle.metri } },
+  copriletto: { nome: "Copriletto in lino", colore: "#a6ad9c", opacita: 1, ruvidita: .91, tessitura: { trama: "lino", metri: CAMPIONI_PBR.lino.metri } },
+  lino_avorio: { nome: "Lino avorio", colore: "#ddd0b5", opacita: 1, ruvidita: .92, tessitura: { trama: "lino", metri: CAMPIONI_PBR.lino.metri } },
   libro_ruggine: { nome: "Copertina terracotta", colore: "#904f3d", opacita: 1, ruvidita: .73 },
   libro_verde: { nome: "Copertina salvia", colore: "#65775f", opacita: 1, ruvidita: .74 },
   libro_tela: { nome: "Copertina in tela", colore: "#b3a594", opacita: 1, ruvidita: .85 },

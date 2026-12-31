@@ -1,6 +1,8 @@
 import { MODELLI_CATALOGO_3D } from "../../../../shared/planimetrie/modelliArredo";
 
 export const CAMPIONI_PBR: Readonly<Record<string, { metri: [number, number]; rilievo: number; fonte: string }>> = {
+  lino: { metri: [.65, .65], rilievo: .72, fonte: "Fabric036" },
+  boucle: { metri: [.55, .55], rilievo: .86, fonte: "Fabric019" },
   tessuto: { metri: [.4, .4], rilievo: .75, fonte: "Fabric062" },
   rovere: { metri: [1.8, 1.8], rilievo: .52, fonte: "WoodFloor051" },
   marmo: { metri: [2.4, 2.4], rilievo: .25, fonte: "Marble012" },

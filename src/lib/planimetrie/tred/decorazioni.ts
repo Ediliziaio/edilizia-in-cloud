@@ -50,6 +50,12 @@ export function costruisciQuadro(centro: Posa, r: number, l: number, p: number, 
   const altezza = Math.min(l * .89, h * .62), base = h - altezza;
   const cornice = Math.min(.019, Math.min(l, altezza) * .075);
   fabbrica("rovere_chiaro").scatola(centro.x, centro.z, base, l, p * .85, altezza, r, 0, -p * .075, 0, cornice * .27);
+  // Passe-partout incassato e listelli in rilievo per dare profondità anche di profilo.
+  const legno = fabbrica("rovere_chiaro");
+  for (const lato of [-1, 1]) {
+    legno.scatola(centro.x, centro.z, base, cornice, p*.20, altezza, r, lato*(l-cornice)/2, p*.4, 0, cornice*.08);
+    legno.scatola(centro.x, centro.z, base + (lato > 0 ? altezza-cornice : 0), l-2*cornice, p*.20, cornice, r, 0, p*.4, 0, cornice*.08);
+  }
   const tela = fabbrica("carta");
   tela.scatola(centro.x, centro.z, base + cornice, l - 2 * cornice, p * .09, altezza - 2 * cornice, r, 0, p * .368);
   const colore = (mat: string, x: number, y: number, rx: number, ry: number, strato: number) => {

@@ -174,7 +174,7 @@ function vistaAutorimessa(pianta: PiantaPer3D, vista: Vista3D, contorno: V2[], e
 }
 
 /** Cerca un punto libero e guarda sanitari/scrivania, senza spostare alcun oggetto. */
-export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzioni: { vista?: Vista3D; aspetto?: number; fov?: number; verticale?: boolean; arredoId?: string } = {}): Telecamera3D {
+export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzioni: { vista?: Vista3D; aspetto?: number; fov?: number; verticale?: boolean; panoramica?: boolean; arredoId?: string } = {}): Telecamera3D {
   const locale = pianta.locali.find((l) => l.id === localeId);
   if (!locale) throw new Error("Stanza non trovata per l'inquadratura.");
   const { fov = locale.destinazione === "bagno" ? 78 : 70, aspetto = 1.5, vista = "fatto" } = opzioni;
@@ -198,14 +198,19 @@ export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzi
     ? [[messaAFuoco.centro.x, messaAFuoco.h * .55, messaAFuoco.centro.y]]
     : [centro, ...elementi.filter((e) => e.peso >= 3).flatMap((e) => [.3, .6].map((q): V3 => [centro[0] * (1 - q) + e.centro.x * q, centro[1], centro[2] * (1 - q) + e.centro.y * q]))];
   const aperture = apertureDelLocale(pianta, locale.id, vista);
+  const ampia = opzioni.panoramica && !messaAFuoco && !bagno && !opzioni.arredoId;
+  const finestre = aperture.filter(a => a.tipo === "finestra" || a.tipo === "portafinestra");
+  if (ampia) for (const { angoli: [a, , b] } of finestre) {
+    sguardi.push([centro[0] * .64 + (a[0] + b[0]) * .18, centro[1], centro[2] * .64 + (a[2] + b[2]) * .18]);
+  }
   let migliore = base, punteggio = -Infinity;
   for (const p of puntiCamera(pianta, vista, contorno, elementi, .12)) {
     for (const guarda of sguardi) {
       const distanza = Math.hypot(guarda[0] - p.x, guarda[2] - p.y);
       if (distanza < .7) continue;
-      const altezzaOcchi = Math.min(messaAFuoco ? Math.min(ALTEZZA_OCCHI, 1.02 + messaAFuoco.h * .45) : bagno && !opzioni.verticale ? 1.85 : ALTEZZA_OCCHI, locale.altezza / 100 * .7);
-      const inclinazione = bagno ? Math.min(.42, distanza * .16) : Math.min(.18, distanza * .052);
-      const t: Telecamera3D = { posizione: [p.x, altezzaOcchi, p.y], guarda: opzioni.verticale && !messaAFuoco ? [guarda[0], altezzaOcchi - inclinazione, guarda[2]] : guarda, fov };
+      const altezzaOcchi = Math.min(ampia ? 1.48 : messaAFuoco ? Math.min(ALTEZZA_OCCHI, 1.02 + messaAFuoco.h * .45) : bagno && !opzioni.verticale ? 1.85 : ALTEZZA_OCCHI, locale.altezza / 100 * .7);
+      const inclinazione = ampia ? distanza * .105 : bagno ? Math.min(.42, distanza * .16) : Math.min(.18, distanza * .052);
+      const t: Telecamera3D = { posizione: [p.x, altezzaOcchi, p.y], guarda: (ampia || opzioni.verticale) && !messaAFuoco ? [guarda[0], altezzaOcchi - inclinazione, guarda[2]] : guarda, fov };
       const visibili = stimaVisibilitaArredi(elementi, contorno, t, aspetto);
       let s = visibili.reduce((n, e) => n + e.peso * (e.quotaVisibile - e.quotaDietroVetro * .6) + (e.quotaVisibile >= .5 ? .6 : 0), 0);
       // Un arredo principale nascosto vale più di un'inquadratura con più finestre.
@@ -214,6 +219,29 @@ export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzi
       s += visibili.filter((e) => e.peso >= 3).reduce((n, e) => n + e.peso * Math.sqrt(e.areaNelFotogramma) * e.quotaVisibile * 2, 0);
       s -= visibili.filter((e) => e.peso < 3).reduce((n, e) => n + e.areaNelFotogramma * 8, 0);
       s += aperture.filter((a) => { const q = proietta(t, aspetto, a.angoli[0].map((v, k) => (v + a.angoli[2][k]) / 2) as V3); return q.profondita > .2 && Math.abs(q.x) < .9 && Math.abs(q.y) < .9; }).length * .2;
+      if (ampia) {
+        if (aspetto < .8) {
+          for (const e of elementi) {
+            if (e.tipo !== "divano" && e.tipo !== "letto" && e.tipo !== "armadio") continue;
+            const q = proietta(t, aspetto, [e.centro.x, e.h * .65, e.centro.y]);
+            if (q.profondita <= .2) continue;
+            const centrale = Math.max(0, 1 - Math.abs(q.x));
+            s += centrale * (e.tipo === "armadio" ? -8 : 9);
+          }
+        }
+        // Conserva contesto ai lati del soggetto anche durante la panoramica.
+        s += Math.min(4, distanza) * 1.35;
+        for (const e of visibili) if (e.peso >= 3) s -= 18 * Math.max(0, e.areaNelFotogramma - .29);
+        for (const e of elementi) {
+          if (e.tipo !== "divano" && e.tipo !== "letto") continue;
+          const lato = coordinateLocali(p, e).y;
+          if (lato < 0) s -= aspetto < .8 ? 35 : 5;
+        }
+        for (const a of finestre) {
+          const q = proietta(t, aspetto, a.angoli[0].map((v, k) => (v + a.angoli[2][k]) / 2) as V3);
+          if (q.profondita > .6 && Math.abs(q.x) < .78 && Math.abs(q.y) < .78) s += 2.4;
+        }
+      }
       if (messaAFuoco) {
         const soggetto = visibili.find(e => e.id === messaAFuoco.elemento.id)!;
         s = s * .08 + 30 * soggetto.quotaVisibile + 5 * Math.sqrt(soggetto.areaNelFotogramma) - 12 * soggetto.quotaDietroVetro;

@@ -57,6 +57,7 @@ export interface AperturaPer3D {
   fisso?: boolean;
   /** Lato delle cerniere per la posizione della maniglia. */
   cardineP2?: boolean;
+  latoApertura?: "sinistra" | "destra";
   /** Oscurante e cassonetto scelti da chi ha fatto la pianta (tapparella, veneziana, persiana, scuri). */
   oscurante?: { tipo: "tapparella" | "veneziana" | "persiana" | "scuro"; ante: number; cassonetto?: { tipo: "monoblocco" | "a_filo" | "esterno"; altezza: number; profondita: number } };
   /** Zanzariera (sul filo interno del vano); `altezzaPersa` = cm presi in testa da un cassonetto monoblocco. */

@@ -1,3 +1,6 @@
+import type { StileVideo } from "./tred/allestisciVideo";
+import { LUCI_RENDER_LOCALE, NOMI_LUCE_RENDER_LOCALE, type LuceRenderLocale } from "../../../shared/planimetrie/renderLocale";
+import { leggiAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import {MatitaVideo} from "./MatitaVideo";
 import {direzione} from "@/lib/planimetrie/trattoCamera";
 import {Pencil} from "lucide-react";
@@ -28,6 +31,7 @@ import { pianiDaPlanimetria } from "@/lib/planimetrie/tred";
 import {
   durataCasa,
   massimoScene,
+  tourAutomatico,
   movimenti,
   type FormatoCasa,
   type Movimento,
@@ -104,6 +108,16 @@ export default function VideoCasaDialog({
       bozza?.scene ??
       stanze.filter((s) => s.piano === livello && s.locale === locale),
   );
+  const [luce, impostaLuce] = useState<LuceRenderLocale>(() => leggiAspetto().luce ?? "giorno");
+  const [stile, impostaStile] = useState<StileVideo>("originale");
+  const [animaInterni, anima] = useState(false);
+  const [dissolvenza, sfuma] = useState(true);
+  async function sceneLocali() {
+    if (stile === "originale") return scene;
+    const { allestisciVideo } = await import("./tred/allestisciVideo");
+    return allestisciVideo(documento, scene, stile, vista === "fatto" ? undefined : ambito.slice(9));
+  }
+  const [schede, mostraSchede] = useState(false);
   const [hd, qualita] = useState(false);
   const [formato, orienta] = useState<FormatoCasa>(bozza?.formato ?? "16:9");
   const [nota, setNota] = useState(
@@ -158,12 +172,14 @@ export default function VideoCasaDialog({
         const ingresso = restanti.findIndex(s=>/ingresso|entrata/i.test(s.nome));
         if (ingresso>0) restanti.unshift(...restanti.splice(ingresso,1));
       }
-      nuove.push(restanti.shift()!);
+      const tappa = restanti.shift()!;
+      nuove.push({ ...tappa, movimento: nuove.length % 2 ? "sinistra" : "destra" });
     }
     modifica(nuove);
   }
   function modifica(nuove: ScenaCasa[]) {
     if (stato) return;
+    mostraFoto(undefined);
     ricorda(scene);
     salva(undefined);
     segnala("");
@@ -188,7 +204,7 @@ export default function VideoCasaDialog({
     mostraFoto(undefined);
     try {
       const { anteprimaScena } = await import("./tred/filmatoCasa");
-      const blob = await anteprimaScena(s, vista, formato,matita?null:0);
+      const blob = await anteprimaScena((await sceneLocali())[i] ?? s, vista, formato, matita ? null : 0, schede, hd, luce);
       if (!c.signal.aborted) mostraFoto({ blob, matita,nome: i + 1 + ". " + s.nome });
     } catch {
       if (!c.signal.aborted)
@@ -208,13 +224,17 @@ export default function VideoCasaDialog({
     try {
       const { filmatoCasa } = await import("./tred/filmatoCasa");
       const risultato = await filmatoCasa(
-        scene,
+        film ? await sceneLocali() : scene,
         vista,
         formato,
         film,
         c.signal,
         (n, p) => mostra(`Scena ${n} di ${scene.length} · ${Math.round(((n-1)*100+p)/scene.length)}%`),
         hd,
+        schede,
+        luce,
+        dissolvenza,
+        animaInterni,
       );
       if (c.signal.aborted) return;
       if (film) salva(risultato);
@@ -278,10 +298,12 @@ export default function VideoCasaDialog({
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" disabled={!!stato || scene.length>=massimoScene || !presenti.some(s=>ordine(s.id)<0)}
                 onClick={completaPiano}>Suggerisci scene del piano</Button>
+              <Button size="sm" variant="outline" disabled={!!stato || scene.length >= massimoScene || !stanze.some(s => ordine(s.id) < 0)}
+                onClick={() => modifica(tourAutomatico(stanze, scene))}>Completa tour della casa</Button>
               {precedente && <Button size="sm" variant="ghost" disabled={!!stato} onClick={()=>{modifica(precedente);ricorda(undefined);}}>Annulla modifica</Button>}
               <span className="text-xs text-muted-foreground">{scene.length}/{massimoScene} scene · {presenti.filter(s=>ordine(s.id)<0).length} ambienti fuori sequenza sul piano</span>
             </div>
-            <p className="text-xs text-muted-foreground">Il suggerimento aggiunge le stanze vicine con uno stacco tra riprese. Le linee indicano l’ordine di montaggio.</p>
+            <p className="text-xs text-muted-foreground">Il tour conserva le scene scelte e completa la sequenza con ambienti diversi, anche su più piani. Le linee indicano l’ordine di montaggio.</p>
             <div className="grid min-h-48 place-items-center rounded-xl border bg-slate-50 p-3">
               {presenti.length ? (
                 <svg
@@ -385,6 +407,7 @@ export default function VideoCasaDialog({
                 onChange={(e) => {
                   conserva(scene, e.target.value as FormatoCasa);
                   orienta(e.target.value as FormatoCasa);
+                  mostraFoto(undefined);
                   salva(undefined);
                 }}
               >
@@ -395,10 +418,49 @@ export default function VideoCasaDialog({
             <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
               Qualità video 3D
               <select aria-label="Qualità video 3D" className="max-w-full rounded border bg-background p-2" value={hd?"hd":"rapida"}
-                onChange={e=>{qualita(e.target.value==="hd");salva(undefined);segnala("");}}>
+                onChange={e=>{qualita(e.target.value==="hd");mostraFoto(undefined);salva(undefined);segnala("");}}>
                 <option value="rapida">Rapida · 360p · 12 fps</option>
                 <option value="hd">HD · 720p · 24 fps</option>
               </select>
+            </label>
+            <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              Arredo della visita
+              <select className="max-w-full rounded border bg-background p-2" value={stile} onChange={e => {
+                impostaStile(e.target.value as StileVideo);
+                mostraFoto(undefined);
+                salva(undefined);
+              }}>
+                <option value="originale">Come da planimetria</option>
+                <option value="organico">Completa · rovere e lino</option>
+                <option value="contemporaneo">Completa · contemporaneo</option>
+              </select>
+            </label>
+            {stile !== "originale" && <p className="text-xs text-muted-foreground">Proposta illustrativa per anteprima e video 3D. Pianta, computo e scene per l’AI restano invariati.</p>}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={dissolvenza} onChange={e => { sfuma(e.target.checked); salva(undefined); }} />
+              Dissolvenza tra le scene
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={animaInterni} onChange={e => { anima(e.target.checked); salva(undefined); }} />
+              Anima le tende e le porte a battente libere nel video
+            </label>
+            <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              Illuminazione video 3D
+              <select className="rounded border bg-background p-2" value={luce} onChange={e => {
+                impostaLuce(e.target.value as LuceRenderLocale);
+                mostraFoto(undefined);
+                salva(undefined);
+              }}>
+                {LUCI_RENDER_LOCALE.map(l => <option key={l} value={l}>{NOMI_LUCE_RENDER_LOCALE[l]}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={schede} onChange={e => {
+                mostraSchede(e.target.checked);
+                mostraFoto(undefined);
+                salva(undefined);
+              }} />
+              Mostra nome, m² e pianta della stanza nel video 3D
             </label>
             {hd && <p className="text-xs text-muted-foreground">La qualità HD richiede più tempo e memoria. Tieni aperta la scheda durante la creazione.</p>}
             {!scene.length && (

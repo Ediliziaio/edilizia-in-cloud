@@ -337,7 +337,7 @@ export interface Aspetto {
   libera(): void;
 }
 
-interface FinestraLuce { centro: V3; fuori: [number, number] }
+interface FinestraLuce { davanzale: number; larghezza: number; altezza: number; centro: V3; fuori: [number, number] }
 
 /** La luce diurna entra dal vano più grande della stanza, dal lato opposto alla sua faccia interna. */
 export function finestraPerLuce(pianta: PiantaPer3D, localeId: string, vista: Vista3D, quotaPiano = 0): FinestraLuce | undefined {
@@ -355,7 +355,7 @@ export function finestraPerLuce(pianta: PiantaPer3D, localeId: string, vista: Vi
   const nx = -dz / lungo, nz = dx / lungo;
   const dentro = (centro[0] - muro.a.x / 100) * nx + (centro[2] - muro.a.y / 100) * nz;
   const segno = dentro >= 0 ? -1 : 1;
-  return { centro, fuori: [nx * segno, nz * segno] };
+  return { davanzale: vano.davanzale_cm / 100, larghezza: vano.larghezza_cm / 100, altezza: vano.altezza_cm / 100, centro, fuori: [nx * segno, nz * segno] };
 }
 
 let profiliLuminosiInizializzati = false;
@@ -412,6 +412,11 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
   let oraCielo: string | null = null;
   let scenaLed: Scena3D | null = null;
   let posizioniLed: ReturnType<typeof sorgentiLed> = [];
+  const riflesso = new THREE.RectAreaLight("#ffd6a5", 0);
+  riflesso.name = "Luce riflessa dal pavimento";
+  const luceVano = new THREE.RectAreaLight();
+  luceVano.name = "Luce diffusa dal vano";
+  const bulbi = Array.from({ length: 2 }, () => new THREE.PointLight("#ffca87", 0, 2.6, 2));
   const luciLed = Array.from({ length: 3 }, () => new THREE.RectAreaLight("#ffd8a8", 0, 1, .12));
   let raggioPrato = 0;
   let tramaPrato: THREE.Texture | null = null;
@@ -535,7 +540,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
   };
 
   const rimuoviAlberi = () => {
-    alberi?.traverse((o) => { if (o instanceof THREE.InstancedMesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+    alberi?.traverse((o) => { if (o instanceof THREE.InstancedMesh) { o.dispose(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
     if (alberi) scene.remove(alberi);
     alberi = null;
     scenaAlberi = null;
@@ -548,7 +553,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
     if (!ammetteAlberiDiContesto(scena)) return;
     const posti = postiAlberi(scena.limiti);
     if (!posti.length) return;
-    const alberiVeri = posti.filter((p) => !p.cespuglio), cespugli = posti.filter((p) => p.cespuglio);
+    const alberiVeri = posti.filter((p) => !p.cespuglio);
     const g = new THREE.Group();
     g.name = "Alberi";
     const tronco = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.14, 1, 7), new THREE.MeshStandardMaterial({ color: "#6b4f37", roughness: 1 }), Math.max(1, alberiVeri.length));
@@ -576,10 +581,70 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       colore.setHSL(0.25 + a.tinta * 0.06, 0.5 + a.tinta * 0.12, 0.33 + a.tinta * 0.1);
       chiome2.setColorAt(i, colore);
     });
-    for (const o of [tronco, chiome, chiome2]) { o.castShadow = true; o.receiveShadow = true; o.instanceMatrix.needsUpdate = true; }
+    // Piccoli gruppi irregolari sul profilo, con un solo disegno aggiuntivo per l'intero giardino.
+    const corona = new THREE.IcosahedronGeometry(1, 1);
+    const vertici = corona.getAttribute("position");
+    for (let i = 0; i < vertici.count; i++) {
+      const x = vertici.getX(i), y = vertici.getY(i), z = vertici.getZ(i);
+      const volume = 1 + .16 * Math.sin(9 * x + 17 * z) * Math.cos(11 * y - 4 * x);
+      vertici.setXYZ(i, x * volume, y * volume, z * volume);
+    }
+    corona.computeVertexNormals();
+    const foglie = new THREE.InstancedMesh(corona, new THREE.MeshStandardMaterial({ roughness: 1 }), posti.length * 52 + 180);
+    const rnd = generatore(819);
+    posti.forEach((a, i) => {
+      for (let j = 0; j < 52; j++) {
+        const y = rnd() * 2 - 1, az = j * 2.4, r = a.raggioChioma;
+        const d = Math.sqrt(1 - y * y) * r * (.81 + rnd() * .24);
+        p.set(a.x + d * Math.cos(az), a.altezzaTronco + r * (a.cespuglio ? .6 + .7 * y : .84 + y), a.z + d * Math.sin(az));
+        s.setScalar(r * (.18 + .21 * rnd()));
+        s.y *= .78;
+        foglie.setMatrixAt(i * 52 + j, m4.compose(p, q, s));
+        foglie.setColorAt(i * 52 + j, colore.setHSL(.21 + a.tinta * .07, .39, .24 + y * .065 + rnd() * .12));
+      }
+    });
+    // Fondale oltre il lotto. Non aggiunge geometria alla pianta o al computo.
+    const { min, max } = scena.limiti;
+    const r = Math.max(4, Math.hypot(max[0] - min[0], max[2] - min[2]) / 2);
+    for (let i = 0; i < 180; i++) {
+      const a = i * 2 * Math.PI / 180, d = r * (3.4 + rnd() * .8);
+      const h = Math.min(7, r * (.22 + .24 * rnd() + .10 * Math.sin(7 * a)));
+      p.set((min[0] + max[0]) / 2 + d * Math.cos(a), h * .38, (min[2] + max[2]) / 2 + d * Math.sin(a));
+      s.set(r * .17, h * .68, r * .16);
+      foglie.setMatrixAt(posti.length * 52 + i, m4.compose(p, q, s));
+      foglie.setColorAt(posti.length * 52 + i, colore.setHSL(.23 + rnd() * .08, .27, .23 + rnd() * .12));
+    }
+    // Rami e ciuffi di foglie sui bordi, con due sole chiamate di disegno per tutta la scena.
+    const rami = new THREE.InstancedMesh(new THREE.CylinderGeometry(.026, .062, 1, 5),
+      new THREE.MeshStandardMaterial({ color: "#674e38" }), alberiVeri.length * 5);
+    const ciuffi = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+      new THREE.MeshStandardMaterial({ roughness: .88 }), posti.length * 240);
+    const alto = new THREE.Vector3(0, 1, 0);
+    alberiVeri.forEach((a, i) => {
+      for (let j = 0; j < 5; j++) {
+        const az = j * 2.4 + a.tinta * 6;
+        const ramo = new THREE.Vector3(Math.cos(az)*.57, .81, Math.sin(az)*.57).multiplyScalar(a.raggioChioma);
+        p.set(a.x, a.altezzaTronco * (.65 + .06*j), a.z).addScaledVector(ramo, .5);
+        s.set(1, ramo.length(), 1);
+        rami.setMatrixAt(i*5+j, m4.compose(p, q.setFromUnitVectors(alto, ramo.normalize()), s));
+      }
+    });
+    posti.forEach((a,i) => {
+      for (let j = 0; j < 240; j++) {
+        const y = rnd()*2-1, az = 2.4*j, r = a.raggioChioma;
+        const d = Math.sqrt(1-y*y) * r * (.96 + .28*rnd());
+        p.set(a.x+d*Math.cos(az), a.altezzaTronco + r*(a.cespuglio ? .6+.84*y : .84+1.12*y), a.z+d*Math.sin(az));
+        s.set(.14*r, .035*r, .075*r);
+        q.setFromEuler(new THREE.Euler(rnd(), az, rnd()-.5));
+        ciuffi.setMatrixAt(i*240+j, m4.compose(p,q,s));
+        ciuffi.setColorAt(i*240+j, colore.setHSL(.19+.1*rnd(), .39, .22+.08*y+.18*rnd()));
+      }
+    });
+    g.add(rami, ciuffi);
+    for (const o of [tronco, chiome, chiome2, foglie, rami, ciuffi]) { o.castShadow = true; o.receiveShadow = true; o.instanceMatrix.needsUpdate = true; }
     if (chiome.instanceColor) chiome.instanceColor.needsUpdate = true;
     if (chiome2.instanceColor) chiome2.instanceColor.needsUpdate = true;
-    g.add(tronco, chiome, chiome2);
+    g.add(tronco, chiome, chiome2, foglie);
     scene.add(g);
     alberi = g;
   };
@@ -679,10 +744,41 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       const vicine = attiva && opz.dentro ? [...posizioniLed]
         .sort((a, b) => a.posizione.distanceToSquared(centroLuci) - b.posizione.distanceToSquared(centroLuci))
         .filter(l => Math.abs(l.posizione.y - centroLuci.y) < 2.1) : [];
-      if (vicine.length && !profiliLuminosiInizializzati) {
+      const vano = attiva && opz.dentro && finestra;
+      if ((vicine.length || vano) && !profiliLuminosiInizializzati) {
         RectAreaLightUniformsLib.init();
         profiliLuminosiInizializzati = true;
       }
+      if (vano) {
+        const [x, y, z] = vano.centro, [nx, nz] = vano.fuori;
+        luceVano.position.set(x - nx * .025, y, z - nz * .025);
+        luceVano.lookAt(x - nx, y, z - nz);
+        luceVano.width = vano.larghezza;
+        luceVano.height = vano.altezza;
+        luceVano.color.set(sera ? "#92b8ff" : diffusa ? "#e5eeff" : "#fff3de");
+        luceVano.intensity = sera ? .65 : diffusa ? 3.2 : 4.5;
+        if (!luceVano.parent) scene.add(luceVano);
+        // Approssimazione del primo rimbalzo in tempo reale, confinata alla vista interna.
+        const quota = y - vano.altezza / 2 - vano.davanzale;
+        riflesso.position.set(x - nx * .88, quota + .045, z - nz * .88);
+        riflesso.lookAt(x - nx * 1.18, quota + 2.4, z - nz * 1.18);
+        riflesso.width = Math.min(2.5, vano.larghezza);
+        riflesso.height = 1.35;
+        riflesso.intensity = sera ? .025 : diffusa ? .36 : .82;
+        if (!riflesso.parent) scene.add(riflesso);
+      } else {
+        luceVano.removeFromParent();
+        riflesso.removeFromParent();
+      }
+      // Solo i diffusori compatti emettono anche lateralmente. Le strisce restano direzionali.
+      const puntuali = vicine.filter(v => v.lunghezza < .18);
+      bulbi.forEach((bulbo, i) => {
+        const fonte = puntuali[i];
+        if (!fonte) { bulbo.removeFromParent(); return; }
+        bulbo.position.copy(fonte.posizione);
+        bulbo.intensity = sera ? 1.65 : diffusa ? .52 : .28;
+        if (!bulbo.parent) scene.add(bulbo);
+      });
       luciLed.forEach((lampada, i) => {
         const led = vicine[i];
         if (!led) { scene.remove(lampada); return; }
@@ -696,7 +792,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       });
       if (!attiva || opz.dentro || opz.sfondoNeutro) {
         if (cielo) cielo.visible = false;
-        rimuoviAlberi();
+        if (!attiva || !opz.dentro) rimuoviAlberi();
         mt.map = null; mt.color.set("#dfe3e6"); mt.needsUpdate = true;
         scene.background = sfondoOriginale;
         scene.environment = ambienteOriginale;
@@ -730,7 +826,22 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         if (opz.effetti) accendiEffetti(); else spegniEffetti();
         return;
       }
+      // il prato
+      ambiente.terreno.scale.setScalar(r * 12);
+      const prato = trama("prato");
+      if (prato) {
+        tramaPrato ??= prato.clone();
+        if (raggioPrato !== r) {
+          tramaPrato.repeat.set((r * 24) / 3, (r * 24) / 3);
+          tramaPrato.needsUpdate = true;
+          raggioPrato = r;
+        }
+        mt.map = tramaPrato; mt.color.set("#c8e6a8"); mt.needsUpdate = true;
+      }
+      if (opz.alberi && scenaAlberi !== scena) costruisciAlberi(scena);
+      else if (!opz.alberi && alberi) rimuoviAlberi();
       if (opz.dentro) {
+        scene.fog = new THREE.Fog(st.cielo.orizzonte, r * 3, r * 10);
         // dai vetri si vede il cielo dell'ora scelta, non una tinta piatta
         const chiaveDentro = `${opz.ora}/${luce}`;
         if (oraCielo !== chiaveDentro || !cielo) {
@@ -741,11 +852,11 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
         }
         if (cielo) cielo.visible = true;
         scene.background = new THREE.Color(st.cielo.orizzonte);
-        scene.environmentIntensity = sera ? .18 : diffusa ? .52 : .42;
+        scene.environmentIntensity = sera ? .18 : finestra ? .31 : diffusa ? .52 : .42;
         renderer.toneMappingExposure = sera ? 1.18 : .95;
         if (ambiente.hemi) {
           ambiente.hemi.color.set(sera ? "#a8b7d1" : "#f5f0ee");
-          ambiente.hemi.intensity = sera ? .4 : diffusa ? 1.03 : finestra ? .76 : .96;
+          ambiente.hemi.intensity = sera ? .4 : finestra ? (diffusa ? .76 : .53) : diffusa ? 1.03 : .96;
         }
         ambiente.sole.intensity = sera ? .06 : diffusa ? .27 : scena.nord !== undefined || finestra ? 2.55 : .46;
         ambiente.sole.color.set(st.colore);
@@ -795,20 +906,6 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       ambiente.sole.color.set(st.colore);
       ambiente.sole.intensity = st.intensita * (sera ? .10 : diffusa ? .17 : 1);
       if (ambiente.hemi) { ambiente.hemi.intensity = sera ? .61 : st.emisfero; ambiente.hemi.color.set(st.cielo.zenit); }
-      // il prato
-      ambiente.terreno.scale.setScalar(r * 12);
-      const prato = trama("prato");
-      if (prato) {
-        tramaPrato ??= prato.clone();
-        if (raggioPrato !== r) {
-          tramaPrato.repeat.set((r * 24) / 3, (r * 24) / 3);
-          tramaPrato.needsUpdate = true;
-          raggioPrato = r;
-        }
-        mt.map = tramaPrato; mt.color.set("#c8e6a8"); mt.needsUpdate = true;
-      }
-      if (opz.alberi && scenaAlberi !== scena) costruisciAlberi(scena);
-      else if (!opz.alberi && alberi) rimuoviAlberi();
       if (opz.effetti) accendiEffetti(); else spegniEffetti();
     },
     disegna() {
@@ -826,6 +923,9 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
       texture.forEach((t) => t.dispose());
       tramaPrato?.dispose();
       materiali.forEach((m) => { if (!m.userData.mappeCondivise) m.map?.dispose(); m.dispose(); });
+      luceVano.removeFromParent();
+      riflesso.removeFromParent();
+      bulbi.forEach(b => b.removeFromParent());
       luciLed.forEach(luce => scene.remove(luce));
       if (cielo) { cielo.geometry.dispose(); (cielo.material as THREE.Material).dispose(); }
       if (ambienteCielo) ambienteCielo.dispose();

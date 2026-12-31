@@ -3,7 +3,7 @@ import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, ArrowU
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PassaggioVisita, TappaVisita, luogoVisita } from "@/lib/planimetrie/tred/visita";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function PartenzaVisita({ tappe, partenza, occupato, onParti, onArrivo }: {
   tappe: TappaVisita[]; partenza: string; occupato: boolean; onParti: (id: string) => void; onArrivo: () => void;
@@ -75,8 +75,8 @@ export function MovimentoVisita({ disabilitato, onCammina, onPremi, onRilascia, 
   </div>;
 }
 
-export function IndicazioniVisita({ luogo, vicino, passaggioInCorso, avviso, invito, onPassaggio, onRender, onGuardaEdificio, mostraMappa, onMappa }: {
-  luogo: ReturnType<typeof luogoVisita>; vicino?: PassaggioVisita; passaggioInCorso: string; avviso?: string; invito?: string;
+export function IndicazioniVisita({ luogo, superficie, vicino, passaggioInCorso, avviso, invito, onPassaggio, onRender, onGuardaEdificio, mostraMappa, onMappa }: {
+  luogo: ReturnType<typeof luogoVisita>; superficie?: number; vicino?: PassaggioVisita; passaggioInCorso: string; avviso?: string; invito?: string;
   onPassaggio: (p: PassaggioVisita) => void; onRender?: () => void; onGuardaEdificio?: () => void;
   mostraMappa?: boolean; onMappa?: () => void;
 }) {
@@ -85,12 +85,15 @@ export function IndicazioniVisita({ luogo, vicino, passaggioInCorso, avviso, inv
   return <>
     <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2">
       {luogo && <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-card/95 px-3.5 py-2.5 shadow-md ring-1 ring-black/10 supports-[backdrop-filter]:backdrop-blur-sm">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+        <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-emerald-700/10 text-emerald-800 sm:grid dark:text-emerald-300">
           {luogo.esterno ? <DoorOpen className="size-4"/> : <Footprints className="size-4"/>}
         </span>
         <div role="status" aria-label={t("Posizione nella visita")} className="min-w-0">
-          <p className="truncate text-xs text-muted-foreground">{luogo.piano}</p>
-          <p className="truncate text-sm font-semibold" title={luogo.nome}>{luogo.nome}</p>
+          <p className="truncate text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{luogo.piano}</p>
+          <div className="flex items-baseline gap-2">
+            <p className="truncate text-sm font-semibold" title={luogo.nome}>{luogo.nome}</p>
+            {superficie !== undefined && <span className="shrink-0 text-sm font-bold tabular-nums text-emerald-800 dark:text-emerald-300">{superficie.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} m²</span>}
+          </div>
         </div>
       </div>}
       <div className="ml-auto flex shrink-0 gap-1.5">
