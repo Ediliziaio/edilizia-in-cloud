@@ -202,6 +202,18 @@ function preparaPezzi(guide: GuidaIndicizzata[]) {
   };
 }
 
+export const proposte = (e: EsitoRicerca) => e.tipo === "trovata" ? [e.guida, ...e.altre] : e.tipo === "nessuna" ? e.vicine : e.guide;
+
+/** Vale la pena di chiedere un aiuto solo se la ricerca non ha già risposto, chiesto un chiarimento o trovato un argomento. */
+export const incerta = (e: EsitoRicerca, domanda: string) => (e.tipo === "scegli" || (e.tipo === "nessuna" && !e.chiedi)) && normalizza(domanda).split(" ").length >= 2;
+
+/** Mette davanti le guide scelte. Nessuna scelta: quelle vicine restano visibili, ma non passano per una risposta. */
+export function conScelte(e: EsitoRicerca, scelte: GuidaIndicizzata[]): EsitoRicerca {
+  const prima = proposte(e);
+  if (!scelte.length) return { tipo: "nessuna", vicine: prima.slice(0, 3) };
+  return { tipo: "scegli", guide: [...new Set([...scelte, ...prima])].slice(0, 5) };
+}
+
 const PRONTI = new WeakMap<GuidaIndicizzata[], ReturnType<typeof prepara>>();
 /** Preparare duemila guide blocca la pagina per qualche istante: si fa una volta sola per lo stesso elenco. */
 export function creaRicerca(guide: GuidaIndicizzata[]) {
@@ -446,7 +458,10 @@ function prepara(guide: GuidaIndicizzata[]) {
     }
     return e;
   }
-  return { cerca, elenco: (d: string) => punteggi(risolvi(d), d) };
+  const elenco = (d: string) => punteggi(risolvi(d), d);
+  /** Le guide fra cui far scegliere quando la ricerca è incerta: prima quelle già proposte, poi le altre in ordine. */
+  const candidate = (d: string, quante: number) => [...new Set([...proposte(cerca(d)), ...elenco(d).slice(0, quante).map(r => r.guida)])].slice(0, quante);
+  return { cerca, elenco, candidate };
 }
 
 /**
