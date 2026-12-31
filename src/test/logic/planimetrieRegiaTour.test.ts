@@ -1,3 +1,4 @@
+import { expectedOutputSize } from "../../../supabase/functions/_shared/imageDimensions";
 import { it, expect } from "vitest";
 import { leggiDirezione, promptTour, movimentoValido } from "../../../shared/planimetrie/direzioneTour";
 import { dimensioniTour, ritaglio } from "@/components/planimetrie/tred/montaggioTour";
@@ -33,6 +34,8 @@ it("seleziona tre inquadrature interne del bilocale", () => {
       "fatto",
       "giorno",
     );
+    expect(expectedOutputSize(v.larghezza, v.altezza)).toEqual({ width: v.larghezza, height: v.altezza });
+    expect(ritaglio(v.larghezza, v.altezza, 1536, 864)).toEqual([0, -80, 1536, 1024]);
     expect(localeAllaPosizione(pianta, v.telecamera.posizione)).toBe(l.id);
   }
 });

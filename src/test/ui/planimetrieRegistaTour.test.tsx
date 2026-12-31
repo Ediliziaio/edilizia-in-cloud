@@ -14,6 +14,7 @@ vi.mock("@/components/planimetrie/tred/montaggioTour", () => ({
   montaTour: async () => new Blob(["montaggio"]),
 }));
 vi.mock("@/components/planimetrie/regiaAutomatica", () => ({
+  RenderRespinto: class extends Error {},
   inquadra: async (s: unknown) => ({
     s,
     mossa: "carrello",
