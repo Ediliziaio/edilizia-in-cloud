@@ -1,4 +1,4 @@
-import { StatoVisura, servizioTest } from "./Visura";
+import { StatoVisura, servizioTest, provaDisponibile } from "./Visura";
 import { useState } from "react";
 import {
   Eye,
@@ -67,6 +67,9 @@ export function Richieste(props: Props) {
         codice(r),
         r.nome,
         r.referente,
+        r.risposte?.Referente,
+        r.risposte?.Email,
+        r.risposte?.Telefono,
         r.voce,
         r.partner,
         r.cantiere,
@@ -141,7 +144,13 @@ export function Richieste(props: Props) {
               .join(" · ")}
           </p>
         </button>
-        <strong>{r.preventivo != null ? euro(r.preventivo) : r.prezzo}</strong>
+        <strong>
+          {r.preventivo != null
+            ? euro(r.preventivo)
+            : r.risposte?.Tipo === "Richiesta di contatto"
+              ? "Ricontatto"
+              : r.prezzo}
+        </strong>
         {admin ? (
           <select
             aria-label={"Stato " + r.nome + " " + r.titolo}
@@ -274,8 +283,8 @@ function Pratica({
   const visura =
     !admin &&
     servizioTest &&
-    r.servizio === "visure" &&
-    r.voce === "Visura camerale ordinaria" &&
+    r &&
+    provaDisponibile(r.servizio, r.voce) &&
     ["sandbox", "facsimile"].includes(r.risposte?.Ambiente || "");
   const g = r.gestione;
   const consegna =
@@ -333,17 +342,20 @@ function Pratica({
         )}
         {!admin && !visura && r.stato === "Ricevuta" && (
           <p role="status" className="rounded-lg bg-muted p-3">
-            Richiesta ricevuta. Qui troverai i messaggi e i documenti della
-            pratica.
+            {r.risposte?.Tipo === "Richiesta di contatto"
+              ? "Richiesta di contatto ricevuta. Non hai acquistato servizi né conferito incarichi."
+              : "Richiesta ricevuta. Qui troverai i messaggi e i documenti della pratica."}
           </p>
         )}
         {admin && r.referente && (
           <p className="break-words">Referente · {r.referente}</p>
         )}
-        <p>
-          Prezzo alla richiesta · {r.prezzo}
-          {r.iva != null ? " + IVA " + r.iva + "%" : ""}
-        </p>
+        {r.risposte?.Tipo !== "Richiesta di contatto" && (
+          <p>
+            Prezzo alla richiesta · {r.prezzo}
+            {r.iva != null ? " + IVA " + r.iva + "%" : ""}
+          </p>
+        )}
         {r.preventivo != null && (
           <strong>Preventivo · {euro(r.preventivo)}</strong>
         )}
@@ -353,7 +365,9 @@ function Pratica({
             .map(([k, v]) => (
               <div key={k}>
                 <dt className="text-muted-foreground">{k}</dt>
-                <dd className="break-words">{v}</dd>
+                <dd className="break-words">
+                  {k === "Ambiente" && v === "sandbox" ? "Prova" : v}
+                </dd>
               </div>
             ))}
         </dl>

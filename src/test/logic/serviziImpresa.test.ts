@@ -48,9 +48,10 @@ describe("Listino servizi", () => {
   });
 });
 
-import { posizione } from "@/modules/servizi/posizioni";
+import { posizione, collegamento } from "@/modules/servizi/posizioni";
 describe("Pulsanti dei servizi", () => {
   it.each([
+    ["/azienda/marketing/preventivi", "", "preventivi"],
     ["/azienda/documenti", "", "documenti"],
     ["/azienda/documenti", "?tipo=preventivo", "preventivi"],
     ["/azienda/committenti/123/contratto/456", "", "contratti"],
@@ -94,4 +95,51 @@ describe("Archivio dei documenti consegnati", () => {
     expect(consegne([r], "PRIMA.pdf")).toHaveLength(1);
     expect(consegne([r], "", "enea")).toHaveLength(0);
   });
+});
+
+describe("Prezzi consigliati per il laboratorio", () => {
+  const { schede, partner } = iniziale();
+  it("applica il costo di Pratica Rapida a tutti gli interventi ENEA", () => {
+    const s = schede.find((s) => s.id === "enea")!;
+    expect(partner.find((p) => p.id === s.partnerId)?.nome).toBe(
+      "Pratica Rapida",
+    );
+    expect(s.costo).toBe(6000);
+    for (const voce of s.opzioni) expect(importo(s, voce)).toBe(s.costo);
+  });
+  it("separa i prezzi dei documenti e della verifica IBAN", () => {
+    const s = schede.find((s) => s.id === "visure")!;
+    expect(s.opzioni.slice(0, 6).map((v) => importo(s, v))).toEqual([
+      990, 1290, 690, 990, 1090, 1090,
+    ]);
+    expect(importo(s, "Certificato camerale")).toBe(2290);
+    expect(importo(s, "Ispezione ipotecaria")).toBe(1990);
+    expect(
+      importo(
+        schede.find((s) => s.id === "rischio")!,
+        "Verifica IBAN e intestatario",
+      ),
+    ).toBe(190);
+  });
+});
+
+it("risolve la pagina e codifica i dati scelti dal Super Admin", () => {
+  expect(posizione("/azienda/marketing/opportunita", "")).toBe("opportunita");
+  expect(posizione("/azienda/tesoreria", "")).toBe("tesoreria");
+  expect(posizione("/azienda/ordini", "")).toBe("cantieri");
+  const link = collegamento({
+    servizio: "enea",
+    voce: "Serramenti & infissi",
+    titolo: "Pratica personalizzata",
+  });
+  expect(link.titolo).toBe("Pratica personalizzata");
+  expect(link.url).toBe(
+    "/azienda/servizi?vista=catalogo&servizio=enea&voce=Serramenti+%26+infissi",
+  );
+  expect(
+    collegamento({ servizio: "marketing", voce: null, titolo: "Campagne" }).url,
+  ).not.toContain("voce=");
+  expect(servizi.find((s) => s.id === "invii")?.opzioni.join(" ")).not.toMatch(
+    /firma|IBAN/i,
+  );
 });

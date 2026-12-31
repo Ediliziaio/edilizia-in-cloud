@@ -2,9 +2,9 @@ import {
   FileSearch,
   MapPinned,
   ChartColumn,
-  Building2,
+  Landmark,
+  LandPlot,
   ShieldCheck,
-  FileSignature,
   ChevronRight,
   Zap,
 } from "lucide-react";
@@ -14,8 +14,13 @@ const scorciatoie = [
   ["visure", "Visura catastale", "Visura catastale", MapPinned],
   ["visure", "Bilancio aziendale", "Bilancio aziendale", ChartColumn],
   ["rischio", "Verifica partita IVA", "Verifica partita IVA", ShieldCheck],
-  ["rischio", "Report aziendale", "Report aziendale", Building2],
-  ["invii", "Firma elettronica avanzata", "Firma elettronica", FileSignature],
+  [
+    "rischio",
+    "Verifica IBAN e intestatario",
+    "Verifica IBAN e intestatario",
+    Landmark,
+  ],
+  ["visure", "Ispezione ipotecaria", "Ispezione ipotecaria", LandPlot],
 ] as const;
 export function Rapidi({
   schede,
@@ -38,7 +43,7 @@ export function Rapidi({
           Servizi rapidi
         </h2>
         <span className="text-xs text-muted-foreground">
-          Prova locale · Nessun ordine esterno
+          Prova locale · Nessun addebito
         </span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -64,11 +69,6 @@ export function Rapidi({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <span className="text-muted-foreground">
-          {[...new Set(api.map((s) => s.fornitore).filter(Boolean))].join(
-            " · ",
-          )}
-        </span>
         {api.map((s) => (
           <button
             key={s.id}

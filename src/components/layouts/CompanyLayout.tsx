@@ -1,6 +1,8 @@
+import { FinestraServizio } from "@/modules/servizi/FinestraServizio";
+import { SuggerimentoServizio } from "@/modules/servizi/Contesto";
 import { PulsanteServizio } from "@/modules/servizi/PulsanteServizio";
 import { serviziDisponibili } from "@/modules/servizi/accesso";
-import { LayoutGrid as IconaServizi } from "lucide-react";
+import { HandHelping as IconaServizi } from "lucide-react";
 import { GuideAzienda, PulsanteGuide } from "@/components/guide/Guide";
 import { titoloBrowser, useTitoloDocumento } from "@/lib/titoloScheda";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
@@ -1127,10 +1129,10 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti, postoStella }
                   <div className="flex flex-col gap-0.5">
                     {serviziDisponibili(isAdmin, isCommercialistaMode) && (
                       <Button asChild variant="ghost" size="sm" className={cn(
-                        "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent",
-                        location.pathname === "/azienda/servizi" && "bg-sidebar-accent text-sidebar-primary",
+                        "h-8 w-full justify-start gap-3 px-3 text-[13px] font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300",
+                        location.pathname === "/azienda/servizi" && "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
                       )}>
-                        <Link to="/azienda/servizi" aria-label={t("Servizi")} title={t("Servizi")}>
+                        <Link to="/azienda/servizi" aria-current={location.pathname === "/azienda/servizi" ? "page" : undefined} aria-label={t("Servizi")} title={t("Servizi")}>
                           <IconaServizi className="h-4 w-4" />
                           <span className="menu-sfuma">{t("Servizi")}</span>
                         </Link>
@@ -1661,6 +1663,12 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <main className={`flex-1 ${altezzaBloccata ? "min-h-0" : ""} overflow-y-auto overflow-x-hidden ${altezzaBloccata ? "" : "md:overflow-x-clip md:overflow-y-visible"} ${paddingMain} bg-muted/30`} id="main-content" aria-label={t("Contenuto principale")}>
             <RichiestaPushNativa />
             <BarreTabelle />
+            {import.meta.env.DEV && effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && !sezioni.urlSpento(location.pathname) && (
+              <>
+                <FinestraServizio key={effectiveCompany.id+":"+user.id} azienda={effectiveCompany.id} utente={user.id} />
+                <SuggerimentoServizio azienda={effectiveCompany.id} utente={user.id} path={location.pathname} search={location.search} />
+              </>
+            )}
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               {/* Skeleton (non spinner) al cambio pagina: percezione di velocità sul primo paint mobile */}
               <Suspense fallback={

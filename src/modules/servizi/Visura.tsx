@@ -1,3 +1,4 @@
+import { etichetta } from "./presentazione";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -5,6 +6,13 @@ import type { Richiesta } from "./modello";
 export const servizioTest =
   import.meta.env.DEV &&
   import.meta.env.VITE_SUPABASE_URL === "http://127.0.0.1:58980";
+export function provaDisponibile(id: string, voce: string) {
+  return (
+    (id === "visure" &&
+      ["Visura camerale ordinaria", "Ispezione ipotecaria"].includes(voce)) ||
+    (id === "rischio" && voce === "Verifica IBAN e intestatario")
+  );
+}
 export function useSandbox(attivo: boolean) {
   const [stato, set] = useState<"controllo" | "pronta" | "assente" | "errore">(
     "controllo",
@@ -64,7 +72,7 @@ export function StatoVisura({ r }: { r: Richiesta }) {
         const data = await avviaVisura(r.id);
         if (!vivo) return;
         if (data.stato === "errore") {
-          set(data.errore);
+          set(etichetta(data.errore || "Verifica non disponibile"));
           return;
         }
         window.dispatchEvent(new Event("servizi:aggiorna"));
@@ -92,9 +100,7 @@ export function StatoVisura({ r }: { r: Richiesta }) {
   return (
     <div role="status" className="space-y-1 rounded-xl border bg-muted/40 p-4">
       <strong>
-        {demo
-          ? "Facsimile locale · Nessuna chiamata a Openapi"
-          : "Openapi Sandbox · Visura di prova"}
+        {demo ? "Facsimile generato in locale" : r.voce + " · Prova"}
       </strong>
       <p className="text-muted-foreground">
         {attiva
