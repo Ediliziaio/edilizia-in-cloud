@@ -416,7 +416,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     refreshMaterialQueries(qc);
     void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
     void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
-    for (const chiave of ["ddt-consegne", "ddt-consegne-resi", "ddt-consegne-scorte", "ddt-consegne-matricole", "ddt-consegne-origini"]) {
+    for (const chiave of ["ddt-consegne", "ddt-consegne-resi", "ddt-consegne-scorte", "ddt-consegne-matricole", "ddt-consegne-origini", "warehouse-codici"]) {
       void qc.invalidateQueries({ queryKey: [chiave] });
     }
   };

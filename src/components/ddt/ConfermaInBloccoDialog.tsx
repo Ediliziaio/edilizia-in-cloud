@@ -50,6 +50,7 @@ export function ConfermaInBloccoDialog({ open, onOpenChange, bolle }: {
       setEsiti(r);
     } finally {
       setInCorso(null);
+      void qc.invalidateQueries({ queryKey: ["warehouse-codici"] });
       await qc.invalidateQueries({ queryKey: queryKeys.ddtRicezione.all });
     }
   };

@@ -62,7 +62,7 @@ describe("Selezione ed errori inventario P0", () => {
     mount();
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Seleziona Articolo 0" })[0]);
     expect(screen.getByText("1 selezionato in questa pagina")).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText("Cerca per nome o codice..."), { target: { value: "nessun risultato" } });
+    fireEvent.change(screen.getByLabelText("Cerca articoli per nome o codice"), { target: { value: "nessun risultato" } });
     expect(screen.queryByText(/selezionato in questa pagina/)).toBeNull();
     expect(screen.getByText("Nessun articolo corrisponde ai filtri.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Rimuovi filtri" }));

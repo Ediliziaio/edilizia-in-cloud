@@ -8,7 +8,7 @@ export function useCodiciFornitori(companyId: string | undefined, enabled: boole
     enabled: !!companyId && enabled,
     staleTime: 60_000,
     queryFn: ({ signal }) => readAllPages((from, to) => {
-      const q = supabase.from("warehouse_supplier_codes").select("id,stock_id,supplier_id,code,suppliers(name)")
+      const q = supabase.from("warehouse_supplier_codes").select("id,stock_id,supplier_id,code,origine,attivo,suppliers(name)")
         .eq("company_id", companyId!);
       if (stockId) q.eq("stock_id", stockId);
       return q.order("id").range(from, to).abortSignal(signal);
