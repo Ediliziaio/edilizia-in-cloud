@@ -1,0 +1,33 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+const fontiOrdine = new Set(["order-economics-canonical", "order-economics-vehicles",
+  "oes-employees", "oes-external-teams", "oes-errors", "oes-salespeople", "merce-da-fatturare",
+  "order-phases-progress", "order_work_phases", "order-items", "commessa-costi-da-completare"]);
+const fontiAzienda = new Set(["commessa-impegni-acquisti", "affidabilita-conto", "commessa-bolle-ddt", "commessa-fatture-fornitori"]);
+
+export function fonteConto(k: readonly unknown[], ordine: string, azienda: string) {
+  const nome = String(k[0]);
+  if (nome === "order_work_phases") return k[1] === ordine && (k[2] == null || k[2] === azienda);
+  if (fontiOrdine.has(nome)) return k[1] === ordine;
+  if (fontiAzienda.has(nome)) return k[1] === azienda && k[2] === ordine;
+  if (nome === "ordine-fatture") return k[1] === ordine && k[2] === azienda;
+  if (nome === "orders") return k[1] === "detail" && k[2] === ordine && (k[3] == null || k[3] === azienda);
+  return ((nome === "order-supplier-payments" && k[1] === "quadro") ||
+    (nome === "company-costs" && k[1] === "commessa-diretti")) && k[2] === ordine && k[3] === azienda;
+}
+
+// Nella coda finanziaria può non esserci alcuna richiesta in volo tra due letture.
+// Contano anche le fonti invalidate e in attesa, mai quelle di un'altra scheda.
+export function statoLetturaConto(client: QueryClient, ordine: string, azienda: string) {
+  let attesa = false;
+  for (const q of client.getQueryCache().getAll()) {
+    if (!fonteConto(q.queryKey, ordine, azienda) || !q.isActive()) continue;
+    const s = q.state;
+    if (s.fetchStatus === "paused") return "offline";
+    if (s.status === "error" && s.fetchStatus === "idle") return "errore";
+    if (s.isInvalidated || s.fetchStatus !== "idle" || s.status === "pending") attesa = true;
+  }
+  return attesa ? "attesa" : "pronto";
+}
+
+export type StatoLetturaConto = ReturnType<typeof statoLetturaConto>;

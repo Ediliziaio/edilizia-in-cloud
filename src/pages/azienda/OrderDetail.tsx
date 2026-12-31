@@ -170,7 +170,7 @@ import { avvisoAlCliente, statoConclusivo } from "@/lib/orders/statoCommessa";
 import { ritardoLavori } from "@/lib/orders/etichettePipeline";
 import { OrderProcurementTools } from "@/components/orders/OrdineArticoli";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
-import { rateSal, ultimoSalConfermato } from "@/lib/orders/consuntivoCommessa";
+import { rateSal, ultimoSalConfermato, lordoSalConfermato } from "@/lib/orders/consuntivoCommessa";
 import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { QuadroPagamentiCommessa, UsciteCommessa, useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { OrdineEconomico } from "@/components/orders/OrdineEconomico";
@@ -236,6 +236,8 @@ import { CreaNotaCreditoDialog } from "@/components/orders/CreaNotaCreditoDialog
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 
 import { useIsMobile } from "@/hooks/use-mobile";
+import { consumiInProva } from "@/lib/orders/consumoAcquisto";
+import { useLetturaConto } from "@/hooks/useLetturaConto";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // ── Giornale Tab Content ─────────────────────────────────────────
@@ -467,7 +469,7 @@ function OrderDetailInner() {
   const propostaMappa = (useLocation().state as { propostaMappa?: PropostaCommessaMappa } | null)?.propostaMappa;
   const navigate = useNavigate();
   const t = useT();
-  const { user, effectiveCompany, role } = useAuth();
+  const { user, effectiveCompany, role, viewAsRole, viewAsUserId } = useAuth();
   const nativePermissions = usePermissions();
   const moneyAccess = useOrderMoneyAuthorization();
   const permissions = useMemo(() => moneyAccess.scoped
@@ -498,9 +500,12 @@ function OrderDetailInner() {
   const riepilogoNegato = costiNegati || consultazioneNegata(permissions, "can_view_costs.3");
   const conEconomia = permissions.canViewMargins;
   const conTicket = permissions.canViewTickets;
+  const ambitoEconomico = JSON.stringify([companyId, user?.id, role, viewAsRole, viewAsUserId,
+    permissions.actionPermissionsRevision, permissions.canViewCosts, permissions.canViewOrderAmounts,
+    permissions.canViewMargins, permissions.canViewWarehouse, permissions.canViewBilling, riepilogoNegato]);
   const schedaAbilitata = !!id && !!user && !!companyId && !permissions.isLoading;
   const scheda = useQuery({
-    queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket, user?.id],
+    queryKey: ["scheda-commessa", id, companyId, conEconomia, conTicket, user?.id, ambitoEconomico],
     enabled: schedaAbilitata,
     retry: false,
     staleTime: 60_000,
@@ -514,7 +519,7 @@ function OrderDetailInner() {
       signal.throwIfAborted();
       if (error) throw error;
       const letta = data as unknown as SchedaCommessa | null;
-      if (letta) seminaSchedaCommessa(queryClient, letta, { id: id!, companyId: companyId! });
+      if (letta) seminaSchedaCommessa(queryClient, letta, { id: id!, companyId: companyId!, ambitoEconomico });
       return letta ? true : false;
     },
   });
@@ -612,6 +617,7 @@ function OrderDetailInner() {
   const importiFinanziari=useQuery({queryKey:['commessa-importi-finanziari',companyId,id],enabled:!!companyId && !!id && permissions.canViewOrderAmounts && order?.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura',
     queryFn:async()=>(await caricaImportiFinanziari(companyId!,[{id:id!}]))[0],staleTime:30000});
 
+  const letturaConto = { ambitoEconomico, ...useLetturaConto(!riepilogoNegato && permissions.canViewMargins && permissions.canViewCosts ? id : undefined, companyId) };
   useCommessaCampoSync(id, companyId, !!order && !!user);
 
   /**
@@ -922,6 +928,7 @@ function OrderDetailInner() {
   const quadroQuery = useQuadroPagamenti(schedaPronta && permissions.canViewCosts ? id ?? "" : "");
   const quadro = quadroQuery.isSuccess && !quadroQuery.isPlaceholderData ? quadroQuery.data : null;
   const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
+  const salIvato = quadro && permissions.canViewOrderAmounts ? lordoSalConfermato(quadro.sal_cliente) : null;
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
   const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
   const pianoRateVerifica = usePianoRateVerificato(companyId, id, leggiIncassi);
@@ -1600,7 +1607,9 @@ function OrderDetailInner() {
       : riepilogoBonificiCommessa(fattureBonifico, bonificiCommessa.data ?? []),
     rate: displayInstallments,
   });
-  const chiusaEFatturata = order.fulfillment_status === "completed" && !aMisura && permissions.canViewOrderAmounts && fattureCommessaQuery.isSuccess && !fattureSoloNative &&
+  const lavoriConclusi = order.status !== "annullato" && (order.status === "completato" ||
+    order.fulfillment_status === "completed" || statoConclusivo(statuses, order.current_status_id));
+  const chiusaEFatturata = lavoriConclusi && !aMisura && permissions.canViewOrderAmounts && fattureCommessaQuery.isSuccess && !fattureSoloNative &&
     !!quadro && quadro.sal_cliente.length === 0 &&
     fatturataPerIntero(totaliFatture, inputIncassi.totalePattuitoLordo ?? calculateGrossFromNet(agreedAmount, order.vat_rate ?? 22).grossAmount);
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
@@ -1709,7 +1718,7 @@ function OrderDetailInner() {
 
   const modificaCommessa = () => (interna ? apriModificaInterna(true) : navigate(`/azienda/ordini/${id}/modifica`));
   const puoCompletare = permissions.canEditOrders && !permissions.solaLettura && !operationalIntervention && !interna;
-  const commessaFinita = ["completato", "annullato"].includes(String(order.status)) || order.fulfillment_status === "completed" || statoConclusivo(statuses, order.current_status_id);
+  const commessaFinita = lavoriConclusi || order.status === "annullato";
   // Da telefono la striscia non c'è: il ritardo si legge sotto lo stato, con la stessa regola.
   const ritardoTelefono = !isMobile || commessaFinita || phaseProgressLoading || phaseProgressError ? 0
     : ritardoLavori({ work_end_date: order.work_end_date, expected_date: order.expected_date, fasiPipeline: phaseProgress ?? null });
@@ -1812,7 +1821,12 @@ function OrderDetailInner() {
     avanzamentoPct: avanzamentoPct,
     workStartDate: order.work_start_date,
     workEndDate: order.work_end_date,
-    fulfillmentStatus: order.fulfillment_status,
+    letturaConto,
+    baseIva: permissions.canViewOrderAmounts && !aMisura && !interna ? {
+      pattuito: agreedAmount, salIvato, aliquota: order.vat_rate ?? 22, lordoMisto: inputIncassi.totalePattuitoLordo,
+    } : undefined,
+    stimaAbilitata: !aMisura && !interna && !commessaFinita,
+    fulfillmentStatus: lavoriConclusi ? "completed" : null,
     currentStatusId: order.current_status_id,
   };
   // 18/12/2026: bolle, ordini e documenti citati nel conto si aprono in un pop-up sopra, non portano fuori
@@ -1906,7 +1920,12 @@ function OrderDetailInner() {
             suUnaRiga={isMobile || activeTab !== "panoramica"}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
-          chiusa={order.fulfillment_status === "completed"}
+          chiusa={lavoriConclusi}
+          letturaConto={letturaConto}
+          salIvato={salIvato}
+          leggiConsumi={consumiInProva(companyId, import.meta.env.VITE_COMMESSA_CONSUMI_PILOTA) && permissions.canViewWarehouse && permissions.canManagePurchasing && permissions.canViewBilling}
+          andamento={activeTab === "panoramica" && !interna && !aMisura && order.status !== "annullato"}
+          avanzamentoPct={commessaFinita ? null : avanzamentoPct}
           suUnaRiga={isMobile || activeTab !== "panoramica"}
           onSetAmount={puoCompletare ? () => navigate(`/azienda/ordini/${id}/modifica`) : undefined}
           puoCompletare={puoCompletare}

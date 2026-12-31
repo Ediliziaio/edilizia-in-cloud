@@ -159072,6 +159072,14 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_guida_domanda_sistemata: {
+        Args: { p_chiave: string; p_sistemata: boolean }
+        Returns: undefined
+      }
+      admin_guide_domande: {
+        Args: { p_azienda?: string; p_giorni?: number }
+        Returns: Json
+      }
       admin_ha_uno_di: { Args: { p_permessi: string[] }; Returns: boolean }
       admin_home_aziende: { Args: never; Returns: Json }
       admin_home_outreach: { Args: never; Returns: Json }
@@ -167043,6 +167051,17 @@ export type Database = {
       grant_render_credits_for_subscription: {
         Args: { p_subscription_id: string }
         Returns: Json
+      }
+      guida_domanda_registra: {
+        Args: {
+          p_aperta?: string
+          p_domanda: string
+          p_esito: string
+          p_guide?: string[]
+          p_id: string
+          p_utile?: boolean
+        }
+        Returns: undefined
       }
       guess_vertical_from_name: { Args: { p_nome: string }; Returns: string[] }
       has_cost_permission: {

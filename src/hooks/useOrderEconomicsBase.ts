@@ -15,13 +15,15 @@ import {
 } from "@/lib/orders/economics";
 
 /** Reuses dedicated query keys and invalidation of the detailed account. */
-export function useOrderEconomicsBase(orderId: string, totalAmount: number, items: EconItem[], enabled = true) {
+export function useOrderEconomicsBase(orderId: string, totalAmount: number, items: EconItem[], enabled = true, ambitoEconomico?: string) {
+  const ambito = ambitoEconomico ? [ambitoEconomico] : [];
   const {
     data: canonicalRow = null,
+    dataUpdatedAt: aggiornatoIl,
     isPending: canonicalPending,
     isError: canonicalError,
   } = useQuery({
-    queryKey: ["order-economics-canonical", orderId],
+    queryKey: ["order-economics-canonical", orderId, ...ambito],
     enabled: enabled && !!orderId,
     staleTime: 2 * 60 * 1000,
     queryFn: async ({ signal }) => (await leggiEconomiaCommesse<CanonicalEconomicsRow>([orderId], {
@@ -35,7 +37,7 @@ export function useOrderEconomicsBase(orderId: string, totalAmount: number, item
     isPending: vehiclePending,
     isError: vehicleError,
   } = useQuery({
-    queryKey: ["order-economics-vehicles", orderId],
+    queryKey: ["order-economics-vehicles", orderId, ...ambito],
     enabled: enabled && !!orderId,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -50,7 +52,7 @@ export function useOrderEconomicsBase(orderId: string, totalAmount: number, item
   });
 
   const { data: employees = [], isPending: empPending, isError: empError } = useQuery({
-    queryKey: ["oes-employees", orderId], // chiave DEDICATA: non condividere la cache di OrderLaborCosts/OrderEconomics (select diversi → dati incompleti → crash)
+    queryKey: ["oes-employees", orderId, ...ambito], // chiave DEDICATA: non condividere la cache di OrderLaborCosts/OrderEconomics (select diversi → dati incompleti → crash)
     enabled: enabled && !!orderId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
@@ -63,7 +65,7 @@ export function useOrderEconomicsBase(orderId: string, totalAmount: number, item
   });
 
   const { data: teams = [], isPending: teamsPending, isError: teamsError } = useQuery({
-    queryKey: ["oes-external-teams", orderId], // chiave DEDICATA (vedi sopra)
+    queryKey: ["oes-external-teams", orderId, ...ambito], // chiave DEDICATA (vedi sopra)
     enabled: enabled && !!orderId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
@@ -77,7 +79,7 @@ export function useOrderEconomicsBase(orderId: string, totalAmount: number, item
   });
 
   const { data: salespeople = [], isPending: spPending, isError: spError } = useQuery({
-    queryKey: ["oes-salespeople", orderId], // chiave DEDICATA: non condividere la cache di OrderCommissions/OrderEconomics
+    queryKey: ["oes-salespeople", orderId, ...ambito], // chiave DEDICATA: non condividere la cache di OrderCommissions/OrderEconomics
     enabled: enabled && !!orderId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
@@ -91,7 +93,7 @@ export function useOrderEconomicsBase(orderId: string, totalAmount: number, item
   });
 
   const { data: errors = [], isPending: errPending, isError: errError } = useQuery({
-    queryKey: ["oes-errors", orderId], // chiave DEDICATA (vedi sopra)
+    queryKey: ["oes-errors", orderId, ...ambito], // chiave DEDICATA (vedi sopra)
     enabled: enabled && !!orderId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
@@ -114,7 +116,7 @@ export function useOrderEconomicsBase(orderId: string, totalAmount: number, item
     teams,
   }), [actual, canonicalError, canonicalRow, employees, items, teams]);
 
-  return { econ, actual, quality, vehicleCosts, vehicleCostsError: vehicleError, employees, teams, salespeople, errors,
+  return { aggiornatoIl, econ, actual, quality, vehicleCosts, vehicleCostsError: vehicleError, employees, teams, salespeople, errors,
     isPending: canonicalPending || vehiclePending || empPending || teamsPending || spPending || errPending,
     isError: canonicalError || empError || teamsError || spError || errError,
   };

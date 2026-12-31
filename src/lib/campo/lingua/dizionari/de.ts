@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "Geschätzte Marge für geleistete Arbeit",
+  "DDT da verificare · importi non sommati": "Lieferscheine prüfen · Beträge nicht addiert",
+  "punti percentuali": "Prozentpunkte",
+  "Budget residuo": "Restbudget",
   "Escludi la pausa": "Pause aussparen",
   "Confronta fasce": "Zeitfenster vergleichen",
   "Scegli un orario successivo a quello attuale.": "Spätere Uhrzeit wählen.",

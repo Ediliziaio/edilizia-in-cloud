@@ -78,10 +78,10 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
   };
 }
 
-export function useImpegniAcquisti(orderId: string, enabled: boolean) {
+export function useImpegniAcquisti(orderId: string, enabled: boolean, ambito?: string) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ['commessa-impegni-acquisti', companyId, orderId],
+    queryKey: ['commessa-impegni-acquisti', companyId, orderId, ...(ambito ? [ambito] : [])],
     enabled: enabled && !!companyId && !!orderId,
     staleTime: 60_000,
     queryFn: () => leggiImpegniAcquisti(companyId!, orderId),

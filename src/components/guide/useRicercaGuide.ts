@@ -3,6 +3,8 @@ import { creaRicerca, type Archivio, type VoceArchivio } from "@/lib/guide/archi
 import { normalizza, type EsitoRicerca } from "@/lib/guide/ricerca";
 import { usePassaggi } from "./Risultati";
 import { useSceltaGuida } from "./useSceltaGuida";
+import { useDomandaRegistrata } from "./domandeRegistrate";
+import { useMetricheGuide } from "./statisticheGuide";
 
 const frase = (s: string) => normalizza(s).replace(/^come /, "");
 
@@ -27,5 +29,7 @@ export function useRicercaGuide(archivio: Archivio | null | undefined, guide: Vo
   }, [motore, domanda]);
   const esito = useSceltaGuida(subito, motore?.indice, domanda);
   const passaggi = usePassaggi(archivio, guide, esito?.tipo === "nessuna" && esito.chiedi ? "" : domanda);
-  return { esito, ...passaggi };
+  // Chi ha spento i conteggi nel pannello non lascia nemmeno la domanda.
+  const segnaAperta = useDomandaRegistrata(esito, domanda, useMetricheGuide()?.leggi().attivo !== false);
+  return { esito, segnaAperta, ...passaggi };
 }

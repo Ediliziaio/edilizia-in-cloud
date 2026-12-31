@@ -1,3 +1,6 @@
+import { importiClienteCommessa, type BaseIvaCommessa } from "@/lib/orders/importiClienteCommessa";
+import { AttesaConto, type Lettura } from "./LetturaConto";
+import { costiRegistrati, maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { verificaPersonale } from "@/lib/orders/operaiConto";
 import { OperaiConto } from "./OperaiConto";
 import { RiepilogoAcquisti, FasiConto } from "./DettagliOperativi";
@@ -90,6 +93,9 @@ interface OrderEconomicsSummaryProps {
   itemsLoading?: boolean;
   /** Avanzamento fisico (media % fasi lavorazione). Con ≥15% sblocca la
    *  proiezione del margine a fine lavori: costi a finire = consuntivo/avanzamento. */
+  letturaConto?: Lettura;
+  baseIva?: BaseIvaCommessa;
+  stimaAbilitata?: boolean;
   avanzamentoPct?: number | null;
   workStartDate?: string | null;
   workEndDate?: string | null;
@@ -116,6 +122,7 @@ export function OrderEconomicsSummary({
   cassaIncerta,
   cashTotal,
   itemsLoading = false,
+  letturaConto, stimaAbilitata, baseIva,
   avanzamentoPct = null,
   workStartDate = null,
   workEndDate = null,
@@ -133,7 +140,7 @@ export function OrderEconomicsSummary({
     isPending: basePending,
     isError: baseError,
     employees,
-  } = useOrderEconomicsBase(orderId, totalAmount, items);
+  } = useOrderEconomicsBase(orderId, totalAmount, items, true, letturaConto?.ambitoEconomico);
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
   // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
@@ -149,7 +156,7 @@ export function OrderEconomicsSummary({
     queryFn: () => leggiSalIncluso(orderId, scarto),
   });
   const salIncluso = maturato.isEnabled ? maturato.data ?? 0 : 0;
-  const { data: daFatturare, isError: merceNonLetta, refetch: rileggiMerce } = useMerceDaFatturare(orderId);
+  const { data: daFatturare, isError: merceNonLetta, refetch: rileggiMerce } = useMerceDaFatturare(orderId, letturaConto?.ambitoEconomico);
   const { effectiveCompany, user } = useAuth();
   const aziendaId = effectiveCompany?.id;
   const puoLeggereBudget = !permessi.isLoading && permessi.canViewMargins && permessi.canViewCosts &&
@@ -196,7 +203,7 @@ export function OrderEconomicsSummary({
   const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
-  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts);
+  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts, letturaConto?.ambitoEconomico);
   const ordiniPerVoce = useMemo(() => dividiAcquisti(impegniOda.data?.dettaglio ?? [], actual.purchases), [impegniOda.data, actual.purchases]);
   const calcolaConto = useMemo(() => (acquisti: number, perVoce: Partial<Record<VoceConto, number>>) => contoEconomicoCommessa({
     ricavi: actual.revenue,
@@ -299,6 +306,11 @@ export function OrderEconomicsSummary({
 
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
   const impegno = permessi.canViewCosts && impegniOda.isSuccess ? impegniOda.data.impegno : null;
+  const registrati = costiRegistrati(actual.costs, actual.purchases, impegniOda.data);
+  const importiCliente = baseIva && permessi.canViewOrderAmounts
+    ? importiClienteCommessa(baseIva, actual.revenue, salDocumentato) : undefined;
+  const stimaOperativa = stimaAbilitata && quality.canShowMargin && permessi.canViewOrderAmounts && permessi.canViewCosts && registrati != null
+    ? maturatoMenoCosti({ contratto: actual.revenue, costi: registrati, avanzamentoPct }) : null;
   const confronto = quality.canShowMargin ? confrontoSal(salConfermato, actual.costs, impegno) : null;
   // Il PDF già prodotto non deve restare aperto dopo una revoca o un cambio commessa.
   const ambitoPdf = [aziendaId, user?.id, orderId, dettaglioPersonale, permessi.actionPermissionsRevision, permessi.canViewCosts, quality.canShowMargin, permessi.canViewOrderAmounts].join("|");
@@ -331,7 +343,7 @@ export function OrderEconomicsSummary({
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
+          importiCliente, stimaOperativa, impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
       setDocumento({ html, ambito: ambitoPdf, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -435,6 +447,9 @@ export function OrderEconomicsSummary({
   // di testata non deve MAI lampeggiare numeri sbagliati.
   const costsLoading = maturato.isLoading || itemsLoading || basePending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
   if (baseError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
+  if (letturaConto && letturaConto.stato !== "pronto") return <AttesaConto lettura={letturaConto} />;
+  if (letturaConto && !basePending && permessi.canViewCosts && impegniOda.isSuccess && registrati == null)
+    return <div role="alert" className="p-4">{t("Impegni da riconciliare")} <button type="button" className="underline" onClick={() => void letturaConto.aggiorna()}>{t("Aggiorna")}</button></div>;
   if (costsLoading) {
     return (
       <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none">
@@ -717,7 +732,7 @@ export function OrderEconomicsSummary({
                     )}
                   <details className="max-md:hidden">
                     <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
-                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} trattenuta={permessi.canViewCosts ? trattenuta : null} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+                    <div className="mt-2"><ContoEconomicoMacroVoci importiCliente={importiCliente} baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} trattenuta={permessi.canViewCosts ? trattenuta : null} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
                   </details>
 
               </>,

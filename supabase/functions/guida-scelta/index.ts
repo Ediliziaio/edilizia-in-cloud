@@ -1,5 +1,5 @@
-// La ricerca delle guide è incerta: fra i titoli che ha trovato, un modello piccolo indica quelli giusti.
-// Costo della piattaforma, mai addebitato alle aziende (docs/ai-addebiti-censimento.md). Niente testo salvato.
+// La ricerca delle guide è incerta: fra i titoli che ha trovato, un modello indica quelli giusti.
+// Costo della piattaforma, mai addebitato alle aziende (docs/ai-addebiti-censimento.md). Qui non si salva il testo: lo registra la pagina.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
@@ -28,14 +28,15 @@ Deno.serve(async (req) => {
       taskKey: "guida_scelta",
       forceModel: "anthropic/claude-haiku-5.5",
       messages: messaggi(richiesta),
-      // Il ragionamento breve sta dentro max_tokens. Con 300, il 31/12/2026, 9 risposte su 50 sono tornate vuote:
-      // si paga ciò che il modello usa (in media 164 token), quindi il tetto largo non alza il costo delle altre.
-      params: { reasoning: { effort: "low" }, max_tokens: 1200, timeoutMs: 9000 },
+      // Con ragionamento "low" sbagliava di più; il ragionamento sta dentro max_tokens e si paga solo quello usato (circa
+      // 280 token): un tetto stretto non fa risparmiare, fa tornare risposte vuote (31/12/2026, 9 su 50 con 300).
+      params: { reasoning: { effort: "medium" }, max_tokens: 2000, timeoutMs: 12_000 },
       modelloUnico: true,
       preferLowLatency: true,
       motivo: "ricerca guide incerta",
     });
-    return jsonResponse({ scelte: leggiScelte(content ?? "", richiesta.titoli.length) ?? null }, 200, cors);
+    const scelte = leggiScelte(content ?? "", richiesta.titoli.length);
+    return jsonResponse({ scelte: scelte ?? null }, 200, cors);
   } catch (e) {
     console.error("[guida-scelta]", e instanceof Error ? e.message : "errore");
     return jsonResponse({ scelte: null }, 200, cors);

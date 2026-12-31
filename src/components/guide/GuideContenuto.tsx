@@ -51,7 +51,7 @@ export default function GuideContenuto() {
   const corso = [...ruoli, ...giorni, ...aree].find(c => c.id === corsoAperto);
   const domanda = ricerca.trim();
   const cercando = domanda.length >= 3;
-  const { esito, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
+  const { esito, segnaAperta, trovati, inArrivo, incompleto } = useRicercaGuide(archivio, guide, domanda);
   const chiedi = esito?.tipo === "nessuna" ? esito.chiedi : undefined;
   const simili = (!esito ? [] : esito.tipo === "trovata" ? [esito.guida, ...esito.altre]
     : esito.tipo === "nessuna" ? esito.vicine : esito.guide) as VoceArchivio[];
@@ -67,7 +67,7 @@ export default function GuideContenuto() {
   }
   const vai = (v?: VoceArchivio, dove?: Dove) => { segnaPunto(v && dove ? { id: v.id, dove } : undefined); naviga(corsoAperto, v); };
   /** Dai risultati della ricerca: fuori dal corso in cui si era. */
-  const apriTrovata = (v: VoceArchivio, dove?: Dove) => { segnaPunto(dove ? { id: v.id, dove } : undefined); naviga(undefined, v); };
+  const apriTrovata = (v: VoceArchivio, dove?: Dove) => { segnaAperta(v.id); segnaPunto(dove ? { id: v.id, dove } : undefined); naviga(undefined, v); };
   const entra = (id: string, lezione?: VoceArchivio) => { segnaCorso(id); naviga(id, lezione); };
   const fatte = (c: Corso) => c.lezioni.filter(g => viste.has(g.id)).length;
   // Da riprendere: il corso aperto per ultimo, se ha già lezioni fatte e non è finito.
@@ -121,7 +121,7 @@ export default function GuideContenuto() {
       <div className={cn("space-y-3", !aperta && !corso && !ricerca && "rounded-2xl border border-orange-200 bg-orange-50 p-4 text-stone-950 sm:p-6 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50")}>
         {!aperta && !corso && !ricerca && <div>
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Cosa vuoi fare?</h2>
-          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">Scrivi la domanda con parole tue. Puoi indicare anche dove ti sei fermato.</p>
+          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">Scrivi la domanda con parole tue. Puoi indicare anche dove ti sei fermato. Le domande ci aiutano a migliorare le guide: non scrivere dati personali.</p>
         </div>}
         <div className="relative text-foreground">
           <Search aria-hidden className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />

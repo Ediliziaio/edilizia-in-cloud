@@ -1,3 +1,4 @@
+import { fonteConto } from "./statoLetturaConto";
 import type { QueryClient } from "@tanstack/react-query";
 import { isRapportinoQueryKey } from "./refreshRapportinoQueries";
 import { FASI_PIPELINE, queryConteggioPipeline } from "./conteggiPipeline";
@@ -22,7 +23,8 @@ const COMPANY_SUFFIX = new Set([
 
 /** Only read models. Never applies hours, costs, stock movements or proposed progress. */
 export function isCommessaCampoQueryKey(key: readonly unknown[], orderId: string, companyId: string): boolean {
-  if (isRapportinoQueryKey(key, orderId, companyId) || queryConteggioPipeline(key, FASI_PIPELINE, orderId, companyId)) return true;
+  if (key[0] === "order_work_phases" || (key[0] === "orders" && key[1] === "detail")) return fonteConto(key, orderId, companyId);
+  if (fonteConto(key, orderId, companyId) || isRapportinoQueryKey(key, orderId, companyId) || queryConteggioPipeline(key, FASI_PIPELINE, orderId, companyId)) return true;
   const prefix = key[0];
   if (typeof prefix !== "string") return false;
   if (["crono-impostazioni", "order-labor-economics", "order-labor-aggregate",
@@ -39,7 +41,7 @@ export function isCommessaCampoQueryKey(key: readonly unknown[], orderId: string
   if (["campo-avanzamento-permessi", "campo-avanzamento-cantieri"].includes(prefix))
     return key[1] === companyId && typeof key[3] === "string" && key[3].split(",").includes(orderId);
   if (prefix === "campo-sottofasi") return key[1] === "commessa" && key[2] === orderId;
-  if (prefix === "order-messages") return key[1] === companyId && key[2] === orderId;
+  if (prefix === "order-messages" || prefix === "commessa-consumi-acquisti") return key[1] === companyId && key[2] === orderId;
   return false;
 }
 
@@ -55,6 +57,7 @@ export function isCommessaCampoEvent(row: Record<string, unknown>, orderId: stri
 export async function refreshCampoAcquistoQueries(qc: QueryClient, orderId: string | null | undefined, companyId: string | null | undefined) {
   if (!companyId) return;
   await qc.invalidateQueries({ predicate: ({ queryKey }) => {
+    if (orderId && fonteConto(queryKey, orderId, companyId)) return true;
     if (["campo-acquisti-miei", "acquisti-campo-ufficio", "company-costs", "ordine-marginalita", "ufficio-da-approvare"].includes(String(queryKey[0])))
       return queryKey[1] === companyId;
     // Materiali → Bolle e DDT / Fatture dei fornitori: la bolla esce da «Da verificare» subito.

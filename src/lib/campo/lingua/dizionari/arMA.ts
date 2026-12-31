@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "الهامش التقديري للأشغال المنجزة",
+  "DDT da verificare · importi non sommati": "وصولات التسليم للمراجعة · المبالغ غير مضافة",
+  "punti percentuali": "نقط مئوية",
+  "Budget residuo": "الميزانية المتبقية",
   "Escludi la pausa": "استبعاد الاستراحة",
   "Confronta fasce": "مقارنة الفترات",
   "Scegli un orario successivo a quello attuale.": "اختر وقتاً لاحقاً.",
