@@ -87,3 +87,21 @@ export function quotaSimulata(importo: number, parte: number, totale: number): n
   const [spesa, peso, base] = valori.map(BigInt);
   return Number((spesa * peso + base / 2n) / base) / 100;
 }
+
+/** Solo le quote sono additive. I totali dei SAL sono progressivi. */
+export function lordoSalConfermato(sal: SalCliente[]) {
+  const totale = ultimoSalConfermato(sal);
+  if (totale == null || totale <= 0) return null;
+  let netto = 0, lordo = 0;
+  const validi = sal.filter(s => s.stato === "approvato" || s.stato === "firmato")
+    .sort((a,b) => a.numero_sal! - b.numero_sal!);
+  for (const s of validi) {
+    if (s.importo_sal == null || s.importo_sal_ivato == null || s.importo_totale == null ||
+      ![s.importo_sal, s.importo_sal_ivato, s.importo_totale].every(Number.isFinite) ||
+      s.importo_sal < 0 || s.importo_sal_ivato < s.importo_sal) return null;
+    netto += cents(s.importo_sal);
+    lordo += cents(s.importo_sal_ivato);
+    if (netto !== cents(s.importo_totale)) return null;
+  }
+  return netto === cents(totale) ? lordo / 100 : null;
+}

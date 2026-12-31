@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "Marge estimée sur les travaux réalisés",
+  "DDT da verificare · importi non sommati": "Bons de livraison à vérifier · montants non ajoutés",
+  "punti percentuali": "points de pourcentage",
+  "Budget residuo": "Budget restant",
   "Escludi la pausa": "Exclure la pause",
   "Confronta fasce": "Comparer les créneaux",
   "Scegli un orario successivo a quello attuale.": "Choisissez une heure ultérieure.",

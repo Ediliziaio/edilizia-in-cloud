@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   daPagare: 150,
   impegno: 0,
 }));
-vi.mock('@/hooks/useImpegniAcquisti', () => ({ useImpegniAcquisti: () => ({ data: { impegno: state.impegno }, isSuccess: true, isError: false }) }));
+vi.mock('@/hooks/useImpegniAcquisti', () => ({ useImpegniAcquisti: () => ({ data: { impegno: state.impegno, registrato: 250 - state.impegno }, isSuccess: true, isError: false }) }));
 vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: (...args: unknown[]) => {
   state.hook(...args);
   const canShowMargin = state.costs > 0 && state.revenue > 0;
@@ -27,6 +27,8 @@ vi.mock("@/hooks/useOrderEconomicsBase", () => ({ useOrderEconomicsBase: (...arg
   };
 } }));
 vi.mock("@/hooks/useCostoPrevistoCommessa", () => ({ useCostoPrevistoCommessa: () => state.previsto }));
+vi.mock("@/hooks/useAffidabilitaConto", () => ({ useAffidabilitaConto: () => ({ esito: { controlli: [] as never[], nonControllati: [] as never[] } }) }));
+vi.mock("@/hooks/useMerceDaFatturare", () => ({ useMerceDaFatturare: () => ({ data: { bolle: 1, importo: 110, importoFuori: 0 } }) }));
 afterEach(cleanup);
 beforeEach(() => {
   Object.assign(state, { pending: false, error: false, costs: 400, margin: 600, pct: 60, commissions: 0, daPagare: 150, revenue: 1000, variazioni: 0, impegno: 0,
@@ -47,6 +49,7 @@ const cella = (nome: string) => {
 
 describe("La commessa in numeri: previsto e reale", () => {
   it("mostra il lordo dalle quote e le due aliquote nel riepilogo del contratto", () => {
+    state.revenue = 495432.79;
     mount({ totalAmount: 495432.79, vatRate: 14.7336, totalePattuitoConIvaMista: 568428 });
     expect(cella("Contratto")).toHaveTextContent("568.428,00");
     expect(cella("Contratto")).toHaveTextContent("IVA mista 10% e 22%");
@@ -407,4 +410,46 @@ describe("margine finale e IVA del SAL", () => {
     mount({ rateSal: { incassato: 200, residuo: 410 } });
     expect(cella("Ultimo SAL confermato")).toHaveTextContent("Rate SAL IVA inclusa");
   });
+});
+
+describe("Panoramica con verifiche", () => {
+  const letturaConto = { stato: "pronto" as const, aggiorna: vi.fn(async () => {}) };
+  it("distingue la stima da un SAL mancante e non somma la bolla", () => {
+    Object.assign(state, { costs: 1424, impegno: 200, revenue: 12600 });
+    mount({ andamento: true, letturaConto, canViewCosts: true, avanzamentoPct: 30, salConfermato: null });
+    expect(screen.getByText(/2.556,00/)).toBeVisible();
+    expect(screen.getByText(/DDT da verificare/)).toHaveTextContent("110,00");
+    fireEvent.click(screen.getByText("Aggiorna"));
+    expect(letturaConto.aggiorna).toHaveBeenCalledOnce();
+  });
+  it.each(["attesa", "errore", "offline"] as const)("sospende gli importi in stato %s", stato => {
+    mount({ andamento: true, canViewCosts: true, letturaConto: { ...letturaConto, stato }, avanzamentoPct: 30 });
+    expect(screen.getByRole("status")).toBeVisible();
+    expect(screen.queryByText(/€/)).toBeNull();
+  });
+  it("nasconde stima e documenti senza accesso ai costi", () => {
+    mount({ andamento: true, canViewCosts: false, canViewMargins: false, letturaConto, avanzamentoPct: 30 });
+    expect(screen.queryByText(/DDT da verificare|Margine stimato/)).toBeNull();
+  });
+});
+
+it("espone insieme imponibile, imposta e lordo con aliquote diverse sul SAL", () => {
+  mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) },
+    suUnaRiga: true, salIvato: 550, totalePattuitoConIvaMista: 1150 });
+  const righe = screen.getByRole("region", { name: "Importi" });
+  expect(righe).toHaveTextContent("1.000,00");
+  expect(righe).toHaveTextContent("150,00");
+  expect(righe).toHaveTextContent("1.150,00");
+  expect(righe).toHaveTextContent("550,00");
+  expect(righe).not.toHaveTextContent("575,00");
+});
+
+it("su desktop affianca IVA e lordo al contratto e al SAL senza raddoppiare i riquadri", () => {
+  mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) },
+    salIvato: 550, totalePattuitoConIvaMista: 1150 });
+  expect(cella("Contratto")).toHaveTextContent("IVA 150,00");
+  expect(cella("Contratto")).toHaveTextContent("1.150,00");
+  expect(cella("Ultimo SAL confermato")).toHaveTextContent("IVA 50,00");
+  expect(cella("Ultimo SAL confermato")).toHaveTextContent("Con IVA 550,00");
+  expect(screen.getAllByText(/1\.150,00/)).toHaveLength(1);
 });

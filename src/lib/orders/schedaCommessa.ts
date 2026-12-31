@@ -76,7 +76,8 @@ export function fattureDellaCommessa(scheda: Pick<SchedaCommessa, "fatture_colle
 
 
 /** Mette ogni pezzo della scheda sotto la chiave del componente che lo legge. */
-export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { id, companyId }: { id: string; companyId: string }) {
+export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { id, companyId, ambitoEconomico }: { id: string; companyId: string; ambitoEconomico?: string }) {
+  const ambito = ambitoEconomico ? [ambitoEconomico] : [];
   const metti = (chiave: readonly unknown[], valore: unknown) => qc.setQueryData(chiave, valore);
 
   metti(queryKeys.orders.statuses(companyId), scheda.stati);
@@ -122,11 +123,11 @@ export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { 
 
   const e = scheda.economia;
   if (e) {
-    metti(["order-economics-canonical", id], e.canonica ?? null);
-    metti(["order-economics-vehicles", id], e.mezzi ?? null);
-    metti(["oes-employees", id], e.dipendenti);
-    metti(["oes-external-teams", id], e.squadre);
-    metti(["oes-salespeople", id], e.venditori);
-    metti(["oes-errors", id], e.errori);
+    metti(["order-economics-canonical", id, ...ambito], e.canonica ?? null);
+    metti(["order-economics-vehicles", id, ...ambito], e.mezzi ?? null);
+    metti(["oes-employees", id, ...ambito], e.dipendenti);
+    metti(["oes-external-teams", id, ...ambito], e.squadre);
+    metti(["oes-salespeople", id, ...ambito], e.venditori);
+    metti(["oes-errors", id, ...ambito], e.errori);
   }
 }

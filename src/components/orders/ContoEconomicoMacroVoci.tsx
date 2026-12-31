@@ -1,3 +1,5 @@
+import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
+import type { ImportiCliente } from "@/lib/orders/importiClienteCommessa";
 /**
  * Conto economico della commessa per macro-voci: preventivo e consuntivo uno
  * accanto all'altro, incidenza di ogni voce sui ricavi, previsto ad oggi
@@ -111,8 +113,9 @@ export interface MezziStimati {
   vehiclesWithoutCost: number;
 }
 
-export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraMargini, trattenuta = null, mezziStimati = null, dettagli }: {
+export function ContoEconomicoMacroVoci({ importiCliente, baseSal, baseContratto, conto, mostraMargini, trattenuta = null, mezziStimati = null, dettagli }: {
   conto: ContoEconomico;
+  importiCliente?: ImportiCliente;
   baseSal?: number | null;
   baseContratto?: boolean;
   mostraMargini: boolean;
@@ -158,6 +161,7 @@ export function ContoEconomicoMacroVoci({ baseSal, baseContratto, conto, mostraM
           {t(" · importi senza IVA")}
         </p>
       </div>
+      {importiCliente && <div className="mt-3"><ImportiClienteCommessa importi={importiCliente} /></div>}
       {!conto.haPreventivo && (
         <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
           {t("Budget assente o incompleto. Verifica costi, assegnazioni e voci delle lavorazioni.")}

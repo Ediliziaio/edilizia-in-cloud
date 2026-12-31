@@ -749,7 +749,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {!interna && costsState === "ready" && marginReliable && sulFatto != null ? (
                         <span className={sulFatto < 0 ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground"}
                           title={t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round(avanzamento ?? 0)) })}>
-                          {formatCurrency(sulFatto)}
+                          {t("Stima")} · {formatCurrency(sulFatto)}
                         </span>
                       ) : <span className="text-muted-foreground">—</span>}
                     </TableCell>

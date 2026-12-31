@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "Margen estimado del trabajo realizado",
+  "DDT da verificare · importi non sommati": "Albaranes por revisar · importes no sumados",
+  "punti percentuali": "puntos porcentuales",
+  "Budget residuo": "Presupuesto restante",
   "Escludi la pausa": "Excluir la pausa",
   "Confronta fasce": "Comparar franjas",
   "Scegli un orario successivo a quello attuale.": "Elige una hora posterior.",

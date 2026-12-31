@@ -13,3 +13,22 @@ export function maturatoMenoCosti(input: { contratto: number; costi: number; ava
 
 /** Frasi che dicono la base: qui perché tutti gli elenchi usino le stesse parole. */
 export const TITOLO_CONTRATTO_MENO_COSTI = "Contratto (imponibile) meno i costi registrati finora. A lavori in corso non è il guadagno: mancano i costi ancora da sostenere.";
+
+/** Costi e ordini provengono da letture distinte. Mai sottrarre una quota
+ * finché il dettaglio degli acquisti non quadra con il totale della vista. */
+export function costiRegistrati(costi: number, acquisti: number, riparto?: { impegno: number; registrato: number }) {
+  if (!riparto) return null;
+  const { impegno, registrato } = riparto;
+  if (![costi, acquisti, impegno, registrato].every(Number.isFinite) || impegno < 0 ||
+    Math.round(acquisti * 100) !== Math.round(impegno * 100) + Math.round(registrato * 100)) return null;
+  const cent = Math.round(costi * 100) - Math.round(impegno * 100);
+  return cent >= 0 ? cent / 100 : null;
+}
+
+export function controlloFase(previsto: number, coperto: number, progresso: number, incompleto: boolean, soglia: number) {
+  if (incompleto || previsto <= 0 || coperto < 0 || progresso < 0 || progresso > 100 ||
+    ![previsto, coperto, progresso, soglia].every(Number.isFinite)) return null;
+  const spesaPct = coperto * 100 / previsto;
+  return { residuo: Math.max(0, Math.round(previsto * 100) - Math.round(coperto * 100)) / 100,
+    spesaPct, avviso: coperto > previsto || spesaPct - progresso >= soglia };
+}

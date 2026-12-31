@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { controlloFase } from "@/lib/orders/baseMargine";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import type { EconomiaFasi } from "@/lib/orders/economiaFasi";
@@ -29,7 +31,7 @@ export function RiepilogoEconomicoFasi({
   onSalvaVenduto,
 }: {
   economia: EconomiaFasi;
-  fasi: ReadonlyArray<{ id: string; name: string; status: string }>;
+  fasi: ReadonlyArray<{ id: string; name: string; status: string; percentuale?: number }>;
   /** Valore del contratto (imponibile, con le varianti approvate). */
   importoContratto?: number | null;
   vedeVenduto: boolean;
@@ -38,6 +40,7 @@ export function RiepilogoEconomicoFasi({
   onSalvaVenduto?: (faseId: string, importo: number | null) => void | Promise<boolean>;
 }) {
   const tr = useT();
+  const [soglia, impostaSoglia] = useState(20);
   const colMargine = vedeVenduto && vedeMargini;
   type Riga = { f: (typeof fasi)[number]; e: NonNullable<ReturnType<EconomiaFasi["perFase"]["get"]>> };
   const margine = (r: Riga) => (r.e.fonteVenduto !== null ? margineDaMostrare(r.e, r.f.status === "completata") : null);
@@ -74,6 +77,12 @@ export function RiepilogoEconomicoFasi({
     const e = economia.perFase.get(f.id);
     return e ? [{ f, e }] : [];
   });
+  const avvisi = !vedeCosti ? [] : righe.flatMap(({ f, e }) => {
+    const avanzamento = f.status === "completata" ? 100 : f.percentuale;
+    if (avanzamento == null) return [];
+    const dato = controlloFase(e.costoPrevisto, e.costoConsuntivo, avanzamento, e.costoIncompleto, soglia);
+    return dato?.avviso ? [{ ...dato, f, avanzamento }] : [];
+  });
   const margineTotale = economia.fasiSenzaVenduto === 0 && t.fonteVenduto !== null ? margineDaMostrare(t, tutteChiuse) : null;
 
   return (
@@ -93,7 +102,18 @@ export function RiepilogoEconomicoFasi({
         {contratto != null && daRipartire > 0 && (
           <span className="font-medium text-amber-700">{tr("{importo} del contratto da ripartire", { importo: eur.format(daRipartire) })}</span>
         )}
+        {avvisi.length > 0 && <span className="text-amber-800 dark:text-amber-300">{tr("Da verificare")} · {avvisi.length}</span>}
       </summary>
+      {vedeCosti && <div className="border-t p-3 text-xs">
+        <label>{tr("Costi e impegni")} − {tr("Avanzamento")} ≥ {" "}
+          <select className="min-h-9 rounded border bg-background px-2" value={soglia} onChange={event => impostaSoglia(Number(event.target.value))}>
+            {[10, 20, 30, 50].map(n => <option key={n} value={n}>{n} {tr("punti percentuali")}</option>)}
+          </select>
+        </label>
+        {avvisi.map(r => <p key={r.f.id} className="mt-2 text-amber-800 dark:text-amber-300">
+          <b>{r.f.name}</b> · {tr("Costi e impegni")} {pct(r.spesaPct)} · {tr("Avanzamento")} {pct(r.avanzamento)} · {tr("Budget residuo")} {eur.format(r.residuo)}
+        </p>)}
+      </div>}
 
       <div className="flex justify-end border-t px-3 py-1.5">
         <SceltaColonne colonne={tab.scelta} compatto />

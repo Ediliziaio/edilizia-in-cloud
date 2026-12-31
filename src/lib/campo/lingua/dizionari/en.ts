@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Margine stimato sul lavoro eseguito": "Estimated margin on work completed",
+  "DDT da verificare · importi non sommati": "Delivery notes to check · amounts excluded",
+  "punti percentuali": "percentage points",
+  "Budget residuo": "Remaining budget",
   "Escludi la pausa": "Skip lunch break",
   "Confronta fasce": "Compare time slots",
   "Scegli un orario successivo a quello attuale.": "Choose a later time.",
