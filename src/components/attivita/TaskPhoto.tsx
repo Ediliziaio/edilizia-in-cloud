@@ -12,9 +12,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 type Point = { x: number; y: number };
 export function TaskPhoto({
+  origine,
   path,
   upload,
 }: {
+  origine?: string;
   path: string;
   upload: (files: File[]) => Promise<boolean | undefined>;
 }) {
@@ -98,7 +100,7 @@ export function TaskPhoto({
           if (!blob) throw Error();
           if (
             await upload([
-              new File([blob], "foto-annotata.jpg", { type: "image/jpeg" }),
+              new File([blob], origine?.startsWith("Planimetria-") ? origine.split(".")[0]+"-punti.jpg" : "foto-annotata.jpg", { type: "image/jpeg" }),
             ])
           )
             close();
