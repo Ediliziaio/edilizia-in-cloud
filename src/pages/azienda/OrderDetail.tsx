@@ -170,7 +170,7 @@ import { avvisoAlCliente, statoConclusivo } from "@/lib/orders/statoCommessa";
 import { ritardoLavori } from "@/lib/orders/etichettePipeline";
 import { OrderProcurementTools } from "@/components/orders/OrdineArticoli";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
-import { rateSal, ultimoSalConfermato } from "@/lib/orders/consuntivoCommessa";
+import { rateSal, ultimoSalConfermato, lordoSalConfermato } from "@/lib/orders/consuntivoCommessa";
 import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { QuadroPagamentiCommessa, UsciteCommessa, useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { OrdineEconomico } from "@/components/orders/OrdineEconomico";
@@ -928,6 +928,7 @@ function OrderDetailInner() {
   const quadroQuery = useQuadroPagamenti(schedaPronta && permissions.canViewCosts ? id ?? "" : "");
   const quadro = quadroQuery.isSuccess && !quadroQuery.isPlaceholderData ? quadroQuery.data : null;
   const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
+  const salIvato = quadro && permissions.canViewOrderAmounts ? lordoSalConfermato(quadro.sal_cliente) : null;
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
   const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
   const pianoRateVerifica = usePianoRateVerificato(companyId, id, leggiIncassi);
@@ -1821,6 +1822,9 @@ function OrderDetailInner() {
     workStartDate: order.work_start_date,
     workEndDate: order.work_end_date,
     letturaConto,
+    baseIva: permissions.canViewOrderAmounts && !aMisura && !interna ? {
+      pattuito: agreedAmount, salIvato, aliquota: order.vat_rate ?? 22, lordoMisto: inputIncassi.totalePattuitoLordo,
+    } : undefined,
     stimaAbilitata: !aMisura && !interna && !commessaFinita,
     fulfillmentStatus: lavoriConclusi ? "completed" : null,
     currentStatusId: order.current_status_id,
@@ -1918,6 +1922,7 @@ function OrderDetailInner() {
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
           chiusa={lavoriConclusi}
           letturaConto={letturaConto}
+          salIvato={salIvato}
           leggiConsumi={consumiInProva(companyId, import.meta.env.VITE_COMMESSA_CONSUMI_PILOTA) && permissions.canViewWarehouse && permissions.canManagePurchasing && permissions.canViewBilling}
           andamento={activeTab === "panoramica" && !interna && !aMisura && order.status !== "annullato"}
           avanzamentoPct={commessaFinita ? null : avanzamentoPct}

@@ -1,3 +1,6 @@
+import { ImportiClienteCommessa } from "./ImportiClienteCommessa";
+import { importiClienteCommessa } from "@/lib/orders/importiClienteCommessa";
+import { Button } from "@/components/ui/button";
 import { ConsumiAcquisti } from "./ConsumiAcquisti";
 import { AttesaConto, type Lettura } from "./LetturaConto";
 import { useAffidabilitaConto } from "@/hooks/useAffidabilitaConto";
@@ -5,7 +8,7 @@ import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { costiRegistrati, maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { type ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanziaria";
 import { useState } from "react";
-import { Banknote, Calculator, ChevronRight, ClipboardCheck, CreditCard, FileText, Hourglass, ReceiptEuro, Scale, Table2, TrendingUp, type LucideIcon } from "lucide-react";
+import { RefreshCw, Banknote, Calculator, ChevronRight, ClipboardCheck, CreditCard, FileText, Hourglass, ReceiptEuro, Scale, Table2, TrendingUp, type LucideIcon } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
@@ -27,6 +30,7 @@ const CHIAVE_IVA = "commessa-numeri-con-iva";
 const leggiConIva = () => { try { return localStorage.getItem(CHIAVE_IVA) === "1"; } catch { return false; } };
 
 interface Props {
+  salIvato?: number | null;
   leggiConsumi?: boolean;
   andamento?: boolean;
   avanzamentoPct?: number | null;
@@ -155,11 +159,13 @@ function Numeri(props: Props & {
     : t("IVA mista 10% e 22%");
   // Con IVA cambiano solo gli importi del cliente: contratto e SAL. Costi e margini restano senza, come nei conti.
   // Con l'IVA mista il SAL prende l'aliquota media del contratto, come in Fatture e incassi, e lo dice.
-  const ivaMista = props.totalePattuitoConIvaMista != null;
-  const contrattoConIva = !ivaMista ? calculateGrossFromNet(ricavo, vatRate).grossAmount : Math.abs(ricavo - totalAmount) < 0.01 ? grossAmount : null;
+  const importi = importiClienteCommessa({ pattuito: totalAmount, salIvato: props.salIvato, aliquota: vatRate, lordoMisto: props.totalePattuitoConIvaMista }, ricavo, props.salConfermato);
+  const contrattoConIva = importi.contratto?.lordo;
   const contrattoLordo = conIva && contrattoConIva != null;
-  const aliquotaSal = ivaMista && totalAmount > 0 ? (grossAmount / totalAmount - 1) * 100 : vatRate;
-  const salLordo = conIva && props.salConfermato != null;
+  const salLordo = conIva && importi.sal?.lordo != null;
+  const imposta = (v: number | null | undefined) => v == null ? undefined : `${t("IVA")} ${formatCurrency(v)}`;
+  const alternativaSal = !importi.sal || importi.sal.lordo == null ? undefined :
+    `${salLordo ? t("Imponibile") : t("Con IVA")} ${!salLordo && importi.sal.media ? "≈ " : ""}${formatCurrency(salLordo ? importi.sal.netto : importi.sal.lordo)}`;
   const payments = paymentOverview(props.cashTotalGross, props.collectedGross, props.installments);
   const paymentReady = !props.installmentsLoading && !props.installmentsError;
 
@@ -249,7 +255,7 @@ function Numeri(props: Props & {
         <h2 className="text-sm font-semibold">{t("La commessa in numeri")}</h2>
         {!mostraCassa && conImpegni && distinzioneDisponibile && <button type="button" onClick={props.onOpenOrders ?? props.onOpenCosts ?? props.onOpenEconomics}
           className="inline-flex min-h-6 items-center gap-0.5 text-xs font-semibold tabular-nums text-[color:var(--blu)] underline-offset-2 hover:underline max-sm:order-last max-sm:px-1">{t("Ordini aperti · imponibile {importo}", {importo:formatCurrency(impegno)})}<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
         {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" title={t("Conto economico")} className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium hover:border-slate-400 max-sm:w-8 max-sm:justify-center max-sm:px-0 dark:border-white/30 dark:bg-transparent"><Table2 className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" /><span className="max-sm:sr-only">{t("Conto economico")}</span></button>}
         {canViewAmounts && !mostraCassa && <VisteElenco label={t("Importi: con o senza IVA")} valore={conIva ? "con" : "senza"} onCambia={v => cambiaIva(v === "con")}
           viste={[{ id: "con", nome: t("Con IVA") }, { id: "senza", nome: t("Senza IVA") }]} />}
@@ -263,7 +269,7 @@ function Numeri(props: Props & {
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={t("Previsto")} sotto={conIva && canViewMargins ? t("Costi e margini senza IVA") : t("Imponibile")} />
           {canViewAmounts && (
-            <Cella icona={FileText} label={contrattoLordo ? t("Contratto con IVA") : t("Contratto")} value={formatCurrency(contrattoLordo ? contrattoConIva : ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${contrattoLordo ? t("Imponibile {importo}", { importo: formatCurrency(ricavo) }) : t("IVA inclusa {importo}", { importo: formatCurrency(grossAmount) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("lavori extra {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
+            <Cella icona={FileText} aside={imposta(importi.contratto?.iva)} label={contrattoLordo ? t("Contratto con IVA") : t("Contratto")} value={formatCurrency(contrattoLordo ? contrattoConIva : ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${contrattoLordo ? t("Imponibile {importo}", { importo: formatCurrency(ricavo) }) : contrattoConIva == null ? t("Importo da verificare") : t("IVA inclusa {importo}", { importo: formatCurrency(contrattoConIva) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("lavori extra {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
           )}
           {canViewMargins && <>
             <Cella icona={Calculator} label={t("Costo previsto")} secondario vuoto={senzaBudget} value={budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—"} hint={conQuota(costoSulContratto, previstoHint)}
@@ -292,9 +298,10 @@ function Numeri(props: Props & {
 
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
           <Etichetta titolo={props.chiusa ? t("Consuntivo") : t("Reale")} sotto={conIva ? t("Costi e margini senza IVA") : t("Imponibile")} />
-          {canViewAmounts && <Cella icona={ClipboardCheck} label={salLordo ? t("SAL confermato con IVA") : t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
-            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato == null ? "—" : formatCurrency(salLordo ? calculateGrossFromNet(props.salConfermato, aliquotaSal).grossAmount : props.salConfermato)}
-            hint={props.rateSal ? t("Rate SAL IVA inclusa · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : salLordo && ivaMista ? t("IVA alla media del contratto") : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
+          {canViewAmounts && <Cella icona={ClipboardCheck} aside={imposta(importi.sal?.iva)} evidenza={alternativaSal} evidenzaSempre evidenzaTono="text-foreground"
+            label={salLordo ? t("SAL confermato con IVA") : t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
+            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato == null ? "—" : formatCurrency(salLordo ? importi.sal!.lordo! : props.salConfermato)}
+            hint={props.rateSal ? t("Rate SAL IVA inclusa · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : importi.sal?.media ? t("IVA alla media del contratto") : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
             <Cella
               icona={ReceiptEuro}
               label={distinzioneDisponibile ? t("Costi registrati") : t("Costi e impegni")}
@@ -353,19 +360,22 @@ function Numeri(props: Props & {
         </>}
       </div>
     </PannelloNumeri>
-    {props.andamento && verifiche && !mostraCassa && <section className="mt-2 min-w-0 rounded-xl border bg-card px-4 py-3 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        {stima != null && <div>
-          <div className="font-medium">{t("Margine stimato sul lavoro eseguito")} · {t("Senza IVA")}</div>
-          <strong className={stima < 0 ? "text-xl tabular-nums text-red-700 dark:text-red-300" : "text-xl tabular-nums"}>{formatCurrency(stima)}</strong>
-          <p className="text-xs text-muted-foreground">{t("Contratto")} {formatCurrency(actual.revenue)} × {percentualeSincera(props.avanzamentoPct!)}% − {t("Costi registrati")} {formatCurrency(registrati!)}</p>
-        </div>}
-        <div className="flex flex-wrap items-center gap-x-3 text-xs">
-          {!!aggiornatoIl && <time className="text-muted-foreground" dateTime={new Date(aggiornatoIl).toISOString()}>{t("Ultimo aggiornamento")} · {new Date(aggiornatoIl).toLocaleString(intlCampo(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>}
-          {conImpegni && <button type="button" className="min-h-10 underline" onClick={props.onOpenOrders}>{t("Ordini aperti · imponibile {importo}", { importo: formatCurrency(impegno) })}</button>}
-          <button type="button" className="min-h-10 underline" onClick={props.onOpenStatement ?? props.onOpenEconomics}>{t("Conto economico")}</button>
-          <button type="button" className="min-h-10 underline" onClick={() => void props.letturaConto?.aggiorna()}>{t("Aggiorna")}</button>
-        </div>
+    {props.andamento && verifiche && !mostraCassa && <PannelloNumeri label={t("Importi")} className="mt-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className={props.suUnaRiga ? "w-full" : "min-w-0 flex-1 basis-72"}>
+      <ImportiClienteCommessa importi={props.suUnaRiga ? importi : { contratto: null, sal: null }}>
+        {stima != null && <RiquadroNumero icona={TrendingUp} label={t("Margine stimato sul lavoro eseguito")}
+          tono={toneMargine(stima, daVerificare || quality.status !== "ready")} value={formatCurrency(stima)} aside={t("Senza IVA")}>
+          <NotaRiquadro>{t("Contratto")} {formatCurrency(actual.revenue)} × {percentualeSincera(props.avanzamentoPct!)}% − {t("Costi registrati")} {formatCurrency(registrati!)}</NotaRiquadro>
+        </RiquadroNumero>}
+      </ImportiClienteCommessa>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:w-full">
+        {!!aggiornatoIl && <time className="mr-auto px-1 text-muted-foreground" dateTime={new Date(aggiornatoIl).toISOString()}>{t("Ultimo aggiornamento")} · {new Date(aggiornatoIl).toLocaleString(intlCampo(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>}
+        {conImpegni && <Button type="button" size="sm" variant="ghost" className="h-auto min-h-9 max-w-full whitespace-normal text-xs sm:hidden" onClick={props.onOpenOrders ?? props.onOpenEconomics}>{t("Ordini aperti · imponibile {importo}", { importo: formatCurrency(impegno) })}</Button>}
+        <Button type="button" size="sm" variant="outline" className="h-9 text-xs sm:hidden" onClick={props.onOpenStatement ?? props.onOpenEconomics}><Table2 aria-hidden="true" />{t("Conto economico")}</Button>
+        <Button type="button" size="sm" variant="ghost" className="h-9 text-xs" onClick={() => void props.letturaConto?.aggiorna()}><RefreshCw aria-hidden="true" />{t("Aggiorna")}</Button>
+      </div>
       </div>
       {(daVerificare || quality.status !== "ready") && <p role="status" className="mt-1 text-amber-800 dark:text-amber-300">{t("Dati parziali")} · {quality.issues[0]?.label ?? t("Verifica SAL e costi")}</p>}
       {m && (m.bolle > 0 || m.bolleFuori > 0 || m.righeSenzaValore > 0) && <button type="button" className="block min-h-10 text-left underline" onClick={props.onOpenOrders}>
@@ -380,7 +390,7 @@ function Numeri(props: Props & {
         <p>{t(c.spiegazione)}</p>
         <button type="button" className="min-h-10 underline" onClick={props.onOpenStatement ?? props.onOpenEconomics}>{t("Conto economico")}</button>
       </details>)}
-    </section>}</>
+    </PannelloNumeri>}</>
   );
 }
 

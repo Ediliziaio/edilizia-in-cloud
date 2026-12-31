@@ -298,3 +298,16 @@ describe("fonti in errore e budget assenti nel documento", () => {
     expect(celle(stampa(d), "Demolizioni").slice(3, 6)).toEqual(["0,00 €", "0,00 €", "in linea"]);
   });
 });
+
+it("stampa imponibile, IVA, totale cliente e stima solo per gli importi visibili", async () => {
+  const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+  for (const importiRiservati of [false, true]) {
+    const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, {
+      mostraMargini: false, mostraIncassi: false, baseSal: null, stimaOperativa: 2556, importiRiservati,
+      importiCliente: { contratto: { netto: 12600, iva: 2772, lordo: 15372, media: false }, sal: null },
+    });
+    for (const voce of ["Imponibile 12.600,00", "IVA 2.772,00", "Con IVA 15.372,00", "2.556,00"]) {
+      expect(html.includes(voce)).toBe(!importiRiservati);
+    }
+  }
+});

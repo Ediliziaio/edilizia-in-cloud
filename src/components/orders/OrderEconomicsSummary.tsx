@@ -1,3 +1,4 @@
+import { importiClienteCommessa, type BaseIvaCommessa } from "@/lib/orders/importiClienteCommessa";
 import { AttesaConto, type Lettura } from "./LetturaConto";
 import { costiRegistrati, maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { verificaPersonale } from "@/lib/orders/operaiConto";
@@ -93,6 +94,7 @@ interface OrderEconomicsSummaryProps {
   /** Avanzamento fisico (media % fasi lavorazione). Con ≥15% sblocca la
    *  proiezione del margine a fine lavori: costi a finire = consuntivo/avanzamento. */
   letturaConto?: Lettura;
+  baseIva?: BaseIvaCommessa;
   stimaAbilitata?: boolean;
   avanzamentoPct?: number | null;
   workStartDate?: string | null;
@@ -120,7 +122,7 @@ export function OrderEconomicsSummary({
   cassaIncerta,
   cashTotal,
   itemsLoading = false,
-  letturaConto, stimaAbilitata,
+  letturaConto, stimaAbilitata, baseIva,
   avanzamentoPct = null,
   workStartDate = null,
   workEndDate = null,
@@ -305,6 +307,8 @@ export function OrderEconomicsSummary({
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
   const impegno = permessi.canViewCosts && impegniOda.isSuccess ? impegniOda.data.impegno : null;
   const registrati = costiRegistrati(actual.costs, actual.purchases, impegniOda.data);
+  const importiCliente = baseIva && permessi.canViewOrderAmounts
+    ? importiClienteCommessa(baseIva, actual.revenue, salDocumentato) : undefined;
   const stimaOperativa = stimaAbilitata && quality.canShowMargin && permessi.canViewOrderAmounts && permessi.canViewCosts && registrati != null
     ? maturatoMenoCosti({ contratto: actual.revenue, costi: registrati, avanzamentoPct }) : null;
   const confronto = quality.canShowMargin ? confrontoSal(salConfermato, actual.costs, impegno) : null;
@@ -339,7 +343,7 @@ export function OrderEconomicsSummary({
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          stimaOperativa, impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
+          importiCliente, stimaOperativa, impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, baseContratto, trattenuta: permessi.canViewCosts ? trattenuta : null, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
       setDocumento({ html, ambito: ambitoPdf, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -728,7 +732,7 @@ export function OrderEconomicsSummary({
                     )}
                   <details className="max-md:hidden">
                     <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
-                    <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} trattenuta={permessi.canViewCosts ? trattenuta : null} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+                    <div className="mt-2"><ContoEconomicoMacroVoci importiCliente={importiCliente} baseSal={salConfermato} baseContratto={baseContratto} conto={conto} mostraMargini={!!confronto && impegno === 0} trattenuta={permessi.canViewCosts ? trattenuta : null} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
                   </details>
 
               </>,

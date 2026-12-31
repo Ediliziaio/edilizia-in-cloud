@@ -49,6 +49,7 @@ const cella = (nome: string) => {
 
 describe("La commessa in numeri: previsto e reale", () => {
   it("mostra il lordo dalle quote e le due aliquote nel riepilogo del contratto", () => {
+    state.revenue = 495432.79;
     mount({ totalAmount: 495432.79, vatRate: 14.7336, totalePattuitoConIvaMista: 568428 });
     expect(cella("Contratto")).toHaveTextContent("568.428,00");
     expect(cella("Contratto")).toHaveTextContent("IVA mista 10% e 22%");
@@ -430,4 +431,25 @@ describe("Panoramica con verifiche", () => {
     mount({ andamento: true, canViewCosts: false, canViewMargins: false, letturaConto, avanzamentoPct: 30 });
     expect(screen.queryByText(/DDT da verificare|Margine stimato/)).toBeNull();
   });
+});
+
+it("espone insieme imponibile, imposta e lordo con aliquote diverse sul SAL", () => {
+  mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) },
+    suUnaRiga: true, salIvato: 550, totalePattuitoConIvaMista: 1150 });
+  const righe = screen.getByRole("region", { name: "Importi" });
+  expect(righe).toHaveTextContent("1.000,00");
+  expect(righe).toHaveTextContent("150,00");
+  expect(righe).toHaveTextContent("1.150,00");
+  expect(righe).toHaveTextContent("550,00");
+  expect(righe).not.toHaveTextContent("575,00");
+});
+
+it("su desktop affianca IVA e lordo al contratto e al SAL senza raddoppiare i riquadri", () => {
+  mount({ andamento: true, canViewCosts: true, letturaConto: { stato: "pronto", aggiorna: vi.fn(async () => {}) },
+    salIvato: 550, totalePattuitoConIvaMista: 1150 });
+  expect(cella("Contratto")).toHaveTextContent("IVA 150,00");
+  expect(cella("Contratto")).toHaveTextContent("1.150,00");
+  expect(cella("Ultimo SAL confermato")).toHaveTextContent("IVA 50,00");
+  expect(cella("Ultimo SAL confermato")).toHaveTextContent("Con IVA 550,00");
+  expect(screen.getAllByText(/1\.150,00/)).toHaveLength(1);
 });
