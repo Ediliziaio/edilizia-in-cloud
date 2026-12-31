@@ -1,3 +1,5 @@
+import { StudioFotografico } from "./StudioFotografico";
+import { Camera } from "lucide-react";
 import { ClipAI } from "./ClipAI";
 import { MonitorCinema, type Studio } from "./MonitorCinema";
 import { useState } from "react";
@@ -82,6 +84,7 @@ export function TourCinema({
   riproduci,
   riordina,
   memoria,
+  pianoFoto,
   piano,
   scene,
   progetto,
@@ -144,6 +147,7 @@ export function TourCinema({
   const [importo, prezzo] = useState("");
   const [clip, salva] = useState<ClipCinema[]>([]);
   const [sorgente, origine] = useState("");
+  const [modo,modalita]=useState<"3d"|"foto"|"cinema">("3d");
   const [attivo, genera] = useState(false);
   const confronto = programma === "confronto";
   const tagli: Taglio[] = taglio === "duo" ? ["16:9", "9:16"] : [taglio];
@@ -215,6 +219,10 @@ export function TourCinema({
   }
   return (
     <section className="min-h-max shrink-0 overflow-hidden rounded-2xl border shadow-sm">
+{pianoFoto && scene && <nav aria-label="Modalità video" className="grid gap-1 bg-muted p-1 sm:grid-cols-3">
+{([["3d","Anteprima 3D",Monitor],["foto","Render fotografico AI",Camera],["cinema","Cinema AI Premium",Clapperboard]] as const).map(([m,t,Icon])=><button type="button" className="flex items-center justify-center gap-2 rounded-xl p-3 text-sm font-medium hover:bg-background aria-pressed:bg-teal-900 aria-pressed:text-white" key={m} aria-pressed={modo===m} disabled={occupato||attivo} onClick={()=>modalita(m)}><Icon className="size-4"/>{t}</button>)}
+</nav>}
+{modo!=="3d" && pianoFoto && scene ? <StudioFotografico piano={pianoFoto} scene={scene} premium={modo==="cinema"} cambia={v=>modalita(v?"cinema":"foto")}/> : <>
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[#133b37] px-4 py-3 text-white">
         <strong className="flex items-center gap-2 text-sm">
           <Clapperboard className="size-4 text-emerald-200" /> Tour cinematografico
@@ -476,6 +484,7 @@ export function TourCinema({
           </>
         </div>
       )}
+    </>}
     </section>
   );
 }

@@ -114,6 +114,13 @@ export function PianoPbx() {
                   </label>
                 ))}
               </div>
+              <label className="block">Pausa dopo chiamata (s)
+                <input type="number" min={0} max={180} className={field} value={g.pausa??0} onChange={e=>patch({pausa:Number(e.target.value)})}/>
+              </label>
+              <label className="block">Interno di riserva a fine attesa (anche AI)
+                <input inputMode="numeric" maxLength={5} className={field} value={g.recupero??""} onChange={e=>patch({recupero:e.target.value})}/>
+              </label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={!!g.annunci} onChange={e=>patch({annunci:e.target.checked})}/>Annuncia posizione e attesa stimata ogni 30 secondi</label>
               {groups.length > 1 && (
                 <Button
                   variant="outline"

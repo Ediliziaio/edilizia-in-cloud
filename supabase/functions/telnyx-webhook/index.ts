@@ -1,3 +1,4 @@
+import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
 import {resolveCommercialInboundMessage,commercialMessageColumns} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders as baseCorsHeaders } from "../_shared/headers.ts";
@@ -19,6 +20,7 @@ Deno.serve(async (req) => {
     return new Response("Method not allowed", { status: 405 });
   }
 
+  let voice = false;
   try {
     // Leggi body prima della verifica firma
     const rawBody = await req.text();
@@ -77,6 +79,30 @@ Deno.serve(async (req) => {
     const record = eventData.payload;
 
     console.log(`[telnyx-webhook] event_type=${eventType}`);
+
+    voice = eventType?.startsWith("call.") === true;
+    const advance = async (data: Record<string, unknown>) => {
+      const id = record.call_control_id;
+      const save = async (event: string, values: Record<string, unknown>) => {
+        const { data: next, error } = await supabase.rpc("centralino_evento", {
+          p_id: id, p_event: event, p_data: {session: record.call_session_id, ...values},
+        });
+        if (error) throw error;
+        return next;
+      };
+      const {command, sip} = await save(eventType, data);
+      if (!command) return;
+      try {
+        await telnyxCallControl(id, command, command === "transfer" ? {
+          to: `sip:${sip}@sip.elevenlabs.io`,
+          custom_headers: [{name:"X-ElevenLabs-Agent-Id", value:sip}],
+        } : command === "reject" ? {cause:"CALL_REJECTED"} : {});
+      } catch (e) {
+        await save("error", {command, fault: e instanceof Error ? e.message.slice(0,60) : command});
+        throw e;
+      }
+      await save("sent", {command});
+    };
 
     switch (eventType) {
       // ── SMS Status Updates ──
@@ -265,8 +291,8 @@ Deno.serve(async (req) => {
           .select("id, agent_id, company_id, elevenlabs_phone_id, attivo")
           .in("numero", [safeTo, `+${toDigits}`, toDigits])
           .eq("attivo", true)
-          .limit(1)
-          .maybeSingle();
+          .limit(2)
+          .maybeSingle().throwOnError();
 
         let phoneRec: {
           id: string; agent_id: string | null; internal_agent_id: string | null; company_id: string;
@@ -275,6 +301,11 @@ Deno.serve(async (req) => {
         let resolved: ResolvedAgent | null = null;
 
         if (phoneV2) {
+          // Una linea operatore o Fish non deve essere respinta dal router ElevenLabs.
+          if (!phoneV2.agent_id && !phoneV2.elevenlabs_phone_id) break;
+          const {data:fish}=await supabase.from("ai_fish_numbers").select("phone_id")
+            .eq("company_id",phoneV2.company_id).eq("phone_id",phoneV2.id).maybeSingle().throwOnError();
+          if(fish) break;
           phoneRec = {
             id: phoneV2.id, agent_id: phoneV2.agent_id, internal_agent_id: null, company_id: phoneV2.company_id,
             elevenlabs_phone_number_id: phoneV2.elevenlabs_phone_id, telnyx_connection_id: null, routing_mode: "v2",
@@ -283,8 +314,8 @@ Deno.serve(async (req) => {
             const { data: agV2 } = await supabase
               .from("ai_agents_v2")
               .select("id, elevenlabs_agent_id, stato")
-              .eq("id", phoneV2.agent_id)
-              .maybeSingle();
+              .eq("id", phoneV2.agent_id).eq("company_id",phoneV2.company_id)
+              .maybeSingle().throwOnError();
             if (agV2?.elevenlabs_agent_id && agV2.stato === "attivo") {
               resolved = { type: "v2", agentId: agV2.id, elevenlabsAgentId: agV2.elevenlabs_agent_id, companyId: phoneV2.company_id };
             } else {
@@ -296,8 +327,8 @@ Deno.serve(async (req) => {
             .from("ai_agent_phone_numbers")
             .select("id, agent_id, internal_agent_id, company_id, elevenlabs_phone_number_id, telnyx_connection_id, routing_mode")
             .in("phone_number", [safeTo, toDigits])
-            .limit(1)
-            .maybeSingle();
+            .limit(2)
+            .maybeSingle().throwOnError();
           phoneRec = phoneV1 as typeof phoneRec;
         }
 
@@ -314,7 +345,7 @@ Deno.serve(async (req) => {
 
         if (!resolved) {
           console.log(`[telnyx-webhook] No agent resolved for routing_mode=${routingMode}, rejecting`);
-          await telnyxCallControl(callControlId, "reject", { cause: "CALL_REJECTED" });
+          await advance({company:phoneRec.company_id,reject:"agent_unavailable"});
           break;
         }
 
@@ -324,7 +355,7 @@ Deno.serve(async (req) => {
         const saldo = await saldoVoce(supabase, phoneRec.company_id);
         if (saldo.bloccato) {
           console.log(`[telnyx-webhook] Insufficient credits for company ${phoneRec.company_id}, rejecting`);
-          await telnyxCallControl(callControlId, "reject", { cause: "CALL_REJECTED" });
+          await advance({company:phoneRec.company_id,reject:"credit_blocked"});
           break;
         }
 
@@ -334,108 +365,33 @@ Deno.serve(async (req) => {
           const safeFrom = sanitizePhoneForQuery(fromNumber);
           if (safeFrom) {
             const suffix = safeFrom.replace(/\+/g, "").slice(-9);
-            const { data: contact } = await supabase
+            const { data: contacts } = await supabase
               .from("marketing_contacts")
-              .select("id")
+              .select("id,phone")
               .eq("company_id", phoneRec.company_id)
-              .ilike("phone", `%${suffix}%`)
-              .limit(1)
-              .maybeSingle();
-            contactId = contact?.id || null;
+              .is("deleted_at", null).ilike("phone", `%${suffix}`)
+              .limit(2).throwOnError();
+            contactId = suffix.length === 9 && contacts?.length === 1 && contacts[0].phone.replace(/\D/g,"")===safeFrom.replace(/\D/g,"") ? contacts[0].id : null;
           }
         }
 
         const callMeta = {
           telnyx_call_control_id: callControlId,
           telnyx_call_leg_id: callLegId,
+          telnyx_session_id: record.call_session_id,
           from_number: fromNumber,
           to_number: toNumber,
           routing_mode: routingMode,
           agent_type: resolved.type,
         };
 
-        if (phoneRec.elevenlabs_phone_number_id) {
-          // ElevenLabs handles routing via SIP — just log
-          console.log(`[telnyx-webhook] Number linked to ElevenLabs, EL handles routing`);
-
-          if (resolved.type === "internal") {
-            await supabase.from("internal_call_logs").insert({
-              agent_id: resolved.agentId,
-              company_id: phoneRec.company_id,
-              contact_id: contactId,
-              call_direction: "inbound",
-              status: "ringing",
-              caller_phone: fromNumber || null,
-              metadata: callMeta,
-            });
-          } else {
-            await supabase.from("ai_agent_conversations").insert({
-              ...(resolved.type === "v2" ? { agent_v2_id: resolved.agentId } : { agent_id: resolved.agentId }),
-              company_id: phoneRec.company_id,
-              contact_id: contactId,
-              call_direction: "inbound",
-              status: "ringing",
-              metadata: callMeta,
-            });
-          }
-        } else {
-          // Manual SIP transfer: answer → transfer to ElevenLabs SIP
-          console.log(`[telnyx-webhook] No EL phone link, attempting answer + SIP transfer`);
-
-          await telnyxCallControl(callControlId, "answer", {});
-          await new Promise((r) => setTimeout(r, 500));
-
-          const sipUri = `sip:${resolved.elevenlabsAgentId}@sip.elevenlabs.io`;
-          await telnyxCallControl(callControlId, "transfer", {
-            to: sipUri,
-            sip_headers: [
-              { name: "X-ElevenLabs-Agent-Id", value: resolved.elevenlabsAgentId },
-            ],
-          });
-
-          const activeMeta = { ...callMeta, sip_transfer_to: sipUri };
-
-          if (resolved.type === "internal") {
-            await supabase.from("internal_call_logs").insert({
-              agent_id: resolved.agentId,
-              company_id: phoneRec.company_id,
-              contact_id: contactId,
-              call_direction: "inbound",
-              status: "active",
-              caller_phone: fromNumber || null,
-              metadata: activeMeta,
-            });
-          } else {
-            await supabase.from("ai_agent_conversations").insert({
-              ...(resolved.type === "v2" ? { agent_v2_id: resolved.agentId } : { agent_id: resolved.agentId }),
-              company_id: phoneRec.company_id,
-              contact_id: contactId,
-              call_direction: "inbound",
-              status: "active",
-              metadata: activeMeta,
-            });
-          }
-        }
-
+        await advance({company: phoneRec.company_id, metadata: callMeta, contact: contactId,
+          agent: resolved.agentId, sip: phoneRec.elevenlabs_phone_number_id ? null : resolved.elevenlabsAgentId});
         break;
       }
-
-      // ── Other Call events (logging) ──
+      case "call.bridged":
       case "call.answered": {
-        // Chiamata in entrata risposta: marca come 'active' le conversazioni in 'ringing'
-        // aperte da call.initiated per questo call_control_id.
-        const ccid = record?.call_control_id;
-        if (ccid) {
-          await supabase.from("ai_agent_conversations")
-            .update({ status: "active" })
-            .eq("metadata->>telnyx_call_control_id", ccid)
-            .eq("status", "ringing");
-          await supabase.from("internal_call_logs")
-            .update({ status: "active" })
-            .eq("metadata->>telnyx_call_control_id", ccid)
-            .eq("status", "ringing");
-        }
-        console.log(`[telnyx-webhook] call.answered ccid=${ccid || ""}`);
+        if (record?.call_control_id) await advance({});
         break;
       }
 
@@ -460,17 +416,14 @@ Deno.serve(async (req) => {
             ? "completed"
             : noAnswerCauses.includes(cause) ? "no_answer" : "failed";
 
-          const patch = { status: finalStatus, duration_seconds: durationSeconds };
-          await supabase.from("ai_agent_conversations")
-            .update(patch)
-            .eq("metadata->>telnyx_call_control_id", ccid)
-            .in("status", ["ringing", "active"]);
-          await supabase.from("internal_call_logs")
-            .update(patch)
-            .eq("metadata->>telnyx_call_control_id", ccid)
-            .in("status", ["ringing", "active"]);
-
-          console.log(`[telnyx-webhook] call.hangup ccid=${ccid} cause=${cause} status=${finalStatus} dur=${durationSeconds}s`);
+          await advance({status: finalStatus, seconds: durationSeconds});
+          // La gamba WebRTC può chiudersi anche dopo che il browser è stato chiuso.
+          if(record.call_session_id && record.direction === "incoming") {
+            const end = record.end_time || eventData.occurred_at;
+            if(end) await supabase.from("human_call_logs").update({status:"completed",ended_at:end})
+              .eq("telnyx_session_id",record.call_session_id).eq("status","active")
+              .eq("direction","inbound").throwOnError();
+          }
         }
         break;
       }
@@ -486,7 +439,7 @@ Deno.serve(async (req) => {
         if (recordingUrl && ids.length > 0) {
           await supabase.from("human_call_logs")
             .update({ recording_url: recordingUrl })
-            .in("telnyx_session_id", ids);
+            .in("telnyx_session_id", ids).throwOnError();
           console.log(`[telnyx-webhook] call.recording.saved agganciata (ids=${ids.join(",")})`);
         }
         break;
@@ -500,7 +453,7 @@ Deno.serve(async (req) => {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal error";
     console.error("telnyx-webhook error:", message);
-    // Always return 200 to prevent Telnyx retries
+    if (voice) return new Response("Voice event incomplete", { status: 503, headers: corsHeaders });
     return new Response("OK", { status: 200, headers: corsHeaders });
   }
 });
@@ -523,12 +476,12 @@ async function telnyxCallControl(callControlId: string, command: string, params:
       .select("api_key_encrypted")
       .limit(1)
       .maybeSingle();
-    apiKey = settings?.api_key_encrypted ?? "";
+    apiKey = settings?.api_key_encrypted ? await decryptMaybeEncrypted(settings.api_key_encrypted,getEncryptionKey()) : "";
   }
 
   if (!apiKey) {
     console.error("[telnyx-webhook] No Telnyx API key found (env or settings)");
-    return;
+    throw new Error("telnyx_key_missing");
   }
 
   const url = `https://api.telnyx.com/v2/calls/${callControlId}/actions/${command}`;
@@ -538,12 +491,12 @@ async function telnyxCallControl(callControlId: string, command: string, params:
       "Authorization": `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(params),
+    signal: AbortSignal.timeout(4000),
+    body: JSON.stringify({...params, command_id:`eic-${command}`}),
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    console.error(`[telnyx-webhook] Call control ${command} failed: ${res.status} ${body}`);
+    throw new Error(`${command}_http_${res.status}`);
   } else {
     console.log(`[telnyx-webhook] Call control ${command} success`);
   }
@@ -567,8 +520,8 @@ async function resolveAgent(
     const { data: internalAgent } = await supabase
       .from("internal_ai_agents")
       .select("id, elevenlabs_agent_id, status")
-      .eq("id", phoneRec.internal_agent_id)
-      .single();
+      .eq("id", phoneRec.internal_agent_id).eq("company_id",phoneRec.company_id)
+      .maybeSingle().throwOnError();
 
     if (internalAgent?.elevenlabs_agent_id && internalAgent.status !== "archived") {
       return {
@@ -583,11 +536,12 @@ async function resolveAgent(
   }
 
   // Default: marketing agent
+  if (!phoneRec.agent_id) return null;
   const { data: agent } = await supabase
     .from("ai_agents")
     .select("id, elevenlabs_agent_id, status")
-    .eq("id", phoneRec.agent_id)
-    .single();
+    .eq("id", phoneRec.agent_id).eq("company_id",phoneRec.company_id)
+    .maybeSingle().throwOnError();
 
   if (!agent?.elevenlabs_agent_id) {
     return null;

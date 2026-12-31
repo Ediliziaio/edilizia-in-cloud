@@ -2,7 +2,9 @@
  * «Da chiamare adesso»: un elenco solo, dal più urgente, con il motivo e il numero pronto da comporre
  * (23/12/2026). Prima erano quattro elenchi da cinquanta righe, uno sotto l'altro.
  */
-import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { format, isToday, parseISO } from "date-fns";
 import { CalendarPlus, Phone, PhoneCall } from "lucide-react";
@@ -49,7 +51,8 @@ function motivo(r: RigaCoda, t: Traduttore, conFase: boolean): string {
   ].filter(Boolean).join(" · ");
 }
 
-export function CodaChiamate({ coda, attesa, oggi, operatori, companyId, userId, apreIContatti, registra, diNessuno, onFissa, onRegistrata }: {
+export function CodaChiamate({ filtro, coda, attesa, oggi, operatori, companyId, userId, apreIContatti, registra, diNessuno, onFissa, onRegistrata }: {
+  filtro?: string | null;
   coda: CodaCallCenter | undefined;
   attesa: boolean;
   /** Quanto si è già chiamato oggi. */
@@ -70,6 +73,38 @@ export function CodaChiamate({ coda, attesa, oggi, operatori, companyId, userId,
   const telefono = useIsMobile();
   const [scelta, setScelta] = useState<string | null>(null);
   const [tutte, setTutte] = useState(false);
+
+  const [presa, setPresa] = useState<RigaCoda | null>(null);
+  const pending = useRef(false);
+  async function prenota(r: RigaCoda, release=false) {
+    const {data,error} = await supabase.rpc("centralino_prendi" as never, {
+      p_company:companyId,p_contact:r.contact_id,p_operator:filtro ?? null,p_phone:r.telefono,p_release:release
+    } as never);
+    if(error) throw error;
+    return Boolean(data);
+  }
+  async function libera(r: RigaCoda) {
+    setPresa(null);
+    try { await prenota(r,true); }
+    catch { toast.warning(t("La prenotazione scadrà automaticamente entro 15 minuti.")); }
+    onRegistrata();
+  }
+  async function chiama(r: RigaCoda) {
+    if(pending.current || presa || !registra) return;
+    const numero = r.telefono.replace(/[\s()./-]/g,"");
+    if(!/^\+?\d{5,15}$/.test(numero)) return toast.error(t("Verifica il numero nella scheda."));
+    pending.current = true;
+    try {
+      if(!await prenota(r)) {
+        toast.warning(t("Contatto già preso o uscito dalla coda. Lista aggiornata."));
+        onRegistrata();
+        return;
+      }
+      setPresa(r);
+      window.location.assign("tel:"+numero);
+    } catch {toast.error(t("Verifica o composizione non riuscita. Riprova."));}
+    finally {pending.current=false;}
+  }
 
   const quanti = (id: CategoriaCoda) => coda?.conteggi[id] ?? 0;
   const conQualcuno = GRUPPI.filter((g) => quanti(g.id) > 0);
@@ -96,6 +131,17 @@ export function CodaChiamate({ coda, attesa, oggi, operatori, companyId, userId,
         <DatoNonLetto giaDetto testo={t("La lista di chi chiamare non è stata letta.")} />
       ) : (
         <>
+          {registra && (presa ? (
+            <section className="mb-2 space-y-2 rounded-lg border p-3 text-sm">
+              <strong>{nomeInCoda(presa)}</strong> · {presa.telefono}
+              <p>{t("Prenotazione di 15 minuti. Registra l’esito prima di passare al prossimo contatto.")}</p>
+              <div className="flex flex-wrap gap-2">
+                <LogCallButton companyId={companyId} contactId={presa.contact_id} userId={userId} opportunityId={presa.opportunita_id} onLogged={()=>void libera(presa)} />
+                <Button size="sm" variant="outline" onClick={()=>onFissa(presa)}>{t("Fissa appuntamento")}</Button>
+                <Button size="sm" variant="ghost" onClick={()=>void libera(presa)}>{t("Libera contatto")}</Button>
+              </div>
+            </section>
+          ) : righe.length>0 && <Button className="mb-2" size="sm" onClick={()=>void chiama(righe[0])}>{t("Chiama il prossimo")} · {nomeInCoda(righe[0])}</Button>)}
           {viste.length > 1 && (
             <div role="group" aria-label={t("Chi mostrare")} className="scrollbar-none mb-1.5 flex gap-1 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 sm:flex-wrap">
               {viste.map((v) => (
@@ -124,12 +170,12 @@ export function CodaChiamate({ coda, attesa, oggi, operatori, companyId, userId,
                     </div>
                     {/* Pieno solo il primo: è il prossimo da chiamare. */}
                     <Button asChild size="sm" variant={i === 0 ? "default" : "outline"} className="h-8 gap-1.5 px-2.5 text-xs">
-                      <a href={`tel:${r.telefono.replace(/[^\d+]/g, "")}`} aria-label={t("Chiama {nome}", { nome })}>
+                      <a aria-disabled={!registra || !!presa} onClick={e=>{e.preventDefault(); void chiama(r);}} href={`tel:${r.telefono.replace(/[^\d+]/g, "")}`} aria-label={t("Chiama {nome}", { nome })}>
                         <Phone aria-hidden="true" className="h-3.5 w-3.5" />
                         <span className="tabular-nums max-sm:hidden">{r.telefono}</span>
                       </a>
                     </Button>
-                    {registra && (
+                    {registra && !presa && (
                       <>
                         <LogCallButton
                           companyId={companyId} contactId={r.contact_id} userId={userId} opportunityId={r.opportunita_id} onLogged={onRegistrata}

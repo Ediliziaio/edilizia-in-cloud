@@ -598,6 +598,7 @@ export function CentralinoLive() {
                           : "text-orange-800 dark:text-orange-300")
                       }
                     >
+                      {c.inAttesa && c.attesaDa && <span>#{c.ordineAttesa} · {Math.max(0, Math.floor((now-Date.parse(c.attesaDa))/1000))} s · </span>}
                       {c.stato ??
                         t(
                           c.occupato

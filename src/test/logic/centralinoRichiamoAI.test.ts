@@ -48,7 +48,7 @@ async function trial(
   const call = vi.fn(async () => ({ success: true }));
   const db = {
     auth: { getUser: async () => ({ data: { user: { id: "office" } } }) },
-    rpc: async () => ({ data: allowed }),
+    rpc: async (name:string) => ({ data: name === "centralino_escluso" ? false : allowed }),
     from: (table: string) => {
       const q = {
         eq: () => q,

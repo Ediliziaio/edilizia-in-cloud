@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import {voiceScore} from "../../../supabase/functions/_shared/voiceQuality";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -22,16 +23,13 @@ export function FishSimulationPanel({ companyId, agentId, agent, remoteReady, in
   const [scenario, setScenario] = useState(() => fishScenarioForFlow(agent.tools_config?.fish?.flow_id));
   const [note, setNote] = useState("");
   const [preview, setPreview] = useState<any>(null);
-  const [batch, setBatch] = useState<Batch | null>(null);
+  const [localBatch, setBatch] = useState<Batch | null>(null);
   const [starting, setStarting] = useState(false);
   const [watch, setWatch] = useState(true);
-  const [startedAt, setStartedAt] = useState(0);
-  useEffect(() => {
-    if (initialBatchId && !batch) {
-      setBatch({ batch_id: initialBatchId, status: "running", completed: false, passed: 0, failed: 0, errors: 0 });
-      setStartedAt(Date.now());
-    }
-  }, [initialBatchId, batch]);
+  const [startedAt, setStartedAt] = useState(()=>Date.now());
+  const batch: Batch | null = localBatch ?? (initialBatchId ? {
+    batch_id:initialBatchId, status:"running", completed:false, passed:0, failed:0, errors:0
+  } : null);
   const result = useQuery({
     queryKey: ["fish-simulation", companyId, agentId, batch?.batch_id], enabled: !!batch?.batch_id && watch,
     queryFn: () => callFishAgent<Batch>(companyId, agentId, "simulation_status", { batch_id: batch!.batch_id }), retry: false,
@@ -100,8 +98,14 @@ export function FishSimulationPanel({ companyId, agentId, agent, remoteReady, in
       {!current.completed && <Button variant="outline" size="sm" onClick={() => { setWatch(v => !v); if (!watch) setStartedAt(Date.now()); }}>{watch ? t("Ferma aggiornamento risultati") : t("Riprendi aggiornamento risultati")}</Button>}
       {current.runs?.map((run, index) => {
         const scenarioId = Object.entries(testIds || {}).find(([, id]) => id === run.test_id)?.[0];
+        const score=voiceScore(run.simulation_result?.conditions??[],run.status==="passed");
         const label = FISH_SCENARIOS.find(item => item.id === scenarioId)?.label || `Prova ${index + 1}`;
         return <article key={run.run_id} className="rounded-xl border bg-background p-4"><div className="flex items-center justify-between gap-3"><h4 className="font-medium">{label}</h4><span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${run.status === "passed" ? "bg-emerald-50 text-emerald-700" : run.status === "failed" ? "bg-orange-50 text-orange-800" : "bg-muted text-muted-foreground"}`}>{run.status === "passed" ? <CheckCircle2 className="h-3.5 w-3.5" /> : run.status === "failed" ? <CircleAlert className="h-3.5 w-3.5" /> : null}{run.status === "passed" ? t("Superato") : run.status === "failed" ? t("Da correggere") : run.status === "error" ? t("Errore") : t("In elaborazione")}</span></div><p className="mt-3 leading-6 text-muted-foreground">{run.simulation_result?.summary || run.judge_reasoning || run.error}</p>
+          {score && <div className="mt-2 rounded-lg bg-muted p-3 text-xs">
+            <strong>Qualità simulata {score.points}/100 · {score.ready?"Soglia raggiunta":"Controlli da rivedere"}</strong>
+            {score.fix.map(f=><p key={f}>{f}</p>)}
+            {!score.ready&&!score.fix.length&&<p>Controlla le asserzioni e le azioni nella conversazione.</p>}
+          </div>}
           {(run.simulation_result?.transcript?.length > 0 || run.simulation_result?.conditions?.length > 0) && <details className="mt-3"><summary className="cursor-pointer text-xs font-medium">{t("Apri conversazione e verifiche")}</summary><div className="mt-4 space-y-3 border-t pt-4">{run.simulation_result?.conditions?.map((condition: any, i: number) => <div key={i} className="rounded-lg bg-muted/40 p-3 text-xs leading-5"><p className="font-medium">{condition.name || t("Criterio {i}", { i: i + 1 })} · {condition.result === "success" ? t("Superato") : condition.result === "failure" ? t("Da correggere") : t("Da verificare")}</p><p className="mt-1 text-muted-foreground">{condition.reasoning || condition.rationale || ""}</p></div>)}<div className="max-h-96 space-y-3 overflow-y-auto rounded-xl bg-muted/30 p-3" aria-label={t("Conversazione {label}", { label: String(label ?? "") })}>{run.simulation_result?.transcript?.map((message: any, i: number) => <div key={i} className={`max-w-[92%] rounded-xl border p-3 text-sm leading-6 ${message.role === "user" ? "ml-auto border-emerald-100 bg-emerald-50/70" : "bg-background"}`}><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{message.role === "user" ? t("Cliente dimostrativo") : t("Assistente")}</p><p>{message.text || message.content || message.message}</p></div>)}</div></div></details>}
         </article>;
       })}

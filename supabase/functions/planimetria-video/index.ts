@@ -6,7 +6,13 @@ import {
   leggiRegia,
   promptCinema,
 } from "../../../shared/planimetrie/regiaSeedance.ts";
-import { api, collegamento, pilota, richiesta } from "./protocollo.ts";
+import {
+  api,
+  collegamento,
+  daFotografia,
+  pilota,
+  richiesta,
+} from "./protocollo.ts";
 
 Deno.serve(async (req) => {
   const headers = {
@@ -35,16 +41,6 @@ Deno.serve(async (req) => {
       Authorization.slice(7),
     );
     if (error || !user || user.is_anonymous) return esito("accesso", 401);
-    const admin = await client.rpc("e_amministratore_di", {
-      p_azienda: pilota,
-    });
-    const readOnly = await client.rpc("utente_sola_lettura", {
-      p_company_id: pilota,
-    });
-    const blocco = await client.rpc("utente_bloccato");
-    if (
-      admin.data !== true || readOnly.data !== false || blocco.data !== false
-    ) return esito("accesso", 403);
     const limit = await checkRateLimit({
       functionName: "planimetria-video",
       callerId: user.id,
@@ -77,15 +73,31 @@ Deno.serve(async (req) => {
       !Number.isSafeInteger(input.versione) ||
       !["crea", "stato", "scarica", "demo", "tariffa"].includes(input.azione)
     ) return esito("formato", 400);
-    const plan = await client.from("planimetrie").select("id").eq(
-      "company_id",
-      pilota,
-    ).eq("id", input.pianta)
+    const plan = await client.from("planimetrie").select("id,company_id").eq(
+      "id",
+      input.pianta,
+    )
       .eq("versione_corrente", input.versione).is("deleted_at", null).neq(
         "stato",
         "archiviata",
       ).maybeSingle();
     if (!plan.data) return esito("accesso", 403);
+    const azienda = plan.data.company_id;
+    const fotografica = input.studio === true &&
+      input.modello === "seedance-2.6-foto";
+    if (azienda !== pilota && (!fotografica || input.azione === "demo")) {
+      return esito("accesso", 403);
+    }
+    const admin = await client.rpc("e_amministratore_di", {
+      p_azienda: azienda,
+    });
+    const readOnly = await client.rpc("utente_sola_lettura", {
+      p_company_id: azienda,
+    });
+    const blocco = await client.rpc("utente_bloccato");
+    if (
+      admin.data !== true || readOnly.data !== false || blocco.data !== false
+    ) return esito("accesso", 403);
     const servizio = createClient(
       url,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -112,7 +124,12 @@ Deno.serve(async (req) => {
     if (!key) return esito("configurazione");
     const cinema = input.studio === true;
     const modello = input.modello;
-    if (cinema && !["seedance-2.6", "seedance-2.6-flash"].includes(modello)) {
+    if (
+      cinema &&
+      !["seedance-2.6", "seedance-2.6-flash", "seedance-2.6-foto"].includes(
+        modello,
+      )
+    ) {
       return esito("formato", 400);
     }
     const tabella = () =>
@@ -120,7 +137,7 @@ Deno.serve(async (req) => {
         cinema ? "planimetria_clip_cinema" : "planimetria_video_pilota",
       );
     const filtro = {
-      company_id: pilota,
+      company_id: azienda,
       autore: user.id,
       pianta: plan.data.id,
       versione: input.versione,
@@ -151,14 +168,14 @@ Deno.serve(async (req) => {
         },
         body,
       });
-    const prova = cinema &&
+    const prova = fotografica && azienda === pilota &&
       plan.data.id === "569bf876-4c71-44d1-bc69-e4a6db283159" &&
       input.versione === 7 && input.formato === "16:9" &&
       Date.now() < Date.parse("2027-01-02T00:00:00Z");
     const prezzo = prova ? 0 : Number(
       Deno.env.get(
         "EIC_VIDEO_CREDITI_" +
-          (modello?.endsWith("flash") ? "FLASH" : "PRO"),
+          (fotografica ? "FOTO" : modello?.endsWith("flash") ? "FLASH" : "PRO"),
       ),
     );
     if (input.azione === "tariffa") {
@@ -171,9 +188,18 @@ Deno.serve(async (req) => {
     if (input.azione === "crea") {
       let payload;
       try {
-        payload = richiesta(input);
+        if (fotografica) payload = await daFotografia(input, prova);
+        else {
+          payload = richiesta(input);
+          payload.model = "bytedance/" + modello;
+          payload.prompt = promptCinema(
+            input.movimento,
+            leggiRegia(input.regia),
+          );
+          payload.resolution = "1080p";
+        }
       } catch {
-        return esito("formato", 400);
+        return esito(prova ? "foto" : "formato", prova ? 200 : 400);
       }
       // Le vecchie versioni possono scaricare la clip pilota ma non prenotarne altre.
       if (!cinema) return esito("configurazione");
@@ -182,11 +208,9 @@ Deno.serve(async (req) => {
         input.prova !== prova || input.crediti !== prezzo ||
         typeof input.richiesta !== "string"
       ) return esito("configurazione");
-      payload.model = "bytedance/" + modello;
-      payload.prompt = promptCinema(input.movimento, leggiRegia(input.regia));
-      payload.resolution = prova ? "720p" : "1080p";
+
       const inserita = await servizio.rpc("prenota_clip_cinema", {
-        azienda: pilota,
+        azienda,
         utente: user.id,
         documento: plan.data.id,
         revisione: input.versione,

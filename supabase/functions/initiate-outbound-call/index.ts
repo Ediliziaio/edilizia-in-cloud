@@ -244,6 +244,13 @@ async function handleOutboundCall(
   }
   if(params.callbackPhone && normalizedPhone!==params.callbackPhone)
     return json(req,{error:"Il recapito CRM è diverso dal numero concordato. Verifica il contatto."},409);
+  const guard = await adminClient.rpc("centralino_escluso", {
+    p_company: companyId, p_phone: normalizedPhone, p_campaign: !!params.campaignRecipientId,
+  });
+  if (guard.error || typeof guard.data !== "boolean")
+    return json(req,{error:"Impossibile verificare le esclusioni telefoniche."},503);
+  if (guard.data)
+    return json(req,{error:"Recapito escluso o già in lavorazione.",contact_excluded:true},403);
   targetPhone = normalizedPhone;
 
   // Gate funzionalita'. Prima si guardava ai_subscriptions, tabella del vecchio
