@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 
 /**
- * Quanto forte parla l'interlocutore, da 0 a 1, letto dall'audio vero della
- * chiamata. È una funzione e non uno stato: chi disegna la interroga quando
+ * Quanto forte è la voce, da 0 a 1, letta dall'audio vero (di chi chiama o del
+ * microfono). È una funzione e non uno stato: chi disegna la interroga quando
  * vuole, senza ridisegnare la pagina cinque volte al secondo.
  */
 export function useLivelloVoce(
@@ -16,10 +16,10 @@ export function useLivelloVoce(
   });
   useEffect(() => {
     const stream = attivo ? sorgente.current() : null;
-    if (!stream?.getAudioTracks().length || typeof AudioContext === "undefined")
-      return;
+    if (!stream || typeof AudioContext === "undefined") return;
     let contesto: AudioContext | undefined;
     try {
+      if (!stream.getAudioTracks().length) return;
       contesto = new AudioContext();
       const analisi = contesto.createAnalyser();
       analisi.fftSize = 512;

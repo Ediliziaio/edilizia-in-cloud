@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronUp, Phone, X } from "lucide-react";
+import { ChevronUp, Phone, Square, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,7 +29,9 @@ export type PillPhase =
   | "connecting"
   | "ringing"
   | "active"
-  | "ending";
+  | "ending"
+  /** Registrazione vocale: accetta = ferma e tieni, rifiuta = scarta. */
+  | "recording";
 
 export interface PillAction {
   id: string;
@@ -64,8 +66,11 @@ export interface PillIslandProps {
   level?: () => number;
   /** Icona nella bolla del tempo quando l'isola è ridotta. */
   compactIcon?: ReactNode;
+  /** Al posto del vetro colorato: un'icona, per ciò che non è una persona. */
+  avatar?: ReactNode;
   onAccept: () => void;
-  onHangup: () => void;
+  /** Senza, in registrazione resta il solo tasto «ferma». */
+  onHangup?: () => void;
   labels: {
     accept: string;
     decline: string;
@@ -341,6 +346,7 @@ function Island({
   panel,
   level,
   compactIcon,
+  avatar,
   onAccept,
   onHangup,
   labels,
@@ -354,6 +360,9 @@ function Island({
   const goo = `goo-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const incoming = call.phase === "incoming";
   const active = open && call.phase === "active";
+  const recording = call.phase === "recording";
+  const twoButtons = incoming || recording;
+  const live = active || (open && recording);
 
   const [wantsCompact, setWantsCompact] = useState(false);
   if (wantsCompact && !active) setWantsCompact(false);
@@ -362,8 +371,8 @@ function Island({
   const p = useProgress(open, open ? 0.85 : 0.5, 0, still, (on) => {
     if (!on) onClosed();
   });
-  const a = useProgress(!incoming, 0.5, incoming ? 0 : 1, still);
-  const d = useProgress(active, 0.7, 0, still);
+  const a = useProgress(!twoButtons, 0.5, twoButtons ? 0 : 1, still);
+  const d = useProgress(live, 0.7, 0, still);
   const m = useProgress(compact, 0.5, 0, still);
   const frame = useTransform([p, a, d, m], ([pv, av, dv, mv]: number[]) =>
     frameOf(pv, av, dv, mv),
@@ -375,7 +384,7 @@ function Island({
 
   const halo = useMotionValue(1);
   useEffect(() => {
-    if (!active || !level || still) {
+    if (!live || !level || still) {
       halo.set(1);
       return;
     }
@@ -391,7 +400,7 @@ function Island({
       window.clearInterval(id);
       run?.stop();
     };
-  }, [active, level, still, halo]);
+  }, [live, level, still, halo]);
 
   // Con una finestra aperta sotto, premere l'isola non deve chiuderla: le
   // finestre ascoltano i clic «fuori» sul documento.
@@ -446,7 +455,7 @@ function Island({
         "pointer-events-none relative shrink-0 select-none max-[359px]:[zoom:0.86]",
         className,
       )}
-      style={{ width: W, height: H }}
+      style={{ width: W, height: recording ? CALL_FULL.b : H }}
     >
       <svg aria-hidden="true" width="0" height="0" className="absolute">
         <defs>
@@ -468,7 +477,10 @@ function Island({
         </defs>
       </svg>
 
-      <motion.div className="absolute inset-0" style={{ opacity: shellO }}>
+      <motion.div
+        className="absolute inset-x-0 top-0"
+        style={{ height: H, opacity: shellO }}
+      >
         <div
           className="absolute inset-0"
           style={{ filter: "drop-shadow(0 12px 14px rgb(0 0 0 / 0.24))" }}
@@ -489,22 +501,26 @@ function Island({
         <div className={cn("absolute inset-0", INK)}>
           <motion.div
             aria-hidden="true"
-            className="absolute left-0 top-[14px] size-[52px] rounded-full"
+            className="absolute left-0 top-[14px] grid size-[52px] place-items-center rounded-full bg-white/15 dark:bg-zinc-950/10 [&_svg]:size-6"
             style={{
               x: avatarX,
               scale: avatarScale,
               opacity: avatarO,
-              backgroundImage: marble(call.name),
+              backgroundImage: avatar ? undefined : marble(call.name),
             }}
           >
+            {avatar}
             <motion.span
-              className="absolute -inset-[5px] rounded-full border-2 border-emerald-500"
+              className={cn(
+                "absolute -inset-[5px] rounded-full border-2",
+                recording ? "border-red-500" : "border-emerald-500",
+              )}
               style={{ opacity: haloO, scale: halo }}
             />
           </motion.div>
           <motion.div
             className="absolute left-0 top-[17px] flex flex-col gap-1"
-            style={{ x: textX, opacity: textO, width: incoming ? 132 : 188 }}
+            style={{ x: textX, opacity: textO, width: twoButtons && onHangup ? 132 : 188 }}
           >
             <span
               dir="auto"
@@ -516,8 +532,17 @@ function Island({
               {call.time ? (
                 <>
                   <RollingTime text={call.time} still={still} />
-                  {call.note && <span className="truncate">· {call.note}</span>}
-                  <ChevronUp aria-hidden="true" className="size-3.5 shrink-0" />
+                  {call.note && (
+                    <span className="truncate">
+                      {recording ? call.note : `· ${call.note}`}
+                    </span>
+                  )}
+                  {active && (
+                    <ChevronUp
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                  )}
                 </>
               ) : (
                 <span dir="auto" className="truncate leading-4">
@@ -554,15 +579,18 @@ function Island({
           />
         )}
 
-        <motion.button
+        {onHangup && <motion.button
           type="button"
           title={labels.decline}
-          disabled={!buttonsLive || !incoming}
-          aria-hidden={!incoming || undefined}
+          disabled={!buttonsLive || !twoButtons}
+          aria-hidden={!twoButtons || undefined}
           onClick={onHangup}
           className={cn(
             PRESS,
-            "left-0 top-[17px] grid place-items-center rounded-full bg-red-600 text-white",
+            "left-0 top-[17px] grid place-items-center rounded-full text-white",
+            recording
+              ? "bg-white/15 dark:bg-zinc-950/10 dark:text-zinc-950"
+              : "bg-red-600",
           )}
           style={{
             x: declineX,
@@ -575,16 +603,17 @@ function Island({
           <motion.span style={{ opacity: crossO }}>
             <X aria-hidden="true" className="size-5" />
           </motion.span>
-          {incoming && <span className="sr-only">{labels.decline}</span>}
-        </motion.button>
+          {twoButtons && <span className="sr-only">{labels.decline}</span>}
+        </motion.button>}
         <motion.button
           type="button"
-          title={incoming ? labels.accept : labels.hangup}
+          title={twoButtons ? labels.accept : labels.hangup}
           disabled={!buttonsLive}
-          onClick={incoming ? onAccept : onHangup}
+          onClick={twoButtons ? onAccept : onHangup}
           className={cn(
             PRESS,
-            "left-0 top-[17px] grid place-items-center overflow-hidden rounded-full bg-emerald-600 text-white",
+            "left-0 top-[17px] grid place-items-center overflow-hidden rounded-full text-white",
+            recording ? "bg-red-600" : "bg-emerald-600",
           )}
           style={{
             x: ACCEPT_X - BUTTON / 2,
@@ -600,10 +629,14 @@ function Island({
             style={{ opacity: redO }}
           />
           <motion.span className="relative" style={{ rotate: handset }}>
-            <Phone aria-hidden="true" className="size-5" />
+            {recording ? (
+              <Square aria-hidden="true" className="size-4 fill-current" />
+            ) : (
+              <Phone aria-hidden="true" className="size-5" />
+            )}
           </motion.span>
           <span className="sr-only">
-            {incoming ? labels.accept : labels.hangup}
+            {twoButtons ? labels.accept : labels.hangup}
           </span>
         </motion.button>
 

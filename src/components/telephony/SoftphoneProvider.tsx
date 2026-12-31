@@ -5,7 +5,6 @@ import {
   useState,
   useCallback,
   useEffect,
-  type ComponentType,
   type ReactNode,
 } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,8 +13,8 @@ import { toast } from "sonner";
 import { createPortal } from "react-dom";
 import { Phone, Mic, MicOff, Pause, Play, Grid3X3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { PillIslandProps } from "@/components/ui/pill-island";
-import { useLivelloVoce } from "./useLivelloVoce";
+import { IsolaCaricata } from "@/components/shared/IsolaCaricata";
+import { useLivelloVoce } from "@/hooks/useLivelloVoce";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,36 +58,6 @@ const SoftphoneContext = createContext<SoftphoneApi | null>(null);
 /** Hook tollerante: ritorna null se non c'è il provider (es. fuori dal CompanyLayout). */
 export function useSoftphoneOptional(): SoftphoneApi | null {
   return useContext(SoftphoneContext);
-}
-
-/**
- * Se il pezzo dell'isola non si carica (rete debole, versione appena cambiata)
- * la telefonata deve restare governabile: nome, stato, rispondi e riaggancia.
- */
-function PannelloEssenziale({
-  call,
-  onAccept,
-  onHangup,
-  labels,
-}: PillIslandProps) {
-  if (!call) return null;
-  const arrivo = call.phase === "incoming";
-  return (
-    <div className="flex w-72 items-center gap-2 rounded-2xl bg-zinc-950 p-3 text-white shadow-xl">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{call.name}</p>
-        <p className="text-xs">{call.time ?? call.note}</p>
-      </div>
-      {arrivo && (
-        <Button size="sm" onClick={onAccept}>
-          {labels.accept}
-        </Button>
-      )}
-      <Button size="sm" variant="destructive" onClick={onHangup}>
-        {arrivo ? labels.decline : labels.hangup}
-      </Button>
-    </div>
-  );
 }
 
 const REMOTE_AUDIO_ID = "telnyx-remote-audio";
@@ -440,25 +409,6 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     } else end();
   }, [end, listening]);
 
-  // L'isola (con le sue animazioni) si scarica quando il telefono serve davvero:
-  // alla scelta della linea o quando il browser si mette in ricezione.
-  const [Isola, setIsola] =
-    useState<ComponentType<PillIslandProps>>(() => PannelloEssenziale);
-  const serve = needsLines || listening || status !== "idle";
-  useEffect(() => {
-    if (!serve) return;
-    let vivo = true;
-    import("@/components/ui/pill-island")
-      .then((m) => {
-        if (vivo) setIsola(() => m.PillIsland);
-      })
-      .catch(() => {
-        /* resta il pannello essenziale */
-      });
-    return () => {
-      vivo = false;
-    };
-  }, [serve]);
   const nome = peer?.name || peer?.number || tr("Numero privato");
   const livello = useLivelloVoce(
     status === "active" && !held,
@@ -529,7 +479,9 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
 
       {createPortal(
         <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[100] flex justify-center">
-          <Isola
+          <IsolaCaricata
+            // Si scarica alla scelta della linea o entrando in ricezione, non prima.
+            serve={needsLines || listening || status !== "idle"}
             call={
               status === "idle"
                 ? null
