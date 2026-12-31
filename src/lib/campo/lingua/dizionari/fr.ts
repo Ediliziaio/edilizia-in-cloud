@@ -85061,5 +85061,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Impossible de lire le dépôt : le bon sera créé sans sortie de stock.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "Le bon est créé, mais le stock n'a pas été mis à jour.",
   "Crea bolla e scarica": "Créer le bon et sortir du stock",
+  "{quantita} da parte per questo cantiere": "{quantita} mis de côté pour ce chantier",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "Impossible de lire le matériel mis de côté pour le chantier.",
 };
 export default dizionario;

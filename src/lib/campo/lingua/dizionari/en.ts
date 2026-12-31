@@ -85061,5 +85061,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "The warehouse can't be read: the delivery note will be created without taking stock out.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "The delivery note has been created, but stock was not updated.",
   "Crea bolla e scarica": "Create delivery note and take out",
+  "{quantita} da parte per questo cantiere": "{quantita} set aside for this site",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "The material set aside for the site can't be read.",
 };
 export default dizionario;

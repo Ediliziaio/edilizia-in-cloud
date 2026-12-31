@@ -763,7 +763,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                               </details>}
                               {duplicati.has(r.chiave) && <span className="text-xs font-medium text-amber-700">{tr("Possibile duplicato")}</span>}
                               {r.categoria === "materiale" && companyId && (
-                                <PrelievoRendiconto riga={r} azienda={companyId} confermato={stato === "confermato"}
+                                <PrelievoRendiconto riga={r} azienda={companyId} commessa={orderId} confermato={stato === "confermato"}
                                   abilitato={permessi.canEditWarehouse && modificabile && !occupato}
                                   aggiorna={patch => aggiorna(r.chiave, patch)} />
                               )}

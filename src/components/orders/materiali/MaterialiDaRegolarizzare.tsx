@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScegliInElenco } from "@/components/orders/ScegliInElenco";
 import { useAuth } from "@/contexts/AuthContext";
 import { rigaDiContrattoSimile, type RigaContratto } from "@/lib/orders/rigaDiContrattoSimile";
+import { disponibilePerCommessa, leggiPrenotatoCommessa } from "@/lib/magazzino/prenotatoCommessa";
 import { usePermissions } from "@/hooks/usePermissions";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -227,18 +228,20 @@ function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: s
   const [prodotti, setProdotti] = useState<Record<string, string>>({});
   const [pezzi, setPezzi] = useState<Record<string, string>>(() => Object.fromEntries(righe.map((r) => [id(r), String(r.quantita ?? "")])));
   const { data: magazzino = [], isError, refetch } = useQuery({
-    queryKey: ["magazzino-prodotti-scarico", effectiveCompany?.id],
+    queryKey: ["magazzino-prodotti-scarico", effectiveCompany?.id, orderId],
     enabled: !!effectiveCompany?.id,
     queryFn: async () => {
       const prodotti: Prodotto[] = [];
+      // Per la sua commessa conta anche ciò che è già da parte per lei, e mai ciò che è da parte per le altre.
+      const prenotato = await leggiPrenotatoCommessa(orderId);
       const limite = 500;
       for (let da = 0; ; da += limite) {
         const { data, error } = await supabase.from("warehouse_stock")
           .select("id, name, quantity_available, unita_misura, warehouses(name)")
-          .eq("company_id", effectiveCompany!.id).gt("quantity_available", 0)
+          .eq("company_id", effectiveCompany!.id).gt("quantity", 0)
           .order("name").order("id").range(da, da + limite - 1);
         if (error) throw error;
-        prodotti.push(...(data ?? []));
+        prodotti.push(...(data ?? []).map((p) => ({ ...p, quantity_available: disponibilePerCommessa(p, prenotato) })).filter((p) => p.quantity_available > 0));
         if (!data || data.length < limite) return prodotti;
       }
     },

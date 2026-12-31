@@ -85343,5 +85343,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Depozitul nu poate fi citit: avizul se creează fără să scadă din stoc.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "Avizul este creat, dar depozitul nu a fost actualizat.",
   "Crea bolla e scarica": "Creează avizul și scade",
+  "{quantita} da parte per questo cantiere": "{quantita} puse deoparte pentru acest șantier",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "Nu pot citi materialul pus deoparte pentru șantier.",
 };
 export default dizionario;

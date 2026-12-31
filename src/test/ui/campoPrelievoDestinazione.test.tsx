@@ -6,10 +6,10 @@ import { changeFormControl } from "@/test/helpers/changeFormControl";
 import { inviaPrelievoInCoda, type PrelievoInCoda } from "@/lib/campo/prelievoInCoda";
 import { syncOperationId, syncQueue } from "@/lib/campo/sync-queue";
 import {
-  BOZZA_PRELIEVO_VUOTA, bozzeCantieriPrelievo, chiaveBozzaPrelievo, leggiBozzaPrelievo, salvaBozzaPrelievo,
+  BOZZA_PRELIEVO_VUOTA, bozzeCantieriPrelievo, chiaveBozzaPrelievo, leggiBozzaPrelievo, quantitaNelleBozze, salvaBozzaPrelievo,
 } from "@/lib/campo/bozzaPrelievo";
 
-const state = vi.hoisted(() => ({ mutate: vi.fn(), refetch: vi.fn(), disponibile: 10, online: true, datiInCache: true, depositoTubo: "deposito", prelievi: [] as unknown[], cantieri: [
+const state = vi.hoisted(() => ({ mutate: vi.fn(), refetch: vi.fn(), disponibile: 10, online: true, datiInCache: true, depositoTubo: "deposito", prelievi: [] as unknown[], prenotati: {} as Record<string, unknown[]>, cantieri: [
   { id: "C064", order_code: "C-064", description: "Via Roma" },
   { id: "C065", order_code: "C-065", description: "Scuola via Milano" },
 ] }));
@@ -25,6 +25,7 @@ vi.mock("@/hooks/campo/useCampoPrelievo", () => ({
     refetch: state.refetch,
   }),
   useCampoCantieriPrelievo: () => ({ data: state.datiInCache ? state.cantieri : undefined, refetch: state.refetch }),
+  useCampoPrenotati: (_azienda: string, cantiere: string) => ({ data: state.prenotati[cantiere] ?? [], isError: false, refetch: state.refetch }),
   // Un magazzino solo: niente pulsanti dei magazzini (24/11).
   useCampoMagazzini: () => ({ data: [] as unknown[] }),
 }));
@@ -62,6 +63,7 @@ beforeEach(async () => {
   state.disponibile = 10;
   state.datiInCache = true;
   state.prelievi = [];
+  state.prenotati = {};
   state.depositoTubo = "deposito";
   state.online = true;
   state.refetch.mockClear();
@@ -107,6 +109,23 @@ function scegliCantiere(id: string) {
 }
 
 describe("Destinazione del prelievo dall’app operaio", () => {
+  it("la merce da parte per il cantiere si vede solo lì, si aggiunge anche se il libero è finito e non toglie agli altri", () => {
+    state.disponibile = 0;
+    state.prenotati = { C065: [{ id: "tubo", warehouse_id: "deposito", name: "Tubo corrugato", unita_misura: "m", disponibile: 6, prenotato: 6, magazzino: "Deposito nord" }] };
+    inventario("C064");
+    expect(screen.queryByText("6 m da parte per questo cantiere")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aggiungi Tubo corrugato al prelievo" })).toBeNull();
+    scegliCantiere("C065");
+    expect(screen.getAllByText("Tubo corrugato")).toHaveLength(1);
+    expect(screen.getByText("6 m da parte per questo cantiere")).toBeInTheDocument();
+    const campo = aggiungiTubo();
+    fireEvent.change(campo, { target: { value: "6,5" } });
+    expect(screen.getByText("Disponibili 6 m.")).toBeInTheDocument();
+    fireEvent.change(campo, { target: { value: "6" } });
+    expect(campo).toHaveAttribute("aria-invalid", "false");
+    expect(quantitaNelleBozze(bozzeCantieriPrelievo("azienda", "operaio")).get("tubo") ?? 0).toBe(0);
+  });
+
   it("mantiene il cantiere di partenza e spiega il limite di giacenza accanto alla quantità", async () => {
     const campo = apriDaCantiere("C065");
     expect(screen.getByRole("combobox", { name: "Cantiere attivo" })).toHaveTextContent("C-065 · Scuola via Milano");

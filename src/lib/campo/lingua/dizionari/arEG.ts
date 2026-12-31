@@ -85061,5 +85061,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "تعذرت قراءة المخزن: سيُنشأ إذن التسليم دون الخصم منه.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "تم إنشاء إذن التسليم، لكن لم يتم تحديث المخزن.",
   "Crea bolla e scarica": "إنشاء إذن التسليم والخصم",
+  "{quantita} da parte per questo cantiere": "{quantita} محجوزة لهذا الموقع",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "تعذرت قراءة المواد المحجوزة للموقع.",
 };
 export default dizionario;

@@ -85061,5 +85061,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "No se puede leer el almacén: el albarán se crea sin descargarlo.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "El albarán está creado, pero el almacén no se ha actualizado.",
   "Crea bolla e scarica": "Crear albarán y descargar",
+  "{quantita} da parte per questo cantiere": "{quantita} apartados para esta obra",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "No se puede leer el material apartado para la obra.",
 };
 export default dizionario;

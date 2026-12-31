@@ -160905,6 +160905,21 @@ export type Database = {
         }
         Returns: Json
       }
+      campo_magazzino_prenotati: {
+        Args: { p_azienda: string; p_cantiere: string }
+        Returns: {
+          description: string
+          disponibile: number
+          id: string
+          internal_code: string
+          magazzino: string
+          name: string
+          prenotato: number
+          ubicazione: string
+          unita_misura: string
+          warehouse_id: string
+        }[]
+      }
       campo_materiali_cantiere: {
         Args: { p_azienda: string; p_cantiere: string; p_offset: number }
         Returns: {

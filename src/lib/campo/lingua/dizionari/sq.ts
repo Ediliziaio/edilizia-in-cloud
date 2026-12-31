@@ -85323,5 +85323,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Magazina nuk lexohet: fletëdorëzimi krijohet pa e shkarkuar.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "Fletëdorëzimi u krijua, por magazina nuk u përditësua.",
   "Crea bolla e scarica": "Krijo fletëdorëzimin dhe shkarko",
+  "{quantita} da parte per questo cantiere": "{quantita} të lëna mënjanë për këtë kantier",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "Nuk lexohet dot materiali i lënë mënjanë për kantierin.",
 };
 export default dizionario;

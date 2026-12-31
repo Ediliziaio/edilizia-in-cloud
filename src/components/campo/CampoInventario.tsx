@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {
-  useCampoCantieriPrelievo, useCampoInventario, useCampoMagazzini, useMieiPrelievi,
+  useCampoCantieriPrelievo, useCampoInventario, useCampoMagazzini, useCampoPrenotati, useMieiPrelievi,
   type CantierePrelievo, type StockCampo,
 } from "@/hooks/campo/useCampoPrelievo";
 import { useMiaGiornata } from "@/hooks/campo/useCampoGiornata";
@@ -22,7 +22,7 @@ import { useCodaCampo } from "@/hooks/campo/useCodaCampo";
 import { syncQueue } from "@/lib/campo/sync-queue";
 import type { PrelievoInCoda } from "@/lib/campo/prelievoInCoda";
 import {
-  BOZZA_PRELIEVO_VUOTA, bozzaPerCantiere, bozzeCantieriPrelievo, quantitaNelleBozze, salvaBozzaPrelievo,
+  BOZZA_PRELIEVO_VUOTA, bozzaPerCantiere, bozzeCantieriPrelievo, quantitaDalLibero, quantitaNelleBozze, salvaBozzaPrelievo,
   type BozzaPrelievo, type PrelievoLocale,
 } from "@/lib/campo/bozzaPrelievo";
 import { formatoQuantitaMagazzino, nomeCantierePrelievo, quantitaPrelievo } from "@/lib/campo/magazzino";
@@ -102,11 +102,10 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
     };
   }, [leggiBozze, puoPrelevare]);
 
-  const articoli = inventario.data?.pages.flat() ?? [];
+  const liberi = inventario.data?.pages.flat() ?? [];
   const recenti = [...new Map((storico?.prelievi ?? [])
     .filter(prelievo => prelievo.stato === "consegnato")
     .flatMap(prelievo => Array.isArray(prelievo.righe) ? prelievo.righe.map(riga => [riga.stock_item_id, riga.name] as const) : []))].slice(0, 4);
-  const articoliVisibili = new Map(articoli.map((articolo) => [articolo.id, articolo]));
   const assegnabili = cantieri.isError ? [] : cantieri.data ?? [];
   const cantieriPerId = new Map(assegnabili.map((cantiere) => [cantiere.id, cantiere]));
   const diOggi = assegnabili.filter(c => cantieriDiOggi.includes(c.id));
@@ -117,15 +116,27 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
   const { righe, inVerifica } = bozza;
   const carrello = new Map(righe.map((riga) => [riga.articolo.id, riga]));
   const cantiere = cantieriPerId.get(cantiereAttivo);
+  const prenotati = useCampoPrenotati(companyId, cantiere?.id ?? "", attivo && puoPrelevare);
+  const daParte = new Map((prenotati.data ?? []).map((articolo) => [articolo.id, articolo]));
+  const trovato = cerca.toLocaleLowerCase();
+  // In cima ciò che è da parte per questo cantiere, poi l'inventario; il libero è lo stesso per tutti.
+  const articoli: StockCampo[] = [
+    ...[...daParte.values()].filter((a) => (!magazzinoAttivo || a.warehouse_id === magazzinoAttivo)
+      && (!trovato || liberi.some((l) => l.id === a.id) || [a.name, a.description, a.internal_code, a.ubicazione].some((testo) => testo?.toLocaleLowerCase().includes(trovato)))),
+    ...liberi.filter((a) => !daParte.has(a.id)),
+  ];
+  const libero = new Map([...liberi.map((a) => [a.id, a.disponibile] as const), ...[...daParte.values()].map((a) => [a.id, a.disponibile - (a.prenotato ?? 0)] as const)]);
+  const articoliVisibili = new Map(articoli.map((articolo) => [articolo.id, articolo]));
   const totali = quantitaNelleBozze(bozze);
   const daVerificare = bozze.filter((locale) => locale.bozza.inVerifica);
 
   const verificaQuantita = (articolo: ArticoloBozza, valore?: string, giaInviata = false) => {
     const quantita = quantitaPrelievo(valore ?? "");
-    const altre = Math.max(0, (totali.get(articolo.id) ?? 0) - (!giaInviata && quantita > 0 ? quantita : 0));
+    const prenotato = articolo.prenotato ?? 0;
+    const altre = Math.max(0, Number(((totali.get(articolo.id) ?? 0) - (!giaInviata && quantita > 0 ? quantitaDalLibero(quantita, prenotato) : 0)).toPrecision(15)));
     const scheda = articoliVisibili.get(articolo.id);
-    const corrente = scheda?.disponibile ?? articolo.disponibile;
-    const disponibile = altre > 0 ? Number(Math.max(0, corrente - altre).toPrecision(15)) : corrente;
+    const corrente = libero.has(articolo.id) ? libero.get(articolo.id)! + prenotato : articolo.disponibile;
+    const disponibile = altre > 0 ? Number((Math.max(0, corrente - prenotato - altre) + prenotato).toPrecision(15)) : corrente;
     const unita = articolo.unita_misura ? ` ${articolo.unita_misura}` : "";
     let errore: string | undefined;
     if (valore !== undefined) {
@@ -195,13 +206,13 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
   });
 
   const aggiungi = (materiale: StockCampo) => {
-    const { id, name, warehouse_id, magazzino, ubicazione, internal_code, unita_misura, disponibile } = materiale;
+    const { id, name, warehouse_id, magazzino, ubicazione, internal_code, unita_misura, disponibile, prenotato } = materiale;
     const limite = verificaQuantita(materiale).disponibile;
     if (!cantiere || inVerifica || righe.length >= 100 || carrello.has(id) || limite <= 0) return;
     if (righe.length && warehouse_id !== righe[0].articolo.warehouse_id) return;
     setCantiereScelto(cantiere.id);
     aggiornaBozza(attiva, { ...bozza, orderId: cantiere.id, righe: [...righe, {
-      articolo: { id, name, warehouse_id, magazzino, ubicazione, internal_code, unita_misura, disponibile },
+      articolo: { id, name, warehouse_id, magazzino, ubicazione, internal_code, unita_misura, disponibile, ...(prenotato ? { prenotato } : {}) },
       quantita: formatoInputQuantita.format(Math.min(1, limite)),
     }] });
   };
@@ -331,6 +342,12 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
         </section>
       )}
 
+      {prenotati.isError && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border px-2 text-sm">
+          <span>{t("Non riesco a leggere il materiale da parte per il cantiere.")}</span>
+          <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => void prenotati.refetch()}>{t("Riprova")}</Button>
+        </div>
+      )}
       {!online && !articoli.length && cerca && inventario.isPaused ? (
         <p role="status" className="rounded-xl border p-3 text-sm text-muted-foreground">{t("I risultati di questa ricerca non sono sul telefono. Riprova quando torna la rete.")}</p>
       ) : inventario.isLoading ? (
@@ -373,6 +390,9 @@ export function CampoInventario({ companyId, userId, attivo, puoPrelevare, richi
                         </p>
                       );
                     })()}
+                    {!!articolo.prenotato && (
+                      <p className="mt-1 text-xs font-medium text-primary">{t("{quantita} da parte per questo cantiere", { quantita: `${formatoQuantitaMagazzino.format(articolo.prenotato)}${articolo.unita_misura ? ` ${articolo.unita_misura}` : ""}` })}</p>
+                    )}
                     {puoPrelevare && altre > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">{t("{quantita} in altre bozze", { quantita: `${formatoQuantitaMagazzino.format(altre)}${articolo.unita_misura ? ` ${articolo.unita_misura}` : ""}` })}</p>
                     )}

@@ -85061,5 +85061,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "Das Lager ist nicht lesbar: Der Lieferschein wird ohne Ausbuchung erstellt.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "Der Lieferschein ist erstellt, aber das Lager wurde nicht aktualisiert.",
   "Crea bolla e scarica": "Lieferschein erstellen und ausbuchen",
+  "{quantita} da parte per questo cantiere": "{quantita} für diese Baustelle zurückgelegt",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "Das für die Baustelle zurückgelegte Material ist nicht lesbar.",
 };
 export default dizionario;

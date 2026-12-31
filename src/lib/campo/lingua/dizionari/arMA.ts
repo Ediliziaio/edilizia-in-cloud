@@ -85061,5 +85061,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere il magazzino: la bolla nasce senza scaricarlo.": "ما قدرتش نقرا المخزن: الوصل غادي يتصاوب بلا ما ينقص منو.",
   "La bolla è creata, ma il magazzino non è stato aggiornato.": "تصاوب الوصل، ولكن المخزن ما تحدثش.",
   "Crea bolla e scarica": "صاوب الوصل ونقص",
+  "{quantita} da parte per questo cantiere": "{quantita} محجوزة لهاد الورش",
+  "Non riesco a leggere il materiale da parte per il cantiere.": "ما قدرتش نقرا المواد المحجوزة للورش.",
 };
 export default dizionario;
