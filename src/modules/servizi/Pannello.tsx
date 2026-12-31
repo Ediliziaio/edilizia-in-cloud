@@ -387,7 +387,7 @@ export function Pannello({
               }}
             />
           )}
-          {tab === "Partner" && (
+          {import.meta.env.DEV && tab === "Partner" && (
             <a
               href={portaleLocale}
               className="text-sm underline"

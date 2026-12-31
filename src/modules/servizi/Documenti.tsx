@@ -198,7 +198,7 @@ export function Documenti({
           onChange={(e) => scegli(e.target.value)}
         >
           <option value="">Tutte le consegne</option>
-          <option value="sandbox">Documenti di prova</option>
+          {import.meta.env.DEV && <option value="sandbox">Documenti di prova</option>}
           <option value="facsimile">Facsimili locali</option>
         </select>
         <select

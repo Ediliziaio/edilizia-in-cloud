@@ -7,7 +7,6 @@ import { Pannello } from "./Pannello";
 import { Catalogo } from "./Catalogo";
 import type { Dati, Salva, Azione, Scarica, FileLocale } from "./modello";
 
-// RPC disponibile unicamente nello schema di prova caricato su Supabase locale.
 type Versione = Dati & { revisione: number };
 type Rpc = (
   nome: string,
@@ -47,11 +46,6 @@ export function Archivio({
   const letturaInCorso = useRef(false);
   const giro = useRef(0);
   const blocco = useRef(false);
-  const locale =
-    import.meta.env.DEV &&
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(
-      import.meta.env.VITE_SUPABASE_URL,
-    );
   const rpc = (
     azione: Azione | { tipo: "scarica"; dati: { id: string } } | null,
     versione: number,
@@ -62,7 +56,6 @@ export function Archivio({
       versione,
     });
   useEffect(() => {
-    if (!locale) return;
     let attivo = true;
     let aggiornato = 0;
     function alRientro() {
@@ -98,7 +91,7 @@ export function Archivio({
       } catch {
         if (attivo && lettura === giro.current)
           avvisa(
-            "Archivio non disponibile. Verifica lo schema locale e i permessi.",
+            "Archivio non disponibile. Controlla la connessione e i permessi.",
           );
       } finally {
         letturaInCorso.current = false;
@@ -118,9 +111,9 @@ export function Archivio({
       window.removeEventListener("servizi:aggiorna", carica);
       document.removeEventListener("visibilitychange", alRientro);
     };
-  }, [azienda, locale]);
+  }, [azienda]);
   const salva: Salva = async (azione) => {
-    if (!locale || !dati || blocco.current) return false;
+    if (!dati || blocco.current) return false;
     giro.current++;
     blocco.current = true;
     try {
@@ -182,13 +175,6 @@ export function Archivio({
       carica(false);
     }
   };
-  if (!locale)
-    return (
-      <p>
-        Per questa prova è necessario Supabase locale. Nessuna connessione
-        esterna effettuata dal modulo Servizi.
-      </p>
-    );
   return (
     <>
       {pdf && <Anteprima file={pdf} chiudi={() => mostraPdf(undefined)} />}

@@ -74,9 +74,7 @@ export function usePulsantePagina(
     enabled:
       !!azienda &&
       !!utente &&
-      !!pagina &&
-      import.meta.env.DEV &&
-      import.meta.env.VITE_SUPABASE_URL === "http://127.0.0.1:58980",
+      !!pagina,
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
         "servizi_pulsante" as never,

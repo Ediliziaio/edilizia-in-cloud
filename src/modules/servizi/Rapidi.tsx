@@ -35,6 +35,7 @@ export function Rapidi({
     const s = api.find((x) => x.id === id && x.opzioni.includes(voce));
     return s ? [{ s, voce, titolo, Icona }] : [];
   });
+  if (!voci.length) return null;
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">

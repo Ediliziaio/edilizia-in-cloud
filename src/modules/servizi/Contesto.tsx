@@ -33,9 +33,6 @@ export type Contesto = Pulsante & {
   iva?: string;
   fornitore?: string;
 };
-const locale =
-  import.meta.env.DEV &&
-  import.meta.env.VITE_SUPABASE_URL === "http://127.0.0.1:58980";
 async function leggi(impresa: string, evento: string, rif?: string | null) {
   const { data, error } = await supabase.rpc(
     "servizi_contesto" as never,
@@ -56,7 +53,6 @@ export function useContesto(
   return useQuery({
     queryKey: ["servizi-prefill", azienda, scope, origine, rif, servizio, voce],
     enabled: !!(
-      locale &&
       azienda &&
       servizio &&
       Object.hasOwn(pagine, origine) &&
@@ -115,7 +111,7 @@ export function SuggerimentoServizio({
   const [nascosti, nascondi] = useState<string[]>([]);
   const { data, isError } = useQuery({
     queryKey: ["servizi-spunti", azienda, utente, pagina, rif],
-    enabled: locale && regole.length > 0,
+    enabled: regole.length > 0,
     queryFn: async () =>
       Promise.all(regole.map((evento) => leggi(azienda, evento, rif))),
     staleTime: 15000,
@@ -127,7 +123,7 @@ export function SuggerimentoServizio({
   const x = data?.find(
     (v): v is Contesto => !!v?.motivo && !nascosti.includes(chiave(v)),
   );
-  if (!x || isError || !locale) return null;
+  if (!x || isError) return null;
   const Icona =
     (
       {

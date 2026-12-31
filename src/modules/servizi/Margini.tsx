@@ -115,7 +115,7 @@ export function Margini({ dati }: { dati: Dati }) {
             }}
           >
             <option value="manuale">Registro manuale</option>
-            <option value="demo">Dati di esempio</option>
+            {import.meta.env.DEV && <option value="demo">Dati di esempio</option>}
           </select>
           <select
             aria-label="Periodo contabile"

@@ -63,7 +63,7 @@ export function testiPopup(s: Scheda, voce: string) {
         ? "Richiedi un contatto"
         : s.modalita === "API"
           ? "Simula richiesta"
-          : invito[s.id] || azioni[s.id] || "Invia richiesta locale"),
+          : invito[s.id] || azioni[s.id] || "Invia richiesta"),
     bozza: p?.bozza?.trim() || "Salva bozza",
     passi: standard.map((t, i) => p?.passi?.[i]?.trim() || t),
     aiuto: op?.aiuto?.trim(),

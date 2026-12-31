@@ -421,7 +421,7 @@ export function Dettaglio({
           <h3 className="mb-2 font-semibold">Domande frequenti</h3>
           {(
             s.faq ||
-            "Dove trovo l’esito? | Apri Le mie richieste e seleziona la pratica.\nL’invio comporta un addebito? | La prova locale non prevede pagamenti."
+            "Dove trovo l’esito? | Apri Le mie richieste e seleziona la pratica.\nL’invio comporta un addebito? | L’invio non comporta pagamenti automatici."
           )
             .split("\n")
             .filter(Boolean)
@@ -838,7 +838,7 @@ export function Dettaglio({
                 <p className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    {visura
+                    {!import.meta.env.DEV ? "Il team riceverà la richiesta e potrà condividerla con il partner indicato. Nessun pagamento automatico." : visura
                       ? demo
                         ? "Il PDF sarà un facsimile locale senza valore ufficiale. Nessun dato verrà inviato all’esterno."
                         : "Invieremo solo dati di esempio alla sandbox. Nessun addebito."
@@ -888,7 +888,7 @@ export function Dettaglio({
                             ? "Simula richiesta"
                             : attesa
                               ? "Invio in corso…"
-                              : azioni[s.id] || "Invia richiesta locale"
+                              : azioni[s.id] || "Invia richiesta"
                           : "Anteprima"}
                 </Button>
                 {(salvaBozza || (finestra && !invia)) && (

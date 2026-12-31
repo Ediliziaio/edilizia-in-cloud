@@ -187,7 +187,7 @@ export function EditorPopup({
         <div className="space-y-4 min-w-0">
           <div className="flex flex-wrap gap-1">
             {[
-              "Assistente AI",
+              ...(import.meta.env.DEV ? ["Assistente AI"] : []),
               "Contenuto",
               "Immagine",
               "Prestazioni",

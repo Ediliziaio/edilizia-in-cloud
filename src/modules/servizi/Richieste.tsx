@@ -382,7 +382,7 @@ function Pratica({
                 }
               >
                 {v === "Accettata"
-                  ? "Accetta preventivo locale"
+                  ? "Accetta preventivo"
                   : "Rifiuta preventivo"}
               </Button>
             ))}
@@ -679,7 +679,7 @@ function Assegnazione({ dati, r }: { dati: Dati; r: Richiesta }) {
           Condividi la pratica nel portale partner
         </label>
       ) : (
-        partner && <p>Questo partner non ha un accesso locale.</p>
+        partner && <p>Questo partner non ha accesso al portale.</p>
       )}
       <p className="text-xs text-muted-foreground">
         {r.gestione.condivisa

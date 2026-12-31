@@ -157,9 +157,7 @@ export function RichiediContatto({
         />
       </label>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Prova locale. Usa recapiti di esempio. La richiesta arriva al Super
-        Admin, che può condividerla con il partner. Nessuna chiamata o email
-        automatica.
+        {import.meta.env.DEV && "Prova locale. Usa recapiti di esempio. "}Il team di Edilizia in Cloud riceverà la richiesta e potrà condividere i recapiti con il partner per ricontattarti. Nessun addebito.
       </p>
       {errore && (
         <p role="alert" className="text-destructive">

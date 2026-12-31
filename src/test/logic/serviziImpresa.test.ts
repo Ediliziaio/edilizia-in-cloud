@@ -17,13 +17,15 @@ describe("Servizi per l’impresa", () => {
   ])("trova %s", (termine, totale) => {
     expect(servizi.filter((s) => corrisponde(s, termine))).toHaveLength(totale);
   });
-  it("limita l’anteprima agli amministratori fuori dallo studio", () => {
+  it("limita i servizi agli amministratori fuori dallo studio", () => {
     expect(serviziDisponibili(true, false)).toBe(true);
     expect(serviziDisponibili(false, false)).toBe(false);
     expect(serviziDisponibili(true, true)).toBe(false);
     try {
       vi.stubEnv("DEV", false);
-      expect(serviziDisponibili(true, false)).toBe(false);
+      expect(serviziDisponibili(true, false)).toBe(true);
+      expect(serviziDisponibili(false, false)).toBe(false);
+      expect(serviziDisponibili(true, true)).toBe(false);
     } finally {
       vi.unstubAllEnvs();
     }

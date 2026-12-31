@@ -1583,7 +1583,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
 
             <div className="hidden min-w-0 flex-1 md:block" />
             {/* ViewAsDropdown — visibile SOLO durante impersonazione super_admin */}
-            {import.meta.env.DEV && effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && (
+            {effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && (
               <PulsanteServizio azienda={effectiveCompany.id} utente={user.id} path={location.pathname} search={location.search} />
             )}
             <ViewAsDropdown />
@@ -1663,7 +1663,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <main className={`flex-1 ${altezzaBloccata ? "min-h-0" : ""} overflow-y-auto overflow-x-hidden ${altezzaBloccata ? "" : "md:overflow-x-clip md:overflow-y-visible"} ${paddingMain} bg-muted/30`} id="main-content" aria-label={t("Contenuto principale")}>
             <RichiestaPushNativa />
             <BarreTabelle />
-            {import.meta.env.DEV && effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && !sezioni.urlSpento(location.pathname) && (
+            {effectiveCompany && user && serviziDisponibili(permissions.isAdmin, isCommercialistaMode) && !sezioni.urlSpento(location.pathname) && (
               <>
                 <FinestraServizio key={effectiveCompany.id+":"+user.id} azienda={effectiveCompany.id} utente={user.id} />
                 <SuggerimentoServizio azienda={effectiveCompany.id} utente={user.id} path={location.pathname} search={location.search} />
