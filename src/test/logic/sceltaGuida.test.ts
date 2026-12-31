@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { leggiRichiesta, leggiScelte, messaggi, senzaDati } from "../../../supabase/functions/_shared/sceltaGuida";
-import { conScelte, creaRicerca, incerta, type GuidaIndicizzata } from "@/lib/guide/ricerca";
+import { conScelte, creaRicerca, incerta, voceGuida, type GuidaIndicizzata } from "@/lib/guide/ricerca";
 
 const { guide } = JSON.parse(readFileSync("public/guide/indice.json", "utf8")) as { guide: GuidaIndicizzata[] };
 const motore = creaRicerca(guide);
@@ -20,7 +20,8 @@ describe("scelta della guida con un modello piccolo", () => {
     expect(leggiScelte("3, 7", 20)).toEqual([2, 6]);
     expect(leggiScelte("[3]", 20)).toEqual([2]);
     expect(leggiScelte("0", 20)).toEqual([]);
-    expect(leggiScelte("1,1,2,3,4", 20)).toEqual([0, 1, 2]);
+    expect(leggiScelte("1,1,2,3,4,5,6", 20)).toEqual([0, 1, 2]);
+    expect(leggiScelte("La domanda parla di fatture.\n\n4, 2", 20)).toEqual([3, 1]);
     for (const no of ["", "La 3", "25", "ecco: 2", "99, 98"]) expect(leggiScelte(no, 20)).toBeUndefined();
   });
 
@@ -36,10 +37,12 @@ describe("scelta della guida con un modello piccolo", () => {
     expect(senzaDati("la marca da 2 euro sulla fattura 118 del 2026")).toBe("la marca da 2 euro sulla fattura 118 del 2026");
   });
 
-  it("resta corta: sessanta titoli stanno in circa 1.700 token", () => {
-    const titoli = motore.candidate("ho sbagliato a mettere il cliente nella fattura", 60).map(g => g.titolo);
+  it("resta corta: sessanta voci con le frasi dei clienti stanno in circa 4.000 token", () => {
+    const titoli = motore.candidate("ho sbagliato a mettere il cliente nella fattura", 60).map(voceGuida);
+    expect(leggiRichiesta({ domanda: "ho sbagliato cliente", titoli })?.titoli).toHaveLength(60);
+    expect(titoli.every(t => t.includes(" — "))).toBe(true);
     expect(titoli).toHaveLength(60);
-    expect(messaggi({ domanda: "ho sbagliato a mettere il cliente nella fattura", titoli }).map(m => m.content).join("").length).toBeLessThan(6000);
+    expect(messaggi({ domanda: "ho sbagliato a mettere il cliente nella fattura", titoli }).map(m => m.content).join("").length).toBeLessThan(14_000);
   });
 
   it("fra le candidate c'è la guida giusta anche per chi racconta con parole sue", () => {
