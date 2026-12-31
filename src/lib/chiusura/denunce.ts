@@ -57,7 +57,7 @@ export function confrontaDenuncia(xml: string, raccordo: unknown, f: Fascicolo) 
     return "UniEmens · periodo e azienda riscontrati. Persone verificate " + viste.size;
   }
   const nodi = (e: Element, nome: string) => [...tutti(e, nome), ...tutti(e, "CNCE_" + nome)];
-  let denuncia = root;
+  let denuncia: Element = root;
   if (["FlussoInput", "CNCE_FlussoInput"].includes(root.localName)) {
     const denunce = nodi(root, "Denuncia");
     check(denunce.length === 1);
